@@ -498,14 +498,14 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reconciliation/apply with no body is a validation failure',
+    name: 'POST /reconciliation/revisions with no body is a validation failure',
     method: 'POST',
     path: '/api/connectors/reconciliation/revisions',
     body: {},
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reconciliation/apply from an agent is refused: grants are the owner’s',
+    name: 'POST /reconciliation/revisions from an agent is refused: grants are the owner’s',
     method: 'POST',
     path: '/api/connectors/reconciliation/revisions',
     headers: AGENT,
