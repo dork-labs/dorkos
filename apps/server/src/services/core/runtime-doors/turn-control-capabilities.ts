@@ -13,8 +13,8 @@
  *
  * All three are person-only (`audience: 'person'`): an agent, and a program
  * that sends an `Authorization` header, are refused `person_only`. An agent
- * ends its own work by finishing its turn, and stops another agent with
- * `agent.pause`. A person reads every chat the session read guard
+ * ends its own work by finishing its turn, and stops another chat with
+ * `chat.stop`, which the refusal names (`agentsUse`). A person reads every chat the session read guard
  * (`routes/session-read-guard.ts`) lets them read, and no other: each call
  * folds the guard in, as the chat reads do, so a chat they may not read is
  * `session_not_found`, the same answer as a chat that does not exist.
@@ -135,6 +135,9 @@ function readableChat(
   return { id: parsed.data, turns };
 }
 
+/** What a refused agent is pointed at instead: its own tool for stopping a chat. */
+const AGENTS_USE = 'Agents stop another chat with chat_stop.';
+
 /** Why the stops need no permission area: stopping only lowers power. */
 const STOP_NOTE = 'stopping: only lowers power';
 
@@ -164,6 +167,7 @@ export const turnControlDomain: CapabilityDomain = {
           path: '/api/sessions/{sessionId}/interrupt',
           params: { sessionId: 'id' },
           audience: 'person',
+          agentsUse: AGENTS_USE,
         },
       },
       invoke: async (_deps, input, context) => {
@@ -191,6 +195,7 @@ export const turnControlDomain: CapabilityDomain = {
           path: '/api/sessions/{sessionId}/tasks/{taskId}/stop',
           params: { sessionId: 'id' },
           audience: 'person',
+          agentsUse: AGENTS_USE,
         },
       },
       invoke: async (_deps, input, context) => {
@@ -228,6 +233,7 @@ export const turnControlDomain: CapabilityDomain = {
           path: '/api/sessions/{sessionId}/queue',
           params: { sessionId: 'id' },
           audience: 'person',
+          agentsUse: AGENTS_USE,
         },
       },
       invoke: async (_deps, input, context) => {
