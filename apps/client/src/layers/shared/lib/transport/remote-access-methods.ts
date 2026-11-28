@@ -48,9 +48,10 @@ export function createRemoteAccessMethods(baseUrl: string) {
       });
     },
 
-    // Stays hand-written: `GET /api/lan-access` has no operationId (DOR-5473).
-    getLanAccess(): Promise<LanAccessStatus> {
-      return fetchJSON<LanAccessStatus>(baseUrl, '/lan-access');
+    async getLanAccess(): Promise<LanAccessStatus> {
+      const answer = await api.call('lan-access.status');
+      // The document does not describe this answer yet, so the cast keeps today's type.
+      return answer as LanAccessStatus;
     },
 
     async setLanAccess(enabled: boolean): Promise<LanAccessStatus> {
