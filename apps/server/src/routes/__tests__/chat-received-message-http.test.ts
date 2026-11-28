@@ -49,7 +49,10 @@ const IDLE = '0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b';
 const SENDER = '5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9';
 const GUESSED = '7c1d2e3f-0000-4000-8000-000000000000';
 
+/** The whole 403 body: nothing beside the fixed code and sentence, so a later field fails a row. */
 const TOKEN_REQUIRED = {
+  type: 'urn:dorkos:problem:chat_token_required',
+  title: 'Only a DorkOS chat’s own turn can read its messages.',
   status: 403,
   code: 'chat_token_required',
   detail: 'Only a DorkOS chat’s own turn can read its messages.',
@@ -210,7 +213,7 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       arrange();
       const res = await decorate(read('m-yes'));
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject(TOKEN_REQUIRED);
+      expect(res.body).toEqual(TOKEN_REQUIRED);
     });
 
     it('refuses a token for a chat that is not mid-turn, while another chat runs', async () => {
@@ -221,7 +224,7 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       holdTokenChat(idle, IDLE);
       const res = await read('m-yes').set('X-DorkOS-Agent', idle);
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject(TOKEN_REQUIRED);
+      expect(res.body).toEqual(TOKEN_REQUIRED);
     });
 
     it('answers a guessed id and another chat’s message with identical 404 bodies', async () => {
@@ -235,6 +238,27 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       expect(other.status).toBe(404);
       expect(other.body).toEqual(guessed.body);
     });
+  });
+
+  // The bar runs before the input is parsed (Security t1j term 3): a caller with no token hears
+  // the same 403 whatever it sent, never a 400 that says what the input looks like.
+  it.each([
+    ['REST, an extra query field', () => doors.rest('m-yes', `?chat=${OTHER}`)],
+    ['REST, an over-long id', () => doors.rest('x'.repeat(300))],
+    ['REST, a field of the wrong type', () => doors.rest('m-yes', '?chat=a&chat=b')],
+    ['/invoke, an extra body field', () => doors.invoke('m-yes', { chat: OTHER })],
+    ['/invoke, an over-long id', () => doors.invoke('x'.repeat(300))],
+    [
+      '/invoke, an id of the wrong type',
+      () =>
+        request(fixtureServer)
+          .post('/api/capabilities/chat.view_received_message/invoke')
+          .send({ messageId: 5 }),
+    ],
+  ])('with no token, refuses %s with the same 403, not a 400', async (_name, send) => {
+    const res = await send();
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual(TOKEN_REQUIRED);
   });
 
   it.each([

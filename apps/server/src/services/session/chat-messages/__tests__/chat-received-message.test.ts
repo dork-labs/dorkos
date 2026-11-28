@@ -44,6 +44,7 @@ let identities: AgentIdentityService;
 let runs: RunStore;
 let chatAgents: Map<string, string>;
 let registry: CapabilityRegistry;
+let read: ChatReadDeps & { currentId: (id: string) => string };
 let clock = 0;
 
 /** Write one chat message row, as the send path would. */
@@ -108,10 +109,7 @@ beforeEach(() => {
     [ANA_OTHER, ANA],
     [BO_CHAT, BO],
   ]);
-  const read = {
-    store,
-    currentId: follow,
-  } as unknown as ChatReadDeps;
+  read = { store, currentId: follow } as unknown as typeof read;
   registry = composeRegistry([chatDomain], {
     logger: noopLogger,
     chatMessageDeps: { service: {} as never, read },
@@ -223,6 +221,27 @@ describe('chat.view_received_message: every other id is the same not-found', () 
     const guessed = await readAs('7c1d2e3f-0000-4000-8000-000000000000', identity);
     expect(await readAs('m-to-other', identity)).toEqual(guessed);
   });
+
+  it('a guessed id and another chat’s message make the same lookups, in the same order', async () => {
+    const identity = await tokenFor(CHAT);
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    /** Each lookup one read makes: the row read, then each chat followed through its re-keys. */
+    const lookupsOf = async (messageId: string) => {
+      const gets = vi.spyOn(store, 'get');
+      const follows = vi.spyOn(read, 'currentId');
+      await readAs(messageId, identity);
+      const made = [
+        ...gets.mock.calls.map(() => 'row'),
+        ...follows.mock.calls.map(([id]) => (uuid.test(id) ? 'chat' : `not a chat id: ${id}`)),
+      ];
+      gets.mockRestore();
+      follows.mockRestore();
+      return made;
+    };
+    const guessed = await lookupsOf('7c1d2e3f-0000-4000-8000-000000000000');
+    expect(guessed).toEqual(['row', 'chat', 'chat']);
+    expect(await lookupsOf('m-to-other')).toEqual(guessed);
+  });
 });
 
 describe('chat.view_received_message: only a chat’s own live turn', () => {
@@ -259,6 +278,12 @@ describe('chat.view_received_message: only a chat’s own live turn', () => {
     const identity = (await tokenFor(CHAT))!;
     await expect(
       registry.invoke(ID, { messageId: 'm-yes' }, { identity, sessionId: BO_CHAT })
+    ).rejects.toMatchObject({ payload: TOKEN_REQUIRED });
+  });
+
+  it('refuses bad input with no token as CHAT_TOKEN_REQUIRED, before the input is parsed', async () => {
+    await expect(
+      registry.invoke(ID, { messageId: 5, chat: BO_CHAT, extra: 'x'.repeat(300) }, {})
     ).rejects.toMatchObject({ payload: TOKEN_REQUIRED });
   });
 
