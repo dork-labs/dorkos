@@ -2,6 +2,7 @@
 covers:
   - "feat(runs): a web message's words that wait for a slot are kept across a restart (DOR-5505)"
   - "fix(runs): a continued chat message keeps its sender's limits (DOR-5505)"
+  - 'fix(runs): a chain lookup that fails holds the message, never unbounds it (DOR-5505)'
 ---
 
 ### Fixed

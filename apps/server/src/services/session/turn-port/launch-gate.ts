@@ -86,16 +86,23 @@ export function launchGateHolds(chatKey: string, runId?: string): boolean {
 
 /**
  * The id a launching message's sender limits are kept under: its chain's
- * first run, for a continuation after a restart, else the id itself. A gate
- * that cannot answer gives the id back, which reads no limits it should not.
+ * first run, for a continuation after a restart, else the id itself. `null`
+ * when the gate could not answer: the caller then reads the message as held
+ * (an outsider mark and the runtime's default ceiling), never as unbounded,
+ * since a continuation's own id would find no limits at all (Security on
+ * #4653).
  *
  * @param messageId - The launching message's id (a run's id on the port).
  */
-export function limitsKeyOf(messageId: string): string {
+export function limitsKeyOf(messageId: string): string | null {
   try {
     return gate?.firstRunOf?.(messageId) ?? messageId;
-  } catch {
-    return messageId;
+  } catch (err) {
+    logger.error("[MessageDispatcher] could not find a run's first run; its sender limits hold", {
+      messageId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
   }
 }
 
