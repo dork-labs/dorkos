@@ -10,7 +10,7 @@ export const OPERATION_ROUTES = {
   "agent.migrate_persona": { method: "POST", path: "/agents/current/migrate-persona" },
   "agent.pause": { method: "POST", path: "/agents/{agentId}/pause" },
   "agent.resume": { method: "POST", path: "/agents/{agentId}/resume" },
-  "agents.create": { method: "POST", path: "/agents/create" },
+  "agents.create": { method: "POST", path: "/agents" },
   "agents.updatePermissions": { method: "PATCH", path: "/agents/{agentId}/permissions" },
   "approvals.createAskAgain": { method: "POST", path: "/approvals/{id}/ask-again" },
   "approvals.createDismissSuggestion": { method: "POST", path: "/approvals/{id}/dismiss-suggestion" },

@@ -183,6 +183,8 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
     port === 4242
       ? 'better-auth'
       : `better-auth-${createHash('sha256').update(realpathSync(dorkHome)).digest('hex').slice(0, 32)}`;
+  // Resolved first: a replaced key leaves the evidence the notice reads.
+  const secret = resolveBetterAuthSecret(dorkHome);
   noticeProjectSecretRetired(
     dorkHome,
     db.select({ id: session.id }).from(session).limit(1).get() !== undefined
@@ -193,7 +195,7 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
     // freshly generated + persisted. Supplying it explicitly (rather than
     // letting Better Auth read the environment) is what makes login work on a
     // fresh install with no `BETTER_AUTH_SECRET` set — see `secret.ts`.
-    secret: resolveBetterAuthSecret(dorkHome),
+    secret,
     // No `baseURL`: this server answers on many origins — loopback, a LAN IP, a
     // dynamic ngrok tunnel, or a reverse proxy — so the origin is derived from
     // each incoming request rather than pinned to one URL. The narrow

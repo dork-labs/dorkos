@@ -242,7 +242,6 @@ export type {
   UpdateAccessRuleRequest,
   ResolveAgentsRequest,
   ResolveAgentsResponse,
-  CreateAgentRequest,
   HeartbeatRequest,
 } from './mesh-schemas.js';
 

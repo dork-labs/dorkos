@@ -80,19 +80,20 @@ curl -sf -X PATCH http://localhost:4248/api/config -H 'content-type: application
   -d "{\"onboarding\":{\"dismissedAt\":\"$NOW\"},\"profile\":{\"rolePromptDismissedAt\":\"$NOW\"}}" >/dev/null
 ```
 
-A fresh sandbox `DORK_HOME` has no agents. Seed the two this test needs the way the e2e fixtures do (`apps/e2e/fixtures/team-room-api.ts` uses `POST /api/agents`, deliberately not `POST /api/mesh/agents`, because only the former puts an agent on the team):
+A fresh sandbox `DORK_HOME` has no agents. Seed the two this test needs the way the e2e fixtures do (`apps/e2e/fixtures/team-room-api.ts` creates them with `POST /api/agents`, which seats each new agent on the team):
 
-**Write this block with the two agent names inlined as literals** — a fresh shell has no `$AGENT_A`, and an empty name would `mkdir` a stray directory and POST `{"name":""}`. Agent directories go under the repo's own `.temp/` (or your session scratchpad), never `$HOME`:
+**Write this block with the two agent names inlined as literals** — a fresh shell has no `$AGENT_A`, and an empty name POSTs `{"name":""}`. Agent directories go under the repo's own `.temp/` (or your session scratchpad), never `$HOME`:
 
 ```bash
-# `path` must exist and sit inside DORKOS_BOUNDARY, or the call answers
+# `directory` must sit inside DORKOS_BOUNDARY, or the call answers
 # 403 "Path outside boundary" — the most common way this preflight fails.
 # The e2e legs set the boundary to the checkout root, so .temp is in bounds.
-for name in ana bo; do            # <- the two resolved names, inline
-  path="$PWD/.temp/rooms-test/$name"
-  mkdir -p "$path"
+# Creation makes the folder itself; one that already holds `.dork/` is a 409.
+for name in ana bo; do            # <- the two resolved names, inline (kebab-case)
+  dir="$PWD/.temp/rooms-test/$name"
+  mkdir -p "$(dirname "$dir")"
   curl -sf -X POST "http://localhost:4243/api/agents" -H 'content-type: application/json' \
-    -d "{\"path\":\"$path\",\"name\":\"$name\",\"runtime\":\"claude-code\"}" | head -c 200; echo
+    -d "{\"directory\":\"$dir\",\"name\":\"$name\",\"runtime\":\"claude-code\"}" | head -c 200; echo
 done
 ```
 

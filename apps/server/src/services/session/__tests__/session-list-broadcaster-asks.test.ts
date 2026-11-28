@@ -357,4 +357,42 @@ describe('who the Ask actually reaches on the wire', () => {
       expect(lastStatus(fresh), principal.kind).toMatchObject(blocked);
     }
   });
+
+  describe('defence in depth, should a reader that is not a person get in', () => {
+    // Every person is entitled, so these cases let in a reader the types call a
+    // person but that is not one, beside the app, under a session audience that
+    // admits everyone: only the Ask's own entitlement stands between it and the
+    // detail. Each fails when its guard is removed from the broadcaster.
+    const AGENT = { kind: 'agent' } as unknown as PersonPrincipal;
+    beforeEach(() =>
+      setSessionListSpaceView({ audience: () => () => true, projectOf: () => undefined })
+    );
+
+    it('writes the pending Ask to the app and never to it', () => {
+      const app = reader({ kind: 'operator' });
+      const agent = reader(AGENT);
+      park(LONE_SESSION, '/work/beta', 'tc-1');
+      expect(app.events).toContain('interaction_pending');
+      expect(agent.events).not.toContain('interaction_pending');
+    });
+
+    it('writes it a blocked status without what the session waits on, live and on connect', () => {
+      const app = reader({ kind: 'operator' });
+      const agent = reader(AGENT);
+      getOrCreateProjector(LONE_SESSION, '/work/beta').ingest(
+        runningTool('Bash', { command: 'rm -rf /work/beta/build' })
+      );
+      park(LONE_SESSION, '/work/beta', 'tc-1');
+      expect(lastStatus(app)).toMatchObject({
+        lifecycle: 'blocked',
+        activity: { toolName: 'Bash' },
+      });
+      expect(lastStatus(agent)).toMatchObject({ lifecycle: 'blocked' });
+      expect(lastStatus(agent)).not.toHaveProperty('activity');
+      const fresh = reader(AGENT);
+      sendSessionStatusSnapshot(fresh.client, AGENT);
+      expect(lastStatus(fresh)).toMatchObject({ lifecycle: 'blocked' });
+      expect(lastStatus(fresh)).not.toHaveProperty('activity');
+    });
+  });
 });

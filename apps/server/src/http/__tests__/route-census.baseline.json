@@ -448,7 +448,6 @@
     "POST /api/agents/:agentId/todo-promises",
     "POST /api/agents/:agentId/work-queue/items",
     "PATCH /api/agents/:agentId/work-queue/items/:itemId",
-    "POST /api/agents/create",
     "POST /api/agents/current/migrate-persona",
     "POST /api/agents/resolve",
     "POST /api/approvals/:id/ask-again",

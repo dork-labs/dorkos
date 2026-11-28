@@ -8,7 +8,7 @@ import { createCommunityApp } from '../app.js';
 import { createLiveHub } from '../live/app-hub.js';
 import type { LiveHub } from '../live/hub.js';
 import { parseConfig, type CommunityConfig } from '../config.js';
-import { configureServerTimeouts } from '../http.js';
+import { configureServerTimeouts, POOL_WAIT_MS } from '../http.js';
 import { migrate } from '../migrate.js';
 import { FileSystemBlobStore, type BlobStore } from '../storage/index.js';
 import { bootstrapFirstHost, responseCookies } from './bootstrap-test-helper.js';
@@ -75,6 +75,8 @@ export async function startTenancyHarness(
      * other settings would. Closing this one leaves that database to its owner.
      */
     sharesDatabaseOf?: TenancyHarness;
+    /** The request pool's width (10 by default) and how long a request waits for a connection. */
+    pool?: { max?: number; waitMs?: number };
   } = {}
 ): Promise<TenancyHarness> {
   const adminUrl = process.env.COMMUNITY_TEST_DATABASE_URL;
@@ -92,7 +94,11 @@ export async function startTenancyHarness(
     await migrate(dbUrl.toString());
   }
   // Several pool clients, so concurrent requests really run in parallel transactions.
-  const pool = new Pool({ connectionString: dbUrl.toString(), max: 10 });
+  const pool = new Pool({
+    connectionString: dbUrl.toString(),
+    max: options.pool?.max ?? 10,
+    connectionTimeoutMillis: options.pool?.waitMs ?? POOL_WAIT_MS,
+  });
   const config = parseConfig({
     COMMUNITY_DATABASE_URL: dbUrl.toString(),
     COMMUNITY_AUTH_SECRET: 'a'.repeat(32),

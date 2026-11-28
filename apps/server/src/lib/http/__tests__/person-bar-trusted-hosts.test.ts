@@ -129,3 +129,25 @@ describe('the boot line', () => {
     warn.mockRestore();
   });
 });
+
+describe('what a refusal logs', () => {
+  it('logs only { code }, never a value the caller sent', () => {
+    const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(logger, level).mockImplementation(() => undefined)
+    );
+    verdict({ origin: 'https://evil-origin.example' });
+    verdict({ 'x-dorkos-agent': 'secret-agent-token' });
+    verdict({ 'x-dorkos-approval': 'secret-approval-token' });
+    configManager.set('auth', { enabled: true });
+    verdict(
+      { origin: 'https://dorkos.example.com', authorization: 'Bearer secret-api-key' },
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' }
+    );
+    const calls = spies.flatMap((spy) => spy.mock.calls);
+    const refusals = calls.filter(([line]) => line === '[person-bar] refused');
+    expect(refusals).toHaveLength(4);
+    for (const [, fields] of refusals) expect(Object.keys(fields as object)).toEqual(['code']);
+    expect(JSON.stringify(calls)).not.toMatch(/evil-origin|secret-|dorkos\.example\.com/);
+    for (const spy of spies) spy.mockRestore();
+  });
+});

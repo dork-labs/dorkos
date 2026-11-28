@@ -335,10 +335,11 @@ export function attachUpgradeRouter(
       /** Resolve the decision; every refusal path returns one rather than replying. */
       const decide = async (): Promise<UpgradeDecision> => {
         if (!originIsTrusted(req, claimed.route.credential)) {
+          // The route and the reason only: never the caller's Origin or Host,
+          // which a hostile page chooses and would write into the log.
           logger.warn('[ws] refused an upgrade from an untrusted Origin', {
             route: claimed.route.name,
-            origin: req.headers.origin,
-            host: req.headers.host,
+            reason: 'origin_not_trusted',
           });
           return { ok: false, status: 403, message: 'Origin not trusted', deliver };
         }
