@@ -1,8 +1,8 @@
 /**
  * Shape Transport methods factory (DOR-355).
  *
- * Wraps the `/api/shapes/*` HTTP API. The list and the fork go through the
- * generated API client (DOR-5473); every call encodes the shape name.
+ * Wraps the `/api/shapes/*` HTTP API. Every call goes through the generated API
+ * client (DOR-5473) and encodes the shape name.
  *
  * @module shared/lib/transport/shape-methods
  */
@@ -13,21 +13,21 @@ import type {
 } from '@dorkos/shared/marketplace-schemas';
 import type { ForkShapeRequest } from '@dorkos/shared/schemas';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON } from './http-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 
 /** Create all Shape methods bound to a base URL. */
 export function createShapeMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
+    // The list comes in pages, A to Z (DOR-4982); the switcher shows it whole.
     async listShapes(): Promise<InstalledShapeSummary[]> {
-      return (await api.call('shapes.get', {})).shapes;
+      const read = (cursor?: string) =>
+        api.call('shapes.list', { query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) } });
+      return (await readAllPages(read, (page) => page.shapes, '/shapes')).rows;
     },
 
-    // Stays hand-written: sends no body; the generated client sends {} on every write (DOR-5473).
     applyShape(name: string): Promise<ApplyShapeResult> {
-      return fetchJSON<ApplyShapeResult>(baseUrl, `/shapes/${encodeURIComponent(name)}/apply`, {
-        method: 'POST',
-      });
+      return api.call('shapes.create_application', { path: { name } });
     },
 
     forkShape(name: string, request: ForkShapeRequest = {}): Promise<ForkShapeResult> {

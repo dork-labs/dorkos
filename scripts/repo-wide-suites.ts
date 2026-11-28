@@ -37,6 +37,7 @@ export const REPO_WIDE_SUITES = [
   // Reads docs/api/openapi.json with docs/api/openapi-internal.json, the route
   // census and the server's hand-written OpenAPI registry (DOR-4996).
   '__tests__/check-api-lint.test.ts',
+  '__tests__/check-api-lint-list-paging-exemptions.test.ts',
   '__tests__/check-boundary.test.ts',
   // Reads package.json, lefthook.yml and ci/required-checks.json (DOR-4947).
   '__tests__/check-cli.test.ts',
@@ -112,6 +113,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/shared-export-importers.test.ts',
   '__tests__/space-page-versions.test.ts',
   '__tests__/space-server.test.ts',
+  // Reads docs/integrations/sse-protocol.mdx and packages/shared's event table (DOR-4986).
+  '__tests__/sse-event-table.test.ts',
   // Reads .github/workflows/security-gate.yml through the classifier (DOR-4834).
   '__tests__/text-only-scope.test.ts',
   '__tests__/tsconfig-extends-resolve.test.ts',

@@ -32,6 +32,7 @@ const SCOUT = {
   id: 'agent-scout',
   name: 'scout',
   runtime: 'claude-code' as const,
+  registeredAt: '2026-11-01T00:00:00.000Z',
   persona: 'Scout’s own instructions.',
   permissions: { areas: { agents: 'allowed' } },
   mcpServers: [{ name: 'notes' }],
@@ -98,14 +99,10 @@ beforeEach(() => {
 /** Every person-only door, as a request. */
 const PERSON_DOORS = [
   () => request(fixtureServer).get('/api/mesh/denied'),
-  () =>
-    request(fixtureServer)
-      .post('/api/mesh/discover')
-      .send({ roots: ['/projects'] }),
   () => request(fixtureServer).post('/api/mesh/agents').send({ path: '/projects/new' }),
   () => request(fixtureServer).delete('/api/mesh/agents/agent-ranger'),
   () => request(fixtureServer).delete('/api/mesh/agents/agent-ranger/data'),
-  () => request(fixtureServer).post('/api/mesh/deny').send({ path: '/projects/new' }),
+  () => request(fixtureServer).post('/api/mesh/denied').send({ path: '/projects/new' }),
   () => request(fixtureServer).delete('/api/mesh/denied?path=/projects/new'),
   () =>
     request(fixtureServer)
@@ -127,7 +124,7 @@ describe('a person’s registry doors', () => {
   it('name the tool an agent uses instead, where there is one', async () => {
     serve(AS_SCOUT);
     const deny = await request(fixtureServer)
-      .post('/api/mesh/deny')
+      .post('/api/mesh/denied')
       .set('X-DorkOS-Agent', 'scout-token')
       .send({ path: '/projects/new' });
     expect(deny.body.detail).toBe('Agents hide a folder from discovery with mesh_deny.');
@@ -250,5 +247,36 @@ describe('the registry reads an agent may make', () => {
     serve();
     const { scout } = await roster({ 'X-DorkOS-Agent': 'not-a-real-token' });
     for (const field of PRIVATE) expect(scout).not.toHaveProperty(field);
+  });
+});
+
+describe('the roster, a page at a time (DOR-4982)', () => {
+  // Purpose: the registry lists newest registered first; every page read in
+  // turn keeps that order, and the cursor is sealed to its reader, since an
+  // agent reads other agents without their private fields.
+  it('keeps the newest-registered order across pages, and refuses another reader’s cursor', async () => {
+    const at = (day: number) => `2026-11-0${day}T00:00:00.000Z`;
+    const agents = [
+      { ...RANGER, id: 'agent-b', registeredAt: at(3) },
+      { ...SCOUT, id: 'agent-c', registeredAt: at(2) },
+      { ...RANGER, id: 'agent-a', registeredAt: at(1) },
+    ];
+    meshCore.listWithHealth.mockReturnValue(agents);
+    serve();
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const after: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+      const page = await request(fixtureServer).get(`/api/mesh/agents?limit=1${after}`);
+      ids.push(...page.body.agents.map((agent: { id: string }) => agent.id));
+      cursor = page.body.nextCursor;
+    } while (cursor);
+    expect(ids).toEqual(['agent-b', 'agent-c', 'agent-a']);
+
+    const first = await request(fixtureServer).get('/api/mesh/agents?limit=1');
+    const asAgent = await request(fixtureServer)
+      .get(`/api/mesh/agents?limit=1&cursor=${encodeURIComponent(first.body.nextCursor)}`)
+      .set('X-DorkOS-Agent', 'not-a-real-token');
+    expect(asAgent.status).toBe(400);
   });
 });

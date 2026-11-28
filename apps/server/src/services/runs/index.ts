@@ -18,14 +18,21 @@ import {
   getComputerTurnPort,
   isAgentLaunchCapFull,
   isRunHeld,
+  dropKeptRow,
+  keptRowIds,
   queueRowExists,
+  restoreDraftRow,
+  setLaunchGate,
   setTurnFactsSink,
+  tellSenderTurnLost,
+  wakeChat,
+  wakeChatForLostWork,
   watchRunEvents,
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
 import { createRunFactsSink } from './run-facts-sink.js';
-import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest } from './run-store.js';
+import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
@@ -37,7 +44,14 @@ import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-t
 import { admit } from './admission.js';
 import { SpaceTurnPort } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
+import { RunRecovery, type BootFacts, type RunRecoveryDeps } from './recovery/run-recovery.js';
+import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
+import { restartHandlers } from './recovery/restart-handlers.js';
 import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
+import { WebChatCap } from './web-chat-cap.js';
+import { handOverNow } from './hand-over-now.js';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
 export {
   IllegalRunTransitionError,
@@ -50,6 +64,7 @@ export {
 } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
+export type { RunTurnReading } from './run-turn-stream.js';
 export type { StopRequestRef } from './run-stops.js';
 export {
   RUN_ENDS,
@@ -73,8 +88,12 @@ export interface RunRecord {
   starts: StartTurns;
   /** A chat's runs as every device reads them (§4.6), by any id the chat answers to. */
   view: (chatId: string) => ChatRun[];
+  /** What follows the runs a restart ended (§7.3), and the launch gate's answer (§7.5). */
+  recovery: RunRecovery;
   /** The scheduler's cap on task turns at once, as admission reads it (§3.5). */
   scheduleCap: ScheduleCap;
+  /** Save a run and hand it over now, for a caller that answers its asker at once (T6). */
+  handOver: (input: StartTurnInput, opts?: { runId?: string }) => Promise<HandOverNowAnswer>;
 }
 
 let installed:
@@ -109,6 +128,11 @@ export interface RunRecordOptions {
   admission?: Partial<Pick<StartTurnDeps, 'admission' | 'admit'>>;
   /** A lifted pause, heard so the runs it held go at once (`AgentPauseService.onResumed`). */
   onResumed?: (listener: () => void) => () => void;
+  /** What recovery reads of runtimes and chats (§7.2, §7.3); startup passes the registry's answers. */
+  recovery?: Pick<
+    RunRecoveryDeps,
+    'capabilitiesOf' | 'runtimeOf' | 'settledElsewhere' | 'ceilingOf' | 'cwdOf' | 'reportLost'
+  >;
 }
 
 /**
@@ -126,12 +150,25 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     agentHome,
     admission,
     onResumed: _onResumed,
+    recovery: recoveryDeps,
     ...storeOpts
   } = opts;
   const now = opts.now ?? Date.now;
   const effects = new EffectStore(db, { now });
   // A freed slot lets the runs waiting for one look again now, not at their next backoff.
   const scheduleCap = new ScheduleCap(() => effects.wakeAllStarts());
+  const webChatCap = new WebChatCap(() => effects.wakeAllStarts());
+  // Every slot a run takes the moment admission lets it go.
+  const slots = {
+    claim: (run: Pick<TurnRun, 'id' | 'origin'>) => {
+      scheduleCap.claim(run);
+      webChatCap.claim(run);
+    },
+    release: (runId: string) => {
+      scheduleCap.release(runId);
+      webChatCap.release(runId);
+    },
+  };
   // Every created or moved run puts its chat's runs on the chat's stream (§4.6).
   const view = (chatId: string): ChatRun[] => chatRunsOf(store, effects, chatId);
   const announcer = new RunAnnouncer(view);
@@ -145,7 +182,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     // Read at call time: nothing moves a run before the record is built.
     onMoved: (run, from) => {
       scheduleCap.onRunMoved(run, from);
+      webChatCap.onRunMoved(run, from);
       starts.onRunMoved(run, from);
+      recovery.onRunMoved(run, from);
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
@@ -157,6 +196,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       machineFull: isAgentLaunchCapFull,
     }),
     scheduleFull: () => scheduleCap.full(),
+    webChatsFull: () => webChatCap.full(),
   };
   const admitRun = admission?.admit ?? admit;
   const port: SpaceTurnPort = new SpaceTurnPort({
@@ -177,12 +217,39 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       return 'wait' in verdict ? verdict.wait : undefined;
     },
   });
-  const starts: StartTurns = new StartTurns(store, effects, () => port, now);
+  const starts: StartTurns = new StartTurns(store, effects, () => port, now, wakeChat);
+  const recovery = new RunRecovery({
+    store,
+    effects,
+    port,
+    now,
+    chat: {
+      keyOf: chatKeyOf,
+      restoreDraft: restoreDraftRow,
+      dropRow: dropKeptRow,
+      tellSender: tellSenderTurnLost,
+      wake: wakeChat,
+      keptRowIds,
+    },
+    ...recoveryDeps,
+  });
+  // A continuation's words, read from the run it continues (§7.4).
+  port.registerSource(RESTART_SOURCE, restartWordSource(store));
   const worker = new EffectWorker({
     effects,
     runs: store,
+    // A dead boot's run whose lease ran out after the boot pass is decided here.
+    afterRetire: () => recovery.decidePending(),
     handlers: {
       ...effectHandlers(handlerDeps),
+      ...restartHandlers({
+        runs: store,
+        effects,
+        ...(recoveryDeps?.ceilingOf ? { ceilingOf: recoveryDeps.ceilingOf } : {}),
+        ...(recoveryDeps?.cwdOf ? { cwdOf: recoveryDeps.cwdOf } : {}),
+        wake: wakeChatForLostWork,
+        release: (key) => recovery.releaseLostWork(key),
+      }),
       start_turn: startTurnHandler({
         runs: store,
         starts,
@@ -191,7 +258,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         queueRowExists,
         admission: admissionSources,
         admit: admitRun,
-        scheduleCap,
+        scheduleCap: slots,
       }),
     },
     epoch: opts.epoch,
@@ -205,7 +272,24 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     port,
     starts,
     view,
+    recovery,
     scheduleCap,
+    handOver: (input, handOpts) =>
+      handOverNow(
+        {
+          runs: store,
+          effects,
+          starts,
+          port,
+          computer: computer ?? getComputerTurnPort,
+          admission: admissionSources,
+          admit: admitRun,
+          slots,
+          now,
+        },
+        input,
+        handOpts
+      ),
   };
 }
 
@@ -224,6 +308,8 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   const record = createRunRecord(db, opts);
   const { store } = record;
   setTurnFactsSink(createRunFactsSink(store, record.notices, record.starts));
+  // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
+  setLaunchGate({ holds: (chatKey, runId) => record.recovery.holds(chatKey, runId) });
   const renew = setInterval(() => {
     try {
       store.renewLeases();
@@ -239,9 +325,21 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
 }
 
 /**
+ * Recover the runs a restart ended (§7.3): decide each one, save what follows
+ * it, and the lost-work wakes. Called once the server is listening
+ * (`startup/steps/after-listen.ts`), before {@link startRunEffects} and before
+ * any chat's queue resumes. Never throws.
+ *
+ * @param facts - What the boot found beside the record: the background-work records.
+ */
+export function recoverRuns(facts: BootFacts = {}): void {
+  installed?.recovery.recoverAtBoot(facts);
+}
+
+/**
  * Start the outbox's worker. Called once the server is listening and the
- * notification pipeline exists (`startup/steps/after-listen.ts`), before any
- * chat's queue resumes (§7.3, step 8).
+ * notification pipeline exists (`startup/steps/after-listen.ts`), after
+ * {@link recoverRuns} and before any chat's queue resumes (§7.3, step 8).
  */
 export function startRunEffects(): void {
   if (!installed) return;
@@ -253,6 +351,23 @@ export function startRunEffects(): void {
 /** The space face of the turn port, or `undefined` before startup wired the run record. */
 export function turnPort(): SpaceTurnPort | undefined {
   return installed?.port;
+}
+
+/**
+ * Save a run and hand it over now (`hand-over-now.ts`, T6): for a caller that
+ * answers its own asker at once, a spin-off's first message or a message sent
+ * from the web. `undefined` before startup wired the run record.
+ *
+ * @param input - The start, as the space face's `start()` takes it.
+ * @param opts.runId - The run's id, when the caller minted it.
+ * @returns What became of the hand-over.
+ * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
+ */
+export function handOverTurn(
+  input: StartTurnInput,
+  opts?: { runId?: string }
+): Promise<HandOverNowAnswer> | undefined {
+  return installed?.handOver(input, opts);
 }
 
 /**
@@ -349,6 +464,7 @@ export function uninstallRunRecord(): void {
   installed.stopResumes?.();
   clearInterval(installed.renew);
   setTurnFactsSink(undefined);
+  setLaunchGate(undefined);
   installed = undefined;
 }
 

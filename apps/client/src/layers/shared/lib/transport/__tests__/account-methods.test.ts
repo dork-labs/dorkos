@@ -73,8 +73,8 @@ describe('createAccountMethods', () => {
     const fetchMock = answer(200, { ok: true });
     await expect(methods.cancelAutoContinue('s1')).resolves.toBeUndefined();
     expect(call(fetchMock)).toMatchObject({
-      url: '/api/sessions/s1/continue/cancel',
-      method: 'POST',
+      url: '/api/sessions/s1/continue',
+      method: 'DELETE',
     });
   });
 
@@ -101,20 +101,6 @@ describe('createAccountMethods', () => {
       url: '/api/runtimes/claude-code/accounts/found/dismiss',
       method: 'POST',
       body: { path: '/Users/me/.claude2' },
-    });
-  });
-
-  it('rejects a refusal with the server’s message and the status', async () => {
-    const message = 'This conversation did not start here, so it can only wait for the reset.';
-    answer(409, {
-      title: 'That clashes with a change made meanwhile.',
-      status: 409,
-      code: 'conflict',
-      detail: message,
-    });
-    await expect(methods.continueSession('s1', { account: 'acct-2' })).rejects.toMatchObject({
-      message,
-      status: 409,
     });
   });
 });

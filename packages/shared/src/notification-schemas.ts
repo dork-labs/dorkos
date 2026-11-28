@@ -131,6 +131,12 @@ export const NOTIFICATION_KINDS = [
    */
   'extension.work_not_started',
   /**
+   * DorkOS restarted during a chat's reply, or before a turn could start (spec
+   * `turns-survive-restarts` §7.3, §7.4, DOR-5161): the reply is being picked
+   * back up, or it stopped and why. One row per run; notable; relay never.
+   */
+  'turn.restarted',
+  /**
    * Someone asked the host to make someone else the owner of a community this person owns, or
    * that request completed (DOR-2543). One per request and phase.
    */
@@ -578,7 +584,20 @@ export const ListNotificationsResponseSchema = z
 /** Response body of `GET /api/notifications`. */
 export type ListNotificationsResponse = z.infer<typeof ListNotificationsResponseSchema>;
 
-/** Response body of `PATCH /api/notifications/:id/read` and `POST /api/notifications/read-all`. */
+/**
+ * Request body of `PATCH /api/notifications/:id` (one notification) and
+ * `PATCH /api/notifications` (every unread one). Read state only moves one
+ * way here, so `read` is always `true`.
+ */
+export const MarkNotificationsReadRequestSchema = z
+  .object({ read: z.literal(true) })
+  .strict()
+  .openapi('MarkNotificationsReadRequest');
+
+/** Request body of the read endpoints. */
+export type MarkNotificationsReadRequest = z.infer<typeof MarkNotificationsReadRequestSchema>;
+
+/** Response body of `PATCH /api/notifications/:id` and `PATCH /api/notifications`. */
 export const MarkNotificationsReadResponseSchema = z
   .object({
     ok: z.literal(true),
