@@ -9,8 +9,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import { READ_ONLY_LEVEL } from '@dorkos/shared/permission-semantics';
 import { continuationWords } from '../recovery/continue-after-restart.js';
 import { createRunRecord } from '../index.js';
+import {
+  setQueuedChatCeilingResolver,
+  setQueuedChatHoldResolver,
+  setQueuedChatWordsResolver,
+} from '../../session/message-dispatcher.js';
 import {
   AGENT,
   DEAD_EPOCH,
@@ -158,5 +164,29 @@ describe('K18: a chat message that opened a new direct chat, killed while runnin
     }
     // The dead run ended: its own start keeps no seed context either.
     expect(startPayload(run.id)).not.toHaveProperty('seedContext');
+  });
+  it('keeps the limits its sender carried: the teammate bound, the outsider mark and the note', async () => {
+    // Purpose: fails if a continuation drops what the sender's receipt keeps (Security on #4653).
+    const sender = '6f0f3c1e-0000-4000-8000-00000000c4a8';
+    const dying = deadBoot();
+    const run = runningRun(dying.store, {
+      origin: { kind: 'chat-message' },
+      askedByRef: `dork:chat:${sender}`,
+    });
+    // The receipt is kept under the first run's id; nothing answers for any other.
+    setQueuedChatCeilingResolver((id) => (id === run.id ? READ_ONLY_LEVEL : undefined));
+    setQueuedChatHoldResolver((id) => id === run.id);
+    setQueuedChatWordsResolver((id) => id === run.id);
+    kill();
+    boot();
+    await pass();
+
+    const [continuation] = h
+      .record!.store.listForChat(h.sessionId)
+      .filter((r) => r.continuesRunId === run.id);
+    expect(continuation).toMatchObject({ attempt: 2, status: 'ended', ending: 'completed' });
+    const opts = h.inner.sendMessage.mock.calls.at(-1)?.[2];
+    expect(opts?.permissionCeiling).toEqual(READ_ONLY_LEVEL);
+    expect(opts?.carriedMarks).toEqual({ outsider: true });
   });
 });

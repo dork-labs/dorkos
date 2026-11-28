@@ -15,6 +15,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { TriggerTurnDeps, TriggerTurnResult } from '../trigger-turn.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
+import { limitsKeyOf } from '../turn-port/launch-gate.js';
 import { logger } from '../../../lib/logger.js';
 import type {
   DispatchLifecycleEvent,
@@ -119,7 +120,7 @@ export function setQueuedChatHoldResolver(resolver: QueuedChatHoldResolver | und
  * @param messageId - The row's id.
  */
 export function launchCarriesHold(clientId: string, messageId: string): boolean {
-  return isChatClientId(clientId) && queuedChatHold?.(messageId) === true;
+  return isChatClientId(clientId) && queuedChatHold?.(limitsKeyOf(messageId)) === true;
 }
 
 /** Whether a chat-sent queue row carries its sender's outside words on (DOR-4029). */
@@ -145,7 +146,7 @@ export function setQueuedChatWordsResolver(resolver: QueuedChatWordsResolver | u
  * @param messageId - The row's id.
  */
 export function launchCarriesWords(clientId: string, messageId: string): boolean {
-  return isChatClientId(clientId) && queuedChatWords?.(messageId) === true;
+  return isChatClientId(clientId) && queuedChatWords?.(limitsKeyOf(messageId)) === true;
 }
 
 /**
@@ -171,7 +172,9 @@ export function launchCeiling(
   const list = (c: TurnPermissionCeiling): readonly TurnPermissionBound[] =>
     Array.isArray(c) ? (c as readonly TurnPermissionBound[]) : [c as TurnPermissionBound];
   const bounds: TurnPermissionBound[] = [];
-  const fromChat = isChatClientId(clientId) ? queuedChatCeiling?.(messageId) : undefined;
+  const fromChat = isChatClientId(clientId)
+    ? queuedChatCeiling?.(limitsKeyOf(messageId))
+    : undefined;
   if (fromChat !== undefined) bounds.push(...list(fromChat));
   const ownBounds = own === undefined ? [] : list(own);
   if (heldToDefault && ![...ownBounds, ...bounds].includes('runtime-default')) {

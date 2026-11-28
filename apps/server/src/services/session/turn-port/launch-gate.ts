@@ -30,6 +30,15 @@ export interface LaunchGate {
    *   continuation passes, as it goes before every waiting run of its chat.
    */
   holds(chatKey: string, runId?: string): boolean;
+  /**
+   * The first run of a run's chain: itself, unless it continues another after
+   * a restart (§7.3). A chat message's receipt, which keeps its sender's
+   * limits, is kept under its first run's id, so a continuation reads them
+   * there. Unknown ids answer `undefined`.
+   *
+   * @param runId - Any run id, or a queue row's id.
+   */
+  firstRunOf?(runId: string): string | undefined;
 }
 
 let gate: LaunchGate | undefined;
@@ -72,6 +81,21 @@ export function launchGateHolds(chatKey: string, runId?: string): boolean {
       error: err instanceof Error ? err.message : String(err),
     });
     return false;
+  }
+}
+
+/**
+ * The id a launching message's sender limits are kept under: its chain's
+ * first run, for a continuation after a restart, else the id itself. A gate
+ * that cannot answer gives the id back, which reads no limits it should not.
+ *
+ * @param messageId - The launching message's id (a run's id on the port).
+ */
+export function limitsKeyOf(messageId: string): string {
+  try {
+    return gate?.firstRunOf?.(messageId) ?? messageId;
+  } catch {
+    return messageId;
   }
 }
 
