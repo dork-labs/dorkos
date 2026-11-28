@@ -5156,7 +5156,7 @@ export interface paths {
          * Register an agent
          * @description **Preview.** This operation may change in any release.
          *
-         *     Register the agent in a folder. A folder with an agent file is adopted as it is; one without needs `overrides.name` and `overrides.runtime`, and gets the MEMORY.md and HEARTBEAT.md a new agent starts with where it has none. Clears any denial on the folder.
+         *     Register the agent in a folder. A folder with an agent file is adopted as it is; one without needs `overrides.name` and `overrides.runtime`, and gets the SOUL.md, NOPE.md, MEMORY.md and HEARTBEAT.md a new agent starts with, each only where it has none. Clears any denial on the folder.
          */
         post: operations["mesh.register_agent"];
         delete?: never;

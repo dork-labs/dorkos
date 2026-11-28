@@ -186,52 +186,52 @@ describe('POST /api/mesh/agents', () => {
   });
 
   // The agent a folder with no agent file becomes (DOR-4982): it starts with
-  // the notes and heartbeat files every new agent has, written only where the
-  // folder has none. A folder may have been an agent before (a re-register
-  // after a rename, a workspace pointed at again), and those files are the
-  // agent's own work: overwriting them deletes what it had learned.
+  // the SOUL.md, NOPE.md, MEMORY.md and HEARTBEAT.md every new agent has, each
+  // written only where the folder has none. The folder is the person's, an
+  // agent can call this door, and a file already there is someone's work.
   describe('the files a new agent starts with', () => {
     const file = (dir: string, name: string) => path.join(dir, '.dork', name);
     const read = (dir: string, name: string) => fs.readFile(file(dir, name), 'utf-8');
+    const lead = (dir: string) =>
+      request(fixtureServer)
+        .post('/api/mesh/agents')
+        .send({ path: dir, overrides: { name: 'lead', runtime: 'doe' } });
     /** The registry writing the agent file it mints, as the real one does. */
     const mintsAgentFile = () =>
       meshCore.registerByPath.mockImplementation(async (dir: string) => {
-        const manifest = { ...MOCK_MANIFEST, runtime: 'doe' };
+        const manifest = { ...MOCK_MANIFEST, displayName: 'Lead One', runtime: 'doe' };
         await fs.mkdir(path.join(dir, '.dork'), { recursive: true });
         await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(manifest), 'utf-8');
         return manifest;
       });
 
-    it('writes MEMORY.md, and HEARTBEAT.md for a runtime that beats, where the folder has none', async () => {
+    it('gives a folder with none of the four all four', async () => {
       const dir = await tempDir();
       mintsAgentFile();
 
-      const res = await request(fixtureServer)
-        .post('/api/mesh/agents')
-        .send({ path: dir, overrides: { name: 'lead', runtime: 'doe' } });
-
-      expect(res.status).toBe(201);
+      expect((await lead(dir)).status).toBe(201);
+      // Display name first, as the creator writes it.
+      expect(await read(dir, 'SOUL.md')).toContain('Lead One');
+      expect(await read(dir, 'NOPE.md')).not.toBe('');
       expect(await read(dir, 'MEMORY.md')).toContain('can come up in ANY conversation');
       expect(await read(dir, 'HEARTBEAT.md')).not.toBe('');
     });
 
-    it('never overwrites a MEMORY.md or HEARTBEAT.md the folder already holds', async () => {
+    it('keeps the SOUL.md and MEMORY.md a folder holds byte for byte, and adds the other two', async () => {
       const dir = await tempDir();
       await fs.mkdir(path.join(dir, '.dork'));
+      await fs.writeFile(file(dir, 'SOUL.md'), 'I am who I wrote.\n');
       await fs.writeFile(file(dir, 'MEMORY.md'), '- years of notes\n');
-      await fs.writeFile(file(dir, 'HEARTBEAT.md'), '# my own beat\n');
       mintsAgentFile();
 
-      const res = await request(fixtureServer)
-        .post('/api/mesh/agents')
-        .send({ path: dir, overrides: { name: 'lead', runtime: 'doe' } });
-
-      expect(res.status).toBe(201);
+      expect((await lead(dir)).status).toBe(201);
+      expect(await read(dir, 'SOUL.md')).toBe('I am who I wrote.\n');
       expect(await read(dir, 'MEMORY.md')).toBe('- years of notes\n');
-      expect(await read(dir, 'HEARTBEAT.md')).toBe('# my own beat\n');
+      expect(await read(dir, 'NOPE.md')).not.toBe('');
+      expect(await read(dir, 'HEARTBEAT.md')).not.toBe('');
     });
 
-    it('leaves a folder it adopted exactly as it was', async () => {
+    it('writes nothing into a folder that already has an agent file', async () => {
       const dir = await tempDir();
       await fs.mkdir(path.join(dir, '.dork'));
       await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(MOCK_MANIFEST), 'utf-8');
@@ -239,7 +239,7 @@ describe('POST /api/mesh/agents', () => {
       const res = await request(fixtureServer).post('/api/mesh/agents').send({ path: dir });
 
       expect(res.status).toBe(201);
-      await expect(fs.access(file(dir, 'MEMORY.md'))).rejects.toThrow();
+      expect(await fs.readdir(path.join(dir, '.dork'))).toEqual(['agent.json']);
     });
   });
 
