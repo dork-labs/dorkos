@@ -536,6 +536,9 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
       [destructive.approvalId, { answer: 'once' }],
       [act.approvalId, { answer: 'always' }],
       [act.approvalId, { answer: 'once' }],
+      // Wi-Fi is refused before the body is read, as the old grant door did.
+      [act.approvalId, {}],
+      [act.approvalId, { answer: 'forever' }],
     ] as const) {
       const refused = await decide(server, id, body);
       expect(refused.status).toBe(403);

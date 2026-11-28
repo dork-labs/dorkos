@@ -26,12 +26,14 @@
 import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
 import { personProofMatches } from '../services/core/auth/person-proof.js';
 import { Hono, type Context } from 'hono';
-import type {
-  SignedInDeviceList,
-  SignOutEverywhereElseResult,
+import {
+  WifiSignInDecisionSchema,
+  type SignedInDeviceList,
+  type SignOutEverywhereElseResult,
+  type WifiSignInRequestList,
 } from '@dorkos/shared/signed-in-devices';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
@@ -59,7 +61,6 @@ import { passkeyChecked } from '../http/sign-in/passkey-check.js';
 import { classifyRequest } from '../lib/request-classifier.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { recordSignInTrustChange } from '../services/core/auth/auth-audit.js';
-import type { WifiSignInRequestList } from '@dorkos/shared/signed-in-devices';
 import { isOwnOriginJsonWrite } from '../lib/http/own-origin-write.js';
 
 /** Who is asking, once they are known to be a person. */
@@ -235,13 +236,13 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     const owner = await ownerAtTheMac(c, true);
     if (owner instanceof Response) return owner;
     const viewId = c.req.param('id');
-    const body = (readJsonBody(c) ?? null) as { answer?: unknown; passkey?: unknown } | null;
-    if (body?.answer === 'decline') {
+    // Strict: a decline carrying a passkey, or any extra key, is refused before anything happens.
+    const parsed = WifiSignInDecisionSchema.safeParse(readJsonBody(c) ?? null);
+    if (!parsed.success) return validationProblem(c, parsed.error);
+    const body = parsed.data;
+    if (body.answer === 'decline') {
       declineWifiSignIn(viewId);
       return c.body(null, 204);
-    }
-    if (body?.answer !== 'approve') {
-      return problem(c, 'invalid_request', { detail: 'Say approve or decline.' });
     }
     const gone = (): Response =>
       problem(c, 'not_found', { detail: 'That request has ended. Ask the device to try again.' });

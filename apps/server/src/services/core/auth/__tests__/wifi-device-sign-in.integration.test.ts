@@ -332,15 +332,14 @@ describe('a one-time code from this computer', () => {
   });
 
   // One door, two answers. Decline only turns a device away: it never asks for a
-  // passkey check and never spends one, so a check stays good for its own request.
+  // passkey check, and a decline carrying one is refused before anything happens.
   it('declines with no passkey check, and never spends one', async () => {
     await post('/api/wifi-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     const asked = await decide(viewId, { answer: 'approve' });
     expect(asked.status).toBe(428);
     const passkey = passkeyResponse(asked.body.options.challenge);
-    const other = await decide('nope', { answer: 'decline', passkey });
-    expect(other.status).toBe(204);
+    expect((await decide(viewId, { answer: 'decline', passkey })).status).toBe(400);
     expect((await decide(viewId, { answer: 'approve', passkey })).status).toBe(200);
     await post('/api/wifi-sign-in/start', 'wifi').send({});
     const next = await newestRequestId();
@@ -348,7 +347,7 @@ describe('a one-time code from this computer', () => {
     expect((await decide(next, { answer: 'approve' })).status).toBe(404);
   });
 
-  it.each([{}, { answer: 'allow' }, { passkey: {} }])(
+  it.each([{}, { answer: 'allow' }, { passkey: {} }, { answer: 'approve', extra: 1 }])(
     'refuses %j and approves nothing',
     async (body) => {
       await post('/api/wifi-sign-in/start', 'wifi').send({});
@@ -386,7 +385,7 @@ describe('a one-time code from this computer', () => {
       const url = `/api/devices/sign-in-requests/${await newestRequestId()}/decision`;
       const res = await post(url, 'direct', deskCookie)
         .set('X-DorkOS-Password', PASSWORD)
-        .send({ answer: 'approve', password: PASSWORD });
+        .send({ answer: 'approve' });
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('passkey_needed');
       expect(res.body.code).not.toBe('STEP_UP_REQUIRED');
@@ -402,7 +401,7 @@ describe('what a Wi-Fi device may do', () => {
     let req = post('/api/sessions', 'wifi', cookie);
     if (pageHeaders) req = req.set('Sec-Fetch-Site', 'same-origin');
     else req = req.unset('Origin');
-    return req.send({ answer: 'approve' });
+    return req.send({});
   };
 
   it('holds the owner’s own turns while the device is not allowed', async () => {

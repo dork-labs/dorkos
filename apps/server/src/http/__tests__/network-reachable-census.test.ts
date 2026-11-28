@@ -190,10 +190,12 @@ describe('a held device on a network-reachable document review route', () => {
   it('keeps clearing reachable from a held device, and a replay from a device let run agents', async () => {
     seedOwner();
     const workReview = { replay: vi.fn(), clear: vi.fn() };
-    const clear = await request(fromDevice('laptop', workReview)).post(
-      '/api/canvas/docs/doc-1/work/batch-1/clear'
-    );
+    const clear = await request(fromDevice('laptop', workReview))
+      .patch('/api/canvas/docs/doc-1/work/batch-1')
+      .send({ status: 'set-aside' });
+    expect(clear.status).not.toBe(404);
     expect(clear.body.detail).not.toBe(HELD_DEVICE_REPLAY);
+    expect(workReview.clear).toHaveBeenCalledOnce();
     const replay = await request(fromDevice('phone', workReview)).post(
       '/api/canvas/docs/doc-1/work/batch-1/replay'
     );

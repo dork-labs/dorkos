@@ -11,6 +11,7 @@ import {
   SignedInDeviceListSchema,
   SignOutEverywhereElseResultSchema,
   WifiSignInApprovalSchema,
+  WifiSignInDecisionSchema,
   WifiSignInRequestListSchema,
 } from '@dorkos/shared/signed-in-devices';
 import { problemResponse } from '../../openapi/problem-openapi.js';
@@ -160,27 +161,27 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
       'second sends `{ answer: "approve", passkey }`, the browser’s response to it. Each check ' +
       'approves one request once. With no passkey on this computer it answers `409` ' +
       '(`passkey_needed`). `{ answer: "decline" }` turns the device away and answers `204`; it ' +
-      'never asks for or uses a passkey. Only for the owner at the computer DorkOS runs on, from ' +
+      'never asks for a passkey, and a decline that carries one is refused. Only for the owner at the computer DorkOS runs on, from ' +
       'the app’s own page.',
     request: {
       params: z.object({ id: z.string() }),
       body: {
         required: true,
         content: {
-          'application/json': {
-            schema: z.discriminatedUnion('answer', [
-              z.object({ answer: z.literal('approve'), passkey: z.unknown().optional() }),
-              z.object({ answer: z.literal('decline') }),
-            ]),
-          },
+          'application/json': { schema: WifiSignInDecisionSchema },
         },
       },
     },
     responses: {
       200: json(WifiSignInApprovalSchema, 'Approved: the code to type on the device'),
       204: { description: 'Declined' },
-      400: problemResponse('`answer` is neither `approve` nor `decline` (`invalid_request`)'),
-      401: problemResponse('The passkey check did not pass (`passkey_refused`)'),
+      400: problemResponse(
+        'The body is not exactly `{ answer: "approve", passkey? }` or `{ answer: "decline" }` ' +
+          '(`invalid_request`); nothing is approved, declined or spent'
+      ),
+      401: problemResponse(
+        'Not signed in (`unauthenticated`), or the passkey check did not pass (`passkey_refused`)'
+      ),
       403: PEOPLE_ONLY,
       404: problemResponse('That request has ended (`not_found`)'),
       409: PASSKEY_CONFLICT,

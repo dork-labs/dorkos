@@ -549,11 +549,6 @@ export function createApprovalsRoutes(
 
   /** A yes, once or from now on, for a caller the person bars already let through. */
   const grant = async (c: DecisionContext, authority: Person, answer: ApprovalAnswer) => {
-    // Wi-Fi may only deny (DOR-3648). That covers every narrower Wi-Fi bar:
-    // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
-    // paid run (DOR-4204 PR 2, Security Must 2).
-    const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));
-    if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
     const spend = approvals.answerScope(c.req.param('id'))?.spend === true;
     const id = c.req.param('id');
     // A paid run's bars, at the tap and again at a held answer's confirmation.
@@ -716,11 +711,20 @@ export function createApprovalsRoutes(
   };
 
   // POST /:id/decision -- a person's answer: once, always, or deny with a reason.
-  // The person bars come first, before the body is read, for every answer alike.
+  // The order is the old grant's and deny's: the person bars, then (for anything
+  // but a deny) the Wi-Fi refusal, and only then the body's own checks.
   router.post('/:id/decision', async (c) => {
     const authority = personOrRefuse(c);
     if (authority instanceof Response) return authority;
-    const parsed = ApprovalDecisionBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
+    const raw = readJsonBody(c, { emptyAs: {} });
+    if ((raw as { answer?: unknown } | null)?.answer !== 'deny') {
+      // Wi-Fi may only deny (DOR-3648). That covers every narrower Wi-Fi bar:
+      // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
+      // paid run (DOR-4204 PR 2, Security Must 2).
+      const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));
+      if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+    }
+    const parsed = ApprovalDecisionBodySchema.safeParse(raw);
     if (!parsed.success) return validationProblem(c, parsed.error);
     const body = parsed.data;
     return body.answer === 'deny'
