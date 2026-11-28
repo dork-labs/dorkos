@@ -123,6 +123,6 @@ else if (mode === 'warm' || mode === 'cold') {
   const read = await reader(leg, folder);
   if (mode === 'warm') await timed(read, 100);
   const times = await timed(read, mode === 'warm' ? 10_000 : AGENTS);
-  console.log(JSON.stringify({ mode, leg, times }));
-  process.exit(0);
+  // Exit only once the line is written: a pipe takes 64 KB at a time, and exit would cut it.
+  process.stdout.write(`${JSON.stringify({ mode, leg, times })}\n`, () => process.exit(0));
 } else throw new Error('usage: gate2.mjs setup|warm|cold ...');
