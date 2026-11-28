@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(spaces): a burst of sign-ups no longer waits on itself for database connections'
+  - 'fix(spaces): list kysely as offline in the outbound census'
   - 'fix(spaces): a burst of sign-ups no longer waits on itself for database connections (DOR-5514)'
 ---
 
