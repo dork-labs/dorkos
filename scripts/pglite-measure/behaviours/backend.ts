@@ -1,5 +1,6 @@
 /** The backend a behaviour test runs on, from PGLITE_MEASURE_BACKEND (see ../vitest.config.ts). */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
@@ -11,11 +12,19 @@ import { openStore } from '../store.ts';
 /** The backend of this run. */
 export const BACKEND = (process.env.PGLITE_MEASURE_BACKEND ?? 'pglite') as Backend;
 
-/** A free port for one test's space app; never 4242, 6242, 6241 or 6481. */
-let nextPort = Number(process.env.PGLITE_MEASURE_PORT_BASE ?? 7810);
-export function freePort(): number {
-  nextPort += 1;
-  return nextPort;
+/** A port the system says is free; never 4242, 6242, 6241 or 6481. */
+export async function freePort(): Promise<number> {
+  for (;;) {
+    const port = await new Promise<number>((resolve, reject) => {
+      const server = createServer();
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        const address = server.address();
+        server.close(() => resolve(typeof address === 'object' && address ? address.port : 0));
+      });
+    });
+    if (![4242, 6242, 6241, 6481].includes(port)) return port;
+  }
 }
 
 /** An empty database on this backend, with a URL the space code's `pg` reaches. */
@@ -45,4 +54,11 @@ export async function emptyDatabase(): Promise<{
   const url = new URL(POSTGRES_ADMIN_URL);
   url.pathname = `/${name}`;
   return { url: url.toString(), async drop() {} };
+}
+
+/** Write one result line for the note to PGLITE_RECORD_LOG (and the console). */
+export function record(line: string): void {
+  const text = `${new Date().toISOString()} ${BACKEND} ${line}`;
+  console.log(`[record] ${text}`);
+  if (process.env.PGLITE_RECORD_LOG) appendFileSync(process.env.PGLITE_RECORD_LOG, `${text}\n`);
 }

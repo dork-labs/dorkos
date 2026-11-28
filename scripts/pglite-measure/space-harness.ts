@@ -211,3 +211,69 @@ export async function post(
   const body = (await response.json().catch(() => ({}))) as { seq?: string; id?: string };
   return { status: response.status, body };
 }
+
+/** An open live stream on one channel, read frame by frame. */
+export interface LiveEvents {
+  /** Wait for a frame whose data contains `needle`. */
+  waitFor(needle: string, timeoutMs?: number): Promise<string>;
+  close(): void;
+}
+
+/** Open `GET .../channels/:id/events` as `token`. */
+export async function openEvents(
+  space: RunningSpace,
+  fixture: Fixture,
+  channelId: string,
+  token: string
+): Promise<LiveEvents> {
+  const abort = new AbortController();
+  const response = await fetch(
+    `${space.baseUrl}/api/v1/communities/${fixture.communityId}/channels/${channelId}/events`,
+    { headers: { authorization: `Bearer ${token}` }, signal: abort.signal }
+  );
+  if (!response.ok || !response.body) throw new Error(`events answered ${response.status}`);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const frames: string[] = [];
+  const waiters: Array<() => void> = [];
+  void (async () => {
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let end = buffer.indexOf('\n\n');
+        while (end >= 0) {
+          frames.push(buffer.slice(0, end));
+          buffer = buffer.slice(end + 2);
+          end = buffer.indexOf('\n\n');
+        }
+        waiters.splice(0).forEach((wake) => wake());
+      }
+    } catch {
+      // closed
+    }
+  })();
+  return {
+    async waitFor(needle, timeoutMs = 10_000) {
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        const hit = frames.find((frame) => frame.includes(needle));
+        if (hit) return hit;
+        const left = deadline - Date.now();
+        if (left <= 0) throw new Error(`no live frame with ${needle} in ${timeoutMs} ms`);
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, left);
+          waiters.push(() => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+      }
+    },
+    close() {
+      abort.abort();
+    },
+  };
+}

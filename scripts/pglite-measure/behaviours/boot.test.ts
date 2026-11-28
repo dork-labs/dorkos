@@ -5,7 +5,7 @@ import { BACKEND, freePort } from './backend.ts';
 
 describe(`space app on ${BACKEND}`, () => {
   it('boots, signs in a writer, and numbers a post', async () => {
-    const space = await startSpace({ backend: BACKEND, port: freePort() });
+    const space = await startSpace({ backend: BACKEND, port: await freePort() });
     try {
       const fixture = await loadFixture(space, 2);
       const first = await post(

@@ -36,6 +36,18 @@ const pgTypes = requireFromPg('pg-types') as {
 };
 const pgUtils = requireFromPg('./lib/utils.js') as { prepareValue(value: unknown): unknown };
 
+const TRACE = process.env.PGLITE_TRACE_LOG;
+let traceSeq = 0;
+/** Append one line to the trace file, when PGLITE_TRACE_LOG names one (debugging only). */
+function trace(event: string, detail = ''): void {
+  if (!TRACE) return;
+  traceSeq += 1;
+  appendFileSync(
+    TRACE,
+    `${Date.now()} ${traceSeq} ${event} ${detail.replace(/\s+/g, ' ').slice(0, 160)}\n`
+  );
+}
+
 /** How long a caller may wait for the one session before it is called a second-connection need. */
 export const WAIT_LIMIT_MS = Number(process.env.PGLITE_WAIT_LIMIT_MS ?? 10_000);
 
@@ -103,6 +115,10 @@ class Session {
 
   acquire(stack: string): Promise<Lease> {
     this.stats.acquisitions += 1;
+    trace(
+      'acquire',
+      `held=${this.holder !== null} queue=${this.queue.length} ${stack.split('\n')[1] ?? ''}`
+    );
     if (!this.holder) return Promise.resolve(this.grant(stack));
     this.stats.waits += 1;
     return new Promise<Lease>((resolve, reject) => {
@@ -131,6 +147,7 @@ class Session {
 
   private grant(stack: string): Lease {
     this.holder = { stack, since: Date.now() };
+    trace('grant', stack.split('\n')[1] ?? '');
     let released = false;
     return {
       release: async () => {
@@ -143,6 +160,7 @@ class Session {
           await this.db.exec('ROLLBACK').catch(() => undefined);
         }
         this.holder = null;
+        trace('release', `queue=${this.queue.length}`);
         const next = this.queue.shift();
         if (!next) return;
         clearTimeout(next.timer);
@@ -268,6 +286,20 @@ function shape(result: Results, rowMode: 'array' | undefined): QueryResult {
  * back when there is more than one result, as pg's simple protocol. Parameters: `query()`.
  */
 async function run(
+  db: PGlite,
+  text: string,
+  values: unknown[] | undefined,
+  rowMode: 'array' | undefined
+): Promise<QueryResult | QueryResult[]> {
+  trace('query', text);
+  try {
+    return await runInner(db, text, values, rowMode);
+  } finally {
+    trace('done', text.slice(0, 40));
+  }
+}
+
+async function runInner(
   db: PGlite,
   text: string,
   values: unknown[] | undefined,
