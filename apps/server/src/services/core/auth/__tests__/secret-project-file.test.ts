@@ -107,6 +107,20 @@ describe('a session secret in the project .env', () => {
     expect(message).not.toContain(SENTINEL);
     // The stored value is not handed out as if nothing happened.
     expect(fs.existsSync(path.join(home, 'better-auth-secret.lock'))).toBe(false);
+    // The evidence was written first, so the next boot's notice still knows.
+    expect(fs.existsSync(path.join(home, RETIRED_MARK))).toBe(true);
+  });
+
+  it('still boots when the first key is made and its mark cannot be written', async () => {
+    // A folder where the mark goes: the write fails.
+    fs.mkdirSync(path.join(home, RETIRED_MARK));
+    const { resolveBetterAuthSecret, warn } = await boot(`BETTER_AUTH_SECRET=${SENTINEL}\n`);
+    const secret = resolveBetterAuthSecret(home);
+    expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(
+      new RegExp(`${SENTINEL}|${secret}|${home}`)
+    );
   });
 
   it('says nothing without evidence the file’s key was in use, though people signed in', async () => {

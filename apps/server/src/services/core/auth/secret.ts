@@ -138,7 +138,14 @@ function resolvePersisted(secretPath: string): string {
   );
   if (claimed.minted) {
     logger.info('[Auth] Generated a persistent session-signing secret', { path: secretPath });
-    if (projectAuthSecretDigest()) markProjectSecretRetired(secretPath);
+    if (projectAuthSecretDigest()) {
+      // Only the notice depends on this mark; a failed write must not stop the boot.
+      try {
+        markProjectSecretRetired(secretPath);
+      } catch {
+        logger.warn('[Auth] Could not record that the project .env sign-in key was retired');
+      }
+    }
   }
   return claimed.value;
 }
@@ -170,6 +177,8 @@ function replaceStoredSecret(secretPath: string): string {
   const fresh = randomBytes(SECRET_BYTES).toString('hex');
   const temp = `${secretPath}.${process.pid}.tmp`;
   try {
+    // The mark goes first, so a replacement cut short never signs people out silently.
+    markProjectSecretRetired(secretPath);
     fs.writeFileSync(temp, fresh, { mode: SECRET_FILE_MODE });
     fs.renameSync(temp, secretPath);
   } catch (err) {
@@ -184,7 +193,6 @@ function replaceStoredSecret(secretPath: string): string {
       { cause: err }
     );
   }
-  markProjectSecretRetired(secretPath);
   logger.info(
     '[Auth] Made a new sign-in key: the stored one matched the project .env file, which can no ' +
       'longer change how DorkOS signs you in.'
