@@ -4316,7 +4316,7 @@ const TemplateBringsSchema = z.object({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/agents/create',
+  path: '/api/agents',
   tags: ['Agents'],
   summary: 'Create an agent',
   description:

@@ -71,7 +71,6 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['host', 'POST', '/api/harness/adopt'],
   ['host', 'POST', '/api/workspaces'],
   ['host', 'POST', '/api/directory'],
-  ['host', 'POST', '/api/agents/create'],
   ['host', 'POST', '/api/extensions/reload'],
   ['host', 'POST', '/api/extensions/x1/enable'],
   ['host', 'POST', '/api/extensions/x1/restart'],
@@ -357,6 +356,8 @@ describe('the Wi-Fi level', () => {
       'POST /api/marketplace/sources/refreshes',
     ],
     ['host', 'POST /api/mesh/deny', 'POST /api/mesh/denied'],
+    // A5: the create door moved onto the collection the in-place create left.
+    ['host', 'POST /api/agents/create', 'POST /api/agents'],
     ['host', 'POST /api/mesh/discover', 'POST /api/discovery/scans'],
     [undefined, 'POST /api/discovery/scan', 'POST /api/discovery/scans'],
     [undefined, 'GET /api/rooms/r/export', 'GET /api/rooms/r/history'],
@@ -377,7 +378,6 @@ describe('the Wi-Fi level', () => {
     for (const [method, path] of [
       ['POST', '/api/harness/adopt'],
       ['POST', '/api/agents'],
-      ['POST', '/api/agents/create'],
       ['POST', '/api/marketplace/packages/p/install'],
       ['POST', '/api/marketplace/packages/p/keep-files'],
       ['POST', '/api/shapes/s/fork'],

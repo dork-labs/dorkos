@@ -264,7 +264,6 @@
     "POST /api/admin/reset/prepare",
     "POST /api/admin/restart",
     "POST /api/agents",
-    "POST /api/agents/create",
     "POST /api/approvals/:id/ask-again",
     "POST /api/approvals/:id/deny",
     "POST /api/approvals/:id/dismiss-suggestion",

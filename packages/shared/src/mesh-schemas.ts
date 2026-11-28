@@ -1174,7 +1174,7 @@ export const CreateAgentOptionsSchema = z
 export type CreateAgentOptions = z.infer<typeof CreateAgentOptionsSchema>;
 
 /**
- * What `POST /api/agents/create` accepts on top of {@link CreateAgentOptions}
+ * What `POST /api/agents` accepts on top of {@link CreateAgentOptions}
  * (DOR-2325): the route reads these itself and never passes them to the
  * creator.
  *
@@ -1200,19 +1200,6 @@ export interface CreateAgentRequestBody extends Omit<CreateAgentOptions, 'skipTe
   approvedTemplateHash?: string;
   confirmationToken?: string;
 }
-
-/** Request body for POST /api/mesh/agents/create */
-export const CreateAgentRequestSchema = z
-  .object({
-    path: z.string().min(1),
-    name: z.string().min(1).optional(),
-    displayName: z.string().max(100).optional(),
-    description: z.string().optional(),
-    runtime: AgentRuntimeSchema.optional().default('claude-code'),
-  })
-  .openapi('CreateAgentRequest');
-
-export type CreateAgentRequest = z.infer<typeof CreateAgentRequestSchema>;
 
 /** Query params for GET /api/mesh/agents */
 export const AgentListQuerySchema = z

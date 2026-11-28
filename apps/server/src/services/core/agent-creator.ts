@@ -2,7 +2,7 @@
  * Agent workspace creation service — shared pipeline for creating new agent
  * workspaces with scaffolded config files.
  *
- * Used by both the HTTP POST /api/agents/create endpoint and the MCP
+ * Used by both the HTTP POST /api/agents endpoint and the MCP
  * `create_agent` tool. Extracts the full creation pipeline (mkdir, scaffold,
  * template download, mesh sync) into a reusable service function.
  *

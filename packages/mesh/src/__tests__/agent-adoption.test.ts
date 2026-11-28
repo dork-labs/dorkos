@@ -233,8 +233,8 @@ describe('MeshCore.onAgentAdopted', () => {
     const adopted = vi.fn();
     mesh.onAgentAdopted(adopted);
 
-    // `createAgentWorkspace` and `POST /api/agents` both write the manifest,
-    // call `syncFromDisk`, then notify the seam themselves.
+    // `createAgentWorkspace` (behind `POST /api/agents`) writes the manifest,
+    // calls `syncFromDisk`, then notifies the seam itself.
     await mesh.syncFromDisk(home);
 
     expect(adopted).not.toHaveBeenCalled();

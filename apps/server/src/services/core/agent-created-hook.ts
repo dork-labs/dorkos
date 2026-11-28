@@ -1,20 +1,18 @@
 /**
  * The agent-created seam — a single process-wide listener fired whenever a new
  * agent is created or registered, regardless of the path that created it: the
- * HTTP routes (`POST /api/agents`, `POST /api/agents/create`), the MCP
+ * HTTP routes (`POST /api/agents`, `POST /api/mesh/agents`), the MCP
  * `create_agent` tool (internal + external server), and the marketplace
  * agent-package install flow all funnel through here.
  *
- * FOUR CALL SITES NOTIFY IT, and between them they cover every way an agent
+ * THREE CALL SITES NOTIFY IT, and between them they cover every way an agent
  * arrives on this machine:
  *
  * - `services/core/agent-creator.ts` (`createAgentWorkspace`) — the full
- *   pipeline, which `POST /api/agents/create`, the MCP `create_agent` tool and
+ *   pipeline, which `POST /api/agents`, the MCP `create_agent` tool and
  *   the marketplace agent install all funnel through;
- * - `routes/agents.ts` (`POST /api/agents`) — the register path, which writes
- *   the manifest itself rather than going through `createAgentWorkspace`, and
- *   so must notify directly;
- * - `routes/mesh.ts` (`POST /api/mesh/agents`) and the `mesh_register` MCP tool
+ * - `services/mesh/doors/mesh-write-capabilities.ts` (`POST /api/mesh/agents`)
+ *   and the `mesh_register` MCP tool
  *   — mesh registration by path, which goes through `MeshCore.registerByPath`
  *   and so also bypasses `createAgentWorkspace` (DOR-1042);
  * - `index.ts`, wired to `MeshCore.onAgentAdopted` — a discovery scan walking
@@ -23,9 +21,9 @@
  *   re-seeing a known agent notifies nothing (DOR-1042).
  *
  * `MeshCore.syncFromDisk` deliberately does NOT notify, even though it shares
- * the auto-import pipeline with the scan: its callers are the first two sites
- * above, which write the manifest, sync it, and then announce the agent
- * themselves. Notifying there too would seat every created agent twice.
+ * the auto-import pipeline with the scan: its caller is the first site above,
+ * which writes the manifest, syncs it, and then announces the agent itself.
+ * Notifying there too would seat every created agent twice.
  *
  * NOT EVERY ARRIVAL IS AN EVENT. Each call site declares an `origin`, and the
  * reactions read it: every arrival takes its #team seat and re-binds waiting
@@ -81,12 +79,12 @@ export interface CreatedAgentInfo {
    * Set by `createAgentWorkspace`, and by nothing else: this workspace is one
    * the creation PIPELINE built and is about to project itself.
    *
-   * It exists because `origin` cannot answer the question a reaction actually
-   * has. `POST /api/agents` says `'created'` too — it mints a manifest at a path
-   * a person named — but it scaffolds no instruction files and projects
-   * nothing, so a reaction that skipped every `'created'` arrival would skip a
-   * person pointing an agent at their own repository. This flag is the FACT
-   * instead of a proxy for it: the pipeline scaffolds `AGENTS.md` and the
+   * It exists because `origin` answers a different question (is this news?)
+   * from the one a reaction has (did something already project this folder?).
+   * A route that once minted a manifest at a path a person named said
+   * `'created'` too and projected nothing; reading the string would have
+   * skipped a person pointing an agent at their own repository. This flag is
+   * the FACT instead of a proxy for it: the pipeline scaffolds `AGENTS.md` and the
    * per-harness pointers, then runs `projectAgentWorkspace` a few lines after
    * this notify, deliberately Claude-Code-only with every package's hooks
    * denied (contract HK-08). A second projector reacting to the same arrival

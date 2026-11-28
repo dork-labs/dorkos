@@ -212,7 +212,7 @@ describe('runAgentCreate with a template (DOR-2325)', () => {
 });
 
 describe('runAgentCreate', () => {
-  it('POSTs to /api/agents/create with directory mapped from --path', async () => {
+  it('POSTs to /api/agents with directory mapped from --path', async () => {
     apiCallMock.mockResolvedValue({ id: 'new', name: 'my-bot', _path: '/tmp/my-bot' });
     const code = await runAgentCreate({
       name: 'my-bot',
@@ -223,7 +223,7 @@ describe('runAgentCreate', () => {
       json: false,
     });
     expect(code).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/agents/create', {
+    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/agents', {
       name: 'my-bot',
       directory: '/tmp/my-bot',
     });

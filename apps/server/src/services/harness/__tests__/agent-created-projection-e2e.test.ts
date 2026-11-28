@@ -50,9 +50,12 @@ vi.mock('../../core/config-manager.js', () => ({
   },
 }));
 
+import type { MeshCore } from '@dorkos/mesh';
 import { initBoundary } from '../../../lib/boundary.js';
-import { createAgentsRoutes } from '../../../routes/agents.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
+import { meshDomain } from '../../mesh/doors/mesh-capabilities.js';
+import { meshDoorPorts } from '../../../routes/__tests__/mesh/mesh-read-views.js';
 import { createAgentWorkspace } from '../../core/agent-creator.js';
 import { notifyAgentCreated, setOnAgentCreated } from '../../core/agent-created-hook.js';
 import { runAgentCreatedProjection } from '../project-on-agent-created.js';
@@ -62,8 +65,24 @@ let boundaryRoot = '';
 let dorkHome = '';
 const staged: string[] = [];
 
+/**
+ * The registry behind the mesh register door: it mints the manifest the door
+ * asked for and nothing else, so what lands in the folder is the projection's.
+ */
+const meshCore = {
+  registerByPath: vi.fn(async (_path: string, partial: { name?: string }) => ({
+    id: 'AGENT2',
+    name: partial.name ?? 'unnamed',
+    runtime: 'claude-code',
+  })),
+} as unknown as MeshCore;
+
 const testServer = listeningServer(
-  honoGroupListener({ path: '/api/agents', routes: createAgentsRoutes() })
+  honoGroupListener(
+    capabilityGroup(meshDomain, {
+      meshDeps: { meshCore, ...meshDoorPorts },
+    })
+  )
 );
 
 beforeAll(async () => {
@@ -193,20 +212,19 @@ describe('an agent pointed at a project, end to end', () => {
     expect(existsSync(join(workspace, '.codex'))).toBe(false);
   });
 
-  it('J-03, IN-01: POST /api/agents projects the folder a person named', async () => {
-    // Not the pipeline: this route mints a manifest at a directory somebody
-    // chose and scaffolds nothing else. It says `origin: 'created'` all the
-    // same, so skipping on that string would skip the very journey J-03 is
-    // about. Driven through the real router, so the seam it notifies is the
-    // production one rather than a call written in this file.
+  it('J-03, IN-01: POST /api/mesh/agents projects the folder a person named', async () => {
+    // Not the pipeline: the register door makes an agent of a folder somebody
+    // already works in and projects nothing itself. Driven through the real
+    // door, so the seam it notifies is the production one rather than a call
+    // written in this file.
     //
-    // Seeded defect: guard on `origin === 'created'` instead of the pipeline
-    // flag and both assertions below find nothing.
+    // Seeded defect: guard on anything but the pipeline flag (an `origin`
+    // string, say) and both assertions below can find nothing.
     const repo = stageOpenCodeRepo('route');
 
     const res = await request(testServer)
-      .post('/api/agents')
-      .send({ path: repo, name: 'route-agent', runtime: 'claude-code' });
+      .post('/api/mesh/agents')
+      .send({ path: repo, overrides: { name: 'route-agent', runtime: 'claude-code' } });
 
     expect(res.status).toBe(201);
     expect(manifestHarnesses(repo)).toEqual(['codex', 'opencode', 'claude-code']);
