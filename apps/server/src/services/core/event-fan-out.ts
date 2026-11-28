@@ -282,6 +282,40 @@ class EventFanOut {
   }
 
   /**
+   * Broadcast ONE event rendered two ways: in full to the readers entitled to
+   * its detail, and redacted to the rest. Defence in depth for
+   * `session_status`, whose `activity` on a `blocked` session is the Ask's
+   * detail: only people read this stream today, and every person is entitled,
+   * so the redacted rendering reaches nobody unless a reader that is not a
+   * person ever gets in (spec `ask-entitlement`, review finding 1).
+   *
+   * As {@link broadcast}: in-process listeners are notified ONCE, with the
+   * FULL payload; each rendering is encoded once and kept with the event, so a
+   * replay chooses the same way; both share one seq, `at` and frame id.
+   *
+   * @param eventName - The event name.
+   * @param full - The payload for entitled readers.
+   * @param redacted - The payload for everybody else.
+   * @param entitled - Which readers may have the full one.
+   * @param audience - Which readers get either rendering.
+   */
+  broadcastRedacted(
+    eventName: DorkOsEventType,
+    full: unknown,
+    redacted: unknown,
+    entitled: BroadcastAudience,
+    audience: BroadcastAudience
+  ): void {
+    this.notifyListeners(eventName, full);
+    this.publish(eventName, (place) => ({
+      frame: encodeBroadcast(eventName, full, place),
+      redacted: encodeBroadcast(eventName, redacted, place),
+      entitled,
+      audience,
+    }));
+  }
+
+  /**
    * What a connecting reader is owed: the events after its cursor, or a
    * snapshot when the cursor names nothing this window can serve.
    *

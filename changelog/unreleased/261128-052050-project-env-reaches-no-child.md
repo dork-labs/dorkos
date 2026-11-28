@@ -6,6 +6,7 @@ covers:
   - "fix(server): retire only a stored sign-in key equal to the project .env's (DOR-5481)"
   - 'fix(browser): ps finds itself on the real PATH, so a missing ps stays unavailable observation (DOR-5481)'
   - 'fix(server): the sign-out notice appears only when you really were signed out (DOR-4977)'
+  - "fix(server): the Ask's detail on the events stream goes only to a reader entitled to it, as defence in depth (DOR-4977)"
 ---
 
 ### Changed
