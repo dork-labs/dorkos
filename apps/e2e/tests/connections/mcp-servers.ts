@@ -117,12 +117,15 @@ export function registerMcpServerTests({ apiUrl }: { apiUrl: string }) {
 
         const sheet = page.getByRole('alertdialog');
         await expect(sheet).toContainText(`Add ${SERVER} (made-up-mcp@1.2.3) for all your agents.`);
-        await expect(sheet).toContainText('Settings: NODE_OPTIONS');
-        await expect(sheet).toContainText('Hidden values: MADE_UP_TOKEN');
+        await expect(sheet).toContainText(`Server: ${SERVER}`);
+        await expect(sheet).toContainText('Package: made-up-mcp@1.2.3');
+        // The add sheet names no setting and shows no value (DOR-4978, #4526).
+        await expect(sheet).not.toContainText('NODE_OPTIONS');
+        await expect(sheet).not.toContainText('MADE_UP_TOKEN');
         await expect(sheet).not.toContainText('made-up-value');
-        await expect(sheet.getByText('NODE_OPTIONS changes what the program loads.')).toHaveClass(
-          /text-status-warning-fg/
-        );
+        await expect(
+          sheet.getByText('One of its settings changes what the program loads.', { exact: false })
+        ).toHaveClass(/text-status-warning-fg/);
 
         // The footer every "Confirm it's you" shares: normal size, on the right, Confirm last.
         const cancel = sheet.getByRole('button', { name: 'Cancel' });
