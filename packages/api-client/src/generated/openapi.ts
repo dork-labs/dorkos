@@ -1205,7 +1205,7 @@ export interface paths {
          * The global event stream (SSE, or WebSocket at the same path)
          * @description **Preview.** This operation may change in any release.
          *
-         *     One stream for the chat list and everything else that changes: rooms, tasks, agents, settings, approvals, Relay, extensions. Each SSE frame is `event:` (the event type), `data:` (that type's payload, described below) and, on every event after the opening frames, `id:` (an opaque resume cursor; send it back whole). Every connect opens with `connected` (with `resumed: true` when it picked up from your cursor), then any missed events, then `tunnel_status` with remote access as it is now (never to an agent), then one `session_status` for each chat that is working, waiting on a person or stopped with an error; those opening frames have no `id:`. The server keeps the last 500 events (at most 512 KiB) for replay, filtered with the rights you have when you reconnect. Over SSE a `heartbeat` frame with empty data arrives every 15 seconds. The same path answers a WebSocket upgrade, which is what the DorkOS app uses: each message a JSON frame `{ event, data, id }`, resuming from `?resume=`. An event addressed to a person (settings, the inbox, an ask's detail, remote access) never reaches a reader that presents an agent token.
+         *     One stream for the chat list and everything else that changes: rooms, tasks, agents, settings, approvals, Relay, extensions. Each SSE frame's `data:` is one event, `{ seq, at, type, payload }` (described below): `seq` is its place in this stream (it only grows and may skip). `seq` is `null` on a frame outside the numbering (the opening frames, the cold-connect snapshot, the heartbeat): never store it as a position, and never use it to order or drop a frame. `at` is when the server emitted it, `type` the event type and `payload` its data. `event:` repeats the type and, on every event after the opening frames, `id:` is an opaque resume cursor (send it back whole; read `seq` from `data:`, never from the id). Every connect opens with `connected` (with `resumed: true` when it picked up from your cursor), then any missed events, then `tunnel_status` with remote access as it is now (never to an agent), then one `session_status` for each chat that is working, waiting on a person or stopped with an error; those opening frames have no `id:`. The server keeps the last 500 events (at most 512 KiB, so fewer when events are large) for replay, filtered with the rights you have when you reconnect; a replayed event keeps its first `at`. A `heartbeat` event arrives every 15 seconds. The same path answers a WebSocket upgrade, which is what the DorkOS app uses: each message is the same event, `{ seq, at, type, payload }`, with the cursor beside it as `id`, resuming from `?resume=`. An event addressed to a person (settings, the inbox, an ask's detail, remote access) never reaches a reader that presents an agent token.
          */
         get: operations["events.get"];
         put?: never;
@@ -4164,7 +4164,7 @@ export interface paths {
          * List notification history
          * @description **Preview.** This operation may change in any release.
          *
-         *     Newest first, cursor-paged. Filters are lenses, not a search. A caller that is not entitled to the operator view reads an empty list rather than a refusal, so a response never says that notifications exist.
+         *     Newest first (by id, which never changes), a page at a time: pass `nextCursor` back as `cursor` for the next page; it is null on the last one, and a cursor this list did not give is refused. Filters are lenses, not a search. A caller that is not entitled to the operator view reads an empty list rather than a refusal, so a response never says that notifications exist.
          */
         get: operations["notifications.list"];
         put?: never;
@@ -5468,7 +5468,7 @@ export interface paths {
          * Read the audit log
          * @description **Preview.** This operation may change in any release.
          *
-         *     Read the DorkOS audit log: every action anyone took, person or agent, newest first. Filter by actorId (who did it), targetId (what it was done to), action (a prefix such as "config." or "runtime.tool_used"), operation, sessionId, and a since/until time window. Page backwards by passing nextBeforeSeq as beforeSeq. You see every action and every agent's work; a person's private chat and sign-in details are not shown to agents.
+         *     Read the DorkOS audit log: every action anyone took, person or agent, newest first. Filter by actorId (who did it), targetId (what it was done to), action (a prefix such as "config." or "runtime.tool_used"), operation, sessionId, and a since/until time window. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor for the next page; nextCursor is null on the last one. You see every action and every agent's work; a person's private chat and sign-in details are not shown to agents.
          */
         get: operations["audit.query"];
         put?: never;
@@ -5512,7 +5512,7 @@ export interface paths {
          * Read one account’s history
          * @description **Preview.** This operation may change in any release.
          *
-         *     Everything one account did, had done to it, or had done on its behalf, newest first: the per-account timeline of the audit log. accountId is an agent id, a person’s account id, or the install id the owner had before making an account (the two are read as one). The same filters and paging as reading the whole log.
+         *     Everything one account did, had done to it, or had done on its behalf, newest first: the per-account timeline of the audit log. accountId is an agent id, a person’s account id, or the install id the owner had before making an account (the two are read as one). The same filters as reading the whole log, and it comes a page at a time the same way: pass nextCursor back as cursor; null on the last page.
          */
         get: operations["audit.account_timeline"];
         put?: never;
@@ -8658,26 +8658,6 @@ export interface paths {
         patch: operations["permissions.updateDefaults"];
         trace?: never;
     };
-    "/api/permissions/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the permission history
-         * @description Every permission change, newest first, with who made it. With `agentId`, the changes that touched that agent, bulk changes included.
-         */
-        get: operations["permissions.listHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/permissions/history/{eventId}/undo": {
         parameters: {
             query?: never;
@@ -9060,6 +9040,26 @@ export interface paths {
          * @description End all use of this computer from the web now: pause the link and close the live relay, as Pause does. A person’s only.
          */
         post: operations["session-relay.end_presence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the permission history
+         * @description Every permission change, newest first, with who made it and whether it has an Undo. With agentId, the changes that touched that agent, bulk changes included. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor for the next page; nextCursor is null on the last one.
+         */
+        get: operations["permissions.view_history"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10488,6 +10488,438 @@ export interface components {
         } | {
             /** @description A direct message holding only the person and one agent. Any other room is refused with NOT_A_DIRECT_CHAT, because it opens as a room. */
             roomId: string;
+        };
+        DorkOsEvent: {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "connected";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "heartbeat";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_upserted";
+            payload: {
+                /** @enum {string} */
+                type: "session_upserted";
+                session: components["schemas"]["Session"];
+            };
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_removed";
+            payload: {
+                /** @enum {string} */
+                type: "session_removed";
+                sessionId: string;
+            };
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_status";
+            payload: {
+                /** @enum {string} */
+                type: "session_status";
+                sessionId: string;
+                cwd?: string;
+                retiredSessionId?: string;
+                status: components["schemas"]["SessionStatus"];
+            };
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_list_invalidated";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "account_usage";
+            payload: components["schemas"]["AccountUsage"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "interaction_pending";
+            payload: components["schemas"]["InteractionPendingEvent"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "interaction_resolved";
+            payload: components["schemas"]["InteractionResolvedEvent"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "approval_pending";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "approval_resolved";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "standing_pending";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "standing_resolved";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "notification";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "notification_read";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "read_cursor";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_created";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_updated";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_member_added";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_member_removed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_activity";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_presence";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_awaiting";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_connected";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_message";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_backpressure";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_signal";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_flow";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_dead_letter";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_bindings_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_adapters_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_chat_unclaimed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_chat_unclaimed_burst";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "connector_agent_requests_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "tasks_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "task_run_failed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "task_run_finished";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "task_run_updated";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "agents_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "agent_pauses_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "mesh_liveness_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "extension_reloaded";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "capabilities_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "commands_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "marketplace_dev_link_reloaded";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "config_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "keep_awake_status";
+            payload: components["schemas"]["KeepAwakeStatus"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "tunnel_status";
+            payload: components["schemas"]["TunnelStatus"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_relay_presence";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "local_browser_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "community_connections_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @description `ext:<extensionId>:<event>`, an event an extension emits. */
+            type: string;
+            payload?: unknown;
         };
         Session: {
             warnings?: components["schemas"]["SessionLaunchWarning"][];
@@ -13985,6 +14417,7 @@ export interface components {
         };
         ListNotificationsResponse: {
             notifications: components["schemas"]["Notification"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
             unreadCount: number;
         };
@@ -14413,7 +14846,8 @@ export interface components {
         };
         AuditQueryResult: {
             events: components["schemas"]["AuditEvent"][];
-            nextBeforeSeq?: number;
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
         };
         AuditEvent: {
             seq: number;
@@ -15328,74 +15762,6 @@ export interface components {
             applyToAgents?: string[];
             surface: components["schemas"]["PermissionSurface"];
         };
-        PermissionHistoryResponse: {
-            items: components["schemas"]["PermissionHistoryEntry"][];
-            nextCursor: string | null;
-        };
-        PermissionHistoryEntry: {
-            id: string;
-            occurredAt: string;
-            actorLabel: string;
-            actorDetail: string | null;
-            summary: string;
-            metadata: {
-                changes: {
-                    target: {
-                        /** @enum {string} */
-                        kind: "default";
-                    } | {
-                        /** @enum {string} */
-                        kind: "agent";
-                        agentId: string;
-                        agentPath: string;
-                        agentName: string;
-                    };
-                    key: {
-                        /** @enum {string} */
-                        kind: "preset";
-                    } | {
-                        /** @enum {string} */
-                        kind: "area";
-                        area: components["schemas"]["PermissionAreaId"];
-                    } | {
-                        /** @enum {string} */
-                        kind: "action";
-                        action: string;
-                        area: components["schemas"]["PermissionAreaId"];
-                    } | {
-                        /** @enum {string} */
-                        kind: "files";
-                        runtime?: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "chat";
-                        sessionId: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "account";
-                        accountId: string;
-                        accountName: string;
-                    };
-                    before: string | null;
-                    after: string | null;
-                }[];
-                surface: components["schemas"]["PermissionSurface"];
-                attribution: components["schemas"]["PermissionAttribution"];
-                approvalId?: string;
-                undoOf?: string;
-                /** @enum {string} */
-                origin?: "arrival-screen" | "extension-removed";
-                note?: string;
-                roseChats?: string[];
-                presetSnapshot?: {
-                    preset: string | null;
-                    defaults: components["schemas"]["PermissionOverrides"];
-                    trustStop: string | null;
-                };
-            };
-            undoable: boolean;
-            undone: boolean;
-        };
         UndoPermissionChangeResponse: {
             changes: {
                 target: {
@@ -15568,6 +15934,75 @@ export interface components {
         };
         ProfileAvatarResponse: {
             imageUrl: string;
+        };
+        PermissionHistoryResponse: {
+            entries: components["schemas"]["PermissionHistoryEntry"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        PermissionHistoryEntry: {
+            id: string;
+            occurredAt: string;
+            actorLabel: string;
+            actorDetail: string | null;
+            summary: string;
+            metadata: {
+                changes: {
+                    target: {
+                        /** @enum {string} */
+                        kind: "default";
+                    } | {
+                        /** @enum {string} */
+                        kind: "agent";
+                        agentId: string;
+                        agentPath: string;
+                        agentName: string;
+                    };
+                    key: {
+                        /** @enum {string} */
+                        kind: "preset";
+                    } | {
+                        /** @enum {string} */
+                        kind: "area";
+                        area: components["schemas"]["PermissionAreaId"];
+                    } | {
+                        /** @enum {string} */
+                        kind: "action";
+                        action: string;
+                        area: components["schemas"]["PermissionAreaId"];
+                    } | {
+                        /** @enum {string} */
+                        kind: "files";
+                        runtime?: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "chat";
+                        sessionId: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "account";
+                        accountId: string;
+                        accountName: string;
+                    };
+                    before: string | null;
+                    after: string | null;
+                }[];
+                surface: components["schemas"]["PermissionSurface"];
+                attribution: components["schemas"]["PermissionAttribution"];
+                approvalId?: string;
+                undoOf?: string;
+                /** @enum {string} */
+                origin?: "arrival-screen" | "extension-removed";
+                note?: string;
+                roseChats?: string[];
+                presetSnapshot?: {
+                    preset: string | null;
+                    defaults: components["schemas"]["PermissionOverrides"];
+                    trustStop: string | null;
+                };
+            };
+            undoable: boolean;
+            undone: boolean;
         };
         FoundClaudeFolder: {
             path: string;
@@ -20548,30 +20983,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An SSE stream; each frame's `data:` is the payload of its `event:` type. */
+            /** @description An SSE stream; each frame's `data:` is one `DorkOsEvent`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": {
-                        /** @enum {string} */
-                        type: "session_upserted";
-                        session: components["schemas"]["Session"];
-                    } | {
-                        /** @enum {string} */
-                        type: "session_removed";
-                        sessionId: string;
-                    } | {
-                        /** @enum {string} */
-                        type: "session_status";
-                        sessionId: string;
-                        cwd?: string;
-                        retiredSessionId?: string;
-                        status: components["schemas"]["SessionStatus"];
-                    } | components["schemas"]["InteractionPendingEvent"] | components["schemas"]["InteractionResolvedEvent"] | components["schemas"]["AccountUsage"] | components["schemas"]["KeepAwakeStatus"] | components["schemas"]["TunnelStatus"] | {
-                        [key: string]: unknown;
-                    };
+                    "text/event-stream": components["schemas"]["DorkOsEvent"];
                 };
             };
             /** @description `temporarily_unavailable`: too many live connections are open. Try again soon. */
@@ -36992,7 +37410,11 @@ export interface operations {
     "notifications.list": {
         parameters: {
             query?: {
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `before` was removed; page with `cursor`. */
                 before?: string;
                 agentId?: string;
                 sessionId?: string;
@@ -46754,7 +47176,11 @@ export interface operations {
                 sessionId?: string;
                 since?: string;
                 until?: string;
-                beforeSeq?: number;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `beforeSeq` was removed; page with `cursor`. */
+                beforeSeq?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -46985,7 +47411,11 @@ export interface operations {
                 sessionId?: string;
                 since?: string;
                 until?: string;
-                beforeSeq?: number;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `beforeSeq` was removed; page with `cursor`. */
+                beforeSeq?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -59673,31 +60103,6 @@ export interface operations {
             };
         };
     };
-    "permissions.listHistory": {
-        parameters: {
-            query?: {
-                agentId?: string;
-                before?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Permission changes */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PermissionHistoryResponse"];
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
     "permissions.undoHistory": {
         parameters: {
             query?: never;
@@ -61626,6 +62031,125 @@ export interface operations {
                             lastSeenAt: string;
                         }[];
                     };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.view_history": {
+        parameters: {
+            query?: {
+                /** @description Only the changes that touched this agent, bulk changes included. */
+                agentId?: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `before` was removed; page with `cursor`. */
+                before?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the permission history result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionHistoryResponse"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
