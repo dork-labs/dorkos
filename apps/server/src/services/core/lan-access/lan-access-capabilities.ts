@@ -21,7 +21,9 @@ import { defineCapability, type CapabilityDomain } from '../capabilities/capabil
  *
  * @param status - Where network access stands right now; read on each call.
  */
-export function createLanAccessReadDomain(status: () => LanAccessStatus): CapabilityDomain {
+export function createLanAccessReadDomain(
+  status: () => LanAccessStatus | Promise<LanAccessStatus>
+): CapabilityDomain {
   return {
     name: 'lan-access',
     capabilities: [

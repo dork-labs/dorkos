@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): four screen reads move onto the capability mount (DOR-4978)'
+  - 'fix(api): the LAN-access read loads its controller only when it runs, and its client call passes its options (DOR-4978)'
 ---
 
 ### Changed

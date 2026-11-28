@@ -49,7 +49,7 @@ export function createRemoteAccessMethods(baseUrl: string) {
     },
 
     async getLanAccess(): Promise<LanAccessStatus> {
-      const answer = await api.call('lan-access.status');
+      const answer = await api.call('lan-access.status', {});
       // The document does not describe this answer yet, so the cast keeps today's type.
       return answer as LanAccessStatus;
     },

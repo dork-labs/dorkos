@@ -88,8 +88,17 @@ import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
-import { lanAccess } from '../lan-access/index.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
+
+/**
+ * Where network access stands, read through a late import: the controller is built when
+ * its module loads (it reads the auth cookie setting), and the registry must not build it
+ * just by being imported (DOR-4978).
+ */
+async function readLanAccessStatus() {
+  const { lanAccess } = await import('../lan-access/index.js');
+  return lanAccess.status();
+}
 
 /**
  * The work graph's reads (DOR-4970), handed what they take from other domains
@@ -222,7 +231,7 @@ export function composeDorkOsCapabilityRegistry(
   // themselves before the runtimes start.
   domains.push(runtimeReadsDomain, ...computerReadsDomains);
   // Where network access stands, on every server as the hand route was (DOR-4978).
-  domains.push(createLanAccessReadDomain(() => lanAccess.status()));
+  domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -318,7 +327,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     sessionReadsDomain,
     runtimeReadsDomain,
     ...computerReadsDomains,
-    createLanAccessReadDomain(() => lanAccess.status()),
+    createLanAccessReadDomain(readLanAccessStatus),
     directoryDomain,
     diffDomain,
     workspacesDomain,
