@@ -195,11 +195,13 @@ const shapeOf = (routePath: string) => routePath.replace(/:\w+|\{\w+\}/g, '{}');
  * the document's own parameter names where they differ from the hand route's
  * (`GET /api/sessions/{sessionId}/events`, DOR-4982).
  */
+/** The document's paths, built once: building the document is slow, and every route asks. */
+let documentedPaths: string[] | undefined;
+
 function documentKey(route: string): string {
   const [method = '', routePath = ''] = route.split(' ');
-  const named = Object.keys(generateOpenAPISpec().paths ?? {}).find(
-    (documented) => shapeOf(documented) === shapeOf(routePath)
-  );
+  documentedPaths ??= Object.keys(generateOpenAPISpec().paths ?? {});
+  const named = documentedPaths.find((documented) => shapeOf(documented) === shapeOf(routePath));
   return `${method} ${named ?? routePath.replace(/:(\w+)/g, '{$1}')}`;
 }
 
