@@ -252,28 +252,30 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
       expect(res.status).toBe(200);
     });
 
-    it('logs no API-key failure for a local-token request, but still does for a real one', async () => {
-      // The operator-visible half of this fix. better-auth's apiKey plugin logs
-      // its own `error`-level "Failed to validate API key" through the DorkOS
-      // logger before returning `{ valid: false }`. Every JSON-RPC round trip to
+    it('looks no key up for a local-token request, but does for a real one, and logs no reason', async () => {
+      // The operator-visible half of this fix. Every JSON-RPC round trip to
       // `/mcp` is a separate POST, so a session with the `dorkos` MCP server
-      // wired in produced roughly four of those per turn — all of them about a
-      // bearer that was never a Better Auth key and was about to be accepted.
+      // wired in made roughly four key lookups per turn, each for a bearer that
+      // was never a Better Auth key and was about to be accepted. The apiKey
+      // plugin's own "Failed to validate API key" line for such a lookup is
+      // dropped by the auth logger (DOR-5313): it named why a key failed.
+      const lookups = vi.spyOn(getAuth()!.api, 'verifyApiKey');
       const errors = vi.spyOn(logger, 'error').mockImplementation(() => {});
       try {
         const ok = await postMcp(server, { auth: `Bearer ${LOCAL_TOKEN}` }).send(MUTATING_CALL);
         expect(ok.status).toBe(200);
-        expect(errors.mock.calls.flat().join(' ')).not.toContain('Failed to validate API key');
+        expect(lookups).not.toHaveBeenCalled();
 
         // The discriminating half: a bearer that really could have been a key
-        // must still report its failure, or this would just be muting the log.
-        errors.mockClear();
+        // is still looked up, or this would just be skipping every key.
         const bad = await postMcp(server, { auth: 'Bearer dork_not_a_real_key' }).send(
           MUTATING_CALL
         );
         expect(bad.status).toBe(401);
-        expect(errors.mock.calls.flat().join(' ')).toContain('Failed to validate API key');
+        expect(lookups).toHaveBeenCalledTimes(1);
+        expect(errors.mock.calls.flat().join(' ')).not.toContain('Failed to validate API key');
       } finally {
+        lookups.mockRestore();
         errors.mockRestore();
       }
     });

@@ -16,6 +16,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { createConfigBackupsRoutes } from '../config-backups.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const server = swappableServer();
 let root: string;
@@ -62,6 +63,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
 
 describe('refuses every caller that is not a person', () => {
   const callers: Array<[string, Record<string, string>]> = [

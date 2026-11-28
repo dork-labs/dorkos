@@ -424,7 +424,11 @@ describe('RuntimeRegistry', () => {
         "CREATE TEMP TRIGGER reject_birth_native BEFORE INSERT ON session_native_bindings BEGIN SELECT RAISE(ABORT, 'owned-native-write-refused'); END;"
       );
       await expect(
-        registry.rememberNativeSession(native(), { kind: 'program', userId: 'user-1' })
+        registry.rememberNativeSession(native(), {
+          kind: 'program',
+          userId: 'user-1',
+          keyId: 'key-1',
+        })
       ).rejects.toThrow('owned-native-write-refused');
       expect(read()).toBeUndefined();
       expect(db.select().from(sessionNativeBindings).all()).toEqual([]);

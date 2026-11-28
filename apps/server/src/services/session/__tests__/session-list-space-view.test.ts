@@ -18,7 +18,7 @@ import {
 } from '../catalog/session-list-space-view.js';
 
 const OPERATOR: CallerPrincipal = { kind: 'operator' };
-const PROGRAM: CallerPrincipal = { kind: 'program', userId: 'user-1' };
+const PROGRAM: CallerPrincipal = { kind: 'program', userId: 'user-1', keyId: 'key-1' };
 const AGENT: CallerPrincipal = { kind: 'agent' };
 const RELAYED: CallerPrincipal = { kind: 'relayed' };
 const BRIDGED: CallerPrincipal = { kind: 'bridged', platform: 'slack', platformUserId: 'u-1' };

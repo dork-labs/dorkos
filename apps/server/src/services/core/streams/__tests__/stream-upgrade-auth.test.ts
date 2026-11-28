@@ -10,6 +10,8 @@ vi.mock('../../auth/index.js', () => ({
 }));
 vi.mock('../../auth/session-gate.js', () => ({
   verifyRequestAuth: vi.fn(),
+  // A presented key's own rows are `presented-key.integration.test.ts`, on real keys.
+  checkPresentedKey: vi.fn(async () => ({ kind: 'none' })),
 }));
 
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';

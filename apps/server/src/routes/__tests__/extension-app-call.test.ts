@@ -14,6 +14,7 @@ import { Router } from 'express';
 import type { ExtensionManifest } from '@dorkos/extension-api';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { createTestDb } from '@dorkos/test-utils/db';
 import { AccountIds } from '../../services/audit/account-ids.js';
 
 /** What the real audit trail handed its log, one entry per recorded event. */
@@ -26,9 +27,9 @@ beforeAll(() => {
   initConfigManager(configDir);
   initAuditTrail({
     log: { record: recordAudit } as never,
-    // These calls name a person or an app, never an agent's home, so no database is read.
+    // A program's name is read from its key's row (DOR-5313), so the store is real.
     accounts: new AccountIds({
-      db: {} as never,
+      db: createTestDb(),
       installId: 'inst-1',
       readOwnerAccount: () => null,
     }),

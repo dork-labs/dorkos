@@ -240,7 +240,7 @@ describe('EventFanOut', () => {
       const program = createMockClient();
       addTrackedClient(cockpit, { kind: 'operator' });
       addTrackedClient(agent, { kind: 'agent' });
-      addTrackedClient(program, { kind: 'program', userId: 'user_owner' });
+      addTrackedClient(program, { kind: 'program', userId: 'user_owner', keyId: 'key-1' });
 
       eventFanOut.broadcast('interaction_pending', { sessionId: 's1' }, operatorOnly);
 

@@ -39,6 +39,7 @@ import { createConnectorResourcesRoutes } from '../../../../../routes/connector-
 import { createConnectorProvidersRoutes } from '../../../../../routes/connector-providers.js';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from '../../../../../routes/__tests__/connector-owner-doors.js';
+import { useProgramKeys } from '../../../../../http/__tests__/program-keys.js';
 
 const owner = { kind: 'local_install', installationId: 'offline-owner' } as const;
 const providerId = legacyDefaultProviderInstanceId('composio');
@@ -174,6 +175,9 @@ async function fixture() {
     });
   return { call, db, grants, registry, bootstrap, store };
 }
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'program', keyId: 'key-program', userId: 'user-program' }]);
 
 describe('offline Composio through real owner and signed ingress routes', () => {
   it('requires source setup and explicit receive consent, recovers the same pending selection, dedupes, and revokes', async () => {

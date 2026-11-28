@@ -12,7 +12,9 @@
  *
  * `hash = sha256(prev_hash + canonicalJson(columns))`, lowercase hex, where
  * `columns` is every stored column of the row except `hash`, keyed by its SQL
- * column name, with SQL NULL as JSON `null` ({@link hashInput}). The first row
+ * column name, with SQL NULL as JSON `null` ({@link hashInput}), but for
+ * `actor_program_id`, which is there only when it is set: every row from before
+ * that column existed hashes as it did when it was written. The first row
  * links to {@link GENESIS_HASH}. That sentence plus `canonical-json.ts` is all a
  * verifier anywhere needs.
  *
@@ -128,8 +130,9 @@ function json(value: unknown): string | null {
 
 /**
  * The object a row's hash is computed over: every stored column except `hash`,
- * keyed by its SQL column name. Spelled out rather than derived, because this
- * list IS the contract a verifier implements.
+ * keyed by its SQL column name, `actor_program_id` only when it is set (so a
+ * row written before the column existed keeps its hash). Spelled out rather
+ * than derived, because this list IS the contract a verifier implements.
  *
  * @param row - The row as stored.
  */
@@ -142,6 +145,7 @@ export function hashInput(row: Omit<AuditRow, 'hash'>): Record<string, unknown> 
     actor_id: row.actorId,
     actor_kind: row.actorKind,
     actor_name: row.actorName,
+    ...(row.actorProgramId !== null ? { actor_program_id: row.actorProgramId } : {}),
     on_behalf_of: row.onBehalfOf,
     credential: row.credential,
     source: row.source,
@@ -193,7 +197,12 @@ function toAuditEvent(row: AuditRow): AuditEvent {
     id: row.id,
     at: row.at,
     spaceId: row.spaceId,
-    actor: { accountId: row.actorId, kind: row.actorKind, name: row.actorName },
+    actor: {
+      accountId: row.actorId,
+      kind: row.actorKind,
+      name: row.actorName,
+      ...(row.actorProgramId !== null ? { programId: row.actorProgramId } : {}),
+    },
     ...(onBehalfOf ? { onBehalfOf } : {}),
     ...(credential ? { credential } : {}),
     source: JSON.parse(row.source) as AuditSource,
@@ -274,6 +283,7 @@ export class AuditLog {
             actorId: input.actor.accountId,
             actorKind: input.actor.kind,
             actorName: input.actor.name,
+            actorProgramId: input.actor.kind === 'program' ? (input.actor.programId ?? null) : null,
             onBehalfOf: input.onBehalfOf?.length ? json(input.onBehalfOf) : null,
             credential: json(input.credential),
             source: canonicalJson(input.source),

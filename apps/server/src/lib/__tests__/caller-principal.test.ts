@@ -54,9 +54,9 @@ describe('readCallerPrincipal', () => {
   it('calls a caller holding a per-user API key a program, and names the user', () => {
     const principal = principalOf(
       requestWith(),
-      responseWith({ user: { userId: 'user_owner', credential: 'api-key' } })
+      responseWith({ user: { userId: 'user_owner', credential: 'api-key', credentialId: 'key_1' } })
     );
-    expect(principal).toEqual({ kind: 'program', userId: 'user_owner' });
+    expect(principal).toEqual({ kind: 'program', userId: 'user_owner', keyId: 'key_1' });
   });
 
   it('calls a caller whose agent token resolved an agent', () => {
@@ -82,7 +82,7 @@ describe('readCallerPrincipal', () => {
     // past a policy written in terms of the principal.
     const principal = principalOf(
       requestWith({ [AGENT_IDENTITY_HEADER]: 'garbage' }),
-      responseWith({ user: { userId: 'user_owner', credential: 'api-key' } })
+      responseWith({ user: { userId: 'user_owner', credential: 'api-key', credentialId: 'key_1' } })
     );
     expect(principal).toEqual({ kind: 'agent' });
   });

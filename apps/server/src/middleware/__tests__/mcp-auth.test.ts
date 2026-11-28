@@ -94,7 +94,7 @@ interface Response {
    * verified so a capability can act as THEM rather than as the install owner
    * (`CapabilityInvocationContext.userId`).
    */
-  locals: { user?: RequestUser; mcpLocalToken?: boolean };
+  locals: { user?: RequestUser; mcpPeer?: string };
 }
 
 /** Called when the check lets the request on. */
@@ -116,7 +116,7 @@ function authFor(surface: McpAuthSurface) {
     app.all('/', honoMcpAuth(surface), (c) => {
       const user = c.get('user');
       if (user) res.locals.user = user;
-      if (c.get('mcpLocalToken')) res.locals.mcpLocalToken = true;
+      if (c.get('mcpPeer')) res.locals.mcpPeer = c.get('mcpPeer');
       next();
       return c.body(null, 204);
     });
@@ -389,7 +389,8 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
       res as Response,
       next
     );
-    expect(next).toHaveBeenCalled();
+    // Let on, and named for the audit log as the peer it is, never the owner (DOR-5313).
+    expect(res.locals).toEqual({ mcpPeer: 'override-key' });
   });
 
   it('treats a whitespace-only MCP_API_KEY as unset (local token still authorizes)', async () => {
@@ -461,7 +462,7 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
       res as Response,
       next
     );
-    expect(next).toHaveBeenCalled();
+    expect(res.locals).toEqual({ mcpPeer: 'legacy-key' });
   });
 
   it('accepts the local token on a mutating call', async () => {
@@ -1016,7 +1017,7 @@ describe('honoMcpAuth — the Hono adapter', () => {
       await next();
     });
     app.post('/mcp', honoMcpAuth('mcp'), (c) => {
-      seen = { user: c.get('user'), mcpLocalToken: c.get('mcpLocalToken') };
+      seen = { user: c.get('user'), mcpPeer: c.get('mcpPeer') };
       return c.json({ ok: true });
     });
     const headers: Record<string, string> = { host: 'localhost:4242' };
@@ -1033,7 +1034,7 @@ describe('honoMcpAuth — the Hono adapter', () => {
     mockConfig({ authEnabled: false });
     const res = await through(rpc('tools/list'));
     expect(res.status).toBe(200);
-    expect(res.seen).toEqual({ user: undefined, mcpLocalToken: undefined });
+    expect(res.seen).toEqual({ user: undefined, mcpPeer: undefined });
   });
 
   it('answers a tokenless mutating call with the helpful 401 and records nobody', async () => {
@@ -1054,7 +1055,7 @@ describe('honoMcpAuth — the Hono adapter', () => {
     mockConfig({ authEnabled: false });
     const res = await through(rpc('tools/call', 'create_extension'), `Bearer ${LOCAL_TOKEN}`);
     expect(res.status).toBe(200);
-    expect(res.seen).toEqual({ user: undefined, mcpLocalToken: true });
+    expect(res.seen).toEqual({ user: undefined, mcpPeer: 'local-token' });
   });
 
   it('records the person a credential proved', async () => {
@@ -1064,7 +1065,7 @@ describe('honoMcpAuth — the Hono adapter', () => {
     expect(res.status).toBe(200);
     expect(res.seen).toEqual({
       user: { userId: 'owner-1', credential: 'api-key' },
-      mcpLocalToken: undefined,
+      mcpPeer: undefined,
     });
   });
 });

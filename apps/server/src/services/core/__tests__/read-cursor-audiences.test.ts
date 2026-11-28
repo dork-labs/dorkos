@@ -53,10 +53,10 @@ describe('read_cursor audience', () => {
       owner.id
     );
 
-    const memberFirst = stream({ kind: 'program', userId: 'account-member' });
-    const memberSecond = stream({ kind: 'program', userId: 'account-member' });
+    const memberFirst = stream({ kind: 'program', userId: 'account-member', keyId: 'key-1' });
+    const memberSecond = stream({ kind: 'program', userId: 'account-member', keyId: 'key-1' });
     const ownerStream = stream({ kind: 'operator' });
-    const outsiderStream = stream({ kind: 'program', userId: 'account-outsider' });
+    const outsiderStream = stream({ kind: 'program', userId: 'account-outsider', keyId: 'key-1' });
     const agentStream = stream({ kind: 'agent' });
     const bridgedStream = stream({ kind: 'bridged', platform: 'telegram', platformUserId: 'x' });
     const relayedStream = stream({ kind: 'relayed' });
@@ -85,7 +85,7 @@ describe('read_cursor audience', () => {
       { kind: 'channel', title: 'Fixture room', members: [], agentPaths: [] },
       owner.id
     );
-    const outsiderStream = stream({ kind: 'program', userId: 'account-outsider' });
+    const outsiderStream = stream({ kind: 'program', userId: 'account-outsider', keyId: 'key-1' });
     const ownerStream = stream({ kind: 'operator' });
 
     // Straight onto the service, past the room's own membership check.
@@ -105,9 +105,9 @@ describe('read_cursor audience', () => {
     'sends a %s cursor to each screen of its own person and nobody else',
     (kind) => {
       const person = rooms.authors.human('account-member');
-      const first = stream({ kind: 'program', userId: 'account-member' });
-      const second = stream({ kind: 'program', userId: 'account-member' });
-      const otherPerson = stream({ kind: 'program', userId: 'account-other' });
+      const first = stream({ kind: 'program', userId: 'account-member', keyId: 'key-1' });
+      const second = stream({ kind: 'program', userId: 'account-member', keyId: 'key-1' });
+      const otherPerson = stream({ kind: 'program', userId: 'account-other', keyId: 'key-1' });
       const operator = stream({ kind: 'operator' });
       const agent = stream({ kind: 'agent' });
 
@@ -123,7 +123,7 @@ describe('read_cursor audience', () => {
 
   it('sends the operator’s own session cursor to the operator’s screen only', () => {
     const operator = stream({ kind: 'operator' });
-    const other = stream({ kind: 'program', userId: 'account-other' });
+    const other = stream({ kind: 'program', userId: 'account-other', keyId: 'key-1' });
     const agent = stream({ kind: 'agent' });
 
     rooms.readCursors.advance(rooms.authors.localHuman().id, 'session', 'fixture-session', 1);
@@ -139,7 +139,7 @@ describe('read_cursor audience', () => {
       throw new Error('the rooms graph is not ready');
     });
     const operator = stream({ kind: 'operator' });
-    const program = stream({ kind: 'program', userId: 'account-member' });
+    const program = stream({ kind: 'program', userId: 'account-member', keyId: 'key-1' });
 
     const cursor = cursors.advance('someone', 'session', 'fixture-session', 5);
 

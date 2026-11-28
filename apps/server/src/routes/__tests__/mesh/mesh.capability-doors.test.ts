@@ -24,6 +24,7 @@ import {
   type MockMeshCore,
 } from './mesh.fixtures.js';
 import { meshReadViews } from './mesh-read-views.js';
+import { useProgramKeys } from '../../../http/__tests__/program-keys.js';
 
 useLoginOffConfig();
 
@@ -112,6 +113,9 @@ const PERSON_DOORS = [
       .put('/api/mesh/topology/access')
       .send({ sourceNamespace: '*', targetNamespace: '*', action: 'allow' }),
 ];
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
 
 describe('a person’s registry doors', () => {
   it('refuse an agent on every door, before anything is read or changed', async () => {

@@ -17,6 +17,7 @@ import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { CapabilityRequestFacts } from '../../services/core/capabilities/index.js';
 import { todos, eq, type Db } from '@dorkos/db';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 vi.mock('../../lib/logger.js', () => ({
   logger: { warn: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() },
@@ -40,6 +41,9 @@ const AGENTS: Record<string, string> = { '/agents/ana': 'agent-ana', '/agents/bo
  */
 const VIA_WIFI = 'x-test-via-wifi';
 const FORWARDED_AFTER_GATE = 'x-test-forwarded-for';
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'made-up-token', keyId: 'key-made-up-token', userId: 'user-program' }]);
 
 describe('to-do routes', () => {
   let service: TodoPromiseService;

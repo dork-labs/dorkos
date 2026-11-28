@@ -1075,7 +1075,10 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
     });
     await check(server, {
       path: `/api/ext/${PROXIED}/proxy/things/1?page=2`,
-      headers: { cookie: 'session=mine', authorization: 'Bearer mine', ...AGENT },
+      // No `Authorization`: on this server only a live key can carry one past the
+      // gate (DOR-5313), and the upstream's headers are built from the stored
+      // credential alone, as the cookie and agent header show.
+      headers: { cookie: 'session=mine', ...AGENT },
       expect: {
         status: 200,
         headers: {

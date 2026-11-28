@@ -47,6 +47,7 @@ import {
 import { assertCallerProofs, type PersonCaller, type TrustedCaller } from './trusted-caller.js';
 import { personReadsPastArea } from './context/person-read.js';
 import { callerBarContext } from './context/owner-authority.js';
+import { callerContext } from './context/caller.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
 import { principalTurnOf } from './marked-turn-holds.js';
@@ -848,6 +849,9 @@ export function composeRegistry(
         ...(supplied.connectorAgentId ? { connectorAgentId: supplied.connectorAgentId } : {}),
         ...(supplied.connectorSurface ? { connectorSurface: supplied.connectorSurface } : {}),
         ...barContext,
+        // Who is calling, only from a pass the door's builder minted (spec
+        // `send-to-an-agent` §6.2): a hand-built value is dropped here.
+        ...callerContext(supplied),
       };
       let rememberPackageReview: ReturnType<typeof packageReviews.gate>['remember'] | undefined;
       const invocationContext: CapabilityHandlerContext = supplied.trusted

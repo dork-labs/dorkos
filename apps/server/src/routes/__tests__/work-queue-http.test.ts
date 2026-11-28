@@ -17,6 +17,7 @@ import type { CapabilityDeps } from '../../services/core/capabilities/index.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { workQueuePersonDomain } from '../../services/work-queue/work-queue-person-capabilities.js';
 import { WorkQueueError } from '../../services/work-queue/work-queue-service.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 type QueueDeps = NonNullable<CapabilityDeps['workQueuePersonDeps']>;
 
@@ -68,6 +69,9 @@ beforeEach(() => {
     setAllStopped: vi.fn(),
   };
 });
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
 
 describe('work queue doors', () => {
   it('refuses an agent on every door, before anything is read or changed', async () => {

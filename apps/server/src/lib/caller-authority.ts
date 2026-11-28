@@ -64,6 +64,7 @@ import type {
   LoginEnabledLookup,
 } from '../services/core/approvals/index.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
+import { presentsProgramCredential } from './http/program-credential.js';
 import { presentsAgentIdentity } from './http/agent-identity-header.js';
 import { isInstallOwner } from '../services/core/auth/install-owner.js';
 import {
@@ -367,29 +368,8 @@ export function isPersonTurn(
 export type PersonAtThisComputerRefusal = 'not-at-this-computer' | 'not-a-person';
 
 /**
- * Headers only a program sends: a bearer, an API key (the gate accepts
- * `x-api-key` as one), or a proxy's credential. The app sends none of them, so
- * any one of them, valid or not, means a program rather than the person.
- */
-export const PROGRAM_CREDENTIAL_HEADERS = [
-  'authorization',
-  'x-api-key',
-  'proxy-authorization',
-] as const;
-
-/**
- * Whether a request carries any {@link PROGRAM_CREDENTIAL_HEADERS}: a program,
- * never the app, valid or not. The one definition every person bar reads.
- *
- * @param facts - The request's headers.
- */
-export function presentsProgramCredential(facts: Pick<RequestFacts, 'headers'>): boolean {
-  return PROGRAM_CREDENTIAL_HEADERS.some((name) => facts.headers[name] !== undefined);
-}
-
-/**
  * Whether a program or an agent made this request: an agent token, an
- * approval token or a {@link PROGRAM_CREDENTIAL_HEADERS} key. Never the app.
+ * approval token or a program credential header (`lib/http/program-credential.ts`). Never the app.
  *
  * @param facts - The request's headers and resolved agent.
  */

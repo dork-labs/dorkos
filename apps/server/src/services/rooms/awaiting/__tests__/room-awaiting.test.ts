@@ -132,8 +132,8 @@ describe('watchRoomAwaiting', () => {
     const outside = client();
     const agent = client();
     const disconnect = [
-      eventFanOut.addClient(inside, { kind: 'program', userId: 'member' }),
-      eventFanOut.addClient(outside, { kind: 'program', userId: 'non-member' }),
+      eventFanOut.addClient(inside, { kind: 'program', userId: 'member', keyId: 'key-1' }),
+      eventFanOut.addClient(outside, { kind: 'program', userId: 'non-member', keyId: 'key-1' }),
       eventFanOut.addClient(agent, { kind: 'agent' }),
     ];
     const ops = new SessionStateProjector('ses-ops');

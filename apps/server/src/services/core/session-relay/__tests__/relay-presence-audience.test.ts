@@ -12,7 +12,7 @@ import { operatorAudience } from '../../../notifications/notification-entitlemen
 import { sessionRelayPresenceAudience, wireSessionRelay } from '../index.js';
 
 const OPERATOR: CallerPrincipal = { kind: 'operator' };
-const PROGRAM: CallerPrincipal = { kind: 'program', userId: 'user-1' };
+const PROGRAM: CallerPrincipal = { kind: 'program', userId: 'user-1', keyId: 'key-1' };
 const AGENT: CallerPrincipal = { kind: 'agent' };
 const RELAYED: CallerPrincipal = { kind: 'relayed' };
 const BRIDGED: CallerPrincipal = { kind: 'bridged', platform: 'telegram', platformUserId: 'u-1' };

@@ -11,9 +11,12 @@
  * | --------------------------------------------- | ------------------------------ | ------------ | ------- |
  * | Presents `X-DorkOS-Agent`, resolved           | that agent                     | agent-token  | `http` (`mcp` on `/mcp`) |
  * | Presents `X-DorkOS-Agent`, not resolved       | `unidentified`                 | agent-token  | same    |
- * | A per-user API key                            | that account                   | api-key      | same    |
+ * | A per-user API key                            | that program (`program`)       | api-key      | same    |
+ * | The seeded legacy MCP key                     | `external`, "Legacy MCP key"   | api-key      | same    |
  * | A browser session cookie                      | that account                   | cookie       | `app`   |
- * | The per-install local token on `/mcp`         | the owner                      | mcp-local    | `mcp`   |
+ * | The per-install local token on `/mcp`         | `external`, "Local MCP token"  | mcp-local    | `mcp`   |
+ * | `MCP_API_KEY` on `/mcp` or A2A                | `external`, "MCP override key" | none         | `mcp`   |
+ * | The legacy key still in the config            | `external`, "Legacy MCP key"   | none         | `mcp`   |
  * | Nothing (login off)                           | the owner                      | none         | `app`   |
  *
  * **On an agent computer no request is ever the owner or a person** (DOR-2940):
@@ -40,6 +43,7 @@ import type { AuditActorContext } from '../services/audit/audit-context.js';
 import { AGENT_IDENTITY_HEADER, presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { AgentIdentity } from '../services/core/agent-identity/agent-identity-service.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
+import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
 import { auditTrail, type AuditTrail } from '../services/audit/audit-trail.js';
 import { credentialRef } from '../services/audit/account-ids.js';
 import { isAgentComputer } from '../services/core/server-role/role-checks.js';
@@ -58,8 +62,8 @@ export interface AuditedRequest {
   readonly user: RequestUser | undefined;
   /** The agent the identity step resolved, if any. */
   readonly agentIdentity: AgentIdentity | undefined;
-  /** Whether the `/mcp` authorizer accepted the per-install local token. */
-  readonly mcpLocalToken: boolean | undefined;
+  /** The peer credential the `/mcp` authorizer accepted, if one. */
+  readonly mcpPeer: PeerCredential | undefined;
 }
 
 /** Who a request is, worked out once, on first use. */
@@ -103,7 +107,7 @@ function resolveRequestActor(
     };
   }
   if (isAgentComputer()) {
-    return request.mcpLocalToken === true
+    return request.mcpPeer === 'local-token'
       ? {
           actor: trail.accounts.system('Local MCP token'),
           credential: credentialRef('mcp-local', 'local-token'),
@@ -111,17 +115,30 @@ function resolveRequestActor(
       : { actor: trail.accounts.system() };
   }
   const user = request.user;
+  if (user?.credential === 'api-key') {
+    const keyId = user.credentialId ?? user.userId;
+    return {
+      // A key is the program it names, never its owner (spec `send-to-an-agent`
+      // §8.4); the seeded legacy MCP key is a peer.
+      actor: user.legacyMcpKey
+        ? trail.accounts.peer('legacy-key')
+        : trail.accounts.program(user.userId, keyId),
+      credential: credentialRef('api-key', keyId),
+    };
+  }
   if (user) {
     return {
       actor: trail.accounts.forUser(user.userId),
-      credential:
-        user.credential === 'api-key'
-          ? credentialRef('api-key', user.credentialId ?? user.userId)
-          : credentialRef('cookie', user.userId),
+      credential: credentialRef('cookie', user.userId),
     };
   }
-  if (request.mcpLocalToken === true) {
-    return { actor: trail.accounts.owner(), credential: credentialRef('mcp-local', 'local-token') };
+  if (request.mcpPeer) {
+    return {
+      actor: trail.accounts.peer(request.mcpPeer),
+      ...(request.mcpPeer === 'local-token'
+        ? { credential: credentialRef('mcp-local', 'local-token') }
+        : {}),
+    };
   }
   return { actor: trail.accounts.owner() };
 }

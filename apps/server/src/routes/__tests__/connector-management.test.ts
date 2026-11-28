@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createDb, runMigrations } from '@dorkos/db';
@@ -18,6 +18,7 @@ import { ConnectorAgentRequestError } from '../../services/connectors/agent-requ
 import { ConnectorGrantExclusionError } from '../../services/connectors/access/grant-exclusions.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 import { ApiError } from '../../../../../packages/cli/src/lib/api-client.js';
+import { serveProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const fixtureTarget = swappableServer();
@@ -40,6 +41,19 @@ beforeAll(() => {
 afterAll(() => {
   fs.rmSync(configDir, { recursive: true, force: true });
 });
+
+// The gate verifies a presented key in every posture (DOR-5313): each bearer a
+// case sends as a program is a real key; `invalid` is not, and the gate refuses
+// it before any route. A case that brings its own Better Auth replaces these.
+let closeProgramKeys: () => void = () => {};
+beforeEach(async () => {
+  closeProgramKeys = await serveProgramKeys([
+    { bearer: 'verified', keyId: 'credential-a', userId: 'user-a' },
+    { bearer: 'machine', keyId: 'key-machine', userId: 'user-a' },
+    { bearer: 'program-key', keyId: 'key-program', userId: 'user-a' },
+  ]);
+});
+afterEach(() => closeProgramKeys());
 
 describe('connector management routes', () => {
   const reviews = {
@@ -123,7 +137,6 @@ describe('connector management routes', () => {
   function buildApp(
     options: {
       user?: RequestUser;
-      verifyUser?: RequestUser | null;
       loginEnabled?: boolean;
       migrationFailed?: boolean;
       ownerUnavailable?: boolean;
@@ -149,7 +162,6 @@ describe('connector management routes', () => {
         resolveOwner: () => (options.ownerUnavailable ? undefined : OWNER),
         loginEnabled: () => options.loginEnabled ?? false,
         trustedOrigins: () => ['http://localhost:4242'],
-        verifyUser: async () => options.verifyUser ?? null,
         isAccountOwner: (user) => user?.userId === (options.ownerUserId ?? 'user-a'),
       }),
       {
@@ -342,16 +354,11 @@ describe('connector management routes', () => {
     );
   });
 
-  it('verifies login-off API keys and returns only their requester-bound status', async () => {
-    const program = {
-      userId: 'user-a',
-      credential: 'api-key',
-      credentialId: 'credential-a',
-    } as const;
-    const app = fixtureTarget.mount(buildApp({ verifyUser: program }));
+  it('reads the program the gate verified, login off, and returns only its own status', async () => {
+    const app = fixtureTarget.mount(buildApp());
     await request(app)
       .post('/api/connectors/reviews')
-      .set('Authorization', 'Bearer verified-login-off')
+      .set('Authorization', 'Bearer verified')
       .send({
         action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
         idempotencyKey: 'pause-a',
@@ -359,7 +366,7 @@ describe('connector management routes', () => {
       .expect(201);
     await request(app)
       .get('/api/connectors/program/reviews/review-a')
-      .set('Authorization', 'Bearer verified-login-off')
+      .set('Authorization', 'Bearer verified')
       .expect(200, {
         reviewRequestId: 'review-a',
         reviewUrl: '/connections?review=review-a',
@@ -386,17 +393,7 @@ describe('connector management routes', () => {
       .get('/api/connectors/program/reviews/review-a')
       .set('Authorization', 'Bearer invalid')
       .expect(401);
-    await request(
-      fixtureTarget.mount(
-        buildApp({
-          verifyUser: {
-            userId: 'user-a',
-            credential: 'api-key',
-            credentialId: 'credential-a',
-          },
-        })
-      )
-    )
+    await request(fixtureTarget.mount(buildApp({})))
       .get('/api/connectors/program/reviews/review-a')
       .set('Authorization', 'Bearer verified')
       .set('X-DorkOS-Agent', 'runtime-agent-token')
@@ -838,23 +835,9 @@ describe('connector management routes', () => {
         explanation: 'DorkOS couldn’t confirm who owns this account.',
       },
       {
-        response: await request(app)
-          .post('/api/connectors/reviews')
-          .set('Authorization', 'Bearer invalid')
-          .send(reviewInput),
-        status: 401,
-        code: 'unauthenticated',
-        explanation: 'Use a verified API key to ask for an account change.',
-      },
-      {
         response: await request(
           fixtureTarget.mount(
             buildApp({
-              verifyUser: {
-                userId: 'user-a',
-                credential: 'api-key',
-                credentialId: 'credential-a',
-              },
               ownerUnavailable: true,
             })
           )

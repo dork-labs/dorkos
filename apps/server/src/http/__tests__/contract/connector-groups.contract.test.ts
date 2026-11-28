@@ -64,6 +64,11 @@ const AGENT = { 'X-DorkOS-Agent': 'not-a-real-token' };
 const REQUESTER = { 'X-DorkOS-Approval': 'not-a-real-approval' };
 /** A bearer this machine never issued. */
 const BOGUS_KEY = { authorization: 'Bearer not-a-real-key' };
+/**
+ * The session gate's answer to a presented key that is not one live per-user
+ * key, login off too (DOR-5313): it never reaches a route.
+ */
+const GATE_REFUSED = { error: 'Unauthorized', code: 'AUTH_REQUIRED' };
 const FOREIGN_HOST = { host: 'evil.example' };
 const VALIDATION_FAILED = z
   .object({ code: z.literal('invalid_request'), issues: z.unknown() })
@@ -301,10 +306,10 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 403, body: OWNER_REQUIRED },
   },
   {
-    name: 'GET /connections from a program (any bearer) is refused',
+    name: 'GET /connections with a bearer this machine never issued is refused at the gate',
     path: '/api/connectors/connections',
     headers: BOGUS_KEY,
-    expect: { status: 403, body: OWNER_REQUIRED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'GET /connections from a page on another origin is refused by CORS',
@@ -445,12 +450,12 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reviews with a bearer this machine never issued is refused',
+    name: 'POST /reviews with a bearer this machine never issued is refused at the gate',
     method: 'POST',
     path: '/api/connectors/reviews',
     headers: BOGUS_KEY,
     body: {},
-    expect: { status: 401, body: PROGRAM_KEY_REQUIRED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'POST /reviews from an agent is refused',
@@ -592,10 +597,10 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 403, body: AGENT_SESSION_DENIED },
   },
   {
-    name: 'GET /accessible with a bearer this machine never issued is refused',
+    name: 'GET /accessible with a bearer this machine never issued is refused at the gate',
     path: '/api/connectors/accessible',
     headers: BOGUS_KEY,
-    expect: { status: 401, body: EXECUTION_KEY_REQUIRED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'GET /accessible/subscriptions without an API key is refused',
@@ -615,12 +620,12 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 401, body: EXECUTION_KEY_REQUIRED },
   },
   {
-    name: 'POST /executions from an agent session is refused, API key or not',
+    name: 'POST /executions from an agent session with a bearer nobody issued is refused at the gate',
     method: 'POST',
     path: '/api/connectors/executions',
     headers: { ...AGENT, ...BOGUS_KEY },
     body: {},
-    expect: { status: 403, body: AGENT_SESSION_DENIED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'POST /cli/executions without an API key is refused',
@@ -643,12 +648,6 @@ contractSuite('the connector groups, login off, nothing set up', [
     name: 'GET /usage/operator with a limit out of range is refused',
     path: '/api/connectors/usage/operator?limit=0',
     expect: { status: 400, schema: EXECUTION_INVALID },
-  },
-  {
-    name: 'GET /usage/operator from a program is refused: it is the owner’s view',
-    path: '/api/connectors/usage/operator',
-    headers: BOGUS_KEY,
-    expect: { status: 403, body: OWNER_REQUIRED },
   },
   {
     name: 'GET /api/connectors itself is the /api 404',

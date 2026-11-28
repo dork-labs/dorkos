@@ -1,14 +1,16 @@
 /**
  * Who a request is recorded as in the audit log (spec `audit-trail` PR2): the
- * agent its token names, the account its key or cookie proves, or the owner
- * when login is off. The agent question comes first, because an agent may hold
- * one of the person's API keys.
+ * agent its token names, the program its key names (spec `send-to-an-agent`
+ * §8.4), the account its cookie proves, a peer credential by its own name, or
+ * the owner when login is off. The agent question comes first, because an
+ * agent may hold one of the person's API keys.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const role = vi.hoisted(() => ({ value: 'computer' as 'computer' | 'hub' | 'agent-computer' }));
 vi.mock('../../lib/server-role.js', () => ({ currentServerRole: () => role.value }));
 import { createTestDb } from '@dorkos/test-utils/db';
+import { apikey } from '@dorkos/db';
 import { AuditLog } from '../../services/audit/audit-log.js';
 import { AccountIds } from '../../services/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
@@ -36,8 +38,8 @@ function actorFor(
     get agentIdentity() {
       return locals.agentIdentity as never;
     },
-    get mcpLocalToken() {
-      return locals.mcpLocalToken as boolean | undefined;
+    get mcpPeer() {
+      return locals.mcpPeer as never;
     },
   });
 }
@@ -51,6 +53,28 @@ describe('auditActorForRequest', () => {
     owner = null;
     ownerReads = 0;
     const db = createTestDb();
+    const now = new Date('2026-11-28T00:00:00.000Z');
+    db.insert(apikey)
+      .values([
+        {
+          id: 'key-123',
+          referenceId: 'u1',
+          name: 'Nightly report',
+          key: 'h1',
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'key-456',
+          referenceId: 'u1',
+          name: null,
+          start: 'dk_ab',
+          key: 'h2',
+          createdAt: now,
+          updatedAt: now,
+        },
+      ])
+      .run();
     initAuditTrail({
       log: new AuditLog(db),
       accounts: new AccountIds({
@@ -77,8 +101,11 @@ describe('auditActorForRequest', () => {
     const locals: Record<string, unknown> = {};
     const scope = actorFor(request('/mcp'), { locals });
     owner = { id: 'u1', name: 'Dorian' };
-    locals.user = { userId: 'u1', credential: 'api-key', credentialId: 'k1' };
-    expect(scope).toMatchObject({ actor: { accountId: 'u1' }, credential: { kind: 'api-key' } });
+    locals.user = { userId: 'u1', credential: 'api-key', credentialId: 'key-123' };
+    expect(scope).toMatchObject({
+      actor: { accountId: 'u1', kind: 'program', programId: 'key-123' },
+      credential: { kind: 'api-key' },
+    });
   });
 
   it('names the agent-token, cookie and local-token credentials, by reference', () => {
@@ -94,8 +121,43 @@ describe('auditActorForRequest', () => {
     });
     expect(cookie!.credential).toMatchObject({ kind: 'cookie' });
 
-    const local = actorFor(request('/mcp'), { locals: { mcpLocalToken: true } });
-    expect(local).toMatchObject({ actor: { accountId: 'u1' }, credential: { kind: 'mcp-local' } });
+    const local = actorFor(request('/mcp'), { locals: { mcpPeer: 'local-token' } });
+    expect(local).toMatchObject({
+      actor: { accountId: 'peer:local-token', kind: 'external', name: 'Local MCP token' },
+      credential: { kind: 'mcp-local' },
+    });
+  });
+
+  // P42, the audit half: each peer credential is a named `external`, never the owner.
+  it.each([
+    ['override-key', 'MCP override key'],
+    ['local-token', 'Local MCP token'],
+    ['legacy-key', 'Legacy MCP key'],
+  ] as const)('names the %s peer for what it is, owner or not', (peer, name) => {
+    for (const who of [null, { id: 'u1', name: 'Dorian' }]) {
+      owner = who;
+      const scope = actorFor(request('/mcp'), { locals: { mcpPeer: peer } });
+      expect(scope!.actor).toEqual({ accountId: `peer:${peer}`, kind: 'external', name });
+    }
+  });
+
+  it('names the seeded legacy MCP key as a peer, never as a program', () => {
+    owner = { id: 'u1', name: 'Dorian' };
+    const scope = actorFor(request('/mcp'), {
+      locals: {
+        user: {
+          userId: 'u1',
+          credential: 'api-key',
+          credentialId: 'key-legacy',
+          legacyMcpKey: true,
+        },
+      },
+    });
+    expect(scope!.actor).toEqual({
+      accountId: 'peer:legacy-key',
+      kind: 'external',
+      name: 'Legacy MCP key',
+    });
   });
   afterEach(() => resetAuditTrail());
 
@@ -103,7 +165,7 @@ describe('auditActorForRequest', () => {
   it('never names the owner or a person on an agent computer', () => {
     role.value = 'agent-computer';
     owner = { id: 'u1', name: 'Dorian' };
-    const local = actorFor(request('/mcp'), { locals: { mcpLocalToken: true } });
+    const local = actorFor(request('/mcp'), { locals: { mcpPeer: 'local-token' } });
     expect(local).toMatchObject({
       actor: { accountId: 'system', kind: 'system', name: 'Local MCP token' },
       credential: { kind: 'mcp-local' },
@@ -139,17 +201,29 @@ describe('auditActorForRequest', () => {
     });
   });
 
-  it('names the account an API key proves, with a hashed reference to the key', () => {
+  it('names the program an API key is, never its owner, with a hashed reference to the key', () => {
     owner = { id: 'u1', name: 'Dorian' };
     const scope = actorFor(request('/api/config'), {
       locals: { user: { userId: 'u1', credential: 'api-key', credentialId: 'key-123' } },
     });
     expect(scope).toMatchObject({
-      actor: { accountId: 'u1', kind: 'person', name: 'Dorian' },
+      actor: { accountId: 'u1', kind: 'program', name: 'Nightly report', programId: 'key-123' },
       surface: 'http',
       credential: { kind: 'api-key' },
     });
     expect(JSON.stringify(scope!.credential)).not.toContain('key-123');
+  });
+
+  it('names a program with no name by its first characters', () => {
+    const scope = actorFor(request('/api/config'), {
+      locals: { user: { userId: 'u1', credential: 'api-key', credentialId: 'key-456' } },
+    });
+    expect(scope!.actor).toEqual({
+      accountId: 'u1',
+      kind: 'program',
+      name: 'Program dk_ab',
+      programId: 'key-456',
+    });
   });
 
   it('names a signed-in person in the app', () => {

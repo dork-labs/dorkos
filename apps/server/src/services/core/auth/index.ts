@@ -128,6 +128,19 @@ export function isBetterAuthBaseUrlAdvisory(level: string, message: string): boo
 }
 
 /**
+ * Whether a Better Auth log call is its apiKey plugin's own line for a key that
+ * did not verify ("Failed to validate API key: API Key is disabled" and the
+ * like). The auth logger drops it: the session gate logs each refused key once,
+ * by its code alone (`checkPresentedKey`, DOR-5313), and the plugin's wording
+ * would tell an unknown key from a revoked, disabled or expired one in the log.
+ *
+ * @param message - The Better Auth log message.
+ */
+export function isBetterAuthKeyRefusal(message: string): boolean {
+  return message.startsWith('Failed to validate API key');
+}
+
+/**
  * Build a Better Auth instance bound to the given Drizzle SQLite database.
  *
  * Exported (rather than only the singleton) so integration tests can construct
@@ -186,7 +199,7 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
     // everything else to the DorkOS logger.
     logger: {
       log: (level, message, ...args) => {
-        if (isBetterAuthBaseUrlAdvisory(level, message)) return;
+        if (isBetterAuthBaseUrlAdvisory(level, message) || isBetterAuthKeyRefusal(message)) return;
         if (level === 'error') logger.error(message, ...args);
         else if (level === 'warn') logger.warn(message, ...args);
         else logger.info(message, ...args);

@@ -27,7 +27,7 @@ import { isInstallOwner } from '../../services/core/auth/install-owner.js';
 import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/approval-wording.js';
 import type { ConnectorOwnerAuthority } from '../../services/core/connections-lease/index.js';
 import { presentsAgentIdentity } from './agent-identity-header.js';
-import { presentsProgramCredential } from '../caller-authority.js';
+import { presentsProgramCredential } from './program-credential.js';
 import { logger } from '../logger.js';
 import { notePersonSessionMissing } from '../person-without-session.js';
 import { resolveTrustedOrigins } from '../trusted-origins.js';

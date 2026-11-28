@@ -16,8 +16,9 @@ import { join } from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { todos as todoTable, user, eq, type Db } from '@dorkos/db';
+import { apikey, todos as todoTable, user, eq, type Db } from '@dorkos/db';
 import { initAuth } from '../../services/core/auth/index.js';
+import { defaultKeyHasher } from '@better-auth/api-key';
 import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { todoViewDomain } from '../../services/todos/todo-http-capabilities.js';
@@ -350,6 +351,17 @@ describe('to-do routes', () => {
   });
 
   it('refuses an agent token and an Authorization header on both writes, person_only (DOR-4978)', async () => {
+    // The key is a live one: the gate verifies a presented key in every posture (DOR-5313).
+    db.insert(apikey)
+      .values({
+        id: 'key-made-up',
+        referenceId: 'user-program',
+        key: await defaultKeyHasher('a-made-up-key'),
+        enabled: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .run();
     prove();
     const made = await request(fixtureServer)
       .post('/api/todos')

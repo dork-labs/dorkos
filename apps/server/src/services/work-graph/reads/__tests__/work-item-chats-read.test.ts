@@ -178,11 +178,13 @@ describe('a caller nobody named', () => {
     expect(res.body.spans).toEqual([SPACE_SPAN, PRIVATE_SPAN]);
   });
 
-  it('reads as the space for a REST read with login off that presents an x-api-key', async () => {
+  it('refuses a REST read with login off that presents a bare x-api-key, at the gate', async () => {
+    // Only one live `Authorization: Bearer` key is a program (DOR-5313); a bare
+    // `X-Api-Key` never reaches the read, so it never reads as the person.
     plant();
     const res = await getWith('/api/work-items/chats?ref=DOR-1', { 'x-api-key': 'a-program-key' });
-    expect(res.status).toBe(200);
-    expect(res.body.spans).toEqual([SPACE_SPAN, PRIVATE_SPAN]);
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'Unauthorized', code: 'AUTH_REQUIRED' });
   });
 
   it('reads as the space for a /mcp call carrying a user id', async () => {

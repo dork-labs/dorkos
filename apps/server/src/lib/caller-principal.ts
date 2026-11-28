@@ -28,10 +28,16 @@ import type { RequestFacts } from '../http/request-facts.js';
  * WebSocket upgrade from what it resolved for itself (`StreamUpgradeLocals`).
  */
 export type CallerPrincipal =
-  /** A person in the cockpit — or, with login off, anything that presents nothing. */
+  /** A person in the app, or, with login off, anything that presents no credential. */
   | { readonly kind: 'operator' }
-  /** A program proving the person's identity with one of their per-user API keys. */
-  | { readonly kind: 'program'; readonly userId: string }
+  /**
+   * A program: a call with one of a person's per-user API keys, in every
+   * posture (the session gate verifies a presented key whether or not this
+   * computer asks for a password). `userId` is the key's owner; `keyId` the
+   * key's record id, which is the program's own identity (spec
+   * `send-to-an-agent` §8.2).
+   */
+  | { readonly kind: 'program'; readonly userId: string; readonly keyId: string }
   /** Anything presenting `X-DorkOS-Agent`, resolved or not. */
   | { readonly kind: 'agent' }
   /** Somebody clicking a button on a chat platform. Never arrives over HTTP. */
@@ -75,7 +81,12 @@ export function readCallerPrincipal(
 ): CallerPrincipal {
   if (presentsAgentIdentity(caller)) return { kind: 'agent' };
 
-  if (caller.user?.credential === 'api-key') return { kind: 'program', userId: caller.user.userId };
+  const user = caller.user;
+  if (user?.credential === 'api-key') {
+    // Every site that verifies a key records its id; the owner's id stands in
+    // only for a hand-built test user, and names no other key.
+    return { kind: 'program', userId: user.userId, keyId: user.credentialId ?? user.userId };
+  }
 
   return { kind: 'operator' };
 }

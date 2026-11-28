@@ -12,9 +12,12 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
 
-/** What kind of account acted. */
+/**
+ * What kind of account acted. `program` is a per-user API key, recorded as the
+ * program it is, never as the person who owns it (spec `send-to-an-agent` §8.4).
+ */
 export const AuditActorKindSchema = z
-  .enum(['person', 'agent', 'system', 'external'])
+  .enum(['person', 'agent', 'system', 'external', 'program'])
   .openapi('AuditActorKind');
 
 /** An audit actor's kind. */
@@ -56,9 +59,12 @@ export type AuditSurface = z.infer<typeof AuditSurfaceSchema>;
 /** Who acted, by a stable account id and the name they had at the time. */
 export const AuditActorSchema = z
   .object({
+    /** The account: for a `program`, the person who owns its key. */
     accountId: z.string(),
     kind: AuditActorKindSchema,
     name: z.string(),
+    /** For a `program` only: its key's record id. Never the key. */
+    programId: z.string().optional(),
   })
   .openapi('AuditActor');
 
