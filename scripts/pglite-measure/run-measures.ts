@@ -47,10 +47,13 @@ function write(line: Record<string, unknown>): void {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The brief's limit is 4. A practice run may raise it; a practice run's numbers do not count. */
+const MAX_LOAD = Number(process.env.PGLITE_MAX_LOAD ?? 4);
+
 async function quiet(): Promise<number> {
   for (;;) {
     const load = loadavg()[0];
-    if (load <= 4) return load;
+    if (load <= MAX_LOAD) return load;
     write({ kind: 'waiting-for-load', load });
     await sleep(15_000);
   }
@@ -195,6 +198,7 @@ for (let round = 1; round <= rounds; round += 1) {
       const checkpoints = shape === 'today' ? [] : checkpointLines(log, writeStarted);
       write({
         kind: 'run',
+        practice: MAX_LOAD !== 4,
         round,
         shape,
         load,
