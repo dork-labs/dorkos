@@ -953,7 +953,7 @@ Query params: `agentId` (optional), `cursor` (the last page's `nextCursor`, opti
 
 - `200` - `{ entries: PermissionHistoryEntry[], nextCursor: string | null }`
 
-### POST /api/permissions/history/:eventId/undo
+### POST /api/permissions/history/:eventId/reversal
 
 Undo one `permission.changed` event (spec `agent-permissions` D14): every key it moved goes back to its `before`, recorded as one new `permission.changed` with `surface: 'undo'` and `undoOf`. Person-only, like every write.
 

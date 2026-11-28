@@ -19,8 +19,9 @@ import { problemResponse } from '../../core/openapi/problem-openapi.js';
  */
 export function registerConnectorHoldsOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
-    method: 'post',
-    path: '/api/connectors/holds/{holdId}/cancel',
+    method: 'delete',
+    path: '/api/connectors/holds/{holdId}',
+    operationId: 'connectors.cancel_hold',
     tags: ['Connectors'],
     summary: "Cancel an agent's action before it runs",
     description:

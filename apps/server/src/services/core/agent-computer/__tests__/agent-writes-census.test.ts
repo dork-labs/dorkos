@@ -60,7 +60,7 @@ const OWN_AUTHORIZER: ReadonlyMap<string, string> = new Map([
 const PERSON_ONLY_GRANTS: readonly string[] = [
   'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId',
   'PUT /api/connectors/connections/:connectionId/exclusions/:agentId',
-  'POST /api/connectors/access-changes/:changeId/undo',
+  'POST /api/connectors/access-changes/:changeId/reversal',
   // Letting agents that only read an app write back to it without asking (DOR-4794).
   'PUT /api/connectors/connections/:connectionId/writes-back',
 ];
@@ -290,8 +290,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'DELETE /api/devices/sessions/:id',
       'POST /api/devices/sign-out-all',
       // Wi-Fi sign-in codes, a device's switch and the owner's sign-in checks (DOR-4744, DOR-3647).
-      'POST /api/devices/sign-in-requests/:id/approve',
-      'POST /api/devices/sign-in-requests/:id/decline',
+      'POST /api/devices/sign-in-requests/:id/decision',
       'PUT /api/devices/sessions/:id/runs-agents',
       'ALL /api/owner-factors/*',
       'DELETE /api/owner-factors/:id',
@@ -499,17 +498,16 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/system/shell-check/continue',
       'PATCH /api/permissions/defaults',
       'POST /api/approvals/:id/ask-again',
-      'POST /api/approvals/:id/deny',
+      'POST /api/approvals/:id/decision',
       'POST /api/approvals/:id/dismiss-suggestion',
-      'POST /api/approvals/:id/grant',
-      'POST /api/permissions/history/:eventId/undo',
+      'POST /api/permissions/history/:eventId/reversal',
       // Undo of an agent's standing yes on a global MCP server (DOR-4118).
       'DELETE /api/mcp-servers/:name/allows',
       'PUT /api/permissions/preset',
-      'POST /api/canvas/docs/:id/routes/:routeId/approve',
+      'PUT /api/canvas/docs/:id/routes/:routeId/grant',
       'POST /api/canvas/docs/:id/routes/:routeId/review',
-      'POST /api/canvas/docs/:id/routes/:routeId/revoke',
-      'POST /api/canvas/docs/:id/work/:batchId/clear',
+      'DELETE /api/canvas/docs/:id/routes/:routeId/grant',
+      'PATCH /api/canvas/docs/:id/work/:batchId',
       'POST /api/canvas/docs/:id/work/:batchId/replay',
     ],
   ],
@@ -562,7 +560,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'person-only Undo of an agent’s access change (spec agent-grant-autonomy); it can re-widen access',
-    ['POST /api/connectors/access-changes/:changeId/undo'],
+    ['POST /api/connectors/access-changes/:changeId/reversal'],
   ],
   [
     'person-only: writing back without asking widens every reading agent’s power (DOR-4794)',

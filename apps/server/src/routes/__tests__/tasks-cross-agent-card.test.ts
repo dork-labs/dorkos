@@ -132,9 +132,9 @@ describe('agent A setting the mode of agent B’s task', () => {
 
     for (const token of ['token-of-agent-a', 'token-of-agent-b', 'token-of-a-spin-off']) {
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${card.approvalId}/grant`)
+        .post(`/api/approvals/${card.approvalId}/decision`)
         .set(AGENT_IDENTITY_HEADER, token)
-        .send({});
+        .send({ answer: 'once' });
       expect(res.status, token).toBe(403);
       expect(res.body.code).toBe('person_only');
     }

@@ -779,7 +779,7 @@ async function grantCard(server: ComposedServer | undefined, approvalId?: string
     expect(cards).toHaveLength(1);
     id = cards[0]!.approvalId;
   }
-  await setup(server, 'POST', `/api/approvals/${id}/grant`, {});
+  await setup(server, 'POST', `/api/approvals/${id}/decision`, { answer: 'once' });
 }
 
 describe('contract: the marketplace groups, driven by hand (login off)', () => {

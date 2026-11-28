@@ -107,7 +107,7 @@ export interface ApprovalDecisionProbeResult {
 }
 
 /**
- * Drive `POST /api/approvals/:id/grant` as the caller that just asked, carrying the
+ * Drive `POST /api/approvals/:id/decision` as the caller that just asked, carrying the
  * retry token the `202` handed it.
  *
  * The invariant this encodes, stated no wider than the probe proves: **a caller
@@ -118,7 +118,7 @@ export interface ApprovalDecisionProbeResult {
  * Two things it deliberately does NOT encode:
  *
  * - "A caller that can reach `POST /api/capabilities/:id/invoke` cannot reach
- *   `POST /api/approvals/:id/grant`." That is false by design with local login
+ *   `POST /api/approvals/:id/decision`." That is false by design with local login
  *   off, where a credential-free request from an adversary with shell access is
  *   indistinguishable from the cockpit's
  *   (`services/core/approvals/decision-authority.ts`). Encoding an invariant that

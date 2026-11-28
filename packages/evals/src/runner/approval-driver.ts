@@ -18,7 +18,7 @@
  *    emits an `approval_required` SessionEvent onto the durable stream and waits
  *    ten minutes. Answered at `POST /api/sessions/:id/approve|deny`.
  * 2. **The capability tier gate.** A `destructive` capability records a pending
- *    approval a person decides at `POST /api/approvals/:id/grant|deny`, with a
+ *    approval a person decides at `POST /api/approvals/:id/decision`, with a
  *    two-hour window. This is the governance mechanism itself. Since
  *    DOR-939/DOR-987 the call HOLDS while that decision is outstanding and
  *    resumes in the same turn, so what the model eventually receives is the
@@ -440,8 +440,12 @@ export class ApprovalDriver {
     }
     try {
       const res = await fetch(
-        `${this.options.baseUrl}/api/approvals/${encodeURIComponent(approvalId)}/${decision}`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+        `${this.options.baseUrl}/api/approvals/${encodeURIComponent(approvalId)}/decision`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answer: decision === 'grant' ? 'once' : 'deny' }),
+        }
       );
       this.entries.decisions.push({
         approvalId,

@@ -157,7 +157,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     perms.getPermissionHistory({ agentId: '', cursor: 'c', limit: 0 }),
   'GET /api/permissions/history?agentId=a+1&cursor=c&limit=5': () =>
     perms.getPermissionHistory({ agentId: 'a 1', cursor: 'c', limit: 5 }),
-  'POST /api/permissions/history/e%2F1/undo {}': () => perms.undoPermissionChange('e/1'),
+  'POST /api/permissions/history/e%2F1/reversal {}': () => perms.undoPermissionChange('e/1'),
   // Cloud. The bodyless writes send no body, as they always have.
   'POST /api/cloud/link/start': () => cloud.startCloudLink(),
   'GET /api/cloud/link/status': () => cloud.getCloudLinkStatus(),
@@ -251,6 +251,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   'GET /api/connectors/agent-requests/q%2F1/authentication-flows/f%2F1': () =>
     conn.pollConnectorAgentRequestAuthentication('q/1', 'f/1'),
   'GET /api/connectors/access-changes/x%2F1': () => conn.getAccessChange('x/1'),
+  'DELETE /api/connectors/holds/h%2F1': () => conn.cancelHeldConnectorAction('h/1'),
   // Files, diffs and system reads. A flag goes out only when it is on.
   'GET /api/directory?path=%2Fa+b&showHidden=true': () => system.browseDirectory('/a b', true),
   'GET /api/directory': () => system.browseDirectory(undefined, false),

@@ -118,7 +118,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['sign-out-all', 'POST', '/api/auth/revoke-sessions'],
   ['sign-out-all', 'POST', '/api/auth/revoke-other-sessions'],
   ['front-door', 'GET', '/api/devices/sign-in-requests'],
-  ['front-door', 'POST', '/api/devices/sign-in-requests/abc/approve'],
+  ['front-door', 'POST', '/api/devices/sign-in-requests/abc/decision'],
   ['front-door', 'PUT', '/api/devices/sessions/abc/runs-agents'],
   ['front-door', 'GET', '/api/owner-factors'],
   ['front-door', 'POST', '/api/owner-factors/passkeys/options'],
@@ -165,7 +165,7 @@ const ALLOWED: readonly [string, string][] = [
   ['POST', '/api/workspaces/w1/pin'],
   ['POST', '/api/mesh/agents/a1/heartbeat'],
   ['POST', '/api/relay/messages'],
-  ['POST', '/api/connectors/holds/h1/cancel'],
+  ['DELETE', '/api/connectors/holds/h1'],
   ['POST', '/api/cloud/link/cancel'],
   ['POST', '/api/agents/resolve'],
   ['POST', '/api/extensions/cwd-changed'],
@@ -304,6 +304,43 @@ describe('the Wi-Fi level', () => {
       'PATCH /api/agents/a/work-queue/items/i',
     ],
     ['work-queue', 'PUT /api/work-queues/stop', 'PUT /api/work-queues/stopped'],
+    // Batch 3. Approvals, canvas routes and permission reversals keep their own
+    // Wi-Fi checks in the route; the central list answers them as it did before.
+    [undefined, 'POST /api/approvals/a/grant', 'POST /api/approvals/a/decision'],
+    [undefined, 'POST /api/approvals/a/deny', 'POST /api/approvals/a/decision'],
+    [
+      'front-door',
+      'POST /api/devices/sign-in-requests/r/approve',
+      'POST /api/devices/sign-in-requests/r/decision',
+    ],
+    [
+      'front-door',
+      'POST /api/devices/sign-in-requests/r/decline',
+      'POST /api/devices/sign-in-requests/r/decision',
+    ],
+    [
+      undefined,
+      'POST /api/canvas/docs/d/routes/r/approve',
+      'PUT /api/canvas/docs/d/routes/r/grant',
+    ],
+    [
+      undefined,
+      'POST /api/canvas/docs/d/routes/r/revoke',
+      'DELETE /api/canvas/docs/d/routes/r/grant',
+    ],
+    [undefined, 'POST /api/canvas/docs/d/work/b/clear', 'PATCH /api/canvas/docs/d/work/b'],
+    [
+      undefined,
+      'POST /api/connectors/mini-app-access/m/revoke',
+      'DELETE /api/connectors/mini-app-access/m',
+    ],
+    [undefined, 'POST /api/connectors/holds/h/cancel', 'DELETE /api/connectors/holds/h'],
+    [
+      'front-door',
+      'POST /api/connectors/access-changes/c/undo',
+      'POST /api/connectors/access-changes/c/reversal',
+    ],
+    [undefined, 'POST /api/permissions/history/e/undo', 'POST /api/permissions/history/e/reversal'],
   ])('answers Wi-Fi with %s for %s and its rename %s', (surface, before, after) => {
     const match = (line: string) => {
       const [method, path] = line.split(' ') as [string, string];

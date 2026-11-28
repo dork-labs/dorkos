@@ -109,7 +109,7 @@ export const WifiSignInRequestListSchema = z.object({
 /** See {@link WifiSignInRequestListSchema}. */
 export type WifiSignInRequestList = z.infer<typeof WifiSignInRequestListSchema>;
 
-/** `POST /api/devices/sign-in-requests/:id/approve` once approved: the code to show. */
+/** `POST /api/devices/sign-in-requests/:id/decision` once approved: the code to show. */
 export const WifiSignInApprovalSchema = z.object({
   /** The one-time code to type on the device. */
   code: z.string(),

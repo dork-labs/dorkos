@@ -229,30 +229,32 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     return c.json({ requests: listWifiSignInRequests() } satisfies WifiSignInRequestList);
   });
 
-  router.post('/sign-in-requests/:id/approve', async (c) => {
+  // One door for the owner's answer. Approve needs a fresh passkey check bound to
+  // this request; decline only takes a chance away, so it never reads or spends one.
+  router.post('/sign-in-requests/:id/decision', async (c) => {
     const owner = await ownerAtTheMac(c, true);
     if (owner instanceof Response) return owner;
     const viewId = c.req.param('id');
+    const body = (readJsonBody(c) ?? null) as { answer?: unknown; passkey?: unknown } | null;
+    if (body?.answer === 'decline') {
+      declineWifiSignIn(viewId);
+      return c.body(null, 204);
+    }
+    if (body?.answer !== 'approve') {
+      return problem(c, 'invalid_request', { detail: 'Say approve or decline.' });
+    }
     const gone = (): Response =>
       problem(c, 'not_found', { detail: 'That request has ended. Ask the device to try again.' });
     if (!listWifiSignInRequests().some((request) => request.id === viewId && !request.approved)) {
       return gone();
     }
-    const body = (readJsonBody(c) ?? null) as { passkey?: unknown } | null;
-    const checked = await passkeyChecked(c, owner, `wifi-sign-in-approve:${viewId}`, body?.passkey);
+    const checked = await passkeyChecked(c, owner, `wifi-sign-in-approve:${viewId}`, body.passkey);
     if (checked !== true) return checked;
     const approved = approveWifiSignIn(viewId, owner.userId);
     if (!approved) return gone();
     recordSignInTrustChange(owner.userId, 'wifi-sign-in-approved');
     c.header('Cache-Control', 'no-store');
     return c.json(approved);
-  });
-
-  router.post('/sign-in-requests/:id/decline', async (c) => {
-    const owner = await ownerAtTheMac(c, true);
-    if (owner instanceof Response) return owner;
-    declineWifiSignIn(c.req.param('id'));
-    return c.body(null, 204);
   });
 
   router.post('/sign-out-all', async (c) => {

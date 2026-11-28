@@ -216,7 +216,7 @@ describe('permission routes', () => {
     it('undoes a change for a person, as a new change', async () => {
       const { app, world } = build();
       const eventId = await oneChange(app, world);
-      const res = await request(app).post(`/api/permissions/history/${eventId}/undo`);
+      const res = await request(app).post(`/api/permissions/history/${eventId}/reversal`);
       expect(res.status).toBe(200);
       expect(res.body.skipped).toEqual([]);
       expect(world.config.defaults.areas).toEqual({});
@@ -227,10 +227,10 @@ describe('permission routes', () => {
       const { app, world } = build();
       const eventId = await oneChange(app, world);
       const agent = await request(app)
-        .post(`/api/permissions/history/${eventId}/undo`)
+        .post(`/api/permissions/history/${eventId}/reversal`)
         .set(AGENT_IDENTITY_HEADER, 'dork_unverifiable');
       const token = await request(app)
-        .post(`/api/permissions/history/${eventId}/undo`)
+        .post(`/api/permissions/history/${eventId}/reversal`)
         .set(APPROVAL_TOKEN_HEADER, 'tok');
       expect(agent.status).toBe(403);
       expect(token.status).toBe(403);
@@ -247,7 +247,9 @@ describe('permission routes', () => {
         { areas: { rooms: 'ask' }, surface: 'settings' },
         { attribution: 'signed-in', actorType: 'user', actorLabel: 'You' }
       );
-      const res = await request(app).post(`/api/permissions/history/${world.events[0]!.id}/undo`);
+      const res = await request(app).post(
+        `/api/permissions/history/${world.events[0]!.id}/reversal`
+      );
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
     });
@@ -258,14 +260,14 @@ describe('permission routes', () => {
       await request(app)
         .patch('/api/permissions/defaults')
         .send({ areas: { rooms: 'blocked' }, surface: 'settings' });
-      const refused = await request(app).post(`/api/permissions/history/${eventId}/undo`);
+      const refused = await request(app).post(`/api/permissions/history/${eventId}/reversal`);
       expect(refused.status).toBe(412);
       expect(refused.body).toMatchObject({
         code: 'precondition_failed',
         conflicts: [{ current: 'blocked', reason: 'changed-since' }],
       });
       const forced = await request(app)
-        .post(`/api/permissions/history/${eventId}/undo`)
+        .post(`/api/permissions/history/${eventId}/reversal`)
         .send({ force: true });
       expect(forced.status).toBe(200);
       expect(world.config.defaults.areas).toEqual({});
@@ -273,7 +275,7 @@ describe('permission routes', () => {
 
     it('404s an unknown event', async () => {
       const { app } = build();
-      const res = await request(app).post('/api/permissions/history/nope/undo');
+      const res = await request(app).post('/api/permissions/history/nope/reversal');
       expect(res.status).toBe(404);
       expect(res.body.code).toBe('not_found');
     });

@@ -96,9 +96,9 @@ describe('network-reachable hand routes', () => {
         'PATCH /api/tasks/runs/:id',
         // A person's review of a document's routes and unfinished work (Security, t1j).
         'POST /api/canvas/docs/:id/routes/:routeId/review',
-        'POST /api/canvas/docs/:id/routes/:routeId/revoke',
+        'DELETE /api/canvas/docs/:id/routes/:routeId/grant',
         'POST /api/canvas/docs/:id/work/:batchId/replay',
-        'POST /api/canvas/docs/:id/work/:batchId/clear',
+        'PATCH /api/canvas/docs/:id/work/:batchId',
       ].sort()
     );
   });

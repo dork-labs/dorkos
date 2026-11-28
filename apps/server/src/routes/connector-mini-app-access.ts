@@ -4,7 +4,7 @@
  *
  * - `GET /api/connectors/mini-app-access`: what each mini app waits for, and
  *   every yes it holds.
- * - `POST /api/connectors/mini-app-access/:approvalId/revoke`: take one back.
+ * - `DELETE /api/connectors/mini-app-access/:approvalId`: take one back.
  *
  * Both answer only the owner at the app ({@link resolveConnectorOperator}).
  * Neither gives a yes: that happens on its own page outside the app, because
@@ -45,7 +45,7 @@ export function createConnectorMiniAppAccessRoutes(
     return c.json(deps.access()?.list() ?? { waiting: [], allowed: [] });
   });
 
-  router.post('/mini-app-access/:approvalId/revoke', (c) => {
+  router.delete('/mini-app-access/:approvalId', (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
     const approvalId = c.req.param('approvalId');

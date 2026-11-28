@@ -150,23 +150,36 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
 
   registry.registerPath({
     method: 'post',
-    path: '/api/devices/sign-in-requests/{id}/approve',
+    path: '/api/devices/sign-in-requests/{id}/decision',
+    operationId: 'devices.answer_sign_in_request',
     tags: TAGS,
-    summary: 'Approve a network sign-in',
+    summary: 'Approve or decline a network sign-in',
     description:
-      'Approves one waiting device and answers a one-time code to type on it. The first ' +
-      'call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the second ' +
-      'sends `{ passkey }`, the browser’s response to it. Each check approves one request ' +
-      'once. With no passkey on this computer it answers `409` (`passkey_needed`). Only for ' +
-      'the owner at the computer DorkOS runs on, from the app’s own page.',
+      '`{ answer: "approve" }` approves one waiting device and answers a one-time code to type ' +
+      'on it. The first call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the ' +
+      'second sends `{ answer: "approve", passkey }`, the browser’s response to it. Each check ' +
+      'approves one request once. With no passkey on this computer it answers `409` ' +
+      '(`passkey_needed`). `{ answer: "decline" }` turns the device away and answers `204`; it ' +
+      'never asks for or uses a passkey. Only for the owner at the computer DorkOS runs on, from ' +
+      'the app’s own page.',
     request: {
       params: z.object({ id: z.string() }),
       body: {
-        content: { 'application/json': { schema: z.object({ passkey: z.unknown().optional() }) } },
+        required: true,
+        content: {
+          'application/json': {
+            schema: z.discriminatedUnion('answer', [
+              z.object({ answer: z.literal('approve'), passkey: z.unknown().optional() }),
+              z.object({ answer: z.literal('decline') }),
+            ]),
+          },
+        },
       },
     },
     responses: {
       200: json(WifiSignInApprovalSchema, 'Approved: the code to type on the device'),
+      204: { description: 'Declined' },
+      400: problemResponse('`answer` is neither `approve` nor `decline` (`invalid_request`)'),
       401: problemResponse('The passkey check did not pass (`passkey_refused`)'),
       403: PEOPLE_ONLY,
       404: problemResponse('That request has ended (`not_found`)'),
@@ -176,16 +189,5 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
         'Run this passkey check, then call again with its response'
       ),
     },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/devices/sign-in-requests/{id}/decline',
-    tags: TAGS,
-    summary: 'Decline a network sign-in',
-    description:
-      'Turns one waiting device away. Only for the owner at the computer DorkOS runs on.',
-    request: { params: z.object({ id: z.string() }) },
-    responses: { 204: { description: 'Declined' }, 401: SIGNED_OUT, 403: PEOPLE_ONLY },
   });
 }

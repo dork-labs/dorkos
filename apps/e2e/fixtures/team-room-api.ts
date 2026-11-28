@@ -638,7 +638,7 @@ export class TeamRoomApi {
     }
     for (const approvalId of this.seededApprovalIds) {
       await this.request
-        .post(`/api/approvals/${approvalId}/deny`, { data: { reason: 'e2e teardown' } })
+        .post(`/api/approvals/${approvalId}/decision`, { data: { answer: 'deny' } })
         .catch(() => {});
     }
     for (const id of this.agentIds) {
