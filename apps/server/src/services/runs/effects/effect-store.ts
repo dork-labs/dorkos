@@ -24,103 +24,30 @@ import {
   ne,
   sql,
   turnEffects,
-  TERMINAL_TURN_EFFECT_STATES,
   type Db,
-  type TurnEffectRow,
 } from '@dorkos/db';
+import {
+  toEffect,
+  type EffectKind,
+  type EffectLease,
+  type EffectState,
+  type NewEffect,
+  type TerminalEffectState,
+  type TurnEffect,
+} from './effect-types.js';
 
-/** A kind of follow-up work (§6.2). */
-export type EffectKind = TurnEffectRow['kind'];
-
-/** How safe an effect is to run twice (§6.2). */
-export type EffectDelivery = TurnEffectRow['delivery'];
-
-/** An effect's state (§6.1). */
-export type EffectState = TurnEffectRow['state'];
-
-/** The states an effect never leaves. */
-export type TerminalEffectState = (typeof TERMINAL_TURN_EFFECT_STATES)[number];
+export type {
+  EffectDelivery,
+  EffectKind,
+  EffectLease,
+  EffectState,
+  NewEffect,
+  TerminalEffectState,
+  TurnEffect,
+} from './effect-types.js';
 
 /** States that still owe work: what keeps a run from settling. */
 const OPEN_STATES: EffectState[] = ['pending', 'leased'];
-
-/** An effect as the store answers it. */
-export interface TurnEffect {
-  id: string;
-  kind: EffectKind;
-  key: string;
-  runId: string | null;
-  sessionId: string | null;
-  /** The parsed `payload_json`; each kind's handler reads its own shape. */
-  payload: unknown;
-  delivery: EffectDelivery;
-  state: EffectState;
-  availableAt: number;
-  notAfter: number | null;
-  leaseOwner: string | null;
-  leaseUntil: number | null;
-  attempts: number;
-  /** The parsed `outcome`, when the effect has one. */
-  outcome: unknown;
-  createdAt: string;
-  settledAt: string | null;
-}
-
-/** What {@link EffectStore.insert} needs. */
-export interface NewEffect {
-  kind: EffectKind;
-  /** The idempotency key: a second insert of the same key is ignored. */
-  key: string;
-  runId?: string;
-  sessionId?: string;
-  /** References and fixed DorkOS copy only (§6.1). */
-  payload: unknown;
-  delivery: EffectDelivery;
-  /** Epoch ms; not before. Defaults to now. */
-  availableAt?: number;
-  /** Epoch ms; required on every kind but `start_turn` (§6.1). */
-  notAfter: number | null;
-}
-
-/** Read stored JSON, degrading an unreadable value to `null`. */
-function parseJson(json: string | null): unknown {
-  if (json === null) return null;
-  try {
-    return JSON.parse(json) as unknown;
-  } catch {
-    return null;
-  }
-}
-
-/** A stored row as the store answers it. */
-function toEffect(row: TurnEffectRow): TurnEffect {
-  return {
-    id: row.id,
-    kind: row.kind,
-    key: row.key,
-    runId: row.runId,
-    sessionId: row.sessionId,
-    payload: parseJson(row.payloadJson),
-    delivery: row.delivery,
-    state: row.state,
-    availableAt: row.availableAt,
-    notAfter: row.notAfter,
-    leaseOwner: row.leaseOwner,
-    leaseUntil: row.leaseUntil,
-    attempts: row.attempts,
-    outcome: parseJson(row.outcome),
-    createdAt: row.createdAt,
-    settledAt: row.settledAt,
-  };
-}
-
-/** A lease, as the worker that holds it names it. */
-export interface EffectLease {
-  /** The effect. */
-  id: string;
-  /** The boot epoch holding it. */
-  owner: string;
-}
 
 /** Options for {@link EffectStore}. */
 export interface EffectStoreOptions {
@@ -386,6 +313,69 @@ export class EffectStore {
   }
 
   /**
+   * Save an effect already held by `owner`: work this boot's own code carries
+   * out at once (a room outbox row, DOR-5217), so no worker takes it while
+   * this boot lives. Unless one with its key is already saved (§6.4).
+   *
+   * @param effect - The effect.
+   * @param owner - This boot's epoch.
+   * @param leaseMs - How long the lease lasts before the heartbeat renews it.
+   * @returns Whether this call saved it.
+   */
+  insertHeld(effect: NewEffect, owner: string, leaseMs: number): boolean {
+    const now = this.now();
+    return (
+      this.db
+        .insert(turnEffects)
+        .values({
+          id: this.nextId(now),
+          kind: effect.kind,
+          key: effect.key,
+          payloadJson: JSON.stringify(effect.payload ?? null),
+          delivery: effect.delivery,
+          state: 'leased',
+          availableAt: effect.availableAt ?? now,
+          notAfter: effect.notAfter,
+          leaseOwner: owner,
+          leaseUntil: now + leaseMs,
+          attempts: 1,
+          createdAt: new Date(now).toISOString(),
+        })
+        .onConflictDoNothing({ target: turnEffects.key })
+        .run().changes > 0
+    );
+  }
+
+  /**
+   * From here a held effect runs at most once (§6.2): its work may have begun,
+   * so a boot that dies holding it leaves it `unknown`, never run again.
+   *
+   * @param lease - The lease.
+   * @returns Whether the lease was still held.
+   */
+  markOnce(lease: EffectLease): boolean {
+    return (
+      this.db.update(turnEffects).set({ delivery: 'once' }).where(this.held(lease)).run().changes >
+      0
+    );
+  }
+
+  /**
+   * End an open effect by its key, whoever holds it: the row it carries out
+   * reached its end in this transaction, which decides it (as `endStartOf`).
+   *
+   * @param key - The effect's key.
+   * @param state - The terminal state.
+   */
+  settleKey(key: string, state: TerminalEffectState): void {
+    this.db
+      .update(turnEffects)
+      .set({ state, leaseUntil: null, settledAt: new Date(this.now()).toISOString() })
+      .where(and(eq(turnEffects.key, key), inArray(turnEffects.state, OPEN_STATES)))
+      .run();
+  }
+
+  /**
    * Take back every lease another boot held and let run out (§6.2, rule 1;
    * §7.3, step 3): a `repeatable` effect goes back to `pending`, due now, and
    * a `once` effect is `unknown`, never run again. A lease this boot holds is
@@ -393,9 +383,11 @@ export class EffectStore {
    * process, and a laptop's sleep is not a death.
    *
    * @param owner - This boot's epoch.
+   * @param onUnknown - Called for each `once` effect it ends, inside the same
+   *   transaction: a room outbox row is marked `interrupted` there (§7.3, step 6).
    * @returns The effects it ended as `unknown`, so their runs can settle.
    */
-  reclaimLapsed(owner: string): TurnEffect[] {
+  reclaimLapsed(owner: string, onUnknown?: (effect: TurnEffect) => void): TurnEffect[] {
     return this.transaction(() => {
       const now = this.now();
       const lapsed = this.db
@@ -427,7 +419,10 @@ export class EffectStore {
           )
           .where(and(eq(turnEffects.id, row.id), eq(turnEffects.state, 'leased')))
           .run();
-        if (once) ended.push(this.get(row.id)!);
+        if (!once) continue;
+        const effect = this.get(row.id)!;
+        onUnknown?.(effect);
+        ended.push(effect);
       }
       return ended;
     });

@@ -22,8 +22,11 @@ import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { recoverRuns, startRunEffects } from '../../services/runs/index.js';
 import {
   getChatMessageService,
+  getChatReportBack,
   recoverChatReports,
 } from '../../services/session/chat-messages/chat-message-current.js';
+import { reportLeaseOwner } from '../../services/session/chat-messages/report-back/report-lease-owner.js';
+import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { sweepExpiredTurnContext } from '../../services/session/turn-context/record-turn-context.js';
 import { INTERVALS } from '../../config/constants.js';
 import { takeDailySnapshot } from '@dorkos/db';
@@ -142,6 +145,12 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
         ...(refs.taskStore?.resolveTaskOrigins(sessionIds).keys() ?? []),
       ]),
   });
+  // A saved report the outbox worker hands back resumes through the current report-back, so
+  // only from here, once the rooms link is wired (DOR-3753, DOR-5217).
+  setRoomOutboxOwner(
+    'report_to_parent',
+    reportLeaseOwner(getChatReportBack, () => roomStore.handoffOutbox?.reports)
+  );
   // The outbox's worker, next: the follow-ups runs saved are carried out from
   // here on, whatever below throws, and before any chat's queue resumes. Until
   // it runs, the "finished" emitter tells every turn itself.

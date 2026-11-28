@@ -198,7 +198,7 @@
     "apps/server/src/services/projects/__tests__/project-registry.test.ts": 674,
     "apps/server/src/services/rooms/__tests__/cascade-guard.test.ts": 679,
     "apps/server/src/services/rooms/__tests__/departed-agents.test.ts": 704,
-    "apps/server/src/services/rooms/__tests__/durable-handoff-composition.test.ts": 909,
+    "apps/server/src/services/rooms/__tests__/durable-handoff-composition.test.ts": 908,
     "apps/server/src/services/rooms/__tests__/external-authors.test.ts": 637,
     "apps/server/src/services/rooms/__tests__/room-capabilities.test.ts": 1559,
     "apps/server/src/services/rooms/__tests__/room-handoff.test.ts": 817,
