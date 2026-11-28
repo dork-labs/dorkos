@@ -30,9 +30,11 @@ export const syncCounter = {
   calls: 0,
   walDeferred: 0,
   walFlushed: 0,
+  walGone: 0,
   lastSyncAt: 0,
   longestGapMs: 0,
   order: [] as string[],
+  errors: [] as string[],
 };
 
 function countSync(kind: 'w' | 'd'): void {
@@ -100,11 +102,24 @@ function hookRealSync(db: PGlite, deferWal: boolean): boolean {
     { stream_ops?: Record<string, unknown> } | undefined;
   if (!nodefs?.stream_ops) return false;
   const realPath = (nodefs as { realPath?: (node: unknown) => string }).realPath;
-  // Noted WAL files, by their real path: a descriptor may be closed by the time they are synced.
-  const pendingWal = new Set<string>();
+  // Noted WAL files, by their file-system node, and their real path worked out only when they are
+  // synced: Postgres makes a segment as `pg_wal/xlogtemp.<pid>`, syncs it, then renames it, so a
+  // path noted at the sync can be gone by the flush (that broke the first version of this hook).
+  // A descriptor may be closed by then too, so each flush opens the file again.
+  const pendingWal = new Set<unknown>();
   const flushWal = () => {
-    for (const file of pendingWal) {
-      const fd = openSync(file, 'r');
+    for (const node of pendingWal) {
+      let fd: number;
+      try {
+        fd = openSync(realPath!(node), 'r');
+      } catch (error) {
+        // Removed since (a recycled or removed segment): nothing left to sync.
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          syncCounter.walGone += 1;
+          continue;
+        }
+        throw error;
+      }
       try {
         fsyncSync(fd);
       } finally {
@@ -116,10 +131,21 @@ function hookRealSync(db: PGlite, deferWal: boolean): boolean {
     pendingWal.clear();
   };
   nodefs.stream_ops.fsync = (stream: EmscriptenStream & { node?: unknown }) => {
+    try {
+      return realSync(stream);
+    } catch (error) {
+      syncCounter.errors.push(`${stream.path ?? '?'}: ${(error as Error).message}`);
+      process.stderr.write(
+        `[pglite-measure] sync hook failed on ${stream.path}: ${(error as Error).message}\n`
+      );
+      throw error;
+    }
+  };
+  const realSync = (stream: EmscriptenStream & { node?: unknown }) => {
     if (typeof stream.nfd !== 'number') return 0;
     const isWal = (stream.path ?? '').includes('/pg_wal/');
     if (deferWal && isWal && realPath && stream.node) {
-      pendingWal.add(realPath(stream.node));
+      pendingWal.add(stream.node);
       syncCounter.walDeferred += 1;
       return 0;
     }

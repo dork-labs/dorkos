@@ -23,12 +23,25 @@
  * `transaction()` or `runExclusive()`.
  */
 import { EventEmitter } from 'node:events';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import type { PGlite, Results } from '@electric-sql/pglite';
 
+/** The repo root: the first folder up from this file (or its bundle) holding the server's pg. */
+function repoRoot(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    if (existsSync(join(dir, 'apps/server/node_modules/pg/package.json'))) return dir;
+    const up = dirname(dir);
+    if (up === dir) throw new Error('pg-on-pglite: could not find apps/server/node_modules/pg');
+    dir = up;
+  }
+}
+// The real path: pnpm links pg, and its own dependencies sit beside the real folder only.
 const requireFromPg = createRequire(
-  new URL('../../apps/server/node_modules/pg/package.json', import.meta.url)
+  realpathSync(join(repoRoot(), 'apps/server/node_modules/pg/package.json'))
 );
 // `pg`'s own pieces, so types and parameters behave byte for byte as they do on Postgres.
 const pgTypes = requireFromPg('pg-types') as {
@@ -292,10 +305,15 @@ async function run(
   rowMode: 'array' | undefined
 ): Promise<QueryResult | QueryResult[]> {
   trace('query', text);
+  let out: QueryResult | QueryResult[] | undefined;
   try {
-    return await runInner(db, text, values, rowMode);
+    out = await runInner(db, text, values, rowMode);
+    return out;
   } finally {
-    trace('done', text.slice(0, 40));
+    const shape = Array.isArray(out)
+      ? `results=${out.length}`
+      : `rows=${out?.rows.length ?? 'err'}`;
+    trace('done', `${shape} inTx=${db.isInTransaction()} ${text.slice(0, 40)}`);
   }
 }
 
@@ -310,6 +328,7 @@ async function runInner(
   const options = rowMode === 'array' ? { rowMode: 'array' as const } : undefined;
   if (!values || values.length === 0) {
     const results = await db.exec(text, options);
+    if (text.trim()) results.forEach((result) => assertAnswered(result, text));
     const shaped = results.map((result) => shapeAny(result, rowMode));
     return shaped.length === 1 ? shaped[0] : shaped;
   }
@@ -318,7 +337,18 @@ async function runInner(
     // pg sends a Buffer as binary bytea; text `\x…` is the same value.
     return Buffer.isBuffer(out) ? `\\x${out.toString('hex')}` : out;
   });
-  return shapeAny(await db.query(text, prepared, options), rowMode);
+  const answered = await db.query(text, prepared, options);
+  assertAnswered(answered, text);
+  return shapeAny(answered, rowMode);
+}
+
+/**
+ * PGlite answers a statement it never ran (its backend stopped) with a bare
+ * `{affectedRows, rows: [], fields: []}` and no `command`. pg would raise; so does this.
+ */
+function assertAnswered(result: Results, text: string): void {
+  if ((result as Results & { command?: string }).command === undefined)
+    throw new Error(`pg-on-pglite: PGlite answered nothing for: ${text.slice(0, 80)}`);
 }
 
 function shapeAny(result: Results, rowMode: 'array' | undefined): QueryResult {

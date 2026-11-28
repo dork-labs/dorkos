@@ -67,7 +67,7 @@ export default defineConfig({
     name: `pglite-measure-${backend}`,
     environment: 'node',
     dir: here,
-    include: ['behaviours/**/*.test.ts'],
+    include: [process.env.PGLITE_MEASURE_INCLUDE ?? 'behaviours/**/*.test.ts'],
     testTimeout: 180_000,
     hookTimeout: 180_000,
     fileParallelism: false,
