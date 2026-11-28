@@ -6,14 +6,15 @@
  * mid-turn all get the same `403 chat_token_required`; a guessed id and another chat's message
  * get the same `404`.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MiddlewareHandler } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { noopLogger } from '@dorkos/shared/logger';
+import type { Logger } from '@dorkos/shared/logger';
+import { logger as serverLogger } from '../../lib/logger.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
   composeRegistry,
@@ -58,8 +59,13 @@ const TOKEN_REQUIRED = {
   detail: 'Only a DorkOS chat’s own turn can read its messages.',
 };
 
+/** The words of the stored message: they must never reach a log line. */
+const MESSAGE_TEXT = 'Yes, ship it.';
+
 describe('chat.view_received_message over HTTP: only a chat’s own turn reads', () => {
   let token: string;
+  /** Every argument any log line got, from the registry's logger and the server's own. */
+  let logged: unknown[][];
   let user: RequestUser | undefined;
 
   /** The real chain step, and a signed-in person when a row sets one. */
@@ -75,6 +81,16 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
 
   beforeEach(async () => {
     user = undefined;
+    logged = [];
+    const record = (...args: unknown[]) => {
+      logged.push(args);
+    };
+    for (const level of ['debug', 'info', 'warn', 'error', 'log', 'trace'] as const) {
+      vi.spyOn(serverLogger, level).mockImplementation(record);
+    }
+    for (const level of ['warn', 'log', 'error'] as const) {
+      vi.spyOn(console, level).mockImplementation(record);
+    }
     const db = createTestDb();
     // Real config and a real auth store: login off and no owner, as on a fresh install.
     const home = mkdtempSync(join(tmpdir(), 'dorkos-received-message-http-'));
@@ -102,7 +118,7 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
         fromAgentName: 'Bo',
         fromChatTitle: null,
         kind: 'message',
-        text: 'Yes, ship it.',
+        text: MESSAGE_TEXT,
         summary: null,
         nonce: `nonce-${id}`,
         delivery: 'queue',
@@ -118,8 +134,9 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       displayName: 'Ana',
     });
     holdTokenChat(token, CHAT);
+    const registryLogger: Logger = { debug: record, info: record, warn: record, error: record };
     const registry = composeRegistry([chatDomain], {
-      logger: noopLogger,
+      logger: registryLogger,
       chatMessageDeps: {
         service: {} as never,
         read: { store, currentId: (id: string) => id } as unknown as ChatReadDeps,
@@ -153,6 +170,7 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     resetCapabilityTierGate();
     resetAgentIdentityService();
   });
@@ -179,7 +197,7 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       expect(res.body).toEqual({
         id: 'm-yes',
         kind: 'message',
-        from: { kind: 'agent', agentId: 'agent-bo', agentName: 'Bo' },
+        from: { kind: 'agent', agentId: 'agent-bo' },
         text: 'Yes, ship it.',
         replyToId: null,
         sentAt: expect.any(String),
@@ -225,6 +243,17 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       const res = await read('m-yes').set('X-DorkOS-Agent', idle);
       expect(res.status).toBe(403);
       expect(res.body).toEqual(TOKEN_REQUIRED);
+    });
+
+    it('never writes the message text to a log, on a 200, a 403 or a 404', async () => {
+      expect((await read('m-yes').set('X-DorkOS-Agent', token)).status).toBe(200);
+      expect((await read('m-yes')).status).toBe(403);
+      expect((await read('m-to-other').set('X-DorkOS-Agent', token)).status).toBe(404);
+      expect((await read(GUESSED).set('X-DorkOS-Agent', token)).status).toBe(404);
+      const lines = logged.map((args) =>
+        args.map((a) => (typeof a === 'string' ? a : (JSON.stringify(a) ?? String(a)))).join(' ')
+      );
+      expect(lines.filter((line) => line.includes(MESSAGE_TEXT))).toEqual([]);
     });
 
     it('answers a guessed id and another chat’s message with identical 404 bodies', async () => {
