@@ -11,6 +11,8 @@
  * can never claim another chat sent it. They are `in-session` only for the
  * same reason: the external `/mcp` server has no calling chat, so a sender
  * stamp there would be a lie, and a tool that could only refuse is not listed.
+ * One more, `chat.view_received_message`, has no MCP tool at all: a script in a
+ * chat's own turn reads one message sent to it (`chat-received-message.ts`).
  *
  * ## Permission
  *
@@ -57,6 +59,7 @@ import {
 } from './chat-read.js';
 import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
 import { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
+import { viewReceivedMessageCapability } from './chat-received-message.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -391,5 +394,7 @@ export const chatDomain: CapabilityDomain = {
         }));
       },
     }),
+    // A script in a chat's own turn reads one message sent to it, with its sender (DOR-3040).
+    viewReceivedMessageCapability,
   ],
 };

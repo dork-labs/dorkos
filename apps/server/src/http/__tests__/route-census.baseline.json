@@ -121,6 +121,7 @@
     "GET /api/canvas/docs/:id/work",
     "GET /api/capabilities",
     "GET /api/capabilities/catalog",
+    "GET /api/chat-messages/:messageId",
     "GET /api/cloud/communities",
     "GET /api/cloud/communities/moves/:moveId",
     "GET /api/cloud/communities/moves/room",

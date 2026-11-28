@@ -67,6 +67,7 @@
   "GET /api/canvas/docs/{id}/work": "canvas.getDocsWork",
   "GET /api/capabilities": "capabilities.get",
   "GET /api/capabilities/catalog": "capabilities.list",
+  "GET /api/chat-messages/{messageId}": "chat.view_received_message",
   "GET /api/cloud/account-link": "cloud.get_account_link",
   "GET /api/cloud/offers": "cloud.getOffers",
   "GET /api/cloud/status": "cloud.getStatus",

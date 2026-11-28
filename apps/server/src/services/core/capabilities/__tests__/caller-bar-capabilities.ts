@@ -30,4 +30,5 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',
   'extensions.restart': 'person',
+  'chat.view_received_message': 'chat-turn',
 };

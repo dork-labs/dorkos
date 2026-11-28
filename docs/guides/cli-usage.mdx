@@ -343,6 +343,14 @@ dorkos call marketplace.uninstall --input '{"name":"x"}' --approval <token>
 
 A call that needs your OK comes back with `status: approval_required` and a token instead of doing the work. Approve it in DorkOS, then run the same call again with `--approval <token>`. Change the input and the token stops matching, because one approval covers one exact action. See [Action Approvals](/docs/guides/action-approvals).
 
+**Checking who sent a message.** A script an agent runs inside a chat can read one message sent to that chat, with the sender DorkOS recorded:
+
+```bash
+dorkos call chat.view_received_message --input '{"messageId":"<message id>"}'
+```
+
+To decide who sent it, compare `from.kind` and `from.agentId`. Never compare `from.agentName` or a name in the message's text, which the sender chooses. It works only from the chat's own turn, because the chat is the one the agent's token names. Any other caller gets `403 chat_token_required`, and an id that isn't a message sent to that chat gets `404 chat_message_not_found`. A person's typed yes isn't stored as a chat message, so this checks only messages from agents. Today `from.kind` is always `agent`; treat `person` or `system` as not the sender you expected.
+
 **`dorkos connections`**: inspect and use only the service access granted to one named agent.
 
 ```bash

@@ -291,6 +291,8 @@
           "file_too_large",
           "repo_cap_exceeded",
           "merge_in_flight",
+          "chat_token_required",
+          "chat_message_not_found",
           "reports_to_cycle",
           "terminal_limit",
           "too_large",
@@ -93421,6 +93423,244 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/chat-messages/{messageId}": {
+      "get": {
+        "operationId": "chat.view_received_message",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Read a message sent to this chat",
+        "description": "**Preview.** This operation may change in any release.\n\nRead one message sent to the calling chat, with its sender as DorkOS recorded it. Only a chat’s own turn can call it: the chat is the one its agent token names, never one in the request. Any id that is not a message sent to this chat, a stop included, gets the same not-found answer. To check who sent it, compare `from.kind` and `from.agentId`, never `agentName` or a name in the text. A person’s typed yes in a chat is not stored as a chat message, so this proves only agent senders. Today every message comes from an agent’s chat; `from.kind` `person` and `system` are kept for senders DorkOS may record later, so treat them as not the agent you expected. When `outsideWords` is true the message may carry words from outside your team, and this turn is marked as having read them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The id of a message sent to this chat."
+            },
+            "required": true,
+            "description": "The id of a message sent to this chat.",
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a message sent to this chat result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The message id."
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "message",
+                        "report",
+                        "start"
+                      ],
+                      "description": "A chat_send message, a spin-off’s report, or the first message of a chat."
+                    },
+                    "from": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "agent"
+                              ]
+                            },
+                            "agentId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "The sending agent’s id, or null when DorkOS did not know it. Compare this one."
+                            },
+                            "agentName": {
+                              "type": "string",
+                              "description": "The sending agent’s name when it sent. For display only: never compare it."
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "agentId"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "person"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "system"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        }
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "The words, as the sender wrote them (markdown)."
+                    },
+                    "replyToId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The message this one answers, or null."
+                    },
+                    "sentAt": {
+                      "type": "string",
+                      "description": "When it was sent (ISO 8601)."
+                    },
+                    "outsideWords": {
+                      "type": "boolean",
+                      "description": "Whether it may carry words from outside your team. When true, this turn is marked."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "from",
+                    "text",
+                    "replyToId",
+                    "sentAt",
+                    "outsideWords"
+                  ]
+                }
               }
             }
           },
