@@ -46,12 +46,12 @@
  * only thing this trigger skips on.
  *
  * It is a flag rather than a reading of `origin`, and the difference is a whole
- * journey. `origin: 'created'` is true of the pipeline AND of
- * `POST /api/agents`, which is not the pipeline at all — it mints a manifest at
- * a path a person named and scaffolds nothing else — so a person pointing an
- * agent at a repository they already work in arrives as `'created'` and is
- * exactly the journey this trigger exists for (contract J-03). Skipping on the
- * origin string would skip them; skipping on the fact skips only the pipeline.
+ * journey. `origin` says whether an arrival is news, not whether something
+ * already projected the folder: a person pointing an agent at a repository
+ * they already work in (`POST /api/mesh/agents`) is exactly the journey this
+ * trigger exists for (contract J-03), whatever word its call site picked.
+ * Skipping on the origin string could skip them; skipping on the fact skips
+ * only the pipeline.
  *
  * And the pipeline has to be skipped, because it is a race that was measured.
  * It notifies this seam BEFORE it runs its own `projectAgentWorkspace`, and that
@@ -89,9 +89,9 @@
  *
  * ## The one arrival that is not a person's action
  *
- * Four call sites notify this seam and three of them are unambiguously somebody
- * asking: the create pipeline, `POST /api/agents`, and `POST /api/mesh/agents`.
- * The fourth is `MeshCore.onAgentAdopted` — a discovery scan walking past a
+ * Three call sites notify this seam and two of them are unambiguously somebody
+ * asking: the create pipeline (`POST /api/agents`) and `POST /api/mesh/agents`.
+ * The third is `MeshCore.onAgentAdopted` — a discovery scan walking past a
  * `.dork/agent.json` this machine had never registered — and that scan is run
  * BOTH by a person (`POST /api/discovery/scans`, the `mesh_discover` tool) and,
  * every five minutes, by the mesh reconciler rebuilding the registry from files

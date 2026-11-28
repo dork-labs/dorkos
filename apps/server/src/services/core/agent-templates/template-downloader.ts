@@ -6,7 +6,7 @@
  * Parses clone progress from git stderr for real-time feedback.
  *
  * {@link downloadTemplate} is the workspace-template flow behind
- * `POST /api/agents/create`. Its `source` is free-form, so it asks
+ * `POST /api/agents`. Its `source` is free-form, so it asks
  * {@link isSupportedTemplateSource} before either strategy runs (DOR-1825).
  * The marketplace fetches packages itself (`services/marketplace/lib/git/git-tree.ts`)
  * and confines its addresses with `services/marketplace/sources/source-url-policy.ts`,
@@ -165,7 +165,7 @@ function isTemplateRepoPath(value: string): boolean {
  * True when `source` is a template address {@link downloadTemplate} will act on.
  *
  * The template source is the one string in agent creation that nobody validated
- * on the way in: `POST /api/agents/create` declares it `z.string().optional()`,
+ * on the way in: `POST /api/agents` declares it `z.string().optional()`,
  * and a person types it into the New Agent gallery, passes it to `dorkos agent
  * create --template`, or gets it from a marketplace agent listing whose own
  * `source` string becomes it. It then reached two git-cloning strategies

@@ -166,10 +166,10 @@ describe('runAgentCreatedProjection', () => {
   });
 
   it('J-03, TR-11: still projects for a path a person named, which is not the pipeline', async () => {
-    // `POST /api/agents` mints a manifest at a directory somebody chose and
-    // scaffolds nothing else. It declares `origin: 'created'` like the pipeline
-    // does, and skipping on THAT string would skip the exact journey this
-    // trigger exists for — a person pointing an agent at a repo they work in.
+    // An arrival that is not the pipeline's, at a directory somebody chose.
+    // It carries `origin: 'created'` like the pipeline does, and skipping on
+    // THAT string would skip the exact journey this trigger exists for — a
+    // person pointing an agent at a repo they work in.
     await runAgentCreatedProjection(
       { ...AGENT, workspaceProjectedByPipeline: false },
       { dorkHome: DORK_HOME }

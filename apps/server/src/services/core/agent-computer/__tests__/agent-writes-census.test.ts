@@ -430,7 +430,6 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/agents/:agentId/resume',
       'PATCH /api/mesh/agents/:id',
       'POST /api/agents',
-      'POST /api/agents/create',
       'POST /api/agents/current/migrate-persona',
       'POST /api/mesh/agents',
       'POST /api/mesh/denied',

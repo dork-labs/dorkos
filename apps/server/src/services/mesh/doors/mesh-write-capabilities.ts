@@ -24,6 +24,9 @@ import {
   AgentManifestSchema,
 } from '@dorkos/shared/mesh-schemas';
 import { probeManifest, removeDorkDirectory } from '@dorkos/shared/manifest';
+import { CONVENTION_FILES } from '@dorkos/shared/convention-files';
+import { writeConventionFileIfAbsent } from '@dorkos/shared/convention-files-io';
+import { defaultMemoryTemplate } from '@dorkos/memory';
 
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
@@ -34,7 +37,12 @@ import { personActivityActor } from '../../activity/activity-actor.js';
 import { logOrphanedInstalls } from '../orphaned-installs.js';
 import { resolveAgentIdentity } from '../normalize-agent-identity.js';
 import { registrationFields } from '../agent-patch.js';
-import { MESH_AGENT_PARAM, meshOf, PERSON_DOOR_NOTE } from './mesh-capability-deps.js';
+import {
+  MESH_AGENT_PARAM,
+  meshOf,
+  PERSON_DOOR_NOTE,
+  type MeshCapabilityDeps,
+} from './mesh-capability-deps.js';
 import { IDENTITY_REFUSAL, meshRefusal } from './mesh-refusals.js';
 
 /** The same folder refusal every door answers (`PATH_OUTSIDE_BOUNDARY`). */
@@ -73,6 +81,29 @@ function registrationRefusal(err: unknown): CapabilityToolError {
 }
 
 /**
+ * Give a folder that just became an agent the notes and heartbeat files a new
+ * agent starts with. Write-if-absent, both: the folder may have been an agent
+ * before (a re-register after a rename, a workspace pointed at again), and
+ * those files are the agent's own work. Only beside the agent file the
+ * registry just wrote, so it never makes a folder of its own. Best-effort: the
+ * agent is registered either way, and its memory file is also made on its
+ * first note.
+ */
+async function seedNewAgentFiles(
+  mesh: MeshCapabilityDeps,
+  agentPath: string,
+  runtime: string
+): Promise<void> {
+  try {
+    if ((await probeManifest(agentPath)).state !== 'present') return;
+    await writeConventionFileIfAbsent(agentPath, CONVENTION_FILES.memory, defaultMemoryTemplate());
+    await mesh.seedHeartbeatFile(agentPath, { runtime });
+  } catch (err) {
+    logger.warn('[mesh] could not write a new agent’s starting files', { err });
+  }
+}
+
+/**
  * `mesh.register_agent`: put a folder's agent on the team.
  *
  * A folder that already holds a `.dork/agent.json` is ADOPTED: the file is
@@ -84,7 +115,8 @@ export const meshRegisterAgentCapability = defineCapability({
   title: 'Register an agent',
   description:
     'Register the agent in a folder. A folder with an agent file is adopted as it is; one ' +
-    'without needs `overrides.name` and `overrides.runtime`. Clears any denial on the folder.',
+    'without needs `overrides.name` and `overrides.runtime`, and gets the MEMORY.md and ' +
+    'HEARTBEAT.md a new agent starts with where it has none. Clears any denial on the folder.',
   tier: 'act',
   area: null,
   areaNote: PERSON_DOOR_NOTE,
@@ -141,6 +173,7 @@ export const meshRegisterAgentCapability = defineCapability({
     } catch (err) {
       throw registrationRefusal(err);
     }
+    if (!adoptable) await seedNewAgentFiles(mesh, agentPath, manifest.runtime);
     // The seat on #team, before the feed: it never throws, and a feed that is
     // down must not cost the agent its seat (DOR-1042).
     await notifyAgentCreated({

@@ -271,7 +271,7 @@
   "PATCH /api/tasks/{id}": "tasks.update",
   "PATCH /api/todo-promises/{id}": "todos.change_promise",
   "PATCH /api/todos/{id}": "todos.change_as_person",
-  "POST /api/agents/create": "agents.create",
+  "POST /api/agents": "agents.create",
   "POST /api/agents/current/migrate-persona": "agent.migrate_persona",
   "POST /api/agents/{agentId}/mcp-servers": "mcp.add",
   "POST /api/agents/{agentId}/mcp-servers/{name}/disable": "mcp.disable",

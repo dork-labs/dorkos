@@ -14,9 +14,16 @@ vi.mock('../../../lib/boundary.js', async (importOriginal) => ({
 import { validateBoundaryOrDorkHome, BoundaryError } from '../../../lib/boundary.js';
 import type { ActivityService } from '../../../services/activity/activity-service.js';
 import { setOnAgentCreated } from '../../../services/core/agent-created-hook.js';
+import { runWithAuditActor } from '../../../services/audit/audit-context.js';
+import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
+import { meshDomain } from '../../../services/mesh/doors/mesh-capabilities.js';
+import type { MeshCore } from '@dorkos/mesh';
+import { meshDoorPorts } from './mesh-read-views.js';
 import {
   createMockMeshCore,
   fixtureServer,
+  fixtureTarget,
   MOCK_MANIFEST,
   mountMesh,
   useLoginOffConfig,
@@ -86,12 +93,26 @@ describe('POST /api/mesh/agents', () => {
 
   it('never takes reportsTo or createdBy from the body (DOR-2788)', async () => {
     // reportsTo is set only through a write surface that refuses a loop, and
-    // createdBy is the account making the request.
+    // createdBy is the account making the request: here the person at the app.
+    fixtureTarget.mount(
+      honoGroupListener(
+        capabilityGroup(meshDomain, {
+          meshDeps: { meshCore: meshCore as unknown as MeshCore, ...meshDoorPorts },
+        }),
+        {
+          before: (_c, next) =>
+            runWithAuditActor(
+              { actor: { accountId: 'acct-owner', kind: 'person', name: 'Owner' }, surface: 'app' },
+              next
+            ),
+        }
+      )
+    );
     await register({ ...BASIC, reportsTo: 'agent-2', createdBy: 'forged' });
 
     const fields = meshCore.registerByPath.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(fields).not.toHaveProperty('reportsTo');
-    expect(fields.createdBy).not.toBe('forged');
+    expect(fields.createdBy).toBe('acct-owner');
   });
 
   // DOR-2054. This route is open to agents by its own comment, and it handed
@@ -161,6 +182,64 @@ describe('POST /api/mesh/agents', () => {
       const partial = meshCore.registerByPath.mock.calls[0][1] as Record<string, unknown>;
       expect(partial).not.toHaveProperty('name');
       expect(partial).not.toHaveProperty('displayName');
+    });
+  });
+
+  // The agent a folder with no agent file becomes (DOR-4982): it starts with
+  // the notes and heartbeat files every new agent has, written only where the
+  // folder has none. A folder may have been an agent before (a re-register
+  // after a rename, a workspace pointed at again), and those files are the
+  // agent's own work: overwriting them deletes what it had learned.
+  describe('the files a new agent starts with', () => {
+    const file = (dir: string, name: string) => path.join(dir, '.dork', name);
+    const read = (dir: string, name: string) => fs.readFile(file(dir, name), 'utf-8');
+    /** The registry writing the agent file it mints, as the real one does. */
+    const mintsAgentFile = () =>
+      meshCore.registerByPath.mockImplementation(async (dir: string) => {
+        const manifest = { ...MOCK_MANIFEST, runtime: 'doe' };
+        await fs.mkdir(path.join(dir, '.dork'), { recursive: true });
+        await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(manifest), 'utf-8');
+        return manifest;
+      });
+
+    it('writes MEMORY.md, and HEARTBEAT.md for a runtime that beats, where the folder has none', async () => {
+      const dir = await tempDir();
+      mintsAgentFile();
+
+      const res = await request(fixtureServer)
+        .post('/api/mesh/agents')
+        .send({ path: dir, overrides: { name: 'lead', runtime: 'doe' } });
+
+      expect(res.status).toBe(201);
+      expect(await read(dir, 'MEMORY.md')).toContain('can come up in ANY conversation');
+      expect(await read(dir, 'HEARTBEAT.md')).not.toBe('');
+    });
+
+    it('never overwrites a MEMORY.md or HEARTBEAT.md the folder already holds', async () => {
+      const dir = await tempDir();
+      await fs.mkdir(path.join(dir, '.dork'));
+      await fs.writeFile(file(dir, 'MEMORY.md'), '- years of notes\n');
+      await fs.writeFile(file(dir, 'HEARTBEAT.md'), '# my own beat\n');
+      mintsAgentFile();
+
+      const res = await request(fixtureServer)
+        .post('/api/mesh/agents')
+        .send({ path: dir, overrides: { name: 'lead', runtime: 'doe' } });
+
+      expect(res.status).toBe(201);
+      expect(await read(dir, 'MEMORY.md')).toBe('- years of notes\n');
+      expect(await read(dir, 'HEARTBEAT.md')).toBe('# my own beat\n');
+    });
+
+    it('leaves a folder it adopted exactly as it was', async () => {
+      const dir = await tempDir();
+      await fs.mkdir(path.join(dir, '.dork'));
+      await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(MOCK_MANIFEST), 'utf-8');
+
+      const res = await request(fixtureServer).post('/api/mesh/agents').send({ path: dir });
+
+      expect(res.status).toBe(201);
+      await expect(fs.access(file(dir, 'MEMORY.md'))).rejects.toThrow();
     });
   });
 
