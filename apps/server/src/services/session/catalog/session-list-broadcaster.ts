@@ -47,7 +47,8 @@ import {
   sessionOriginOverlaySteps,
   type SessionOriginResolvers,
 } from '../origin/session-origin-overlays.js';
-import type { PersonPrincipal } from '../../../lib/caller-principal.js';
+import { askEntitlement, type AskSubject } from '../asks/ask-entitlement.js';
+import type { CallerPrincipal, PersonPrincipal } from '../../../lib/caller-principal.js';
 import { sessionListAudience, sessionListProjectOf } from './session-list-space-view.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import { logger } from '../../../lib/logger.js';
@@ -98,6 +99,52 @@ const SNAPSHOT_LIFECYCLES: ReadonlySet<SessionLifecycle> = new Set<SessionLifecy
   'blocked',
   'error',
 ]);
+
+/**
+ * Whether this reader may see what a session is blocked ON.
+ *
+ * `SessionStatus.activity` names the tool a session most recently started and
+ * the one argument of it a person would recognize (a command's first line, a
+ * file path). While the session is `blocked` that IS the Ask's detail, so the
+ * predicate that governs `interaction_pending` governs it too. Every person
+ * passes it, and only people read this stream (DOR-4986): it is defence in
+ * depth, for a reader that is not a person if one is ever let in.
+ *
+ * The room is not resolved here: only a `bridged` principal reads
+ * `AskSubject.roomId`, and one never arrives over HTTP or a socket.
+ *
+ * @param principal - Who is on the other end.
+ * @param sessionId - The session the frame is about.
+ */
+function maySeeBlockedDetail(principal: CallerPrincipal, sessionId: string): boolean {
+  return askEntitlement(principal, { sessionId }) !== 'none';
+}
+
+/**
+ * Whether an event carries a blocked session's detail at all: only then are
+ * two renderings worth paying for.
+ *
+ * @param event - The validated event.
+ */
+function carriesBlockedDetail(event: SessionListEvent): boolean {
+  return (
+    event.type === 'session_status' &&
+    event.status.lifecycle === 'blocked' &&
+    event.status.activity != null
+  );
+}
+
+/**
+ * The same `session_status` event with nothing in it about what the session is
+ * blocked on, or the event unchanged when there was nothing to withhold.
+ *
+ * @param event - The validated event.
+ */
+function withoutBlockedDetail(event: SessionListEvent): SessionListEvent {
+  if (event.type !== 'session_status' || !carriesBlockedDetail(event)) return event;
+  const { activity: _dropped, ...status } = event.status;
+  return { ...event, status };
+}
 
 /**
  * Send a newly connected client the fleet's current lifecycles, as ordinary
@@ -171,7 +218,10 @@ export function sendSessionStatusSnapshot(client: FanOutClient, principal: Perso
       status: update.status,
     });
     if (!event) continue;
-    client.send(encodeBroadcast(event.type, event));
+    const outgoing = maySeeBlockedDetail(principal, update.sessionId)
+      ? event
+      : withoutBlockedDetail(event);
+    client.send(encodeBroadcast(outgoing.type, outgoing));
   }
 }
 
@@ -513,11 +563,13 @@ export class SessionListBroadcaster {
    * ## Who hears them
    *
    * The `pending` frame carries the prompt's detail — the tool, the command or
-   * path it would run against, the working directory. It is not addressed:
-   * every reader of this stream is a person (DOR-4986), and every person may at
-   * least see an Ask (`askEntitlement`), so an audience here would refuse
-   * nobody. An agent never opens this stream; on a session's own stream the
-   * same detail is still withheld from it (`session-stream-delivery.ts`).
+   * path it would run against, the working directory. So it goes only to a
+   * reader {@link askEntitlement} admits (ADR 260819-022912), as the same
+   * detail on a blocked `session_status` does ({@link withoutBlockedDetail}).
+   * Every reader of this stream is a person (DOR-4986) and every person may at
+   * least see an Ask, so today this refuses nobody: it is defence in depth,
+   * should a reader that is not a person ever get in. On a session's own
+   * stream the detail is withheld from an agent too (`session-stream-delivery.ts`).
    *
    * `interaction_resolved` carries a session id, an interaction id and an
    * outcome, and no detail at all; a client that never received the `pending`
@@ -539,6 +591,11 @@ export class SessionListBroadcaster {
   private broadcastInteraction(change: InteractionChange): void {
     if (change.type === 'pending') {
       const binding = this.roomBindings?.bindingForSession(change.sessionId);
+      // No `approvers`: a `bridged` principal cannot arrive on this stream.
+      const subject: AskSubject = {
+        sessionId: change.sessionId,
+        ...(binding ? { roomId: binding.roomId } : {}),
+      };
       // The project, when the registry already knows the folder (spec
       // `flow-multiproject` §6.2). A peek, never a git call: a person is waiting
       // on this frame. A session's folder is resolved when its turn starts, so
@@ -553,7 +610,8 @@ export class SessionListBroadcaster {
           interaction: change.interaction,
           ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
           ...(project !== undefined ? { project } : {}),
-        })
+        }),
+        (principal) => askEntitlement(principal, subject) !== 'none'
       );
       return;
     }
@@ -643,11 +701,24 @@ export class SessionListBroadcaster {
 
   /**
    * Put one validated, overlaid event on the wire, to the readers the
-   * session's audience admits as each frame is written.
+   * session's audience admits as each frame is written; a blocked session's
+   * detail only to a reader {@link maySeeBlockedDetail} admits.
    */
   private send(outgoing: SessionListEvent): void {
     if (outgoing.type === 'session_removed') notifySessionRemoved(outgoing.sessionId);
-    eventFanOut.broadcast(outgoing.type, outgoing, sessionListAudience(sessionIdOf(outgoing)));
+    const sessionId = sessionIdOf(outgoing);
+    const audience = sessionListAudience(sessionId);
+    if (carriesBlockedDetail(outgoing)) {
+      eventFanOut.broadcastRedacted(
+        outgoing.type,
+        outgoing,
+        withoutBlockedDetail(outgoing),
+        (principal) => maySeeBlockedDetail(principal, sessionId),
+        audience
+      );
+      return;
+    }
+    eventFanOut.broadcast(outgoing.type, outgoing, audience);
   }
 }
 

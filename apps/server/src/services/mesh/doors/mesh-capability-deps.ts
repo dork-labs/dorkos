@@ -9,6 +9,7 @@ import type { TopologyView } from '@dorkos/shared/mesh-schemas';
 
 import type { CapabilityDeps, CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import type { ActivityService } from '../../activity/activity-service.js';
+import type { seedHeartbeatFile } from '../../heartbeats/heartbeat-file.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -60,6 +61,12 @@ export interface MeshCapabilityDeps extends MeshTopologySources {
   activity?: ActivityService;
   /** How the reads shape what they answer. */
   views: MeshReadViews;
+  /**
+   * Write a new agent's `HEARTBEAT.md` where it has none: what a folder the
+   * register door just made an agent starts with. The composition root passes
+   * `services/heartbeats/heartbeat-file.ts`'s own.
+   */
+  seedHeartbeatFile: typeof seedHeartbeatFile;
 }
 
 /**

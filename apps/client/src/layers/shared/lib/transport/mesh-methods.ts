@@ -194,7 +194,7 @@ export function createMeshMethods(baseUrl: string) {
     },
 
     createAgent(opts: CreateAgentRequestBody): Promise<AgentManifest & { _path: string }> {
-      return fetchJSON<AgentManifest & { _path: string }>(baseUrl, '/agents/create', {
+      return fetchJSON<AgentManifest & { _path: string }>(baseUrl, '/agents', {
         method: 'POST',
         body: JSON.stringify(opts),
       });

@@ -46,6 +46,7 @@ import {
   resetRemoteStreamsForTests,
 } from '../../../../middleware/remote-access-switch.js';
 import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
+import { logger } from '../../../../lib/logger.js';
 
 const gate = vi.mocked(authorizeStreamUpgrade);
 const loginEnabled = (enabled: boolean): void => {
@@ -246,11 +247,20 @@ describe('attachUpgradeRouter', () => {
       { name: 'guarded', pattern: /^\/api\/accept$/, credential: 'bearer-of-id', authorize },
     ]);
 
+    const warn = vi.spyOn(logger, 'warn');
+
     const result = await attempt('/api/accept', { origin: 'http://evil.example' });
 
     expect(result.httpStatus).toBe(403);
     expect(result.opened).toBe(false);
     expect(authorize, 'the route never even ran').not.toHaveBeenCalled();
+    // The log names the route and the reason, never the caller's Origin or Host.
+    expect(warn).toHaveBeenCalledWith('[ws] refused an upgrade from an untrusted Origin', {
+      route: 'guarded',
+      reason: 'origin_not_trusted',
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/evil\.example|127\.0\.0\.1/);
+    warn.mockRestore();
     expect((await attempt('/api/accept')).opened, 'no Origin is a non-browser client').toBe(true);
   });
 
