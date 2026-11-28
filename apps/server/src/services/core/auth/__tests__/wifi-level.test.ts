@@ -165,7 +165,7 @@ const ALLOWED: readonly [string, string][] = [
   ['POST', '/api/workspaces/w1/pin'],
   ['POST', '/api/mesh/agents/a1/heartbeat'],
   ['POST', '/api/relay/messages'],
-  ['DELETE', '/api/connectors/holds/h1'],
+  ['POST', '/api/connectors/holds/h1/cancel'],
   ['POST', '/api/cloud/link/cancel'],
   ['POST', '/api/agents/resolve'],
   ['POST', '/api/extensions/cwd-changed'],
@@ -334,7 +334,6 @@ describe('the Wi-Fi level', () => {
       'POST /api/connectors/mini-app-access/m/revoke',
       'DELETE /api/connectors/mini-app-access/m',
     ],
-    [undefined, 'POST /api/connectors/holds/h/cancel', 'DELETE /api/connectors/holds/h'],
     [
       'front-door',
       'POST /api/connectors/access-changes/c/undo',

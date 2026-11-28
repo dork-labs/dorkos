@@ -1,5 +1,5 @@
 /**
- * `DELETE /api/connectors/holds/:holdId` (spec `trusted-by-default-flip`
+ * `POST /api/connectors/holds/:holdId/cancel` (spec `trusted-by-default-flip`
  * §5.6): a person or another agent cancels an agent's held action; the agent
  * that asked cannot. Driven through the real `/api` chain and identity
  * middleware, so who is cancelling is read exactly as production reads it.
@@ -61,10 +61,10 @@ beforeEach(async () => {
 });
 
 function cancel(id: string, headers: Record<string, string> = {}) {
-  return request(target.server).delete(`/api/connectors/holds/${id}`).set(headers);
+  return request(target.server).post(`/api/connectors/holds/${id}/cancel`).set(headers).send({});
 }
 
-describe('DELETE /api/connectors/holds/:holdId', () => {
+describe('POST /api/connectors/holds/:holdId/cancel', () => {
   it('lets a person cancel, and the action never runs', async () => {
     const res = await cancel(holdId);
     expect(res.status).toBe(200);

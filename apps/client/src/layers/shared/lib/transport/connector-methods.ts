@@ -492,10 +492,12 @@ export function createConnectorMethods(baseUrl: string) {
       })) as ConnectorAuthenticationFlowState;
     },
 
-    async cancelHeldConnectorAction(holdId: string): Promise<CancelHeldActionResponse> {
-      return (await api.call('connectors.cancel_hold', {
-        path: { holdId },
-      })) as CancelHeldActionResponse;
+    cancelHeldConnectorAction(holdId: string): Promise<CancelHeldActionResponse> {
+      return fetchJSON<CancelHeldActionResponse>(
+        baseUrl,
+        `/connectors/holds/${encodeURIComponent(holdId)}/cancel`,
+        { method: 'POST', body: '{}' }
+      );
     },
 
     async getAccessChange(changeId: string): Promise<ConnectorAccessChange> {

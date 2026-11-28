@@ -120,7 +120,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'POST /api/capabilities/:id/invoke',
       'POST /api/connectors/reviews',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
-      'DELETE /api/connectors/holds/:holdId',
+      'POST /api/connectors/holds/:holdId/cancel',
       'POST /api/extension-decisions/:id/action',
       'POST /api/extension-decisions/:id/offer',
       'POST /api/extensions/:id/decisions/:decisionId/action',
