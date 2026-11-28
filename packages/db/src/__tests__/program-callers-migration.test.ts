@@ -1,0 +1,165 @@
+/**
+ * A program's row beside its key (DOR-5313, spec `send-to-an-agent` §8.1 and
+ * §8.5): the upgrade gives every key that exists a row at the lowest level,
+ * untrusted, with all-chats reach only because it is carried over; the seeded
+ * legacy MCP key is marked a peer and gets no row; and the table holds its
+ * rules itself.
+ */
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createDb, runMigrations, type Db } from '../index.js';
+
+const MIGRATIONS = fileURLToPath(new URL('../../drizzle/', import.meta.url));
+
+/** The journal index of the migration that makes `program_callers`. */
+const PROGRAMS_IDX = 224;
+
+const directories: string[] = [];
+
+afterEach(() => {
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
+});
+
+/** Run the migrations up to and including one journal index on `db`. */
+function migrateThrough(db: Db, lastIdx: number): void {
+  const directory = mkdtempSync(join(tmpdir(), 'program-callers-'));
+  directories.push(directory);
+  mkdirSync(join(directory, 'meta'));
+  const journal = JSON.parse(readFileSync(join(MIGRATIONS, 'meta/_journal.json'), 'utf8'));
+  journal.entries = journal.entries.filter((entry: { idx: number }) => entry.idx <= lastIdx);
+  for (const entry of journal.entries as { tag: string }[]) {
+    copyFileSync(join(MIGRATIONS, `${entry.tag}.sql`), join(directory, `${entry.tag}.sql`));
+  }
+  writeFileSync(join(directory, 'meta/_journal.json'), JSON.stringify(journal));
+  migrate(db, { migrationsFolder: directory });
+}
+
+/** Insert one key as Better Auth would store it. */
+function insertKey(
+  db: Db,
+  key: { id: string; name: string | null; start: string | null; prefix?: string | null }
+): void {
+  db.$client
+    .prepare(
+      `INSERT INTO apikey (id, name, start, prefix, reference_id, key, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'owner-1', ?, 1, 1)`
+    )
+    .run(key.id, key.name, key.start, key.prefix ?? null, `hash-${key.id}`);
+}
+
+describe('program_callers through the upgrade', () => {
+  it('gives every existing key a carried-over row and marks the legacy MCP key a peer', () => {
+    const db = createDb(':memory:');
+    migrateThrough(db, PROGRAMS_IDX - 1);
+    // P25's install: three keys from before the upgrade, one named and two not,
+    // and the key the old `config.mcp.apiKey` was seeded as.
+    insertKey(db, { id: 'key-named', name: 'Nightly report', start: 'dk_ab', prefix: 'dk_' });
+    insertKey(db, { id: 'key-bare-1', name: null, start: 'dk_cd', prefix: 'dk_' });
+    insertKey(db, { id: 'key-bare-2', name: null, start: 'dk_ef', prefix: 'dk_' });
+    insertKey(db, { id: 'key-legacy', name: 'Legacy MCP key', start: null });
+    migrateThrough(db, PROGRAMS_IDX);
+
+    const rows = db.$client
+      .prepare(
+        'SELECT key_id, level_json, words_trusted, reach, carried_over, set_by FROM program_callers ORDER BY key_id'
+      )
+      .all();
+    expect(rows).toEqual(
+      ['key-bare-1', 'key-bare-2', 'key-named'].map((keyId) => ({
+        key_id: keyId,
+        level_json: null,
+        words_trusted: 0,
+        reach: 'all',
+        carried_over: 1,
+        set_by: null,
+      }))
+    );
+    expect(db.$client.prepare('SELECT key_id, mark FROM credential_marks').all()).toEqual([
+      { key_id: 'key-legacy', mark: 'legacy-mcp' },
+    ]);
+  });
+
+  it('marks nothing a peer for a key that only shares the legacy name', () => {
+    const db = createDb(':memory:');
+    migrateThrough(db, PROGRAMS_IDX - 1);
+    insertKey(db, { id: 'key-lookalike', name: 'Legacy MCP key', start: 'dk_zz', prefix: 'dk_' });
+    migrateThrough(db, PROGRAMS_IDX);
+    expect(db.$client.prepare('SELECT COUNT(*) AS n FROM credential_marks').get()).toEqual({
+      n: 0,
+    });
+    expect(db.$client.prepare('SELECT reach FROM program_callers').all()).toEqual([
+      { reach: 'all' },
+    ]);
+  });
+});
+
+describe('program_callers holds its own rules', () => {
+  function fresh(): Db {
+    const db = createDb(':memory:');
+    runMigrations(db);
+    insertKey(db, { id: 'key-new', name: 'Deploy bot', start: 'dk_gh', prefix: 'dk_' });
+    return db;
+  }
+
+  it('starts a new row untrusted, with its own conversations, not carried over', () => {
+    const db = fresh();
+    db.$client
+      .prepare("INSERT INTO program_callers (key_id, updated_at) VALUES ('key-new', 'now')")
+      .run();
+    expect(
+      db.$client
+        .prepare('SELECT level_json, words_trusted, reach, carried_over FROM program_callers')
+        .get()
+    ).toEqual({ level_json: null, words_trusted: 0, reach: 'own', carried_over: 0 });
+  });
+
+  it.each([
+    ["reach = 'some'", "'some', 0, NULL"],
+    ['a carried-over row with its own conversations', "'own', 1, NULL"],
+    ['a level that is not JSON', "'own', 0, 'edit'"],
+  ])('refuses %s', (_name, values) => {
+    const db = fresh();
+    expect(() =>
+      db.$client
+        .prepare(
+          `INSERT INTO program_callers (key_id, reach, carried_over, level_json, updated_at)
+           VALUES ('key-new', ${values}, 'now')`
+        )
+        .run()
+    ).toThrow(/CHECK constraint failed/);
+  });
+
+  it('refuses a mark the list does not hold, and a row for no key', () => {
+    const db = fresh();
+    expect(() =>
+      db.$client
+        .prepare("INSERT INTO credential_marks (key_id, mark) VALUES ('key-new', 'trusted')")
+        .run()
+    ).toThrow(/CHECK constraint failed/);
+    expect(() =>
+      db.$client
+        .prepare("INSERT INTO program_callers (key_id, updated_at) VALUES ('key-gone', 'now')")
+        .run()
+    ).toThrow(/FOREIGN KEY constraint failed/);
+  });
+
+  it('removes a key’s row and its mark with the key', () => {
+    const db = fresh();
+    db.$client
+      .prepare("INSERT INTO program_callers (key_id, updated_at) VALUES ('key-new', 'now')")
+      .run();
+    db.$client
+      .prepare("INSERT INTO credential_marks (key_id, mark) VALUES ('key-new', 'legacy-mcp')")
+      .run();
+    db.$client.prepare("DELETE FROM apikey WHERE id = 'key-new'").run();
+    expect(db.$client.prepare('SELECT COUNT(*) AS n FROM program_callers').get()).toEqual({ n: 0 });
+    expect(db.$client.prepare('SELECT COUNT(*) AS n FROM credential_marks').get()).toEqual({
+      n: 0,
+    });
+  });
+});
