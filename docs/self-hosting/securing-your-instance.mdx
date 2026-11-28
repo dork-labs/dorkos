@@ -126,6 +126,8 @@ DORKOS_TRUSTED_HOSTS=dorkos.example.com,dorkos.internal
 
 Separate names with commas and leave the port off. DorkOS matches the name only, so the port your proxy or `ssh -L` forward uses never matters.
 
+That also means a listed name is trusted on every port. Any page served at that name, on any port, counts as DorkOS's own. List only names where nothing else you don't trust is served.
+
 <Callout type="info">
   Turning on login retires the whole question. A sign-in cookie belongs to one real address, so a
   rebound page never receives one and gets turned away at the door. DorkOS skips the address check
