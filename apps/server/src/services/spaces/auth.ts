@@ -17,6 +17,7 @@ import { hashSecret, readCookie, verifyValue } from './security.js';
 import type { NoticeKind } from './mail/outbox.js';
 import { gateAccountLink, settleTrustedLink, SIGN_IN_REFUSED_CODE } from './sign-in/link-gate.js';
 import { withRequestStart, writtenBeforeClearing } from './sign-in/request-start.js';
+import { authDatabase, hookConnection } from './sign-in/auth-database.js';
 import { communityEmailLinks } from './email-links/plugin.js';
 import { queueEmailConfirmation } from './email-links/requests.js';
 import { isBanned } from './moderation/bans.js';
@@ -78,10 +79,15 @@ export function createCommunityAuth(
     // The code lets an OAuth or OIDC callback redirect with `?error=<code>`.
     if (refusal) throw new APIError('FORBIDDEN', { ...refusal });
   };
+  /**
+   * What admits a new account, if anything. Asked at the sign-up endpoints, before Better Auth
+   * opens its transaction, and again in `user.create.before`, inside it, on its connection.
+   */
   const checkAdmission = async (cookieHeader: string | null): Promise<Admission | null> => {
+    const db = hookConnection(pool);
     const grant = verifyValue(readCookie(cookieHeader, 'community_bootstrap'), config.authSecret);
     if (grant) {
-      const result = await pool.query(
+      const result = await db.query(
         // member-kind: owner-role
         `SELECT 1 FROM bootstrap_grants g
          WHERE g.token_hash=$1 AND g.consumed_at IS NULL AND g.expires_at>now()
@@ -100,20 +106,15 @@ export function createCommunityAuth(
       );
       if (result.rowCount) return { by: 'grant' };
     }
-    const invited = await invitationSpace(pool, cookieHeader, config.authSecret);
+    const invited = await invitationSpace(db, cookieHeader, config.authSecret);
     if (invited) return { by: 'grant', communityId: invited };
     // A claim to replace an owner admits a new account only while it can be claimed.
-    const replacement = await ownerReplacementAdmission(
-      pool,
-      cookieHeader,
-      config.authSecret,
-      now()
-    );
+    const replacement = await ownerReplacementAdmission(db, cookieHeader, config.authSecret, now());
     if (replacement) return { by: 'owner_replacement', ...replacement };
     // Last, and weakest: this browser asked to join a space open to single sign-on.
     const open = readOpenAdmission(cookieHeader, config, now().getTime());
     if (open && openAdmissionAvailable(config)) {
-      const result = await pool.query(
+      const result = await db.query(
         "SELECT 1 FROM communities WHERE id=$1 AND admission_policy='open' AND lifecycle='active'",
         [open]
       );
@@ -150,7 +151,9 @@ export function createCommunityAuth(
   const creatingUser = new WeakSet<object>();
 
   const auth = betterAuth({
-    database: pool,
+    // The pool, through a Kysely that lets a create hook ask on its own transaction's connection.
+    // No create hook may ask the pool from inside one (sign-in/auth-database.ts, DOR-5514).
+    database: authDatabase(pool),
     secret: config.authSecret,
     baseURL: config.publicUrl,
     trustedOrigins: [config.publicUrl],
@@ -303,7 +306,7 @@ export function createCommunityAuth(
               isProviderCallback(ctx) &&
               user.emailVerified === true &&
               (await isBanned(
-                pool,
+                hookConnection(pool),
                 admission.communityId,
                 { email: user.email },
                 config.authSecret
@@ -366,7 +369,9 @@ export function createCommunityAuth(
                 code: 'claim_account_mismatch',
                 message: 'Sign in with the account named in the request, then try again.',
               });
-            // Every implicit link to an existing account passes this one gate.
+            // Every implicit link to an existing account passes this one gate. It asks the pool,
+            // because its writes must stand even when the link is refused; inside a transaction
+            // (a sign-up's own account row) it allows the row before asking anything.
             await gateAccountLink(account, ctx, ctx ? creatingUser.has(ctx) : false, {
               pool,
               config,
@@ -430,13 +435,15 @@ export function createCommunityAuth(
           // request hook cannot see, so a running account erasure, or a host's closure of the
           // account, refuses them all at once.
           before: async (session) => {
-            const refusal = await signInRefusal(pool, session.userId);
+            // A password sign-up makes its first session inside its transaction.
+            const db = hookConnection(pool);
+            const refusal = await signInRefusal(db, session.userId);
             // The code lands a refused provider callback on the sign-in page, not a JSON body.
             if (refusal)
               throw new APIError('FORBIDDEN', { code: SIGN_IN_REFUSED_CODE, message: refusal });
             // Early answer for a request that began before the account was cleared. The `after`
             // check below is the one that holds under a race.
-            if (await writtenBeforeClearing(pool, session.userId, { lock: false }))
+            if (await writtenBeforeClearing(db, session.userId, { lock: false }))
               throw clearedRefusal();
             await options.beforeSessionInsert?.(session.userId);
             return { data: session };
