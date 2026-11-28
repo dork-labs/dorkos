@@ -184,8 +184,10 @@ describe.each(POSTURES)('a presented key, %s', (posture) => {
   });
 
   it('refuses every failure with the same answer, and logs it by code alone', async () => {
-    const debug = vi.spyOn(logger, 'debug');
-    const error = vi.spyOn(logger, 'error');
+    // Every level is watched: a key, or which way it failed, must reach none of them.
+    const [debug, info, warn, error] = (['debug', 'info', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(logger, level)
+    );
     try {
       for (const [name, headers] of refusals()) {
         expect(await gate(headers), name).toEqual({ allowed: false });
@@ -198,13 +200,12 @@ describe.each(POSTURES)('a presented key, %s', (posture) => {
       for (const [, meta] of refusalsLogged) {
         expect(Object.keys(meta as object)).toEqual(['code']);
       }
-      const everything = JSON.stringify([debug.mock.calls, error.mock.calls]);
+      const everything = JSON.stringify([debug, info, warn, error].map((spy) => spy.mock.calls));
       for (const key of Object.values(keys)) expect(everything).not.toContain(key);
       // No line tells an unknown key from a revoked, disabled or expired one.
       expect(everything).not.toMatch(/disabled|expired|Invalid API key/);
     } finally {
-      debug.mockRestore();
-      error.mockRestore();
+      for (const spy of [debug, info, warn, error]) spy.mockRestore();
     }
   });
 
