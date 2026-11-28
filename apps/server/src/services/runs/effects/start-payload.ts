@@ -26,6 +26,12 @@ export const StartPayloadSchema = z.strictObject({
   seedContext: fields.seedContext,
   accountHint: fields.accountHint,
   runtime: fields.runtime,
+  unattended: fields.unattended,
+  carriedMarks: fields.carriedMarks,
+  task: fields.task,
+  relay: fields.relay,
+  launcher: fields.launcher,
+  newDirectChat: fields.newDirectChat,
 });
 
 /** A `start_turn` effect's payload. See {@link StartPayloadSchema}. */
@@ -44,6 +50,7 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
     origin: _origin,
     sourceRef: _sourceRef,
     notAfter: _notAfter,
+    askedByRef: _askedByRef,
     ...payload
   } = start;
   return payload;

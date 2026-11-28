@@ -311,11 +311,12 @@ export interface EnqueueInput {
   /** See {@link QueuedMessageRecord.carriedLimits}. Absent or `undefined` means none. */
   carriedLimits?: QueuedCarriedLimits | undefined;
   /**
-   * What starts the row's turn. When given, the row's run is written in the
-   * same transaction as the row (a protected source's acceptance); absent, the
-   * caller writes it (the dispatcher) or nobody does.
+   * What starts the row's turn: named, the row's run is written in the same
+   * transaction (a protected source's acceptance); absent, its caller writes it.
    */
   origin?: TurnOrigin;
+  /** Where the words really are, as the run's `source_ref`; only beside `origin`. */
+  sourceRef?: string;
 }
 
 /**
@@ -392,17 +393,16 @@ export class MessageQueueStore {
       carriedLimitsJson: serializeQueuedLimits(input.carriedLimits),
       state: 'waiting',
     };
-    const origin = input.origin;
+    const { origin, sourceRef } = input;
     if (origin === undefined) {
       executor.insert(sessionMessageQueue).values(row).run();
       return toRecord(row);
     }
-    // A caller that names an origin gets the row's run in the same
-    // transaction (spec `turns-survive-restarts` §4.7, transition 1).
+    // Named, its run is written in the same transaction (§4.7, transition 1).
     const write = (own: Db | DbTransaction): void => {
       own.insert(sessionMessageQueue).values(row).run();
       reportToRuns('accept', (feed) => {
-        feed.accept({ chatKey: row.sessionId, origin, queueMessageId: row.id });
+        feed.accept({ chatKey: row.sessionId, origin, sourceRef, queueMessageId: row.id });
       });
     };
     if (tx) write(tx);
@@ -492,6 +492,40 @@ export class MessageQueueStore {
         .update(sessionMessageQueue)
         .set({ state: 'in_turn' })
         .where(and(eq(sessionMessageQueue.id, messageId), eq(sessionMessageQueue.state, 'waiting')))
+        .run().changes > 0
+    );
+  }
+
+  /**
+   * Every row a turn kept ({@link markInTurn}), across every chat: what
+   * recovery looks over for a row a gone boot's turn left behind (spec
+   * `turns-survive-restarts` §7.3, step 4). Few at any time: a row is kept only
+   * between a turn's start and the runtime's first event.
+   */
+  keptRowIds(): string[] {
+    return this.db
+      .select({ id: sessionMessageQueue.id })
+      .from(sessionMessageQueue)
+      .where(eq(sessionMessageQueue.state, 'in_turn'))
+      .all()
+      .map((row) => row.id);
+  }
+
+  /**
+   * DorkOS restarted before the runtime read this row's words: the row the
+   * turn kept ({@link markInTurn}) becomes a restored draft
+   * ({@link QueuedMessageRecord.restored}), out of line for good (spec
+   * `turns-survive-restarts` §7.3, step 4).
+   *
+   * @param messageId - The row
+   * @returns Whether a row kept for its turn was restored
+   */
+  markRestored(messageId: string): boolean {
+    return (
+      this.db
+        .update(sessionMessageQueue)
+        .set({ state: 'restored' })
+        .where(and(eq(sessionMessageQueue.id, messageId), eq(sessionMessageQueue.state, 'in_turn')))
         .run().changes > 0
     );
   }

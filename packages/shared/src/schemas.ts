@@ -578,7 +578,7 @@ export const WaitForResetRequestSchema = z
 /** Inferred type for {@link WaitForResetRequestSchema}. */
 export type WaitForResetRequest = z.infer<typeof WaitForResetRequestSchema>;
 
-/** The answer to `POST /api/sessions/:id/wait` and `POST /api/sessions/:id/continue/cancel`. */
+/** The answer to `POST /api/sessions/:id/wait` and `DELETE /api/sessions/:id/continue`. */
 export const LimitPlanResponseSchema = z
   .object({ plan: LimitPlanSchema })
   .openapi('LimitPlanResponse');
@@ -1305,7 +1305,8 @@ export const QueuedWaitingOnSchema = z
     /**
      * What the agent is doing, when the counts above are all zero: a helper's
      * report still owed (`delivery-owed`), a question waiting on the person
-     * (`waiting-on-person`), a reminder the agent set (`timer-pending`), or a
+     * (`waiting-on-person`), a reminder the agent set (`timer-pending`), the
+     * agent's next step begun and not yet speaking (`segment-starting`), or a
      * turn still open. A string rather than an
      * enum, so a reason added later reads as "busy" on an older client.
      */
@@ -4433,7 +4434,7 @@ export const WorkbenchSignResponseSchema = z
 export type WorkbenchSignResponse = z.infer<typeof WorkbenchSignResponseSchema>;
 
 /**
- * Request for `POST /api/workbench/probe` — ask whether a loopback port has a
+ * Request for `POST /api/workbench/port-checks` — ask whether a loopback port has a
  * server on it before the embedded browser frames it. A dead port would
  * otherwise render as a blank frame with nothing to explain it.
  *
@@ -4450,7 +4451,7 @@ export const WorkbenchProbeRequestSchema = z
 
 export type WorkbenchProbeRequest = z.infer<typeof WorkbenchProbeRequestSchema>;
 
-/** Response for `POST /api/workbench/probe`: whether the port accepted a connection. */
+/** Response for `POST /api/workbench/port-checks`: whether the port accepted a connection. */
 export const WorkbenchProbeResponseSchema = z
   .object({
     /** True when something on this machine accepted a connection on that port. */
@@ -6456,6 +6457,15 @@ export const CancelTaskRunResponseSchema = z
 
 export type CancelTaskRunResponse = z.infer<typeof CancelTaskRunResponseSchema>;
 
+/** Body of `PATCH /api/tasks/runs/:id`: the one change a person can make to a run is to stop it. */
+export const CancelTaskRunRequestSchema = z
+  .object({ status: z.literal('cancelled') })
+  .strict()
+  .openapi('CancelTaskRunRequest');
+
+/** Body of `PATCH /api/tasks/runs/:id`. */
+export type CancelTaskRunRequest = z.infer<typeof CancelTaskRunRequestSchema>;
+
 export const TaskTemplateSchema = z
   .object({
     id: z.string(),
@@ -7438,7 +7448,7 @@ export type UiCommandReach = 'client-only' | 'reaches-the-machine';
  * auto-allows tools by NAME. So a single tool-level "safe" verdict had to cover
  * all 22 at once, and it did: the tool was auto-allowed under the comment "pure
  * client-side UI mutations, no system access". `apply_layout` is not that. The
- * client answers it by POSTing `/api/shapes/:name/apply`, and what that touches is
+ * client answers it by POSTing `/api/shapes/:name/applications`, and what that touches is
  * a person's disk and configuration, not just pixels: it writes a `SKILL.md` into
  * their skills root for each schedule the Shape declares, records a receipt under
  * the DorkOS home naming what it wrote, rewrites `ui.shapes.active` in

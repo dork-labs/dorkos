@@ -11,6 +11,7 @@
  */
 import { parseArgs } from 'node:util';
 import { ApiError, apiCall } from '../lib/api-client.js';
+import { readAllPages } from '../lib/read-all-pages.js';
 import { rethrowUnknownOption } from '../lib/parse-args-error.js';
 
 /** Parsed CLI arguments accepted by {@link runMarketplaceRefresh}. */
@@ -20,7 +21,7 @@ export interface MarketplaceRefreshArgs {
 }
 
 /**
- * Response shape for `POST /api/marketplace/sources/:name/refresh`. The
+ * Response shape for `POST /api/marketplace/sources/refreshes`. The
  * server returns the parsed marketplace.json plus a server-generated
  * fetched-at timestamp. We pluck `plugins.length` for the success line —
  * the marketplace.json schema uses `plugins` as the entry array, but we
@@ -70,6 +71,7 @@ interface MarketplaceSource {
 /** Response shape for `GET /api/marketplace/sources`. */
 interface ListSourcesResponseBody {
   sources: MarketplaceSource[];
+  nextCursor: string | null;
 }
 
 /** One-line usage string surfaced in error messages. */
@@ -120,10 +122,9 @@ function countPackages(marketplace: RefreshResponseBody['marketplace']): number 
  * @returns The package count reported by the server.
  */
 async function refreshOne(name: string): Promise<number> {
-  const result = await apiCall<RefreshResponseBody>(
-    'POST',
-    `/api/marketplace/sources/${encodeURIComponent(name)}/refresh`
-  );
+  const result = await apiCall<RefreshResponseBody>('POST', '/api/marketplace/sources/refreshes', {
+    name,
+  });
   const count = countPackages(result.marketplace);
   if (result.stale) {
     throw new StaleRefreshError(result.reason ?? 'unknown reason', result.fetchedAt, count);
@@ -189,8 +190,12 @@ export async function runMarketplaceRefresh(args: MarketplaceRefreshArgs): Promi
   // one source failed.
   let sources: MarketplaceSource[];
   try {
-    const list = await apiCall<ListSourcesResponseBody>('GET', '/api/marketplace/sources');
-    sources = list.sources;
+    const list = await readAllPages(
+      '/api/marketplace/sources',
+      {},
+      (p: ListSourcesResponseBody) => p.sources
+    );
+    sources = list.rows;
   } catch (err) {
     console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     return 1;

@@ -11,7 +11,7 @@
  *
  * @module startup/space-views
  */
-import { sessionAudience } from '../services/audit/session-visibility.js';
+import { isPersonPrincipal } from '../lib/caller-principal.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
 import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
@@ -28,15 +28,20 @@ import {
   type SessionRelayWiring,
 } from '../services/core/session-relay/index.js';
 import { remoteAccessOn } from '../middleware/remote-access-switch.js';
+import { handOverTurn } from '../services/runs/index.js';
 
 /**
- * Hand the session-list stream who may hear about each session (an agent's
- * connection only about sessions it may read, spec `audit-trail` §3.4) and
- * which project a folder belongs to.
+ * Hand the session-list stream who may hear about each session, and which
+ * project a folder belongs to.
+ *
+ * Every person, about every session: on this computer every caller that is not
+ * an agent reads as its owner, who reads every chat (`routes/audit-reader.ts`),
+ * and only a person reads the stream (DOR-4986). Anything else is refused, so
+ * the rule stays closed if another kind of reader ever reaches it.
  */
 export function wireSessionListSpaceView(): void {
   setSessionListSpaceView({
-    audience: sessionAudience,
+    audience: () => isPersonPrincipal,
     projectOf: (cwd) => projectRegistry.peek(cwd),
   });
 }
@@ -70,13 +75,14 @@ export function wireScheduledChatMoves(): void {
  * side hands it the session stream and who may hear its presence. Switching
  * Chat from the web off closes a live relay at once.
  *
- * @param pieces - Mesh, the origin lookups and the room port.
+ * @param pieces - Mesh and the origin lookups.
  */
 export function wireSessionRelayStep(
-  pieces: Pick<SessionRelayWiring, 'meshCore' | 'origins' | 'roomSessionPlace'>
+  pieces: Pick<SessionRelayWiring, 'meshCore' | 'origins'>
 ): void {
   wireSessionRelay({
     ...pieces,
+    handOverTurn,
     remoteAccessOn,
     deliverSessionStream,
     ownerAudience: operatorAudience,

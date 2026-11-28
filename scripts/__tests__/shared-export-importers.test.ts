@@ -41,8 +41,6 @@ const TYPE_ONLY_KEYS: Record<string, string> = {
 
 /** Server-only keys that stay in `@dorkos/shared`, each with the reason. */
 const SERVER_ONLY_KEYS: Record<string, string> = {
-  paging:
-    'A wire contract: the one paging shape every API list uses, for the REST paths and the agent tools alike (DOR-4982), which the client reads once its callers land.',
   'community-administer':
     'Community wire, frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).',
   'community-private-wire':
@@ -50,12 +48,10 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
   'running-chats':
     "Shared's own agent-runtime (read by the client) imports its SessionCapacity type.",
   'browser-schemas': "Shared's own browser-frame-wire (read by the client) imports its schemas.",
-  'session-relay':
-    "A contract, so it stays in shared for good: the link between a person's cloud DorkOS and their Mac (the item 13 spec). Shared's own session-relay-link, which the client reads, imports it too.",
-  'session-relay-agent-computer':
-    'A contract, so it stays in shared for good: the wire between a home and its agent computers (spec space-computer-contract, DOR-5164). Both ends live in the server today; the contract is what lets them run on two machines.',
   'wire/features':
     'A contract, so it stays in shared for good: the feature ids both ends of the computer wire agree on (spec space-computer-contract §4.1, DOR-5164). Both ends live in the server today; the contract is what lets them run on two machines.',
+  'turn-hand-over':
+    "A contract, so it stays in shared for good: the turn port's hand-over answer (a receipt, a wait or a refusal) between the space side and the computer side (DOR-5214). Both live in the server today; the contract is what lets them part.",
   'turn-port':
     'A contract, so it stays in shared for good: the one between the space side and the computer side (ADR 261124-150516). Both live in the server today; the contract is what lets them part.',
   'entity-ref':

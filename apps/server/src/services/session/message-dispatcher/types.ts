@@ -25,6 +25,7 @@ import type { SessionLaunchWarning } from '@dorkos/shared/schemas';
 import type { SessionStateProjector } from '../session-state-projector.js';
 import type { TriggerTurnOpts, TriggerTurnResult } from '../trigger-turn.js';
 import type { CompactionBoundaryTag } from '../trigger-command-intent.js';
+import type { RelayTurnOptions, TaskTurnOptions } from './turn-deps.js';
 
 /** The turn a session currently has open, and who owns it. */
 export interface InFlightTurn {
@@ -52,6 +53,8 @@ export interface PendingDispatch {
   privateDispatchSignal?: AbortSignal;
   /** The server-minted message id; the same id the queue row is keyed by. */
   messageId: string;
+  /** Its run (spec `turns-survive-restarts` §4.7): what the launch gate passes for a continuation. */
+  runId?: string;
   /** The session key it is queued under (canonical where one is known). */
   sessionKey: string;
   /** Who asked for it — the lock identity its turn will run under. */
@@ -189,6 +192,12 @@ export interface DispatchMessageOpts {
    */
   runId?: string;
   /**
+   * The key the run is made under, when its source minted one (spec
+   * `turns-survive-restarts` §6.4, `start_key`): a lost-work wake after a
+   * restart, so a boot that dies mid-wake never makes the run twice.
+   */
+  startKey?: string;
+  /**
    * The words stay at their source, not in the queue (a turn-port run whose
    * words are not a composer's, §3.5): no queue row is written, the wait bound
    * never forces its launch, and a launch that starts no turn hands it back to
@@ -272,6 +281,10 @@ export interface DispatchMessageOpts {
    * authority on the one condition it may be sent under.
    */
   newSessionPermissionMode?: PermissionModeId;
+  /** A scheduled task's own level and rules; see {@link TaskTurnOptions}. */
+  taskTurn?: TaskTurnOptions;
+  /** A relay delivery's own level; see {@link RelayTurnOptions}. */
+  relayTurn?: RelayTurnOptions;
   /**
    * The loosest level this turn may run at. Passed straight through;
    * `MessageOpts.permissionCeiling` is the authority on what it means.
@@ -530,6 +543,8 @@ export interface DispatchPlan {
     | 'accountHint'
     | 'settings'
     | 'newSessionPermissionMode'
+    | 'taskTurn'
+    | 'relayTurn'
     | 'permissionCeiling'
     | 'continuationHold'
     | 'carriedMarks'

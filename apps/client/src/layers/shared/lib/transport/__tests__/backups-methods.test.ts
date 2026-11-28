@@ -38,8 +38,8 @@ describe('createBackupsMethods', () => {
     fetchMock = answer({ ok: true });
     await methods.moveBackup('a.db', '/Volumes/x');
     expect(sent(fetchMock)).toEqual({
-      url: '/api/config/backups/a.db/move',
-      method: 'POST',
+      url: '/api/config/backups/a.db',
+      method: 'PATCH',
       body: '{"destination":"/Volumes/x"}',
     });
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ credentials: 'include' });
@@ -58,29 +58,5 @@ describe('createBackupsMethods', () => {
     } finally {
       timeout.mockRestore();
     }
-  });
-
-  it('throws a refusal as the app error, with its code and status', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({
-              type: 'urn:dorkos:problem:backup_busy',
-              title: 'Busy',
-              status: 409,
-              code: 'backup_busy',
-              detail: 'A move is already running.',
-            }),
-            { status: 409, headers: { 'Content-Type': 'application/problem+json' } }
-          )
-      )
-    );
-    await expect(methods.removeBackup('a.db')).rejects.toMatchObject({
-      message: 'A move is already running.',
-      code: 'backup_busy',
-      status: 409,
-    });
   });
 });

@@ -44,6 +44,7 @@ import {
 import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
 import { admit, type AdmissionDeps, type AdmissionVerdict } from '../../admission.js';
 import type { RunStore, TurnRun } from '../../run-store.js';
+import type { ScheduleCap } from '../../schedule-cap.js';
 import type { SpaceTurnPort } from '../../turn-port.js';
 import type { TurnEffect } from '../effect-store.js';
 import { StartPayloadSchema, type StartPayload } from '../start-payload.js';
@@ -70,6 +71,8 @@ export interface StartTurnDeps {
   admission: Omit<AdmissionDeps, 'runs'>;
   /** Admission itself; tests stand in for a chat turning busy right after it. */
   admit?: typeof admit;
+  /** The caps a run takes a slot under the moment admission lets it go (the scheduler's, the web's). */
+  scheduleCap?: Pick<ScheduleCap, 'claim' | 'release'>;
 }
 
 /** The handler, bound to what it needs. */
@@ -137,7 +140,16 @@ async function handOver(
     ...deps.admission,
   });
   if ('wait' in verdict) return waitFor(deps, run, effect, ctx, verdict);
-  const answer = await handTo(deps, effect, requestOf(run, run.origin, words, start.data, verdict));
+  // Nothing awaits between admission's answer and the slot's claim.
+  deps.scheduleCap?.claim(run);
+  let answer: TurnStartAnswer | undefined;
+  try {
+    answer = await handTo(deps, effect, requestOf(run, run.origin, words, start.data, verdict));
+  } finally {
+    if (answer === undefined || !('accepted' in answer || answer.refused === 'already_held')) {
+      deps.scheduleCap?.release(run.id);
+    }
+  }
   if (answer === undefined) return { kind: 'done' };
   if ('accepted' in answer || answer.refused === 'already_held') return { kind: 'await' };
   if (answer.refused === 'chat_busy') return waitFor(deps, run, effect, ctx, { wait: 'chat_busy' });
@@ -185,8 +197,18 @@ function waitFor(
   return { kind: 'wait', retryAt, outcome };
 }
 
-/** The computer face's request: the run's identity, its words inline, and what admission decided. */
-function requestOf(
+/**
+ * The computer face's request: the run's identity, its words inline, and what
+ * admission decided. Also what a caller handing its run over now sends
+ * (`hand-over-now.ts`), so both hand-overs ask for the same turn.
+ *
+ * @param run - The run, `queued`.
+ * @param origin - Its origin.
+ * @param words - Its words.
+ * @param start - Its `start_turn` payload.
+ * @param verdict - Admission's go.
+ */
+export function requestOf(
   run: TurnRun,
   origin: NonNullable<TurnRun['origin']>,
   words: string,
@@ -197,8 +219,10 @@ function requestOf(
   return {
     runId: run.id,
     attempt: run.attempt,
+    ...(run.continuesRunId !== null ? { continuesRunId: run.continuesRunId } : {}),
     sessionId: run.sessionId,
     ...(run.agentId !== null ? { agentId: run.agentId } : {}),
+    ...(run.askedByRef !== null ? { askedByRef: run.askedByRef } : {}),
     content: words,
     origin,
     wireOrigin: wireOriginOf(origin),

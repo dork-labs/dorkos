@@ -27,9 +27,28 @@
  * 4. **The account** the caller hinted passes through as `accountRef`
  *    (DOR-5190 replaces the choice).
  *
+ * 5. **The scheduler's cap.** A timer's fire of a task (nobody watching it)
+ *    waits (`machine_full`) while as many task turns as
+ *    `scheduler.maxConcurrentRuns` allows are running, and is woken when one
+ *    lets go (`schedule-cap.ts`, T12); the fire is no longer skipped. A run a
+ *    person or an agent started counts toward the cap but is never held by
+ *    it, as before.
+ *
+ * 6. **New chats from the web.** A message that opens a chat started from
+ *    the web through the session relay waits (`machine_full`) while
+ *    `WEB_NEW_CHATS_MAX` such chats have a turn going, and is woken when one
+ *    lets go (`web-chat-cap.ts`, T6); the relay no longer refuses it.
+ *
+ * 7. **A new direct chat not open yet.** A chat message that joined a new
+ *    direct chat whose first message has not started waits behind that
+ *    message, with its reason (DOR-5512): the chat is born when the first
+ *    starts, so nothing may start in it before. It is woken when the first
+ *    starts, and goes with it when it never does (`start-turns.ts`). Checked
+ *    right after the pause, so a joined message never takes a slot of its own.
+ *
  * The rest have a slot and no rule yet: an agent busy in another room (T10,
- * rooms' own callers), the scheduler's cap (T12), the memory budget
- * (DOR-5192), a playbook (DOR-5187, absent rather than `null` on the port).
+ * rooms' own callers), the memory budget (DOR-5192), a playbook (DOR-5187,
+ * absent rather than `null` on the port).
  *
  * @module services/runs/admission
  */
@@ -65,6 +84,41 @@ export interface AdmissionDeps {
   ) => { name: string } | undefined;
   /** Whether every launch slot under `runtimes.maxAgentChats` is taken. */
   machineFull: () => boolean;
+  /** Whether every slot under `scheduler.maxConcurrentRuns` is taken (a task's run only). */
+  scheduleFull?: () => boolean;
+  /** Whether every slot for a chat started from the web is taken (`web-chat-cap.ts`). */
+  webChatsFull?: () => boolean;
+  /** Whether a run's start opens a new direct chat (its `start_turn` carries `newDirectChat`). */
+  opensChat?: (runId: string) => boolean;
+}
+
+/** A run that has not started yet: waiting, or its launch under way. */
+const NOT_STARTED: ReadonlySet<TurnRun['status']> = new Set(['queued', 'starting']);
+
+/**
+ * The first message of a chat message's new direct chat, while it has not
+ * started: what a message that joined that chat waits behind (DOR-5512). Read
+ * from the run record and its outbox, so a restart keeps the answer.
+ *
+ * @param run - The run asking.
+ * @param deps - The run record, and what says a run opens its chat.
+ * @returns The opening run, or `undefined` when nothing opens the chat ahead of it.
+ */
+function openingRunAhead(
+  run: TurnRun,
+  deps: Pick<AdmissionDeps, 'runs' | 'opensChat'>
+): TurnRun | undefined {
+  const opensChat = deps.opensChat;
+  if (run.origin?.kind !== 'chat-message' || !opensChat) return undefined;
+  return deps.runs
+    .shownRunsOf(run.sessionId)
+    .open.find(
+      (ahead) =>
+        ahead.chatSeq < run.chatSeq &&
+        NOT_STARTED.has(ahead.status) &&
+        ahead.queueMessageId === null &&
+        opensChat(ahead.id)
+    );
 }
 
 /**
@@ -87,16 +141,24 @@ export function countsTowardCap(origin: TurnOrigin): boolean {
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint'>,
+  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended'>,
   deps: AdmissionDeps
 ): AdmissionVerdict {
   if (!personTyped(run.origin) && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
     return { wait: 'paused' };
+  const opening = openingRunAhead(run, deps);
+  if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
   const chatBusy = live !== undefined && live.id !== run.id;
   const composer = wordsWaitInComposer(run.origin);
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
+    return { wait: 'machine_full' };
+  }
+  if (run.origin.kind === 'schedule' && start.unattended === true && deps.scheduleFull?.()) {
+    return { wait: 'machine_full' };
+  }
+  if (run.origin.kind === 'session-relay' && run.origin.newChat === true && deps.webChatsFull?.()) {
     return { wait: 'machine_full' };
   }
   return {

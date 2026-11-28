@@ -85,13 +85,13 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'GET',
-    path: '/api/hub/computers/:computerId/sessions/:sessionId/stream',
+    path: '/api/hub/computers/:computerId/sessions/:sessionId/events',
     category: 'stream',
     reason: "A linked computer's chat stream, relayed by the hub (SSE).",
   },
   {
     method: 'POST',
-    path: '/api/discovery/scan',
+    path: '/api/discovery/scans',
     category: 'stream',
     reason: 'A folder scan that streams what it finds (SSE).',
   },
@@ -119,6 +119,12 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'stream',
     reason: 'An install that streams its progress (SSE).',
   },
+  {
+    method: 'POST',
+    path: '/api/runtimes/opencode/ollama/pull',
+    category: 'stream',
+    reason: 'A model download that streams its progress (SSE).',
+  },
 
   // Bytes: a file's raw bytes out, or a multipart upload in.
   { method: 'GET', path: '/api/files/raw', category: 'bytes', reason: "A file's raw bytes." },
@@ -143,7 +149,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'POST',
-    path: '/api/rooms/:id/files/upload',
+    path: '/api/rooms/:id/files',
     category: 'bytes',
     reason: 'A multipart upload into a room folder.',
   },
@@ -167,7 +173,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'GET',
-    path: '/api/rooms/:id/export',
+    path: '/api/rooms/:id/history',
     category: 'bytes',
     reason: 'A room export, streamed as a download.',
   },
@@ -405,8 +411,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: TASK_WRITE_HELD,
   },
   {
-    method: 'POST',
-    path: '/api/tasks/runs/:id/cancel',
+    method: 'PATCH',
+    path: '/api/tasks/runs/:id',
     category: 'network-reachable',
     reason: TASK_WRITE_HELD,
   },

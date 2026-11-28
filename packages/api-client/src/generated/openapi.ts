@@ -198,7 +198,11 @@ export interface paths {
          * @description With `account`: the work carries over to a new session on that account, in the same folder, seeded with where the old one stopped; the answer names the new session, and a second call for the same limit answers with the same one. `runtime` (default: the session's own) moves it to another runtime, only when the account advisor offered that runtime's account; that session starts with the other runtime's own model and effort, and never with more permission than the old one had (full autonomy is not carried over). With only `model`: the same session switches to that model and continues. A session the account advisor claimed (a Flow run) is handed to the advisor, and the answer has no `sessionId` until the advisor reports the new session; the session's plan shows the handoff meanwhile. A session that did not start here (a room, a schedule, a chat binding) can only wait (409).
          */
         post: operations["sessions.createContinue"];
-        delete?: never;
+        /**
+         * Cancel a pending handoff to another account
+         * @description An `auto` plan goes back to asking the person. Too late once the automatic move has started (409).
+         */
+        delete: operations["sessions.cancel_continue"];
         options?: never;
         head?: never;
         patch?: never;
@@ -218,26 +222,6 @@ export interface paths {
          * @description The plan becomes `waiting` until the account's usage resets. `autoResume` (allowed only for a session that started here) continues it by itself once the reset is confirmed; it defaults to the advisor's own choice, else off.
          */
         post: operations["sessions.createWait"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{id}/continue/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel a pending handoff to another account
-         * @description An `auto` plan goes back to asking the person. Too late once the automatic move has started (409).
-         */
-        post: operations["sessions.cancelContinue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -912,6 +896,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan folders for agents (SSE)
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Walks the folders and streams what it finds as it goes. A folder that already holds an agent file is registered as it is found and sent as an `existing-agent` frame. Every root must sit inside the boundary, or the scan is refused before the stream opens.
+         */
+        post: operations["discovery.create_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hub/computers": {
         parameters: {
             query?: never;
@@ -946,28 +952,6 @@ export interface paths {
          * @description **Preview.** This operation may change in any release.
          */
         get: operations["hub.getComputersAgentsChats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hub/computers/{computerId}/sessions/{sessionId}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stream a chat on a linked computer
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Server-Sent Events relayed from the computer's own chat stream: each event keeps its name, JSON data and resume id. Send the last id back as `Last-Event-ID` (or `?resume=`) to continue after it. An `error` event carries the reason when the computer ends the stream with one.
-         */
-        get: operations["hub.streamComputersSessions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1161,7 +1145,7 @@ export interface paths {
          * List the docs in a space
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every `.md` file under `cwd`, with its path (relative, forward slashes), title (frontmatter `title:`, else the first `# ` heading, else the file name) and slug (the file name without `.md`, lowercased, spaces as `-`), sorted by path. Wiki links and the `[[` menu resolve against it with the rules in `@dorkos/shared/doc-links`. Dot-folders, dependency and build folders and symlinks are skipped. The walk goes breadth first and stops at 2000 docs, 2000 folders, 8 levels deep or 1500 ms, and then answers `truncated: true`; a target the truncated list cannot place is asked about at `/api/documents/resolve`. `root` is the space folder with symlinks resolved. Part of the Docs experiment (`docs.enabled`).
+         *     Every `.md` file under `cwd`, with its path (relative, forward slashes), title (frontmatter `title:`, else the first `# ` heading, else the file name) and slug (the file name without `.md`, lowercased, spaces as `-`), sorted by path. Wiki links and the `[[` menu resolve against it with the rules in `@dorkos/shared/doc-links`. Dot-folders, dependency and build folders and symlinks are skipped. The walk goes breadth first and stops at 2000 docs, 2000 folders, 8 levels deep or 1500 ms, and then answers `truncated: true`; a target the truncated list cannot place is asked about at `/api/documents/lookup`. `root` is the space folder with symlinks resolved. Part of the Docs experiment (`docs.enabled`).
          */
         get: operations["documents.getIndex"];
         put?: never;
@@ -1172,7 +1156,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/documents/resolve": {
+    "/api/documents/lookup": {
         parameters: {
             query?: never;
             header?: never;
@@ -1185,7 +1169,7 @@ export interface paths {
          *
          *     Looks for one target through the whole space, with the same rules as the index, for a link the truncated index could not place. The walk stops at 50000 docs, 20000 folders, 32 levels deep or 4000 ms; `complete: false` then says a `null` doc may not be missing. `from` is the linking doc's path, so the nearest of several matches wins. Part of the Docs experiment (`docs.enabled`).
          */
-        get: operations["documents.resolve"];
+        get: operations["documents.find_doc"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1205,7 +1189,7 @@ export interface paths {
          * The global event stream (SSE, or WebSocket at the same path)
          * @description **Preview.** This operation may change in any release.
          *
-         *     One stream for the chat list and everything else that changes: rooms, tasks, agents, settings, approvals, Relay, extensions. Each SSE frame is `event:` (the event type), `data:` (that type's payload, described below) and, on every event after the opening frames, `id:` (an opaque resume cursor; send it back whole). Every connect opens with `connected` (with `resumed: true` when it picked up from your cursor), then any missed events, then `tunnel_status` with remote access as it is now (never to an agent), then one `session_status` for each chat that is working, waiting on a person or stopped with an error; those opening frames have no `id:`. The server keeps the last 500 events (at most 512 KiB) for replay, filtered with the rights you have when you reconnect. Over SSE a `heartbeat` frame with empty data arrives every 15 seconds. The same path answers a WebSocket upgrade, which is what the DorkOS app uses: each message a JSON frame `{ event, data, id }`, resuming from `?resume=`. An event addressed to a person (settings, the inbox, an ask's detail, remote access) never reaches a reader that presents an agent token.
+         *     One stream for the chat list and everything else that changes: rooms, tasks, agents, settings, approvals, Relay, extensions. Each SSE frame's `data:` is one event, `{ seq, at, type, payload }` (described below): `seq` is its place in this stream (it only grows and may skip). `seq` is `null` on a frame outside the numbering (the opening frames, the cold-connect snapshot, the heartbeat): never store it as a position, and never use it to order or drop a frame. `at` is when the server emitted it, `type` the event type and `payload` its data. `event:` repeats the type and, on every event after the opening frames, `id:` is an opaque resume cursor (send it back whole; read `seq` from `data:`, never from the id). Every connect opens with `connected` (with `resumed: true` when it picked up from your cursor), then any missed events, then `tunnel_status` with remote access as it is now, then one `session_status` for each chat that is working, waiting on a person or stopped with an error; those opening frames have no `id:`. The server keeps the last 500 events (at most 512 KiB, so fewer when events are large) for replay, filtered with the rights you have when you reconnect; a replayed event keeps its first `at`. A `heartbeat` event arrives every 15 seconds. The same path answers a WebSocket upgrade, which is what the DorkOS app uses: each message is the same event, `{ seq, at, type, payload }`, with the cursor beside it as `id`, resuming from `?resume=`. Only a person reads it: an agent identity or an approval token, a page on another site and, with login on, an API key without a browser session are refused with `person_only` (a `4403` close frame on the socket). Who may read each event (a room, a read cursor) is checked as each frame is written, live or replayed; a cursor gives no rights of its own.
          */
         get: operations["events.get"];
         put?: never;
@@ -1717,21 +1701,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tasks/runs/{id}/cancel": {
+    "/api/tasks/runs/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Open a scheduled task run
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One run of a scheduled task. An agent reads only its own and global ones.
+         */
+        get: operations["tasks.view_run"];
         put?: never;
-        /** Stop a running job */
-        post: operations["tasks.cancelRuns"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Stop a running job */
+        patch: operations["tasks.cancel_run"];
         trace?: never;
     };
     "/api/relay/messages": {
@@ -1947,7 +1937,7 @@ export interface paths {
          * List package sources
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every configured marketplace source with `lastFetch`: how the latest fetch of its listing went (never, fetched, failed or stale, with the reason).
+         *     Every configured marketplace source with `lastFetch`: how the latest fetch of its listing went (never, fetched, failed or stale, with the reason). A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
          */
         get: operations["marketplace.list_sources"];
         put?: never;
@@ -1986,7 +1976,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/sources/{name}/refresh": {
+    "/api/marketplace/sources/refreshes": {
         parameters: {
             query?: never;
             header?: never;
@@ -1997,29 +1987,9 @@ export interface paths {
         put?: never;
         /**
          * Force refetch of a source marketplace.json
-         * @description Checks the source now. When it cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
+         * @description Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
          */
-        post: operations["marketplace.refreshSources"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/sources/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Force refetch of a source marketplace.json
-         * @description From the app, the name goes in the `name` query parameter: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Checks the source now. When it cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
-         */
-        post: operations["marketplace.refreshSourcesByQuery"];
+        post: operations["marketplace.create_source_refresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2177,7 +2147,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/packages/{name}/update": {
+    "/api/marketplace/packages/{name}/update-checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -2190,7 +2160,7 @@ export interface paths {
          * Check one package for an update
          * @description Advisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, which shows what each new version runs first. A body with `apply` is refused (400).
          */
-        post: operations["marketplace.updatePackages"];
+        post: operations["marketplace.create_update_check"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2260,7 +2230,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/dev-links/preview": {
+    "/api/marketplace/dev-links/previews": {
         parameters: {
             query?: never;
             header?: never;
@@ -2273,7 +2243,7 @@ export interface paths {
          * Preview running a package from a folder
          * @description Read-only. Names the package, the slot the link would take, an installed copy it would set aside, what the folder runs on its own, and the extensions it carries. A folder that cannot be linked answers with the reason.
          */
-        post: operations["marketplace.previewDevLinks"];
+        post: operations["marketplace.create_dev_link_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2291,7 +2261,7 @@ export interface paths {
          * List dev links
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every package running from a folder on this computer, and whether its link is in force. `registryUnreadable` is set when the record of links can’t be read.
+         *     Every package running from a folder on this computer, and whether its link is in force. `registryUnreadable` is set when the record of links can’t be read. A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
          */
         get: operations["marketplace.list_dev_links"];
         put?: never;
@@ -2306,7 +2276,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/dev-links/{name}/unlink": {
+    "/api/marketplace/dev-links/{name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2315,12 +2285,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
          * Unlink a dev link
          * @description The person only: the same bar as deciding an approval card. Takes the link out (never the folder) and puts a set-aside installed copy back with its approvals.
          */
-        post: operations["marketplace.unlinkDevLinks"];
-        delete?: never;
+        delete: operations["marketplace.delete_dev_link"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2551,9 +2521,9 @@ export interface paths {
          * List installed Shapes
          * @description **Preview.** This operation may change in any release.
          *
-         *     Returns every installed Shape with its display name, active flag (`ui.shapes.active`), and fork lineage.
+         *     Every installed Shape with its display name, active flag (`ui.shapes.active`), and fork lineage, A to Z by name, a page at a time: pass `nextCursor` back as `cursor` for the next page. A Shape installed or removed while paging can repeat or be missed.
          */
-        get: operations["shapes.get"];
+        get: operations["shapes.list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2562,7 +2532,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/shapes/{name}/apply": {
+    "/api/shapes/{name}/applications": {
         parameters: {
             query?: never;
             header?: never;
@@ -2577,7 +2547,7 @@ export interface paths {
          *
          *     Enables the Shape’s extensions, resolves connections, stands up schedules, offers agents (never forces one), and records the active Shape. Only "Shape not installed" is fatal (404); every other missing piece degrades to a `warnings[]` entry. `applied.layout` carries the chrome the client restores without a second fetch (spec §5/§9).
          */
-        post: operations["shapes.apply"];
+        post: operations["shapes.create_application"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3287,7 +3257,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rooms/{id}/export": {
+    "/api/rooms/{id}/history": {
         parameters: {
             query?: never;
             header?: never;
@@ -3300,7 +3270,7 @@ export interface paths {
          *
          *     Rooms live only in SQLite, so this is the projection that gives them what a file gives you for free: something you can grep, copy, and keep when you leave (DOR-1225). The body is `application/x-ndjson` — one JSON object per line, the same family a session transcript is in — served as a download. Three line types, always in this order: one `RoomExportHeader` (the room, its roster, who exported it and when), then one `RoomExportEntry` per entry in ascending `seq`, then one `RoomExportSummary`. Thread replies ride in the same stream as everything else, since a thread is a relation between entries rather than a room of its own; `threadRootEntryId` puts one back in its thread. **Every author id is resolved inline on the line that uses it** — the message author, everyone it mentioned, and everyone behind each reaction — so one line answers who said what to whom without a reader that holds the header. Attachments are carried by REFERENCE (id, name, size, type and URL), never as bytes. **The last line is the receipt**: a download that dies half-way is a valid JSONL file with nothing inside it saying so, so a reader checks that the final line is a `summary` and that its `entryCount` matches. **Membership gates it**, exactly as it gates `read_room_history` — "not a member" answers as "no such room", so a room id is never a capability. One deliberate difference from that tool: **the join-seq floor is not applied to the operator exporting their own room.** The floor stops a member retroactively reading what was said before they arrived, which is a rule about one participant's view; an export is the exit path, and an owner handed a copy of their own room with the first months missing has not been given their data. Everybody else exports strictly above their own `joinedSeq`, and `scope.joinFloorApplied` says which of the two this file is. Read-only: the database stays the truth and nothing reads one of these files back in.
          */
-        get: operations["rooms.export"];
+        get: operations["rooms.view_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3616,11 +3586,29 @@ export interface paths {
          */
         get: operations["rooms.getFiles"];
         put?: never;
-        post?: never;
-        delete?: never;
+        /**
+         * Upload files into a room's files
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Multipart: up to 20 files in the `files` field, plus `dir` (the folder, relative to the repo root; empty for the root; missing folders are created), `baseCommit` (what the person's view was read at), and `replace` (a JSON list of the file NAMES this upload may overwrite). **One commit for the whole upload**, `Upload N files to <dir>/` (`to the top folder` for the root), authored as the person, and one quiet room entry (`body.fileChange`, `kind: 'upload'`) that wakes nobody. Each file must be new at `main`, or named in `replace` and unchanged since `baseCommit` — anything else already there is 409 `room_file_exists`, naming the path, so the app can ask whether to replace it. Uploads are bytes: binary files are fine. **Refused before a byte is read** when the caller may not change this room's files. Each file is capped at the room's own frozen file limit while it is still being read (409 `file_too_large`); more than 20 files is 400 `room_upload_too_many_files`. The files are staged on disk, never in memory, and the staging folder is gone before the response is sent. A failure part-way leaves the room's files exactly as they were.
+         */
+        post: operations["rooms.create_files"];
+        /**
+         * Delete one of a room's files or folders
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One commit, `Delete <path>` (a folder with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'delete'`). `baseCommit` is required, and every file under `path` must be unchanged since it — nobody deletes a file they have not seen — or 409 `file_changed`. The room's history keeps what was deleted: it is a commit, so an agent or git can bring it back. `path` and `baseCommit` ride in the query, since a DELETE body is one proxies may drop.
+         */
+        delete: operations["rooms.delete_file"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename or move one of a room's files or folders
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One commit, `Rename <from> to <to>` (a folder is written with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'rename'`). `baseCommit` is required: every file under `from` must be unchanged since it, or 409 `file_changed` with the conflict. `to` must not exist (409 `room_file_exists`); missing folders above it are created, and a folder segment that differs only in capitals from one the room has is refused, naming the real one. A file keeps its executable bit. A link or another repository inside a moved folder is refused rather than carried. A rename that only changes capitals is allowed.
+         */
+        patch: operations["rooms.update_file"];
         trace?: never;
     };
     "/api/rooms/{id}/files/raw": {
@@ -3667,72 +3655,6 @@ export interface paths {
          */
         put: operations["rooms.updateFilesContent"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rooms/{id}/files/upload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Upload files into a room's files
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Multipart: up to 20 files in the `files` field, plus `dir` (the folder, relative to the repo root; empty for the root; missing folders are created), `baseCommit` (what the person's view was read at), and `replace` (a JSON list of the file NAMES this upload may overwrite). **One commit for the whole upload**, `Upload N files to <dir>/` (`to the top folder` for the root), authored as the person, and one quiet room entry (`body.fileChange`, `kind: 'upload'`) that wakes nobody. Each file must be new at `main`, or named in `replace` and unchanged since `baseCommit` — anything else already there is 409 `room_file_exists`, naming the path, so the app can ask whether to replace it. Uploads are bytes: binary files are fine. **Refused before a byte is read** when the caller may not change this room's files. Each file is capped at the room's own frozen file limit while it is still being read (409 `file_too_large`); more than 20 files is 400 `room_upload_too_many_files`. The files are staged on disk, never in memory, and the staging folder is gone before the response is sent. A failure part-way leaves the room's files exactly as they were.
-         */
-        post: operations["rooms.uploadFiles"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rooms/{id}/files/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Rename or move one of a room's files or folders
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One commit, `Rename <from> to <to>` (a folder is written with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'rename'`). `baseCommit` is required: every file under `from` must be unchanged since it, or 409 `file_changed` with the conflict. `to` must not exist (409 `room_file_exists`); missing folders above it are created, and a folder segment that differs only in capitals from one the room has is refused, naming the real one. A file keeps its executable bit. A link or another repository inside a moved folder is refused rather than carried. A rename that only changes capitals is allowed.
-         */
-        post: operations["rooms.moveFiles"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rooms/{id}/files/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Delete one of a room's files or folders
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One commit, `Delete <path>` (a folder with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'delete'`). `baseCommit` is required, and every file under `path` must be unchanged since it — nobody deletes a file they have not seen — or 409 `file_changed`. The room's history keeps what was deleted: it is a commit, so an agent or git can bring it back. POST rather than DELETE because the request carries a body.
-         */
-        post: operations["rooms.deleteFiles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4164,7 +4086,7 @@ export interface paths {
          * List notification history
          * @description **Preview.** This operation may change in any release.
          *
-         *     Newest first, cursor-paged. Filters are lenses, not a search. A caller that is not entitled to the operator view reads an empty list rather than a refusal, so a response never says that notifications exist.
+         *     Newest first (by id, which never changes), a page at a time: pass `nextCursor` back as `cursor` for the next page; it is null on the last one, and a cursor this list did not give is refused. Filters are lenses, not a search. A caller that is not entitled to the operator view reads an empty list rather than a refusal, so a response never says that notifications exist.
          */
         get: operations["notifications.list"];
         put?: never;
@@ -4172,10 +4094,14 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Mark every unread notification read
+         * @description **Preview.** This operation may change in any release.
+         */
+        patch: operations["notifications.mark_all_read"];
         trace?: never;
     };
-    "/api/notifications/{id}/read": {
+    "/api/notifications/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4192,27 +4118,7 @@ export interface paths {
          * Mark one notification read
          * @description **Preview.** This operation may change in any release.
          */
-        patch: operations["notifications.read"];
-        trace?: never;
-    };
-    "/api/notifications/read-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark every unread notification read
-         * @description **Preview.** This operation may change in any release.
-         */
-        post: operations["notifications.readAll"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        patch: operations["notifications.mark_read"];
         trace?: never;
     };
     "/api/activity": {
@@ -4248,7 +4154,7 @@ export interface paths {
          * Browse packages
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every package listed by every enabled marketplace, each tagged with its marketplace, with install counts and update dates when known. One source that fails is skipped.
+         *     Every package listed by every enabled marketplace, each tagged with its marketplace, with install counts and update dates when known. One source that fails is skipped. Source by source, in the order each listing names its packages. A source that fails to load between pages shifts the rows after it, so some can be missed. A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
          */
         get: operations["marketplace.browse"];
         put?: never;
@@ -4270,7 +4176,7 @@ export interface paths {
          * List installations
          * @description **Preview.** This operation may change in any release.
          *
-         *     Without projectPath, one entry per installation across all scopes, each with its scope and agent. With projectPath, that project’s merged view, scanned at the canonical path so its install paths match the update check’s. A global package held back from chats says so in `heldBack`.
+         *     Without projectPath, one entry per installation across all scopes, each with its scope and agent. With projectPath, that project’s merged view, scanned at the canonical path so its install paths match the update check’s. A global package held back from chats says so in `heldBack`. In scan order. A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
          */
         get: operations["marketplace.list_installations"];
         put?: never;
@@ -4314,7 +4220,7 @@ export interface paths {
          * List held-back packages
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every global package held back from chats until a person approves it: why, what it runs, and `bindsTo`, what a decision is bound to. Only a person decides.
+         *     Every global package held back from chats until a person approves it: why, what it runs, and `bindsTo`, what a decision is bound to. Only a person decides. A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
          */
         get: operations["marketplace.list_held_back"];
         put?: never;
@@ -4336,7 +4242,7 @@ export interface paths {
          * List an agent’s managed MCP servers
          * @description **Preview.** This operation may change in any release.
          *
-         *     List the MCP servers DorkOS manages for an agent, each with its transport, enabled state, audit record, and — for a remote server — whether DorkOS holds a live sign-in for it (authStatus). A free read — use it before add/update/remove to see what is already configured. It lists only the agent’s own servers: servers a person added for every agent on the Connections page also reach the agent, but are not listed here and only a person can change them.
+         *     List the MCP servers DorkOS manages for an agent, each with its transport, enabled state, audit record, and — for a remote server — whether DorkOS holds a live sign-in for it (authStatus). A free read — use it before add/update/remove to see what is already configured. It lists only the agent’s own servers: servers a person added for every agent on the Connections page also reach the agent, but are not listed here and only a person can change them. A page at a time, in the agent’s own order: pass nextCursor back as cursor until it is null. One added or removed while paging can repeat or be missed.
          */
         get: operations["mcp.list"];
         put?: never;
@@ -5031,7 +4937,7 @@ export interface paths {
         patch: operations["todos.change_promise"];
         trace?: never;
     };
-    "/api/todo-promises/{id}/confirm": {
+    "/api/todo-promises/{id}/confirmation": {
         parameters: {
             query?: never;
             header?: never;
@@ -5039,14 +4945,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Answer whether a kept promise was kept
          * @description **Preview.** This operation may change in any release.
          *
          *     When an agent marks a promise to a person kept, that person is asked to confirm it (DOR-3034). `yes` confirms it; `not-yet` reopens it. The owner only.
          */
-        post: operations["todos.confirm_promise"];
+        put: operations["todos.confirm_promise"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5137,7 +5043,7 @@ export interface paths {
         patch: operations["work-queue.change_settings"];
         trace?: never;
     };
-    "/api/work-queues/stop": {
+    "/api/work-queues/stopped": {
         parameters: {
             query?: never;
             header?: never;
@@ -5222,29 +5128,13 @@ export interface paths {
         delete: operations["work-queue.remove_item"];
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agents/{agentId}/work-queue/items/{itemId}/requeue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
          * Queue ended work again
          * @description **Preview.** This operation may change in any release.
          *
-         *     Put an ended item at the back of the queue. It starts a new chat.
+         *     Put an ended item at the back of the queue (`status: "queued"`). It starts a new chat.
          */
-        post: operations["work-queue.requeue_item"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        patch: operations["work-queue.requeue_item"];
         trace?: never;
     };
     "/api/mesh/agents": {
@@ -5258,7 +5148,7 @@ export interface paths {
          * List the agents
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every registered agent with its health (`healthStatus`, `lastSeenAt`), filtered by runtime or capability. `callerNamespace` narrows it to the namespaces that one can reach.
+         *     Every registered agent with its health (`healthStatus`, `lastSeenAt`), filtered by runtime or capability. `callerNamespace` narrows it to the namespaces that one can reach. Newest registered first, a page at a time: pass `nextCursor` back as `cursor` until it is null, or you see only the first page.
          */
         get: operations["mesh.list_agents"];
         put?: never;
@@ -5334,7 +5224,13 @@ export interface paths {
          */
         get: operations["mesh.list_denied"];
         put?: never;
-        post?: never;
+        /**
+         * Hide a folder from discovery
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Hide a folder from agent discovery, with an optional reason.
+         */
+        post: operations["mesh.deny_folder"];
         /**
          * Show a folder to discovery again
          * @description **Preview.** This operation may change in any release.
@@ -5342,28 +5238,6 @@ export interface paths {
          *     Clear a folder’s denial, so discovery sees it again. The folder goes in `path`.
          */
         delete: operations["mesh.clear_denial"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/mesh/discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Scan folders for agents
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Scan folders for agent candidates. A folder that already holds an agent file is registered as it is found. Answers at most 1000 candidates.
-         */
-        post: operations["mesh.discover"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5391,28 +5265,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mesh/deny": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Hide a folder from discovery
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Hide a folder from agent discovery, with an optional reason.
-         */
-        post: operations["mesh.deny_folder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/mesh/topology/access": {
         parameters: {
             query?: never;
@@ -5435,7 +5287,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/audit/verify": {
+    "/api/audit/integrity": {
         parameters: {
             query?: never;
             header?: never;
@@ -5468,7 +5320,7 @@ export interface paths {
          * Read the audit log
          * @description **Preview.** This operation may change in any release.
          *
-         *     Read the DorkOS audit log: every action anyone took, person or agent, newest first. Filter by actorId (who did it), targetId (what it was done to), action (a prefix such as "config." or "runtime.tool_used"), operation, sessionId, and a since/until time window. Page backwards by passing nextBeforeSeq as beforeSeq. You see every action and every agent's work; a person's private chat and sign-in details are not shown to agents.
+         *     Read the DorkOS audit log: every action anyone took, person or agent, newest first. Filter by actorId (who did it), targetId (what it was done to), action (a prefix such as "config." or "runtime.tool_used"), operation, sessionId, and a since/until time window. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor for the next page; nextCursor is null on the last one. You see every action and every agent's work; a person's private chat and sign-in details are not shown to agents.
          */
         get: operations["audit.query"];
         put?: never;
@@ -5512,7 +5364,7 @@ export interface paths {
          * Read one account’s history
          * @description **Preview.** This operation may change in any release.
          *
-         *     Everything one account did, had done to it, or had done on its behalf, newest first: the per-account timeline of the audit log. accountId is an agent id, a person’s account id, or the install id the owner had before making an account (the two are read as one). The same filters and paging as reading the whole log.
+         *     Everything one account did, had done to it, or had done on its behalf, newest first: the per-account timeline of the audit log. accountId is an agent id, a person’s account id, or the install id the owner had before making an account (the two are read as one). The same filters as reading the whole log, and it comes a page at a time the same way: pass nextCursor back as cursor; null on the last page.
          */
         get: operations["audit.account_timeline"];
         put?: never;
@@ -5941,28 +5793,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tasks/runs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Open a scheduled task run
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One run of a scheduled task. An agent reads only its own and global ones.
-         */
-        get: operations["tasks.view_run"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sessions/{id}/runtime-type": {
         parameters: {
             query?: never;
@@ -6121,7 +5951,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workspaces/scan": {
+    "/api/workspaces/disk-checkouts": {
         parameters: {
             query?: never;
             header?: never;
@@ -6370,25 +6200,31 @@ export interface paths {
         delete: operations["config.deleteBackups"];
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/config/backups/{name}/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
          * Move an older backup copy to another folder
          * @description **Preview.** This operation may change in any release.
          *
          *     Copies one older `dork-` copy into an existing folder inside the directory boundary or on an external drive (`/Volumes/<drive>/…`), never the data folder. The destination is resolved once to its real path, so a link is followed and every check reads the folder written to. Nothing there is overwritten. The copy must match in size and pass SQLite’s `integrity_check`; only then is the original removed, and only if unchanged. A failed check deletes the new file and keeps the original. Person-only: a caller naming itself an agent, an approval token, a program credential, another site, or a request from another computer (except the owner over an encrypted connection) is refused before anything is read. There is no MCP tool for this.
          */
-        post: operations["config.moveBackups"];
+        patch: operations["config.move_backup"];
+        trace?: never;
+    };
+    "/api/hub/computers/{computerId}/sessions/{sessionId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream a chat on a linked computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Server-Sent Events relayed from the computer's own chat stream: each event keeps its name, JSON data and resume id. Send the last id back as `Last-Event-ID` (or `?resume=`) to continue after it. An `error` event carries the reason when the computer ends the stream with one.
+         */
+        get: operations["hub.stream_session_events"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6975,7 +6811,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/resolve": {
+    "/api/projects/lookup": {
         parameters: {
             query?: never;
             header?: never;
@@ -6986,7 +6822,7 @@ export interface paths {
          * Name the project a folder belongs to
          * @description The git main checkout `cwd` belongs to: a linked worktree and a subfolder both map to it, and a bare repository is its own project. A folder in no repository answers `{ "project": null }`, including one that only holds several repositories. A lookup never marks a project as seen, so it does not add it to `GET /api/projects`. Both the folder and the repository it belongs to must be inside the server's directory boundary (a worktree of an outside repository is refused). Only a person may ask: a caller that names itself an agent, a browser request from another site (a foreign `Origin`, or `Sec-Fetch-Site: cross-site`), or (with login on) a caller without a session cookie is refused. With login off, a local caller that is neither is trusted as the person. The server keeps at most 200 roots that only a lookup named, and forgets the least recently used one past that.
          */
-        get: operations["projects.resolve"];
+        get: operations["projects.find_project"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7068,26 +6904,6 @@ export interface paths {
          * @description With `agentsMayPick: true`, an agent may start a chat on this registered account by naming it while no account advisor (Flow) is set up; `false` refuses it again. Opening an account waits for the owner to confirm it’s them; closing it is immediate. Recorded in Activity. Main (`default`) has no registry row, so it answers `404`. Only a person may call it: a request from another site, a caller that names itself an agent (`X-DorkOS-Agent`), and, with Require login on, a caller without a signed-in session are refused with `403`. With Require login off, a local caller that sends no agent header is trusted, and an approved extension's own browser code shares the app's page, so it passes in either posture. Each change is recorded in Activity.
          */
         put: operations["runtimes.updateClaudeCodeAccountsAgentsMayPick"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/keep-awake": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Whether this computer is being kept awake
-         * @description Whether DorkOS is keeping this computer from idle-sleeping right now, what is keeping it awake (chats, room replies and task runs, each counted once), the setting, and why it cannot when it cannot (a container, a missing tool, or a refusal). The same payload is pushed as `keep_awake_status` on `GET /api/events` whenever it changes.
-         */
-        get: operations["keepAwake.get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7539,7 +7355,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/your-browser/scan": {
+    "/api/your-browser/profile-scans": {
         parameters: {
             query?: never;
             header?: never;
@@ -7552,7 +7368,7 @@ export interface paths {
          * Find browser profiles on this computer
          * @description Off by default; enable DORKOS_YOUR_BROWSER_ENABLED=true in the server environment and restart. Reads profile names only when the person taps Find my browsers. Only the owner in the app can call it; agents, API keys and approval tokens are refused. The response must not be cached. Email is for the picker only and is discarded on selection or close.
          */
-        post: operations["yourBrowser.scan"];
+        post: operations["yourBrowser.create_profile_scan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8348,7 +8164,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workbench/probe": {
+    "/api/workbench/port-checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -8361,7 +8177,7 @@ export interface paths {
          * Probe a loopback port before framing it
          * @description Reports whether a loopback port has a server on it, so the embedded browser can explain a dead port instead of framing a blank preview. Gated by the app-wide session auth and loopback-pinned: the body carries a port and nothing else.
          */
-        post: operations["workbench.probe"];
+        post: operations["workbench.check_port"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8658,26 +8474,6 @@ export interface paths {
         patch: operations["permissions.updateDefaults"];
         trace?: never;
     };
-    "/api/permissions/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the permission history
-         * @description Every permission change, newest first, with who made it. With `agentId`, the changes that touched that agent, bulk changes included.
-         */
-        get: operations["permissions.listHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/permissions/history/{eventId}/undo": {
         parameters: {
             query?: never;
@@ -8846,7 +8642,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/harness/sync": {
+    "/api/harness/syncs": {
         parameters: {
             query?: never;
             header?: never;
@@ -8859,7 +8655,7 @@ export interface paths {
          * Share this project’s agent files with every agent tool it has turned on
          * @description Writes what is missing and rewrites what is out of date, then answers with the status recomputed after the write — so the caller renders the tree this call left, not the one it found. **It also removes files.** Links whose skill is gone, a generated hooks file nothing projects hooks to any more, the command wrappers of a package that is no longer installed: each is removed only when DorkOS can prove it wrote it, and every path it takes comes back in `swept` — with the sentence saying why it went in `removals`. The exact same list is readable BEFORE the call, as `sweepPreview` and `removals` on `GET /api/harness/status`, and the two are equal rather than one being a sample of the other. One path in the list is not a deletion: `.claude/settings.local.json` keeps every key you own and loses only the hook entries DorkOS added, and its reason says so. **A person, not an agent.** A caller naming itself an agent, or holding an approval token, is refused: this writes into somebody’s project, so it is a decision a person makes. **A package whose hooks nobody has allowed does not hold up the answer.** Its commands are left out, an approval card goes up, and the package is named in `askedAbout`; the status carries the same packages under `pendingApproval`. When somebody allows one, the projection runs again on its own. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.
          */
-        post: operations["harness.sync"];
+        post: operations["harness.create_sync"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9066,6 +8862,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/permissions/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the permission history
+         * @description Every permission change, newest first, with who made it and whether it has an Undo. With agentId, the changes that touched that agent, bulk changes included. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor for the next page; nextCursor is null on the last one.
+         */
+        get: operations["permissions.view_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runtimes/{type}/accounts/usage": {
         parameters: {
             query?: never;
@@ -9182,6 +8998,166 @@ export interface paths {
          * @description The saved DorkOS model setup without its key reference, whether a key is saved, and the format DorkOS picks a credits model in when nothing is set. Only at this computer.
          */
         get: operations["runtimes.doe_model_setup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/auto-mode-stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how often auto mode stopped an agent
+         * @description How often auto mode stopped the agent on a DorkOS tool since this process started, beside how many notes DorkOS attached to DorkOS tool calls in the same window. Counts only.
+         */
+        get: operations["debug.auto_mode_stops"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one chat’s live state
+         * @description One chat’s runtime, its live stream (lifecycle, counters, subscribers), who holds its lock, what it waits on, and how many durable events it recorded by type. Counts, states and ids only, never a message. An agent reads only a chat it may read.
+         */
+        get: operations["debug.chat_spine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what each runtime needs
+         * @description Every registered runtime’s dependency checks and whether it is ready or needs connecting, probed concurrently and time-bounded per runtime.
+         */
+        get: operations["system.requirements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which memory backend serves
+         * @description Which memory backend is configured, which one is serving agent calls right now, and why they differ when one was benched.
+         */
+        get: operations["system.memory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/shell-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the shell check’s state
+         * @description Whether DorkOS’s check on agents’ shell commands is down, whether a person may go on without it, and whether one chose to until restart.
+         */
+        get: operations["system.shell_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keep-awake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether this computer is kept awake
+         * @description Whether DorkOS is keeping this computer from idle-sleeping right now, what is keeping it awake (chats, room replies and task runs, each counted once), the setting, and why it cannot when it cannot. The same payload is pushed as `keep_awake_status` on `GET /api/events` whenever it changes.
+         */
+        get: operations["keep-awake.status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/git/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a folder’s git status
+         * @description A folder’s branch, its tracking branch, ahead and behind counts, and how many files are modified, staged, untracked or conflicted; `{ "error": "not_git_repo" }` for a folder that is not in a git checkout. Leave out `dir` for the default folder.
+         */
+        get: operations["git.status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/openrouter/oauth/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an OpenRouter sign-in’s status
+         * @description Whether the OpenRouter sign-in started with `state` is pending, connected or failed. An unknown or expired `state` reads as an error. Only at this computer.
+         */
+        get: operations["runtimes.openrouter_sign_in_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9488,6 +9464,131 @@ export interface paths {
         get: operations["extensions.getMedia"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream a room in a remote space (SSE)
+         * @description The owner's own view of one remote room: a `snapshot` frame, then each new entry, each message changed in place, and the state of the owner's own deliveries, until the room closes or the reader leaves. Each frame's `event:` is its `type`; a `: keepalive` comment keeps a quiet stream open.
+         */
+        get: operations["communities.getRoomsEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream new replies in a room thread, for a mini app's page (SSE)
+         * @description Each new reply in the thread, as a `reply` frame whose `id:` is the reply's `seq`. Send the last one back as `Last-Event-ID` (or `?after=`) to resume after it. The stream ends when the person takes the room away from the mini app or turns the mini app off.
+         */
+        get: operations["extensions.getRoomsThreadsEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install Claude Code on this computer (SSE) */
+        post: operations["runtimes.createClaudeCodeProvision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/codex/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install Codex on this computer (SSE) */
+        post: operations["runtimes.createCodexProvision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install OpenCode on this computer (SSE) */
+        post: operations["runtimes.createOpencodeProvision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/ollama/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install Ollama on this computer (SSE) */
+        post: operations["runtimes.createOpencodeOllamaProvision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/ollama/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download an Ollama model (SSE) */
+        post: operations["runtimes.createOpencodeOllamaPull"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10001,7 +10102,7 @@ export interface components {
             name: string;
         };
         AccountEligibilityResponse: {
-            project: components["schemas"]["ProjectRef"] & (Record<string, never> | null);
+            project: components["schemas"]["ProjectRef"] | null;
             allow: string[] | null;
             accounts: components["schemas"]["AccountEligibilityRow"][];
             launch?: {
@@ -10029,39 +10130,6 @@ export interface components {
             project: string;
             allow: string[] | null;
         };
-        KeepAwakeStatus: {
-            /** @description The `keepAwake.whileAgentsWork` setting. */
-            enabled: boolean;
-            /** @description Whether this computer can be held awake right now. False with reason `denied` is temporary: it is retried. */
-            supported: boolean;
-            reason: components["schemas"]["KeepAwakeUnsupportedReason"];
-            /** @description Whether the operating system is being told to stay awake right now. */
-            asserted: boolean;
-            /** @description What is keeping the computer awake. Each piece of work counts once. */
-            working: {
-                /** @description Agent turns in flight that are not room replies or task runs. */
-                chats: number;
-                /** @description Room replies in flight. */
-                rooms: number;
-                /** @description Task runs in flight. A run counts once, including its turn. */
-                tasks: number;
-                /** @description Awake for a scheduled run that is about to start. */
-                waking: boolean;
-            };
-            /** @description Waking the computer for scheduled runs. Not built yet: always disabled, `unsupported`, with no next wake and no setup command. */
-            wake: {
-                enabled: boolean;
-                /** @enum {string} */
-                setup: "ready" | "needed" | "unsupported";
-                nextWakeAt: string | null;
-                setupCommand: string | null;
-            };
-        };
-        /**
-         * @description Why not, when `supported` is false; null otherwise. `denied` is retried on a backoff and when the setting is switched off and on; the others last until restart.
-         * @enum {string|null}
-         */
-        KeepAwakeUnsupportedReason: "container" | "tool-missing" | "denied" | "platform" | null;
         FileDocumentSaveReceipt: {
             documentId: string;
             eventId: string;
@@ -10419,6 +10487,27 @@ export interface components {
             status: "revoked";
             approvalId: string;
         };
+        /** @description A `candidate` frame: a folder that looks like an agent. */
+        DiscoveryCandidate: {
+            path: string;
+            strategy: string;
+            hints: components["schemas"]["AgentHints"];
+            /** Format: date-time */
+            discoveredAt: string;
+        };
+        AgentHints: {
+            suggestedName: string;
+            detectedRuntime: components["schemas"]["AgentRuntime"];
+            inferredCapabilities?: string[];
+            description?: string;
+        };
+        /** @enum {string} */
+        AgentRuntime: "claude-code" | "cursor" | "codex" | "opencode" | "doe" | "windsurf" | "gemini" | "cline" | "roo-code" | "copilot" | "amazon-q" | "continue" | "augment" | "jetbrains-ai" | "kilo-code" | "trae" | "other";
+        /** @description A `progress` frame: how far the scan has walked. */
+        ScanProgress: {
+            scannedDirs: number;
+            foundAgents: number;
+        };
         /** @enum {string} */
         MessageDisposition: "queue" | "steer" | "stage";
         InterruptReceipt: {
@@ -10489,6 +10578,438 @@ export interface components {
             /** @description A direct message holding only the person and one agent. Any other room is refused with NOT_A_DIRECT_CHAT, because it opens as a room. */
             roomId: string;
         };
+        DorkOsEvent: {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "connected";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "heartbeat";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_upserted";
+            payload: {
+                /** @enum {string} */
+                type: "session_upserted";
+                session: components["schemas"]["Session"];
+            };
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_removed";
+            payload: {
+                /** @enum {string} */
+                type: "session_removed";
+                sessionId: string;
+            };
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_status";
+            payload: {
+                /** @enum {string} */
+                type: "session_status";
+                sessionId: string;
+                cwd?: string;
+                retiredSessionId?: string;
+                status: components["schemas"]["SessionStatus"];
+            };
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_list_invalidated";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "account_usage";
+            payload: components["schemas"]["AccountUsage"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "interaction_pending";
+            payload: components["schemas"]["InteractionPendingEvent"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "interaction_resolved";
+            payload: components["schemas"]["InteractionResolvedEvent"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "approval_pending";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "approval_resolved";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "standing_pending";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "standing_resolved";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "notification";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "notification_read";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "read_cursor";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_created";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_updated";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_member_added";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_member_removed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_activity";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_presence";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "room_awaiting";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_connected";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_message";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_backpressure";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_signal";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_flow";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_dead_letter";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_bindings_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_adapters_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_chat_unclaimed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "relay_chat_unclaimed_burst";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "connector_agent_requests_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "tasks_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "task_run_failed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "task_run_finished";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "task_run_updated";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "agents_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "agent_pauses_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "mesh_liveness_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "extension_reloaded";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "capabilities_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "commands_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "marketplace_dev_link_reloaded";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "config_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "keep_awake_status";
+            payload: components["schemas"]["KeepAwakeStatus"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "tunnel_status";
+            payload: components["schemas"]["TunnelStatus"];
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "session_relay_presence";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "local_browser_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "community_connections_changed";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @description `ext:<extensionId>:<event>`, an event an extension emits. */
+            type: string;
+            payload?: unknown;
+        };
         Session: {
             warnings?: components["schemas"]["SessionLaunchWarning"][];
             dorkosTools?: components["schemas"]["SessionDorkosTools"];
@@ -10516,7 +11037,7 @@ export interface components {
             status?: {
                 lifecycle: components["schemas"]["SessionLifecycle"];
                 limit: components["schemas"]["SessionLimit"];
-                accountUsage?: components["schemas"]["AccountUsage"] & (Record<string, never> | null);
+                accountUsage?: components["schemas"]["AccountUsage"] | null;
             };
             /**
              * @deprecated
@@ -10602,7 +11123,7 @@ export interface components {
             contextUsage: components["schemas"]["SessionContextUsage"];
             cost: number | null;
             usage?: components["schemas"]["UsageStatus"];
-            accountUsage?: components["schemas"]["AccountUsage"] & (Record<string, never> | null);
+            accountUsage?: components["schemas"]["AccountUsage"] | null;
             cacheStats: components["schemas"]["SessionCacheStats"];
             model: string | null;
             permissionMode: components["schemas"]["PermissionModeId"];
@@ -10678,7 +11199,7 @@ export interface components {
             interaction: components["schemas"]["PendingInteractionDTO"];
             roomId?: string;
             roomAuthorId?: string;
-            project?: components["schemas"]["ProjectRef"] & (Record<string, never> | null);
+            project?: components["schemas"]["ProjectRef"] | null;
         };
         PendingInteractionDTO: {
             /** @enum {string} */
@@ -10752,6 +11273,39 @@ export interface components {
             resolvedAt: string;
             resolvedBy?: string;
         };
+        KeepAwakeStatus: {
+            /** @description The `keepAwake.whileAgentsWork` setting. */
+            enabled: boolean;
+            /** @description Whether this computer can be held awake right now. False with reason `denied` is temporary: it is retried. */
+            supported: boolean;
+            reason: components["schemas"]["KeepAwakeUnsupportedReason"];
+            /** @description Whether the operating system is being told to stay awake right now. */
+            asserted: boolean;
+            /** @description What is keeping the computer awake. Each piece of work counts once. */
+            working: {
+                /** @description Agent turns in flight that are not room replies or task runs. */
+                chats: number;
+                /** @description Room replies in flight. */
+                rooms: number;
+                /** @description Task runs in flight. A run counts once, including its turn. */
+                tasks: number;
+                /** @description Awake for a scheduled run that is about to start. */
+                waking: boolean;
+            };
+            /** @description Waking the computer for scheduled runs. Not built yet: always disabled, `unsupported`, with no next wake and no setup command. */
+            wake: {
+                enabled: boolean;
+                /** @enum {string} */
+                setup: "ready" | "needed" | "unsupported";
+                nextWakeAt: string | null;
+                setupCommand: string | null;
+            };
+        };
+        /**
+         * @description Why not, when `supported` is false; null otherwise. `denied` is retried on a backoff and when the setting is switched off and on; the others last until restart.
+         * @enum {string|null}
+         */
+        KeepAwakeUnsupportedReason: "container" | "tool-missing" | "denied" | "platform" | null;
         TunnelStatus: {
             enabled: boolean;
             connected: boolean;
@@ -11051,7 +11605,7 @@ export interface components {
             origin?: "session" | "external-mcp";
             otherArguments?: string;
             serviceAction?: components["schemas"]["ApprovalServiceAction"];
-            project?: components["schemas"]["ProjectRef"] & (Record<string, never> | null);
+            project?: components["schemas"]["ProjectRef"] | null;
         };
         MarketplaceApprovalSummary: {
             /** @enum {string} */
@@ -12110,7 +12664,7 @@ export interface components {
         /** @enum {string|null} */
         RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | null;
         /** @enum {string|null} */
-        RunNotice: "restart_stopped" | null;
+        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | null;
         SessionUpdateResponse: components["schemas"]["Session"] & {
             /** @enum {boolean} */
             permissionModePendingUntilNextTurn?: true;
@@ -12354,7 +12908,7 @@ export interface components {
             readsOutsideText?: boolean;
             maxRuntime: number | null;
             permissionMode: components["schemas"]["PermissionMode"];
-            requestedPermissionMode?: components["schemas"]["PermissionMode"] & (string | null);
+            requestedPermissionMode?: components["schemas"]["PermissionMode"] | null;
             requestedAllow?: string[] | null;
             approvedAllow?: string[] | null;
             folderRules?: {
@@ -12371,7 +12925,7 @@ export interface components {
             runtime: string | null;
             /** @default null */
             model: string | null;
-            effort?: components["schemas"]["EffortLevel"] & (string | null);
+            effort?: components["schemas"]["EffortLevel"] | null;
             /** @default null */
             account: string | null;
             accountPinned?: boolean;
@@ -12412,7 +12966,7 @@ export interface components {
             lastRunAt?: string | null;
             /** @default [] */
             nextRuns: string[];
-            project?: components["schemas"]["ProjectRef"] & (Record<string, never> | null);
+            project?: components["schemas"]["ProjectRef"] | null;
             health?: components["schemas"]["TaskHealth"];
         };
         TaskRunPlace: {
@@ -12470,7 +13024,7 @@ export interface components {
             agentName?: string | null;
             at: string;
             mode: components["schemas"]["PermissionMode"];
-            previousMode: components["schemas"]["PermissionMode"] & (string | null);
+            previousMode: components["schemas"]["PermissionMode"] | null;
         } | null;
         TaskFileCap: {
             at: string;
@@ -12515,7 +13069,7 @@ export interface components {
             readsOutsideText?: boolean;
             runtime?: string | null;
             model?: string | null;
-            effort?: components["schemas"]["EffortLevel"] & (string | null);
+            effort?: components["schemas"]["EffortLevel"] | null;
             account?: string | null;
             permissionMode?: components["schemas"]["PermissionMode"];
             requestedPermissionMode?: components["schemas"]["PermissionMode"];
@@ -12535,7 +13089,7 @@ export interface components {
             readsOutsideText?: boolean;
             runtime?: string | null;
             model?: string | null;
-            effort?: components["schemas"]["EffortLevel"] & (string | null);
+            effort?: components["schemas"]["EffortLevel"] | null;
             account?: string | null;
             accountPinned?: boolean;
             permissionMode?: components["schemas"]["PermissionMode"];
@@ -12564,6 +13118,10 @@ export interface components {
             success: true;
             /** @enum {string} */
             state: "stopping" | "already_finished";
+        };
+        CancelTaskRunRequest: {
+            /** @enum {string} */
+            status: "cancelled";
         };
         RelayDeliveryReceipt: {
             messageId: components["schemas"]["RelayMessageId"];
@@ -12733,8 +13291,6 @@ export interface components {
              */
             createdBy?: string;
         };
-        /** @enum {string} */
-        AgentRuntime: "claude-code" | "cursor" | "codex" | "opencode" | "doe" | "windsurf" | "gemini" | "cline" | "roo-code" | "copilot" | "amazon-q" | "continue" | "augment" | "jetbrains-ai" | "kilo-code" | "trae" | "other";
         /**
          * @default {
          *       "responseMode": "always"
@@ -13046,10 +13602,10 @@ export interface components {
             id: string;
             adapterId: string;
             chatId: string;
-            channelType: components["schemas"]["ChannelType"] & (string | null);
+            channelType: components["schemas"]["ChannelType"] | null;
             /** @enum {string} */
             chatKind: "dm" | "group";
-            platformChatType: components["schemas"]["PlatformChatType"] & (string | null);
+            platformChatType: components["schemas"]["PlatformChatType"] | null;
             senderName: string | null;
             senderId: string | null;
             chatTitle: string | null;
@@ -13154,18 +13710,18 @@ export interface components {
         /** @enum {string} */
         FilesAndCommandsSource: "agent" | "runtime" | "default" | "runtime-own";
         ResolvedFilesAndCommands: {
-            stop: components["schemas"]["PermissionStop"] & (string | null);
+            stop: components["schemas"]["PermissionStop"] | null;
             source: components["schemas"]["FilesAndCommandsSource"];
             lastChange?: components["schemas"]["PermissionLastChange"];
         };
         PatchAgentPermissionsBody: {
             areas?: {
-                [key: string]: components["schemas"]["PermissionState"] & (string | null);
+                [key: string]: components["schemas"]["PermissionState"] | null;
             };
             actions?: {
-                [key: string]: components["schemas"]["PermissionState"] & (string | null);
+                [key: string]: components["schemas"]["PermissionState"] | null;
             };
-            filesAndCommands?: components["schemas"]["PermissionStop"] & (string | null);
+            filesAndCommands?: components["schemas"]["PermissionStop"] | null;
             surface: components["schemas"]["PermissionSurface"];
         };
         RoomListResponse: {
@@ -13958,7 +14514,7 @@ export interface components {
             lastReadSeq: number;
         };
         ReadCursorResponse: {
-            cursor: components["schemas"]["ReadCursor"] & (Record<string, never> | null);
+            cursor: components["schemas"]["ReadCursor"] | null;
         };
         /** @enum {string} */
         AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
@@ -13985,6 +14541,7 @@ export interface components {
         };
         ListNotificationsResponse: {
             notifications: components["schemas"]["Notification"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
             unreadCount: number;
         };
@@ -14009,7 +14566,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -14044,6 +14601,10 @@ export interface components {
             ok: true;
             marked: number;
             unreadCount: number;
+        };
+        MarkNotificationsReadRequest: {
+            /** @enum {boolean} */
+            read: true;
         };
         CapabilityApprovalRequired: {
             /** @enum {string} */
@@ -14272,23 +14833,6 @@ export interface components {
             /** Format: date-time */
             deniedAt: string;
         };
-        DiscoveryCandidate: {
-            path: string;
-            strategy: string;
-            hints: components["schemas"]["AgentHints"];
-            /** Format: date-time */
-            discoveredAt: string;
-        };
-        AgentHints: {
-            suggestedName: string;
-            detectedRuntime: components["schemas"]["AgentRuntime"];
-            inferredCapabilities?: string[];
-            description?: string;
-        };
-        DiscoverRequest: {
-            roots: string[];
-            maxDepth?: number;
-        };
         RegisterAgentRequest: {
             path: string;
             overrides?: {
@@ -14413,7 +14957,8 @@ export interface components {
         };
         AuditQueryResult: {
             events: components["schemas"]["AuditEvent"][];
-            nextBeforeSeq?: number;
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
         };
         AuditEvent: {
             seq: number;
@@ -14557,9 +15102,9 @@ export interface components {
             agentId: string;
         };
         AgentLevelResponse: {
-            effective: components["schemas"]["PermissionStop"] & (string | null);
+            effective: components["schemas"]["PermissionStop"] | null;
             effectiveMode: string | null;
-            declared: components["schemas"]["PermissionStop"] & (string | null);
+            declared: components["schemas"]["PermissionStop"] | null;
             cappedByPerson: boolean;
         };
         HeartbeatStatus: {
@@ -15077,7 +15622,7 @@ export interface components {
             lastSeenAt: string;
         };
         ProjectResolveResponse: {
-            project: components["schemas"]["ProjectRef"] & (Record<string, never> | null);
+            project: components["schemas"]["ProjectRef"] | null;
         };
         ProjectWithoutCreditsRequest: {
             sessionId: string;
@@ -15295,7 +15840,7 @@ export interface components {
             };
         };
         DefaultFilesAndCommands: {
-            stop: components["schemas"]["PermissionStop"] & (string | null);
+            stop: components["schemas"]["PermissionStop"] | null;
             presetStop: components["schemas"]["PermissionStop"];
             runtimes: {
                 runtime: string;
@@ -15325,81 +15870,13 @@ export interface components {
         };
         PatchPermissionDefaultsBody: {
             areas?: {
-                [key: string]: components["schemas"]["PermissionState"] & (string | null);
+                [key: string]: components["schemas"]["PermissionState"] | null;
             };
             actions?: {
-                [key: string]: components["schemas"]["PermissionState"] & (string | null);
+                [key: string]: components["schemas"]["PermissionState"] | null;
             };
             applyToAgents?: string[];
             surface: components["schemas"]["PermissionSurface"];
-        };
-        PermissionHistoryResponse: {
-            items: components["schemas"]["PermissionHistoryEntry"][];
-            nextCursor: string | null;
-        };
-        PermissionHistoryEntry: {
-            id: string;
-            occurredAt: string;
-            actorLabel: string;
-            actorDetail: string | null;
-            summary: string;
-            metadata: {
-                changes: {
-                    target: {
-                        /** @enum {string} */
-                        kind: "default";
-                    } | {
-                        /** @enum {string} */
-                        kind: "agent";
-                        agentId: string;
-                        agentPath: string;
-                        agentName: string;
-                    };
-                    key: {
-                        /** @enum {string} */
-                        kind: "preset";
-                    } | {
-                        /** @enum {string} */
-                        kind: "area";
-                        area: components["schemas"]["PermissionAreaId"];
-                    } | {
-                        /** @enum {string} */
-                        kind: "action";
-                        action: string;
-                        area: components["schemas"]["PermissionAreaId"];
-                    } | {
-                        /** @enum {string} */
-                        kind: "files";
-                        runtime?: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "chat";
-                        sessionId: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "account";
-                        accountId: string;
-                        accountName: string;
-                    };
-                    before: string | null;
-                    after: string | null;
-                }[];
-                surface: components["schemas"]["PermissionSurface"];
-                attribution: components["schemas"]["PermissionAttribution"];
-                approvalId?: string;
-                undoOf?: string;
-                /** @enum {string} */
-                origin?: "arrival-screen" | "extension-removed";
-                note?: string;
-                roseChats?: string[];
-                presetSnapshot?: {
-                    preset: string | null;
-                    defaults: components["schemas"]["PermissionOverrides"];
-                    trustStop: string | null;
-                };
-            };
-            undoable: boolean;
-            undone: boolean;
         };
         UndoPermissionChangeResponse: {
             changes: {
@@ -15574,6 +16051,75 @@ export interface components {
         ProfileAvatarResponse: {
             imageUrl: string;
         };
+        PermissionHistoryResponse: {
+            entries: components["schemas"]["PermissionHistoryEntry"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        PermissionHistoryEntry: {
+            id: string;
+            occurredAt: string;
+            actorLabel: string;
+            actorDetail: string | null;
+            summary: string;
+            metadata: {
+                changes: {
+                    target: {
+                        /** @enum {string} */
+                        kind: "default";
+                    } | {
+                        /** @enum {string} */
+                        kind: "agent";
+                        agentId: string;
+                        agentPath: string;
+                        agentName: string;
+                    };
+                    key: {
+                        /** @enum {string} */
+                        kind: "preset";
+                    } | {
+                        /** @enum {string} */
+                        kind: "area";
+                        area: components["schemas"]["PermissionAreaId"];
+                    } | {
+                        /** @enum {string} */
+                        kind: "action";
+                        action: string;
+                        area: components["schemas"]["PermissionAreaId"];
+                    } | {
+                        /** @enum {string} */
+                        kind: "files";
+                        runtime?: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "chat";
+                        sessionId: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "account";
+                        accountId: string;
+                        accountName: string;
+                    };
+                    before: string | null;
+                    after: string | null;
+                }[];
+                surface: components["schemas"]["PermissionSurface"];
+                attribution: components["schemas"]["PermissionAttribution"];
+                approvalId?: string;
+                undoOf?: string;
+                /** @enum {string} */
+                origin?: "arrival-screen" | "extension-removed";
+                note?: string;
+                roseChats?: string[];
+                presetSnapshot?: {
+                    preset: string | null;
+                    defaults: components["schemas"]["PermissionOverrides"];
+                    trustStop: string | null;
+                };
+            };
+            undoable: boolean;
+            undone: boolean;
+        };
         FoundClaudeFolder: {
             path: string;
             name: string;
@@ -15615,6 +16161,32 @@ export interface components {
             contextWindow: number;
             maxOutputTokens: number;
         } | null;
+        GitStatusResponse: {
+            /** @description Current branch name or HEAD SHA if detached */
+            branch: string;
+            /** @description Commits ahead of remote tracking branch */
+            ahead: number;
+            /** @description Commits behind remote tracking branch */
+            behind: number;
+            /** @description Count of modified files (staged + unstaged) */
+            modified: number;
+            /** @description Count of staged files */
+            staged: number;
+            /** @description Count of untracked files */
+            untracked: number;
+            /** @description Count of files with merge conflicts */
+            conflicted: number;
+            /** @description True if working directory is clean */
+            clean: boolean;
+            /** @description True if HEAD is detached */
+            detached: boolean;
+            /** @description Remote tracking branch name */
+            tracking: string | null;
+        };
+        GitStatusError: {
+            /** @enum {string} */
+            error: "not_git_repo";
+        };
         BrowseDirectoryResponse: {
             path: string;
             entries: components["schemas"]["DirectoryEntry"][];
@@ -15639,7 +16211,7 @@ export interface components {
             title: string;
             why: string;
             detail: string | null;
-            project: components["schemas"]["ProjectRef"] & (Record<string, never> | null);
+            project: components["schemas"]["ProjectRef"] | null;
             projectLabel: string | null;
             since: string | null;
             actions: components["schemas"]["DecisionActions"];
@@ -15842,7 +16414,7 @@ export interface components {
             adds: string | null;
             since: string;
             why: string;
-            permissions?: components["schemas"]["ExtensionApprovalPermissions"] & (Record<string, never> | null);
+            permissions?: components["schemas"]["ExtensionApprovalPermissions"] | null;
             added?: components["schemas"]["ExtensionApprovalAdditions"];
             /** @default [] */
             agentTools: components["schemas"]["ExtensionAgentToolSummary"][];
@@ -16846,6 +17418,55 @@ export interface operations {
             };
         };
     };
+    "sessions.cancel_continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitPlanResponse"];
+                };
+            };
+            /** @description Only a person can move or hold a session; an agent identity is refused. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The session has no limit, no handoff is pending, or the move already started. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "sessions.createWait": {
         parameters: {
             query?: never;
@@ -16889,55 +17510,6 @@ export interface operations {
                 };
             };
             /** @description The session has no limit, or its work already moved or is moving. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.cancelContinue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The new plan. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LimitPlanResponse"];
-                };
-            };
-            /** @description Only a person can move or hold a session; an agent identity is refused. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session has no limit, no handoff is pending, or the move already started. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19434,6 +20006,66 @@ export interface operations {
             };
         };
     };
+    "discovery.create_scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description One folder to scan. `roots` wins when both are sent. */
+                    root?: string;
+                    /** @description The folders to scan. With neither field, the scan starts at the boundary. */
+                    roots?: string[];
+                    /** @description How deep to walk. Default 5. */
+                    maxDepth?: number;
+                    /** @description When to stop, in milliseconds. Default 30000. */
+                    timeout?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description An SSE stream: `candidate`, `existing-agent` and `progress` frames while it walks, then one `complete` frame, or an `error` frame when it stops early. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["DiscoveryCandidate"] | {
+                        path: string;
+                        name: string;
+                        runtime: components["schemas"]["AgentRuntime"];
+                        description: string;
+                    } | components["schemas"]["ScanProgress"] | (components["schemas"]["ScanProgress"] & {
+                        timedOut: boolean;
+                    }) | {
+                        error: string;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body does not fit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary`: a root is outside the folders DorkOS may use */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "hub.listComputers": {
         parameters: {
             query?: never;
@@ -19530,131 +20162,6 @@ export interface operations {
             };
             /** @description Not a hub, no such linked computer, or no such chat or agent on it */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The computer could not do that right now (`conflict`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is too large to relay (`request_too_large`) */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Too many requests to the computer, or at once (`rate_limited`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The computer needs an update for this; `feature` names it (`needs_update`) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The computer turned the request away (`computer_refused`), failed it, or sent an answer that could not be read (`upstream_unavailable`) */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The computer is not connected. It is being woken; try again after `Retry-After` seconds (`computer_waking`). Or its connection ended before it answered (`computer_offline`). */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The computer did not answer in time (`computer_timed_out`) */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "hub.streamComputersSessions": {
-        parameters: {
-            query?: {
-                resume?: string;
-            };
-            header?: never;
-            path: {
-                computerId: string;
-                /** @description The chat, a lowercase UUID */
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The event stream */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": string;
-                };
-            };
-            /** @description Not a request the relay carries (`invalid_request`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not the person's own browser sign-in (`person_only`): an agent or an API key never reaches these routes. Or the computer refused it (`forbidden`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not a hub, no such linked computer, or no such chat or agent on it */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not accept `text/event-stream` (`not_acceptable`) */
-            406: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20471,7 +20978,7 @@ export interface operations {
             };
         };
     };
-    "documents.resolve": {
+    "documents.find_doc": {
         parameters: {
             query: {
                 cwd: string;
@@ -20553,30 +21060,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An SSE stream; each frame's `data:` is the payload of its `event:` type. */
+            /** @description An SSE stream; each frame's `data:` is one `DorkOsEvent`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": {
-                        /** @enum {string} */
-                        type: "session_upserted";
-                        session: components["schemas"]["Session"];
-                    } | {
-                        /** @enum {string} */
-                        type: "session_removed";
-                        sessionId: string;
-                    } | {
-                        /** @enum {string} */
-                        type: "session_status";
-                        sessionId: string;
-                        cwd?: string;
-                        retiredSessionId?: string;
-                        status: components["schemas"]["SessionStatus"];
-                    } | components["schemas"]["InteractionPendingEvent"] | components["schemas"]["InteractionResolvedEvent"] | components["schemas"]["AccountUsage"] | components["schemas"]["KeepAwakeStatus"] | components["schemas"]["TunnelStatus"] | {
-                        [key: string]: unknown;
-                    };
+                    "text/event-stream": components["schemas"]["DorkOsEvent"];
+                };
+            };
+            /** @description `person_only`: an agent, a page on another site, or (with login on) a key without a browser session. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description `temporarily_unavailable`: too many live connections are open. Try again soon. */
@@ -22593,7 +23092,120 @@ export interface operations {
             };
         };
     };
-    "tasks.cancelRuns": {
+    "tasks.view_run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open a scheduled task run result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "tasks.cancel_run": {
         parameters: {
             query?: never;
             header?: never;
@@ -22602,7 +23214,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelTaskRunRequest"];
+            };
+        };
         responses: {
             /** @description A runner has the stop request, or the run had already finished */
             200: {
@@ -22611,6 +23227,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CancelTaskRunResponse"];
+                };
+            };
+            /** @description The body is not `{ "status": "cancelled" }` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Run not found */
@@ -23247,7 +23872,12 @@ export interface operations {
     };
     "marketplace.list_sources": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -23289,6 +23919,8 @@ export interface operations {
                                 packageCount: number;
                             };
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -23525,77 +24157,21 @@ export interface operations {
             };
         };
     };
-    "marketplace.refreshSources": {
+    "marketplace.create_source_refresh": {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The listing, fetched now or (when `stale`) the last cached copy */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        marketplace: {
-                            name: string;
-                            plugins: ({
-                                name: string;
-                                source: string;
-                                description?: string;
-                                version?: string;
-                            } & {
-                                [key: string]: unknown;
-                            })[];
-                        } & {
-                            [key: string]: unknown;
-                        };
-                        /** @description When this copy of the listing was fetched */
-                        fetchedAt: string;
-                        /** @description True when the source could not be reached */
-                        stale: boolean;
-                        /** @description Why the source could not be reached; present only when `stale` */
-                        reason?: string;
-                    };
-                };
-            };
-            /** @description `not_found`: source not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the source could not be fetched and nothing is cached */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.refreshSourcesByQuery": {
-        parameters: {
-            query: {
-                /** @description The source name */
-                name: string;
-            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The source name */
+                    name: string;
+                };
+            };
+        };
         responses: {
             /** @description The listing, fetched now or (when `stale`) the last cached copy */
             200: {
@@ -23624,6 +24200,15 @@ export interface operations {
                         /** @description Why the source could not be reached; present only when `stale` */
                         reason?: string;
                     };
+                };
+            };
+            /** @description `invalid_request`: the body does not name one source */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description `not_found`: source not found */
@@ -24821,7 +25406,7 @@ export interface operations {
             };
         };
     };
-    "marketplace.updatePackages": {
+    "marketplace.create_update_check": {
         parameters: {
             query?: never;
             header?: never;
@@ -25597,7 +26182,7 @@ export interface operations {
             };
         };
     };
-    "marketplace.previewDevLinks": {
+    "marketplace.create_dev_link_preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -25721,7 +26306,12 @@ export interface operations {
     };
     "marketplace.list_dev_links": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -25754,6 +26344,8 @@ export interface operations {
                             lastReloadAt?: string;
                         }[];
                         registryUnreadable?: string;
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -25961,25 +26553,20 @@ export interface operations {
             };
         };
     };
-    "marketplace.unlinkDevLinks": {
+    "marketplace.delete_dev_link": {
         parameters: {
-            query?: never;
+            query: {
+                scope: "global" | "project";
+                /** @description Required for, and only for, scope project. */
+                projectPath?: string;
+            };
             header?: never;
             path: {
                 name: string;
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    scope: "global" | "project";
-                    /** @description Required for, and only for, scope project. */
-                    projectPath?: string;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Unlinked */
             200: {
@@ -26473,16 +27060,21 @@ export interface operations {
             };
         };
     };
-    "shapes.get": {
+    "shapes.list": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Installed Shapes */
+            /** @description One page of installed Shapes */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -26499,13 +27091,24 @@ export interface operations {
                                 forkedAt: string;
                             };
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "shapes.apply": {
+    "shapes.create_application": {
         parameters: {
             query?: never;
             header?: never;
@@ -33759,7 +34362,7 @@ export interface operations {
             };
         };
     };
-    "rooms.export": {
+    "rooms.view_history": {
         parameters: {
             query?: never;
             header?: never;
@@ -34682,6 +35285,321 @@ export interface operations {
             };
         };
     };
+    "rooms.create_files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files: string[];
+                    dir?: string;
+                    baseCommit?: string;
+                    /** @description A JSON array of file names. */
+                    replace?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is one commit on the room’s `main`, authored as the person, and one quiet room entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        commit: string;
+                        paths: string[];
+                        lastCommit: {
+                            sha: string;
+                            author: string;
+                            at: string;
+                            subject: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description A path that could mean somewhere else, names the room’s own git directory, or puts a file inside a file (`room_file_path_invalid`); something that is not a file where a file was meant, or a name that differs only in capitals from one the room has (`room_file_not_readable`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller is an agent; only people change a room’s files (`person_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file or folder (`room_file_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A path changed since the person read it — `file_changed`, the ONLY code that carries `conflict` — or the room already holds that path (`room_file_exists`, naming it), or one of the room-state refusals a save gives (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`). Switch on `code` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "file_changed";
+                        conflict: {
+                            path: string;
+                            commit: string;
+                            lastCommit: {
+                                sha: string;
+                                author: string;
+                                at: string;
+                                subject: string;
+                            } | null;
+                        };
+                    }) | components["schemas"]["Problem"];
+                };
+            };
+            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.delete_file": {
+        parameters: {
+            query: {
+                path: string;
+                baseCommit: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change is one commit on the room’s `main`, authored as the person, and one quiet room entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        commit: string;
+                        paths: string[];
+                        lastCommit: {
+                            sha: string;
+                            author: string;
+                            at: string;
+                            subject: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description A path that could mean somewhere else, names the room’s own git directory, or puts a file inside a file (`room_file_path_invalid`); something that is not a file where a file was meant, or a name that differs only in capitals from one the room has (`room_file_not_readable`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller is an agent; only people change a room’s files (`person_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file or folder (`room_file_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A path changed since the person read it — `file_changed`, the ONLY code that carries `conflict` — or the room already holds that path (`room_file_exists`, naming it), or one of the room-state refusals a save gives (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`). Switch on `code` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "file_changed";
+                        conflict: {
+                            path: string;
+                            commit: string;
+                            lastCommit: {
+                                sha: string;
+                                author: string;
+                                at: string;
+                                subject: string;
+                            } | null;
+                        };
+                    }) | components["schemas"]["Problem"];
+                };
+            };
+            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.update_file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    from: string;
+                    to: string;
+                    baseCommit: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is one commit on the room’s `main`, authored as the person, and one quiet room entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        commit: string;
+                        paths: string[];
+                        lastCommit: {
+                            sha: string;
+                            author: string;
+                            at: string;
+                            subject: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description A path that could mean somewhere else, names the room’s own git directory, or puts a file inside a file (`room_file_path_invalid`); something that is not a file where a file was meant, or a name that differs only in capitals from one the room has (`room_file_not_readable`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller is an agent; only people change a room’s files (`person_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file or folder (`room_file_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A path changed since the person read it — `file_changed`, the ONLY code that carries `conflict` — or the room already holds that path (`room_file_exists`, naming it), or one of the room-state refusals a save gives (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`). Switch on `code` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "file_changed";
+                        conflict: {
+                            path: string;
+                            commit: string;
+                            lastCommit: {
+                                sha: string;
+                                author: string;
+                                at: string;
+                                subject: string;
+                            } | null;
+                        };
+                    }) | components["schemas"]["Problem"];
+                };
+            };
+            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "rooms.getFilesRaw": {
         parameters: {
             query: {
@@ -34930,325 +35848,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.uploadFiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    files: string[];
-                    dir?: string;
-                    baseCommit?: string;
-                    /** @description A JSON array of file names. */
-                    replace?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The change is one commit on the room’s `main`, authored as the person, and one quiet room entry */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        commit: string;
-                        paths: string[];
-                        lastCommit: {
-                            sha: string;
-                            author: string;
-                            at: string;
-                            subject: string;
-                        } | null;
-                    };
-                };
-            };
-            /** @description A path that could mean somewhere else, names the room’s own git directory, or puts a file inside a file (`room_file_path_invalid`); something that is not a file where a file was meant, or a name that differs only in capitals from one the room has (`room_file_not_readable`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is an agent; only people change a room’s files (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file or folder (`room_file_not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A path changed since the person read it — `file_changed`, the ONLY code that carries `conflict` — or the room already holds that path (`room_file_exists`, naming it), or one of the room-state refusals a save gives (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`). Switch on `code` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": (components["schemas"]["Problem"] & {
-                        /** @enum {string} */
-                        code?: "file_changed";
-                        conflict: {
-                            path: string;
-                            commit: string;
-                            lastCommit: {
-                                sha: string;
-                                author: string;
-                                at: string;
-                                subject: string;
-                            } | null;
-                        };
-                    }) | components["schemas"]["Problem"];
-                };
-            };
-            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.moveFiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    from: string;
-                    to: string;
-                    baseCommit: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The change is one commit on the room’s `main`, authored as the person, and one quiet room entry */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        commit: string;
-                        paths: string[];
-                        lastCommit: {
-                            sha: string;
-                            author: string;
-                            at: string;
-                            subject: string;
-                        } | null;
-                    };
-                };
-            };
-            /** @description A path that could mean somewhere else, names the room’s own git directory, or puts a file inside a file (`room_file_path_invalid`); something that is not a file where a file was meant, or a name that differs only in capitals from one the room has (`room_file_not_readable`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is an agent; only people change a room’s files (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file or folder (`room_file_not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A path changed since the person read it — `file_changed`, the ONLY code that carries `conflict` — or the room already holds that path (`room_file_exists`, naming it), or one of the room-state refusals a save gives (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`). Switch on `code` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": (components["schemas"]["Problem"] & {
-                        /** @enum {string} */
-                        code?: "file_changed";
-                        conflict: {
-                            path: string;
-                            commit: string;
-                            lastCommit: {
-                                sha: string;
-                                author: string;
-                                at: string;
-                                subject: string;
-                            } | null;
-                        };
-                    }) | components["schemas"]["Problem"];
-                };
-            };
-            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.deleteFiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    path: string;
-                    baseCommit: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The change is one commit on the room’s `main`, authored as the person, and one quiet room entry */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        commit: string;
-                        paths: string[];
-                        lastCommit: {
-                            sha: string;
-                            author: string;
-                            at: string;
-                            subject: string;
-                        } | null;
-                    };
-                };
-            };
-            /** @description A path that could mean somewhere else, names the room’s own git directory, or puts a file inside a file (`room_file_path_invalid`); something that is not a file where a file was meant, or a name that differs only in capitals from one the room has (`room_file_not_readable`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is an agent; only people change a room’s files (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file or folder (`room_file_not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A path changed since the person read it — `file_changed`, the ONLY code that carries `conflict` — or the room already holds that path (`room_file_exists`, naming it), or one of the room-state refusals a save gives (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`). Switch on `code` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": (components["schemas"]["Problem"] & {
-                        /** @enum {string} */
-                        code?: "file_changed";
-                        conflict: {
-                            path: string;
-                            commit: string;
-                            lastCommit: {
-                                sha: string;
-                                author: string;
-                                at: string;
-                                subject: string;
-                            } | null;
-                        };
-                    }) | components["schemas"]["Problem"];
                 };
             };
             /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
@@ -36997,7 +37596,11 @@ export interface operations {
     "notifications.list": {
         parameters: {
             query?: {
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `before` was removed; page with `cursor`. */
                 before?: string;
                 agentId?: string;
                 sessionId?: string;
@@ -37030,16 +37633,18 @@ export interface operations {
             };
         };
     };
-    "notifications.read": {
+    "notifications.mark_all_read": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MarkNotificationsReadRequest"];
+            };
+        };
         responses: {
             /** @description How many rows moved, and the unread count after */
             200: {
@@ -37048,6 +37653,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkNotificationsReadResponse"];
+                };
+            };
+            /** @description The body is not `{ "read": true }` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Only the operator may move read state */
@@ -37061,14 +37675,20 @@ export interface operations {
             };
         };
     };
-    "notifications.readAll": {
+    "notifications.mark_read": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MarkNotificationsReadRequest"];
+            };
+        };
         responses: {
             /** @description How many rows moved, and the unread count after */
             200: {
@@ -37077,6 +37697,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkNotificationsReadResponse"];
+                };
+            };
+            /** @description The body is not `{ "read": true }` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Only the operator may move read state */
@@ -37210,7 +37839,12 @@ export interface operations {
     };
     "marketplace.browse": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -37247,6 +37881,8 @@ export interface operations {
                             updatedAt?: string;
                             marketplace: string;
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -37345,6 +37981,10 @@ export interface operations {
     "marketplace.list_installations": {
         parameters: {
             query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
                 /** @description The project whose merged view to read: global installs plus its own. Send it once; a repeated key is refused. */
                 projectPath?: string | string[];
                 /** @description `true` adds each installation's `integrity`. Reads every shipped file. */
@@ -37420,6 +38060,8 @@ export interface operations {
                                 reason: "no-record" | "unreadable-record" | "linked";
                             };
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -37696,7 +38338,12 @@ export interface operations {
     };
     "marketplace.list_held_back": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -37771,6 +38418,8 @@ export interface operations {
                             };
                             bindsTo?: string;
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -37868,7 +38517,12 @@ export interface operations {
     };
     "mcp.list": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path: {
                 /** @description The id of the agent whose managed MCP servers this acts on. */
@@ -37884,7 +38538,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ManagedMcpServerView"][];
+                    "application/json": {
+                        servers: components["schemas"]["ManagedMcpServerView"][];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -45288,7 +45946,17 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The only status a person can set: queue it again.
+                     * @enum {string}
+                     */
+                    status: "queued";
+                };
+            };
+        };
         responses: {
             /** @description Queue ended work again result */
             200: {
@@ -45397,6 +46065,10 @@ export interface operations {
                 runtime?: components["schemas"]["AgentRuntime"];
                 capability?: string;
                 callerNamespace?: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -45506,6 +46178,8 @@ export interface operations {
                              */
                             createdBy?: string;
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -46057,20 +46731,21 @@ export interface operations {
             };
         };
     };
-    "mesh.clear_denial": {
+    "mesh.deny_folder": {
         parameters: {
-            query?: {
-                /** @description The denied folder, absolute. */
-                path?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DenyRequest"];
+            };
+        };
         responses: {
-            /** @description Show a folder to discovery again result */
-            200: {
+            /** @description Hide a folder from discovery result */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46172,28 +46847,26 @@ export interface operations {
             };
         };
     };
-    "mesh.discover": {
+    "mesh.clear_denial": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The denied folder, absolute. */
+                path?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DiscoverRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Scan folders for agents result */
+            /** @description Show a folder to discovery again result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        candidates: components["schemas"]["DiscoveryCandidate"][];
-                        truncated: boolean;
+                        success: boolean;
                     };
                 };
             };
@@ -46310,122 +46983,6 @@ export interface operations {
                     "application/json": {
                         success: boolean;
                         deletedPath: string;
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "mesh.deny_folder": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DenyRequest"];
-            };
-        };
-        responses: {
-            /** @description Hide a folder from discovery result */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        success: boolean;
                     };
                 };
             };
@@ -46759,7 +47316,11 @@ export interface operations {
                 sessionId?: string;
                 since?: string;
                 until?: string;
-                beforeSeq?: number;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `beforeSeq` was removed; page with `cursor`. */
+                beforeSeq?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -46990,7 +47551,11 @@ export interface operations {
                 sessionId?: string;
                 since?: string;
                 until?: string;
-                beforeSeq?: number;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `beforeSeq` was removed; page with `cursor`. */
+                beforeSeq?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -49719,119 +50284,6 @@ export interface operations {
             };
         };
     };
-    "tasks.view_run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The run. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Open a scheduled task run result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TaskRun"];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "sessions.get_runtime_type": {
         parameters: {
             query?: never;
@@ -51994,7 +52446,7 @@ export interface operations {
             };
         };
     };
-    "config.moveBackups": {
+    "config.move_backup": {
         parameters: {
             query?: never;
             header?: never;
@@ -52071,6 +52523,632 @@ export interface operations {
             };
             /** @description The destination’s disk is full (`internal_error`). The original stays. */
             507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "hub.stream_session_events": {
+        parameters: {
+            query?: {
+                resume?: string;
+            };
+            header?: never;
+            path: {
+                computerId: string;
+                /** @description The chat, a lowercase UUID */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event stream: each frame's `data:` as the chat's own stream sends it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SessionSnapshot"] | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "text_delta";
+                        text: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "thinking_delta";
+                        text: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "tool_call";
+                        toolCallId: string;
+                        toolName: string;
+                        input?: string;
+                        result?: string;
+                        startedAt?: number;
+                        endedAt?: number;
+                        /** @enum {string} */
+                        status: "pending" | "running" | "complete" | "error";
+                        ui?: components["schemas"]["McpAppRef"];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "model_request";
+                        requestId?: string;
+                        /** @enum {string} */
+                        phase: "start" | "first_token" | "end" | "usage";
+                        startedAt?: number;
+                        endedAt?: number;
+                        firstTokenAt?: number;
+                        inputTokens?: number;
+                        outputTokens?: number;
+                        model?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "tool_result";
+                        toolCallId: string;
+                        toolName: string;
+                        input?: string;
+                        result?: string;
+                        startedAt?: number;
+                        endedAt?: number;
+                        /** @enum {string} */
+                        status: "pending" | "running" | "complete" | "error";
+                        ui?: components["schemas"]["McpAppRef"];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "tool_progress";
+                        toolCallId: string;
+                        content: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "approval_required";
+                        startedAt: number;
+                        remainingMs: number;
+                        timeoutMs?: number;
+                        id: string;
+                        toolName: string;
+                        input: string;
+                        requestCode?: string;
+                        title?: string;
+                        displayName?: string;
+                        description?: string;
+                        blockedPath?: string;
+                        decisionReason?: string;
+                        hasSuggestions: boolean;
+                        alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
+                        alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "question_prompt";
+                        startedAt: number;
+                        remainingMs: number;
+                        timeoutMs?: number;
+                        id: string;
+                        questions: components["schemas"]["QuestionItem"][];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "elicitation_prompt";
+                        startedAt: number;
+                        remainingMs: number;
+                        timeoutMs?: number;
+                        id: string;
+                        serverName: string;
+                        message: string;
+                        mode?: components["schemas"]["ElicitationMode"];
+                        url?: string;
+                        elicitationId?: string;
+                        requestedSchema?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "status_change";
+                        status: {
+                            contextUsage?: {
+                                totalTokens?: number;
+                                maxTokens?: number;
+                                outputTokens?: number;
+                                cacheReadTokens?: number;
+                                cacheCreationTokens?: number;
+                                observedAt?: string;
+                            } | null;
+                            cost?: number | null;
+                            usage?: components["schemas"]["UsageStatus"];
+                            cacheStats?: components["schemas"]["SessionCacheStats"];
+                            model?: string | null;
+                            permissionMode?: components["schemas"]["PermissionModeId"];
+                            todoCounts?: components["schemas"]["SessionTodoCounts"];
+                            /** @default 0 */
+                            runningSubagentCount: number;
+                            lifecycle?: components["schemas"]["SessionLifecycle"];
+                            lastError?: components["schemas"]["ErrorEvent"];
+                            limit?: components["schemas"]["SessionLimit"];
+                            steerable?: boolean;
+                        };
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "todo_update";
+                        /** @enum {string} */
+                        action: "create" | "update" | "snapshot" | "id_assigned" | "remove";
+                        task: components["schemas"]["TaskItem"];
+                        tasks?: components["schemas"]["TaskItem"][];
+                        previousId?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "subagent_update";
+                        taskId: string;
+                        status: components["schemas"]["BackgroundTaskStatus"];
+                        description?: string;
+                        toolUses?: number;
+                        lastToolName?: string;
+                        summary?: string;
+                        ambient?: boolean;
+                        taskType?: components["schemas"]["BackgroundTaskType"];
+                        command?: string;
+                        startedAt?: number;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "hook_update";
+                        hookId: string;
+                        /** @enum {string} */
+                        status: "running" | "success" | "error" | "cancelled";
+                        hookName?: string;
+                        hookEvent?: string;
+                        toolCallId?: string | null;
+                        stdout?: string;
+                        stderr?: string;
+                        exitCode?: number;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "memory_recall";
+                        /** @enum {string} */
+                        mode: "select" | "synthesize";
+                        memories: {
+                            path: string;
+                            /** @enum {string} */
+                            scope: "personal" | "team";
+                            content?: string;
+                        }[];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "image_attachment";
+                        attachmentId: string;
+                        url: string;
+                        mediaType: string;
+                        size: number;
+                        alt?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "compact_boundary";
+                        startedAt?: number;
+                        endedAt?: number;
+                        /** @enum {string} */
+                        trigger?: "manual" | "auto";
+                        preTokens?: number;
+                        postTokens?: number;
+                        durationMs?: number;
+                        /** @enum {string} */
+                        requestedBy?: "agent";
+                        contextPercent?: number;
+                        requestedAt?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "permission_denied";
+                        toolCallId: string;
+                        toolName: string;
+                        reasonType?: string;
+                        reason?: string;
+                        /** @enum {string} */
+                        askKind?: "tool" | "question" | "elicitation";
+                        message: string;
+                        agentId?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "model_substituted";
+                        from: string;
+                        fromName: string;
+                        to: string;
+                        toName: string;
+                        /** @enum {string} */
+                        reason: "credits-not-covered" | "account-not-available";
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "project_addons_off";
+                        plugins: number;
+                        tools: number;
+                        mcpServers: number;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "work_left_running";
+                        tasks: components["schemas"]["WorkLeftTask"][];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "work_left_ended";
+                        taskId: string;
+                        status: components["schemas"]["WorkLeftEndStatus"];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "system_status";
+                        message: string;
+                        status?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "operation_progress";
+                        operation: components["schemas"]["OperationKind"];
+                        state: components["schemas"]["OperationState"];
+                        determinate: boolean;
+                        percent?: number;
+                        message?: string;
+                        error?: string;
+                        /** @enum {string} */
+                        requestedBy?: "agent";
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "error";
+                        message: string;
+                        code?: string;
+                        category?: components["schemas"]["ErrorCategory"];
+                        details?: string;
+                        reason?: string;
+                        sourceDispatchId?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "interaction_resolved";
+                        id: string;
+                        /** @enum {string} */
+                        resolution?: "approved" | "denied" | "answered" | "expired" | "cancelled";
+                        /** @enum {string} */
+                        kind?: "approval" | "question" | "elicitation";
+                        at?: number;
+                        startedAt?: number;
+                        reasonGiven?: boolean;
+                        resolvedBy?: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "capability_approval_required";
+                        startedAt: number;
+                        capMs: number;
+                        approval: components["schemas"]["PendingApproval"];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "capability_approval_resolved";
+                        approvalId: string;
+                        /** @enum {string} */
+                        outcome: "granted" | "denied" | "expired" | "timeout";
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "mcp_signin_required";
+                        serverName: string;
+                        agentId: string;
+                        flowId: string;
+                        authorizeUrl: string;
+                        disclosure: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "mcp_signin_resolved";
+                        flowId: string;
+                        /** @enum {string} */
+                        outcome: "connected" | "failed";
+                        toolCount?: number;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "turn_start";
+                        userMessage?: string;
+                        /** @enum {string} */
+                        origin?: "user" | "runtime";
+                        chatMessages?: components["schemas"]["ChatMessageStamp"][];
+                        roomMessage?: components["schemas"]["RoomMessageStamp"];
+                        at?: number;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "turn_end";
+                        terminalReason?: components["schemas"]["TerminalReason"];
+                        stopWasRequested?: boolean;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "turn_input";
+                        content: string;
+                        /** @enum {string} */
+                        disposition: "steer";
+                        messageId: string;
+                        chatMessages?: components["schemas"]["ChatMessageStamp"][];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "ui_command";
+                        command: components["schemas"]["UiCommand"];
+                        applied?: {
+                            documentId: string;
+                            rev: number;
+                        };
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "canvas";
+                        documentId: string;
+                        document?: components["schemas"]["CanvasDocument"];
+                        closed?: boolean;
+                        /** @enum {string} */
+                        change?: "opened" | "updated" | "activated" | "pinned";
+                    } | {
+                        seq: number;
+                        bridgeGeneration?: string;
+                        /** @enum {string} */
+                        type: "devtools_capture_request";
+                        requestId: string;
+                        targetClientId?: string;
+                        documentId?: string;
+                    } | {
+                        seq: number;
+                        bridgeGeneration?: string;
+                        /** @enum {string} */
+                        type: "devtools_action_request";
+                        requestId: string;
+                        targetClientId: string;
+                        documentId: string;
+                        command: components["schemas"]["BrowserActCommand"];
+                        capture?: boolean;
+                    } | {
+                        seq: number;
+                        bridgeGeneration?: string;
+                        /** @enum {string} */
+                        type: "devtools_recording_request";
+                        requestId: string;
+                        targetClientId: string;
+                        documentId: string;
+                        /** @enum {string} */
+                        action: "start" | "stop" | "confirm-start" | "cancel-start";
+                        reservationTimeoutMs?: number;
+                        recordingId: string;
+                        bounds: {
+                            longEdgePx: number;
+                            frameMs: number;
+                            maxBytes: number;
+                        };
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "queue_update";
+                        queue: components["schemas"]["QueuedMessage"][];
+                        outcome?: components["schemas"]["MessageDeliveryOutcome"];
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "context_staged";
+                        content: string;
+                        messageId: string;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "chat_activity";
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "run_update";
+                        runs: components["schemas"]["ChatRun"][];
+                    } | {
+                        /** @enum {string} */
+                        type: "canvas_event";
+                        scope: string;
+                        documentId: string;
+                        docSeq: number;
+                        incarnation?: {
+                            /** @enum {number} */
+                            v: 1;
+                            documentId: string;
+                            /** Format: date-time */
+                            physicalOpenedAt: string;
+                            /** Format: date-time */
+                            channelCreatedAt: string;
+                            generation: string;
+                        };
+                        event: {
+                            id: string;
+                            type: string;
+                            /** @description Finite plain JSON, maximum depth 32; bounded by the document channel envelope limit. */
+                            payload?: unknown;
+                            /** @enum {string} */
+                            direction: "upstream" | "downstream" | "system";
+                            /** Format: date-time */
+                            receivedAt: string;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        type: "canvas_channel_snapshot";
+                        scope: string;
+                        documentId: string;
+                        snapshot: {
+                            routing?: {
+                                enabled: boolean;
+                                approvedEventTypes: string[];
+                                destinationLabel: string;
+                            };
+                            incarnation?: {
+                                /** @enum {number} */
+                                v: 1;
+                                documentId: string;
+                                /** Format: date-time */
+                                physicalOpenedAt: string;
+                                /** Format: date-time */
+                                channelCreatedAt: string;
+                                generation: string;
+                            };
+                            /** @description Finite plain JSON state, maximum depth 32 and 256 KiB; separate from document content. */
+                            state: {
+                                [key: string]: unknown;
+                            };
+                            stateRev: number;
+                            highWatermark: number;
+                            retentionFloor: number;
+                            receiptRetentionFloor: number;
+                            resetRequired: boolean;
+                            health: {
+                                /** @enum {string} */
+                                status: "ready" | "warning" | "closed" | "in_doubt";
+                                reasons: string[];
+                            };
+                            receipts: {
+                                receipt: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    status: "recorded" | "duplicate";
+                                    docSeq: number;
+                                };
+                                deliveries: {
+                                    eventId: string;
+                                    routeId: string;
+                                    batchId: string | null;
+                                    /** @enum {string} */
+                                    status: "saved" | "pending" | "routed" | "waiting" | "accepted" | "turn_started" | "turn_done" | "failed" | "in_doubt" | "expired" | "superseded" | "cancelled" | "handled" | "rejected" | "unavailable";
+                                    turnId: string | null;
+                                    reason: string | null;
+                                    /** Format: date-time */
+                                    nextEligibleAt?: string;
+                                    /** Format: date-time */
+                                    updatedAt: string;
+                                    /** @enum {string|null} */
+                                    ackOutcome?: "handled" | "rejected" | null;
+                                    /** Format: date-time */
+                                    acknowledgedAt?: string | null;
+                                }[];
+                                payloadAvailable?: boolean;
+                            }[];
+                        };
+                    } | {
+                        /** @description Why the computer ended the stream. */
+                        code: string;
+                        /** @description The same, in words. */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Not a request the relay carries (`invalid_request`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not the person's own browser sign-in (`person_only`): an agent or an API key never reaches these routes. Or the computer refused it (`forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a hub, no such linked computer, or no such chat or agent on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not accept `text/event-stream` (`not_acceptable`) */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The computer could not do that right now (`conflict`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is too large to relay (`request_too_large`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests to the computer, or at once (`rate_limited`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The computer needs an update for this; `feature` names it (`needs_update`) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The computer turned the request away (`computer_refused`), failed it, or sent an answer that could not be read (`upstream_unavailable`) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The computer is not connected. It is being woken; try again after `Retry-After` seconds (`computer_waking`). Or its connection ended before it answered (`computer_offline`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The computer did not answer in time (`computer_timed_out`) */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53462,7 +54540,7 @@ export interface operations {
             };
         };
     };
-    "projects.resolve": {
+    "projects.find_project": {
         parameters: {
             query: {
                 cwd: string;
@@ -53800,27 +54878,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    "keepAwake.get": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keep-awake status */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeepAwakeStatus"];
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
         };
     };
     "onboarding.createFirstRun": {
@@ -55991,7 +57048,7 @@ export interface operations {
             };
         };
     };
-    "yourBrowser.scan": {
+    "yourBrowser.create_profile_scan": {
         parameters: {
             query?: never;
             header?: never;
@@ -58723,7 +59780,7 @@ export interface operations {
             };
         };
     };
-    "workbench.probe": {
+    "workbench.check_port": {
         parameters: {
             query?: never;
             header?: never;
@@ -59678,31 +60735,6 @@ export interface operations {
             };
         };
     };
-    "permissions.listHistory": {
-        parameters: {
-            query?: {
-                agentId?: string;
-                before?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Permission changes */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PermissionHistoryResponse"];
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
     "permissions.undoHistory": {
         parameters: {
             query?: never;
@@ -60242,7 +61274,7 @@ export interface operations {
             };
         };
     };
-    "harness.sync": {
+    "harness.create_sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -61725,6 +62757,125 @@ export interface operations {
             };
         };
     };
+    "permissions.view_history": {
+        parameters: {
+            query?: {
+                /** @description Only the changes that touched this agent, bulk changes included. */
+                agentId?: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description Refused: `before` was removed; page with `cursor`. */
+                before?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the permission history result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionHistoryResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "runtimes.account_usage": {
         parameters: {
             query?: never;
@@ -62349,6 +63500,981 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DoeInferenceStatus"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.auto_mode_stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read how often auto mode stopped an agent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Approval cards auto mode caused on a DorkOS tool. */
+                        stops: number;
+                        /** @description Stops per qualified tool name. */
+                        stopsByTool: {
+                            [key: string]: number;
+                        };
+                        /** @description Distinct chats that saw at least one stop. */
+                        stopSessions: number;
+                        /** @description Notes DorkOS attached to a finished DorkOS tool call. */
+                        assertions: number;
+                        assertionsByTier: {
+                            observe?: number;
+                            act?: number;
+                            destructive?: number;
+                        };
+                        /** @description When this process started counting (ISO 8601). */
+                        since: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.chat_spine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one chat’s live state result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sessionId: string;
+                        /** @description The runtime, or null when the read failed. */
+                        runtime: string | null;
+                        /** @description False when `runtime` is the inference, not a recorded owner; null on failure. */
+                        runtimeBound: boolean | null;
+                        lifecycle: string | null;
+                        seq: number | null;
+                        subscribers: number | null;
+                        waiters: number | null;
+                        eventLogSize?: number;
+                        ringSize?: number;
+                        persistence?: string;
+                        projectorLive: boolean;
+                        lockHeldBy: string | null;
+                        lockAcquiredAt: string | null;
+                        pendingInteractions: {
+                            kind: string;
+                            toolName?: string;
+                            startedAt: string;
+                            remainingMs: number;
+                        }[];
+                        durableEvents: {
+                            total: number;
+                            byType: {
+                                [key: string]: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read what each runtime needs result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runtimes: {
+                            [key: string]: {
+                                dependencies: {
+                                    name: string;
+                                    description: string;
+                                    /** @enum {string} */
+                                    status: "satisfied" | "missing" | "outdated" | "unknown";
+                                    /** @enum {string} */
+                                    reason?: "credentials_unreadable";
+                                    version?: string;
+                                    requiredVersion?: string;
+                                    installHint?: string;
+                                    infoUrl?: string;
+                                    expiresAt?: string;
+                                }[];
+                                /** @enum {string} */
+                                state?: "ready" | "connect" | "unknown";
+                                connect?: {
+                                    /** @enum {string} */
+                                    kind: "install" | "login" | "provider-picker";
+                                    label: string;
+                                };
+                                provider?: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read which memory backend serves result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        configuredId: string;
+                        activeId: string;
+                        benched: boolean;
+                        benchReason: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.shell_check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the shell check’s state result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        down: boolean;
+                        full: boolean;
+                        canContinue: boolean;
+                        continuing: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "keep-awake.status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read whether this computer is kept awake result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepAwakeStatus"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "git.status": {
+        parameters: {
+            query?: {
+                /** @description A folder inside the ones DorkOS may use. */
+                dir?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a folder’s git status result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitStatusResponse"] | components["schemas"]["GitStatusError"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.openrouter_sign_in_status": {
+        parameters: {
+            query?: {
+                /** @description The sign-in’s state. */
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an OpenRouter sign-in’s status result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "pending" | "connected" | "error";
+                        error?: string;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -63570,6 +65696,534 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "communities.getRoomsEvents": {
+        parameters: {
+            query?: {
+                /** @description The last `redactionCursor` you were given, so changes made while you were away still reach you. */
+                redactions?: string;
+            };
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An SSE stream; each frame's `data:` is one event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        /** @enum {string} */
+                        type: "snapshot";
+                        room: {
+                            community: string;
+                            roomId: string;
+                            kind: components["schemas"]["RoomKind"];
+                            title: string;
+                            slug: string | null;
+                            topic: string | null;
+                            archived: boolean;
+                            createdAt: string;
+                            lastActivityAt: string;
+                            unreadCount: number | null;
+                            remoteCommunityId: string;
+                            /** @enum {string} */
+                            visibility: "public" | "private";
+                            readable: boolean;
+                            writable: boolean;
+                            joined: boolean;
+                            stale: boolean;
+                            cacheCursor: string | null;
+                            lastRemoteSeq: number;
+                            access: {
+                                /** @enum {string} */
+                                state: "verified" | "unverified" | "reconnect-required";
+                                effective: {
+                                    read: boolean;
+                                    post: boolean;
+                                    enrollAgent: boolean;
+                                    stream: boolean;
+                                };
+                                lastKnown: {
+                                    /** @enum {string} */
+                                    lifecycle: "active" | "archived" | "suspended" | "deletion_pending" | "deleted" | "taken_down";
+                                    capabilities: {
+                                        read: boolean;
+                                        post: boolean;
+                                        enrollAgent: boolean;
+                                        stream: boolean;
+                                    };
+                                    /** Format: date-time */
+                                    verifiedAt: string;
+                                } | null;
+                            };
+                        };
+                        entries: {
+                            community: string;
+                            roomId: string;
+                            id: string;
+                            authorId: string;
+                            text: string;
+                            mentions: string[];
+                            parentEntryId: string | null;
+                            threadRootEntryId: string | null;
+                            depth: number;
+                            thread?: {
+                                replyCount: number;
+                                lastReplyAt: string;
+                            };
+                            cursor: string;
+                            createdAt: string;
+                            attachments: {
+                                id: string;
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                                checksum: string;
+                            }[];
+                            remoteSeq: number;
+                            authorDisplayName: string;
+                            /** @enum {string} */
+                            authorKind: "human" | "agent";
+                            originIdempotencyKey?: string;
+                            threadLastReplySeq?: number;
+                        }[];
+                        cursor: string | null;
+                        lastRemoteSeq: number;
+                        stale: boolean;
+                        redactionCursor?: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "entry";
+                        entry: {
+                            community: string;
+                            roomId: string;
+                            id: string;
+                            authorId: string;
+                            text: string;
+                            mentions: string[];
+                            parentEntryId: string | null;
+                            threadRootEntryId: string | null;
+                            depth: number;
+                            thread?: {
+                                replyCount: number;
+                                lastReplyAt: string;
+                            };
+                            cursor: string;
+                            createdAt: string;
+                            attachments: {
+                                id: string;
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                                checksum: string;
+                            }[];
+                            remoteSeq: number;
+                            authorDisplayName: string;
+                            /** @enum {string} */
+                            authorKind: "human" | "agent";
+                            originIdempotencyKey?: string;
+                            threadLastReplySeq?: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        type: "revision";
+                        entry: {
+                            community: string;
+                            roomId: string;
+                            id: string;
+                            authorId: string;
+                            text: string;
+                            mentions: string[];
+                            parentEntryId: string | null;
+                            threadRootEntryId: string | null;
+                            depth: number;
+                            thread?: {
+                                replyCount: number;
+                                lastReplyAt: string;
+                            };
+                            cursor: string;
+                            createdAt: string;
+                            attachments: {
+                                id: string;
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                                checksum: string;
+                            }[];
+                            remoteSeq: number;
+                            authorDisplayName: string;
+                            /** @enum {string} */
+                            authorKind: "human" | "agent";
+                            originIdempotencyKey?: string;
+                            threadLastReplySeq?: number;
+                        };
+                        redactionCursor?: string;
+                    } | {
+                        community: string;
+                        roomId: string;
+                        deliveries: ({
+                            idempotencyKey: string;
+                            author: {
+                                /** @enum {string} */
+                                kind: "agent";
+                                displayName: string;
+                            };
+                            text: string;
+                            parentEntryId: string | null;
+                            attachments: {
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                            }[];
+                            /** @enum {string} */
+                            state: "pending";
+                            failure: null;
+                            retryable: boolean;
+                        } | {
+                            idempotencyKey: string;
+                            author: {
+                                /** @enum {string} */
+                                kind: "agent";
+                                displayName: string;
+                            };
+                            text: string;
+                            parentEntryId: string | null;
+                            attachments: {
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                            }[];
+                            /** @enum {string} */
+                            state: "failed";
+                            /** @enum {string} */
+                            failure: "expired" | "not-confirmed";
+                        })[];
+                        /** @enum {string} */
+                        type: "deliveries";
+                    } | {
+                        community: string;
+                        roomId: string;
+                        /** @enum {string} */
+                        type: "closed";
+                        /** @enum {string} */
+                        reason: "removed" | "revoked" | "unavailable";
+                    };
+                };
+            };
+            /** @description `forbidden`: your access to this space does not allow reading it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No space connection by that reference.; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: reconnect this space to continue. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getRoomsThreadsEvents": {
+        parameters: {
+            query?: {
+                /** @description Resume after this `seq`. */
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                roomId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An SSE stream; each `reply` frame's `data:` is one reply. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        id: string;
+                        seq: number;
+                        author: {
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "person" | "agent" | "system";
+                            isYou: boolean;
+                        };
+                        createdAt: string;
+                        text: string;
+                    };
+                };
+            };
+            /** @description Not a valid mini app id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The mini app may not use that room, or the caller is not the person signed in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such mini app, room or thread, or the person cannot read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.createClaudeCodeProvision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An SSE stream: `progress` frames while it runs, then one `result` frame with the outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        /** @enum {string} */
+                        stage: "starting" | "installing" | "done" | "error";
+                        message: string;
+                    } | {
+                        ok: boolean;
+                        binaryPath?: string;
+                        error?: string;
+                    };
+                };
+            };
+            /** @description `operator_only`: only the person at this computer can install or download here. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.createCodexProvision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An SSE stream: `progress` frames while it runs, then one `result` frame with the outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        /** @enum {string} */
+                        stage: "starting" | "installing" | "done" | "error";
+                        message: string;
+                    } | {
+                        ok: boolean;
+                        binaryPath?: string;
+                        error?: string;
+                    };
+                };
+            };
+            /** @description `operator_only`: only the person at this computer can install or download here. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.createOpencodeProvision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An SSE stream: `progress` frames while it runs, then one `result` frame with the outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        /** @enum {string} */
+                        stage: "starting" | "installing" | "done" | "error";
+                        message: string;
+                    } | {
+                        ok: boolean;
+                        binaryPath?: string;
+                        error?: string;
+                    };
+                };
+            };
+            /** @description `operator_only`: only the person at this computer can install or download here. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.createOpencodeOllamaProvision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An SSE stream: `progress` frames while it runs, then one `result` frame with the outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        /** @enum {string} */
+                        stage: "starting" | "installing" | "done" | "error";
+                        message: string;
+                    } | {
+                        ok: boolean;
+                        /** @enum {string} */
+                        installMethod: "brew" | "winget" | "manual";
+                        error?: string;
+                        /** @description A fresh check of Ollama after the install, as `GET /api/runtimes/opencode/ollama` answers. */
+                        status?: unknown;
+                    };
+                };
+            };
+            /** @description `operator_only`: only the person at this computer can install or download here. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.createOpencodeOllamaPull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    model?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description An SSE stream: `progress` frames while it runs, then one `result` frame with the outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        status: string;
+                        completed?: number;
+                        total?: number;
+                        percent?: number;
+                    } | {
+                        ok: boolean;
+                        model: string;
+                        error?: string;
+                    };
+                };
+            };
+            /** @description That is not a valid Ollama model name. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: only the person at this computer can install or download here. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };

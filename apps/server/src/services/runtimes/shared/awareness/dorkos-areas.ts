@@ -252,6 +252,12 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'directory.',
       'workspaces.',
       'files.',
+      // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
+      // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
+      'debug.',
+      'system.',
+      'keep-awake.',
+      'git.',
     ],
     areas: [],
     gate: 'read only',
@@ -265,7 +271,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'approvals.withdraw',
       'operator.config_',
       'operator.check_update',
-      // One agent's permissions and level (`permissions.view_agent*`, DOR-4978), any agent's.
+      // One agent's permissions and level (`permissions.view_agent*`, DOR-4978), any agent's,
+      // and the permission history, a page at a time (`permissions.view_history`, DOR-4982).
       'permissions.',
       'instructions.',
       'capabilities.list',
@@ -278,6 +285,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
+      // An OpenRouter sign-in's status (DOR-4978) rides here too, with no words of its own. It is
+      // not person-only: any caller at this computer without a program key may read it.
+      'runtimes.openrouter_sign_in_status',
       // Chat from the web (`session-relay.*`, DOR-4978) rides here with no words of its own:
       // an agent reads only its status; the rest is person-only.
       'session-relay.',

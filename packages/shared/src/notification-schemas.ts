@@ -22,7 +22,7 @@
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
-import { nextCursorOutput } from './paging.js';
+import { nextCursorOutput, pageCursorInput, pageLimitInput, retiredPageParam } from './paging.js';
 
 extendZodWithOpenApiOnce();
 
@@ -130,6 +130,12 @@ export const NOTIFICATION_KINDS = [
    * row per start; notable; relay never.
    */
   'extension.work_not_started',
+  /**
+   * DorkOS restarted during a chat's reply, or before a turn could start (spec
+   * `turns-survive-restarts` §7.3, §7.4, DOR-5161): the reply is being picked
+   * back up, or it stopped and why. One row per run; notable; relay never.
+   */
+  'turn.restarted',
   /**
    * Someone asked the host to make someone else the owner of a community this person owns, or
    * that request completed (DOR-2543). One per request and phase.
@@ -490,15 +496,17 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
  */
 export const ListNotificationsQuerySchema = z
   .object({
-    limit: z.coerce.number().int().min(1).max(100).optional().default(25),
+    limit: pageLimitInput(),
     /**
-     * ULID cursor — return notifications older than this one.
+     * The `nextCursor` of the page before; leave it out for the first page.
      *
-     * The id rather than a timestamp: ULIDs already sort by creation time, and
-     * two notifications raised in the same millisecond would make a timestamp
-     * cursor either skip one or repeat it forever.
+     * Opaque. The list is newest first by id (a ULID, which sorts by creation
+     * time and never changes), so two notifications raised in the same
+     * millisecond are neither skipped nor repeated.
      */
-    before: z.string().min(1).optional(),
+    cursor: pageCursorInput,
+    /** Refused: the old page key. */
+    before: retiredPageParam('before'),
     agentId: z.string().optional(),
     sessionId: z.string().optional(),
     /**
@@ -561,8 +569,8 @@ export type ListNotificationsQuery = z.infer<typeof ListNotificationsQuerySchema
 export const ListNotificationsResponseSchema = z
   .object({
     notifications: z.array(NotificationDTOSchema),
-    /** Pass as `before` for the next page. `null` when this was the last one. */
-    nextCursor: z.string().nullable(),
+    /** Pass as `cursor` for the next page. `null` when this was the last one. */
+    nextCursor: nextCursorOutput,
     /**
      * How many stored notifications are unread, ignoring the filters above.
      *
@@ -576,7 +584,20 @@ export const ListNotificationsResponseSchema = z
 /** Response body of `GET /api/notifications`. */
 export type ListNotificationsResponse = z.infer<typeof ListNotificationsResponseSchema>;
 
-/** Response body of `PATCH /api/notifications/:id/read` and `POST /api/notifications/read-all`. */
+/**
+ * Request body of `PATCH /api/notifications/:id` (one notification) and
+ * `PATCH /api/notifications` (every unread one). Read state only moves one
+ * way here, so `read` is always `true`.
+ */
+export const MarkNotificationsReadRequestSchema = z
+  .object({ read: z.literal(true) })
+  .strict()
+  .openapi('MarkNotificationsReadRequest');
+
+/** Request body of the read endpoints. */
+export type MarkNotificationsReadRequest = z.infer<typeof MarkNotificationsReadRequestSchema>;
+
+/** Response body of `PATCH /api/notifications/:id` and `PATCH /api/notifications`. */
 export const MarkNotificationsReadResponseSchema = z
   .object({
     ok: z.literal(true),

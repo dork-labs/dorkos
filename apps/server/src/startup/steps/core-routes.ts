@@ -27,6 +27,7 @@ import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/session/origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
+import { turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/audit/index.js';
 import { applyTrackerItemsLive } from '../../services/session/fleet/flow-run-link.js';
@@ -281,6 +282,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     notifyDm,
     relay: () => refs.relayChannelDeps,
     todoPromises: todoPromises.service,
+    // A beat starts its turn through the turn port, and waits there for a free slot (T8).
+    turnPort,
   });
   sessionListBroadcaster.setOriginResolvers({ ...origins });
   // Who may read each session's transcript (spec `audit-trail` §3.4): an
@@ -325,12 +328,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     sessionRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
   });
 
-  // The session relay, with the session routes' origin lookups and room port (B2).
-  wireSessionRelayStep({
-    meshCore: () => refs.meshCore,
-    origins,
-    roomSessionPlace: () => refs.roomSessionPlacePort,
-  });
+  // The session relay, with the session routes' origin lookups (B2).
+  wireSessionRelayStep({ meshCore: () => refs.meshCore, origins });
 
   // Wire global session-list discovery → unified SSE stream (ADR-0265/0266).
   // ALWAYS ON: fans every registered runtime's transition-only session-list
@@ -625,11 +624,13 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     arrivalRecord.clear(agentId);
     void permissionObserver.forget(agentId);
   });
-  deps.permissions = { permissions: permissionService, activity: activityService };
+  deps.permissions = { permissions: permissionService };
   mountedRouters.push('permissions');
-  // One agent's permissions and the profile's Level row (the launch rule itself), on the mount.
+  // One agent's permissions, the profile's Level row (the launch rule itself) and the
+  // permission history, on the mount.
   setAgentPermissionViews({
     permissions: permissionService,
+    activity: activityService,
     readLevel: createAgentLevelReader({
       agentPath: (agentId) =>
         refs.meshCore?.listWithPaths().find((agent) => agent.id === agentId)?.projectPath,

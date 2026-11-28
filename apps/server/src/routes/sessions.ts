@@ -41,6 +41,7 @@ import { logError, logger } from '../lib/logger.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { askEntitlement, type AskSubject } from '../services/session/asks/ask-entitlement.js';
+import { withdrawAsksAfterIdleStop } from '../services/session/turn-stream/withdrawn-asks.js';
 import type { RoomBindingsPort, SessionOriginResolvers } from '../services/session/index.js';
 import {
   listPendingInteractionsAcrossSessions,
@@ -529,7 +530,7 @@ export function createSessionRoutes(
   // (spec claude-account-fleet D9). Handlers in `session-continue.ts`.
   router.get('/:id/continue-options', continueOptionsHandler);
   router.post('/:id/continue', continueSessionHandler(deps));
-  router.post('/:id/continue/cancel', cancelContinueHandler);
+  router.delete('/:id/continue', cancelContinueHandler);
   router.post('/:id/wait', waitForResetHandler);
   // How past limits ended, for the transcript (spec claude-account-ui §7.1).
   router.get('/:id/limit-history', limitHistoryHandler);
@@ -634,6 +635,8 @@ export function createSessionRoutes(
       // about the one ending where pressing Stop again is the only move they have.
       const receipt = await runtime.interruptQuery(sessionId);
       recordStopReceipt(stoppedRun, receipt);
+      // Nothing was running, so a card still listed would never be answered.
+      withdrawAsksAfterIdleStop(peekProjector(sessionId), receipt, runtime, sessionId);
       return c.json({ receipt, cancelledQueued });
     } catch (err) {
       // Adapters are contractually forbidden from throwing for an ordinary refusal

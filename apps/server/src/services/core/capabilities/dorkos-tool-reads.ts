@@ -172,9 +172,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   mesh_list: anyFromPackage('agents'),
   mesh_inspect: anyFromPackage('agent'),
   // The registry's doors on `/api/mesh/*` (DOR-4978): an agent a package brought marks, as
-  // `mesh_list` does. A scan reads folders anyone may have written.
+  // `mesh_list` does.
   'mesh.list_agents': anyFromPackage('agents'),
-  'mesh.discover': 'outside',
   list_extensions: anyFromPackage('extensions'),
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
   'operator.activity_list': 'local',
@@ -325,6 +324,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // Settings, the same an agent reads on the permissions page (DOR-4978).
   'permissions.view_agent': 'local',
   'permissions.view_agent_level': 'local',
+  // The history: DorkOS's own summaries of each change, and who made it (DOR-4982).
+  'permissions.view_history': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
@@ -391,6 +392,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.key_status': 'local',
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
+  // This computer's own reads (DOR-4978): counts, statuses and settings DorkOS wrote. The
+  // OpenRouter sign-in's error is one of DorkOS's own sentences, never OpenRouter's words.
+  'runtimes.openrouter_sign_in_status': 'local',
+  'debug.auto_mode_stops': 'local',
+  'debug.chat_spine': 'local',
+  'system.requirements': 'local',
+  'system.memory': 'local',
+  'system.shell_check': 'local',
+  'keep-awake.status': 'local',
+  'git.status': 'local',
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',

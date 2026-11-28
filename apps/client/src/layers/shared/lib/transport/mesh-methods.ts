@@ -8,7 +8,6 @@ import type {
   AgentManifestUpdate,
   AgentPathEntry,
   CreateAgentRequestBody,
-  DiscoveryCandidate,
   DenialRecord,
   AgentPauseList,
   AgentPauseResult,
@@ -18,7 +17,7 @@ import type {
   UpdateAccessRuleRequest,
   CrossNamespaceRule,
 } from '@dorkos/shared/mesh-schemas';
-import { fetchAllPages, fetchJSON, buildQueryString } from './http-client';
+import { fetchAllPages, fetchJSON } from './http-client';
 
 /** Create all Mesh + Agent Identity methods bound to a base URL. */
 export function createMeshMethods(baseUrl: string) {
@@ -29,25 +28,15 @@ export function createMeshMethods(baseUrl: string) {
       return fetchJSON(baseUrl, '/mesh/agents/paths');
     },
 
-    discoverMeshAgents(
-      roots: string[],
-      maxDepth?: number
-    ): Promise<{ candidates: DiscoveryCandidate[] }> {
-      return fetchJSON(baseUrl, '/mesh/discover', {
-        method: 'POST',
-        body: JSON.stringify({ roots, ...(maxDepth !== undefined && { maxDepth }) }),
-      });
-    },
-
-    listMeshAgents(filters?: {
+    // The roster comes in pages, newest registered first (DOR-4982); the app reads it whole.
+    async listMeshAgents(filters?: {
       runtime?: string;
       capability?: string;
     }): Promise<{ agents: AgentManifest[] }> {
-      const qs = buildQueryString({
-        runtime: filters?.runtime,
-        capability: filters?.capability,
-      });
-      return fetchJSON(baseUrl, `/mesh/agents${qs}`);
+      type Page = { agents: AgentManifest[]; nextCursor: string | null };
+      const params = { runtime: filters?.runtime, capability: filters?.capability };
+      const { rows } = await fetchAllPages(baseUrl, '/mesh/agents', params, (p: Page) => p.agents);
+      return { agents: rows };
     },
 
     getMeshAgent(id: string): Promise<AgentManifest> {
@@ -87,7 +76,7 @@ export function createMeshMethods(baseUrl: string) {
     },
 
     denyMeshAgent(path: string, reason?: string, denier?: string): Promise<{ success: boolean }> {
-      return fetchJSON(baseUrl, '/mesh/deny', {
+      return fetchJSON(baseUrl, '/mesh/denied', {
         method: 'POST',
         body: JSON.stringify({ path, ...(reason && { reason }), ...(denier && { denier }) }),
       });

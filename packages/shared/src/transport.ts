@@ -72,7 +72,6 @@ import type {
   AgentManifestUpdate,
   AgentPathEntry,
   CreateAgentRequestBody,
-  DiscoveryCandidate,
   DenialRecord,
   AgentHealth,
   MeshStatus,
@@ -2027,11 +2026,6 @@ export interface Transport extends TransportSlices {
 
   /** List registered agents with their project paths (lightweight, for onboarding). */
   listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }>;
-  /** Discover agent candidates by scanning filesystem roots. */
-  discoverMeshAgents(
-    roots: string[],
-    maxDepth?: number
-  ): Promise<{ candidates: DiscoveryCandidate[] }>;
   /** List registered mesh agents with optional filters. */
   listMeshAgents(filters?: {
     runtime?: string;
@@ -2463,7 +2457,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Say what linking a folder would do, changing nothing
-   * (`POST /api/marketplace/dev-links/preview`). Rejects with the refusal's
+   * (`POST /api/marketplace/dev-links/previews`). Rejects with the refusal's
    * `code` and sentence when the folder can't be linked.
    *
    * @param input - The folder, where it goes, and the explicit switch.
@@ -2482,7 +2476,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Stop running a package from a folder
-   * (`POST /api/marketplace/dev-links/:name/unlink`): put the installed copy
+   * (`DELETE /api/marketplace/dev-links/:name`): put the installed copy
    * back, or remove the package. The person's folder is never touched.
    *
    * @param name - The package name. Will be URL-encoded.
@@ -2664,14 +2658,14 @@ export interface Transport extends TransportSlices {
   ): Promise<PermissionWriteResult<AgentPermissionsResponse>>;
 
   /**
-   * The permission history, newest first; with `agentId`, the changes that
-   * touched that agent.
+   * The permission history, newest first, a page at a time; with `agentId`,
+   * the changes that touched that agent.
    *
-   * @param query - Optional agent, cursor and page size.
+   * @param query - Optional agent, the last page's `nextCursor`, and page size.
    */
   getPermissionHistory(query?: {
     agentId?: string;
-    before?: string;
+    cursor?: string;
     limit?: number;
   }): Promise<PermissionHistoryResponse>;
 
@@ -3530,8 +3524,8 @@ export interface Transport extends TransportSlices {
   waitForReset(sessionId: string, body: { autoResume?: boolean }): Promise<void>;
 
   /**
-   * Stop a scheduled automatic carry-over (`POST
-   * /api/sessions/:id/continue/cancel`). Rejects with the server's `message`
+   * Stop a scheduled automatic carry-over (`DELETE
+   * /api/sessions/:id/continue`). Rejects with the server's `message`
    * and `status`.
    *
    * @param sessionId - The limited session.

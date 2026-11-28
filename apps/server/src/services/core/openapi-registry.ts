@@ -31,7 +31,12 @@ import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
 import { RUNTIME_CREDITS_PROTOCOLS } from '@dorkos/shared/agent-runtime';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../../env.js';
-import { registerDomainOpenApi } from './openapi/domains.js';
+import {
+  registerDomainOpenApi,
+  registerStreamOpenApi,
+  RoomStreamFrameSchema,
+  SessionStreamFrameSchema,
+} from './openapi/domains.js';
 import { finishDocument } from './openapi/finish-document.js';
 import {
   API_DESCRIPTION,
@@ -74,6 +79,7 @@ import {
   HistoryReadSchema,
   TaskItemSchema,
   TaskSchema,
+  CancelTaskRunRequestSchema,
   CancelTaskRunResponseSchema,
   CreateTaskRequestSchema,
   UpdateTaskRequestSchema,
@@ -129,7 +135,6 @@ import {
   RoomSessionsResponseSchema,
   PostToRoomResponseSchema,
   RoomEntryListResponseSchema,
-  RoomEventSchema,
   ListThreadsQuerySchema,
   RoomListResponseSchema,
   ThreadListResponseSchema,
@@ -145,7 +150,6 @@ import {
   PublishRoomViewResponseSchema,
   OpenCanvasDocumentRequestSchema,
   UpdateCanvasDocumentRequestSchema,
-  RoomSnapshotSchema,
   RoomWithRosterSchema,
   SetAuthorHandleRequestSchema,
   ToggleReactionRequestSchema,
@@ -200,7 +204,6 @@ import {
   SEARCH_MIN_QUERY_LENGTH,
 } from '@dorkos/shared/search-schemas';
 import { DeepHealthResponseSchema } from '@dorkos/shared/health-schemas';
-import { SessionSnapshotSchema, SessionEventSchema } from '@dorkos/shared/session-stream';
 import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
 import {
   ApproveExtensionRequestSchema,
@@ -212,6 +215,7 @@ import {
 import {
   ListNotificationsQuerySchema,
   ListNotificationsResponseSchema,
+  MarkNotificationsReadRequestSchema,
   MarkNotificationsReadResponseSchema,
 } from '@dorkos/shared/notification-schemas';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
@@ -251,8 +255,6 @@ import {
   AgentPermissionsResponseSchema,
   PatchAgentPermissionsBodySchema,
   PatchPermissionDefaultsBodySchema,
-  PermissionHistoryQuerySchema,
-  PermissionHistoryResponseSchema,
   UndoConflictResponseSchema,
   UndoPermissionChangeBodySchema,
   UndoPermissionChangeResponseSchema,
@@ -267,51 +269,6 @@ import { DisclosedEffectsSchema } from '../marketplace/preview/disclosed-effects
 import { INTERNAL_ERROR_RESPONSE, problemResponse } from './openapi/problem-openapi.js';
 import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
-import {
-  CanvasChannelEventSchema,
-  CanvasChannelFrameSchema,
-  CanvasChannelSnapshotFrameSchema,
-} from '@dorkos/shared/canvas-channel-schemas';
-
-/**
- * Documentation-only mirrors: OpenAPI cannot expand recursive JSON or express
- * the own-property incarnation checks. Reuse every field schema without
- * extending refined objects; production parsing retains the original guards.
- */
-const LocalDocEventFrameSchema = z
-  .object({
-    ...CanvasChannelFrameSchema.shape,
-    event: CanvasChannelEventSchema.extend({
-      payload: z
-        .unknown()
-        .describe(
-          'Finite plain JSON, maximum depth 32; bounded by the document channel envelope limit.'
-        ),
-    }),
-  })
-  .strict();
-const LocalDocSnapshotFrameSchema = z
-  .object({
-    ...CanvasChannelSnapshotFrameSchema.shape,
-    snapshot: z
-      .object({
-        ...CanvasChannelSnapshotFrameSchema.shape.snapshot.shape,
-        state: z
-          .record(z.string(), z.unknown())
-          .describe(
-            'Finite plain JSON state, maximum depth 32 and 256 KiB; separate from document content.'
-          ),
-      })
-      .strict(),
-  })
-  .strict();
-const LocalRoomEventSchema = z.union([
-  ...RoomEventSchema.options.filter(
-    (option) => !['canvas_event', 'canvas_channel_snapshot'].includes(option.shape.type.value)
-  ),
-  LocalDocEventFrameSchema,
-  LocalDocSnapshotFrameSchema,
-]);
 
 /**
  * Simplified documentation mirror of `@dorkos/marketplace`'s
@@ -907,16 +864,7 @@ registry.registerPath({
         'sequence as JSON frames.',
       content: {
         'text/event-stream': {
-          schema: z
-            .union([
-              SessionSnapshotSchema,
-              SessionEventSchema,
-              LocalDocEventFrameSchema,
-              LocalDocSnapshotFrameSchema,
-            ])
-            .openapi({
-              description: 'A SessionSnapshot (cold connect) followed by SessionEvent frames.',
-            }),
+          schema: SessionStreamFrameSchema,
         },
       },
     },
@@ -1638,7 +1586,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/workbench/probe',
+  path: '/api/workbench/port-checks',
+  operationId: 'workbench.check_port',
   tags: ['Workbench'],
   summary: 'Probe a loopback port before framing it',
   description:
@@ -1884,18 +1833,21 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/tasks/runs/{id}/cancel',
+  method: 'patch',
+  path: '/api/tasks/runs/{id}',
+  operationId: 'tasks.cancel_run',
   tags: ['Tasks'],
   summary: 'Stop a running job',
   request: {
     params: z.object({ id: z.string() }),
+    body: { content: { 'application/json': { schema: CancelTaskRunRequestSchema } } },
   },
   responses: {
     200: {
       description: 'A runner has the stop request, or the run had already finished',
       content: { 'application/json': { schema: CancelTaskRunResponseSchema } },
     },
+    400: problemResponse('The body is not `{ "status": "cancelled" }`'),
     404: problemResponse('Run not found'),
     502: problemResponse(
       '`upstream_unavailable`: the stop request could not be sent, was refused, or nothing ' +
@@ -2388,15 +2340,23 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/sources/{name}/refresh',
+  path: '/api/marketplace/sources/refreshes',
+  operationId: 'marketplace.create_source_refresh',
   tags: ['Marketplace'],
   summary: 'Force refetch of a source marketplace.json',
   description:
-    'Checks the source now. When it cannot be reached but a copy is cached, answers 200 with ' +
-    'that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. ' +
-    'With nothing cached, answers 502.',
+    'Checks the source now. The name rides in the body, so a name saved by an older DorkOS ' +
+    'that holds a `/` needs no special spelling. When the source cannot be reached but a copy ' +
+    'is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to ' +
+    'when the copy was fetched. With nothing cached, answers 502.',
   request: {
-    params: z.object({ name: z.string() }),
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({ name: z.string().min(1).describe('The source name') }).strict(),
+        },
+      },
+    },
   },
   responses: {
     200: {
@@ -2415,46 +2375,7 @@ registry.registerPath({
         },
       },
     },
-    404: problemResponse('`not_found`: source not found'),
-    502: problemResponse(
-      '`upstream_unavailable`: the source could not be fetched and nothing is cached'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/sources/refresh',
-  // The query form of `POST /sources/{name}/refresh`, which keeps the derived id.
-  operationId: 'marketplace.refreshSourcesByQuery',
-  tags: ['Marketplace'],
-  summary: 'Force refetch of a source marketplace.json',
-  description:
-    'From the app, the name goes in the `name` query parameter: a name saved by an older ' +
-    'DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. ' +
-    'Checks the source now. When it cannot be reached but a copy is cached, answers 200 with ' +
-    'that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. ' +
-    'With nothing cached, answers 502.',
-  request: {
-    query: z.object({ name: z.string().describe('The source name') }),
-  },
-  responses: {
-    200: {
-      description: 'The listing, fetched now or (when `stale`) the last cached copy',
-      content: {
-        'application/json': {
-          schema: z.object({
-            marketplace: LocalMarketplaceJsonSchema,
-            fetchedAt: z.string().describe('When this copy of the listing was fetched'),
-            stale: z.boolean().describe('True when the source could not be reached'),
-            reason: z
-              .string()
-              .optional()
-              .describe('Why the source could not be reached; present only when `stale`'),
-          }),
-        },
-      },
-    },
+    400: problemResponse('`invalid_request`: the body does not name one source'),
     404: problemResponse('`not_found`: source not found'),
     502: problemResponse(
       '`upstream_unavailable`: the source could not be fetched and nothing is cached'
@@ -2754,7 +2675,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/packages/{name}/update',
+  path: '/api/marketplace/packages/{name}/update-checks',
+  operationId: 'marketplace.create_update_check',
   tags: ['Marketplace'],
   summary: 'Check one package for an update',
   description:
@@ -2929,7 +2851,8 @@ const DevLinkScopeBody = {
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/dev-links/preview',
+  path: '/api/marketplace/dev-links/previews',
+  operationId: 'marketplace.create_dev_link_preview',
   tags: ['Marketplace'],
   summary: 'Preview running a package from a folder',
   description:
@@ -3043,8 +2966,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/dev-links/{name}/unlink',
+  method: 'delete',
+  path: '/api/marketplace/dev-links/{name}',
+  operationId: 'marketplace.delete_dev_link',
   tags: ['Marketplace'],
   summary: 'Unlink a dev link',
   description:
@@ -3052,9 +2976,7 @@ registry.registerPath({
     'folder) and puts a set-aside installed copy back with its approvals.',
   request: {
     params: z.object({ name: z.string() }),
-    body: {
-      content: { 'application/json': { schema: z.object(DevLinkScopeBody).strict() } },
-    },
+    query: z.object(DevLinkScopeBody).strict(),
   },
   responses: {
     200: {
@@ -3507,14 +3429,24 @@ registry.registerPath({
   tags: ['Shapes'],
   summary: 'List installed Shapes',
   description:
-    'Returns every installed Shape with its display name, active flag (`ui.shapes.active`), and fork lineage.',
+    'Every installed Shape with its display name, active flag (`ui.shapes.active`), and fork ' +
+    'lineage, A to Z by name, a page at a time: pass `nextCursor` back as `cursor` for the ' +
+    'next page. A Shape installed or removed while paging can repeat or be missed.',
+  request: { query: PageQuerySchema },
   responses: {
+    400: problemResponse(
+      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
+        'was not given by this list'
+    ),
     500: INTERNAL_ERROR_RESPONSE,
     200: {
-      description: 'Installed Shapes',
+      description: 'One page of installed Shapes',
       content: {
         'application/json': {
-          schema: z.object({ shapes: z.array(LocalInstalledShapeSummarySchema) }),
+          schema: z.object({
+            shapes: z.array(LocalInstalledShapeSummarySchema),
+            nextCursor: nextCursorOutput,
+          }),
         },
       },
     },
@@ -3523,7 +3455,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/shapes/{name}/apply',
+  path: '/api/shapes/{name}/applications',
+  operationId: 'shapes.create_application',
   tags: ['Shapes'],
   summary: 'Apply an installed Shape',
   description:
@@ -4361,24 +4294,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/permissions/history',
-  tags: ['Permissions'],
-  summary: 'Read the permission history',
-  description:
-    'Every permission change, newest first, with who made it. With `agentId`, the changes ' +
-    'that touched that agent, bulk changes included.',
-  request: { query: PermissionHistoryQuerySchema },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Permission changes',
-      content: { 'application/json': { schema: PermissionHistoryResponseSchema } },
-    },
-  },
-});
-
 const TemplateBringsSchema = z.object({
   source: z.string(),
   contentHash: z.string(),
@@ -4725,7 +4640,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/rooms/{id}/export',
+  path: '/api/rooms/{id}/history',
+  operationId: 'rooms.view_history',
   tags: ['Rooms'],
   summary: "Export a room's whole history as a JSONL file",
   description:
@@ -5295,7 +5211,8 @@ const roomFileChangeResponses = {
 
 registry.registerPath({
   method: 'post',
-  path: '/api/rooms/{id}/files/upload',
+  path: '/api/rooms/{id}/files',
+  operationId: 'rooms.create_files',
   tags: ['Rooms'],
   summary: "Upload files into a room's files",
   description:
@@ -5319,8 +5236,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/files/move',
+  method: 'patch',
+  path: '/api/rooms/{id}/files',
+  operationId: 'rooms.update_file',
   tags: ['Rooms'],
   summary: "Rename or move one of a room's files or folders",
   description:
@@ -5333,15 +5251,16 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/files/delete',
+  method: 'delete',
+  path: '/api/rooms/{id}/files',
+  operationId: 'rooms.delete_file',
   tags: ['Rooms'],
   summary: "Delete one of a room's files or folders",
   description:
-    "One commit, `Delete <path>` (a folder with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'delete'`). `baseCommit` is required, and every file under `path` must be unchanged since it — nobody deletes a file they have not seen — or 409 `file_changed`. The room's history keeps what was deleted: it is a commit, so an agent or git can bring it back. POST rather than DELETE because the request carries a body.",
+    "One commit, `Delete <path>` (a folder with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'delete'`). `baseCommit` is required, and every file under `path` must be unchanged since it — nobody deletes a file they have not seen — or 409 `file_changed`. The room's history keeps what was deleted: it is a commit, so an agent or git can bring it back. `path` and `baseCommit` ride in the query, since a DELETE body is one proxies may drop.",
   request: {
     params: RoomIdParams,
-    body: { content: { 'application/json': { schema: RoomFileDeleteRequestSchema } } },
+    query: RoomFileDeleteRequestSchema,
   },
   responses: roomFileChangeResponses,
 });
@@ -5998,7 +5917,7 @@ registry.registerPath({
         'SSE stream: a RoomSnapshot frame on a cold connect, then RoomEvent frames. A ' +
         'WebSocket upgrade of the same path answers `101` with the identical sequence.',
       content: {
-        'text/event-stream': { schema: z.union([RoomSnapshotSchema, LocalRoomEventSchema]) },
+        'text/event-stream': { schema: RoomStreamFrameSchema },
       },
     },
     404: roomNotFound,
@@ -6425,7 +6344,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/harness/sync',
+  path: '/api/harness/syncs',
+  operationId: 'harness.create_sync',
   tags: ['Harness'],
   summary: 'Share this project’s agent files with every agent tool it has turned on',
   description:
@@ -6540,7 +6460,9 @@ registry.registerPath({
   tags: ['Notifications'],
   summary: 'List notification history',
   description:
-    'Newest first, cursor-paged. Filters are lenses, not a search. A caller that is not ' +
+    'Newest first (by id, which never changes), a page at a time: pass `nextCursor` back as ' +
+    '`cursor` for the next page; it is null on the last one, and a cursor this list did not ' +
+    'give is refused. Filters are lenses, not a search. A caller that is not ' +
     'entitled to the operator view reads an empty list rather than a refusal, so a response ' +
     'never says that notifications exist.',
   request: { query: ListNotificationsQuerySchema },
@@ -6555,29 +6477,39 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/notifications/{id}/read',
+  path: '/api/notifications/{id}',
+  operationId: 'notifications.mark_read',
   tags: ['Notifications'],
   summary: 'Mark one notification read',
-  request: { params: z.object({ id: z.string() }) },
+  request: {
+    params: z.object({ id: z.string() }),
+    body: { content: { 'application/json': { schema: MarkNotificationsReadRequestSchema } } },
+  },
   responses: {
     200: {
       description: 'How many rows moved, and the unread count after',
       content: { 'application/json': { schema: MarkNotificationsReadResponseSchema } },
     },
+    400: problemResponse('The body is not `{ "read": true }`'),
     403: problemResponse('Only the operator may move read state'),
   },
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/notifications/read-all',
+  method: 'patch',
+  path: '/api/notifications',
+  operationId: 'notifications.mark_all_read',
   tags: ['Notifications'],
   summary: 'Mark every unread notification read',
+  request: {
+    body: { content: { 'application/json': { schema: MarkNotificationsReadRequestSchema } } },
+  },
   responses: {
     200: {
       description: 'How many rows moved, and the unread count after',
       content: { 'application/json': { schema: MarkNotificationsReadResponseSchema } },
     },
+    400: problemResponse('The body is not `{ "read": true }`'),
     403: problemResponse('Only the operator may move read state'),
   },
 });
@@ -6594,6 +6526,7 @@ registerExtensionApprovalSetOpenApi(registry);
 registerExtensionListOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
+registerStreamOpenApi(registry);
 
 documentFrontDoorStepUps(registry);
 documentSpacesGate(registry);

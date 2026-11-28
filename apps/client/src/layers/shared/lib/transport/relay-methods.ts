@@ -20,11 +20,14 @@ import type {
   ClaimUnclaimedChatRequest,
   ClaimUnclaimedChatResponse,
 } from '@dorkos/shared/relay-schemas';
-import { fetchAllPages, fetchJSON, fetchNoContent, buildQueryString } from './http-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
+import { createTransportApiClient } from './api-client';
+import { fetchJSON, fetchNoContent, buildQueryString } from './http-client';
 import { responseError } from '../response-error';
 
 /** Create all Relay methods bound to a base URL. */
 export function createRelayMethods(baseUrl: string, getClientId: () => string) {
+  const api = createTransportApiClient(baseUrl);
   return {
     // --- Relay Message Bus ---
 
@@ -162,7 +165,14 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     // The three connection lists come in pages (DOR-4982); these read them whole.
     async listRelayAdapters(): Promise<AdapterListItem[]> {
       type Page = { adapters: AdapterListItem[]; nextCursor: string | null };
-      const { rows } = await fetchAllPages(baseUrl, '/relay/adapters', {}, (p: Page) => p.adapters);
+      const { rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('relay.listAdapters', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as Page,
+        (p) => p.adapters,
+        '/relay/adapters'
+      );
       return rows;
     },
 
@@ -174,20 +184,23 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
 
     async getAdapterCatalog(): Promise<CatalogEntry[]> {
       type Page = { entries: CatalogEntry[]; nextCursor: string | null };
-      const path = '/relay/adapters/catalog';
-      const { rows } = await fetchAllPages(baseUrl, path, {}, (p: Page) => p.entries);
+      const { rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('relay.listAdaptersCatalog', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as Page,
+        (p) => p.entries,
+        '/relay/adapters/catalog'
+      );
       return rows;
     },
 
-    addRelayAdapter(
+    async addRelayAdapter(
       type: string,
       id: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean }> {
-      return fetchJSON(baseUrl, '/relay/adapters', {
-        method: 'POST',
-        body: JSON.stringify({ type, id, config }),
-      });
+      return await api.call('relay.createAdapters', { body: { type, id, config } });
     },
 
     removeRelayAdapter(id: string): Promise<{ ok: boolean }> {
@@ -209,16 +222,14 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       });
     },
 
-    updateRelayAdapterConfig(
+    async updateRelayAdapterConfig(
       id: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean }> {
-      return fetchJSON(baseUrl, `/relay/adapters/${encodeURIComponent(id)}/config`, {
-        method: 'PATCH',
-        body: JSON.stringify({ config }),
-      });
+      return await api.call('relay.updateAdaptersConfig', { path: { id }, body: { config } });
     },
 
+    // Stays hand-written: the API document leaves out its body (DOR-5473).
     testRelayAdapterConnection(
       type: string,
       config: Record<string, unknown>
@@ -247,13 +258,21 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
 
     async getBindings(): Promise<AdapterBinding[]> {
       type Page = { bindings: AdapterBinding[]; nextCursor: string | null };
-      const { rows } = await fetchAllPages(baseUrl, '/relay/bindings', {}, (p: Page) => p.bindings);
+      const { rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('relay.listBindings', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as Page,
+        (p) => p.bindings,
+        '/relay/bindings'
+      );
       // The server pages newest first; the app has always listed chat routes oldest first.
       return rows.sort(
         (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
       );
     },
 
+    // Stays hand-written: the API document leaves out its body (DOR-5473).
     createBinding(input: CreateBindingRequest): Promise<AdapterBinding> {
       return fetchJSON<{ binding: AdapterBinding }>(baseUrl, '/relay/bindings', {
         method: 'POST',
@@ -261,12 +280,14 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       }).then((r) => r.binding);
     },
 
+    // Stays hand-written: `DELETE /api/relay/bindings/{id}` has no operationId (DOR-5473).
     async deleteBinding(id: string): Promise<void> {
       await fetchJSON<{ ok: boolean }>(baseUrl, `/relay/bindings/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
     },
 
+    // Stays hand-written: the API document leaves out its body (DOR-5473).
     updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {
       return fetchJSON<{ binding: AdapterBinding }>(
         baseUrl,
@@ -278,6 +299,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       ).then((r) => r.binding);
     },
 
+    // Stays hand-written: `POST /api/relay/bindings/{id}/test` has no operationId (DOR-5473).
     testBinding(bindingId: string): Promise<BindingTestResult> {
       return fetchJSON<BindingTestResult>(
         baseUrl,
@@ -286,46 +308,41 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
-    moveBinding(id: string, agentId: string): Promise<AdapterBinding> {
-      return fetchJSON<{ binding: AdapterBinding }>(
-        baseUrl,
-        `/relay/bindings/${encodeURIComponent(id)}/move`,
-        { method: 'POST', body: JSON.stringify({ agentId }) }
-      ).then((r) => r.binding);
+    async moveBinding(id: string, agentId: string): Promise<AdapterBinding> {
+      const r = (await api.call('relay.moveBindings', { path: { id }, body: { agentId } })) as {
+        binding: AdapterBinding;
+      };
+      return r.binding;
     },
 
     // --- The claim feed (connection-scoping spec §Part 3) ---
 
-    listUnclaimedChats(status?: UnclaimedChatStatus): Promise<UnclaimedChat[]> {
-      const qs = buildQueryString({ status });
-      return fetchJSON<{ chats: UnclaimedChat[] }>(baseUrl, `/relay/unclaimed-chats${qs}`).then(
-        (r) => r.chats
-      );
+    async listUnclaimedChats(status?: UnclaimedChatStatus): Promise<UnclaimedChat[]> {
+      const r = (await api.call('relay.getUnclaimedChats', { query: { status } })) as {
+        chats: UnclaimedChat[];
+      };
+      return r.chats;
     },
 
-    claimUnclaimedChat(
+    async claimUnclaimedChat(
       id: string,
       input: ClaimUnclaimedChatRequest
     ): Promise<ClaimUnclaimedChatResponse> {
-      return fetchJSON<ClaimUnclaimedChatResponse>(
-        baseUrl,
-        `/relay/unclaimed-chats/${encodeURIComponent(id)}/claim`,
-        { method: 'POST', body: JSON.stringify(input) }
-      );
+      return (await api.call('relay.claimUnclaimedChats', {
+        path: { id },
+        body: input,
+      })) as ClaimUnclaimedChatResponse;
     },
 
-    ignoreUnclaimedChat(id: string): Promise<void> {
-      return fetchNoContent(baseUrl, `/relay/unclaimed-chats/${encodeURIComponent(id)}/ignore`, {
-        method: 'POST',
-      });
+    async ignoreUnclaimedChat(id: string): Promise<void> {
+      await api.call('relay.createUnclaimedChatsIgnore', { path: { id } });
     },
 
-    blockUnclaimedChat(id: string): Promise<void> {
-      return fetchNoContent(baseUrl, `/relay/unclaimed-chats/${encodeURIComponent(id)}/block`, {
-        method: 'POST',
-      });
+    async blockUnclaimedChat(id: string): Promise<void> {
+      await api.call('relay.createUnclaimedChatsBlock', { path: { id } });
     },
 
+    // Stays hand-written: `POST /api/relay/unclaimed-chats/{id}/leave` has no operationId (DOR-5473).
     leaveUnclaimedChat(id: string): Promise<void> {
       return fetchNoContent(baseUrl, `/relay/unclaimed-chats/${encodeURIComponent(id)}/leave`, {
         method: 'POST',

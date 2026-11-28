@@ -13,10 +13,17 @@
  *   the chat-busy backoff, so it is handed over again for a new launch, and
  *   never twice for one: the computer face answers `already_held` while the
  *   dispatcher still holds the run.
+ * - **Cancelled before it started**: a mini app's start tells its owner, and
+ *   a start a restart lost tells whoever asked, once (§7.3, step 5); a
+ *   continuation that will never start lets its chat's queue move (§7.5).
  * - **A live run lets go** (`starting`, `started` or `running` to anything
  *   else): every waiting `start_turn` is due now. That run may be what a run
  *   waited on as `chat_busy` (its chat) or `machine_full` (a launch slot), so
  *   the wait ends with the run's own end (§3.5), never at the next backoff.
+ * - **A new direct chat's first message leaves the line** (DOR-5512): the
+ *   chat messages that joined that chat while it waited are due now when it
+ *   started, and are cancelled with it (`chat_not_opened`) when it never will,
+ *   in the same write, so none is left waiting on a chat that is never born.
  *
  * @module services/runs/effects/start-turns
  */
@@ -27,8 +34,14 @@ import type { SpaceTurnPort } from '../turn-port.js';
 import type { EffectStore, TurnEffect } from './effect-store.js';
 import { retryDelayMs } from './worker.js';
 import { workNotStartedNotice } from './work-not-started.js';
+import { restartNotice } from './restart-notices.js';
+import { RUNS } from '../../../config/constants.js';
 
 const LIVE: ReadonlySet<RunStatus> = new Set(['starting', 'started', 'running']);
+const NOT_STARTED: ReadonlySet<RunStatus> = new Set(['queued', 'starting']);
+
+/** Why a chat message that joined a new direct chat was cancelled: the chat never opened. */
+const CHAT_NOT_OPENED = 'chat_not_opened';
 
 /** How many times a run has waited for a busy chat, as its effect's last outcome counted. */
 export function busyRetriesOf(effect: Pick<TurnEffect, 'outcome'> | undefined): number {
@@ -45,12 +58,14 @@ export class StartTurns implements HandedStarts {
    * @param effects - The outbox.
    * @param port - The space face, which forgets a run's words and tells its watchers.
    * @param now - The clock, epoch ms.
+   * @param wakeChat - Lets a chat's queue move once the launch gate no longer holds it (§7.5).
    */
   constructor(
     private readonly runs: RunStore,
     private readonly effects: EffectStore,
     private readonly port: () => SpaceTurnPort | undefined,
-    private readonly now: () => number
+    private readonly now: () => number,
+    private readonly wakeChat: (chatKey: string) => void = () => {}
   ) {}
 
   /**
@@ -69,9 +84,26 @@ export class StartTurns implements HandedStarts {
     if (to === 'cancelled' && run.origin?.kind === 'extension-start') {
       const app = this.port()?.appOf(run);
       if (app) this.effects.insert(workNotStartedNotice(run, app, this.now()));
+    } else if (to === 'cancelled' && run.endingDetail.cancelledBecause === 'start_lost') {
+      // Its start was lost with the process that held it: whoever asked
+      // hears once (§7.3, step 5), through its source's own record when it
+      // keeps one (a task's run), else a notice. Rowless, so never a
+      // person's own words. Past the age bound, nobody is told.
+      const recent = this.lostRecently(run);
+      const heard = this.port()?.endedUnwatched(run, recent) === true;
+      if (recent && !heard) this.effects.insert(restartNotice(run, 'start_lost', this.now()));
+    }
+    // A continuation that will never start no longer holds its chat's
+    // launches (§7.5): the chat's queue moves now, after this write commits.
+    if (to === 'cancelled' && run.continuesRunId !== null) {
+      const chatKey = run.sessionId;
+      queueMicrotask(() => this.wakeChat(chatKey));
     }
     // The others first: the run that let go waits out its own backoff.
     if (LIVE.has(from) && !LIVE.has(to)) this.effects.wakeAllStarts();
+    if (NOT_STARTED.has(from) && !NOT_STARTED.has(to) && run.origin?.kind === 'chat-message') {
+      if (this.opensChat(run.id)) this.opened(run);
+    }
     if (from === 'starting' && to === 'queued' && run.queueMessageId === null) this.reopen(run);
     if (
       (from === 'started' || from === 'running') &&
@@ -80,6 +112,50 @@ export class StartTurns implements HandedStarts {
     )
       this.startAgain(run);
     this.port()?.moved(run);
+  }
+
+  /**
+   * Whether a run's start opens a new direct chat: its `start_turn` carries
+   * `newDirectChat` (T6b). What admission reads to hold the chat messages that
+   * joined that chat behind it (DOR-5512).
+   *
+   * @param runId - The run.
+   */
+  opensChat(runId: string): boolean {
+    return this.effects
+      .listForRun(runId)
+      .some(
+        (effect) =>
+          effect.kind === 'start_turn' &&
+          (effect.payload as { newDirectChat?: unknown } | null)?.newDirectChat !== undefined
+      );
+  }
+
+  /**
+   * A new direct chat's first message left the line: the chat messages waiting
+   * behind it in that chat are due now, or, when it was cancelled, cancelled
+   * too, since nothing can start in a chat that was never born.
+   */
+  private opened(run: TurnRun): void {
+    const joined = this.runs
+      .shownRunsOf(run.sessionId)
+      .open.filter(
+        (other) =>
+          other.chatSeq > run.chatSeq &&
+          other.origin?.kind === 'chat-message' &&
+          other.status === 'queued' &&
+          other.queueMessageId === null
+      );
+    for (const other of joined) {
+      if (run.status === 'cancelled') this.cancel(other.id, CHAT_NOT_OPENED);
+      else if (this.effects.openStartOf(other.id)?.state === 'pending')
+        this.effects.reopenStartOf(other.id, this.now());
+    }
+  }
+
+  /** Whether a run's last sign of life, its `created_at`, is within the age bound (§7.3). */
+  private lostRecently(run: TurnRun): boolean {
+    return this.now() - Date.parse(run.createdAt) <= RUNS.RESTART_AGE_BOUND_MS;
   }
 
   /**
