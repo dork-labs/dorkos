@@ -236,7 +236,12 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
       isOAuthCallbackArrival(c.req.method, c.req.path) && requestClass.kind === 'this-computer'
         ? 'open'
         : decideGateAccess(requestClass, readGatePosture());
-    const decision = await decideSessionGate(c.req.method, c.req.path, facts, access);
+    const decision = await decideSessionGate(
+      c.req.method,
+      c.req.path,
+      { ...facts, rawHeaders: c.env.incoming.rawHeaders },
+      access
+    );
     if (!decision.allowed) {
       // An agent computer's hub-owned write is `403 forbidden`. The 401 keeps the
       // login gate's own `AUTH_REQUIRED` body, which every sign-in surface reads.

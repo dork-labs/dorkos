@@ -118,7 +118,7 @@ async function resolveReviewRequester(
   // The session gate verified any key in every posture (DOR-5313): a request
   // that carries one and reaches here is the program it names.
   const user = requestUser(c);
-  if (c.env.incoming.headers.authorization !== undefined || user?.credential === 'api-key') {
+  if (user?.credential === 'api-key') {
     if (user?.credential !== 'api-key' || !user.credentialId) return programKeyRequired(c);
     const owner = deps.resolveOwner(user);
     if (!owner) return ownerUnverified(c);

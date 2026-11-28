@@ -83,9 +83,9 @@ export function readCallerPrincipal(
 
   const user = caller.user;
   if (user?.credential === 'api-key') {
-    // Every site that verifies a key records its id; the owner's id stands in
-    // only for a hand-built test user, and names no other key.
-    return { kind: 'program', userId: user.userId, keyId: user.credentialId ?? user.userId };
+    // A key with no record id names no program: never the owner, never the person.
+    if (!user.credentialId) return { kind: 'agent' };
+    return { kind: 'program', userId: user.userId, keyId: user.credentialId };
   }
 
   return { kind: 'operator' };

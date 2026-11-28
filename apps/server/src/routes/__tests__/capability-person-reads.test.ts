@@ -239,8 +239,13 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
     expectBlocked(await request(serve(gated({ credential: 'api-key' }))).get('/api/todos'));
   });
 
-  it('refuses any Authorization header', async () => {
-    expectGateRefused(await request(serve()).get('/api/todos').set('Authorization', 'Basic eDp5'));
+  it('refuses an Authorization header that is no Bearer key', async () => {
+    expectGateRefused(await request(serve()).get('/api/todos').set('Authorization', 'Token eDp5'));
+  });
+
+  it('ignores a tunnel’s Basic auth: it is no DorkOS credential, so the person reads', async () => {
+    const res = await request(serve()).get('/api/todos').set('Authorization', 'Basic eDp5');
+    expect(res.status).toBe(200);
   });
 
   it('refuses a Proxy-Authorization header', async () => {

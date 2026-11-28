@@ -71,3 +71,27 @@ export function useProgramKeys(keys: readonly ProgramKey[]): void {
   });
   afterAll(() => close());
 }
+
+/**
+ * Write one live key straight into a running server's own store, for a test
+ * that boots the server as a child process and so cannot hand it keys. The
+ * key's record is `key-<bearer>`, owned by `user-program`.
+ *
+ * @param dbPath - The server's database file (`<dork home>/dork.db`).
+ * @param bearer - The `Authorization: Bearer` value the key is.
+ */
+export async function writeProgramKey(dbPath: string, bearer: string): Promise<void> {
+  const db = createDb(dbPath);
+  const now = new Date();
+  db.insert(apikey)
+    .values({
+      id: `key-${bearer}`,
+      referenceId: 'user-program',
+      key: await defaultKeyHasher(bearer),
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .run();
+  db.$client.close();
+}

@@ -56,16 +56,27 @@ export const AuditSurfaceSchema = z
 /** An audit event's surface. */
 export type AuditSurface = z.infer<typeof AuditSurfaceSchema>;
 
-/** Who acted, by a stable account id and the name they had at the time. */
+/**
+ * Who acted, by a stable account id and the name they had at the time. A
+ * `program` always names its key's record id (`programId`), and nothing else
+ * carries one.
+ */
 export const AuditActorSchema = z
-  .object({
-    /** The account: for a `program`, the person who owns its key. */
-    accountId: z.string(),
-    kind: AuditActorKindSchema,
-    name: z.string(),
-    /** For a `program` only: its key's record id. Never the key. */
-    programId: z.string().optional(),
-  })
+  .union([
+    z.object({
+      accountId: z.string(),
+      kind: AuditActorKindSchema.exclude(['program']),
+      name: z.string(),
+    }),
+    z.object({
+      /** The person who owns the program's key. */
+      accountId: z.string(),
+      kind: z.literal('program'),
+      name: z.string(),
+      /** The key's record id. Never the key. */
+      programId: z.string(),
+    }),
+  ])
   .openapi('AuditActor');
 
 /** An audit actor. */

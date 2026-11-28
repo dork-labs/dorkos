@@ -113,7 +113,7 @@ export function upgradeFacts(
  * @returns The resolved identity, or a `401` refusal for the router to write.
  */
 export async function authorizeStreamUpgrade(
-  req: Pick<IncomingMessage, 'headers' | 'socket'>,
+  req: Pick<IncomingMessage, 'headers' | 'socket' | 'rawHeaders'>,
   resolveAgentIdentity: ResolveAgentIdentity
 ): Promise<AuthorizedStreamUpgrade | Extract<UpgradeDecision, { ok: false }>> {
   const locals: StreamUpgradeLocals = {};
@@ -128,7 +128,7 @@ export async function authorizeStreamUpgrade(
   }
   // A presented key is a program in every posture, and must verify, exactly
   // as at the HTTP gate (`checkPresentedKey`, DOR-5313).
-  const presented = await checkPresentedKey(facts);
+  const presented = await checkPresentedKey({ ...facts, rawHeaders: req.rawHeaders });
   if (presented.kind === 'refused') return { ok: false, status: 401, message: 'Unauthorized' };
   if (presented.kind === 'program') {
     locals.user = presented.user;

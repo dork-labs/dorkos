@@ -58,6 +58,16 @@ import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
 import { recordStopReceipt, recordStopRequest } from '../../runs/index.js';
 
+/**
+ * Who paused an agent, as its pause row keeps them. The row keeps no key id,
+ * so a program that paused reads back with an empty `programId`: its owner's
+ * account and its name still say who it was (DOR-5313).
+ */
+function storedPauseActor(accountId: string, kind: string, name: string): AuditActor {
+  if (kind === 'program') return { accountId, kind, name, programId: '' };
+  return { accountId, kind: kind as Exclude<AuditActor['kind'], 'program'>, name };
+}
+
 /** An agent as a pause names it. */
 export interface PausedAgentRef {
   /** Mesh id. */
@@ -199,11 +209,7 @@ export class AgentPauseService {
     for (const row of deps.db.select().from(agentPauses).all()) {
       this.pauses.set(row.agentId, {
         agentId: row.agentId,
-        pausedBy: {
-          accountId: row.pausedBy,
-          kind: row.pausedByKind as AuditActor['kind'],
-          name: row.pausedByName,
-        },
+        pausedBy: storedPauseActor(row.pausedBy, row.pausedByKind, row.pausedByName),
         pausedAt: row.pausedAt,
         ...(row.reason ? { reason: row.reason } : {}),
       });

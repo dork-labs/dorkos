@@ -81,7 +81,10 @@ import { inRestartWindow, sessionRecentlyEnded } from './sessions/live-connectio
 import { noteWifiSessionUsed } from './sessions/wifi-activity.js';
 import { personProofMatches } from './person-proof.js';
 import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
-import { presentsProgramCredential } from '../../../lib/http/program-credential.js';
+import {
+  presentedCredential,
+  type CredentialHeaders,
+} from '../../../lib/http/program-credential.js';
 import { isLegacyMcpKey } from './programs/credential-marks.js';
 
 /** The identity resolved from a request's credentials, set on the request as `c.var.user`. */
@@ -101,7 +104,11 @@ export interface RequestUser {
    * that resolves an identity states which credential it verified.
    */
   credential: 'cookie' | 'api-key';
-  /** Stable Better Auth API-key record id, present only for an API-key credential. */
+  /**
+   * Stable Better Auth API-key record id. Every site that verifies a key sets
+   * it, and it is the program's own identity (spec `send-to-an-agent` §8.2):
+   * a key user without one is named as nobody, never by its owner's id.
+   */
   credentialId?: string;
   /**
    * Set when the key is the seeded legacy MCP key (`programs/credential-marks.ts`):
@@ -247,8 +254,10 @@ async function verifyApiKeyBearer(token: string): Promise<RequestUser | null> {
 
 /** Why a presented key was refused, for the log only. Never in an answer. */
 export type PresentedKeyRefusal =
-  /** Not one `Authorization: Bearer` key: another scheme, `x-api-key`, two keys. */
+  /** Not one bearer key: another scheme, `x-api-key`, a malformed value. */
   | 'not-one-bearer'
+  /** More than one `Authorization` header. */
+  | 'two-authorizations'
   /** A signed-in session rode beside the key. */
   | 'session-and-key'
   /** The key is unknown, revoked, disabled, expired or malformed. */
@@ -256,49 +265,41 @@ export type PresentedKeyRefusal =
 
 /** What {@link checkPresentedKey} decided. */
 export type PresentedKeyOutcome =
-  /** The request carries no program credential: the gate decides as before. */
+  /** The request carries no DorkOS credential: the gate decides as before. */
   | { readonly kind: 'none' }
   /** One live per-user key: the program it names. */
   | { readonly kind: 'program'; readonly user: RequestUser }
   /** Refused, `401`. */
   | { readonly kind: 'refused'; readonly reason: PresentedKeyRefusal };
 
-/** The one bearer a request carries, or `null` when its credential is anything else. */
-function soleBearer(headers: RequestFacts['headers']): string | null {
-  if (headers['x-api-key'] !== undefined || headers['proxy-authorization'] !== undefined) {
-    return null;
-  }
-  const match = /^Bearer ([^\s,]+)$/.exec(headers.authorization ?? '');
-  return match ? match[1]! : null;
-}
+/** A request's facts as the presented-key check reads them, raw headers included. */
+export type PresentedKeyRequest = Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'> &
+  Pick<CredentialHeaders, 'rawHeaders'>;
 
 /**
  * Check the key a request presents, in every posture (DOR-5313, spec
  * `send-to-an-agent` §6.2, Security t1j).
  *
- * A request that carries any program credential header
- * (`lib/http/program-credential.ts`) is a program, whether or not this
- * computer asks for a password, and it must prove it: exactly one
- * `Authorization: Bearer <key>` (no `x-api-key` or `Proxy-Authorization`
- * beside it), no signed-in session beside it (a cookie and a key are two
- * callers in one request), and a key that verifies as a live per-user key.
- * Before this, a person at this computer who does not ask passed with nothing,
- * and a key riding along was never read, so a script with a revoked key acted
- * as the person.
+ * What a request presents is {@link presentedCredential}'s answer, the one
+ * rule (`lib/http/program-credential.ts`): a Bearer key, in any case, must
+ * verify; a tunnel's Basic auth is no credential at all; anything else is
+ * refused. A key must also come with no signed-in session beside it (a cookie
+ * and a key are two callers in one request). Before this, a person at this
+ * computer who does not ask passed with nothing, and a key riding along was
+ * never read, so a script with a revoked key acted as the person.
  *
  * Every failure answers the same `401`, so no answer tells an unknown key from
  * a revoked one, and is logged by its code alone. `/mcp` is not decided here:
  * its own authorizer (`middleware/mcp-auth.ts`) takes its own credentials.
  *
- * @param request - The request's headers, TCP peer and listener.
+ * @param request - The request's headers, raw headers, TCP peer and listener.
  * @param options - Whether a write must see the server's own session row.
  * @returns See {@link PresentedKeyOutcome}.
  */
 export async function checkPresentedKey(
-  request: Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>,
+  request: PresentedKeyRequest,
   options: Pick<VerifyRequestAuthOptions, 'sessionFreshness'> = {}
 ): Promise<PresentedKeyOutcome> {
-  if (!presentsProgramCredential(request)) return { kind: 'none' };
   const outcome = await decidePresentedKey(request, options);
   if (outcome.kind === 'refused') {
     logger.debug('[Auth] A presented key was refused', { code: outcome.reason });
@@ -307,18 +308,19 @@ export async function checkPresentedKey(
 }
 
 async function decidePresentedKey(
-  request: Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>,
+  request: PresentedKeyRequest,
   options: Pick<VerifyRequestAuthOptions, 'sessionFreshness'>
 ): Promise<PresentedKeyOutcome> {
-  const token = soleBearer(request.headers);
-  if (token === null) return { kind: 'refused', reason: 'not-one-bearer' };
+  const presented = presentedCredential(request);
+  if (presented.kind === 'none') return { kind: 'none' };
+  if (presented.kind === 'refused') return { kind: 'refused', reason: presented.reason };
   const auth = getAuth();
   if (auth && mayCarrySessionCookie(request.headers.cookie ?? '')) {
     if (await verifySessionCookie(auth, request, options)) {
       return { kind: 'refused', reason: 'session-and-key' };
     }
   }
-  const user = await verifyApiKeyBearer(token);
+  const user = await verifyApiKeyBearer(presented.token);
   return user ? { kind: 'program', user } : { kind: 'refused', reason: 'not-verified' };
 }
 
@@ -370,14 +372,15 @@ export type SessionGateDecision =
  *
  * @param method - The request method.
  * @param path - The path the chain's router matches, without the query string.
- * @param request - The request's facts: headers, TCP peer and ingress.
+ * @param request - The request's facts: headers (raw ones too, to count a
+ *   repeated `Authorization`), TCP peer and ingress.
  * @param access - What the request needs; computed from `request` when omitted.
  * @returns The decision.
  */
 export async function decideSessionGate(
   method: string,
   path: string,
-  request: Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>,
+  request: PresentedKeyRequest,
   access: GateAccess = gateAccessFor(request)
 ): Promise<SessionGateDecision> {
   // Normalize case before the gate checks. The router matches case-sensitively
@@ -440,7 +443,10 @@ export async function decideSessionGate(
  * (`startup/test-composition/compose-test-cloud.ts`). Mounted only in test
  * mode; anywhere else the path answers `404`.
  */
-const TEST_SERVICES_WITH_OWN_BEARERS = ['/api/test/mcp-oauth/', '/api/test/fake-inference/'];
+export const TEST_SERVICES_WITH_OWN_BEARERS: readonly string[] = [
+  '/api/test/mcp-oauth',
+  '/api/test/fake-inference',
+];
 
 /**
  * Whether a lowercased path takes credentials of its own, which are not
@@ -453,7 +459,10 @@ function takesItsOwnCredentials(lowered: string): boolean {
   return (
     lowered === '/mcp' ||
     lowered.startsWith('/mcp/') ||
-    TEST_SERVICES_WITH_OWN_BEARERS.some((prefix) => lowered.startsWith(prefix))
+    // On a path segment boundary: `/api/test/mcp-oauth-x` is not one of them.
+    TEST_SERVICES_WITH_OWN_BEARERS.some(
+      (prefix) => lowered === prefix || lowered.startsWith(`${prefix}/`)
+    )
   );
 }
 

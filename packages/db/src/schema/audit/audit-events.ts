@@ -16,7 +16,7 @@ const APPEND_ONLY = "SELECT RAISE(ABORT, 'audit events are append-only');";
  * The three triggers that keep `audit_events` append-only and gap-free, as the
  * migrations write them. Drizzle does not know triggers exist, so a migration
  * that rebuilds the table drops them, and must end with these statements,
- * copied exactly (`audit-events-rebuild.test.ts` holds every migration to that).
+ * copied exactly (`apps/server/src/services/audit/__tests__/audit-program-rebuild.test.ts` holds every migration to that).
  */
 export const AUDIT_EVENTS_TRIGGERS: readonly string[] = [
   ...(['UPDATE', 'DELETE'] as const).map(

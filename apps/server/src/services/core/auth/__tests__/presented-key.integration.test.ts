@@ -17,15 +17,21 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apikey, createDb, credentialMarks, eq, runMigrations, user, type Db } from '@dorkos/db';
 
-import { initAuth } from '../index.js';
-import { decideSessionGate } from '../session-gate.js';
+import { decideSessionGate, TEST_SERVICES_WITH_OWN_BEARERS } from '../session-gate.js';
+import { initAuth, isBetterAuthKeyRefusal } from '../index.js';
 import { seedLegacyMcpApiKey } from '../seed-legacy-mcp-key.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
 import { authorizeStreamUpgrade, upgradeCaller } from '../../streams/stream-upgrade-auth.js';
 import { ownerOnlyAudience, readCallerPrincipal } from '../../../../lib/caller-principal.js';
 import { logger } from '../../../../lib/logger.js';
+import { presentsProgramCredential } from '../../../../lib/http/program-credential.js';
+import { isPersonTurn, requireOperatorCookieUnderLogin } from '../../../../lib/caller-authority.js';
+import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
+import request from '@dorkos/test-utils/supertest';
+import { swappableServer } from '@dorkos/test-utils/listening-server';
 
 const home = mkdtempSync(path.join(tmpdir(), 'dorkos-presented-key-'));
+const target = swappableServer();
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 let db: Db;
@@ -80,27 +86,45 @@ function setPosture(posture: Posture): void {
 
 beforeEach(() => setPosture('login off'));
 
-/** A request from this computer, as the gate reads one. */
-function facts(headers: IncomingHttpHeaders = {}) {
+/** A request from this computer, as the gate reads one, with Node's raw header list. */
+function facts(headers: IncomingHttpHeaders = {}, rawHeaders?: string[]) {
+  const all = { host: 'localhost:4242', ...headers };
   return {
-    headers: { host: 'localhost:4242', ...headers },
+    headers: all,
+    rawHeaders: rawHeaders ?? Object.entries(all).flatMap(([name, value]) => [name, String(value)]),
     peerAddress: '127.0.0.1',
     ingress: 'direct' as const,
   };
 }
 
-const gate = (headers: IncomingHttpHeaders, method = 'POST', route = '/api/config') =>
-  decideSessionGate(method, route, facts(headers));
+const gate = (
+  headers: IncomingHttpHeaders,
+  method = 'POST',
+  route = '/api/config',
+  rawHeaders?: string[]
+) => decideSessionGate(method, route, facts(headers, rawHeaders));
 
 /** The same request as a stream upgrade. */
-const upgrade = (headers: IncomingHttpHeaders) =>
-  authorizeStreamUpgrade(
+const upgrade = (headers: IncomingHttpHeaders, rawHeaders?: string[]) => {
+  const request = facts(headers, rawHeaders);
+  return authorizeStreamUpgrade(
     {
-      headers: { host: 'localhost:4242', ...headers },
+      headers: request.headers,
+      rawHeaders: request.rawHeaders,
       socket: { remoteAddress: '127.0.0.1' },
     } as unknown as IncomingMessage,
     async () => undefined
   );
+};
+
+/** Two `Authorization: Bearer` headers, as Node's raw list keeps them; `headers` keeps the first. */
+function twoBearers(): { headers: IncomingHttpHeaders; raw: string[] } {
+  const first = `Bearer ${keys.good}`;
+  return {
+    headers: { authorization: first },
+    raw: ['host', 'localhost:4242', 'Authorization', first, 'Authorization', `Bearer ${keys.good}`],
+  };
+}
 
 /** Every way a presented key fails, by what is wrong with it. */
 function refusals(): [string, IncomingHttpHeaders][] {
@@ -110,7 +134,8 @@ function refusals(): [string, IncomingHttpHeaders][] {
     ['a disabled key', { authorization: `Bearer ${keys.disabled}` }],
     ['an expired key', { authorization: `Bearer ${keys.expired}` }],
     ['a malformed bearer', { authorization: 'Bearer' }],
-    ['another scheme', { authorization: `Basic ${keys.good}` }],
+    ['extra text after the key', { authorization: `Bearer ${keys.good} extra` }],
+    ['another scheme', { authorization: 'Token x' }],
     ['a bare x-api-key', { 'x-api-key': keys.good }],
     ['two keys', { authorization: `Bearer ${keys.good}`, 'x-api-key': keys.good }],
     [
@@ -124,12 +149,28 @@ function refusals(): [string, IncomingHttpHeaders][] {
 describe.each(POSTURES)('a presented key, %s', (posture) => {
   beforeEach(() => setPosture(posture));
 
-  it('is the program a live key names', async () => {
-    const decision = await gate({ authorization: `Bearer ${keys.good}` });
-    expect(decision).toEqual({
-      allowed: true,
-      user: { userId: ownerId, credential: 'api-key', credentialId: keyIds.good },
-    });
+  it.each(['Bearer', 'bearer', 'BEARER'])(
+    'is the program a live key names, as %s',
+    async (scheme) => {
+      const decision = await gate({ authorization: `${scheme} ${keys.good}` });
+      expect(decision).toEqual({
+        allowed: true,
+        user: { userId: ownerId, credential: 'api-key', credentialId: keyIds.good },
+      });
+    }
+  );
+
+  it('refuses two Authorization headers, on the gate and on a stream upgrade', async () => {
+    const { headers, raw } = twoBearers();
+    expect(await gate(headers, 'POST', '/api/config', raw)).toEqual({ allowed: false });
+    expect((await upgrade(headers, raw)).ok).toBe(false);
+  });
+
+  it('treats Basic alone as no header: the posture decides', async () => {
+    const basic = { authorization: 'Basic dG9vOmxzZWNyZXQ=' };
+    const decision = await gate(basic);
+    expect(decision).toEqual(posture === 'login off' ? { allowed: true } : { allowed: false });
+    expect(presentsProgramCredential(facts(basic))).toBe(false);
   });
 
   it('refuses every failure with the same answer, and logs it by code alone', async () => {
@@ -210,5 +251,81 @@ describe('the legacy MCP key’s mark', () => {
     expect(db.select().from(credentialMarks).all()).toEqual([
       { keyId: seeded!.id, mark: 'legacy-mcp' },
     ]);
+  });
+});
+
+describe('a tunnel’s Basic auth', () => {
+  it('reads as the person beside the owner’s cookie, over the tunnel', async () => {
+    // The browser sends Basic on every request once the tunnel asks for it. It is
+    // no DorkOS credential, so the owner's own session decides (Security t1j).
+    setPosture('login on');
+    const atDesk = await gate({ authorization: 'Basic dG9vOmxzZWNyZXQ=', cookie });
+    expect(atDesk).toMatchObject({ allowed: true, user: { credential: 'cookie' } });
+    const overTunnel = {
+      ...facts({ authorization: 'Basic dG9vOmxzZWNyZXQ=', cookie }),
+      ingress: 'own-tunnel' as const,
+      method: 'POST',
+      user: {
+        userId: ownerId,
+        credential: 'cookie' as const,
+        sessionId: 's',
+        route: 'tunnel' as const,
+      },
+      agentIdentity: undefined,
+    };
+    expect(presentsProgramCredential(overTunnel)).toBe(false);
+    expect(isPersonTurn(overTunnel)).toBe(true);
+  });
+});
+
+describe('a program at a cookie bar, login on', () => {
+  it('is refused: a key is never the person', async () => {
+    setPosture('login on');
+    const decision = await gate({ authorization: `Bearer ${keys.good}` });
+    if (!decision.allowed || !decision.user) throw new Error('the key should verify');
+    const refusal = requireOperatorCookieUnderLogin(
+      { ...facts({ authorization: `Bearer ${keys.good}` }), method: 'POST', user: decision.user },
+      'this'
+    );
+    expect(refusal?.status).toBe(403);
+  });
+});
+
+describe('the test-mode services that take bearers of their own', () => {
+  it('are exactly two, matched on a path segment boundary', async () => {
+    expect([...TEST_SERVICES_WITH_OWN_BEARERS]).toEqual([
+      '/api/test/mcp-oauth',
+      '/api/test/fake-inference',
+    ]);
+    const bogus = { authorization: 'Bearer issued-by-a-test-service' };
+    expect(await gate(bogus, 'POST', '/api/test/mcp-oauth/mcp')).toEqual({ allowed: true });
+    expect(await gate(bogus, 'POST', '/api/test/fake-inference/v1/chat')).toEqual({
+      allowed: true,
+    });
+    expect(await gate(bogus, 'POST', '/api/test/mcp-oauth-x')).toEqual({ allowed: false });
+    expect(await gate(bogus, 'POST', '/api/test/fake-inferences')).toEqual({ allowed: false });
+  });
+
+  it('are not there at all in a composition without the test routes', async () => {
+    target.mount(honoGroupListener([]));
+    for (const route of ['/api/test/mcp-oauth/mcp', '/api/test/fake-inference/v1/chat']) {
+      const res = await request(target.server)
+        .post(route)
+        .set('Authorization', 'Bearer bogus')
+        .send({});
+      expect(res.status, route).toBe(404);
+    }
+  });
+});
+
+describe('the apiKey plugin’s own log line', () => {
+  it('is dropped for a refused key, and kept for a real failure', () => {
+    const line = 'Failed to validate API key:';
+    expect(isBetterAuthKeyRefusal(line, [{ status: 'UNAUTHORIZED' }])).toBe(true);
+    expect(isBetterAuthKeyRefusal(line, [{ status: 'TOO_MANY_REQUESTS' }])).toBe(true);
+    expect(isBetterAuthKeyRefusal(line, [new Error('SQLITE_BUSY: database is locked')])).toBe(
+      false
+    );
+    expect(isBetterAuthKeyRefusal('Failed to delete expired API keys:', [{}])).toBe(false);
   });
 });

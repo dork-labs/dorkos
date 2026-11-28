@@ -35,7 +35,7 @@
  * module keeps, frozen. `registry.invoke` hands the handler the caller inside
  * only a genuine pass ({@link callerContext}), so a look-alike object built by
  * hand, read off an input or a tool argument, is dropped. Only the HTTP
- * dispatcher (`routes/capability-dispatch.ts`) builds one today; the outside
+ * dispatcher builds one today (`routes/capability-caller.ts`); the outside
  * MCP projection and A2A set theirs in their own steps (D11, D12). In-session
  * and in-process calls carry none.
  *

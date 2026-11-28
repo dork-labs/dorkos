@@ -410,7 +410,7 @@ async function invokeAs(
       ? personCaller(
           {
             ...readCallerAuthority(facts),
-            authorizationPresented: facts.headers.authorization !== undefined,
+            authorizationPresented: presentsProgramCredential(facts),
           },
           restRead && !presentsProgramCredential(facts)
             ? { readGroup: readGroupOf(facts) }

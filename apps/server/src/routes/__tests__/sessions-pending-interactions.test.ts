@@ -359,7 +359,9 @@ describe('GET /api/sessions/pending-interactions', () => {
       // break an integration and protect nothing — and it still cannot answer,
       // which the guard cases above prove.
       loginEnabled = true;
-      const app = buildApp({ user: { userId: 'user_program', credential: 'api-key' } });
+      const app = buildApp({
+        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-program' },
+      });
 
       const { status, sessionIds } = await listedFor(app);
 
@@ -520,7 +522,9 @@ describe('who may answer a prompt', () => {
         // Codex or OpenCode agent reaches the operator surface at all — so a
         // credential that is not a browser session cannot answer for them.
         loginEnabled = true;
-        const app = buildApp({ user: { userId: 'user_program', credential: 'api-key' } });
+        const app = buildApp({
+          user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-program' },
+        });
 
         const res = await request(app)
           .post(`/api/sessions/${SESSION_ID}/${route.path}`)

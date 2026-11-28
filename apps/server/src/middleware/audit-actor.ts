@@ -116,7 +116,9 @@ function resolveRequestActor(
   }
   const user = request.user;
   if (user?.credential === 'api-key') {
-    const keyId = user.credentialId ?? user.userId;
+    const keyId = user.credentialId;
+    // A key with no record id names no program: recorded as nobody, never its owner.
+    if (!keyId) return { actor: trail.accounts.unidentified('Unidentified caller') };
     return {
       // A key is the program it names, never its owner (spec `send-to-an-agent`
       // §8.4); the seeded legacy MCP key is a peer.

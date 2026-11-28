@@ -185,6 +185,13 @@ function parse<T>(value: string | null): T | undefined {
   return value === null ? undefined : (JSON.parse(value) as T);
 }
 
+/** A row's actor. A `program` row always names its key (the table's CHECK holds it). */
+function actorOf(row: AuditRow): AuditActor {
+  const { actorId: accountId, actorKind: kind, actorName: name, actorProgramId } = row;
+  if (kind !== 'program') return { accountId, kind, name };
+  return { accountId, kind, name, programId: actorProgramId ?? '' };
+}
+
 /** One stored row, as a reader sees it. */
 function toAuditEvent(row: AuditRow): AuditEvent {
   const onBehalfOf = parse<AuditEvent['onBehalfOf']>(row.onBehalfOf);
@@ -197,12 +204,7 @@ function toAuditEvent(row: AuditRow): AuditEvent {
     id: row.id,
     at: row.at,
     spaceId: row.spaceId,
-    actor: {
-      accountId: row.actorId,
-      kind: row.actorKind,
-      name: row.actorName,
-      ...(row.actorProgramId !== null ? { programId: row.actorProgramId } : {}),
-    },
+    actor: actorOf(row),
     ...(onBehalfOf ? { onBehalfOf } : {}),
     ...(credential ? { credential } : {}),
     source: JSON.parse(row.source) as AuditSource,
@@ -283,7 +285,7 @@ export class AuditLog {
             actorId: input.actor.accountId,
             actorKind: input.actor.kind,
             actorName: input.actor.name,
-            actorProgramId: input.actor.kind === 'program' ? (input.actor.programId ?? null) : null,
+            actorProgramId: input.actor.kind === 'program' ? input.actor.programId : null,
             onBehalfOf: input.onBehalfOf?.length ? json(input.onBehalfOf) : null,
             credential: json(input.credential),
             source: canonicalJson(input.source),
