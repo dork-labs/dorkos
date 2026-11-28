@@ -124,7 +124,7 @@ decide() {
 paged() {
   local raw try
   for try in 1 2 3; do
-    raw=$("$GH" api --paginate "$1" --jq "$2") &&
+    raw=$("$GH" api --hostname github.com --paginate "$1" --jq "$2") &&
       jq -cs 'if length > 0 and (map(.items | length) | add) == .[0].total
         and (map(.items) | add | map(.id) | unique | length) == .[0].total
         then map(.items) | add else error("short") end' <<<"$raw" 2>/dev/null && return 0
@@ -139,32 +139,32 @@ facts() {
   # mark <what>: note a failed read.
   mark() { unreadable+=("$1"); }
 
-  if raw=$("$GH" api "repos/$REPO/commits/main" --jq .sha) && [[ "$raw" =~ ^[0-9a-f]{40}$ ]]; then
+  if raw=$("$GH" api --hostname github.com "repos/$REPO/commits/main" --jq .sha) && [[ "$raw" =~ ^[0-9a-f]{40}$ ]]; then
     head="\"$raw\""
   else mark 'main head'; fi
 
   if [ "$head" != null ]; then
     # Oldest first, every page: P..main with each commit's parents and message.
-    if raw=$("$GH" api --paginate "repos/$REPO/compare/$p...$(jq -r . <<<"$head")?per_page=100" \
+    if raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/compare/$p...$(jq -r . <<<"$head")?per_page=100" \
       --jq '{status, ahead_by, behind_by, commits: [.commits[] | {sha, parents: [.parents[].sha], message: .commit.message}]}') &&
       compare=$(jq -cs 'if length == 0 then error("empty") else {status: .[0].status, ahead_by: .[0].ahead_by,
         behind_by: .[0].behind_by, commits: (map(.commits) | add)} end' <<<"$raw" 2>/dev/null); then :
     else compare='null'; mark 'main history'; fi
-    if raw=$("$GH" api "repos/$REPO/contents/ci/required-checks.json?ref=$(jq -r . <<<"$head")" \
+    if raw=$("$GH" api --hostname github.com "repos/$REPO/contents/ci/required-checks.json?ref=$(jq -r . <<<"$head")" \
       --jq '.content | gsub("\n"; "") | @base64d | fromjson | .contexts') &&
       jq -e 'type == "array" and length > 0 and all(type == "string")' <<<"$raw" >/dev/null 2>&1; then
       required=$(jq -c . <<<"$raw")
     else mark 'required checks'; fi
   fi
 
-  if raw=$("$GH" api "repos/$REPO/commits/$p" --jq '.commit.message | split("\n")[0]'); then
+  if raw=$("$GH" api --hostname github.com "repos/$REPO/commits/$p" --jq '.commit.message | split("\n")[0]'); then
     subject=$raw
   else mark 'P commit'; fi
-  if raw=$("$GH" api "repos/$REPO/commits/$p/pulls" --jq '[.[] | select(.merged_at != null)] | first | .number // 0') &&
+  if raw=$("$GH" api --hostname github.com "repos/$REPO/commits/$p/pulls" --jq '[.[] | select(.merged_at != null)] | first | .number // 0') &&
     [[ "$raw" =~ ^[0-9]+$ ]]; then
     pr=$raw
   else mark 'P pull request'; fi
-  if raw=$("$GH" api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:auto-revert/${p:0:12}" --jq 'length > 0') &&
+  if raw=$("$GH" api --hostname github.com "repos/$REPO/pulls?state=open&head=${REPO%%/*}:auto-revert/${p:0:12}" --jq 'length > 0') &&
     [[ "$raw" =~ ^(true|false)$ ]]; then
     open=$raw
   else mark 'open auto-revert PRs'; fi
@@ -172,7 +172,7 @@ facts() {
   local w wfs
   read -ra wfs <<<"$FULL_RUN_WORKFLOWS"
   for w in ${wfs[@]+"${wfs[@]}"}; do
-    if raw=$("$GH" api "repos/$REPO/actions/workflows/$w/runs?head_sha=$p&per_page=100" \
+    if raw=$("$GH" api --hostname github.com "repos/$REPO/actions/workflows/$w/runs?head_sha=$p&per_page=100" \
       --jq '{total: .total_count, runs: [.workflow_runs[] | {id, event, status, conclusion, head_sha, head_branch, created_at, path}]}') &&
       jq -e '(.runs | length) == .total' <<<"$raw" >/dev/null 2>&1; then
       runs=$(jq -c --argjson acc "$runs" --arg w "$w" '$acc + [.runs[] | . + {workflow: $w}]' <<<"$raw")
