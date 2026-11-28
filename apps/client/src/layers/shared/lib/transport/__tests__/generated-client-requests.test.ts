@@ -22,6 +22,7 @@ import { createQueuedChatMethods } from '../queued-chat-methods';
 import { createRelayMethods } from '../relay-methods';
 import { createRemoteAccessMethods } from '../remote-access-methods';
 import { createSessionLocationMethods } from '../session-location-methods';
+import { createSessionMethods } from '../session-methods';
 import { createSystemMethods } from '../system-methods';
 import { createTasksMethods } from '../task-methods';
 import { createTeamMethods } from '../team-methods';
@@ -45,6 +46,8 @@ const conn = createConnectorMethods(base);
 const relay = createRelayMethods(base, window1);
 const mcp = createMcpMethods(base);
 const accounts = createAccountMethods(base);
+const chats = createSessionMethods(base, window1, new Map(), new Map());
+const A = 'POST /api/sessions/s1/answers';
 const stdio = { transport: 'stdio' as const, command: 'npx', args: [], env: {} };
 const input = {
   leaseId: 'l1',
@@ -73,6 +76,19 @@ const ownHeader: Record<string, () => Promise<unknown>> = {
 };
 
 const plain: Record<string, () => Promise<unknown>> = {
+  // Every answer to a prompt is one door, by kind (DOR-4982).
+  [`${A} {"kind":"approve","toolCallId":"t1","alwaysAllow":true,"alwaysAllowBreadth":"server"}`]:
+    () => chats.approveTool('s1', 't1', 'server'),
+  [`${A} {"kind":"deny","toolCallId":"t1","reason":"no"}`]: () =>
+    chats.denyTool('s1', 't1', ' no '),
+  [`${A} {"kind":"approve-batch","toolCallIds":["t1"]}`]: () => chats.batchApprove('s1', ['t1']),
+  [`${A} {"kind":"deny-batch","toolCallIds":["t1"]}`]: () => chats.batchDeny('s1', ['t1']),
+  [`${A} {"kind":"answer","toolCallId":"t1","answers":{"0":"x"}}`]: () =>
+    chats.submitAnswers('s1', 't1', { 0: 'x' }),
+  [`${A} {"kind":"elicitation","interactionId":"i1","action":"decline"}`]: () =>
+    chats.submitElicitation('s1', 'i1', 'decline'),
+  'POST /api/sessions/s1/interrupt': () => chats.interruptSession('s1'),
+  'POST /api/sessions/s1/tasks/t1/stop': () => chats.stopTask('s1', 't1'),
   'GET /api/projects': () => createProjectMethods(base).listProjects(),
   'GET /api/projects/lookup?cwd=%2Fmy+repo%2B2': () =>
     createProjectMethods(base).resolveProject('/my repo+2'),

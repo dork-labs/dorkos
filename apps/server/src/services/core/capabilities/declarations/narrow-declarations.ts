@@ -22,7 +22,8 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  * sign-in otherwise acts at the computer (DOR-2969).
  *
  * - `lowers-power`: actions that only lower an agent's power, which a person
- *   on the network must be able to take.
+ *   on the network must be able to take: pausing an agent, and stopping a chat
+ *   or one of its background tasks (DOR-4978).
  * - `person-held`: a person's own to-do writes, which the app makes from any
  *   device on purpose (DOR-5070); the mount holds them to the Wi-Fi hold. And
  *   the owner's answer to the credits offer, which a phone could always give:
@@ -31,6 +32,8 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  */
 export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> = new Map([
   ['agent.pause', 'lowers-power'],
+  ['sessions.interrupt', 'lowers-power'],
+  ['sessions.stop_task', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],

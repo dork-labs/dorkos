@@ -34,7 +34,7 @@ const flowUnreachable = error(
 export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
-    path: '/api/sessions/{id}/continue-options',
+    path: '/api/sessions/{sessionId}/continue-options',
     tags: ['Sessions'],
     summary: 'List the accounts a session that ran out of usage could continue on',
     description:
@@ -52,7 +52,7 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/sessions/{id}/continue',
+    path: '/api/sessions/{sessionId}/continue',
     tags: ['Sessions'],
     summary: 'Continue a session that ran out of usage, on another account or model',
     description:
@@ -80,7 +80,7 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/sessions/{id}/wait',
+    path: '/api/sessions/{sessionId}/wait',
     tags: ['Sessions'],
     summary: 'Wait for the account to reset',
     description:
@@ -102,7 +102,7 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
   });
   registry.registerPath({
     method: 'delete',
-    path: '/api/sessions/{id}/continue',
+    path: '/api/sessions/{sessionId}/continue',
     operationId: 'sessions.cancel_continue',
     tags: ['Sessions'],
     summary: 'Cancel a pending handoff to another account',
@@ -121,7 +121,7 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
   });
   registry.registerPath({
     method: 'get',
-    path: '/api/sessions/{id}/limit-history',
+    path: '/api/sessions/{sessionId}/limit-history',
     tags: ['Sessions'],
     summary: 'List how the session got past its recent usage limits',
     description:

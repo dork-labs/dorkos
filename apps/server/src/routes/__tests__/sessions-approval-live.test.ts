@@ -238,9 +238,9 @@ describe('live approval stream: the agent hears why you said no (DOR-809)', () =
     await vi.waitFor(() => expect(peekProjector(SESSION_ID)?.hasPendingInteractions()).toBe(true));
 
     const deny = await request(server)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
+      .post(`/api/sessions/${SESSION_ID}/answers`)
       .set('X-Client-Id', 'client-a')
-      .send({ toolCallId: TOOL_CALL_ID, reason: 'Use pnpm prune instead' });
+      .send({ kind: 'deny', toolCallId: TOOL_CALL_ID, reason: 'Use pnpm prune instead' });
     expect(deny.status).toBe(200);
     release();
     await stream.done;
@@ -274,9 +274,9 @@ describe('live approval stream: the agent hears why you said no (DOR-809)', () =
     await vi.waitFor(() => expect(peekProjector(SESSION_ID)?.hasPendingInteractions()).toBe(true));
 
     await request(server)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
+      .post(`/api/sessions/${SESSION_ID}/answers`)
       .set('X-Client-Id', 'client-a')
-      .send({ toolCallId: TOOL_CALL_ID, reason: 'Use pnpm prune instead' });
+      .send({ kind: 'deny', toolCallId: TOOL_CALL_ID, reason: 'Use pnpm prune instead' });
     release();
     const res = await stream.done;
 
@@ -291,9 +291,9 @@ describe('live approval stream: the agent hears why you said no (DOR-809)', () =
 
   it('rejects a deny whose reason is longer than the cap', async () => {
     const res = await request(server)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
+      .post(`/api/sessions/${SESSION_ID}/answers`)
       .set('X-Client-Id', 'client-a')
-      .send({ toolCallId: TOOL_CALL_ID, reason: 'x'.repeat(5_000) });
+      .send({ kind: 'deny', toolCallId: TOOL_CALL_ID, reason: 'x'.repeat(5_000) });
     expect(res.status).toBe(400);
   });
 

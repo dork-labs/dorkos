@@ -223,7 +223,7 @@ describe('the session gate on an agent computer', () => {
       ['POST', '/api/workspaces'],
       ['POST', '/api/local-browser/open'],
       ['POST', '/api/templates'],
-      ['POST', '/api/sessions/s1/approve'],
+      ['POST', '/api/sessions/s1/answers'],
     ] as const) {
       expect(await decideSessionGate(method, path, asAgent), path).toMatchObject({
         allowed: false,

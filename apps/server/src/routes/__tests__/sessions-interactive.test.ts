@@ -79,13 +79,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('POST /api/sessions/:id/submit-answers', () => {
+describe('POST /api/sessions/:id/answers (answer)', () => {
   it('returns 200 when pending question exists', async () => {
     fakeRuntime.submitAnswers.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
@@ -106,8 +106,8 @@ describe('POST /api/sessions/:id/submit-answers', () => {
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('not_found');
@@ -119,8 +119,8 @@ describe('POST /api/sessions/:id/submit-answers', () => {
     fakeRuntime.hasSession.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('already_resolved');
@@ -128,8 +128,8 @@ describe('POST /api/sessions/:id/submit-answers', () => {
 
   it('returns 400 when toolCallId is missing', async () => {
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(400);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
@@ -138,8 +138,8 @@ describe('POST /api/sessions/:id/submit-answers', () => {
 
   it('returns 400 when answers is missing', async () => {
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(400);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
@@ -147,13 +147,50 @@ describe('POST /api/sessions/:id/submit-answers', () => {
   });
 });
 
-describe('POST /api/sessions/:id/approve', () => {
+describe('POST /api/sessions/:id/answers: one kind per body', () => {
+  // The door picks the kind from `kind` before anything runs (DOR-4982): a body naming no kind,
+  // an unknown kind, or one kind with another kind's fields is a 400, and nothing is answered.
+  it.each([
+    ['no kind', { toolCallId: 'tc-1' }],
+    ['an unknown kind', { kind: 'allow', toolCallId: 'tc-1' }],
+    ['approve with answers', { kind: 'approve', toolCallId: 'tc-1', answers: { 0: 'A' } }],
+    ['deny with a batch', { kind: 'deny', toolCallId: 'tc-1', toolCallIds: ['tc-2'] }],
+    [
+      'answer with alwaysAllow',
+      { kind: 'answer', toolCallId: 'tc-1', answers: {}, alwaysAllow: true },
+    ],
+  ])('refuses %s', async (_name, body) => {
+    const res = await request(testServer).post(`/api/sessions/${SESSION_ID}/answers`).send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('invalid_request');
+    expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
+    expect(fakeRuntime.submitAnswers).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'approve',
+    'deny',
+    'batch-approve',
+    'batch-deny',
+    'submit-answers',
+    'submit-elicitation',
+  ])('no longer serves the old /%s address', async (old) => {
+    const res = await request(testServer)
+      .post(`/api/sessions/${SESSION_ID}/${old}`)
+      .send({ toolCallId: 'tc-1' });
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('POST /api/sessions/:id/answers (approve)', () => {
   it('returns 200 when pending approval exists', async () => {
     fakeRuntime.approveTool.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
@@ -167,8 +204,8 @@ describe('POST /api/sessions/:id/approve', () => {
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('not_found');
@@ -179,21 +216,21 @@ describe('POST /api/sessions/:id/approve', () => {
     fakeRuntime.hasSession.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('already_resolved');
   });
 });
 
-describe('POST /api/sessions/:id/deny', () => {
+describe('POST /api/sessions/:id/answers (deny)', () => {
   it('returns 200 when pending approval exists', async () => {
     fakeRuntime.approveTool.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'deny', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
@@ -223,14 +260,14 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.approveTool.mockReturnValueOnce(true).mockReturnValue(false);
 
     const first = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(first.status).toBe(200);
     expect(first.body).toEqual({ ok: true });
 
     const second = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(second.status).toBe(409);
     expect(second.body.code).toBe('already_resolved');
 
@@ -255,14 +292,14 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.approveTool.mockReturnValueOnce(true).mockReturnValue(false);
 
     const denied = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'deny', toolCallId: 'tc-1' });
     expect(denied.status).toBe(200);
     expect(denied.body).toEqual({ ok: true });
 
     const staleApprove = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(staleApprove.status).toBe(409);
     expect(staleApprove.body.code).toBe('already_resolved');
 
@@ -286,8 +323,8 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('not_found');
@@ -303,13 +340,13 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.submitAnswers.mockReturnValueOnce(true).mockReturnValue(false);
 
     const first = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
     expect(first.status).toBe(200);
 
     const second = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
     expect(second.status).toBe(409);
     expect(second.body.code).toBe('already_resolved');
     expect(fakeRuntime.submitAnswers).toHaveBeenCalledTimes(2);
@@ -323,13 +360,23 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.submitElicitation.mockReturnValueOnce(true).mockReturnValue(false);
 
     const first = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-elicitation`)
-      .send({ interactionId: 'el-1', action: 'accept', content: { apiKey: 'x' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({
+        kind: 'elicitation',
+        interactionId: 'el-1',
+        action: 'accept',
+        content: { apiKey: 'x' },
+      });
     expect(first.status).toBe(200);
 
     const second = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-elicitation`)
-      .send({ interactionId: 'el-1', action: 'accept', content: { apiKey: 'x' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({
+        kind: 'elicitation',
+        interactionId: 'el-1',
+        action: 'accept',
+        content: { apiKey: 'x' },
+      });
     expect(second.status).toBe(409);
     expect(second.body.code).toBe('already_resolved');
     expect(fakeRuntime.submitElicitation).toHaveBeenCalledTimes(2);
@@ -347,8 +394,8 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'deny', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('not_found');
@@ -365,8 +412,13 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-elicitation`)
-      .send({ interactionId: 'el-1', action: 'accept', content: { apiKey: 'x' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({
+        kind: 'elicitation',
+        interactionId: 'el-1',
+        action: 'accept',
+        content: { apiKey: 'x' },
+      });
 
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('not_found');

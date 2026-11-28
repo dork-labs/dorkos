@@ -405,7 +405,7 @@ export const ToolPermissionRecordSchema = z.object({
   answer: z.enum(['allow', 'deny']),
   /** ISO timestamp the answer was POSTed. */
   answeredAt: z.string(),
-  /** HTTP status the approve/deny route returned. */
+  /** HTTP status the answers door returned for the `approve` or `deny`. */
   status: z.number(),
 });
 
@@ -462,7 +462,7 @@ export const QuestionAnswerRecordSchema = z.object({
   toolCallId: z.string(),
   /** ISO timestamp the answer was POSTed. */
   answeredAt: z.string(),
-  /** HTTP status the submit-answers route returned. */
+  /** HTTP status the answers door returned for the `answer`. */
   status: z.number(),
 });
 

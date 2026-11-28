@@ -240,14 +240,14 @@ When `approval_required` is received, approve or deny before the turn continues:
 
 ```bash
 # Approve
-POST /api/sessions/:id/approve
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123" }
+{ "kind": "approve", "toolCallId": "tc_123" }
 
 # Deny
-POST /api/sessions/:id/deny
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123" }
+{ "kind": "deny", "toolCallId": "tc_123" }
 ```
 
 <Callout type="warn">
@@ -257,7 +257,7 @@ Content-Type: application/json
   The tool call is auto-denied only when that runs out.
 </Callout>
 
-Both `/approve`, `/deny`, and `/submit-answers` may return `409` with a problem document whose `code` is `already_resolved` if the SDK resolved the interaction before the request arrived. Treat this as success.
+Every answer may return `409` with a problem document whose `code` is `already_resolved` if the SDK resolved the interaction before the request arrived. Treat this as success.
 
 </Tab>
 
@@ -265,9 +265,9 @@ Both `/approve`, `/deny`, and `/submit-answers` may return `409` with a problem 
 When `question_prompt` is received, submit the user's answer:
 
 ```bash
-POST /api/sessions/:id/submit-answers
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123", "answers": { "0": "option_a" } }
+{ "kind": "answer", "toolCallId": "tc_123", "answers": { "0": "option_a" } }
 ```
 
 </Tab>
@@ -276,17 +276,17 @@ Content-Type: application/json
 When `elicitation_prompt` is received, submit the completed form:
 
 ```bash
-POST /api/sessions/:id/submit-elicitation
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "interactionId": "eli_123", "action": "accept", "content": { "api_key": "sk-..." } }
+{ "kind": "elicitation", "interactionId": "eli_123", "action": "accept", "content": { "api_key": "sk-..." } }
 ```
 
 `action` is one of `accept` (submit `content`), `decline` (user said no, no content), or `cancel` (user dismissed the prompt):
 
 ```bash
-POST /api/sessions/:id/submit-elicitation
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "interactionId": "eli_123", "action": "cancel" }
+{ "kind": "elicitation", "interactionId": "eli_123", "action": "cancel" }
 ```
 
 <Callout type="warn">

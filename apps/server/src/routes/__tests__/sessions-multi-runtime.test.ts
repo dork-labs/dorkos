@@ -65,7 +65,7 @@ vi.mock('@dorkos/shared/manifest', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import type { SessionRouteDeps } from '../../routes/sessions.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata, eq } from '@dorkos/db';
@@ -81,7 +81,7 @@ const admission = new MainRequestAdmission();
 /** What the session routes read; the tests change it between requests. */
 const sessionLocals: Record<string, unknown> = {};
 const testServer = listeningServer(
-  composedListener(admission, { sessions: sessionLocals as SessionRouteDeps })
+  composedListener(admission, withTurnControls({ sessions: sessionLocals as SessionRouteDeps }))
 );
 
 /** Base URL for raw SSE collection through the file-scoped listener. */
@@ -825,8 +825,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/approve`)
-        .send({ toolCallId: 'tc-1' });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'approve', toolCallId: 'tc-1' });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
@@ -839,8 +839,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/deny`)
-        .send({ toolCallId: 'tc-1' });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'deny', toolCallId: 'tc-1' });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
@@ -851,8 +851,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/batch-approve`)
-        .send({ toolCallIds: ['tc-1', 'tc-2'] });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'approve-batch', toolCallIds: ['tc-1', 'tc-2'] });
 
       expect(testModeSpy).toHaveBeenCalledTimes(2);
       expect(claudeSpy).not.toHaveBeenCalled();
@@ -864,8 +864,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/batch-deny`)
-        .send({ toolCallIds: ['tc-1'] });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'deny-batch', toolCallIds: ['tc-1'] });
 
       expect(testModeSpy).toHaveBeenCalledTimes(1);
       expect(claudeSpy).not.toHaveBeenCalled();
@@ -877,8 +877,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       const claudeSpy = vi.spyOn(claude, 'submitAnswers');
 
       await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/submit-answers`)
-        .send({ toolCallId: 'tc-1', answers: { '0': 'A' } });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'A' } });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
@@ -889,8 +889,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       const claudeSpy = vi.spyOn(claude, 'submitElicitation');
 
       await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/submit-elicitation`)
-        .send({ interactionId: 'e-1', action: 'accept' });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'elicitation', interactionId: 'e-1', action: 'accept' });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();

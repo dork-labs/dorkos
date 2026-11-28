@@ -304,6 +304,13 @@ describe('the Wi-Fi level', () => {
       'PATCH /api/agents/a/work-queue/items/i',
     ],
     ['work-queue', 'PUT /api/work-queues/stop', 'PUT /api/work-queues/stopped'],
+    // DOR-4982 batch 3: every answer to a chat goes through one door.
+    [undefined, 'POST /api/sessions/s/approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-answers', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-elicitation', 'POST /api/sessions/s/answers'],
   ])('answers Wi-Fi with %s for %s and its rename %s', (surface, before, after) => {
     const match = (line: string) => {
       const [method, path] = line.split(' ') as [string, string];
