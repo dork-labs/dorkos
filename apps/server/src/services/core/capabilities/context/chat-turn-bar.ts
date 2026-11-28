@@ -19,6 +19,7 @@
  *
  * @module services/core/capabilities/context/chat-turn-bar
  */
+import { PROBLEM_CODES } from '@dorkos/shared/problem';
 import { callerChatOf, type CallerChatFacts, type ChatTurnPorts } from './caller-chat.js';
 import type { CapabilityDeps } from '../capability-definition.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
@@ -50,10 +51,10 @@ export interface ChatTurn {
 }
 
 /** The refusal code every `chat-turn` refusal carries. */
-export const CHAT_TOKEN_REQUIRED_CODE = 'CHAT_TOKEN_REQUIRED';
+const CHAT_TOKEN_REQUIRED_CODE = 'CHAT_TOKEN_REQUIRED';
 
 /** The one sentence every `chat-turn` refusal says. */
-export const CHAT_TOKEN_REQUIRED_MESSAGE = 'Only a DorkOS chat’s own turn can read its messages.';
+const CHAT_TOKEN_REQUIRED_MESSAGE = PROBLEM_CODES.chat_token_required.title;
 
 /**
  * The calling chat, for a capability behind the `chat-turn` bar.

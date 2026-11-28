@@ -395,6 +395,6 @@ export const chatDomain: CapabilityDomain = {
       },
     }),
     // A script in a chat's own turn reads one message sent to it, with its sender (DOR-3040).
-    viewReceivedMessageCapability,
+    viewReceivedMessageCapability({ chatHoldsOutsideText, markCallerTurnOutsider }),
   ],
 };

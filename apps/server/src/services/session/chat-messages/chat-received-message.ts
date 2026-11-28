@@ -36,18 +36,26 @@
  */
 import { z } from 'zod';
 import type { ChatMessageRow } from '@dorkos/db';
+import { PROBLEM_CODES } from '@dorkos/shared/problem';
 import {
   CapabilityToolError,
   defineCapability,
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
-import {
-  CHAT_TOKEN_REQUIRED_CODE,
-  CHAT_TOKEN_REQUIRED_MESSAGE,
-} from '../../core/capabilities/context/chat-turn-bar.js';
-import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
-import { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
+import type { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
+import type { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
 import { parseCarriedWords } from './chat-message-ceiling.js';
+
+/**
+ * The outside-words reads the chat domain already makes for `chat_read`, handed in by
+ * `chat-capabilities.ts`, so this read marks a turn with the very same functions.
+ */
+export interface ReceivedMessageMarks {
+  /** Whether a chat's messages may hold words from outside the team. */
+  readonly chatHoldsOutsideText: typeof chatHoldsOutsideText;
+  /** Mark the verified caller's running turn as one that read outside text. */
+  readonly markCallerTurnOutsider: typeof markCallerTurnOutsider;
+}
 
 /** The longest message id the read accepts; every real one is a UUID. */
 const MESSAGE_ID_MAX = 200;
@@ -111,72 +119,78 @@ function readDeps(deps: CapabilityDeps) {
   return deps.chatMessageDeps.read;
 }
 
-/** `chat.view_received_message`, on `GET /api/chat-messages/{messageId}` and `dorkos call`. */
-export const viewReceivedMessageCapability = defineCapability({
-  id: 'chat.view_received_message',
-  title: 'Read a message sent to this chat',
-  description:
-    'Read one message sent to the calling chat, with its sender as DorkOS recorded it. Only a ' +
-    'chat’s own turn can call it: the chat is the one its agent token names, never one in the ' +
-    'request. Any id that is not a message sent to this chat, a stop included, gets the same ' +
-    'not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, ' +
-    'never `agentName` or a name in the text; a null `agentId` matches no agent. An agent’s ' +
-    'reply proves only that its chat sent it, and any agent that can message that chat can ask ' +
-    'it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. ' +
-    'A person’s typed yes is not stored as a chat message yet, so today that check refuses ' +
-    'every message. An agent’s yes fits only a hand-off between agents, and only with ' +
-    '`outsideWords` false and `replyToId` equal to the script’s own question. When ' +
-    '`outsideWords` is true the message may carry words from outside your team, and this turn ' +
-    'is marked as having read them.',
-  tier: 'observe',
-  area: 'messages',
-  input: z
-    .object({
-      messageId: z
-        .string()
-        .min(1)
-        .max(MESSAGE_ID_MAX)
-        .describe('The id of a message sent to this chat.'),
-    })
-    .strict(),
-  output: ReceivedMessageSchema,
-  surfaces: {
-    http: { method: 'get', path: '/api/chat-messages/{messageId}', callerBar: 'chat-turn' },
-  },
-  invoke: async (deps, input, context) => {
-    // Set by the registry from the verified token, only behind the bar; never from the input.
-    const turn = context.chatTurn;
-    if (!turn) {
-      throw new CapabilityToolError({
-        code: CHAT_TOKEN_REQUIRED_CODE,
-        error: CHAT_TOKEN_REQUIRED_MESSAGE,
-      });
-    }
-    const read = readDeps(deps);
-    const current = read.currentId ?? ((id: string) => id);
-    // The same reads whatever the id names: the caller's chat, the one row, and that row's chat
-    // (or a stand-in chat no row names), so how long a miss takes says nothing about the id.
-    const callerChat = current(turn.chatId);
-    const row = read.store.get(input.messageId);
-    const receivingChat = current(row?.toSessionId ?? NO_SUCH_CHAT);
-    // One check, one refusal: an unknown id, a stop, and another chat's message read the same.
-    if (!row || row.kind === 'stop' || receivingChat !== callerChat) throw notFound();
-    const outsideWords =
-      parseCarriedWords(row.ceilingJson) || chatHoldsOutsideText(row.fromSessionId);
-    if (outsideWords) {
-      markCallerTurnOutsider(
-        { sessionId: turn.chatId, identity: { agentPath: turn.agentPath } },
-        { kind: 'chat' }
-      );
-    }
-    return {
-      id: row.id,
-      kind: row.kind,
-      from: senderOf(row),
-      text: row.text,
-      replyToId: row.replyToId,
-      sentAt: row.createdAt,
-      outsideWords,
-    };
-  },
-});
+/**
+ * `chat.view_received_message`, on `GET /api/chat-messages/{messageId}` and `dorkos call`.
+ *
+ * @param marks - The outside-words reads `chat_read` makes.
+ * @returns The capability.
+ */
+export const viewReceivedMessageCapability = (marks: ReceivedMessageMarks) =>
+  defineCapability({
+    id: 'chat.view_received_message',
+    title: 'Read a message sent to this chat',
+    description:
+      'Read one message sent to the calling chat, with its sender as DorkOS recorded it. Only a ' +
+      'chat’s own turn can call it: the chat is the one its agent token names, never one in the ' +
+      'request. Any id that is not a message sent to this chat, a stop included, gets the same ' +
+      'not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, ' +
+      'never `agentName` or a name in the text; a null `agentId` matches no agent. An agent’s ' +
+      'reply proves only that its chat sent it, and any agent that can message that chat can ask ' +
+      'it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. ' +
+      'A person’s typed yes is not stored as a chat message yet, so today that check refuses ' +
+      'every message. An agent’s yes fits only a hand-off between agents, and only with ' +
+      '`outsideWords` false and `replyToId` equal to the script’s own question. When ' +
+      '`outsideWords` is true the message may carry words from outside your team, and this turn ' +
+      'is marked as having read them.',
+    tier: 'observe',
+    area: 'messages',
+    input: z
+      .object({
+        messageId: z
+          .string()
+          .min(1)
+          .max(MESSAGE_ID_MAX)
+          .describe('The id of a message sent to this chat.'),
+      })
+      .strict(),
+    output: ReceivedMessageSchema,
+    surfaces: {
+      http: { method: 'get', path: '/api/chat-messages/{messageId}', callerBar: 'chat-turn' },
+    },
+    invoke: async (deps, input, context) => {
+      // Set by the registry from the verified token, only behind the bar; never from the input.
+      const turn = context.chatTurn;
+      if (!turn) {
+        throw new CapabilityToolError({
+          code: 'CHAT_TOKEN_REQUIRED',
+          error: PROBLEM_CODES.chat_token_required.title,
+        });
+      }
+      const read = readDeps(deps);
+      const current = read.currentId ?? ((id: string) => id);
+      // The same reads whatever the id names: the caller's chat, the one row, and that row's chat
+      // (or a stand-in chat no row names), so how long a miss takes says nothing about the id.
+      const callerChat = current(turn.chatId);
+      const row = read.store.get(input.messageId);
+      const receivingChat = current(row?.toSessionId ?? NO_SUCH_CHAT);
+      // One check, one refusal: an unknown id, a stop, and another chat's message read the same.
+      if (!row || row.kind === 'stop' || receivingChat !== callerChat) throw notFound();
+      const outsideWords =
+        parseCarriedWords(row.ceilingJson) || marks.chatHoldsOutsideText(row.fromSessionId);
+      if (outsideWords) {
+        marks.markCallerTurnOutsider(
+          { sessionId: turn.chatId, identity: { agentPath: turn.agentPath } },
+          { kind: 'chat' }
+        );
+      }
+      return {
+        id: row.id,
+        kind: row.kind,
+        from: senderOf(row),
+        text: row.text,
+        replyToId: row.replyToId,
+        sentAt: row.createdAt,
+        outsideWords,
+      };
+    },
+  });
