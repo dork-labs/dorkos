@@ -1,17 +1,15 @@
 /**
- * OpenAPI entries for the mini app lists, each a page at a time (DOR-4982):
- * the installed mini apps, the ones waiting for a first yes, and the approvals
- * whose mini app is gone (DOR-3372). Removing a mini app and forgetting such
- * an approval are capabilities the mount describes from their own
- * declarations (DOR-4978); the waiting sets are described beside their routes
- * (`groups/extension-approval-set-openapi.ts`).
+ * OpenAPI entries for the mini app lists still served by hand, each a page at a
+ * time (DOR-4982): the ones waiting for a first yes, and the approvals whose
+ * mini app is gone (DOR-3372). The installed list, the waiting sets, removing a
+ * mini app and forgetting such an approval are capabilities the mount
+ * describes from their own declarations (DOR-4978).
  *
  * @module services/extensions/listing/extension-list-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
-  ExtensionListPageSchema,
   PendingExtensionApprovalsPageSchema,
   StaleExtensionApprovalsPageSchema,
 } from '@dorkos/shared/extension-list-schemas';
@@ -29,34 +27,11 @@ export const PAGE_REFUSED = error(
 );
 
 /**
- * Register the installed mini app list, the list waiting for a first yes, and
- * the approvals left behind.
+ * Register the list waiting for a first yes, and the approvals left behind.
  *
  * @param registry - The OpenAPI registry.
  */
 export function registerExtensionListOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extensions',
-    tags: ['Extensions'],
-    summary: 'List installed extensions',
-    description:
-      'Every extension DorkOS found, with where it stands, in the order DorkOS found them: each ' +
-      'copy that runs, then each older copy a newer one from the same trusted source shadows, ' +
-      'with `shadowedBy` set. Every page in turn is the whole list in that order. An extension ' +
-      'installed, removed or rescanned while paging can repeat or be missed.' +
-      EXTENSION_PAGES,
-    request: { query: PageQuerySchema },
-    responses: {
-      200: {
-        description: 'One page of installed extensions',
-        content: { 'application/json': { schema: ExtensionListPageSchema } },
-      },
-      400: PAGE_REFUSED,
-      500: error('`internal_error`: the list could not be read'),
-    },
-  });
-
   registry.registerPath({
     method: 'get',
     path: '/api/extensions/pending-approvals',

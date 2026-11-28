@@ -55,6 +55,8 @@ import { connectionOwnerDomain } from '../../connectors/resources/owner-capabili
 import { connectionManagementDomain } from '../../connectors/resources/owner-management-capabilities.js';
 import { connectionListDomain } from '../../connectors/owner-lists/owner-list-capabilities.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
+import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
+import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
@@ -86,6 +88,8 @@ import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
+import { lanAccess } from '../lan-access/index.js';
+import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
 
 /**
  * The work graph's reads (DOR-4970), handed what they take from other domains
@@ -153,8 +157,11 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.connectionOwnerDeps) {
     domains.push(connectionOwnerDomain, connectionManagementDomain, connectionListDomain);
   }
-  // The person's extension doors, on `/api/extensions` behind the person bar (DOR-4978).
-  if (deps.extensionPersonDeps) domains.push(extensionPersonDomain);
+  // The person's extension doors, on `/api/extensions` behind the person bar, and the
+  // mini app lists beside them, which any caller reads (DOR-4978).
+  if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
+  // The Inbox's history, on `/api/notifications` wherever the server keeps one (DOR-4978).
+  if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
@@ -214,6 +221,8 @@ export function composeDorkOsCapabilityRegistry(
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
   // themselves before the runtimes start.
   domains.push(runtimeReadsDomain, ...computerReadsDomains);
+  // Where network access stands, on every server as the hand route was (DOR-4978).
+  domains.push(createLanAccessReadDomain(() => lanAccess.status()));
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -274,6 +283,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectionManagementDomain,
     connectionListDomain,
     extensionPersonDomain,
+    extensionListDomain,
+    notificationReadDomain,
     sessionRelayDomain,
     roomsDomain,
     sessionDomain,
@@ -307,6 +318,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     sessionReadsDomain,
     runtimeReadsDomain,
     ...computerReadsDomains,
+    createLanAccessReadDomain(() => lanAccess.status()),
     directoryDomain,
     diffDomain,
     workspacesDomain,
@@ -323,6 +335,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
+    notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
     sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],

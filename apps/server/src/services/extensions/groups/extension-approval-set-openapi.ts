@@ -1,6 +1,7 @@
 /**
- * OpenAPI entries for "Allow all": the sets a person can be asked about, and
- * the one answer that approves each member on its own (DOR-3583).
+ * OpenAPI entry for "Allow all": the one answer that approves each member on
+ * its own (DOR-3583). The sets a person can be asked about are
+ * `extensions.list_approval_sets`, described by the mount (DOR-4978).
  *
  * @module services/extensions/groups/extension-approval-set-openapi
  */
@@ -10,41 +11,14 @@ import {
   ApprovalSetResultSchema,
   ApproveExtensionSetRequestSchema,
 } from '@dorkos/shared/extension-approval-schemas';
-import { PageQuerySchema } from '@dorkos/shared/paging';
-import { ExtensionApprovalSetsPageSchema } from '@dorkos/shared/extension-list-schemas';
 import { problemResponse as error } from '../../core/openapi/problem-openapi.js';
-import { EXTENSION_PAGES, PAGE_REFUSED } from '../listing/extension-list-openapi.js';
 
 /**
- * Register the approval-set routes.
+ * Register the "Allow all" route.
  *
  * @param registry - The OpenAPI registry.
  */
 export function registerExtensionApprovalSetOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extensions/approval-sets',
-    tags: ['Extensions'],
-    summary: 'List plugins whose extensions wait to be allowed together',
-    description:
-      'One entry per plugin with two or more extensions waiting for a first OK. A member joins ' +
-      'only when the plugin’s installed-files record lists its manifest with matching bytes: an ' +
-      'extension an agent made, a dev link, or a folder added to the plugin later never joins. ' +
-      'A member allowed before keeps its own card. `grant` is the waiting members’ combined ' +
-      'grant, from the same members `setHash` binds. By plugin, Z to A; a set allowed or ' +
-      'changed while paging can repeat or be missed.' +
-      EXTENSION_PAGES,
-    request: { query: PageQuerySchema },
-    responses: {
-      200: {
-        description: 'One page of the sets',
-        content: { 'application/json': { schema: ExtensionApprovalSetsPageSchema } },
-      },
-      400: PAGE_REFUSED,
-      500: error('`internal_error`: the sets could not be read'),
-    },
-  });
-
   registry.registerPath({
     method: 'post',
     path: '/api/extensions/approve-set',

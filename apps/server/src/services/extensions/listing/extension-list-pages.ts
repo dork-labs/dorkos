@@ -1,9 +1,10 @@
 /**
  * The mini app lists a page at a time (DOR-4982): the installed mini apps,
  * those waiting for a first yes, the approvals left behind, and the plugins
- * whose mini apps wait together. Each answers through `answerPage`
- * (`lib/paging/hand-route-page.ts`), newest first on its key, the id breaking
- * a tie.
+ * whose mini apps wait together. Each pages newest first on its key, the id
+ * breaking a tie: the first two on the capability mount
+ * (`http-capabilities/extension-list-capabilities.ts`), the rest through
+ * `answerPage` (`lib/paging/hand-route-page.ts`).
  *
  * None of these rows carries a time that never changes, so each key says what
  * it is: the installed list keeps its own order, the others go by id or plugin. Mini apps and approvals come and go with a rescan or an answer, so
@@ -15,43 +16,47 @@
  *
  * @module services/extensions/listing/extension-list-pages
  */
-import type { Context } from 'hono';
 import type { ExtensionRecordPublic } from '@dorkos/extension-api';
 import type { ExtensionApprovalSet } from '@dorkos/shared/extension-approval-schemas';
 import type { StaleExtensionApproval } from '@dorkos/shared/extension-list-schemas';
-import { answerPage } from '../../../lib/paging/hand-route-page.js';
 import { listPosition, type PageKey } from '../../../lib/paging/keyset-page.js';
 import type { ExtensionManager } from '../extension-manager.js';
 
 /** The empty first part of a key, for a list whose rows have no time: the order is by id alone. */
 const NO_TIME = '';
 
+/** One installed mini app, at its place in the installed list's order. */
+export interface InstalledExtensionRow {
+  /** The mini app, as every caller reads it. */
+  readonly record: ExtensionRecordPublic;
+  /** Its place in the order. */
+  readonly index: number;
+}
+
 /**
- * Answer one page of `GET /api/extensions`, in the order the whole list has
- * always come in: every copy that runs, in discovery order, then each older
- * copy a newer one of the same trusted source shadows. The key is each row's
- * place in that order, so a reader of every page gets the same array the list
- * answered before it paged. A rescan between pages can repeat or miss a row.
+ * Every row of `GET /api/extensions`, in the order the whole list has always
+ * come in: every copy that runs, in discovery order, then each older copy a
+ * newer one of the same trusted source shadows. Paged on
+ * {@link installedExtensionKey}, each row's place in that order, so a reader
+ * of every page gets the same array the list answered before it paged. A
+ * rescan between pages can repeat or miss a row.
  *
- * @param c - The Hono context.
  * @param manager - The extension manager.
  */
-export function answerExtensionList(
-  c: Context,
+export function installedExtensionRows(
   manager: Pick<ExtensionManager, 'listPublic' | 'listShadowedPublic'>
-): Promise<Response> {
-  return answerPage(c, {
-    list: 'extensions',
-    noun: 'extensions',
-    read: () =>
-      [...manager.listPublic(), ...manager.listShadowedPublic()].map((record, index) => ({
-        record,
-        index,
-      })),
-    keyOf: ({ record, index }): PageKey => [listPosition(index), record.id],
-    show: ({ record }): ExtensionRecordPublic => record,
-  });
+): InstalledExtensionRow[] {
+  return [...manager.listPublic(), ...manager.listShadowedPublic()].map((record, index) => ({
+    record,
+    index,
+  }));
 }
+
+/** An installed mini app's key: its place in the order, then its id. */
+export const installedExtensionKey = ({ record, index }: InstalledExtensionRow): PageKey => [
+  listPosition(index),
+  record.id,
+];
 
 /**
  * The list name a reader-shaped list binds into its cursor.

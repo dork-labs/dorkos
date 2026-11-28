@@ -154,7 +154,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `marketplace.` also covers the marketplace's reads on `/api/marketplace/*` (DOR-4978);
     // the dev links among them are a person's read.
     // `extensions.` covers a person's doors for mini apps on `/api/extensions` (restart,
-    // remove, forget a yes, "Not now", DOR-4978), behind the person bar, which refuse agents.
+    // remove, forget a yes, "Not now", DOR-4978), behind the person bar, which refuse agents,
+    // and the mini app lists beside them, which any caller reads.
     covers: [
       'mcp.',
       'marketplace.',
@@ -258,6 +259,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'system.',
       'keep-awake.',
       'git.',
+      // Where network access stands, and the Inbox an agent reads as empty (DOR-4978).
+      'lan-access.',
+      'notifications.',
     ],
     areas: [],
     gate: 'read only',
