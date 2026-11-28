@@ -7,7 +7,7 @@
  *   cockpit's agent list reads — Mesh's health-annotated aggregation).
  * - `agent show <ref>`     → `GET /api/mesh/agents/:id` for a Mesh id, or
  *   `GET /api/agents/current?path=` when `<ref>` looks like a filesystem path.
- * - `agent create`         → `POST /api/agents/create` (full pipeline: mkdir +
+ * - `agent create`         → `POST /api/agents` (full pipeline: mkdir +
  *   scaffold + optional template + register).
  * - `agent update`         → `PATCH /api/agents/current?path=` (self-edit
  *   fields; the server enforces its agent-write policy and the system-agent
@@ -354,11 +354,7 @@ export async function runAgentCreate(args: AgentCreateArgs): Promise<number> {
   try {
     let created: CreatedAgentBody | TemplateApprovalBody;
     try {
-      created = await apiCall<CreatedAgentBody | TemplateApprovalBody>(
-        'POST',
-        '/api/agents/create',
-        body
-      );
+      created = await apiCall<CreatedAgentBody | TemplateApprovalBody>('POST', '/api/agents', body);
     } catch (err) {
       // A person's own template that brings settings or programs is shown to
       // them first, and used once they say so (DOR-2325).
@@ -372,7 +368,7 @@ export async function runAgentCreate(args: AgentCreateArgs): Promise<number> {
         console.log('Nothing was created.');
         return 1;
       }
-      created = await apiCall<CreatedAgentBody>('POST', '/api/agents/create', {
+      created = await apiCall<CreatedAgentBody>('POST', '/api/agents', {
         ...body,
         approvedTemplateHash: template.contentHash,
       });
@@ -401,7 +397,7 @@ export async function runAgentCreate(args: AgentCreateArgs): Promise<number> {
   }
 }
 
-/** What `POST /api/agents/create` answers with when it created the agent. */
+/** What `POST /api/agents` answers with when it created the agent. */
 interface CreatedAgentBody {
   id: string;
   name: string;

@@ -366,13 +366,13 @@ contractSuite('mesh, agent and discovery groups', [
     name: 'POST /api/agents refuses an empty body',
     method: 'POST',
     path: '/api/agents',
-    expect: { status: 400, schema: VALIDATION_FAILED },
+    expect: { status: 400, schema: z.object({ code: z.literal('invalid_request') }).loose() },
   },
   {
-    name: 'POST /api/agents refuses a path outside the boundary',
+    name: 'POST /api/agents refuses a folder outside the boundary',
     method: 'POST',
     path: '/api/agents',
-    body: { path: '/', name: 'outside' },
+    body: { directory: '/', name: 'outside' },
     expect: { status: 403, body: OUTSIDE },
   },
   {
@@ -384,9 +384,9 @@ contractSuite('mesh, agent and discovery groups', [
     expect: { status: 400, schema: MALFORMED_JSON },
   },
   {
-    name: 'POST /api/agents/create refuses a template and a package together',
+    name: 'POST /api/agents refuses a template and a package together',
     method: 'POST',
-    path: '/api/agents/create',
+    path: '/api/agents',
     body: { template: 'x', package: {} },
     expect: {
       status: 400,
@@ -396,17 +396,17 @@ contractSuite('mesh, agent and discovery groups', [
     },
   },
   {
-    name: 'POST /api/agents/create refuses an agent creating from a package',
+    name: 'POST /api/agents refuses an agent creating from a package',
     method: 'POST',
-    path: '/api/agents/create',
+    path: '/api/agents',
     headers: AGENT,
     body: { package: { name: 'some-agent' } },
     expect: { status: 403, schema: z.object({ code: z.literal('operator_only') }).loose() },
   },
   {
-    name: 'POST /api/agents/create refuses a confirmation token that is not text',
+    name: 'POST /api/agents refuses a confirmation token that is not text',
     method: 'POST',
-    path: '/api/agents/create',
+    path: '/api/agents',
     body: { name: 'x', confirmationToken: 42 },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
@@ -744,14 +744,13 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     await check(server, {
       method: 'POST',
       path: '/api/agents',
-      body: { path: dir, name: 'Contract Agent', description: 'made by the contract' },
+      body: { directory: dir, name: 'contract-agent', displayName: 'Contract Agent' },
       expect: {
         status: 201,
         headers: JSON_TYPE,
         schema: MANIFEST.extend({
           name: z.literal('contract-agent'),
           displayName: z.literal('Contract Agent'),
-          description: z.literal('made by the contract'),
           isSystem: z.literal(false),
         }),
       },
@@ -759,7 +758,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     await check(server, {
       method: 'POST',
       path: '/api/agents',
-      body: { path: dir, name: 'again' },
+      body: { directory: dir, name: 'again' },
       expect: {
         status: 409,
         headers: PROBLEM_TYPE,
@@ -769,8 +768,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
             title: z.string(),
             status: z.literal(409),
             code: z.literal('conflict'),
-            detail: z.literal('An agent already lives in this folder.'),
-            agent: MANIFEST,
+            detail: z.string(),
           })
           .strict(),
       },
@@ -871,7 +869,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     });
     await check(server, {
       method: 'POST',
-      path: '/api/agents/create',
+      path: '/api/agents',
       headers: asAgent,
       body: { package: { name: 'some-agent' } },
       expect: { status: 403, schema: z.object({ code: z.literal('operator_only') }).loose() },

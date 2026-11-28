@@ -3085,7 +3085,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agents/create": {
+    "/api/agents": {
         parameters: {
             query?: never;
             header?: never;
@@ -5156,7 +5156,7 @@ export interface paths {
          * Register an agent
          * @description **Preview.** This operation may change in any release.
          *
-         *     Register the agent in a folder. A folder with an agent file is adopted as it is; one without needs `overrides.name` and `overrides.runtime`. Clears any denial on the folder.
+         *     Register the agent in a folder. A folder with an agent file is adopted as it is; one without needs `overrides.name` and `overrides.runtime`, and gets the SOUL.md, NOPE.md, MEMORY.md and HEARTBEAT.md a new agent starts with, each only where it has none. Clears any denial on the folder.
          */
         post: operations["mesh.register_agent"];
         delete?: never;
@@ -5650,7 +5650,7 @@ export interface paths {
          * List capabilities
          * @description **Preview.** This operation may change in any release.
          *
-         *     List the DorkOS capabilities you can invoke by id: the live, versioned catalog of every entry on the capability registry, each with its id, title, description, permission tier (observe/act/destructive), input/output JSON Schema, and the surfaces (MCP tool, CLI verb, HTTP route) it projects onto. Run any of them with `dorkos call <id> [--input '<json>']`. This is NOT the full list of DorkOS tools: the tasks, relay, mesh, binding, trace, extension tools are registered directly on the MCP server, so they appear in your own tool list rather than in this catalog and cannot be reached by `dorkos call`. They carry a permission tier all the same and answer to the same approval gate, so a tool being absent here is not a tool that runs unasked: deleting a schedule and unregistering an agent are destructive and stop for a person. A destructive tool advertises an `approvalToken` argument, which is how you can tell one from its own schema. Call this to find out what is invocable by capability id and at what tier; look at your tool list for the rest. By default a call returns a compact entry per capability (id, title, tier, and a one line summary), bounded to a page, so discovery does not flood your context. Pass `detail:'full'` for the input and output JSON Schema, `domain` to keep one id prefix (for example `domain:'mcp'`), `query` for a case insensitive substring over id, title, and description, and `limit` with `cursor` to page. When a page is capped it says how many were left out and how to narrow.
+         *     List the DorkOS capabilities you can invoke by id: the live, versioned catalog of every entry on the capability registry, each with its id, title, description, permission tier (observe/act/destructive), input/output JSON Schema, and the surfaces (MCP tool, CLI verb, HTTP route) it projects onto. Run any of them with `dorkos call <id> [--input '<json>']`. This is NOT the full list of DorkOS tools: the relay, mesh, binding, trace, extension tools are registered directly on the MCP server, so they appear in your own tool list rather than in this catalog and cannot be reached by `dorkos call`. They carry a permission tier all the same and answer to the same approval gate, so a tool being absent here is not a tool that runs unasked: unregistering an agent is destructive and stops for a person. A destructive tool advertises an `approvalToken` argument, which is how you can tell one from its own schema. Call this to find out what is invocable by capability id and at what tier; look at your tool list for the rest. By default a call returns a compact entry per capability (id, title, tier, and a one line summary), bounded to a page, so discovery does not flood your context. Pass `detail:'full'` for the input and output JSON Schema, `domain` to keep one id prefix (for example `domain:'mcp'`), `query` for a case insensitive substring over id, title, and description, and `limit` with `cursor` to page. When a page is capped it says how many were left out and how to narrow.
          */
         get: operations["capabilities.list"];
         put?: never;

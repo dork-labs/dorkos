@@ -7,6 +7,7 @@
  *
  * @module startup/steps/capabilities
  */
+import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -85,6 +86,7 @@ import {
 } from '../../routes/computer-placement.js';
 import { agentPersonaDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
+import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 
 /** What {@link composeCapabilities} reads from the startup steps before it. */
 export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
@@ -329,6 +331,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
             projectPlacement: projectComputerPlacement,
             projectPlacementById: projectComputerPlacementById,
           },
+          seedHeartbeatFile,
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,
@@ -466,9 +469,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 .find((runtime) => runtime.type === claims.runtime)
                 ?.getCapabilities()
             : undefined;
-        const hidden = runtimeCaps
-          ? new Set([...visibility.hiddenToolNames, ...compactionToolsHiddenFor(runtimeCaps)])
-          : visibility.hiddenToolNames;
+        // The tasks tools stay with Claude Code and the external server until C12d shows
+        // them here, whatever runtime is asking (C9a).
+        const hidden = new Set([
+          ...visibility.hiddenToolNames,
+          ...TASKS_AGENT_TOOL_NAMES,
+          ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
+        ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);
       },
     });

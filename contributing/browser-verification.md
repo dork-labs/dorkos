@@ -145,7 +145,8 @@ If you do stand one up by hand:
   else listening on that port would otherwise be trusted — which on the socket
   path now includes the terminal.
 - **Copying a `DORK_HOME` between paths carries stale absolute agent paths** in
-  its SQLite. Recreate agents via `POST /api/agents` at the new path instead.
+  its SQLite. Register each agent folder again at the new path with
+  `POST /api/mesh/agents` instead.
 - Dismiss onboarding headlessly with `PATCH /api/config`
   (`{onboarding:{dismissedAt},profile:{rolePromptDismissedAt,identityPromptDismissedAt}}`) —
   `apps/e2e/global-setup.ts` already does this idempotently, so call it rather

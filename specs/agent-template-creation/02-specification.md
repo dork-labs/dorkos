@@ -9,7 +9,7 @@ linearIssue: DOR-2325
 
 ## Problem
 
-The app created a marketplace agent by cloning the package's `source` as a template: `agentPackageToCreationSeed`, then `POST /api/agents/create`, then `createAgentWorkspace`, then `downloadTemplate`.
+The app created a marketplace agent by cloning the package's `source` as a template: `agentPackageToCreationSeed`, then `POST /api/agents`, then `createAgentWorkspace`, then `downloadTemplate`.
 
 - **No package check ran on that path.** There was no validator, no disclosure binding and no card, so an agent package's `.claude/settings.json` hooks and allow rules, a root `.mcp.json`, and `.dork/agent.json` `mcpServers` all landed.
 - **The route took any template from any caller.** `dorkos agent create --template` can be called from an agent's session, so one agent could create another whose sessions run a template's hooks. That is an escalation.
@@ -18,7 +18,7 @@ The app created a marketplace agent by cloning the package's `source` as a templ
 
 ### Marketplace agents go through the installer
 
-**Server.** `POST /api/agents/create` accepts `package: { name, marketplace?, approvedDisclosure, approvedContentHash }`. That is the preview's `disclosed` and `contentHash`, sent back untouched.
+**Server.** `POST /api/agents` accepts `package: { name, marketplace?, approvedDisclosure, approvedContentHash }`. That is the preview's `disclosed` and `contentHash`, sent back untouched.
 
 - **Person only.** A caller that is not a trusted person gets 403 `operator_only`, because an agent installs with `marketplace_install`, which asks a person.
 - **One stage.** The route calls `MarketplaceInstaller.install`, which:

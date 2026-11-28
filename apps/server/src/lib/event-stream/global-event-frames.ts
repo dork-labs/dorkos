@@ -100,7 +100,11 @@ export function encodeBroadcast(
 export interface Delivery {
   /** The frame, encoded once for every reader. */
   readonly frame: EncodedBroadcast;
-  /** Who gets it; absent means every reader. */
+  /** The frame for a reader {@link Delivery.entitled} refuses, when the event has one. */
+  readonly redacted?: EncodedBroadcast;
+  /** Who gets {@link Delivery.frame} rather than {@link Delivery.redacted}. */
+  readonly entitled?: BroadcastAudience;
+  /** Who gets either; absent means every reader. */
   readonly audience?: BroadcastAudience;
 }
 
@@ -118,25 +122,28 @@ export interface Delivery {
 export function readerAnswers(
   delivery: Delivery
 ): (reader: PersonPrincipal) => EncodedBroadcast | undefined {
-  const { audience, frame } = delivery;
-  if (!audience) return () => frame;
-  const answers = new Map<string, boolean>();
+  const { audience, frame, redacted, entitled } = delivery;
+  if (!audience && !entitled) return () => frame;
+  const answers = new Map<string, EncodedBroadcast | undefined>();
   return (reader) => {
-    const key = reader.kind === 'program' ? `program:${reader.userId}` : 'operator';
-    let admitted = answers.get(key);
-    if (admitted === undefined) {
-      admitted = audience(reader);
-      answers.set(key, admitted);
-    }
-    return admitted ? frame : undefined;
+    // Keyed by kind as well: a reader the types call a person but that is not
+    // one never shares a person's answer.
+    const key = reader.kind === 'program' ? `program:${reader.userId}` : reader.kind;
+    if (answers.has(key)) return answers.get(key);
+    const answer =
+      audience && !audience(reader) ? undefined : !entitled || entitled(reader) ? frame : redacted;
+    answers.set(key, answer);
+    return answer;
   };
 }
 
 /**
- * The bytes one delivery holds, on both wires.
+ * The bytes one delivery holds: every rendering, on both wires.
  *
  * @param delivery - The broadcast.
  */
 export function deliveryBytes(delivery: Delivery): number {
-  return Buffer.byteLength(delivery.frame.sse) + Buffer.byteLength(delivery.frame.json);
+  const of = (frame: EncodedBroadcast | undefined): number =>
+    frame ? Buffer.byteLength(frame.sse) + Buffer.byteLength(frame.json) : 0;
+  return of(delivery.frame) + of(delivery.redacted);
 }

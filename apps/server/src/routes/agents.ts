@@ -5,17 +5,18 @@
  * All path parameters are boundary-validated. Moving an old persona into
  * SOUL.md is a capability (`services/mesh/doors/agent-persona-capability.ts`).
  *
- * ADR-0043: when MeshCore is provided, POST and PATCH handlers call
- * `meshCore.syncFromDisk()` after writing the manifest to keep the
- * Mesh DB cache in sync without waiting for the 5-min reconciler.
+ * ADR-0043: when MeshCore is provided, creating (`POST /`) and the PATCH
+ * handler keep the Mesh DB cache in sync without waiting for the 5-min
+ * reconciler. A folder that is already a project becomes an agent through the
+ * mesh register door (`POST /api/mesh/agents`), not here.
  *
  * ## Who the Activity feed says registered an agent
  *
- * Both creation routes are open to agents on purpose — `create_agent` is tier
- * `act` in `MCP_TOOL_TIERS`, and `dorkos agent create` reaches `POST /create`
- * over HTTP carrying the caller's `X-DorkOS-Agent` token whenever DorkOS spawned
- * it. So they read WHO asked (`readActivityActor`) rather than asserting the
- * person did it; before DOR-1829 both hardcoded `user` / `'You'`, and an agent
+ * Creating is open to agents on purpose — `create_agent` is tier `act` in
+ * `MCP_TOOL_TIERS`, and `dorkos agent create` reaches `POST /` over HTTP
+ * carrying the caller's `X-DorkOS-Agent` token whenever DorkOS spawned it. So
+ * it reads WHO asked (`readActivityActor`) rather than asserting the person did
+ * it; before DOR-1829 it hardcoded `user` / `'You'`, and an agent
  * that registered another agent appeared in the operator's own feed as something
  * they had done themselves. No person bar was added here for the same reason the
  * attribution had to be fixed: the caller may legitimately be a machine.
@@ -26,20 +27,9 @@ import { Hono, type Context } from 'hono';
 import fs from 'fs/promises';
 import { z } from 'zod';
 import path from 'path';
-import { ulid } from 'ulidx';
-import { readManifest, writeManifest } from '@dorkos/shared/manifest';
-import { seedAgentFace } from '@dorkos/shared/agent-face';
-import { ResolveAgentsRequestSchema, CreateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
+import { readManifest } from '@dorkos/shared/manifest';
+import { ResolveAgentsRequestSchema } from '@dorkos/shared/mesh-schemas';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
-import {
-  defaultSoulTemplate,
-  defaultNopeTemplate,
-  CONVENTION_FILES,
-} from '@dorkos/shared/convention-files';
-import { readConventionFile, writeConventionFile } from '@dorkos/shared/convention-files-io';
-import { seedHeartbeatFile } from '../services/heartbeats/heartbeat-file.js';
-import { defaultMemoryTemplate } from '@dorkos/memory';
-import { renderTraits, DEFAULT_TRAITS } from '@dorkos/shared/trait-renderer';
 import { validateBoundaryOrDorkHome, BoundaryError } from '../lib/boundary.js';
 import { createAgentWorkspace, AgentCreationError } from '../services/core/agent-creator.js';
 import { updateAgentManifest, AgentUpdateError } from '../services/core/operator/agent-updater.js';
@@ -48,8 +38,6 @@ import {
   refuseAgentExecutionWrites,
   refuseAgentSelfFilesFromWifi,
 } from '../middleware/agent-execution-gate.js';
-import { notifyAgentCreated } from '../services/core/agent-created-hook.js';
-import { resolveNamedAgentIdentity } from '../services/mesh/normalize-agent-identity.js';
 import { logger } from '../lib/logger.js';
 import { homeOf, resolveAgentHome } from '../services/core/agent-identity/index.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
@@ -86,7 +74,6 @@ import {
 } from '../services/marketplace/installer/errors.js';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
 import { PackageNameSchema } from '@dorkos/marketplace';
-import { creatorField } from '../services/heartbeats/reports-to.js';
 
 /** Minimal MeshCore interface for sync-on-write. */
 interface MeshCoreLike {
@@ -138,7 +125,7 @@ const PackageAgentIdentitySchema = CreateAgentOptionsSchema.pick({
   effort: true,
 });
 
-/** Body fields `/create` reads itself, never passed to the creator. */
+/** Body fields `POST /` reads itself, never passed to the creator. */
 const TemplateDecisionSchema = z.object({
   /** The content hash a person was shown on a `needs_review` answer. */
   approvedTemplateHash: z.string().min(1).optional(),
@@ -235,130 +222,6 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
   });
 
   // POST /api/agents
-  // Create a new agent (writes .dork/agent.json)
-  router.post('/', async (c) => {
-    try {
-      const result = CreateAgentRequestSchema.safeParse(readJsonBody(c));
-      if (!result.success) {
-        return validationProblem(c, result.error);
-      }
-      const { path: rawAgentPath, name, displayName, description, runtime } = result.data;
-      const agentPath = await validateBoundaryOrDorkHome(rawAgentPath);
-
-      // Check if agent already exists
-      const existing = await readManifest(agentPath);
-      if (existing) {
-        return problem(c, 'conflict', {
-          detail: 'An agent already lives in this folder.',
-          extensions: { agent: existing },
-        });
-      }
-
-      // The same identity gate the mesh register route and the `mesh_register`
-      // tool use. Two bugs here, both DOR-2054: `displayName` was accepted by
-      // the request schema and then dropped on the floor, and `name` was written
-      // through unslugified, so a person naming an agent "My Bot" from this
-      // route got that string as the immutable slug an `@handle` derives from.
-      const identity = resolveNamedAgentIdentity({ name, displayName }, path.basename(agentPath));
-      if (!identity.ok) return problem(c, 'invalid_request', { detail: identity.error });
-
-      const id = ulid();
-      const manifest: AgentManifest = {
-        id,
-        name: identity.identity.name,
-        displayName: identity.identity.displayName,
-        description: description ?? '',
-        runtime: runtime ?? 'claude-code',
-        capabilities: [],
-        // A face at birth, the same as every other creation path (DOR-949).
-        // This route mints its own manifest rather than going through
-        // `createAgentWorkspace`, so it seeds its own.
-        ...seedAgentFace(id),
-        behavior: { responseMode: 'always' },
-        registeredAt: new Date().toISOString(),
-        registeredBy: 'dorkos-ui',
-        // The account making this request (spec `heartbeats` §4.1).
-        ...creatorField(),
-        personaEnabled: true,
-        isSystem: false,
-        mcpServers: [],
-        workspace: { mode: 'home' },
-      };
-
-      await writeManifest(agentPath, manifest);
-
-      // Scaffold convention files with sensible defaults
-      const traitBlock = renderTraits(DEFAULT_TRAITS);
-      // Display name first, the same order `createAgentWorkspace` uses: SOUL.md
-      // opens with "You are <name>", and now that `name` is slugified that has to
-      // be the name a person wrote, not `my-custom-agent` (DOR-2054).
-      const soulContent = defaultSoulTemplate(manifest.displayName ?? manifest.name, traitBlock);
-      const nopeContent = defaultNopeTemplate();
-
-      await writeConventionFile(agentPath, CONVENTION_FILES.soul, soulContent);
-      await writeConventionFile(agentPath, CONVENTION_FILES.nope, nopeContent);
-      // **Write-if-absent, unlike the two above.** This route registers a
-      // directory that may ALREADY have been an agent — a re-register after a
-      // rename, a workspace moved and pointed at again — and `MEMORY.md` is the
-      // one convention file whose contents the AGENT wrote. SOUL.md and NOPE.md
-      // are scaffolds a person edits from a known starting point; notes are not,
-      // and overwriting them here would silently delete everything the agent had
-      // learned, at a moment nobody associates with data loss.
-      if ((await readConventionFile(agentPath, CONVENTION_FILES.memory)) === null) {
-        await writeConventionFile(agentPath, CONVENTION_FILES.memory, defaultMemoryTemplate());
-      }
-      // HEARTBEAT.md by runtime (spec `heartbeats` §2), write-if-absent for the
-      // reason MEMORY.md is: a re-registered agent's own file is its own.
-      await seedHeartbeatFile(agentPath, { runtime: manifest.runtime });
-      // A person's new agent runs on the runtime they picked (DOR-3459).
-      if (clearsTheAgentBar(honoRequestFacts(c))) pinPersonCreatedAgent(manifest.id, agentPath);
-
-      // ADR-0043: sync to Mesh DB cache (best-effort)
-      try {
-        await meshCore?.syncFromDisk(agentPath);
-      } catch {
-        /* non-fatal */
-      }
-
-      // Fire-and-forget activity event for agent registration
-      if (activityService) {
-        await activityService.emit({
-          // Ungated, so this genuinely varies: an agent that identified itself is
-          // named, and the feed stops crediting the person with a machine's write.
-          ...readActivityActor(honoRequestFacts(c)),
-          category: 'agent',
-          eventType: 'agent.registered',
-          resourceType: 'agent',
-          resourceId: manifest.id,
-          resourceLabel: manifest.name,
-          summary: `Registered agent ${manifest.name}`,
-          linkPath: '/agents',
-        });
-      }
-
-      // The agent-created seam: this register path writes the manifest itself
-      // (it does not go through `createAgentWorkspace`), so it must notify the
-      // seam directly. Awaited, but never throws — a failing reaction (e.g.
-      // Shape schedule re-bind) never turns a successful registration into a 500.
-      await notifyAgentCreated({
-        id: manifest.id,
-        name: manifest.name,
-        displayName: manifest.displayName,
-        path: agentPath,
-        // The New Agent flow: this route minted the manifest and scaffolded
-        // SOUL.md/NOPE.md above, and 409s if the directory was already an agent.
-        origin: 'created',
-      });
-
-      return c.json(manifest, 201);
-    } catch (err) {
-      if (err instanceof BoundaryError) return boundaryProblem(c, err);
-      logger.error('[agents] POST / failed', { err });
-      return problem(c, 'internal_error');
-    }
-  });
-
-  // POST /api/agents/create
   // Full creation pipeline: mkdir + scaffold + optional template + register
   /**
    * Create the agent a marketplace package brings (DOR-2325), through the
@@ -435,7 +298,7 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
     }
   };
 
-  router.post('/create', async (c) => {
+  router.post('/', async (c) => {
     try {
       const body = readJsonBody(c) as Record<string, unknown> | undefined;
       if (body?.package !== undefined) return await createFromPackage(c, body);
@@ -542,7 +405,7 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
         return problem(c, 'declined', { detail: err.message });
       }
       if (err instanceof AgentCreationError) return creationProblem(c, err);
-      logger.error('[agents] POST /create failed', { err });
+      logger.error('[agents] POST / failed', { err });
       return problem(c, 'internal_error');
     }
   });
