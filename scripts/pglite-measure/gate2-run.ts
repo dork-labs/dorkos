@@ -8,7 +8,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,17 @@ const BUNDLE = fileURLToPath(new URL('./out/x/gate2.mjs', import.meta.url));
 const [work, results] = process.argv.slice(2);
 if (!work || !results) throw new Error('usage: gate2-run.ts <work> <results.json>');
 
+// The same quiet rule as the warm runs: load 4 or under, a pause of 20 minutes at most.
+const MAX_LOAD = Number(process.env.PGLITE_MAX_LOAD ?? 4);
+const pauseStarted = Date.now();
+while (loadavg()[0] > MAX_LOAD) {
+  if (Date.now() - pauseStarted > 20 * 60_000) {
+    console.log(`[gate2] gave up: load ${loadavg()[0].toFixed(1)} for 20 minutes`);
+    process.exit(3);
+  }
+  execFileSync('sleep', ['15']);
+}
+const loadAtStart = loadavg()[0];
 rmSync(work, { recursive: true, force: true });
 execFileSync('mkdir', ['-p', work]);
 execFileSync('cp', ['-cR', join(homedir(), '.pglite-measure/clean/pglite/pg'), join(work, 'pg')]);
@@ -37,7 +48,12 @@ function stats(times: number[]) {
 }
 
 const setup = node('setup', work);
-const summary: Record<string, unknown> = { setup };
+const summary: Record<string, unknown> = {
+  setup,
+  loadAtStart,
+  node: process.version,
+  practice: MAX_LOAD !== 4,
+};
 for (const leg of ['file', 'store']) {
   const warm = node('warm', leg, work).times;
   const cold: number[] = [];
@@ -52,6 +68,7 @@ summary.passes = {
   coldMedian: store.cold.median <= file.cold.median,
   coldP99: store.cold.p99 <= file.cold.p99,
 };
+summary.loadAtEnd = loadavg()[0];
 writeFileSync(results, JSON.stringify(summary, null, 2));
 console.log(
   JSON.stringify({

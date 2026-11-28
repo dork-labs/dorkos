@@ -45,11 +45,24 @@ def seconds_since_boot():
     return round(time.time() - sec, 1)
 
 
-def node_binary():
-    found = shutil.which("node")
-    if not found:
-        raise SystemExit("node is not on PATH")
-    return found
+NODE_FILE = os.path.join(HERE, "out", "x", "node-path.txt")
+
+
+class OutOfTime(Exception):
+    """The run's own 15-minute limit. Its own class: on Python 3.10+ a socket timeout is a
+    TimeoutError, and one slow read must not end the whole run."""
+
+
+def pinned_node():
+    """The Node the bundle was built for (build.ts writes it). Read as text: starting Node to ask
+    its version would warm it before the timed leg."""
+    if not os.path.exists(NODE_FILE):
+        raise SystemExit(f"cold-run: not starting: {NODE_FILE} is missing. The bundle must be built first.")
+    lines = open(NODE_FILE).read().split("\n")
+    path, version = lines[0].strip(), (lines[1].strip() if len(lines) > 1 else "?")
+    if not os.access(path, os.X_OK):
+        raise SystemExit(f"cold-run: not starting: the pinned Node {path} is not there.")
+    return path, version
 
 
 def restore(shape):
@@ -119,9 +132,13 @@ def first_reply(cwd):
     session = accepted.get("sessionId") or accepted.get("id") or asked
     url = f"http://127.0.0.1:{PORT}/api/sessions/{session}/events?after=0&cwd={urllib.parse.quote(cwd)}"
     events = urllib.request.Request(url, headers={"accept": "text/event-stream"})
+    deadline = time.monotonic() + 60
     with urllib.request.urlopen(events, timeout=60) as stream:
         event = None
         for raw in stream:
+            # 60 s in total, not per read: a stream that keeps sending other events still ends.
+            if time.monotonic() > deadline:
+                raise RuntimeError("no text_delta within 60 s")
             line = raw.decode("utf-8", "replace").rstrip("\n")
             if line.startswith("event:"):
                 event = line.split(":", 1)[1].strip()
@@ -136,7 +153,7 @@ def run(shape, log):
     root = restore(shape)
     started = now_ms()
     with open(log, "ab") as out:
-        child = subprocess.Popen([node_binary(), BUNDLE], env=env_for(shape, root), stdout=out, stderr=out)
+        child = subprocess.Popen([pinned_node()[0], BUNDLE], env=env_for(shape, root), stdout=out, stderr=out)
     result = {"shape": shape, "pid": child.pid}
     try:
         deadline = started + 180_000
@@ -170,7 +187,14 @@ def run(shape, log):
 
 def main():
     # Its own time limit: three legs fit well inside 15 minutes; past that something is wrong.
+    # Raise, so each leg's finally block still stops its server by PID (the default action would
+    # end Python and leave the server running).
+    def out_of_time(_signum, _frame):
+        raise OutOfTime("cold-run: the 15-minute limit")
+
+    signal.signal(signal.SIGALRM, out_of_time)
     signal.alarm(900)
+    node_path, node_version = pinned_node()
     first = sys.argv[1] if len(sys.argv) > 1 else ""
     orders = {
         "today": ["today", "pglite-space", "pglite-only"],
@@ -191,6 +215,17 @@ def main():
             "model": sysctl("hw.model"),
             "macos": subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip(),
         },
+        "node": {"path": node_path, "version": node_version},
+        # What the shell saw before Python started (cold-run.sh): where it ran from, and how many
+        # processes named node were alive. A DorkOS folder or a live node means Node may be cached.
+        "launch": {
+            "workingFolder": os.environ.get("COLD_RUN_CWD", os.getcwd()),
+            "nodeProcessesAtStart": os.environ.get("COLD_RUN_NODE_COUNT", "?"),
+            # The number that decides "Node may have been cached": processes whose program is the
+            # pinned Node 24 binary. Others (Stream Deck's, the Codex app's own Node) do not count.
+            "pinnedNodeProcessesAtStart": os.environ.get("COLD_RUN_PINNED_NODE_COUNT", "?"),
+            "secondsSinceBootAtShell": os.environ.get("COLD_RUN_SINCE_BOOT", "?"),
+        },
         "legs": [],
     }
     log = os.path.join(out_dir, f"cold-{first}-{stamp}-server.log")
@@ -198,6 +233,11 @@ def main():
         leg = {"leg": index + 1, "cold": index == 0, "loadBefore": sysctl("vm.loadavg")}
         try:
             leg.update(run(shape, log))
+        except OutOfTime as error:  # the whole run's limit: record it and stop here
+            leg.update({"shape": shape, "error": str(error)})
+            results["legs"].append(leg)
+            print(json.dumps(leg), flush=True)
+            break
         except Exception as error:  # record and go on; the person should not have to restart
             leg.update({"shape": shape, "error": str(error)})
         results["legs"].append(leg)

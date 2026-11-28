@@ -118,6 +118,10 @@ for (const [source, output] of [
 // seven more). Bundled, every module's file is the bundle, so started directly they would all
 // run. A one-line launcher keeps argv[1] apart from the bundle; no space file is edited.
 writeFileSync(join(HERE, 'out/x/start.mjs'), "await import('./entry.mjs');\n");
+// The Node this bundle and its native modules (better-sqlite3) were built for, by absolute path:
+// line 1 the binary, line 2 its version. cold-run.py and warm-run.sh run only this binary, so a
+// Terminal whose default Node differs cannot start the wrong one (ops, 2026-11-28).
+writeFileSync(join(HERE, 'out/x/node-path.txt'), `${process.execPath}\n${process.version}\n`);
 // As the CLI build (its steps 2.5 and 2.6): migrations at ../drizzle from the bundle, and the core
 // extensions' source two folders above it.
 cpSync(join(ROOT, 'packages/db/drizzle'), join(HERE, 'out/drizzle'), { recursive: true });

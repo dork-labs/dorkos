@@ -163,6 +163,7 @@ export interface DurabilityReport {
   fsync: string;
   synchronousCommit: string;
   walSyncMethod: string;
+  sharedBuffers: string;
   hooked: boolean;
 }
 
@@ -182,6 +183,7 @@ export async function openStore(
     fsync: await show('fsync'),
     synchronousCommit: await show('synchronous_commit'),
     walSyncMethod: await show('wal_sync_method'),
+    sharedBuffers: await show('shared_buffers'),
     hooked,
   };
   return { db, report };

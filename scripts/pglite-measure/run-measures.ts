@@ -50,13 +50,48 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The brief's limit is 4. A practice run may raise it; a practice run's numbers do not count. */
 const MAX_LOAD = Number(process.env.PGLITE_MAX_LOAD ?? 4);
 
+/** Ops' limits (2026-11-28): the whole job in 180 min, pauses included; no pause over 20 min. */
+const WALL_LIMIT_MS = Number(process.env.PGLITE_WALL_LIMIT_MS ?? 180 * 60_000);
+const PAUSE_LIMIT_MS = Number(process.env.PGLITE_PAUSE_LIMIT_MS ?? 20 * 60_000);
+const jobStarted = Date.now();
+
+/** Stop the job, say which runs finished, and let the gate's slot go. */
+class GiveUp extends Error {}
+
 async function quiet(): Promise<number> {
+  const pauseStarted = Date.now();
   for (;;) {
     const load = loadavg()[0];
     if (load <= MAX_LOAD) return load;
+    if (Date.now() - pauseStarted > PAUSE_LIMIT_MS)
+      throw new GiveUp(
+        `paused ${Math.round((Date.now() - pauseStarted) / 60_000)} min for load (now ${load.toFixed(1)})`
+      );
+    if (Date.now() - jobStarted > WALL_LIMIT_MS) throw new GiveUp('the 180-minute limit');
     write({ kind: 'waiting-for-load', load });
     await sleep(15_000);
   }
+}
+
+/** Runs already in the results file, so a rerun picks up only the missing ones. */
+function finishedRuns(): Set<string> {
+  const done = new Set<string>();
+  let text = '';
+  try {
+    text = readFileSync(results, 'utf8');
+  } catch {
+    return done;
+  }
+  for (const line of text.split('\n').filter(Boolean)) {
+    const row = JSON.parse(line) as {
+      kind?: string;
+      practice?: boolean;
+      round?: number;
+      shape?: string;
+    };
+    if (row.kind === 'run' && !row.practice) done.add(`${row.round}:${row.shape}`);
+  }
+  return done;
 }
 
 /** Restore the clean copies (APFS clones) into a fresh run folder. */
@@ -173,54 +208,87 @@ function checkpointLines(log: string, since: number) {
     .filter((line) => line.at >= since);
 }
 
-for (let round = 1; round <= rounds; round += 1) {
-  for (const shape of shapes) {
-    const load = await quiet();
-    const folders = restore(shape);
-    const log = join(work, `server-${shape}-r${round}.log`);
-    rmSync(log, { force: true });
-    const started = await startShape({ shape, folders, port: PORT, spacePort: SPACE_PORT, log });
-    const t0 = Date.now();
-    try {
-      await sleep(Math.max(0, 30_000 - (Date.now() - t0)));
-      const rss30s = await residentMb(started.pid);
-      await sleep(Math.max(0, idleMs - (Date.now() - t0)));
-      const rssIdle = await residentMb(started.pid);
-      let written: Awaited<ReturnType<typeof writeTest>> | undefined;
-      let rssAfterWrite: number | undefined;
-      const writeStarted = Date.now();
-      if (shape !== 'pglite-only') {
-        written = await writeTest(started);
-        rssAfterWrite = await residentMb(started.pid);
+const done = finishedRuns();
+const ran: string[] = [];
+let stopped: string | undefined;
+try {
+  for (let round = 1; round <= rounds; round += 1) {
+    for (const shape of shapes) {
+      if (done.has(`${round}:${shape}`)) continue;
+      // A run takes about seven minutes; never start one that would end past the limit.
+      if (Date.now() - jobStarted + idleMs + 120_000 > WALL_LIMIT_MS)
+        throw new GiveUp('the 180-minute limit');
+      const load = await quiet();
+      const folders = restore(shape);
+      const log = join(work, `server-${shape}-r${round}.log`);
+      rmSync(log, { force: true });
+      const started = await startShape({ shape, folders, port: PORT, spacePort: SPACE_PORT, log });
+      const t0 = Date.now();
+      try {
+        await sleep(Math.max(0, 30_000 - (Date.now() - t0)));
+        const rss30s = await residentMb(started.pid);
+        await sleep(Math.max(0, idleMs - (Date.now() - t0)));
+        const rssIdle = await residentMb(started.pid);
+        let written: Awaited<ReturnType<typeof writeTest>> | undefined;
+        let rssAfterWrite: number | undefined;
+        const writeStarted = Date.now();
+        if (shape !== 'pglite-only') {
+          written = await writeTest(started);
+          rssAfterWrite = await residentMb(started.pid);
+        }
+        await started.stop();
+        const inStore = written ? await postsInStore(shape, folders) : undefined;
+        const checkpoints = shape === 'today' ? [] : checkpointLines(log, writeStarted);
+        write({
+          kind: 'run',
+          practice: MAX_LOAD !== 4,
+          round,
+          shape,
+          load,
+          loadAtEnd: loadavg()[0],
+          node: process.version,
+          readyMs: started.readyMs,
+          rss30s,
+          rssIdle,
+          rssAfterWrite,
+          write: written && {
+            sequential: summary(written.sequential),
+            concurrent: summary(written.concurrent),
+            failures: written.failures.length,
+            inStore,
+            expected: 2_000,
+            raw: { sequential: written.sequential, concurrent: written.concurrent },
+          },
+          checkpointsDuringWrite: checkpoints,
+        });
+        ran.push(`${round}:${shape}`);
+        console.log(
+          `[run-measures] round ${round} ${shape}: ready ${Math.round(started.readyMs)} ms, idle ${Math.round(rssIdle)} MB`
+        );
+      } finally {
+        await started.stop();
       }
-      await started.stop();
-      const inStore = written ? await postsInStore(shape, folders) : undefined;
-      const checkpoints = shape === 'today' ? [] : checkpointLines(log, writeStarted);
-      write({
-        kind: 'run',
-        practice: MAX_LOAD !== 4,
-        round,
-        shape,
-        load,
-        readyMs: started.readyMs,
-        rss30s,
-        rssIdle,
-        rssAfterWrite,
-        write: written && {
-          sequential: summary(written.sequential),
-          concurrent: summary(written.concurrent),
-          failures: written.failures.length,
-          inStore,
-          expected: 2_000,
-          raw: { sequential: written.sequential, concurrent: written.concurrent },
-        },
-        checkpointsDuringWrite: checkpoints,
-      });
-      console.log(
-        `[run-measures] round ${round} ${shape}: ready ${Math.round(started.readyMs)} ms, idle ${Math.round(rssIdle)} MB`
-      );
-    } finally {
-      await started.stop();
     }
   }
+} catch (error) {
+  if (!(error instanceof GiveUp)) throw error;
+  stopped = error.message;
 }
+const all = finishedRuns();
+const missing: string[] = [];
+for (let round = 1; round <= rounds; round += 1)
+  for (const shape of shapes) if (!all.has(`${round}:${shape}`)) missing.push(`${round}:${shape}`);
+write({
+  kind: 'job-end',
+  node: process.version,
+  stopped: stopped ?? null,
+  ranNow: ran,
+  missing,
+  minutes: Math.round((Date.now() - jobStarted) / 60_000),
+});
+console.log(
+  stopped
+    ? `[run-measures] stopped early (${stopped}). Missing: ${missing.join(' ') || 'none'}. Run the same command again to do only those.`
+    : `[run-measures] all runs done. Missing: ${missing.join(' ') || 'none'}.`
+);
+if (stopped) process.exitCode = 3;
