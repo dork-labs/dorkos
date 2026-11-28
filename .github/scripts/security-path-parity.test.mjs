@@ -412,6 +412,60 @@ for (const [match, miss] of [
     'apps/server/src/services/core/mcp-tool-tier.ts',
   ],
   ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
+  // Child environments, the project dotenv allow list, per-frame event rights and their censuses (DOR-5481, DOR-4986).
+  ['packages/shared/src/child-environment.ts', 'packages/shared/src/child-environments.ts'],
+  ['packages/shared/src/project-environment.ts', 'packages/shared/src/project-environments.ts'],
+  ['packages/cli/src/lib/project-env.ts', 'packages/cli/src/lib/project-envs.ts'],
+  ['packages/cli/src/env.ts', 'packages/cli/src/envs.ts'],
+  [
+    'apps/server/src/services/runtimes/shared/runtime-environment.ts',
+    'apps/server/src/services/runtimes/shared/runtime-environments.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/shared/runtime-environment-config.ts',
+    'apps/server/src/services/runtimes/shared/runtime-environment-configs.ts',
+  ],
+  [
+    'apps/server/src/lib/event-stream/global-event-frames.ts',
+    'apps/server/src/lib/event-stream/global-event-frame.ts',
+  ],
+  [
+    'apps/server/src/services/session/catalog/session-list-broadcaster.ts',
+    'apps/server/src/services/session/catalog/session-list-broadcasters.ts',
+  ],
+  [
+    'apps/server/src/services/core/agent-templates/template-downloader.ts',
+    'apps/server/src/services/core/agent-templates/template-downloaders.ts',
+  ],
+  [
+    'apps/server/src/services/core/credential-provider.ts',
+    'apps/server/src/services/core/credential-providers.ts',
+  ],
+  [
+    'apps/server/src/__tests__/child-env-census.test.ts',
+    'apps/server/src/__tests__/child-env-censuses.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/child-env-census.json',
+    'apps/server/src/__tests__/child-env-census.jsonc',
+  ],
+  ['apps/server/src/__tests__/child-env-scan.ts', 'apps/server/src/__tests__/child-env-scans.ts'],
+  [
+    'apps/server/src/__tests__/git-token-kinds.test.ts',
+    'apps/server/src/__tests__/git-token-kind.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/person-bar-census.test.ts',
+    'apps/server/src/__tests__/person-bar-censuses.test.ts',
+  ],
+  [
+    'packages/cli/src/lib/__tests__/project-env-census.test.ts',
+    'packages/cli/src/lib/__tests__/project-env-censuses.test.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/shared/__tests__/runtime-launch-census.test.ts',
+    'apps/server/src/services/runtimes/shared/__tests__/runtime-launch-censuses.test.ts',
+  ],
   [
     'apps/server/src/services/runtimes/opencode/messaging/compaction-model.ts',
     'apps/server/src/services/runtimes/opencode/messaging/compaction-models.ts',
