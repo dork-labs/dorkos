@@ -24020,7 +24020,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -24084,7 +24084,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -24166,7 +24166,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -24229,7 +24229,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -24312,7 +24312,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           },
           {

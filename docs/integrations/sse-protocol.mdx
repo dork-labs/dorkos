@@ -349,7 +349,7 @@ Three routes read and change it. Each answers with the queue as it now stands, s
 | `PATCH /api/sessions/:id/queue/:messageId`  | `{ content?, move? }`, where `move` is `{ before: id }` or `{ after: id }` | `{ message, queue }` |
 | `DELETE /api/sessions/:id/queue/:messageId` | None                                                                       | `{ queue }`          |
 
-`GET` is redundant with the snapshot on purpose: opening a stream to read one small list is a poor trade for a script or a quick round of debugging.
+`GET` is redundant with the snapshot on purpose: opening a stream to read one small list is a poor trade for a script or a quick round of debugging. Only a person reads it: an agent, or a program sending an `Authorization` header, gets `403 person_only`.
 
 A move names another message to land before or after, never an index. An index means something different to every client the moment anyone else edits the queue, and two clients editing one queue is exactly what this surface is for. A `PATCH` that names neither `content` nor `move` is refused as `400`; an id this queue does not hold (including a move anchored to one) is `404 queued_message_not_found`.
 

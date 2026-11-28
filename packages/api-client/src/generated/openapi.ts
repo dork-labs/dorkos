@@ -17319,7 +17319,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                sessionId: string;
             };
             cookie?: never;
         };
@@ -17368,7 +17368,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                sessionId: string;
             };
             cookie?: never;
         };
@@ -17430,7 +17430,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                sessionId: string;
             };
             cookie?: never;
         };
@@ -17479,7 +17479,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                sessionId: string;
             };
             cookie?: never;
         };
@@ -17543,7 +17543,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                id: string;
+                sessionId: string;
             };
             cookie?: never;
         };

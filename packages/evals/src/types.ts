@@ -337,7 +337,7 @@ export interface EvalSandbox {
  * tool has to satisfy both:
  *
  * 1. the RUNTIME's per-tool permission prompt — an `approval_required`
- *    SessionEvent answered at `POST /api/sessions/:id/approve|deny`. This is the
+ *    SessionEvent answered at `POST /api/sessions/:id/answers` (`approve` or `deny`). This is the
  *    prompt a person answers in the chat pane, and it is what stalled every
  *    tool-executing eval before this policy existed: nothing answered, so the
  *    turn sat until the harness timed out;

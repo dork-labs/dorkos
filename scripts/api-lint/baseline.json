@@ -24,7 +24,7 @@
       "apps/server/src/services/core/hub-relay/hub-computers-openapi.ts": 5,
       "apps/server/src/services/core/hub-relay/hub-link-openapi.ts": 3,
       "apps/server/src/services/core/onboarding/onboarding-openapi.ts": 2,
-      "apps/server/src/services/core/openapi-registry.ts": 169,
+      "apps/server/src/services/core/openapi-registry.ts": 166,
       "apps/server/src/services/core/openapi/push-openapi.ts": 4,
       "apps/server/src/services/core/openapi/relay-adapters.ts": 3,
       "apps/server/src/services/core/session-relay/session-relay-openapi.ts": 2,
@@ -37,14 +37,14 @@
       "apps/server/src/services/health/account-signin-openapi.ts": 3,
       "apps/server/src/services/projects/projects-openapi.ts": 2,
       "apps/server/src/services/rooms/direct-chat/direct-chat-openapi.ts": 2,
-      "apps/server/src/services/session/asks/session-approval-openapi.ts": 2,
+      "apps/server/src/services/session/asks/session-approval-openapi.ts": 1,
       "apps/server/src/services/session/fleet/continue-openapi.ts": 5,
       "apps/server/src/services/session/local-browser/openapi.ts": 20,
       "apps/server/src/services/session/resolution/session-locations-openapi.ts": 4
     },
     "list-paging": {
-      "approvals": 2,
       "agents": 1,
+      "approvals": 2,
       "canvas": 2,
       "commands": 1,
       "connectors": 5,
@@ -96,7 +96,7 @@
       "relay": 18,
       "remote-access": 3,
       "runtimes": 8,
-      "sessions": 11,
+      "sessions": 7,
       "sign-in-landings": 2,
       "subagents": 1,
       "system": 5,
@@ -130,7 +130,7 @@
       "relay": 4,
       "runtimes": 3,
       "session-relay": 3,
-      "sessions": 2,
+      "sessions": 1,
       "tunnel": 1
     }
   }

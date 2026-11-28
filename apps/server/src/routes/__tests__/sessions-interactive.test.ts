@@ -101,7 +101,7 @@ describe('POST /api/sessions/:id/answers (answer)', () => {
     );
   });
 
-  it('returns 404 when session does not exist (submit-answers)', async () => {
+  it('returns 404 when session does not exist (answer)', async () => {
     fakeRuntime.submitAnswers.mockReturnValue(false);
     fakeRuntime.hasSession.mockReturnValue(false);
 
@@ -331,7 +331,7 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     expect(res.body.detail).toBe('No request is waiting for an answer here.');
   });
 
-  it('stale /submit-answers after the question resolved is 409 (no double-resolve)', async () => {
+  it('stale answer after the question resolved is 409 (no double-resolve)', async () => {
     // Purpose: the same single-resolve guard covers AskUserQuestion, so a
     // duplicate answer submission never re-injects answers into a resolved
     // question. First submit resolves (true), the stale second finds nothing
@@ -352,7 +352,7 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     expect(fakeRuntime.submitAnswers).toHaveBeenCalledTimes(2);
   });
 
-  it('stale /submit-elicitation after the elicitation resolved is 409 (no double-resolve)', async () => {
+  it('stale elicitation answer after the elicitation resolved is 409 (no double-resolve)', async () => {
     // Purpose: the guard also covers MCP elicitations, so a duplicate response
     // never resolves a closed elicitation a second time. First submit resolves
     // (true), the stale second finds nothing (false) → 409.
@@ -402,10 +402,10 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     expect(res.body.detail).toBe('No request is waiting for an answer here.');
   });
 
-  it('stale /submit-elicitation on a session that has since ended is 404 not_found, not 409', async () => {
+  it('stale elicitation answer on a session that has since ended is 404 not_found, not 409', async () => {
     // Purpose: completes the single-resolve matrix for elicitations. The stale
     // (409) branch is covered above; this pins the session-gone (404) branch so
-    // all three resolve verbs (approve/deny, submit-answers, submit-elicitation)
+    // all three kinds of answer (approve/deny, answer, elicitation)
     // have BOTH the stale→409 and gone→404 cases. Without this, a recovered
     // elicitation card clicked after a restart could surface an ambiguous status.
     fakeRuntime.submitElicitation.mockReturnValue(false);

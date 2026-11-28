@@ -820,7 +820,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(resumed.frames.map((f) => f.event)).toEqual(['text_delta', 'turn_end']);
     });
 
-    it('POST /:id/approve routes to test-mode runtime', async () => {
+    it('POST /:id/answers (approve) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
@@ -834,7 +834,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(res.status).toBe(404);
     });
 
-    it('POST /:id/deny routes to test-mode runtime', async () => {
+    it('POST /:id/answers (deny) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
@@ -846,7 +846,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(claudeSpy).not.toHaveBeenCalled();
     });
 
-    it('POST /:id/batch-approve routes to test-mode runtime', async () => {
+    it('POST /:id/answers (batch-approve) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
@@ -859,7 +859,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(res.status).toBe(200);
     });
 
-    it('POST /:id/batch-deny routes to test-mode runtime', async () => {
+    it('POST /:id/answers (batch-deny) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
@@ -872,7 +872,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(res.status).toBe(200);
     });
 
-    it('POST /:id/submit-answers routes to test-mode runtime', async () => {
+    it('POST /:id/answers (submit-answers) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'submitAnswers');
       const claudeSpy = vi.spyOn(claude, 'submitAnswers');
 
@@ -884,7 +884,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(claudeSpy).not.toHaveBeenCalled();
     });
 
-    it('POST /:id/submit-elicitation routes to test-mode runtime', async () => {
+    it('POST /:id/answers (submit-elicitation) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'submitElicitation');
       const claudeSpy = vi.spyOn(claude, 'submitElicitation');
 

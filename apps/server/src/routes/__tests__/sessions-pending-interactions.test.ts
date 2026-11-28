@@ -405,34 +405,30 @@ describe('GET /api/sessions/pending-interactions', () => {
 
 describe('who may answer a prompt', () => {
   /**
-   * The six ways to answer, each with a body its route accepts and how many
-   * prompts that body answers — two for the batch routes, one for the rest.
+   * The six kinds of answer the one door takes (DOR-4982), each with a body it
+   * accepts and how many prompts that body answers: two for a batch, one for the rest.
    */
   const ANSWER_ROUTES = [
-    { name: 'approve', path: 'approve', body: { toolCallId: 'tc-1' }, answers: 1 },
-    { name: 'deny', path: 'deny', body: { toolCallId: 'tc-1' }, answers: 1 },
+    { name: 'approve', body: { kind: 'approve', toolCallId: 'tc-1' }, answers: 1 },
+    { name: 'deny', body: { kind: 'deny', toolCallId: 'tc-1' }, answers: 1 },
     {
-      name: 'batch-approve',
-      path: 'batch-approve',
-      body: { toolCallIds: ['tc-1', 'tc-2'] },
+      name: 'approve-batch',
+      body: { kind: 'approve-batch', toolCallIds: ['tc-1', 'tc-2'] },
       answers: 2,
     },
     {
-      name: 'batch-deny',
-      path: 'batch-deny',
-      body: { toolCallIds: ['tc-1', 'tc-2'] },
+      name: 'deny-batch',
+      body: { kind: 'deny-batch', toolCallIds: ['tc-1', 'tc-2'] },
       answers: 2,
     },
     {
-      name: 'submit-answers',
-      path: 'submit-answers',
-      body: { toolCallId: 'tc-1', answers: { '0': 'Blue' } },
+      name: 'answer',
+      body: { kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Blue' } },
       answers: 1,
     },
     {
-      name: 'submit-elicitation',
-      path: 'submit-elicitation',
-      body: { interactionId: 'tc-1', action: 'accept' },
+      name: 'elicitation',
+      body: { kind: 'elicitation', interactionId: 'tc-1', action: 'accept' },
       answers: 1,
     },
   ] as const;
@@ -451,23 +447,23 @@ describe('who may answer a prompt', () => {
    * a route wired to the wrong runtime method fails here instead of quietly
    * asserting nothing.
    *
-   * @param name - Which of the six routes the case drove.
+   * @param name - Which of the six kinds the case sent.
    */
   function answerArgs(name: (typeof ANSWER_ROUTES)[number]['name']): unknown[] {
-    if (name === 'submit-answers') {
+    if (name === 'answer') {
       return fakeRuntime.submitAnswers.mock.calls.map((call) => call.at(3));
     }
-    if (name === 'submit-elicitation') {
+    if (name === 'elicitation') {
       return fakeRuntime.submitElicitation.mock.calls.map((call) => call.at(4));
     }
     return fakeRuntime.approveTool.mock.calls.map((call) => call.at(3));
   }
 
   for (const route of ANSWER_ROUTES) {
-    describe(`POST /api/sessions/:id/${route.path}`, () => {
+    describe(`POST /api/sessions/:id/answers (${route.name})`, () => {
       it('lets a person in the cockpit answer', async () => {
         const res = await request(buildApp())
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .send(route.body);
 
         expect(res.status).toBe(200);
@@ -479,7 +475,7 @@ describe('who may answer a prompt', () => {
         // to compare and none to spoof. The token here resolves to no agent at
         // all — a revoked or expired one still means a machine is calling.
         const res = await request(buildApp())
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .set('X-DorkOS-Agent', 'a-token-that-resolves-to-nothing')
           .send(route.body);
 
@@ -494,7 +490,7 @@ describe('who may answer a prompt', () => {
         // The other half of "the requester never answers": an approval token is
         // the retry secret, and only the caller that ASKED holds one.
         const res = await request(buildApp())
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .set('X-DorkOS-Approval', 'a-retry-secret')
           .send(route.body);
 
@@ -508,7 +504,7 @@ describe('who may answer a prompt', () => {
         // than to the middleware order.
         loginEnabled = true;
         const res = await request(buildApp())
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .send(route.body);
 
         expect(res.status).toBe(401);
@@ -522,9 +518,7 @@ describe('who may answer a prompt', () => {
         loginEnabled = true;
         const app = buildApp({ user: { userId: 'user_program', credential: 'api-key' } });
 
-        const res = await request(app)
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
-          .send(route.body);
+        const res = await request(app).post(`/api/sessions/${SESSION_ID}/answers`).send(route.body);
 
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('person_only');
@@ -535,9 +529,7 @@ describe('who may answer a prompt', () => {
         loginEnabled = true;
         const app = buildApp({ user: { userId: 'user_owner', credential: 'cookie' } });
 
-        const res = await request(app)
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
-          .send(route.body);
+        const res = await request(app).post(`/api/sessions/${SESSION_ID}/answers`).send(route.body);
 
         expect(res.status).toBe(200);
       });
@@ -554,7 +546,7 @@ describe('who may answer a prompt', () => {
 
         // Once an owner exists, the person answers from their session (DOR-3330).
         const res = await request(buildApp({ user: OWNER_SESSION }))
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .send(route.body);
 
         expect(res.status).toBe(200);
@@ -567,7 +559,7 @@ describe('who may answer a prompt', () => {
         profileDisplayName = 'Ada';
 
         const res = await request(buildApp())
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .send(route.body);
 
         expect(res.status).toBe(200);
@@ -584,7 +576,7 @@ describe('who may answer a prompt', () => {
 
         // A failed lookup reads as an owner, so the person answers from their session.
         const res = await request(buildApp({ user: OWNER_SESSION }))
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .send(route.body);
 
         expect(res.status).toBe(200);
@@ -598,7 +590,7 @@ describe('who may answer a prompt', () => {
         // A placeholder here would print "Already answered by You" in a window
         // that was not the one that answered.
         const res = await request(buildApp())
-          .post(`/api/sessions/${SESSION_ID}/${route.path}`)
+          .post(`/api/sessions/${SESSION_ID}/answers`)
           .send(route.body);
 
         expect(res.status).toBe(200);

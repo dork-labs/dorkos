@@ -18,7 +18,7 @@ import {
 } from '@dorkos/shared/schemas';
 import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
-const params = z.object({ id: z.string().uuid() });
+const params = z.object({ sessionId: z.string().uuid() });
 const error = problemResponse;
 const noLimit = error('The session has not run out of usage, so there is nothing to change.');
 const peopleOnly = error('Only a person can move or hold a session; an agent identity is refused.');
