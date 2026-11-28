@@ -66,6 +66,7 @@ async function call(actor: Actor, endpoint: string, body: object = {}, method = 
       c.set('user', {
         userId: actor === 'teammate' ? 'other' : 'owner',
         credential: actor === 'key' ? 'api-key' : 'cookie',
+        ...(actor === 'key' && { credentialId: 'key-1' }),
       });
     c.set('body', body);
     await next();

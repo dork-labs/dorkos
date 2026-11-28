@@ -59,7 +59,8 @@ export const harnessState = {
   /** The stored permission preset the shipped decisions reader sees. */
   storedPreset: 'trusted',
   /** Stands in for `sessionGate`'s resolved user, when a case signs one in. */
-  signedInUser: undefined as { userId: string; credential: 'cookie' | 'api-key' } | undefined,
+  signedInUser: undefined as
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined,
 };
 
 /**

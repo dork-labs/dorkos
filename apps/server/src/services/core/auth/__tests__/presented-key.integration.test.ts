@@ -11,7 +11,9 @@
  * code alone.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +28,12 @@ import { ownerOnlyAudience, readCallerPrincipal } from '../../../../lib/caller-p
 import { logger } from '../../../../lib/logger.js';
 import { presentsProgramCredential } from '../../../../lib/http/program-credential.js';
 import { isPersonTurn, requireOperatorCookieUnderLogin } from '../../../../lib/caller-authority.js';
-import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
+import { composedListener } from '../../../../http/__tests__/composed-listener.js';
+import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js';
+import { Hono } from 'hono';
+import type { ApiEnv } from '../../../../http/api-chain.js';
+import { env } from '../../../../env.js';
+import { addTestControlGroup } from '../../../../routes/test-control.js';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 
@@ -117,12 +124,15 @@ const upgrade = (headers: IncomingHttpHeaders, rawHeaders?: string[]) => {
   );
 };
 
-/** Two `Authorization: Bearer` headers, as Node's raw list keeps them; `headers` keeps the first. */
+/**
+ * Two `Authorization: Bearer` headers, as Node's raw list keeps them, spelled
+ * in two cases; `headers` keeps the first.
+ */
 function twoBearers(): { headers: IncomingHttpHeaders; raw: string[] } {
   const first = `Bearer ${keys.good}`;
   return {
     headers: { authorization: first },
-    raw: ['host', 'localhost:4242', 'Authorization', first, 'Authorization', `Bearer ${keys.good}`],
+    raw: ['host', 'localhost:4242', 'authorization', first, 'AUTHORIZATION', `Bearer ${keys.good}`],
   };
 }
 
@@ -306,15 +316,58 @@ describe('the test-mode services that take bearers of their own', () => {
     expect(await gate(bogus, 'POST', '/api/test/fake-inferences')).toEqual({ allowed: false });
   });
 
-  it('are not there at all in a composition without the test routes', async () => {
-    target.mount(honoGroupListener([]));
-    for (const route of ['/api/test/mcp-oauth/mcp', '/api/test/fake-inference/v1/chat']) {
+  it('answer 404 in a production composition, whatever bearer is sent', async () => {
+    // The server's real routing, with no test runtime and no test-control deps.
+    expect(env.DORKOS_TEST_RUNTIME).toBe(false);
+    // Hang a group under `/api/test` as test-mode boot hangs the fake inference
+    // stream. The real one refuses to be built outside test mode; this stand-in
+    // answers, so only the composition itself can keep it off a production server.
+    const standIn = new Hono<ApiEnv>();
+    standIn.post('/v1/chat/completions', (c) => c.json({ stood: 'in' }));
+    addTestControlGroup('/fake-inference', standIn);
+    target.mount(composedListener(new MainRequestAdmission()));
+    for (const route of [
+      '/api/test/mcp-oauth/mcp',
+      '/api/test/mcp-oauth/token',
+      '/api/test/fake-inference/v1/chat/completions',
+    ]) {
       const res = await request(target.server)
         .post(route)
         .set('Authorization', 'Bearer bogus')
         .send({});
       expect(res.status, route).toBe(404);
     }
+  });
+});
+
+describe('two Authorization headers on the wire', () => {
+  /**
+   * Send a request through the server's real chain with a real Node client, to
+   * a path no route serves: past the gate it is a 404, refused it is a 401.
+   */
+  function send(authorization: string | string[]): Promise<number> {
+    target.mount(composedListener(new MainRequestAdmission()));
+    const { port } = target.server.address() as AddressInfo;
+    return new Promise((resolve, reject) => {
+      const req = httpRequest({
+        host: '127.0.0.1',
+        port,
+        path: '/api/no-door-here',
+        method: 'GET',
+      });
+      req.setHeader('Authorization', authorization);
+      req.on('response', (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
+  it('are refused, though one of them alone passes', async () => {
+    expect(await send(`Bearer ${keys.good}`)).toBe(404);
+    expect(await send([`Bearer ${keys.good}`, `Bearer ${keys.good}`])).toBe(401);
   });
 });
 

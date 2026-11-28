@@ -74,7 +74,8 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
   let schedule: Task;
   let runId: string;
   let scheduler: TaskSchedulerService;
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
 
   beforeEach(() => {
     state.authEnabled = false;
@@ -162,7 +163,7 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
       // The exploit shape: an agent reads a per-user API key off `~/.dork`,
       // which `sessionGate` accepts as an identity, and drops its agent header.
       // Only a browser cookie separates it from the cockpit.
-      signedInUser = { userId: 'user_key', credential: 'api-key' };
+      signedInUser = { userId: 'user_key', credential: 'api-key', credentialId: 'key-1' };
 
       const res = await request(fixtureServer).delete(`/api/tasks/${schedule.id}`);
 
@@ -183,7 +184,7 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
     });
 
     it('refuses a cancel from a caller with no session cookie', async () => {
-      signedInUser = { userId: 'user_key', credential: 'api-key' };
+      signedInUser = { userId: 'user_key', credential: 'api-key', credentialId: 'key-1' };
 
       const res = await request(fixtureServer).post(`/api/tasks/runs/${runId}/cancel`);
 

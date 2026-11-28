@@ -80,7 +80,7 @@ const CALLERS: ProbeCaller[] = [
   {
     name: 'a program holding a per-user API key, with login on (the DOR-474 caller)',
     loginEnabled: true,
-    user: { userId: 'user_program', credential: 'api-key' },
+    user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
     isPerson: false,
   },
   {

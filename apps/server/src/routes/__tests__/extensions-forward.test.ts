@@ -94,8 +94,7 @@ let service: RoomService;
 let chats: DirectChats;
 let roomStore: ReturnType<typeof createRoomSubsystem>['store'];
 let ownerAuthorId: string;
-let signedInUser:
-  { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 let statusOf: Record<string, string>;
 /** Every turn a post started, with the ceiling it ran under. */
 const turns: RoomTurnRequest[] = [];
@@ -395,7 +394,7 @@ describe('the forward bar', () => {
   });
 
   it('refuses an API key', async () => {
-    signedInUser = { userId: 'acct-owner', credential: 'api-key' };
+    signedInUser = { userId: 'acct-owner', credential: 'api-key', credentialId: 'key-1' };
     await expectRefused(request(server).post(FORWARD).set(APP), 'api key');
   });
 

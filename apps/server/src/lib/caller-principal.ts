@@ -38,7 +38,10 @@ export type CallerPrincipal =
    * `send-to-an-agent` §8.2).
    */
   | { readonly kind: 'program'; readonly userId: string; readonly keyId: string }
-  /** Anything presenting `X-DorkOS-Agent`, resolved or not. */
+  /**
+   * Anything presenting `X-DorkOS-Agent`, resolved or not; or a per-user key
+   * with no record id, which names no program and so is never the person.
+   */
   | { readonly kind: 'agent' }
   /** Somebody clicking a button on a chat platform. Never arrives over HTTP. */
   | {

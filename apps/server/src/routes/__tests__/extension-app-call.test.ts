@@ -95,7 +95,9 @@ const fixtureTarget = swappableServer();
 const server = fixtureTarget.server;
 
 /** The person the session gate proved, per request: a cookie session by default. */
-let user: { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let user:
+  | { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string; sessionId?: string }
+  | undefined;
 
 beforeEach(() => {
   seen.length = 0;
@@ -335,7 +337,7 @@ describe('who the calling app is (Security 2026-11-10)', () => {
 
   it('refuses an API key that mints, or sends a token or the header', async () => {
     const token = await mint('reports');
-    user = { userId: 'u1', credential: 'api-key' };
+    user = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
     const minted = await mintRequest('reports');
     expect(minted.status).toBe(403);
     const withToken = await request(server)

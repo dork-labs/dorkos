@@ -147,7 +147,7 @@ describe('POST /api/lan-access { enabled: true }', () => {
   it('refuses a person at this computer who is not the owner, and an API key', async () => {
     for (const user of [
       { userId: 'guest', credential: 'cookie' as const },
-      { userId: 'owner', credential: 'api-key' as const },
+      { userId: 'owner', credential: 'api-key' as const, credentialId: 'key-1' },
     ]) {
       vi.mocked(decideSessionGate).mockResolvedValueOnce({ allowed: true, user });
       const res = await request(app()).post('/api/lan-access').send({ enabled: true });

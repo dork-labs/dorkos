@@ -405,9 +405,10 @@ export function presentsProgram(facts: Pick<RequestFacts, 'headers' | 'agentIden
  *   must be a browser session (never a per-user API key) of the install's
  *   owner. With none, the request must be at this computer, the gate must have
  *   been open (this computer does not ask for a password) AND the request must
- *   carry no `Authorization`, `X-Api-Key` or `Proxy-Authorization` header: an
- *   API key, an MCP token or a turn's bearer is a program, not the app, even
- *   where the open gate never read it.
+ *   present no program credential (`lib/http/program-credential.ts`): a bearer
+ *   key, an `X-Api-Key`, a `Proxy-Authorization` or any other `Authorization`
+ *   scheme is a program, not the app. A tunnel's Basic auth is no credential,
+ *   so it does not count against the person.
  *
  * With no owner yet, a program on this machine that sends no agent header and
  * no credential header reads as the app (DOR-505); once an owner exists it

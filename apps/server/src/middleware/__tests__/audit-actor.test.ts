@@ -185,7 +185,10 @@ describe('auditActorForRequest', () => {
 
   it('names the agent a resolved token names', () => {
     const scope = actorFor(request('/api/config', { 'x-dorkos-agent': 't' }), {
-      locals: { agentIdentity: AGENT, user: { userId: 'u1', credential: 'api-key' } },
+      locals: {
+        agentIdentity: AGENT,
+        user: { userId: 'u1', credential: 'api-key', credentialId: 'key-123' },
+      },
     });
     expect(scope).toMatchObject({ actor: { kind: 'agent', name: 'Scout' }, surface: 'http' });
     expect(scope!.actor.accountId).toMatch(/^unregistered:/);
@@ -224,6 +227,15 @@ describe('auditActorForRequest', () => {
       name: 'Program dk_ab',
       programId: 'key-456',
     });
+  });
+
+  it('names a key with no record id as unidentified, never its owner', () => {
+    owner = { id: 'u1', name: 'Dorian' };
+    const scope = actorFor(request('/api/config'), {
+      locals: { user: { userId: 'u1', credential: 'api-key' } },
+    });
+    expect(scope!.actor).toMatchObject({ accountId: 'unidentified', kind: 'external' });
+    expect(scope!.credential).toBeUndefined();
   });
 
   it('names a signed-in person in the app', () => {

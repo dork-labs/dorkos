@@ -175,8 +175,7 @@ function stagingDir(): string {
 }
 
 /** Who `sessionGate` resolved, as a test sets it; nobody by default (login off). */
-let signedInUser:
-  { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
 const server = listeningServer(
   honoGroupListener(
@@ -380,7 +379,7 @@ describe('the DorkOS account owner bar', () => {
 
     it('with login on, refuses the owner’s API key without a browser session', async () => {
       posture.authEnabled = true;
-      signedInUser = { userId: OWNER_ID, credential: 'api-key' };
+      signedInUser = { userId: OWNER_ID, credential: 'api-key', credentialId: 'key-1' };
       const res = await send(write).expect(403);
       expect(refusalOf(res.body).code).toBe('person_only');
       expect(write.effect).not.toHaveBeenCalled();

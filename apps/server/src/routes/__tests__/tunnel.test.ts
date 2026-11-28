@@ -543,9 +543,9 @@ describe('Tunnel Route', () => {
           key === 'auth' ? { enabled: true } : undefined
         );
 
-        const res = await request(appWithCaller({ userId: 'u1', credential: 'api-key' })).post(
-          '/api/tunnel/start'
-        );
+        const res = await request(
+          appWithCaller({ userId: 'u1', credential: 'api-key', credentialId: 'key-1' })
+        ).post('/api/tunnel/start');
 
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('person_only');

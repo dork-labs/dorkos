@@ -102,7 +102,11 @@ describe('authorizeStreamUpgrade', () => {
 
   it('accepts a per-user API key exactly as the HTTP gate does', async () => {
     configGet.mockReturnValue({ enabled: true });
-    verifyRequestAuth.mockResolvedValue({ userId: 'user-1', credential: 'api-key' });
+    verifyRequestAuth.mockResolvedValue({
+      userId: 'user-1',
+      credential: 'api-key',
+      credentialId: 'key-1',
+    });
 
     const result = await authorizeStreamUpgrade(
       upgrade({ authorization: 'Bearer key' }),

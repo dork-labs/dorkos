@@ -51,7 +51,11 @@ const server = listeningServer(
     {
       before: async (c, next) => {
         if (caller.credential)
-          c.set('user', { userId: 'user_owner', credential: caller.credential });
+          c.set('user', {
+            userId: 'user_owner',
+            credential: caller.credential,
+            ...(caller.credential === 'api-key' && { credentialId: 'key-1' }),
+          });
         await next();
       },
     }

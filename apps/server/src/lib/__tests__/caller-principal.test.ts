@@ -59,6 +59,14 @@ describe('readCallerPrincipal', () => {
     expect(principal).toEqual({ kind: 'program', userId: 'user_owner', keyId: 'key_1' });
   });
 
+  it('calls a key caller with no record id an agent: it names no program, never the person', () => {
+    const principal = principalOf(
+      requestWith(),
+      responseWith({ user: { userId: 'user_owner', credential: 'api-key' } })
+    );
+    expect(principal).toEqual({ kind: 'agent' });
+  });
+
   it('calls a caller whose agent token resolved an agent', () => {
     const principal = principalOf(
       requestWith({ [AGENT_IDENTITY_HEADER]: 'tok_good' }),

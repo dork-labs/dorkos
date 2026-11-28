@@ -185,7 +185,8 @@ export interface MarketplaceHarness {
   /** Set to make a request look like an agent's rather than the app's. */
   agentHeader: string | undefined;
   /** Stands in for what the session gate attaches once login is on. */
-  signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
   /** The capability registry the tier gate reads. */
   gateRegistry: CapabilityRegistry;
   /** Remount the routes on a real `PackageFetcher` over this test's cache. */

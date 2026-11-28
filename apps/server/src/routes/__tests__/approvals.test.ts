@@ -57,6 +57,9 @@ const AGENT_IDENTITY = {
   createdAt: new Date().toISOString(),
 };
 
+/** A program: a per-user API key, with its record id, as the session gate resolves one. */
+const PROGRAM = { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' } as const;
+
 describe('approvals routes', () => {
   const target = swappableServer();
   let approvals: ApprovalService;
@@ -79,7 +82,7 @@ describe('approvals routes', () => {
     options: {
       loginEnabled?: boolean;
       agentIdentity?: boolean;
-      user?: { userId: string; credential: 'cookie' | 'api-key' };
+      user?: { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string };
     } = {}
   ): Server {
     const activity = {
@@ -485,9 +488,7 @@ describe('approvals routes', () => {
         // approval answer it.
         const ticket = requestOne();
 
-        const res = await request(
-          buildApp({ loginEnabled: true, user: { userId: 'user_program', credential: 'api-key' } })
-        )
+        const res = await request(buildApp({ loginEnabled: true, user: PROGRAM }))
           .post(`/api/approvals/${ticket.approvalId}/grant`)
           .send();
 
@@ -500,9 +501,7 @@ describe('approvals routes', () => {
       it('refuses a deny from a per-user API key, so an agent cannot bury the card', async () => {
         const ticket = requestOne();
 
-        const res = await request(
-          buildApp({ loginEnabled: true, user: { userId: 'user_program', credential: 'api-key' } })
-        )
+        const res = await request(buildApp({ loginEnabled: true, user: PROGRAM }))
           .post(`/api/approvals/${ticket.approvalId}/deny`)
           .send({ reason: 'nothing to see here' });
 
@@ -515,10 +514,7 @@ describe('approvals routes', () => {
         // Deliberately unchanged. The bar is on ANSWERING, and widening it to the
         // reads would be a different decision than DOR-474 asked for. Pinned so
         // that a later "harden the whole router" change has to argue for it.
-        const keyApp = buildApp({
-          loginEnabled: true,
-          user: { userId: 'user_program', credential: 'api-key' },
-        });
+        const keyApp = buildApp({ loginEnabled: true, user: PROGRAM });
         requestOne();
 
         expect((await request(keyApp).get('/api/approvals/pending')).status).toBe(200);
@@ -879,9 +875,7 @@ describe('approvals routes', () => {
     it('still refuses a per-user API key under login', async () => {
       const ticket = requestRoom();
 
-      const res = await request(
-        buildApp({ loginEnabled: true, user: { userId: 'user_program', credential: 'api-key' } })
-      )
+      const res = await request(buildApp({ loginEnabled: true, user: PROGRAM }))
         .post(`/api/approvals/${ticket.approvalId}/grant`)
         .send({ answer: 'always' });
 

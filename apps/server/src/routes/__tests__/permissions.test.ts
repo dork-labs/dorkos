@@ -39,7 +39,7 @@ describe('permission routes', () => {
     options: {
       loginEnabled?: boolean;
       agentIdentity?: boolean;
-      user?: { userId: string; credential: 'cookie' | 'api-key' };
+      user?: { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string };
     } = {}
   ): { app: Server; world: ReturnType<typeof createPermissionWorld> } {
     const world = createPermissionWorld({ preset: 'full', agents: TWO_AGENTS });
@@ -122,7 +122,7 @@ describe('permission routes', () => {
     it.each(WRITES)('with login on, refuses a per-user API key: $method $path', async (write) => {
       const { app } = build({
         loginEnabled: true,
-        user: { userId: 'user_program', credential: 'api-key' },
+        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
       });
       const res = await send(app, write);
       expect(res.status).toBe(403);
@@ -242,7 +242,7 @@ describe('permission routes', () => {
     it('with login on, refuses a per-user API key', async () => {
       const { app, world } = build({
         loginEnabled: true,
-        user: { userId: 'user_program', credential: 'api-key' },
+        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
       });
       await world.service.setDefaults(
         { areas: { rooms: 'ask' }, surface: 'settings' },

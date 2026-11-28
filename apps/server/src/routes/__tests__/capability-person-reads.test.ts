@@ -171,6 +171,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
         c.set('user', {
           userId: 'owner',
           credential: caller.credential,
+          ...(caller.credential === 'api-key' && { credentialId: 'key-1' }),
           sessionId: c.req.header('X-Test-Sign-In') ?? caller.sessionId ?? 's',
           route: 'wifi',
         });

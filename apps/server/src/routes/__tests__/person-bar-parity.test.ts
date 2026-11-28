@@ -179,7 +179,7 @@ describe('every refusal is the same on every door', () => {
     [
       'a key-only caller with login on',
       true,
-      { userId: 'owner', credential: 'api-key' },
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
       { Authorization: 'Bearer made-up-key' },
       SIGN_IN,
     ],

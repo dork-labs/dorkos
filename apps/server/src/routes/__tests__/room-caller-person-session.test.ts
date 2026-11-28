@@ -53,7 +53,11 @@ describe('resolveCaller with an owner', () => {
   });
 
   it('never lets a key write as the owner, though it reads as them', () => {
-    const key = { userId: 'user_owner', credential: 'api-key' as const };
+    const key = {
+      userId: 'user_owner',
+      credential: 'api-key' as const,
+      credentialId: 'key-1',
+    };
     expect(resolveCaller(facts(key), 'read').id).toBe('owner-author');
     expect(() => resolveCaller(facts(key), 'write')).toThrow(
       expect.objectContaining({ code: 'PERSON_SESSION_REQUIRED' })

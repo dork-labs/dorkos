@@ -119,7 +119,7 @@ async function resolveReviewRequester(
   // that carries one and reaches here is the program it names.
   const user = requestUser(c);
   if (user?.credential === 'api-key') {
-    if (user?.credential !== 'api-key' || !user.credentialId) return programKeyRequired(c);
+    if (!user.credentialId) return programKeyRequired(c);
     const owner = deps.resolveOwner(user);
     if (!owner) return ownerUnverified(c);
     return { kind: 'program', requesterId: user.credentialId, owner };

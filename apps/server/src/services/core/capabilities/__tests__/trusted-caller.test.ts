@@ -173,7 +173,7 @@ describe('who may be trusted', () => {
       trustedCaller({
         agentIdentityPresented: false,
         approvalTokenPresented: false,
-        user: { userId: 'user_program', credential: 'api-key' },
+        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
         loginEnabled: () => true,
       })
     ).toBeUndefined();
