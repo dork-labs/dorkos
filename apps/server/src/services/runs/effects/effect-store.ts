@@ -92,26 +92,10 @@ function parseJson(json: string | null): unknown {
   }
 }
 
-/** A stored row as the store answers it. */
+/** A stored row as the store answers it: its JSON columns parsed. */
 function toEffect(row: TurnEffectRow): TurnEffect {
-  return {
-    id: row.id,
-    kind: row.kind,
-    key: row.key,
-    runId: row.runId,
-    sessionId: row.sessionId,
-    payload: parseJson(row.payloadJson),
-    delivery: row.delivery,
-    state: row.state,
-    availableAt: row.availableAt,
-    notAfter: row.notAfter,
-    leaseOwner: row.leaseOwner,
-    leaseUntil: row.leaseUntil,
-    attempts: row.attempts,
-    outcome: parseJson(row.outcome),
-    createdAt: row.createdAt,
-    settledAt: row.settledAt,
-  };
+  const { payloadJson, outcome, ...columns } = row;
+  return { ...columns, payload: parseJson(payloadJson), outcome: parseJson(outcome) };
 }
 
 /** A lease, as the worker that holds it names it. */
@@ -511,6 +495,22 @@ export class EffectStore {
         settledAt: new Date(this.now()).toISOString(),
       })
       .where(and(this.startsOf(runId), inArray(turnEffects.state, OPEN_STATES)))
+      .run();
+  }
+
+  /**
+   * Cut one top-level key out of a run's `start_turn` payloads, in the caller's
+   * write: what a payload keeps only for a while (§3.7, `composer-words.ts`).
+   *
+   * @param runId - The run.
+   * @param field - The payload's own key.
+   */
+  cutStartField(runId: string, field: string): void {
+    const path = `$.${field}`;
+    this.db
+      .update(turnEffects)
+      .set({ payloadJson: sql`json_remove(${turnEffects.payloadJson}, ${path})` })
+      .where(and(this.startsOf(runId), sql`json_valid(${turnEffects.payloadJson})`))
       .run();
   }
 
