@@ -6,16 +6,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/browser/egress/broker/live/live-authority.ts": {
-      "space": 0,
-      "frontDoor": 3,
-      "tables": 1
-    },
-    "src/services/browser/egress/broker/live/private-composition.ts": {
-      "space": 0,
-      "frontDoor": 1,
-      "tables": 0
-    },
     "src/services/core/agent-computer/agent-gate.ts": {
       "space": 1,
       "frontDoor": 0,
@@ -73,7 +63,7 @@
     },
     "src/services/core/session-relay/index.ts": {
       "space": 2,
-      "frontDoor": 1,
+      "frontDoor": 0,
       "tables": 0
     },
     "src/services/core/session-relay/live-deps.ts": {
@@ -98,12 +88,12 @@
     },
     "src/services/core/streams/stream-upgrade-auth.ts": {
       "space": 1,
-      "frontDoor": 3,
+      "frontDoor": 1,
       "tables": 0
     },
     "src/services/core/streams/upgrade-router.ts": {
       "space": 0,
-      "frontDoor": 6,
+      "frontDoor": 3,
       "tables": 0
     },
     "src/services/diff/diff-capabilities.ts": {
@@ -659,11 +649,6 @@
     "src/services/session/browser-viewers/viewer-person.ts": {
       "space": 1,
       "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/browser-viewers/viewer-registry.ts": {
-      "space": 0,
-      "frontDoor": 1,
       "tables": 0
     },
     "src/services/session/fleet/auto-handoff.ts": {

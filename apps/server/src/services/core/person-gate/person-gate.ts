@@ -1,0 +1,169 @@
+/**
+ * The person gate (spec `computer-side-starts-alone` §7.5): the few front-door
+ * checks computer-side code makes about a person, handed in rather than
+ * imported from `core/auth`.
+ *
+ * The socket upgrade router and its credential gate, the browser viewers, the
+ * session relay's dialer and the private browser authority each need to know
+ * something about the person behind a request: whether the gate asks this
+ * request for a credential, who a credential proves, whether Wi-Fi may open
+ * this socket, whether an owner exists, and to close what a sign-in held open
+ * when it ends. The full server composes this interface from `core/auth` at
+ * startup (`startup/person-gate.ts`). A computer entry serves no person, so it
+ * composes none.
+ *
+ * **Unwired, it fails closed.** Every yes/no question answers the refusing
+ * way: no request needs only "open" access, no credential proves anyone, Wi-Fi
+ * opens nothing, nobody owns this computer, it may not be exposed, and a live
+ * connection that asks to be registered is closed at once, since nothing could
+ * close it when its sign-in ends.
+ *
+ * A port (`PORTS` in `eslint-rules/import-boundary.js`): every computer-side
+ * domain that serves a person imports it, so it imports no domain, only
+ * types from outside `services/`.
+ *
+ * @module services/core/person-gate/person-gate
+ */
+import type { IncomingMessage } from 'node:http';
+import type { RequestFacts } from '../../../http/request-facts.js';
+
+/**
+ * What a request needs at a gated surface: nothing (`open`), a person's
+ * credential, an agent's (an agent computer), or nothing at all lets it in.
+ */
+export type PersonGateAccess = 'open' | 'credential' | 'agent' | 'refused';
+
+/** A request's facts as the gate reads them: its raw headers, TCP peer and listener. */
+export type PersonRequestFacts = Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>;
+
+/** Who a credential proved, and which credential proved it (the session gate's `user`). */
+export type PersonGateUser = NonNullable<RequestFacts['user']>;
+
+/** A `stream` a client reopens when it drops, or a `terminal` holding a shell. */
+export type LiveConnectionKind = 'stream' | 'terminal';
+
+/** The account that owns this install. */
+export interface PersonAccount {
+  /** The account id. */
+  readonly id: string;
+  /** Its display name. */
+  readonly name: string;
+}
+
+/** The person a session cookie proved, at this computer. */
+export interface CookiePerson {
+  /** The sign-in's session id (never its token). */
+  readonly sessionId: string;
+  /** The signed-in account. */
+  readonly userId: string;
+}
+
+/**
+ * A stored sign-in, read fresh. Callers may digest the whole record; only
+ * these fields are read by name.
+ */
+export interface PersonSessionRecord {
+  /** The session id. */
+  readonly id: string;
+  /** The account it signs in. */
+  readonly userId: string;
+  /** When it ends. */
+  readonly expiresAt: Date;
+}
+
+/** The front-door checks computer-side code makes about a person. */
+export interface PersonGate {
+  /**
+   * What this request needs at a gated surface, read per request from the
+   * live settings. Unwired: `refused`.
+   *
+   * @param facts - The request's facts.
+   */
+  accessFor(facts: PersonRequestFacts): PersonGateAccess;
+  /**
+   * Who the request's session cookie or per-user API key proves. Never
+   * throws. Unwired: nobody (`null`).
+   *
+   * @param facts - The request's facts.
+   */
+  verifyPerson(facts: PersonRequestFacts): Promise<PersonGateUser | null>;
+  /**
+   * Register one live thing a cookie session holds open, so ending the
+   * sign-in closes it. Unwired: `close` runs at once.
+   *
+   * @param sessionId - The sign-in's session id.
+   * @param userId - The signed-in account.
+   * @param close - Ends it. Called at most once.
+   * @param kind - What it is.
+   * @returns Unregister, for when it ends by itself.
+   */
+  registerLiveConnection(
+    sessionId: string,
+    userId: string,
+    close: () => void,
+    kind?: LiveConnectionKind
+  ): () => void;
+  /**
+   * Whether the Wi-Fi level refuses this socket upgrade. Unwired: `true`.
+   *
+   * @param req - The upgrade request.
+   * @param pathname - The parsed pathname the router routes on.
+   */
+  refusesUpgradeFromWifi(
+    req: Pick<IncomingMessage, 'headers' | 'socket' | 'url'>,
+    pathname: string
+  ): boolean;
+  /** Whether this computer may be reached from other devices. Unwired: `false`. */
+  canExpose(): boolean;
+  /** The account that owns this install, or `null`. Unwired: `null`. */
+  ownerAccount(): PersonAccount | null;
+  /**
+   * The person a `Cookie` header's session proves, read from the store (no
+   * cookie cache, no refresh), and only when that session works at this
+   * computer. Unwired: `null`.
+   *
+   * @param cookie - The raw `Cookie` header.
+   */
+  cookiePersonAtThisComputer(cookie: string | undefined): Promise<CookiePerson | null>;
+  /**
+   * The stored sign-in with this id, or `null`. Unwired: `null`.
+   *
+   * @param sessionId - The session id.
+   */
+  sessionRecord(sessionId: string): PersonSessionRecord | null;
+}
+
+/** The person gate before startup hands one over: every answer refuses. */
+export const UNWIRED_PERSON_GATE: PersonGate = Object.freeze({
+  accessFor: () => 'refused' as const,
+  verifyPerson: async () => null,
+  registerLiveConnection: (_sessionId: string, _userId: string, close: () => void) => {
+    try {
+      close();
+    } catch {
+      // Closing is best effort; nothing stays registered either way.
+    }
+    return () => {};
+  },
+  refusesUpgradeFromWifi: () => true,
+  canExpose: () => false,
+  ownerAccount: () => null,
+  cookiePersonAtThisComputer: async () => null,
+  sessionRecord: () => null,
+});
+
+let wired: PersonGate | undefined;
+
+/**
+ * Hand computer-side code the person gate, or clear it.
+ *
+ * @param next - The gate, or `undefined` to clear it.
+ */
+export function setPersonGate(next: PersonGate | undefined): void {
+  wired = next;
+}
+
+/** The person gate, or the refusing one before startup hands it over. */
+export function personGate(): PersonGate {
+  return wired ?? UNWIRED_PERSON_GATE;
+}

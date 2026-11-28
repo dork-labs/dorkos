@@ -57,6 +57,12 @@ export const PORTS = [
       'spec computer-side-starts-alone §5.1 (C9a: kernel homes, so no tool file imports runtimes/)',
   },
   {
+    path: 'core/person-gate/person-gate',
+    reason:
+      'The front-door checks about a person (the socket gate, credential check, Wi-Fi level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',
+    record: 'spec computer-side-starts-alone §7.5 (C6: front-door checks handed in)',
+  },
+  {
     path: 'core/tool-names/tool-names',
     reason:
       'How the DorkOS tool server and its tools are named on each runtime: tool files and prompt blocks in many domains spell them, and it imports no domain.',

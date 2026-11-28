@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
-import { session, workspaces, eq, type Db } from '@dorkos/db';
-import { fromNodeHeaders, type Auth } from '../../../../core/auth/index.js';
-import { findOwnerAccount } from '../../../../core/auth/accounts.js';
-import { sessionWorksOn } from '../../../../core/auth/sessions/session-route.js';
+import { workspaces, eq, type Db } from '@dorkos/db';
+import type { PersonGate } from '../../../../core/person-gate/person-gate.js';
 import type { ConfigManager } from '../../../../core/config-manager.js';
 import {
   constructOwnedBrowserEngine,
@@ -64,6 +62,12 @@ export interface PrivateLiveNetworkPreparation {
   activate(receiver: PrivateBrowserRetirementReceiver, peer: PrivateLiveNetworkPeer): Promise<void>;
 }
 
+/** The person checks the authority makes: the owner, a fresh cookie check, a stored sign-in. */
+export type BrowserPersonChecks = Pick<
+  PersonGate,
+  'ownerAccount' | 'cookiePersonAtThisComputer' | 'sessionRecord'
+>;
+
 /**
  * Private authenticated fixture composition only. This does not supply production
  * enable/readiness defaults. Current SQL facts are re-read at every forwarding fence.
@@ -71,7 +75,7 @@ export interface PrivateLiveNetworkPreparation {
 export function createLiveBrowserAuthority(options: {
   scope: 'private-fixture';
   db: Db;
-  auth: Auth;
+  person: BrowserPersonChecks;
   config: Pick<ConfigManager, 'get' | 'onChange'>;
   inventory: ReturnType<typeof createServerInventory>;
   policyRevision: number;
@@ -131,12 +135,8 @@ export function createLiveBrowserAuthority(options: {
       options.config.get('auth').enabled !== true
     )
       throw new BrokerError('AUTHORITY_REFUSED');
-    const owner = findOwnerAccount(options.db);
-    const credential = options.db
-      .select()
-      .from(session)
-      .where(eq(session.id, grant.sessionId))
-      .get();
+    const owner = options.person.ownerAccount();
+    const credential = options.person.sessionRecord(grant.sessionId);
     const workspace = options.db
       .select()
       .from(workspaces)
@@ -258,30 +258,13 @@ export function createLiveBrowserAuthority(options: {
       authorizationAttempts++;
       const enteredEpoch = epoch;
       // Original auth call remains retained if the bounded caller wait expires.
-      const original = retain(
-        options.auth.api.getSession({
-          headers: fromNodeHeaders({ cookie: headers.cookie }),
-          query: { disableCookieCache: true, disableRefresh: true },
-        })
-      );
+      // A fresh store read, and only a session that works at this computer
+      // (DOR-2969): the cookie says nothing about which route it came in on.
+      const original = retain(options.person.cookiePersonAtThisComputer(headers.cookie));
       const authenticated = await bounded(original, 2000);
-      // A session works only on the route it was made on (DOR-2969). This
-      // reads only a cookie, with no request to say which route it came in
-      // on, so it accepts only a session that works at this computer. Whoever
-      // lets another route reach it must pass that request's route here.
-      if (
-        signal.aborted ||
-        enteredEpoch !== epoch ||
-        !authenticated?.session?.id ||
-        !authenticated.user?.id ||
-        !sessionWorksOn(authenticated.session, 'local')
-      )
+      if (signal.aborted || enteredEpoch !== epoch || !authenticated)
         throw new BrokerError('AUTHORITY_REFUSED');
-      const credential = options.db
-        .select()
-        .from(session)
-        .where(eq(session.id, authenticated.session.id))
-        .get();
+      const credential = options.person.sessionRecord(authenticated.sessionId);
       const workspace = options.db
         .select()
         .from(workspaces)
@@ -289,7 +272,7 @@ export function createLiveBrowserAuthority(options: {
         .get();
       if (!credential || !workspace) throw new BrokerError('AUTHORITY_REFUSED');
       const grant: Grant = {
-        ownerId: authenticated.user.id,
+        ownerId: authenticated.userId,
         workspaceId,
         sessionId: credential.id,
         sessionDigest: digest(credential),

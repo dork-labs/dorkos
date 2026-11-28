@@ -52,6 +52,7 @@ import { markIngress, type RequestIngress } from '../../remote/ingress-mark.js';
 import { attachUpgradeRouter } from '../../streams/upgrade-router.js';
 import { env } from '../../../../env.js';
 import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';

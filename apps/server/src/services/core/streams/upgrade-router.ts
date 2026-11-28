@@ -39,13 +39,11 @@ import {
   type ResolveAgentIdentity,
   type StreamUpgradeLocals,
 } from './stream-upgrade-auth.js';
-import { gateAccessFor } from '../auth/gate-policy.js';
+import { personGate } from '../person-gate/person-gate.js';
 import { logger } from '../../../lib/logger.js';
 import { upgradeRequestFacts, type RequestFacts } from '../../../http/request-facts.js';
 import type { MainRequestAdmission } from '../lifecycle/main-request-admission.js';
 import { admitHubRequest, trackHubConnection } from '../hub/hub-serving.js';
-import { registerLiveConnection } from '../auth/sessions/live-connections.js';
-import { refuseUpgradeFromWifi } from '../auth/sessions/wifi-level.js';
 
 /**
  * The checks an upgrade shares with the `/api` chain's own steps, passed in by
@@ -207,7 +205,7 @@ function originIsTrusted(req: IncomingMessage, credential: UpgradeRoute['credent
   // `authorizeStreamUpgrade`, so the cookie the exemption reasons about is
   // never checked and cannot be doing the work the exemption assumes.
   const hostCheckInert =
-    credential === 'required' && gateAccessFor(upgradeFacts(req)) === 'credential';
+    credential === 'required' && personGate().accessFor(upgradeFacts(req)) === 'credential';
 
   return isTrustedBrowserOrigin(
     {
@@ -298,9 +296,9 @@ export function attachUpgradeRouter(
     }
     trackHubConnection(socket);
     // The terminal's socket, and anything else the Wi-Fi level refuses
-    // (`../auth/sessions/wifi-level.ts`): the same list the HTTP chain reads.
+    // (`core/auth/sessions/wifi-level.ts`, through the person gate): the same list the HTTP chain reads.
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (refuseUpgradeFromWifi(req, url.pathname)) {
+    if (personGate().refusesUpgradeFromWifi(req, url.pathname)) {
       refuse(socket, 403, 'Forbidden');
       return;
     }
@@ -422,7 +420,7 @@ export function attachUpgradeRouter(
 function closeOnSignOut(ws: WebSocket, locals: StreamUpgradeLocals): void {
   const user = locals.user;
   if (user?.credential !== 'cookie' || !user.sessionId) return;
-  const unregister = registerLiveConnection(user.sessionId, user.userId, () =>
+  const unregister = personGate().registerLiveConnection(user.sessionId, user.userId, () =>
     ws.close(STREAM_CLOSE_CODE_BASE + 401, 'Signed out')
   );
   ws.once('close', unregister);

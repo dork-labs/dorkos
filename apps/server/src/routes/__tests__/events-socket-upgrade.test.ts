@@ -20,6 +20,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { attachUpgradeRouter } from '../../services/core/streams/upgrade-router.js';
 import { upgradeGuards } from '../../startup/upgrade-guards.js';
 import { globalEventsRoute } from '../events-socket.js';
+import '../../startup/__tests__/wire-person-gate.js';
 
 let home: string;
 let server: Server;

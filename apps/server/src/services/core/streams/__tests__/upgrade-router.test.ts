@@ -46,6 +46,9 @@ import {
   resetRemoteStreamsForTests,
 } from '../../../../middleware/remote-access-switch.js';
 import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
+import { wirePersonGate } from '../../../../startup/person-gate.js';
+import { setPersonGate } from '../../person-gate/person-gate.js';
 
 const gate = vi.mocked(authorizeStreamUpgrade);
 const loginEnabled = (enabled: boolean): void => {
@@ -207,6 +210,16 @@ async function withTrustedHost(fn: () => Promise<void>): Promise<void> {
 // policy itself is pinned in `lib/__tests__/trusted-origins-browser.test.ts`;
 // here, only the router's wiring of it, and that a refusal never opens a socket.
 describe('attachUpgradeRouter', () => {
+  it('refuses every upgrade at the Wi-Fi level when no person gate is wired (C6)', async () => {
+    setPersonGate(undefined);
+    try {
+      await listen([acceptingRoute]);
+      expect(await attempt('/api/accept')).toMatchObject({ opened: false, httpStatus: 403 });
+    } finally {
+      wirePersonGate();
+    }
+  });
+
   it('tries routes in registration order and stops at the first match', async () => {
     const second = vi.fn(() => ({ ok: true as const, open: () => {} }));
     await listen([

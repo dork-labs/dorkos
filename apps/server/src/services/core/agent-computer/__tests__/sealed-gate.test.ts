@@ -10,6 +10,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveAgentIdentityFromHeaders } from '../../../../middleware/agent-identity.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
 const role = vi.hoisted(() => ({ value: 'agent-computer' as Role }));
