@@ -25,7 +25,7 @@ export const HELD_WRITES = new Set([
   ...AUTH_WRITES.map((path) => `post /api/auth/${path}`),
   'post /api/remote-access/enrolment',
   'post /api/remote-access/mode',
-  'post /api/tunnel/start',
+  'put /api/tunnel',
   'post /api/lan-access',
   'patch /api/config',
   'post /api/config/mcp/reveal-token',
@@ -66,7 +66,7 @@ export const HELD_WRITES = new Set([
   'patch /api/permissions/defaults',
   'patch /api/agents/{agentId}/permissions',
   'post /api/permissions/history/{eventId}/undo',
-  'post /api/extensions/{id}/enable',
+  'put /api/extensions/{id}/enabled',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',
   // DOR-4355 M3: raises only; the reverse of each answers at once. Routes with no
@@ -74,7 +74,7 @@ export const HELD_WRITES = new Set([
   'put /api/connectors/providers/{provider}/credential',
   'post /api/connectors/reviews/{reviewRequestId}/decision',
   'delete /api/connectors/connections/{connectionId}/exclusions/{agentId}',
-  'post /api/connectors/reconciliation/apply',
+  'post /api/connectors/reconciliation/revisions',
   'post /api/connectors/connections',
   'post /api/connectors/connections/{connectionId}/reconnect',
   'post /api/connectors/connections/{connectionId}/resume',
@@ -90,8 +90,7 @@ export const HELD_WRITES = new Set([
   'post /api/marketplace/held-back/{name}/decision',
   'post /api/marketplace/sources',
   'post /api/shapes/{name}/applications',
-  'post /api/relay/bindings/{id}/move',
-  'post /api/relay/unclaimed-chats/{id}/claim',
+  'post /api/relay/unclaimed-chats/{id}/binding',
   // DOR-4355 M3, Security's census nit: every held M3 route documents its 428.
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
@@ -101,7 +100,7 @@ export const HELD_WRITES = new Set([
   'post /api/tasks/{id}/approve-file',
   'post /api/tasks/{id}/undo-agent-mode',
   'post /api/runtimes/opencode/openrouter/key',
-  'post /api/runtimes/opencode/openrouter/oauth/start',
+  'post /api/runtimes/opencode/openrouter/oauth-flows',
   'post /api/runtimes/opencode/provider/credential',
   'post /api/runtimes/{type}/credential',
   'put /api/runtimes/claude-code/project-accounts',
@@ -115,14 +114,23 @@ export const HELD_WRITES = new Set([
   'put /api/extensions/{id}/secrets/{key}',
   'post /api/relay/bindings',
   'patch /api/relay/bindings/{id}',
-  'post /api/relay/adapters/test',
+  'post /api/relay/adapters/config-tests',
   'post /api/relay/adapters',
   'patch /api/relay/adapters/{id}/config',
-  'post /api/relay/adapters/{id}/enable',
+  'put /api/relay/adapters/{id}/enabled',
   // Main's DOR-4204 spending routes: raising the limit, or lowering a price, holds.
   'put /api/connectors/spending/limit',
   'put /api/connectors/spending/prices/{toolkit}',
 ]);
+
+/** The names a generated client calls the held writes documented only here by. */
+const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
+  'put /api/tunnel': 'tunnel.open_tunnel',
+  'put /api/extensions/{id}/enabled': 'extensions.enable_extension',
+  'post /api/runtimes/opencode/openrouter/oauth-flows': 'runtimes.start_openrouter_sign_in',
+  'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
+  'put /api/relay/adapters/{id}/enabled': 'relay.enable_adapter',
+};
 
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */
 function nativeBody(path: string): z.ZodType {
@@ -166,9 +174,11 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
     const [method, path] = key.split(' ') as [RouteConfig['method'], string];
     const params = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => [match[1]!, z.string()]);
     const binary = path === '/api/cloud/communities/moves';
+    const operationId = HELD_OPERATION_IDS[key];
     registry.registerPath({
       method,
       path,
+      ...(operationId ? { operationId } : {}),
       tags: [path.startsWith('/api/auth/') ? 'Auth' : 'Access'],
       summary: 'Confirm a lasting access or account change',
       description:

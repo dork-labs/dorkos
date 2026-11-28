@@ -2873,7 +2873,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/reconciliation/apply": {
+    "/api/connectors/reconciliation/revisions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2883,7 +2883,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Apply an exact grant replacement from one preview */
-        post: operations["connectors.applyReconciliation"];
+        post: operations["connectors.apply_reconciliation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2975,7 +2975,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/relay/bindings/{id}/move": {
+    "/api/relay/bindings/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2984,17 +2984,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Re-point an existing binding to a different agent
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Moves the binding in place — same id, same chatId, new agentId — the one narrow exception to "bindings are re-created, not re-pointed." Clears the binding's stale session mappings so the next inbound message starts fresh under the new agent.
-         */
-        post: operations["relay.moveBindings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change a chat route, or point it at another agent
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     A body of `{ agentId }` alone moves the route in place: same id and chat, a new agent, and its old sessions cleared so the next message starts fresh. A move always waits for "Confirm it’s you". Any other body changes the route’s settings, and waits only when the change lets it do more or reach more chats.
+         */
+        patch: operations["relay.updateBindings"];
         trace?: never;
     };
     "/api/relay/unclaimed-chats": {
@@ -3019,7 +3019,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/relay/unclaimed-chats/{id}/claim": {
+    "/api/relay/unclaimed-chats/{id}/binding": {
         parameters: {
             query?: never;
             header?: never;
@@ -3034,7 +3034,7 @@ export interface paths {
          *
          *     Creates a binding through the same uniqueness-checked path a manual binding create uses — a race against a manually created binding for the same chat 409s identically. `bridge: true` is the claim card's primary action, "Answer in a channel": claim, binding, and bridge in one call through the same lifecycle "Bridge to a channel" uses. The claim always succeeds when the response is 201; a failed bridge step is reported as `bridgeError` rather than failing the claim.
          */
-        post: operations["relay.claimUnclaimedChats"];
+        post: operations["relay.claim_chat"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6231,7 +6231,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tunnel/start": {
+    "/api/tunnel": {
         parameters: {
             query?: never;
             header?: never;
@@ -6239,14 +6239,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Confirm a lasting access or account change
          * @description **Preview.** This operation may change in any release.
          *
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["tunnel.start"];
+        put: operations["tunnel.open_tunnel"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6645,29 +6645,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/relay/bindings/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        patch: operations["relay.updateBindings"];
-        trace?: never;
-    };
-    "/api/relay/adapters/test": {
+    "/api/relay/adapters/config-tests": {
         parameters: {
             query?: never;
             header?: never;
@@ -6682,14 +6660,14 @@ export interface paths {
          *
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["relay.testAdapters"];
+        post: operations["relay.test_adapter_config"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/relay/adapters/{id}/enable": {
+    "/api/relay/adapters/{id}/enabled": {
         parameters: {
             query?: never;
             header?: never;
@@ -6697,14 +6675,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Confirm a lasting access or account change
          * @description **Preview.** This operation may change in any release.
          *
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["relay.enableAdapters"];
+        put: operations["relay.enable_adapter"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7883,7 +7861,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runtimes/claude-code/signins/{id}/accept": {
+    "/api/runtimes/claude-code/signins/{id}/confirmation": {
         parameters: {
             query?: never;
             header?: never;
@@ -7891,12 +7869,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Confirm a folder’s current identity
          * @description The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.
          */
-        post: operations["runtimes.acceptClaudeCodeSignins"];
+        put: operations["runtimes.confirm_signin"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8104,7 +8082,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runtimes/claude-code/accounts/{id}/probe": {
+    "/api/runtimes/claude-code/accounts/{id}/usage-checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -8117,7 +8095,7 @@ export interface paths {
          * Check a Claude account's usage without running a turn
          * @description Starts Claude Code in the account's own folder on a prompt that never sends a message, asks it for the account usage, and closes it: no turn runs, nothing is billed, and no transcript is kept. On demand only, one probe per account at a time and at most one a minute. `probe` says how it went: `ok` recorded new readings; `unavailable` (the account has no plan limits), `failed` (with a `reason`) and `throttled` recorded nothing.
          */
-        post: operations["runtimes.probeClaudeCodeAccounts"];
+        post: operations["runtimes.check_account_usage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8366,7 +8344,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/extensions/{id}/approve": {
+    "/api/extensions/{id}/run-approval": {
         parameters: {
             query?: never;
             header?: never;
@@ -8374,12 +8352,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Turn on an extension waiting to run
          * @description Records that a person allowed this extension to run code inside DorkOS, bound to the copy on disk (its folder and the plugin that carried it), and starts it. The body is optional: send the path, version and plugin of the copy the person was shown (the Activity inbox always does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still exactly that one, so an old row can never turn on a copy that took its place. Clears any "Not now" for this id. A caller naming itself an agent is refused in every posture, and a signed-in person is required when login is on. There is no MCP tool for this. When the copy provably came from a source the person does not trust yet (DorkOS’s own installer recorded where it fetched it from), the response carries `trustOffer`: the app shows "Next time, trust everything from <source>?" once, right after the answer.
          */
-        post: operations["extensions.approve"];
+        put: operations["extensions.approve_run"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8702,7 +8680,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/extensions/{id}/remove": {
+    "/api/extensions/{id}/installation": {
         parameters: {
             query?: never;
             header?: never;
@@ -8711,12 +8689,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
          * Remove an extension
          * @description Forget every approval and choice recorded for this copy, then delete its folder and rescan. Only a folder DorkOS puts extensions in is deleted: a plugin-carried copy is removed by uninstalling the plugin, a dev link by unlinking it, and a DorkOS extension not at all. Only a person.
          */
-        post: operations["extensions.remove"];
-        delete?: never;
+        delete: operations["extensions.remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9813,7 +9791,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/extensions/{id}/enable": {
+    "/api/extensions/{id}/enabled": {
         parameters: {
             query?: never;
             header?: never;
@@ -9821,12 +9799,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Confirm a lasting access or account change
          * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["extensions.enable"];
+        put: operations["extensions.enable_extension"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9853,7 +9831,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runtimes/opencode/openrouter/oauth/start": {
+    "/api/runtimes/opencode/openrouter/oauth-flows": {
         parameters: {
             query?: never;
             header?: never;
@@ -9866,7 +9844,7 @@ export interface paths {
          * Confirm a lasting access or account change
          * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["runtimes.startOpencodeOpenrouterOauth"];
+        post: operations["runtimes.start_openrouter_sign_in"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13592,8 +13570,20 @@ export interface components {
         BindingResponse: {
             binding: components["schemas"]["AdapterBinding"];
         };
-        MoveBindingRequest: {
-            agentId: string;
+        UpdateBindingRequest: {
+            sessionStrategy?: components["schemas"]["SessionStrategy"];
+            label?: string;
+            chatId?: string | null;
+            channelType?: components["schemas"]["ChannelType"] | null;
+            canInitiate?: boolean;
+            canReply?: boolean;
+            canReceive?: boolean;
+            notifyOnTaskComplete?: boolean;
+            permissionMode?: components["schemas"]["PermissionMode"];
+            enabled?: boolean;
+            /** @enum {string} */
+            bridge?: "off" | "room";
+            roomId?: string | null;
         };
         UnclaimedChatListResponse: {
             chats: components["schemas"]["UnclaimedChat"][];
@@ -32994,7 +32984,7 @@ export interface operations {
             };
         };
     };
-    "connectors.applyReconciliation": {
+    "connectors.apply_reconciliation": {
         parameters: {
             query?: never;
             header?: never;
@@ -33379,7 +33369,7 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "relay.moveBindings": {
+    "relay.updateBindings": {
         parameters: {
             query?: never;
             header?: never;
@@ -33390,11 +33380,13 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["MoveBindingRequest"];
+                "application/json": {
+                    agentId: string;
+                } | components["schemas"]["UpdateBindingRequest"];
             };
         };
         responses: {
-            /** @description The re-pointed binding */
+            /** @description The changed route */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -33403,7 +33395,7 @@ export interface operations {
                     "application/json": components["schemas"]["BindingResponse"];
                 };
             };
-            /** @description Unknown agent */
+            /** @description `invalid_request`: an unknown agent, a bad change, or `agentId` sent with other fields */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -33412,8 +33404,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown binding */
+            /** @description `not_found`: no chat route with that id */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the route changed since you looked */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33457,7 +33458,7 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "relay.claimUnclaimedChats": {
+    "relay.claim_chat": {
         parameters: {
             query?: never;
             header?: never;
@@ -53153,7 +53154,7 @@ export interface operations {
             };
         };
     };
-    "tunnel.start": {
+    "tunnel.open_tunnel": {
         parameters: {
             query?: never;
             header?: never;
@@ -54125,53 +54126,7 @@ export interface operations {
             };
         };
     };
-    "relay.updateBindings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "relay.testAdapters": {
+    "relay.test_adapter_config": {
         parameters: {
             query?: never;
             header?: never;
@@ -54215,7 +54170,7 @@ export interface operations {
             };
         };
     };
-    "relay.enableAdapters": {
+    "relay.enable_adapter": {
         parameters: {
             query?: never;
             header?: never;
@@ -59089,7 +59044,7 @@ export interface operations {
             };
         };
     };
-    "runtimes.acceptClaudeCodeSignins": {
+    "runtimes.confirm_signin": {
         parameters: {
             query?: never;
             header?: never;
@@ -59646,7 +59601,7 @@ export interface operations {
             };
         };
     };
-    "runtimes.probeClaudeCodeAccounts": {
+    "runtimes.check_account_usage": {
         parameters: {
             query?: never;
             header?: never;
@@ -60302,7 +60257,7 @@ export interface operations {
             };
         };
     };
-    "extensions.approve": {
+    "extensions.approve_run": {
         parameters: {
             query?: never;
             header?: never;
@@ -66896,7 +66851,7 @@ export interface operations {
             };
         };
     };
-    "extensions.enable": {
+    "extensions.enable_extension": {
         parameters: {
             query?: never;
             header?: never;
@@ -66986,7 +66941,7 @@ export interface operations {
             };
         };
     };
-    "runtimes.startOpencodeOpenrouterOauth": {
+    "runtimes.start_openrouter_sign_in": {
         parameters: {
             query?: never;
             header?: never;

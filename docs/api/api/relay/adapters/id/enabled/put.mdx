@@ -4,7 +4,7 @@ full: true
 _openapi:
   preload:
     - ../../docs/api/openapi.json
-  method: POST
+  method: PUT
   webhook: false
   toc: []
   structuredData:
@@ -28,7 +28,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/tunnel/start","method":"post"}]} showDescription />
+      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/relay/adapters/{id}/enabled","method":"put"}]} showDescription />
     </>
   );
 }

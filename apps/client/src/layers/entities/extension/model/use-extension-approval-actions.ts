@@ -142,8 +142,8 @@ export function useExtensionApprovalActions(): ExtensionApprovalActions {
 
   const approve = useMutation<void, Error, ApproveExtensionInput>({
     mutationFn: async ({ id, path, version, plugin, permissions, expectedDigest }) => {
-      const res = await fetch(`${resolveApiBaseUrl()}/extensions/${id}/approve`, {
-        method: 'POST',
+      const res = await fetch(`${resolveApiBaseUrl()}/extensions/${id}/run-approval`, {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           path,

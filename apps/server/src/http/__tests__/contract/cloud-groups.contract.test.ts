@@ -508,39 +508,39 @@ contractSuite(
       expect: { status: 200, headers: JSON_TYPE, body: '' },
     },
     {
-      name: 'POST /api/tunnel/start refuses an agent',
-      method: 'POST',
-      path: '/api/tunnel/start',
+      name: 'PUT /api/tunnel refuses an agent',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: AGENT,
       expect: { status: 403, headers: PROBLEM_TYPE, schema: TUNNEL_PERSON_ONLY },
     },
     {
-      name: 'POST /api/tunnel/start refuses while login is off',
-      method: 'POST',
-      path: '/api/tunnel/start',
+      name: 'PUT /api/tunnel refuses while login is off',
+      method: 'PUT',
+      path: '/api/tunnel',
       expect: { status: 409, headers: PROBLEM_TYPE, schema: TUNNEL_NEEDS_LOGIN },
     },
     {
-      name: 'POST /api/tunnel/stop runs no bar, even for an agent',
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      name: 'DELETE /api/tunnel runs no bar, even for an agent',
+      method: 'DELETE',
+      path: '/api/tunnel',
       headers: AGENT,
       expect: { status: 200, body: { ok: true } },
     },
     {
-      name: 'POST /api/tunnel/stop answers ok',
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      name: 'DELETE /api/tunnel answers ok',
+      method: 'DELETE',
+      path: '/api/tunnel',
       expect: { status: 200, headers: JSON_TYPE, body: { ok: true } },
-    },
-    {
-      name: 'GET /api/tunnel/start is the /api 404',
-      path: '/api/tunnel/start',
-      expect: { status: 404, body: NOT_FOUND },
     },
     {
       name: 'GET /api/tunnel is the /api 404',
       path: '/api/tunnel',
+      expect: { status: 404, body: NOT_FOUND },
+    },
+    {
+      name: 'GET /api/tunnel/stop is gone: the /api 404',
+      path: '/api/tunnel/stop',
       expect: { status: 404, body: NOT_FOUND },
     },
     // remote access
@@ -972,8 +972,8 @@ describe('contract: remote access, reached by a name that is not this computer',
       ['GET', '/api/remote-access/report'],
       ['GET', '/api/tunnel/status'],
       ['GET', '/api/cloud/status'],
-      ['POST', '/api/tunnel/start'],
-      ['POST', '/api/tunnel/stop'],
+      ['PUT', '/api/tunnel'],
+      ['DELETE', '/api/tunnel'],
     ] as const) {
       await check(server, {
         method,
@@ -1020,8 +1020,8 @@ describe('contract: remote access, reached by a name that is not this computer',
       expect: { status: 200, schema: UNLINKED_SUMMARY },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      method: 'DELETE',
+      path: '/api/tunnel',
       headers: signedInRemote(),
       expect: { status: 200, body: { ok: true } },
     });
@@ -1084,7 +1084,7 @@ describe('contract: the same groups with login on', () => {
       ['POST', '/api/cloud/link/start'],
       ['GET', '/api/cloud/communities/sign-in'],
       ['GET', '/api/tunnel/status'],
-      ['POST', '/api/tunnel/stop'],
+      ['DELETE', '/api/tunnel'],
       ['GET', '/api/remote-access/report'],
       ['POST', '/api/remote-access/close'],
     ] as const) {
@@ -1099,8 +1099,8 @@ describe('contract: the same groups with login on', () => {
       expect: { status: 200, schema: TUNNEL_STATUS },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: apiKey,
       expect: {
         status: 403,
@@ -1111,8 +1111,8 @@ describe('contract: the same groups with login on', () => {
     });
     // The cookie bar runs before the agent bar.
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: { ...apiKey, ...AGENT },
       expect: {
         status: 403,
@@ -1122,8 +1122,8 @@ describe('contract: the same groups with login on', () => {
       },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      method: 'DELETE',
+      path: '/api/tunnel',
       headers: apiKey,
       expect: { status: 200, body: { ok: true } },
     });
@@ -1152,8 +1152,8 @@ describe('contract: the same groups with login on', () => {
 
   it('lets the owner’s cookie past the bars to the tunnel’s own settings', async () => {
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: { ...cookie, origin: server!.baseUrl },
       expect: {
         status: 400,
@@ -1161,8 +1161,8 @@ describe('contract: the same groups with login on', () => {
       },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: { ...cookie, ...AGENT, origin: server!.baseUrl },
       expect: { status: 403, schema: TUNNEL_PERSON_ONLY },
     });

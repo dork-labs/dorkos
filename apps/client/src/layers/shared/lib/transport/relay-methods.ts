@@ -177,8 +177,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
-      return fetchJSON(baseUrl, `/relay/adapters/${id}/${enabled ? 'enable' : 'disable'}`, {
-        method: 'POST',
+      return fetchJSON(baseUrl, `/relay/adapters/${id}/enabled`, {
+        method: enabled ? 'PUT' : 'DELETE',
       });
     },
 
@@ -234,7 +234,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       type: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean; error?: string; botUsername?: string }> {
-      return fetchJSON(baseUrl, '/relay/adapters/test', {
+      return fetchJSON(baseUrl, '/relay/adapters/config-tests', {
         method: 'POST',
         body: JSON.stringify({ type, config }),
       });
@@ -287,16 +287,11 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       });
     },
 
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
-    updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {
-      return fetchJSON<{ binding: AdapterBinding }>(
-        baseUrl,
-        `/relay/bindings/${encodeURIComponent(id)}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(updates),
-        }
-      ).then((r) => r.binding);
+    async updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {
+      const r = (await api.call('relay.updateBindings', { path: { id }, body: updates })) as {
+        binding: AdapterBinding;
+      };
+      return r.binding;
     },
 
     // Stays hand-written: `POST /api/relay/bindings/{id}/test` has no operationId (DOR-5473).
@@ -308,8 +303,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
+    // A move is the route's own PATCH with `{ agentId }` alone; it always waits for the owner.
     async moveBinding(id: string, agentId: string): Promise<AdapterBinding> {
-      const r = (await api.call('relay.moveBindings', { path: { id }, body: { agentId } })) as {
+      const r = (await api.call('relay.updateBindings', { path: { id }, body: { agentId } })) as {
         binding: AdapterBinding;
       };
       return r.binding;
@@ -328,7 +324,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       id: string,
       input: ClaimUnclaimedChatRequest
     ): Promise<ClaimUnclaimedChatResponse> {
-      return (await api.call('relay.claimUnclaimedChats', {
+      return (await api.call('relay.claim_chat', {
         path: { id },
         body: input,
       })) as ClaimUnclaimedChatResponse;

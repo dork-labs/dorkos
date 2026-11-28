@@ -48,8 +48,8 @@ const PERSON_WRITES: readonly PersonWrite[] = [
   { method: 'POST', path: `/api/permissions/history/${ID}/undo`, body: {} },
   { method: 'PATCH', path: `/api/agents/${ID}/permissions`, body: {} },
   // Letting code into the server.
-  { method: 'POST', path: `/api/extensions/${ID}/approve`, body: {} },
-  { method: 'POST', path: `/api/extensions/${ID}/enable`, body: {} },
+  { method: 'PUT', path: `/api/extensions/${ID}/run-approval`, body: {} },
+  { method: 'PUT', path: `/api/extensions/${ID}/enabled`, body: {} },
   { method: 'POST', path: '/api/extensions/trusted-sources', body: { source: 'x' } },
   // Granting itself an outside account.
   { method: 'POST', path: `/api/connectors/reviews/${ID}/decision`, body: { decision: 'approve' } },
@@ -59,7 +59,7 @@ const PERSON_WRITES: readonly PersonWrite[] = [
     body: { decision: 'approve' },
   },
   // Confirming a Claude sign-in, and the lists DorkOS must never use (DOR-3245).
-  { method: 'POST', path: `/api/runtimes/claude-code/signins/${ID}/accept`, body: {} },
+  { method: 'PUT', path: `/api/runtimes/claude-code/signins/${ID}/confirmation`, body: {} },
   {
     method: 'POST',
     path: '/api/runtimes/claude-code/signins/organizations',

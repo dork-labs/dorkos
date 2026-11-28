@@ -95,7 +95,7 @@ describe('chat route confirmation', () => {
 
   it('holds pointing a route at another agent', async () => {
     const held = await owner
-      .call('post', `/api/relay/bindings/${bindingId}/move`, 'own-tunnel')
+      .call('patch', `/api/relay/bindings/${bindingId}`, 'own-tunnel')
       .send({ agentId: 'agent-b' });
     expect(held.status).toBe(428);
     expect(store.getById(bindingId)?.agentId).toBe('agent-a');
@@ -104,6 +104,25 @@ describe('chat route confirmation', () => {
       status: 200,
     });
     expect(store.getById(bindingId)?.agentId).toBe('agent-b');
+  });
+
+  it('holds a move to the agent it already reaches, as the move door always did', async () => {
+    const held = await owner
+      .call('patch', `/api/relay/bindings/${bindingId}`, 'own-tunnel')
+      .send({ agentId: 'agent-a' });
+    expect(held.status).toBe(428);
+  });
+
+  it('refuses agentId sent with any other change, and changes nothing', async () => {
+    const res = await owner
+      .call('patch', `/api/relay/bindings/${bindingId}`, 'own-tunnel')
+      .send({ agentId: 'agent-b', label: 'Northwind support' });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'Send agentId on its own to move a chat route, with no other change.',
+    });
+    expect(store.getById(bindingId)).toMatchObject({ agentId: 'agent-a' });
   });
 
   it.each([
@@ -149,7 +168,7 @@ describe('claiming a chat', () => {
   it('holds a claim that starts looser than the default, and answers one that does not', async () => {
     const first = chats.recordSighting({ adapterId: 'tg', chatId: '111', chatKind: 'dm' }).chat;
     const held = await owner
-      .call('post', `/api/relay/unclaimed-chats/${first.id}/claim`, 'own-tunnel')
+      .call('post', `/api/relay/unclaimed-chats/${first.id}/binding`, 'own-tunnel')
       .send({ agentId: 'agent-a', permissionMode: 'bypassPermissions' });
     expect(held.status).toBe(428);
     expect(bindings.getAll()).toHaveLength(0);
@@ -160,7 +179,7 @@ describe('claiming a chat', () => {
 
     const second = chats.recordSighting({ adapterId: 'tg', chatId: '222', chatKind: 'dm' }).chat;
     const plain = await owner
-      .call('post', `/api/relay/unclaimed-chats/${second.id}/claim`, 'own-tunnel')
+      .call('post', `/api/relay/unclaimed-chats/${second.id}/binding`, 'own-tunnel')
       .send({ agentId: 'agent-a' });
     expect(plain.body.heldActionId).toBeUndefined();
     expect(bindings.getAll()).toHaveLength(2);

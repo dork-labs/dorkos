@@ -61,7 +61,7 @@ export interface TunnelSettingsInput {
 export interface ResolvedTunnelSettings {
   /**
    * Whether the tunnel should be open without anyone asking — the boot-time
-   * question. A request to `POST /api/tunnel/start` is itself the asking, so
+   * question. A request to `PUT /api/tunnel` is itself the asking, so
    * that route ignores this and reads {@link ResolvedTunnelSettings.config}.
    */
   enabled: boolean;

@@ -441,7 +441,7 @@ describe('connector management routes', () => {
       ['x-dorkos-approval', 'approval-token'],
     ]) {
       await request(app)
-        .post('/api/connectors/reconciliation/apply')
+        .post('/api/connectors/reconciliation/revisions')
         .set(header!, value!)
         .send(body)
         .expect(403);
@@ -464,17 +464,17 @@ describe('connector management routes', () => {
       })
     );
     await request(program)
-      .post('/api/connectors/reconciliation/apply')
+      .post('/api/connectors/reconciliation/revisions')
       .set('Authorization', 'Bearer verified')
       .send(body)
       .expect(403);
     await request(fixtureTarget.mount(buildApp()))
-      .post('/api/connectors/reconciliation/apply')
+      .post('/api/connectors/reconciliation/revisions')
       .set('X-DorkOS-Agent', 'agent-a')
       .send(body)
       .expect(403);
     await request(fixtureTarget.mount(buildApp()))
-      .post('/api/connectors/reconciliation/apply')
+      .post('/api/connectors/reconciliation/revisions')
       .set('x-dorkos-approval', 'approval-token')
       .send(body)
       .expect(403);
@@ -495,7 +495,7 @@ describe('connector management routes', () => {
     expect(reviews.create).not.toHaveBeenCalled();
 
     await request(fixtureTarget.mount(buildApp()))
-      .post('/api/connectors/reconciliation/apply')
+      .post('/api/connectors/reconciliation/revisions')
       .send(body)
       .expect(200);
     // A save that turns access on is never sent as only taking access away.
@@ -637,7 +637,7 @@ describe('connector management routes', () => {
     expect(reviews.resolve).toHaveBeenCalledWith(OWNER, 'review-a', { decision: 'denied' });
 
     await request(fixtureTarget.mount(buildApp()))
-      .post('/api/connectors/reconciliation/apply')
+      .post('/api/connectors/reconciliation/revisions')
       .send({
         previewId: 'preview-a',
         grants: [],
@@ -674,7 +674,7 @@ describe('connector management routes', () => {
       [
         'apply a grant change',
         'post',
-        '/api/connectors/reconciliation/apply',
+        '/api/connectors/reconciliation/revisions',
         { previewId: 'preview-a', grants: [] },
       ],
       [

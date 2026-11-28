@@ -251,7 +251,7 @@ The space connections (`/api/community-connections/*`), the spaces they reach (`
   - `forbidden` (403): `COMMUNITY_ACCESS_DENIED`, `FORBIDDEN` on the hub link. `person_only` (403): `COMMUNITY_PERSON_REQUIRED`, `TUNNEL_STATUS_NOT_FOR_AGENTS`, `operator_only_config` and `operator_cookie_required` on these routes, `not-a-person`, and an agent on a hub. `owner_only`: `not-the-owner` and another account on the DorkOS account writes. `operator_only`: `NEEDS_PERSON_AT_THIS_COMPUTER` and a space connection from another device.
   - `invalid_request` (400): `COMMUNITY_REJECTED` (at the space's own 4xx status), `INVALID`, `invalid-client`, `invalid-input` and every body that failed its checks (now with `issues`). `malformed_request` (400): a hub link body that isn't JSON. `request_too_large` (413): `COMMUNITY_TOO_LARGE`, `TOO_LARGE`, an export larger than DorkOS moves (with `archiveBytes`, `limitBytes` and `mayExist`), and a request too large for the hub to relay. `unsupported_media_type` (415): `COMMUNITY_UNSUPPORTED_FILE`.
   - `rate_limited` (429): `COMMUNITY_RATE_LIMITED` (with `retryAfterMs`, was `retryAfterSeconds`), `TOO_MANY_ATTEMPTS`, a busy space, a hub with too many requests open to one computer.
-  - `temporarily_unavailable` (503): `HUB_NOT_READY`, `HUB_NOT_SERVING`, an agent computer not ready or unavailable. `upstream_unavailable` (502): a space or the DorkOS account that can't be reached (was `{ error }` only), a linked computer's own failure, and an answer from it the hub couldn't read. `internal_error` (500): any other failure, which used to echo the error's message on `/api/tunnel/start` and `/api/tunnel/stop`.
+  - `temporarily_unavailable` (503): `HUB_NOT_READY`, `HUB_NOT_SERVING`, an agent computer not ready or unavailable. `upstream_unavailable` (502): a space or the DorkOS account that can't be reached (was `{ error }` only), a linked computer's own failure, and an answer from it the hub couldn't read. `internal_error` (500): any other failure, which used to echo the error's message when the tunnel opened or closed (now `PUT` and `DELETE /api/tunnel`).
 - **Kept as they were:** the DorkOS account writes' `200` refusal envelopes (`{ ok: false, problem }` with the service's own problem, or `{ ok: false, message }`), which are answers, not errors, and the `428` "Confirm it's you" body.
 
 ### Codes that changed: the last route groups
@@ -1303,7 +1303,7 @@ The `config` field is required and replaces the adapter's configuration.
 - `400` - Missing `config` field
 - `404` - Adapter not found (`NOT_FOUND`)
 
-### POST /api/relay/adapters/test
+### POST /api/relay/adapters/config-tests
 
 Test an adapter connection without persisting. Creates a temporary adapter instance, attempts to start it, and reports success or failure.
 

@@ -43,8 +43,8 @@
       "apps/server/src/services/session/resolution/session-locations-openapi.ts": 4
     },
     "list-paging": {
-      "approvals": 2,
       "agents": 1,
+      "approvals": 2,
       "canvas": 2,
       "commands": 1,
       "connectors": 5,
@@ -119,19 +119,15 @@
       "canvas": 3,
       "cloud": 11,
       "computers": 3,
-      "connectors": 5,
+      "connectors": 4,
       "devices": 3,
-      "extensions": 3,
       "hub": 1,
       "local-browser": 4,
       "marketplace": 1,
       "owner-factors": 3,
       "permissions": 1,
-      "relay": 4,
-      "runtimes": 3,
       "session-relay": 3,
-      "sessions": 2,
-      "tunnel": 1
+      "sessions": 2
     }
   }
 }

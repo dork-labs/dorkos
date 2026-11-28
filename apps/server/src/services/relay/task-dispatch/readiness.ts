@@ -21,7 +21,7 @@
  * lifecycle never touches. Two reachable states answered yes while the bus could
  * not serve:
  *
- * - **Disabled.** `POST /api/relay/adapters/:id/disable` unregisters the
+ * - **Disabled.** `DELETE /api/relay/adapters/:id/enabled` unregisters the
  *   adapter; the map is untouched.
  * - **Boot-failed.** `AdapterManager.initialize()` fires its start pass without
  *   awaiting it, so an adapter that never started leaves the map fully

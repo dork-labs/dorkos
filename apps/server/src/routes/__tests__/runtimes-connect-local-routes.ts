@@ -85,7 +85,7 @@ export function localOnlyRoutes(secret: string): LocalOnlyRoute[] {
     {
       name: 'POST /opencode/openrouter/oauth/start',
       method: 'post',
-      path: '/api/runtimes/opencode/openrouter/oauth/start',
+      path: '/api/runtimes/opencode/openrouter/oauth-flows',
       body: {},
     },
     {

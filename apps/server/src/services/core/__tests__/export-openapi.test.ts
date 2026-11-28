@@ -97,7 +97,7 @@ describe('export-openapi', () => {
     expect(paths).toHaveProperty('/api/connectors/catalog');
     expect(paths).toHaveProperty('/api/connectors/connections');
     expect(paths).toHaveProperty('/api/connectors/authentication-flows/{flowId}');
-    expect(paths).toHaveProperty('/api/connectors/reconciliation/apply');
+    expect(paths).toHaveProperty('/api/connectors/reconciliation/revisions');
     expect(paths).toHaveProperty('/api/connectors/executions');
     expect(paths).toHaveProperty('/api/connectors/usage/operator');
     expect(paths).not.toHaveProperty('/api/connectors/toolkits');

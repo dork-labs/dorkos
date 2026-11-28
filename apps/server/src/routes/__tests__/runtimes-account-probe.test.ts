@@ -40,7 +40,7 @@ function installStore(accounts: RuntimeAccount[]) {
   return store;
 }
 
-describe('POST /api/runtimes/claude-code/accounts/:id/probe (spec claude-account-fleet D3)', () => {
+describe('POST /api/runtimes/claude-code/accounts/:id/usage-checks (spec claude-account-fleet D3)', () => {
   beforeEach(() => {
     // The route asks the config whether login is on before anything else.
     const dorkHome = fs.mkdtempSync(path.join(os.tmpdir(), 'dork-probe-route-'));
@@ -55,7 +55,7 @@ describe('POST /api/runtimes/claude-code/accounts/:id/probe (spec claude-account
 
   it('answers 200 with the account and how the probe went, recording nothing on a failure', async () => {
     const store = installStore([work]);
-    const res = await request(server).post('/api/runtimes/claude-code/accounts/work/probe');
+    const res = await request(server).post('/api/runtimes/claude-code/accounts/work/usage-checks');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ account: usage, probe: 'failed', reason: 'not-an-account' });
     expect(store.record).not.toHaveBeenCalled();
@@ -63,7 +63,9 @@ describe('POST /api/runtimes/claude-code/accounts/:id/probe (spec claude-account
 
   it('answers 404 not_found for an id nobody registered', async () => {
     installStore([work]);
-    const res = await request(server).post('/api/runtimes/claude-code/accounts/nobody/probe');
+    const res = await request(server).post(
+      '/api/runtimes/claude-code/accounts/nobody/usage-checks'
+    );
     expect(res.status).toBe(404);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(res.body.code).toBe('not_found');
@@ -72,7 +74,7 @@ describe('POST /api/runtimes/claude-code/accounts/:id/probe (spec claude-account
   it('refuses a caller that names itself an agent, and starts nothing', async () => {
     const store = installStore([work]);
     const res = await request(server)
-      .post('/api/runtimes/claude-code/accounts/work/probe')
+      .post('/api/runtimes/claude-code/accounts/work/usage-checks')
       .set(AGENT_IDENTITY_HEADER, 'any-agent-token');
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('person_only');
@@ -81,7 +83,7 @@ describe('POST /api/runtimes/claude-code/accounts/:id/probe (spec claude-account
   });
 
   it('answers 503 before the usage store is running', async () => {
-    const res = await request(server).post('/api/runtimes/claude-code/accounts/work/probe');
+    const res = await request(server).post('/api/runtimes/claude-code/accounts/work/usage-checks');
     expect(res.status).toBe(503);
   });
 });

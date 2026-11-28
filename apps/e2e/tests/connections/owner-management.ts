@@ -367,12 +367,15 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       const read = preview.candidates.find(
         (candidate) => candidate.capabilityClassification === 'read'
       )!;
-      const grant = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/apply`, {
-        data: {
-          previewId: preview.previewId,
-          grants: [{ agentId: seeded.agentId, operationRevisionIds: [read.operationRevisionId] }],
-        },
-      });
+      const grant = await request.post(
+        `${harness.apiUrl}/api/connectors/reconciliation/revisions`,
+        {
+          data: {
+            previewId: preview.previewId,
+            grants: [{ agentId: seeded.agentId, operationRevisionIds: [read.operationRevisionId] }],
+          },
+        }
+      );
       expect(grant.ok()).toBe(true);
       let key: ProgramKey | undefined;
       const programRequest = await playwright.request.newContext();
@@ -528,12 +531,17 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
         (candidate) => candidate.capabilityClassification === 'read'
       );
       expect(read).toBeTruthy();
-      const apply = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/apply`, {
-        data: {
-          previewId: preview.previewId,
-          grants: [{ agentId: seeded.agentId, operationRevisionIds: [read!.operationRevisionId] }],
-        },
-      });
+      const apply = await request.post(
+        `${harness.apiUrl}/api/connectors/reconciliation/revisions`,
+        {
+          data: {
+            previewId: preview.previewId,
+            grants: [
+              { agentId: seeded.agentId, operationRevisionIds: [read!.operationRevisionId] },
+            ],
+          },
+        }
+      );
       expect(apply.ok()).toBe(true);
       const review = await createReview(request, harness.apiUrl, {
         version: 1,
