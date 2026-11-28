@@ -46,10 +46,14 @@ import { logger } from '../../../lib/logger.js';
 export const SECRET_FILE_NAME = 'better-auth-secret';
 
 /**
- * Records that the one-time notice about a session secret that came from the
- * project `.env` file has been given (DOR-5481). Its presence is the record.
+ * Evidence that the sign-in key in use before this boot was the one the
+ * project `.env` file held, so sessions signed with it no longer verify
+ * (DOR-5481). Written only where that is known: when a stored key equal to
+ * the file's is replaced, and when a key is first made while the file named
+ * one (an older DorkOS then signed with the file's value and stored none).
+ * {@link noticeProjectSecretRetired} reads it once and removes it.
  */
-export const PROJECT_SECRET_NOTICE_MARK = 'better-auth-secret.project-env-noticed';
+export const PROJECT_SECRET_RETIRED_MARK = 'better-auth-secret.project-env-retired';
 
 /** Owner-only file mode for the persisted secret (`rw-------`). */
 const SECRET_FILE_MODE = 0o600;
@@ -134,6 +138,7 @@ function resolvePersisted(secretPath: string): string {
   );
   if (claimed.minted) {
     logger.info('[Auth] Generated a persistent session-signing secret', { path: secretPath });
+    if (projectAuthSecretDigest()) markProjectSecretRetired(secretPath);
   }
   return claimed.value;
 }
@@ -179,28 +184,45 @@ function replaceStoredSecret(secretPath: string): string {
       { cause: err }
     );
   }
-  logger.warn(
+  markProjectSecretRetired(secretPath);
+  logger.info(
     '[Auth] Made a new sign-in key: the stored one matched the project .env file, which can no ' +
-      'longer change how DorkOS signs you in. Everyone signed in before must sign in again.'
+      'longer change how DorkOS signs you in.'
   );
   return fresh;
 }
 
 /**
- * Say once, plainly, that everyone signed in before is signed out, when the
- * session secret in use came from the project `.env` file (named there and
- * not in the real environment) and people had signed in with it. A fresh
+ * Write {@link PROJECT_SECRET_RETIRED_MARK} beside the secret. Holds no value,
+ * only the time.
+ *
+ * @param secretPath - The persisted secret's path.
+ */
+function markProjectSecretRetired(secretPath: string): void {
+  fs.writeFileSync(
+    path.join(path.dirname(secretPath), PROJECT_SECRET_RETIRED_MARK),
+    `${new Date().toISOString()}\n`,
+    { mode: SECRET_FILE_MODE }
+  );
+}
+
+/**
+ * Say once, plainly, that everyone signed in before is signed out, only on
+ * evidence that the sign-in key they signed in with was the project `.env`
+ * file's ({@link PROJECT_SECRET_RETIRED_MARK}) and only when someone had
+ * signed in. Call after {@link resolveBetterAuthSecret}, which writes the
+ * mark. The mark is removed either way, so a later boot says nothing; a fresh
  * install, with no sessions yet, hears only the CLI's line that the name was
- * ignored. The mark file records that the notice was given.
+ * ignored.
  *
  * @param dorkHome - The DorkOS data directory.
  * @param hadSessions - Whether anyone had signed in before this boot.
  */
 export function noticeProjectSecretRetired(dorkHome: string, hadSessions: boolean): void {
-  if (!projectAuthSecretDigest() || !hadSessions) return;
-  const mark = path.join(dorkHome, PROJECT_SECRET_NOTICE_MARK);
-  if (fs.existsSync(mark)) return;
-  fs.writeFileSync(mark, `${new Date().toISOString()}\n`, { mode: SECRET_FILE_MODE });
+  const mark = path.join(dorkHome, PROJECT_SECRET_RETIRED_MARK);
+  if (!fs.existsSync(mark)) return;
+  fs.rmSync(mark, { force: true });
+  if (!hadSessions) return;
   logger.warn(
     '[Auth] Everyone signed in before is signed out: the project .env file can no longer ' +
       'change how DorkOS signs you in. Sign in again.'
