@@ -202,7 +202,7 @@ export class DurableReportBack {
       ) {
         const retry = { ...saved, attempt: saved.attempt + 1, retryAt: this.now() + wait };
         if (!journal.update(row.id, 'ready', retry)) return;
-        // The next try is the outbox worker's, due then (DOR-5217); with no record, this boot's.
+        // The next try is the outbox worker's, due then (DOR-5217); with no seat (unit tests), here.
         if (journal.later(row.id, retry.retryAt)) return;
         await this.delay(wait);
         if (!this.isStopped()) await this.deliverSaved(journal.get(row.id)!, retry, parent);

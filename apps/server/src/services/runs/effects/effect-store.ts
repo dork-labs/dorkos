@@ -315,7 +315,10 @@ export class EffectStore {
   /**
    * Save an effect already held by `owner`: work this boot's own code carries
    * out at once (a room outbox row, DOR-5217), so no worker takes it while
-   * this boot lives. Unless one with its key is already saved (§6.4).
+   * this boot lives. Unless one with its key is already saved (§6.4). Nothing
+   * prunes this table yet, and a room outbox row's key is unique for good, so
+   * a key is never saved twice; pruning must keep that true (keep a key while
+   * its row can be written again).
    *
    * @param effect - The effect.
    * @param owner - This boot's epoch.
@@ -344,6 +347,28 @@ export class EffectStore {
         .onConflictDoNothing({ target: turnEffects.key })
         .run().changes > 0
     );
+  }
+
+  /**
+   * Hand every `repeatable` effect of a kind that `owner` holds back to `pending`, due now: a
+   * graceful shutdown letting go of work it has not begun (a room outbox's waiting rows).
+   *
+   * @param kind - The kind.
+   * @param owner - This boot's epoch.
+   */
+  releaseHeldOf(kind: EffectKind, owner: string): void {
+    this.db
+      .update(turnEffects)
+      .set({ state: 'pending', availableAt: this.now(), leaseUntil: null })
+      .where(
+        and(
+          eq(turnEffects.kind, kind),
+          eq(turnEffects.state, 'leased'),
+          eq(turnEffects.leaseOwner, owner),
+          eq(turnEffects.delivery, 'repeatable')
+        )
+      )
+      .run();
   }
 
   /**

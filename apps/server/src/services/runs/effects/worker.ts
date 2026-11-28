@@ -292,6 +292,16 @@ export class EffectWorker {
     this.arm(Math.min(EFFECT_MAX_IDLE_MS, Math.max(EFFECT_TICK_MS, at - this.now())));
   }
 
+  /**
+   * A `once` effect a dead boot held has just ended `unknown`: its kind's `onUnknown`, inside
+   * that write. Recovery's boot pass calls it too, as it takes the same leases back (§7.3, step 3).
+   *
+   * @param effect - The effect, as ended.
+   */
+  endedUnknown(effect: TurnEffect): void {
+    this.opts.handlers[effect.kind]?.onUnknown?.(effect);
+  }
+
   /** End dead boots' runs, take back lapsed leases, expire what is late, and settle what can. */
   private housekeep(): void {
     const { effects, runs } = this.opts;
@@ -300,7 +310,7 @@ export class EffectWorker {
     const { handlers } = this.opts;
     // A `once` effect a dead boot held is `unknown`; its kind records that in the same write.
     for (const effect of effects.reclaimLapsed(this.opts.epoch, (ended) =>
-      handlers[ended.kind]?.onUnknown?.(ended)
+      this.endedUnknown(ended)
     )) {
       logger.warn('[runs] an effect another boot was running ended unknown', {
         effectId: effect.id,

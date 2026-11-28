@@ -136,6 +136,13 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // The records are Claude Code's ledger's, so they name it as their runtime;
   // whether it wakes is that runtime's own declaration.
   const leftoverLedger = sharedBackgroundWorkLedger();
+  // The report outbox's owner, before recovery: a dead boot's claimed report ends `interrupted`
+  // in recovery's own pass (DOR-5217). Saved reports it hands back resume only once the worker
+  // runs, below, after the rooms link is wired (DOR-3753).
+  setRoomOutboxOwner(
+    'report_to_parent',
+    reportLeaseOwner(getChatReportBack, () => roomStore.handoffOutbox?.reports)
+  );
   recoverRuns({
     lostWork: backgroundWorkCutShort.map((record) => ({ ...record, runtime: 'claude-code' })),
     release: (record) => leftoverLedger.release(record.key, record.since),
@@ -145,12 +152,6 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
         ...(refs.taskStore?.resolveTaskOrigins(sessionIds).keys() ?? []),
       ]),
   });
-  // A saved report the outbox worker hands back resumes through the current report-back, so
-  // only from here, once the rooms link is wired (DOR-3753, DOR-5217).
-  setRoomOutboxOwner(
-    'report_to_parent',
-    reportLeaseOwner(getChatReportBack, () => roomStore.handoffOutbox?.reports)
-  );
   // The outbox's worker, next: the follow-ups runs saved are carried out from
   // here on, whatever below throws, and before any chat's queue resumes. Until
   // it runs, the "finished" emitter tells every turn itself.

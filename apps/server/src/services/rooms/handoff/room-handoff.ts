@@ -329,10 +329,17 @@ export class RoomHandoffs {
     // A restored hand-off has no stand-in: what its chat had read is gone with the process.
     const key = agentKey(row.roomId, row.authorId);
     const admitted = this.queue.admit(key, row.waitDeadlineAt, () => restoreHandoff(row));
-    if (admitted.accepted) this.owned.set(row.id, admitted.item);
-    else if (admitted.why === 'invalid')
-      this.core.store.handoffOutbox.declineQueued(row.id, 'its saved details couldn’t be checked.');
-    return admitted.accepted || admitted.why === 'capacity' ? 'taken' : 'settled';
+    if (admitted.accepted) {
+      this.owned.set(row.id, admitted.item);
+      return 'taken';
+    }
+    // Every refusal either ends the row or keeps it open for later: never `settled` while queued.
+    if (admitted.why === 'capacity') return 'taken'; // still held: refill takes it when room frees
+    if (admitted.why === 'stopped') return 'later';
+    const reason =
+      admitted.why === 'expired' ? WAIT_EXPIRED : 'its saved details couldn’t be checked.';
+    this.core.store.handoffOutbox.declineQueued(row.id, reason);
+    return 'settled';
   }
   /** Durable read never turns settled-history eviction or restart into an unsafe resend instruction. */
   status(id: string, authorId: string): HandoffStatus {
@@ -393,6 +400,9 @@ export class RoomHandoffs {
     for (const handoff of this.owned.values()) {
       if (!handoff.started) this.cancelWaiting(handoff);
     }
+    // What is still queued is let go, so the next boot takes it at once (it is repeatable); a
+    // claimed one stays this boot's, for the next to end `interrupted` (DOR-5217).
+    outboxLeases()?.letGo('deliver_room_handoff');
   }
 
   /** Shutdown records status synchronously; it does not schedule new notices after storage closes. */
@@ -402,9 +412,6 @@ export class RoomHandoffs {
     const row = this.core.store.handoffOutbox.readOwned(handoff.id, handoff.authorId);
     if (row?.state === 'preparing')
       this.core.store.handoffOutbox.declineOwned(handoff.id, 'it stopped before its turn started.');
-    // Still queued at shutdown: let it go, so the next boot takes it at once (it is repeatable).
-    else if (row?.state === 'queued' && this.stopped)
-      outboxLeases()?.later('deliver_room_handoff', handoff.id, Date.now());
     this.outcomes.settle(handoff.id, handoff.authorId, {
       status: 'declined',
       reason: 'it stopped before its turn started.',

@@ -244,6 +244,8 @@ export class ChatReportBack {
   stop(): void {
     this.stopped = true;
     this.deferred.clear();
+    // Waiting reports this boot holds go to the next boot (or the next producer) at once.
+    this.deps.outbox?.reports.letGo();
   }
 
   constructor(private readonly deps: ChatReportBackDeps) {

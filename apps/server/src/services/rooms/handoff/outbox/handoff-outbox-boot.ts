@@ -4,9 +4,11 @@
  * its room chat's turn, so it is `interrupted` with its notice and never replayed; a waiting row
  * past its deadline is `expired`; a saved row whose details no longer check out is `quarantined`.
  *
- * The outbox worker applies the rule to rows that have an effect, as their effect ends
- * (`unknown`, `expired`). Boot applies it here to rows that have none, which no boot can hold
- * (`outbox-leases.ts`), and puts the waiting ones that survive on this boot's lease.
+ * The outbox worker and recovery's boot pass apply the rule to rows that have an effect, as their
+ * effect ends (`unknown`, `expired`). Boot applies it here to rows that have none, which no boot
+ * can hold (`outbox-leases.ts`), and puts the waiting ones that survive on this boot's lease. A
+ * row still open whose effect has already ended will never be carried out: it ends `interrupted`
+ * with its notice, never left open with nobody to tell.
  *
  * @module services/rooms/handoff/outbox/handoff-outbox-boot
  */
@@ -78,8 +80,12 @@ export function recoverUnleasedHandoffs(
         .where(inArray(roomHandoffOutbox.state, ['queued', 'preparing', 'running']))
         .orderBy(asc(roomHandoffOutbox.enqueuedAt), asc(roomHandoffOutbox.id))
         .all()
-        .filter((row) => !leases?.has(KIND, row.id));
+        .filter((row) => leases?.effectOf(KIND, row.id) !== 'open');
       for (const row of rows) {
+        if (leases?.effectOf(KIND, row.id) === 'ended') {
+          end(db, row.id, ['queued', 'preparing', 'running'], 'interrupted', RESTARTED, now);
+          continue;
+        }
         if (row.state !== 'queued') {
           interruptHandoff(db, row.id, now);
           continue;

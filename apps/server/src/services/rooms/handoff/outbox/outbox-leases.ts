@@ -11,10 +11,13 @@
  * notice, never replayed. A row's end settles its effect in the same write.
  *
  * Rooms cannot reach the run record, so the record's answer is registered here at startup
- * ({@link setOutboxLeases}). With none registered (a host without the record, most unit tests),
- * the outboxes run in this process as they did before the record: no row has an effect, and boot
- * settles every row by the old rule. A row with no effect has no lease anybody can hold (written
- * by an earlier version, or with no record), so boot settles it by that rule on any host.
+ * ({@link setOutboxLeases}), on every host, before any room or report is written.
+ *
+ * **No seat is for unit tests only.** A test that builds rooms or report-back without the run
+ * record gets no effects and no fence beyond the row's own state, and boot settles every row by
+ * the old rule, including rows this process is still carrying out. No production host runs that
+ * way. A row with no effect (written by an earlier version) has no lease anybody can hold, so
+ * boot settles it by the old rule on a host with the seat too, and holds the waiting ones.
  *
  * @module services/rooms/handoff/outbox/outbox-leases
  */
@@ -25,10 +28,11 @@ export type OutboxKind = 'deliver_room_handoff' | 'report_to_parent';
 /** The run record's lease on room outbox rows, by kind and row id. */
 export interface OutboxLeases {
   /**
-   * Whether the row has an effect at all. One without was written before the lease existed (or
-   * with no record), so no boot can hold it.
+   * The row's effect: `open` (pending or leased: the worker's), `ended` (terminal: nothing will
+   * carry the row out any more), or `undefined` when it has none. A row without one was written
+   * before the lease existed (or by a unit test's host), so no boot can hold it.
    */
-  has(kind: OutboxKind, rowId: string): boolean;
+  effectOf(kind: OutboxKind, rowId: string): 'open' | 'ended' | undefined;
   /**
    * Save the row's effect, held by this boot. Called inside the row's own insert transaction; a
    * second call for one row changes nothing.
@@ -47,6 +51,12 @@ export interface OutboxLeases {
    * row let go at shutdown. False when this boot does not hold it.
    */
   later(kind: OutboxKind, rowId: string, at: number): boolean;
+  /**
+   * Shutdown: hand every waiting row of this kind this boot holds to the worker, due now, so the
+   * next boot takes them at once instead of after their lease lapses. A claimed row's effect is
+   * `once` and stays held (§6.2, rule 2).
+   */
+  letGo(kind: OutboxKind): void;
 }
 
 let current: OutboxLeases | undefined;
@@ -67,8 +77,8 @@ export function outboxLeases(): OutboxLeases | undefined {
 }
 
 /**
- * Whether this boot may write the row: it holds the row's effect, or no lease is registered, so
- * this process is the row's only writer.
+ * Whether this boot may write the row: it holds the row's effect, or (unit tests only) no lease
+ * is registered.
  *
  * @param kind - The row's kind.
  * @param rowId - The row.

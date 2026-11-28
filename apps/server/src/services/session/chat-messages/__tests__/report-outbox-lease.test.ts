@@ -22,6 +22,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import { HandoffOutboxStore } from '../../../rooms/handoff/outbox/handoff-outbox-store.js';
+import { REPORT_NOT_AFTER_MS } from '../../../rooms/handoff/outbox/report-outbox-store.js';
 import { setOutboxLeases } from '../../../rooms/handoff/outbox/outbox-leases.js';
 import { createRunRecord, type RunRecord } from '../../../runs/index.js';
 import { RUN_LEASE_MS } from '../../../runs/run-store.js';
@@ -210,6 +211,7 @@ it('K7: after turn_end, before the reports settle, the waiting one goes once and
   // The kill: nothing shuts down, and every lease runs out.
   now += Math.max(RUN_LEASE_MS, EFFECT_LEASE_MS) + 1;
   const b = bootOf(BOOT_B);
+  b.record.recovery.recoverAtBoot(); // startup's order: recovery's pass, then the worker
   await b.record.worker.runOnce();
   await settle();
 
@@ -231,6 +233,7 @@ it('K7: after turn_end, before the reports settle, the waiting one goes once and
   await b.record.worker.runOnce();
   now += EFFECT_LEASE_MS + 1;
   const c = bootOf(BOOT_C);
+  c.record.recovery.recoverAtBoot();
   expect(await c.record.worker.runOnce()).toBe(0);
   await settle();
   expect(b.send).toHaveBeenCalledTimes(1);
@@ -238,4 +241,45 @@ it('K7: after turn_end, before the reports settle, the waiting one goes once and
   expect(b.told).toHaveLength(1);
   expect(c.told).toEqual([]);
   expect(hanging).toHaveBeenCalledTimes(1);
+});
+
+it('a dead boot’s waiting report past its deadline ends declined, and its sender is told once', async () => {
+  const a = bootOf(BOOT_A, { holdsBackgroundWork: async () => true });
+  await a.back.onTurnEnd('sorter', null, WINDOW);
+  expect(reportOf(a.db, 'sorter').effect).toMatchObject({ state: 'pending' });
+  now += REPORT_NOT_AFTER_MS + EFFECT_LEASE_MS + 1;
+  const b = bootOf(BOOT_B);
+  b.record.recovery.recoverAtBoot();
+  await b.record.worker.runOnce();
+  await settle();
+  expect(b.send).not.toHaveBeenCalled();
+  expect(reportOf(b.db, 'sorter')).toMatchObject({
+    row: { state: 'declined', noticeState: 'accepted' },
+    effect: { state: 'expired' },
+  });
+  expect(b.told).toEqual([expect.objectContaining({ sessionId: 'sorter' })]);
+});
+
+it('a graceful stop lets a held report go: the next boot delivers it at once, not after the lease', async () => {
+  // The report waits on a room seat that has not taken it yet: held, not yet claimed.
+  const parked = vi.fn(() => new Promise<boolean>(() => {}));
+  const a = bootOf(BOOT_A, { toRoomSeat: parked });
+  void a.back.onTurnEnd('sorter', null, WINDOW);
+  await vi.waitFor(() => expect(parked).toHaveBeenCalledTimes(1));
+  expect(reportOf(a.db, 'sorter')).toMatchObject({
+    row: { state: 'ready' },
+    effect: { state: 'leased', leaseOwner: BOOT_A },
+  });
+  a.back.stop();
+  expect(reportOf(a.db, 'sorter').effect).toMatchObject({ state: 'pending' });
+  now += 1_000; // restarted at once: no lease has lapsed
+  const b = bootOf(BOOT_B);
+  b.record.recovery.recoverAtBoot();
+  await b.record.worker.runOnce();
+  await settle();
+  expect(b.send).toHaveBeenCalledTimes(1);
+  expect(reportOf(b.db, 'sorter')).toMatchObject({
+    row: { state: 'delivered' },
+    effect: { state: 'done', leaseOwner: BOOT_B },
+  });
 });

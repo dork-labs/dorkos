@@ -344,6 +344,11 @@ export class ReportOutboxStore {
     return outboxLeases()?.later(KIND, id, at) ?? false;
   }
 
+  /** Shutdown: hand this boot's waiting reports to the next boot at once (`OutboxLeases.letGo`). */
+  letGo(): void {
+    outboxLeases()?.letGo(KIND);
+  }
+
   /** A busy runtime's retry under the worker that claimed it: still this boot's, running, valid. */
   holdsRunning(id: string): boolean {
     const row = this.get(id);
@@ -379,15 +384,17 @@ export class ReportOutboxStore {
 
   /**
    * A row whose boot is gone, by the one rule (spec `turns-survive-restarts` §7.3 step 6): a
-   * claimed delivery is `interrupted`, a waiting one past its deadline `declined`, each with its
-   * notice. Whoever holds it; the worker calls this as the row's effect ends, inside that write.
+   * claimed delivery is `interrupted`, a waiting one past its deadline `declined`, and an open row
+   * whose effect already ended (`orphaned`: nothing will carry it out) `interrupted`, each with its
+   * notice. Whoever holds it; the worker and recovery call this as the row's effect ends, inside
+   * that write.
    *
    * @param id - The row.
    * @param how - Which end.
    * @param now - Epoch ms.
    */
-  endGone(id: string, how: 'interrupted' | 'expired', now: number): void {
-    const claimed = how === 'interrupted';
+  endGone(id: string, how: 'interrupted' | 'expired' | 'orphaned', now: number): void {
+    const claimed = how !== 'expired';
     const changed = this.db
       .update(roomReportOutbox)
       .set({
@@ -399,7 +406,14 @@ export class ReportOutboxStore {
       .where(
         and(
           eq(roomReportOutbox.id, id),
-          inArray(roomReportOutbox.state, claimed ? ['dispatching', 'running'] : WAITING)
+          inArray(
+            roomReportOutbox.state,
+            how === 'orphaned'
+              ? [...WAITING, 'dispatching', 'running']
+              : claimed
+                ? ['dispatching', 'running']
+                : WAITING
+          )
         )
       )
       .run().changes;
@@ -407,8 +421,9 @@ export class ReportOutboxStore {
   }
 
   /**
-   * Settle the rows no boot can hold (no effect: written before the lease, or with no record) by
-   * the one rule, and hold the waiting ones that survive, for this boot to deliver. Once per store.
+   * Settle the rows no boot will carry out by the one rule, and hold the waiting ones that survive,
+   * for this boot to deliver: rows with no effect (written before the lease, or by a unit test's
+   * host), and open rows whose effect already ended, which end `interrupted`. Once per store.
    */
   recover(now: number): ReportOutboxRow[] {
     if (this.recovered) return [];
@@ -421,9 +436,14 @@ export class ReportOutboxStore {
           .where(inArray(roomReportOutbox.state, [...WAITING, 'dispatching', 'running']))
           .orderBy(asc(roomReportOutbox.enqueuedAt), asc(roomReportOutbox.id))
           .all()
-          .filter((row) => !leases?.has(KIND, row.id));
+          .filter((row) => leases?.effectOf(KIND, row.id) !== 'open');
         const ready: ReportOutboxRow[] = [];
         for (const row of rows) {
+          // Its effect ended, so nothing will carry it out: it ends now, with its notice.
+          if (leases?.effectOf(KIND, row.id) === 'ended') {
+            this.endGone(row.id, 'orphaned', now);
+            continue;
+          }
           if (!WAITING.includes(row.state)) {
             this.endGone(row.id, 'interrupted', now);
             continue;

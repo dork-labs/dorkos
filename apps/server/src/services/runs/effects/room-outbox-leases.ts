@@ -28,12 +28,19 @@ export function roomOutboxKey(kind: OutboxKind, rowId: string): string {
  * @param epoch - This boot's epoch (§6.1).
  */
 export function createRoomOutboxLeases(effects: EffectStore, epoch: string): OutboxLeases {
+  // Held means leased to this epoch, whatever `lease_until` says: only another boot's reclaim
+  // takes a lease back, and that is one conditional write on its state and owner in the same
+  // store, so a lease this boot still names is one no other boot has taken.
   const heldEffect = (kind: OutboxKind, rowId: string) => {
     const effect = effects.byKey(roomOutboxKey(kind, rowId));
     return effect?.state === 'leased' && effect.leaseOwner === epoch ? effect : undefined;
   };
   return {
-    has: (kind, rowId) => effects.byKey(roomOutboxKey(kind, rowId)) !== undefined,
+    effectOf: (kind, rowId) => {
+      const state = effects.byKey(roomOutboxKey(kind, rowId))?.state;
+      if (state === undefined) return undefined;
+      return state === 'pending' || state === 'leased' ? 'open' : 'ended';
+    },
     hold: (kind, rowId, notAfter) => {
       effects.insertHeld(
         {
@@ -65,5 +72,6 @@ export function createRoomOutboxLeases(effects: EffectStore, epoch: string): Out
       effects.announceWork();
       return true;
     },
+    letGo: (kind) => effects.releaseHeldOf(kind, epoch),
   };
 }
