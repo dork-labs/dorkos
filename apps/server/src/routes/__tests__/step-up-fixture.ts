@@ -4,6 +4,13 @@ import { randomUUID } from 'node:crypto';
 import type { Test, Response as TestResponse } from '@dorkos/test-utils/supertest';
 import request from '@dorkos/test-utils/supertest';
 import { env } from '../../env.js';
+// Before anything that loads the auth index: a test that mocks the index over
+// its original (`importOriginal`) must reach the gate policy's owner lookup
+// too. Loaded from inside that mock's `importOriginal`, the gate policy would
+// bind the real index and see no owner, so the person bar would let a caller
+// past that the test's owner should stop (C6 removed the streams imports that
+// used to load it first).
+import '../../services/core/auth/gate-policy.js';
 import { createStepUpRoutes, type StepUpRouteDeps } from '../step-up.js';
 
 export const FIXTURE_BROWSER_HEADER = 'x-test-owner-browser';
