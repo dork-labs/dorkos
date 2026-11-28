@@ -227,7 +227,7 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     surface: 'host',
     methods: 'writes',
     pattern:
-      /^\/api\/(?:harness\/(?:syncs|adopt)|workspaces|directory|agents|agents\/create|agents\/current\/migrate-persona)$/,
+      /^\/api\/(?:harness\/(?:syncs|adopt)|workspaces|directory|agents|agents\/current\/migrate-persona)$/,
     reason: `Change folders and agents' setup ${ON_THE_COMPUTER}`,
   },
   {

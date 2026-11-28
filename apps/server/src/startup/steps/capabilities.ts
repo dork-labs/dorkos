@@ -85,6 +85,7 @@ import {
 } from '../../routes/computer-placement.js';
 import { agentPersonaDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
+import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 
 /** What {@link composeCapabilities} reads from the startup steps before it. */
 export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
@@ -329,6 +330,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
             projectPlacement: projectComputerPlacement,
             projectPlacementById: projectComputerPlacementById,
           },
+          seedHeartbeatFile,
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,

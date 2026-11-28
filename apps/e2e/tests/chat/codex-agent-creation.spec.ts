@@ -48,7 +48,7 @@ test.describe('Codex agent creation @smoke', () => {
       const creationResponse = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
-          new URL(response.url()).pathname === '/api/agents/create'
+          new URL(response.url()).pathname === '/api/agents'
       );
       const kickoffRequest = page.waitForRequest(
         (incoming) =>

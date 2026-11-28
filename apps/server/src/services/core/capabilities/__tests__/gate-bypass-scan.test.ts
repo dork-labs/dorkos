@@ -983,8 +983,6 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "writes an agent's `.dork/agent.json` directly, beneath every field policy",
     call: 'writeManifest(',
     allowed: {
-      'routes/agents.ts':
-        '`POST /api/agents`, which only CREATES: it answers 409 when the folder already has a manifest, so no existing agent or schedule is moved',
       'services/core/agent-creator.ts':
         'creates a new agent workspace; a fresh id has no schedules following it',
       'services/core/operator/agent-updater.ts':

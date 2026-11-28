@@ -23,7 +23,7 @@ import {
   useLoginOffConfig,
   type MockMeshCore,
 } from './mesh.fixtures.js';
-import { meshReadViews } from './mesh-read-views.js';
+import { meshDoorPorts } from './mesh-read-views.js';
 
 useLoginOffConfig();
 
@@ -61,7 +61,7 @@ function serve(identity?: AgentIdentity): void {
   fixtureTarget.mount(
     honoGroupListener(
       capabilityGroup(meshDomain, {
-        meshDeps: { meshCore: meshCore as unknown as MeshCore, views: meshReadViews },
+        meshDeps: { meshCore: meshCore as unknown as MeshCore, ...meshDoorPorts },
       }),
       { before }
     )

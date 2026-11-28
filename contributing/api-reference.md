@@ -836,27 +836,28 @@ Get the agent a folder belongs to: its home, through any checkout of its repo, w
 
 ### POST /api/agents
 
-Create a new agent (writes `.dork/agent.json`).
+Create an agent: make its folder, scaffold it and register it (`createAgentWorkspace`). The app's New Agent flow, `dorkos agent create` and the `create_agent` tool all come here. To turn a folder that is already a project into an agent, register it with `POST /api/mesh/agents` instead.
 
-**Request body:** `CreateAgentRequest`
+**Request body:** `CreateAgentOptions` (without `skipTemplateDownload`), plus `approvedTemplateHash`, `confirmationToken` and `package`
 
 ```json
 {
-  "path": "/path/to/project",
   "name": "my-agent",
-  "description": "Backend API agent",
+  "displayName": "My Agent",
+  "directory": "/path/to/new/folder",
   "runtime": "claude-code"
 }
 ```
 
-Only `path` is required. `name` defaults to the directory basename, `runtime` defaults to `claude-code`.
+`name` is required and kebab-case. A `template` is shown before it lands: a person gets `409 needs_review` and sends back `approvedTemplateHash`; anyone else gets `202 requires_confirmation` and an approval card. A `package` creates a marketplace agent through the installer, and only a person may send one.
 
 **Responses:**
 
-- `201` - Created `AgentManifest`
-- `400` - Validation error
-- `403` - Path outside configured boundary
-- `409` - Agent already exists at this path (returns existing agent)
+- `201` - The created `AgentManifest`, with `_path`
+- `202` - A template waits on a person's approval card
+- `400` - Validation error, or a template and a package together
+- `403` - Path outside configured boundary, or an agent sending a package
+- `409` - The folder is already an agent, or a template needs review
 
 ### PATCH /api/agents/current
 

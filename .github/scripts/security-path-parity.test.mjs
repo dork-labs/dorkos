@@ -412,6 +412,16 @@ for (const [match, miss] of [
     'apps/server/src/services/core/mcp-tool-tier.ts',
   ],
   ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
+  // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
+  [
+    'apps/server/src/services/core/agent-computer/agent-writes.ts',
+    'apps/server/src/services/core/agent-computers/agent-writes.ts',
+  ],
+  [
+    'apps/server/src/services/core/agent-computer/hub-owned.ts',
+    'apps/server/src/services/core/agent-computers/hub-owned.ts',
+  ],
+  ['apps/server/src/startup/steps/capabilities.ts', 'apps/server/src/startup/steps/capability.ts'],
   // Child environments, the project dotenv allow list, per-frame event rights and their censuses (DOR-5481, DOR-4986).
   ['packages/shared/src/child-environment.ts', 'packages/shared/src/child-environments.ts'],
   ['packages/shared/src/project-environment.ts', 'packages/shared/src/project-environments.ts'],

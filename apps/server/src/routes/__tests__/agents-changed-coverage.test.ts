@@ -46,7 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { meshReadViews } from './mesh/mesh-read-views.js';
+import { meshDoorPorts } from './mesh/mesh-read-views.js';
 
 // Passthrough boundary validation. Every entry point below validates the paths
 // it is handed, and the temp directories these cases use are outside whatever
@@ -157,7 +157,7 @@ beforeEach(async () => {
   setOnAgentCreated(null);
 
   app = honoGroupListener([
-    capabilityGroup(meshDomain, { meshDeps: { meshCore: mesh, views: meshReadViews } }),
+    capabilityGroup(meshDomain, { meshDeps: { meshCore: mesh, ...meshDoorPorts } }),
     { path: '/api/mesh', routes: createMeshRoutes({ meshCore: mesh }) },
     { path: '/api/agents', routes: createAgentsRoutes({ meshCore: mesh }) },
   ]);
@@ -237,16 +237,16 @@ describe('every agent mutation entry point broadcasts agents_changed exactly onc
     expect(mesh.get(id)).toBeUndefined();
   });
 
-  it('POST /api/agents — the create-by-writing-a-manifest route', async () => {
+  it('POST /api/agents — the create pipeline', async () => {
     const dir = await makeProjectDir('agents-post');
 
     const res = await request(fixtureServer)
       .post('/api/agents')
-      .send({ path: dir, name: 'agents-post', runtime: 'claude-code' });
+      .send({ directory: dir, name: 'agents-post', runtime: 'claude-code' });
 
     expect(res.status).toBe(201);
-    // It writes the manifest itself and then syncs the DB cache (ADR-0043), so
-    // the one broadcast comes from the sync rather than from the route.
+    // The pipeline writes the manifest itself and then syncs the DB cache
+    // (ADR-0043), so the one broadcast comes from the sync, not the route.
     expect(broadcasts).toHaveLength(1);
     expect(broadcasts[0]).toMatchObject({ kind: 'registered', agentId: res.body.id });
   });
