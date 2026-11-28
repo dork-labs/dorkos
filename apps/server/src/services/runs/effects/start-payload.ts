@@ -33,6 +33,7 @@ export const StartPayloadSchema = z.strictObject({
   approvalVerdict: fields.approvalVerdict,
   relay: fields.relay,
   launcher: fields.launcher,
+  newDirectChat: fields.newDirectChat,
 });
 
 /** A `start_turn` effect's payload. See {@link StartPayloadSchema}. */

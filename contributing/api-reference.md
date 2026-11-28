@@ -77,7 +77,7 @@ Every operation in the document has an `operationId`. It is the name a generated
 
 - **A capability-projected path** uses its capability id (`audit.get`). The REST path and `POST /api/capabilities/:id/invoke` are two documented doors onto one capability definition, so they share its name. Capability ids keep their own style: snake_case words, and sometimes a group other than the path's (`audit.running_chats` on `GET /api/sessions/running`).
 - **A hand-set id wins.** Pass `operationId` to `registerPath` and the generator keeps it.
-- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/notifications/read-all` is `notifications.readAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{id}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
+- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/devices/sign-out-all` is `devices.signOutAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{id}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
 
 **Every id is pinned.** `services/core/openapi/__tests__/operation-ids.snapshot.json` maps every `METHOD path` to its id, and `operation-ids-snapshot.test.ts` beside it fails with a line diff when any id changes, appears or goes. A new route changes it too, so commit the snapshot with the route. To accept a change on purpose:
 
@@ -335,6 +335,8 @@ Every rule blocks except `hand-registered-path`, which is **advisory** (`blockin
 
 **What `list-paging` counts as a list.** The 200 body, or any one member of its `oneOf`, `anyOf` or `allOf` judged on its own (so an `allOf` errs toward counting), is a top-level array, or an object that wraps a collection. An object wraps one when at least one property is an array whose items are not plain values, or when every property is an array (`{ files: string[] }`: paths, ids and tags grow without bound). Items are plain when they are an `enum`, directly or through a `$ref`, or every listed type is `string`, `number`, `integer`, `boolean` or `null`; an array with no item schema is not plain. An `id` property makes the object one resource that holds arrays (an agent manifest), except when the segment before the last is a parameter (`/rooms/{id}/members`), where the `id` names the parent and the body is judged as a list. The object's other properties are not judged, because real lists carry `warnings` or counts beside their rows (`GET /api/sessions`).
 
+**Lists that never page.** Some lists should not page: a small, fixed or one-resource view (one agent's permissions, the runtimes' accounts), a view that only works whole (the agent network graph), a list with no order that holds still between two reads (search by relevance, live asks), one the architect asked to leave alone because a later roadmap step removes or rebuilds it (relay views, per-chat reads), or one a later item reshapes first (the room lists). `list-paging` skips the lists in `scripts/api-lint/list-paging-exemptions.ts`, each with its method and path, one of those five categories, and a one-line reason. That paging takes work is never a reason to add one. To exempt a new list, add an entry with its reason in the PR that adds the list and ask the API lead to review it; a new list with no entry must page. `scripts/__tests__/check-api-lint-list-paging-exemptions.test.ts` fails when an entry has no reason, or when it no longer matches an unpaged list in the committed document: when you rename, remove or page an exempt list, drop its entry in the same PR. An exemption keys on the path alone, so if a change lets an exempt list grow without bound (it loses its cap or its one-resource scope), the reviewer of that change must have its entry removed.
+
 ### When it goes red
 
 | The step says                                | What to do                                                                                            |
@@ -365,34 +367,36 @@ A new route is a capability with an `http` surface, served by the generic mount 
 
 The marketplace routes are mounted at `/api/marketplace` and backed by injected service dependencies (source manager, cache, fetcher, installer, uninstall/update flows). Route file: `apps/server/src/routes/marketplace.ts`, with one module per route group under `apps/server/src/routes/marketplace/`.
 
-| Method   | Path                                          | Description                                                                                         |
-| -------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/marketplace/sources`                    | List configured marketplace sources                                                                 |
-| `POST`   | `/api/marketplace/sources`                    | Add a new source (`{ name, source, enabled? }`)                                                     |
-| `DELETE` | `/api/marketplace/sources/:name`              | Remove a source (also `DELETE /sources?name=`, see below)                                           |
-| `POST`   | `/api/marketplace/sources/:name/refresh`      | Force-refetch a source's `marketplace.json` (also `POST /sources/refresh?name=`)                    |
-| `GET`    | `/api/marketplace/installed`                  | List installed packages from `~/.dork/plugins/` and `~/.dork/agents/`                               |
-| `GET`    | `/api/marketplace/installed/:name`            | Get a single installed package by name                                                              |
-| `GET`    | `/api/marketplace/cache`                      | Cache status (counts, total bytes, whether automatic cleanup is paused)                             |
-| `DELETE` | `/api/marketplace/cache`                      | Wipe the entire marketplace cache                                                                   |
-| `POST`   | `/api/marketplace/cache/prune`                | Remove cached packages no install needs (no options)                                                |
-| `GET`    | `/api/marketplace/packages`                   | Aggregate packages from all enabled sources                                                         |
-| `GET`    | `/api/marketplace/packages/:name`             | Fetch and validate a single package entry (`?marketplace=` to pin source)                           |
-| `POST`   | `/api/marketplace/packages/:name/preview`     | Build a `PermissionPreview` without installing                                                      |
-| `POST`   | `/api/marketplace/packages/:name/install`     | Install a package (`{ marketplace?, source?, force?, yes?, projectPath? }`)                         |
-| `POST`   | `/api/marketplace/packages/:name/uninstall`   | Uninstall a package (`{ purge?, projectPath? }`)                                                    |
-| `POST`   | `/api/marketplace/packages/:name/update`      | Advisory update check; pass `{ apply: true }` to apply the update                                   |
-| `POST`   | `/api/marketplace/packages/:name/check-files` | Give an install an older DorkOS made its installed-files record, or say why not                     |
-| `POST`   | `/api/marketplace/packages/:name/keep-files`  | A person's "Keep these as mine" for files an update kept but could not sort (signed-in person only) |
-| `GET`    | `/api/marketplace/updates`                    | One update check per installation, with what each newer version runs                                |
-| `POST`   | `/api/marketplace/updates`                    | Reinstall exactly the installations a person was shown, held to what they saw                       |
-| `GET`    | `/api/marketplace/held-back`                  | Global packages held back from sessions, and why                                                    |
-| `POST`   | `/api/marketplace/held-back/:name/review`     | Raise the approval card for a held-back package again                                               |
-| `POST`   | `/api/marketplace/held-back/:name/decision`   | A person's allow or refuse for a held-back package (trusted caller only)                            |
-| `GET`    | `/api/marketplace/dev-links`                  | Every dev link and whether it is in force                                                           |
-| `POST`   | `/api/marketplace/dev-links/preview`          | What linking a folder would do; changes nothing                                                     |
-| `POST`   | `/api/marketplace/dev-links`                  | Make a dev link (tier-gated: an agent gets a card, 202, or a 403)                                   |
-| `POST`   | `/api/marketplace/dev-links/:name/unlink`     | Remove a dev link (the person only)                                                                 |
+| Method   | Path                                            | Description                                                                                         |
+| -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/marketplace/sources`                      | List configured marketplace sources                                                                 |
+| `POST`   | `/api/marketplace/sources`                      | Add a new source (`{ name, source, enabled? }`)                                                     |
+| `DELETE` | `/api/marketplace/sources/:name`                | Remove a source (also `DELETE /sources?name=`, see below)                                           |
+| `POST`   | `/api/marketplace/sources/refreshes`            | Force-refetch a source's `marketplace.json` (`{ name }`)                                            |
+| `GET`    | `/api/marketplace/installed`                    | List installed packages from `~/.dork/plugins/` and `~/.dork/agents/`                               |
+| `GET`    | `/api/marketplace/installed/:name`              | Get a single installed package by name                                                              |
+| `GET`    | `/api/marketplace/cache`                        | Cache status (counts, total bytes, whether automatic cleanup is paused)                             |
+| `DELETE` | `/api/marketplace/cache`                        | Wipe the entire marketplace cache                                                                   |
+| `POST`   | `/api/marketplace/cache/prune`                  | Remove cached packages no install needs (no options)                                                |
+| `GET`    | `/api/marketplace/packages`                     | Aggregate packages from all enabled sources                                                         |
+| `GET`    | `/api/marketplace/packages/:name`               | Fetch and validate a single package entry (`?marketplace=` to pin source)                           |
+| `POST`   | `/api/marketplace/packages/:name/preview`       | Build a `PermissionPreview` without installing                                                      |
+| `POST`   | `/api/marketplace/packages/:name/install`       | Install a package (`{ marketplace?, source?, force?, yes?, projectPath? }`)                         |
+| `POST`   | `/api/marketplace/packages/:name/uninstall`     | Uninstall a package (`{ purge?, projectPath? }`)                                                    |
+| `POST`   | `/api/marketplace/packages/:name/update-checks` | Advisory update check; applying one goes through `POST /updates`                                    |
+| `POST`   | `/api/marketplace/packages/:name/check-files`   | Give an install an older DorkOS made its installed-files record, or say why not                     |
+| `POST`   | `/api/marketplace/packages/:name/keep-files`    | A person's "Keep these as mine" for files an update kept but could not sort (signed-in person only) |
+| `GET`    | `/api/marketplace/updates`                      | One update check per installation, with what each newer version runs                                |
+| `POST`   | `/api/marketplace/updates`                      | Reinstall exactly the installations a person was shown, held to what they saw                       |
+| `GET`    | `/api/marketplace/held-back`                    | Global packages held back from sessions, and why                                                    |
+| `POST`   | `/api/marketplace/held-back/:name/review`       | Raise the approval card for a held-back package again                                               |
+| `POST`   | `/api/marketplace/held-back/:name/decision`     | A person's allow or refuse for a held-back package (trusted caller only)                            |
+| `GET`    | `/api/marketplace/dev-links`                    | Every dev link and whether it is in force                                                           |
+| `POST`   | `/api/marketplace/dev-links/previews`           | What linking a folder would do; changes nothing                                                     |
+| `POST`   | `/api/marketplace/dev-links`                    | Make a dev link (tier-gated: an agent gets a card, 202, or a 403)                                   |
+| `DELETE` | `/api/marketplace/dev-links/:name`              | Remove a dev link (the person only; `?scope=` and `projectPath=`)                                   |
+
+The five lists (`GET /sources`, `/installed`, `/packages`, `/held-back`, `/dev-links`) come a page at a time (DOR-4982): `cursor` and `limit` in, `nextCursor` back, each in its own order (the sources file's, source by source as each listing names its packages, scan order). The installed and held-back lists seal their cursor to the reader, because an agent reads them without a person's folders (`services/marketplace/doors/marketplace-list-page.ts`). The `marketplace_list_marketplaces` and `marketplace_list_installed` tools page the same way. `GET /updates` is one check per installation in view and is not paged.
 
 A source name rides in the path or, from the app, in `?name=`: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path (DOR-4212). Both forms run the same handler.
 
@@ -758,16 +762,16 @@ The `warnings` field is only present when the patch includes keys listed in `SEN
 
 Mounted at `/api/tasks` when the scheduler is on (`scheduler.enabled`, default `true`, or the `DORKOS_TASKS_ENABLED` override; see [Feature Flags](#feature-flags)).
 
-| Method | Path                         | Description               |
-| ------ | ---------------------------- | ------------------------- |
-| GET    | `/api/tasks`                 | List all task definitions |
-| POST   | `/api/tasks`                 | Create a task definition  |
-| PATCH  | `/api/tasks/:id`             | Update a task definition  |
-| DELETE | `/api/tasks/:id`             | Delete a task definition  |
-| POST   | `/api/tasks/:id/trigger`     | Trigger a task run        |
-| GET    | `/api/tasks/runs`            | Get run history           |
-| GET    | `/api/tasks/runs/:id`        | Get a specific run        |
-| POST   | `/api/tasks/runs/:id/cancel` | Cancel an active run      |
+| Method | Path                     | Description                                        |
+| ------ | ------------------------ | -------------------------------------------------- |
+| GET    | `/api/tasks`             | List all task definitions                          |
+| POST   | `/api/tasks`             | Create a task definition                           |
+| PATCH  | `/api/tasks/:id`         | Update a task definition                           |
+| DELETE | `/api/tasks/:id`         | Delete a task definition                           |
+| POST   | `/api/tasks/:id/trigger` | Trigger a task run                                 |
+| GET    | `/api/tasks/runs`        | Get run history                                    |
+| GET    | `/api/tasks/runs/:id`    | Get a specific run                                 |
+| PATCH  | `/api/tasks/runs/:id`    | Cancel an active run (`{ "status": "cancelled" }`) |
 
 Schedules support an optional `agentId` field for agent-linked scheduling. When `agentId` is set, the schedule's CWD is resolved from the agent's registered project path via MeshCore.
 
@@ -780,8 +784,8 @@ Always mounted, no feature flag: `/api/notifications` and `/api/push` (spec `not
 | Method | Path                          | Description                                                    |
 | ------ | ----------------------------- | -------------------------------------------------------------- |
 | GET    | `/api/notifications`          | List notification history, a page at a time, with unread count |
-| PATCH  | `/api/notifications/:id/read` | Mark one notification read                                     |
-| POST   | `/api/notifications/read-all` | Mark every notification read                                   |
+| PATCH  | `/api/notifications/:id`      | Mark one notification read (`{ "read": true }`)                |
+| PATCH  | `/api/notifications`          | Mark every notification read (`{ "read": true }`)              |
 | GET    | `/api/push/vapid-public-key`  | The server's VAPID public key, for subscribing                 |
 | GET    | `/api/push/subscriptions`     | List the push subscriptions, a page at a time                  |
 | POST   | `/api/push/subscriptions`     | Register a push subscription                                   |
@@ -1412,22 +1416,7 @@ All mesh endpoints are under `/api/mesh/` and are always mounted (no feature fla
 
 Mesh manages an in-memory registry of discovered agent peers. Agents heartbeat to maintain their presence and query the topology to find collaborators.
 
-### POST /api/mesh/discover
-
-Trigger peer discovery for a given working directory. Scans for `.dork/agent.json` files in ancestor and sibling directories.
-
-**Request body:**
-
-```json
-{
-  "cwd": "/path/to/project"
-}
-```
-
-**Responses:**
-
-- `200` - `{ candidates: DiscoveryCandidate[] }`
-- `400` - Missing `cwd`
+Scanning folders for agents is `POST /api/discovery/scans`, a stream (see [Discovery](#post-apidiscoveryscans)).
 
 ### POST /api/mesh/agents
 
@@ -1461,11 +1450,11 @@ Lightweight agent list returning only IDs and project paths. Used by onboarding 
 
 ### GET /api/mesh/agents
 
-List all registered agents in the mesh.
+List all registered agents in the mesh, newest registered first, a page at a time (`cursor`, `limit` up to 200, default 50). The `mesh_list` agent tool pages the same way.
 
 **Responses:**
 
-- `200` - `{ agents: AgentManifest[] }`
+- `200` - `{ agents: AgentManifest[], nextCursor: string | null }`
 
 ### PATCH /api/mesh/agents/:id
 
@@ -1564,7 +1553,7 @@ Update access control rules for the topology. Defines which agents may communica
 - `200` - `{ ok: true }`
 - `400` - Validation error
 
-### POST /api/mesh/deny
+### POST /api/mesh/denied
 
 Add an agent to the deny list. Denied agents cannot communicate with any mesh member.
 
@@ -1686,9 +1675,9 @@ The map is keyed by registered runtime type; it is not a fixed Claude-only inven
 
 ## Discovery Endpoint
 
-### POST /api/discovery/scan
+### POST /api/discovery/scans
 
-SSE endpoint that streams agent discovery results. Performs a BFS filesystem scan for AI-configured projects (AGENTS.md, .claude/, .cursor/, .dork/agent.json markers). No feature flag required.
+The one folder scan for agents (DOR-4982 folded `POST /api/mesh/discover` into it). Streams what a BFS filesystem scan finds as it walks (AGENTS.md, .claude/, .cursor/, .dork/agent.json markers). A folder that already holds an agent file is registered as it is found. No feature flag required. The frames are typed in the API document (`services/core/openapi/discovery-scan-openapi.ts`).
 
 **Request body:**
 
@@ -1700,16 +1689,17 @@ SSE endpoint that streams agent discovery results. Performs a BFS filesystem sca
 }
 ```
 
-`roots` is required (array of directory paths to scan). `maxDepth` (default 4) and `timeout` (default 30000ms) are optional.
+Every field is optional. `roots` (or one `root`) names the folders; with neither, the scan starts at the boundary. `maxDepth` is 1 to 10 (default 5) and `timeout` is 1000 to 120000 ms (default 30000).
 
 **Response:** `text/event-stream` with these event types:
 
-- `candidate` - Discovered project: `{ path, markers, runtime, name }`
-- `progress` - Scan progress: `{ scannedDirs, currentDir }`
-- `complete` - Scan finished: `{ totalCandidates, scannedDirs, duration }`
-- `error` - Scan error: `{ message }`
+- `candidate` - A folder that looks like an agent: `DiscoveryCandidate` (`{ path, strategy, hints, discoveredAt }`)
+- `existing-agent` - A folder that already held an agent file, now registered: `{ path, name, runtime, description }`
+- `progress` - Scan progress: `{ scannedDirs, foundAgents }`
+- `complete` - Scan finished, sent once, last: `{ scannedDirs, foundAgents, timedOut }`
+- `error` - The scan stopped early: `{ error }` (the reason stays in the log)
 
-All `roots` paths are validated against the configured directory boundary (403 if outside).
+All roots are checked against the configured directory boundary before the stream opens (403 `outside_boundary`).
 
 ## File Uploads
 

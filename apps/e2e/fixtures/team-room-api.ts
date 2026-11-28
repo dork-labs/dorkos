@@ -33,7 +33,7 @@ const TEAM_AGENT_ROOT = join(import.meta.dirname, '..', '.temp', 'team-fixtures'
  * The Shape id every seeded approval names.
  *
  * Seeding a pending approval needs a DESTRUCTIVE effect asked for by something
- * that is not the person in the cockpit, and `POST /api/shapes/:name/apply` is
+ * that is not the person in the cockpit, and `POST /api/shapes/:name/applications` is
  * the smallest one reachable over HTTP: it runs the tier gate BEFORE it resolves
  * the Shape, so a name nothing has installed still produces a real approval and
  * still cannot do anything (`routes/shapes.ts`, DOR-625).
@@ -256,10 +256,18 @@ export class TeamRoomApi {
 
   /** How many agents this install has registered, as the cockpit counts them. */
   async registeredAgentCount(): Promise<number> {
-    const res = await this.request.get('/api/mesh/agents');
-    if (!res.ok()) throw new Error(`Could not read the agent list: ${await res.text()}`);
-    const { agents } = (await res.json()) as { agents: unknown[] };
-    return agents.length;
+    // The roster pages (DOR-4982): count every page.
+    let count = 0;
+    let cursor: string | null = null;
+    do {
+      const query = `limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const res = await this.request.get(`/api/mesh/agents?${query}`);
+      if (!res.ok()) throw new Error(`Could not read the agent list: ${await res.text()}`);
+      const page = (await res.json()) as { agents: unknown[]; nextCursor: string | null };
+      count += page.agents.length;
+      cursor = page.nextCursor;
+    } while (cursor);
+    return count;
   }
 
   /**
@@ -385,7 +393,7 @@ export class TeamRoomApi {
    */
   async seedApproval(): Promise<string> {
     const name = `${APPROVAL_PROBE_SHAPE}-${this.runId}-${this.seededApprovalIds.length}`;
-    const res = await this.request.post(`/api/shapes/${name}/apply`, {
+    const res = await this.request.post(`/api/shapes/${name}/applications`, {
       // Presenting ANY agent identity is what makes this caller not the
       // operator; it never has to resolve. See APPROVAL_PROBE_SHAPE.
       headers: { 'X-DorkOS-Agent': `e2e-${this.runId}` },
@@ -471,11 +479,11 @@ export class TeamRoomApi {
    * composer next runs. That row is real activity, not a bug, and a later spec
    * asserting a genuinely quiet header has to start from an operator who has
    * already seen it, exactly as they would have on a real morning with more
-   * than one thing to glance at. `POST /api/notifications/read-all` is the
+   * than one thing to glance at. `PATCH /api/notifications` is the
    * same route the bell's "Mark all read" button calls.
    */
   async markAllNotificationsRead(): Promise<void> {
-    const res = await this.request.post('/api/notifications/read-all');
+    const res = await this.request.patch('/api/notifications', { data: { read: true } });
     if (!res.ok()) throw new Error(`Could not mark notifications read: ${await res.text()}`);
   }
 
