@@ -17,7 +17,7 @@
  *
  * @module services/tasks/agent-tools/__tests__/task-tools-update-file
  */
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';

@@ -10,7 +10,7 @@
  *
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../../../../env.js', () => ({

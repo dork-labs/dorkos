@@ -27,7 +27,7 @@
  * The two writers that do not broadcast — `upsertFromFile` and the reconciler —
  * are deliberately left out (see `task-sse-events.ts`).
  */
-import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';

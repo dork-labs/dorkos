@@ -64,6 +64,11 @@ import { runsDomain } from '../../runs/run-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
 import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabilities.js';
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
+import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
+import {
+  CAPABILITY_SERVICES,
+  type CapabilityService,
+} from '../capabilities/declarations/requires.js';
 import { createSessionReadsDomain } from '../../session/reads/session-read-capabilities.js';
 import { auditTrail } from '../../audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
@@ -247,6 +252,9 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the four core tools, which answer that DorkOS is still starting
   // until the tool deps exist.
   domains.push(coreAgentToolsDomain);
+  // Unconditional too (C9b): the chat-connection tools, listed and run only while the
+  // chat-connection manager runs (`requires`).
+  domains.push(relaySettingsAgentToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -267,6 +275,10 @@ export function composeDorkOsCapabilityRegistry(
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
 
+  // Which services run: the one fact every projection reads a capability's `requires` by
+  // (C9b). From the tool deps boot built, as Claude Code's session decided which hand tools
+  // to list; a caller that hands in its own keeps it.
+  deps.runningServices ??= () => runningServicesOf(deps.operatorDeps);
   const registry = composeRegistry(domains, deps, onInvocation);
   // Back-write the composed registry so `capabilities.list` can serialize it.
   // Done immediately after composition, before any request is served — this is
@@ -310,6 +322,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     operatorDomain,
     tasksAgentToolsDomain,
     coreAgentToolsDomain,
+    relaySettingsAgentToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
     connectorDomain,
@@ -397,5 +410,19 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     linkDeps: {} as CapabilityDeps['linkDeps'],
     templateDeps: {} as CapabilityDeps['templateDeps'],
   };
+  // Every service runs for the documentation projection, so the docs list every capability.
+  deps.runningServices = () => new Set(CAPABILITY_SERVICES);
   return composeRegistry(domains, deps);
+}
+
+/**
+ * Which services run, read from the tool deps boot built (C9b): the
+ * chat-connection manager while one was handed in.
+ *
+ * @param toolDeps - The agent tool deps, when the server has them.
+ */
+function runningServicesOf(
+  toolDeps: CapabilityDeps['operatorDeps']
+): ReadonlySet<CapabilityService> {
+  return new Set<CapabilityService>(toolDeps?.adapterManager ? ['chat-connections'] : []);
 }

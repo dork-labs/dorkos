@@ -15,7 +15,7 @@ import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import { readOnlyMcpToolNamesOf } from '../../../core/external-mcp/tool-security.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { TASKS_AGENT_TOOL_NAMES, tasksAgentToolsDomain } from '../task-agent-capabilities.js';
 import { getTasksTools } from '../task-tool-definitions.js';
 

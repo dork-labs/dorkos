@@ -206,11 +206,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/mcp-tools/adapter-tools.ts": {
-      "space": 4,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/mcp-tools/agent-tools.ts": {
       "space": 1,
       "frontDoor": 0,

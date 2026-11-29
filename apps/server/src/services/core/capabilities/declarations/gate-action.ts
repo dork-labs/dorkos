@@ -44,6 +44,11 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   'get_server_info',
   'get_session_count',
   'get_agent',
+  // C9b: the chat-connection tools.
+  'relay_list_adapters',
+  'relay_enable_adapter',
+  'relay_disable_adapter',
+  'relay_reload_adapters',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */
