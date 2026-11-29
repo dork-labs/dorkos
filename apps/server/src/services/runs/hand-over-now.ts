@@ -103,7 +103,14 @@ export async function handOverNow(
     runs: deps.runs,
     ...deps.admission,
   });
-  if ('wait' in verdict) return waiting(verdict.wait);
+  // A run that may not wait for a busy chat (a room's turn) is refused at once.
+  const refusedBusy = (): HandOverNowAnswer => {
+    deps.starts.cancel(runId, 'refused_busy');
+    return { kind: 'refused', runId, reason: 'chat_busy' };
+  };
+  if ('wait' in verdict) {
+    return verdict.wait === 'chat_busy' && start.endIfBusy ? refusedBusy() : waiting(verdict.wait);
+  }
   const computer = deps.computer();
   if (!computer) return waiting();
   // Nothing awaits between admission's answer and the slots' claim.
@@ -115,7 +122,8 @@ export async function handOverNow(
       run.origin!,
       deps.port.wordsOf(run) ?? input.content,
       start,
-      verdict
+      verdict,
+      input.room?.context
     );
     handed = computer.handOver
       ? await computer.handOver(request)
@@ -132,7 +140,7 @@ export async function handOverNow(
   }
   deps.slots.release(runId);
   if (handed.capFull) return waiting('machine_full');
-  if (answer.refused === 'chat_busy') return waiting('chat_busy');
+  if (answer.refused === 'chat_busy') return start.endIfBusy ? refusedBusy() : waiting('chat_busy');
   if (answer.refused === 'already_held') return waiting();
   deps.starts.cancel(runId, answer.refused);
   return {

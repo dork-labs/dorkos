@@ -31,7 +31,13 @@ import {
 } from '../../services/session/index.js';
 import { installTurnContextStore } from '../../services/session/turn-context/index.js';
 import { installWorkLinkStore } from '../../services/work-graph/index.js';
-import { getRunRecord, installRunRecord } from '../../services/runs/index.js';
+import {
+  getRunRecord,
+  handOverTurn,
+  installRunRecord,
+  turnPort,
+} from '../../services/runs/index.js';
+import { setRoomTurnDoor } from '../../services/rooms/turn-door/door.js';
 import { reportLostChatMessage } from '../../services/session/chat-messages/chat-message-current.js';
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
@@ -220,6 +226,16 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
   // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
   setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
+  // The door a room's turns start through (T10): the space face, as rooms reach it.
+  setRoomTurnDoor({
+    handOver: (input, handOpts) =>
+      handOverTurn(input, handOpts) ??
+      Promise.reject(new Error('DorkOS is still starting. The room will try again.')),
+    watchSessionEvents: (runId, hear, ended) =>
+      turnPort()?.watchSessionEvents(runId, hear, ended) ?? (() => undefined),
+    stopTurn: (runId) => turnPort()?.stopTurn(runId) ?? Promise.resolve(undefined),
+    withdraw: (runId, why) => turnPort()?.withdraw(runId, why) ?? false,
+  });
 
   // The durable hold for staged words, on the same beat again: the server tells
   // the person "Added context for the next reply" on a stream that survives a

@@ -42,12 +42,14 @@ import {
   RunIdSchema,
   StartTurnInputSchema,
   wordsWaitInComposer,
+  type RoomTurn,
   type StartTurnInput,
   type StartTurnResult,
   type WaitReason,
 } from '@dorkos/shared/turn-port';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
 import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/schemas';
+import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { logger } from '../../lib/logger.js';
 import { chatKeyOf, type ComputerTurnPort } from '../session/turn-port/index.js';
 import type { StartTurns } from './effects/start-turns.js';
@@ -160,12 +162,26 @@ export interface SpaceTurnPortDeps {
   starts?: () => StartTurns | undefined;
   /** Every event of a run's turn from now on (`watchRunEvents` on this computer). */
   events?: (runId: string, hear: (event: StreamEvent) => void) => () => void;
+  /**
+   * A room turn's chat events from its own `turn_start` on (`watchRunSessionEvents`
+   * on this computer): what a room reads its turn by (T10).
+   */
+  sessionEvents?: RunSessionEventsWatch;
 }
+
+/** How a room reads its turn: the chat's events of that run's turn, then its end. */
+export type RunSessionEventsWatch = (
+  runId: string,
+  hear: (event: SessionEvent) => void,
+  ended: (err?: Error) => void
+) => () => void;
 
 /** The space face. See the module documentation. */
 export class SpaceTurnPort {
   /** Words held for runs with no source, by run id, until they start or end. */
   private readonly words = new Map<string, string>();
+  /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
+  private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
   private readonly watchers = new Set<{ filter: RunWatchFilter; hear: (run: TurnRun) => void }>();
 
@@ -215,6 +231,12 @@ export class SpaceTurnPort {
         'The turn could not be started: bad run id.'
       );
     }
+    if ((start.endIfBusy || start.room) && start.origin.kind !== 'room') {
+      throw new TurnStartRefusedError(
+        'invalid_input',
+        'The turn could not be started: only a room’s turn ends when its chat is busy.'
+      );
+    }
     const home = this.deps.agentHome?.();
     if (start.agentId !== undefined && home && home(start.agentId) === undefined) {
       throw new TurnStartRefusedError(
@@ -262,6 +284,7 @@ export class SpaceTurnPort {
       return created;
     });
     this.words.set(run.id, start.content);
+    if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
   }
 
@@ -384,6 +407,34 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Hear a room turn's chat events, from its own `turn_start` to its
+   * `turn_end`, then its end: what a room reads its turn's answer, waits and
+   * canvas changes from (T10). Nothing before the turn is replayed; a watcher
+   * set before the run is handed over misses nothing.
+   *
+   * @param runId - The run.
+   * @param hear - Called with each event.
+   * @param ended - Called once the events are over, with the error that cut them short.
+   * @returns A function that stops listening.
+   */
+  watchSessionEvents(
+    runId: string,
+    hear: (event: SessionEvent) => void,
+    ended: (err?: Error) => void
+  ): () => void {
+    return this.deps.sessionEvents?.(runId, hear, ended) ?? (() => {});
+  }
+
+  /**
+   * A room turn's context, kept in this process until it starts or ends.
+   *
+   * @param runId - The run.
+   */
+  roomContextOf(runId: string): RoomTurn['context'] | undefined {
+    return this.roomContexts.get(runId);
+  }
+
+  /**
    * Hear every committed status change of the runs `filter` names (all, when
    * absent), as the run reads after the transaction that changed it. A
    * listener that throws is logged and never stops the others.
@@ -501,6 +552,7 @@ export class SpaceTurnPort {
    */
   forgetWords(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): void {
     this.words.delete(run.id);
+    this.roomContexts.delete(run.id);
     if (run.sourceRef === null) return;
     const colon = run.sourceRef.indexOf(':');
     this.sources.get(run.sourceRef.slice(0, colon))?.forget?.(run.sourceRef.slice(colon + 1), run);
@@ -547,7 +599,10 @@ export class SpaceTurnPort {
   moved(run: TurnRun): void {
     // Kept until the run can no longer come back to `queued`: a pause can cut
     // its turn even after the runtime's first event (transition 15).
-    if (RUN_ENDS.has(run.status)) this.words.delete(run.id);
+    if (RUN_ENDS.has(run.status)) {
+      this.words.delete(run.id);
+      this.roomContexts.delete(run.id);
+    }
     if (this.watchers.size === 0) return;
     // After the synchronous transaction it was called inside: a rolled-back
     // move is then read as it really stands, never as it was asked for.

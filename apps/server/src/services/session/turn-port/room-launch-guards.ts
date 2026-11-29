@@ -1,8 +1,9 @@
 /**
- * The warning a room turn logs when its session cannot post (spec
- * `tool-only-room-replies` §A2). It decides nothing; it only says so.
+ * The warning a room turn's launch logs when its chat cannot post (spec
+ * `tool-only-room-replies` §A2), on the computer side since rooms start their
+ * turns through the turn port (T10, DOR-5221). It decides nothing.
  *
- * @module services/rooms/turn-guards/turn-posting
+ * @module services/session/turn-port/room-launch-guards
  */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
