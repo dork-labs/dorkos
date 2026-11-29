@@ -37,8 +37,12 @@ func refuses(_ label: String, _ body: () throws -> Void) throws {
 
     // The helper's copy of the gate pattern equals the gate's reviewed fixture.
     if let fixture = ProcessInfo.processInfo.environment["DORKOS_GATE_FIXTURE"] {
+      // One entry per line, joined with `|`, as the gate joins it (`joinPathEntries`).
       let reference = try String(contentsOfFile: fixture, encoding: .utf8)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
+        .split(separator: "\n")
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+        .joined(separator: "|")
       try require(gatePathPattern == reference, "helper gate pattern differs from the fixture")
     } else {
       throw ApprovalError(message: "TEST FAILED: DORKOS_GATE_FIXTURE not set")

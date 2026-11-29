@@ -6,12 +6,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { securityDeepPathPattern, securityPathPattern, touchesSecurity } from './security-gate.mjs';
+import {
+  joinPathEntries,
+  securityDeepPathPattern,
+  securityPathPattern,
+  touchesSecurity,
+} from './security-gate.mjs';
 
-const reference = readFileSync(
+// The reviewed list, one entry per line (each a pattern alone), joined with `|`.
+const referenceList = readFileSync(
   new URL('./fixtures/security-path-pattern.regex', import.meta.url),
   'utf8'
-).trim();
+);
+const reference = joinPathEntries(referenceList);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
 test('gate pattern equals Security reference and the installed interim checker', () => {
@@ -30,10 +37,38 @@ test('gate pattern equals Security reference and the installed interim checker',
   }
 });
 
+/** The entries of a list, one per non-empty line, trimmed, in order. */
+const entriesOf = (text) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+/** Policy.swift's raw multi-line list, between `#"""` and `"""#`. */
+const swiftList = () =>
+  /^let gatePathEntries = #"""\n([\s\S]*?)\n"""#$/m.exec(
+    readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8')
+  )?.[1];
+
 test('the approval helper shows Dorian the same gate pattern', () => {
-  const swift = readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8');
-  const copy = /^let gatePathPattern = #"(.+)"#$/m.exec(swift)?.[1];
-  assert.equal(copy, reference, 'tools/security-approve/Policy.swift gatePathPattern differs');
+  const copy = swiftList();
+  assert.ok(copy, 'tools/security-approve/Policy.swift has no gatePathEntries block');
+  assert.equal(joinPathEntries(copy), reference, 'Policy.swift gatePathEntries differs');
+});
+
+test('the three homes hold the same entries, one per line, in the same order', () => {
+  const workflow = readFileSync(resolve(root, '.github/workflows/security-gate.yml'), 'utf8');
+  const block = /^ {2}SECURITY_PATH_PATTERN: \|-\n((?: {4}.*\n)+)/m.exec(workflow)?.[1];
+  assert.ok(block, 'the workflow list is not a literal block');
+  const fixture = entriesOf(referenceList);
+  assert.deepEqual(entriesOf(block), fixture, 'workflow entries differ from the fixture');
+  assert.deepEqual(
+    entriesOf(swiftList() ?? ''),
+    fixture,
+    'Policy.swift entries differ from the fixture'
+  );
+  assert.equal(new Set(fixture).size, fixture.length, 'an entry repeats');
+  for (const entry of fixture) assert.doesNotThrow(() => joinPathEntries(entry), entry);
 });
 
 const additions = [
