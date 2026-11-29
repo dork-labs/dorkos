@@ -24,6 +24,17 @@ import {
   UPLOAD_UNREADABLE_MESSAGE,
 } from './upload-contract';
 import { readErrorBody } from '@dorkos/shared/problem';
+import { APP_VERSION_HEADER } from '@dorkos/shared/app-version';
+import { appVersionHeadersForChange, noteAppVersionAnswer } from '../app-version-guard';
+
+/** An answer's body as JSON, or `undefined` when it isn't. */
+function jsonOf(xhr: XMLHttpRequest): unknown {
+  try {
+    return JSON.parse(xhr.responseText);
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Upload files over a request that can always be ended — by the person, or by
@@ -72,10 +83,15 @@ async function uploadOverHttp<T>(
   if (signal?.aborted) throw new Error(UPLOAD_CANCELED_MESSAGE);
 
   return new Promise((resolve, reject) => {
+    // A page older than its server sends no change, and the upload waits for
+    // the reload unsettled, as a held `fetch` does (DOR-5515).
+    const versionHeaders = appVersionHeadersForChange();
+    if (versionHeaders === null) return;
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);
     // Ride the Better Auth session cookie on the multipart upload (login enabled).
     xhr.withCredentials = true;
+    for (const [name, value] of Object.entries(versionHeaders)) xhr.setRequestHeader(name, value);
 
     let stallTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -115,6 +131,11 @@ async function uploadOverHttp<T>(
 
     xhr.addEventListener('load', () => {
       clearTimeout(stallTimer);
+      if (
+        noteAppVersionAnswer(xhr.getResponseHeader(APP_VERSION_HEADER), xhr.status, jsonOf(xhr))
+      ) {
+        return;
+      }
       if (xhr.status >= 200 && xhr.status < 300) {
         // A 2xx is not a promise that DorkOS answered. A proxy interstitial, a
         // captive portal or an expired-session redirect all reply 200 with HTML,
