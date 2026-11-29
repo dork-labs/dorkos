@@ -54,7 +54,7 @@ export function meshToolDefinitions(deps: AgentToolDeps, reader?: () => PageCall
             'Include already-registered agents in results (default: false — unregistered candidates only)'
           ),
       },
-      createMeshDiscoverHandler(deps)
+      createMeshDiscoverHandler(deps, reader)
     ),
     tool(
       'mesh_register',
@@ -92,7 +92,7 @@ export function meshToolDefinitions(deps: AgentToolDeps, reader?: () => PageCall
           .optional()
           .describe('Hex colour for the agent avatar, e.g. "#ec4899". Omit to have one picked.'),
       },
-      createMeshRegisterHandler(deps)
+      createMeshRegisterHandler(deps, reader)
     ),
     tool(
       'mesh_list',

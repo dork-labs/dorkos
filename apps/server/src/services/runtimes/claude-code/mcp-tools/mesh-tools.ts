@@ -90,8 +90,16 @@ async function resolveBoundedPath(
   }
 }
 
-/** Discover agents by scanning directories. */
-export function createMeshDiscoverHandler(deps: AgentToolDeps) {
+/**
+ * Discover agents by scanning directories.
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param reader - Who is asking, for what a registered agent found reads as; the person when absent.
+ */
+export function createMeshDiscoverHandler(
+  deps: AgentToolDeps,
+  reader: () => PageCaller = () => ({})
+) {
   return async (args: { roots: string[]; maxDepth?: number; includeRegistered?: boolean }) => {
     const err = requireMesh(deps);
     if (err) return err;
@@ -121,11 +129,18 @@ export function createMeshDiscoverHandler(deps: AgentToolDeps) {
           if (args.includeRegistered) autoImported.push(event.data);
         }
       }
+      // A registered agent the scan found is read as any registry read: another
+      // agent's private fields, and its folder, are left out (DOR-5300).
+      const readable = args.includeRegistered ? await readerFor(deps, reader()) : undefined;
+      const registered = autoImported.map((entry) => {
+        const manifest = readable!(entry.manifest);
+        return manifest === entry.manifest ? entry : { manifest };
+      });
       return jsonContent({
         candidates,
         count: candidates.length,
         ...(args.includeRegistered && {
-          registered: autoImported,
+          registered,
           registeredCount: autoImported.length,
         }),
       });
@@ -149,8 +164,17 @@ export function createMeshDiscoverHandler(deps: AgentToolDeps) {
  * Every check and every normalisation lives in `resolveAgentIdentity`, which the
  * two HTTP register routes share — three doors, one answer. Read its header for
  * why whitespace is the whole test, and what a wider one would have moved.
+ *
+ * A folder that already holds another agent's file is adopted, so the answer
+ * is read as any registry read: that agent's private fields left out.
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param reader - Who is asking; the person when absent.
  */
-export function createMeshRegisterHandler(deps: AgentToolDeps) {
+export function createMeshRegisterHandler(
+  deps: AgentToolDeps,
+  reader: () => PageCaller = () => ({})
+) {
   return async (args: {
     path: string;
     name?: string;
@@ -240,7 +264,7 @@ export function createMeshRegisterHandler(deps: AgentToolDeps) {
         origin: 'registered',
       });
 
-      return jsonContent({ agent });
+      return jsonContent({ agent: (await readerFor(deps, reader()))(agent) });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Registration failed';
       return jsonContent({ error: message, code: 'REGISTER_FAILED' }, true);

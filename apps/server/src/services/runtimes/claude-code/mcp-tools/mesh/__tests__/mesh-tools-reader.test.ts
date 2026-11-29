@@ -11,11 +11,14 @@ import path from 'node:path';
 
 import type { AgentToolDeps } from '../../../../../core/agent-tool-kit/agent-tool-kit.js';
 import type { PageCaller } from '../../../../../../lib/paging/caller-reader-key.js';
+import { initBoundary } from '../../../../../../lib/boundary.js';
 import { createCoreToolReach } from '../../../../../../startup/agent-tool-reach/core-tool-reach.js';
 import {
+  createMeshDiscoverHandler,
   createMeshInspectHandler,
   createMeshListHandler,
   createMeshQueryTopologyHandler,
+  createMeshRegisterHandler,
   createMeshStatusHandler,
 } from '../../mesh-tools.js';
 
@@ -33,6 +36,8 @@ beforeAll(async () => {
   scoutLink = path.join(root, 'scout-link');
   await mkdir(scoutHome);
   await symlink(scoutHome, scoutLink);
+  // `mesh_discover` scans only inside the directory boundary.
+  await initBoundary(root);
   const whole = (id: string, name: string) => ({
     id,
     name,
@@ -71,6 +76,12 @@ function deps(wired = true): AgentToolDeps {
       accessRules: [],
     })),
     getStatus: vi.fn(() => ({ totalAgents: 2, byProject: { [scoutHome]: 1 } })),
+    registerByPath: vi.fn(async () => RANGER),
+    discover: vi.fn(async function* () {
+      for (const agent of [SCOUT, RANGER]) {
+        yield { type: 'auto-import', data: { manifest: agent, path: agent.projectPath } };
+      }
+    }),
   };
   return {
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
@@ -105,6 +116,20 @@ const READS: Array<[string, (d: AgentToolDeps, caller: PageCaller) => Promise<Ag
     async (d, caller) => {
       const res = await createMeshQueryTopologyHandler(d, () => caller)({});
       return answer<{ namespaces: Array<{ agents: Agent[] }> }>(res).namespaces[0]!.agents;
+    },
+  ],
+  [
+    'mesh_discover',
+    async (d, caller) => {
+      const discover = createMeshDiscoverHandler(d, () => caller);
+      const res = await discover({ roots: [root], includeRegistered: true });
+      const text = (res as { content: Array<{ text: string }> }).content[0]!.text;
+      const found = JSON.parse(text) as { registered: Array<{ manifest: Agent; path?: string }> };
+      // The entry's folder rides beside the manifest: read it back as `projectPath`.
+      return found.registered.map(({ manifest, path: home }) => ({
+        ...manifest,
+        ...(home === undefined ? {} : { projectPath: home }),
+      }));
     },
   ],
 ];
@@ -147,5 +172,24 @@ describe('mesh_status', () => {
         .byProject;
     expect(await status({})).toEqual({ [scoutHome]: 1 });
     expect(await status({ identity: { agentPath: scoutHome } })).toEqual({});
+  });
+});
+
+describe('mesh_register', () => {
+  it('answers an adopted agent’s file without its private fields to another agent', async () => {
+    const register = async (caller: PageCaller) => {
+      const res = await createMeshRegisterHandler(
+        deps(),
+        () => caller
+      )({
+        path: path.join(root, 'ranger'),
+        name: 'ranger',
+      });
+      return JSON.parse((res as { content: Array<{ text: string }> }).content[0]!.text).agent;
+    };
+    const asScout = await register({ identity: { agentPath: scoutHome } });
+    expect(asScout.id).toBe(RANGER.id);
+    for (const field of PRIVATE) expect(asScout).not.toHaveProperty(field);
+    expect(await register({})).toMatchObject(RANGER);
   });
 });
