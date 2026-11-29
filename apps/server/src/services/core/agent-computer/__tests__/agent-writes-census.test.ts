@@ -376,7 +376,6 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     [
       'DELETE /api/marketplace/cache',
       'DELETE /api/marketplace/sources',
-      'DELETE /api/marketplace/sources/:name',
       'DELETE /api/templates/:id',
       'POST /api/harness/adopt',
       'POST /api/harness/syncs',

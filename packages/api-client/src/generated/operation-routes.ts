@@ -252,7 +252,6 @@ export const OPERATION_ROUTES = {
   "marketplace.create_source_refresh": { method: "POST", path: "/marketplace/sources/refreshes" },
   "marketplace.create_update_check": { method: "POST", path: "/marketplace/packages/{name}/update-checks" },
   "marketplace.deleteCache": { method: "DELETE", path: "/marketplace/cache" },
-  "marketplace.deleteSources": { method: "DELETE", path: "/marketplace/sources/{name}" },
   "marketplace.deleteSourcesByQuery": { method: "DELETE", path: "/marketplace/sources" },
   "marketplace.delete_dev_link": { method: "DELETE", path: "/marketplace/dev-links/{name}" },
   "marketplace.getPackages": { method: "GET", path: "/marketplace/packages/{name}" },
