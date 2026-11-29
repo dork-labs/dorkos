@@ -849,7 +849,7 @@ Guarded by `honoMcpAuth('a2a')` — the same credential acceptors the MCP endpoi
 
 Routes are mounted on the Hono chain by `apps/server/src/routes/a2a.ts` (registered in `http/hono-api.ts` when A2A is on); the gateway itself imports no web framework:
 
-- `GET /.well-known/agent-card.json` — Fleet Agent Card (mounted at app root; the legacy `/.well-known/agent.json` path is kept as an alias)
+- `GET /.well-known/agent-card.json` — Fleet Agent Card (mounted at app root)
 - `GET /a2a/agents/:id/card` — Per-agent Agent Card
 - `POST /a2a/agents/:id` — Per-agent JSON-RPC 2.0 endpoint (the `url` on each per-agent card)
 - `POST /a2a` — Fleet JSON-RPC 2.0 endpoint (needs `metadata.agentId`)

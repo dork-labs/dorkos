@@ -36,7 +36,11 @@
  *
  * On `merge_group` it judges every queued PR the way `security-gate` does, with
  * main's lists, and posts the verdict on the merge group's own SHA, so a
- * required `security-review` never leaves the queue waiting on "expected".
+ * required `security-review` never leaves the queue waiting on "expected". With
+ * no App set, that judgement is the one `pr-gates` makes when the PR enters the
+ * queue (DOR-5119): Security's signed review marker for each queued head, or the
+ * cloud Security lens's passing verdict on it, with `hold` still refusing. The
+ * label rules above are the PR leg's; the queue does not read labels as proof.
  *
  * What this does not fix: on `merge_group` the workflow file itself comes from
  * the merge commit, which includes the PR. Only the ruleset can pin it to main.
@@ -217,15 +221,22 @@ async function decidePullRequest(api, event, lists) {
  */
 export async function verdictForMergeGroup(api, event, lists) {
   const group = event.merge_group;
+  // No App set: every queued PR's sign-off is the one `pr-gates` checks at entry
+  // (DOR-5119), decided per PR at its pinned head inside checkMergeGroup. The label
+  // rules below are App mode's, never read in place of that sign-off.
+  const signedOff = approvalMode(lists.botUserId) === 'label-at-head';
   let state = 'success';
-  let description = 'Security label covers every queued PR';
+  let description = signedOff
+    ? 'Security sign-off covers every queued PR'
+    : 'Security label covers every queued PR';
   try {
     // security-gate dates labels against required checks. This writer only posts
     // security-review and intentionally has no checks permission.
     await checkMergeGroup(api, event, lists.pattern, lists.botUserId, lists.deepPattern, {
       requiredChecks: false,
+      ...(signedOff && lists.signoff ? { signoff: lists.signoff } : {}),
     });
-    for (const entry of groupMembers(await api.queue(group.base_ref), group)) {
+    for (const entry of signedOff ? [] : groupMembers(await api.queue(group.base_ref), group)) {
       const { number, headRefOid } = entry.pullRequest;
       const pr = await api.pr(number);
       if (pr.head.sha !== headRefOid) throw new Error(`PR #${number} head moved`);

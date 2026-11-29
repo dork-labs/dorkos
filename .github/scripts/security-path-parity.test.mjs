@@ -6,12 +6,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { securityDeepPathPattern, securityPathPattern, touchesSecurity } from './security-gate.mjs';
+import {
+  joinPathEntries,
+  securityDeepPathPattern,
+  securityPathPattern,
+  touchesSecurity,
+} from './security-gate.mjs';
 
-const reference = readFileSync(
+// The reviewed list, one entry per line (each a pattern alone), joined with `|`.
+const referenceList = readFileSync(
   new URL('./fixtures/security-path-pattern.regex', import.meta.url),
   'utf8'
-).trim();
+);
+const reference = joinPathEntries(referenceList);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
 test('gate pattern equals Security reference and the installed interim checker', () => {
@@ -30,10 +37,38 @@ test('gate pattern equals Security reference and the installed interim checker',
   }
 });
 
+/** The entries of a list, one per non-empty line, trimmed, in order. */
+const entriesOf = (text) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+/** Policy.swift's raw multi-line list, between `#"""` and `"""#`. */
+const swiftList = () =>
+  /^let gatePathEntries = #"""\n([\s\S]*?)\n"""#$/m.exec(
+    readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8')
+  )?.[1];
+
 test('the approval helper shows Dorian the same gate pattern', () => {
-  const swift = readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8');
-  const copy = /^let gatePathPattern = #"(.+)"#$/m.exec(swift)?.[1];
-  assert.equal(copy, reference, 'tools/security-approve/Policy.swift gatePathPattern differs');
+  const copy = swiftList();
+  assert.ok(copy, 'tools/security-approve/Policy.swift has no gatePathEntries block');
+  assert.equal(joinPathEntries(copy), reference, 'Policy.swift gatePathEntries differs');
+});
+
+test('the three homes hold the same entries, one per line, in the same order', () => {
+  const workflow = readFileSync(resolve(root, '.github/workflows/security-gate.yml'), 'utf8');
+  const block = /^ {2}SECURITY_PATH_PATTERN: \|-\n((?: {4}.*\n)+)/m.exec(workflow)?.[1];
+  assert.ok(block, 'the workflow list is not a literal block');
+  const fixture = entriesOf(referenceList);
+  assert.deepEqual(entriesOf(block), fixture, 'workflow entries differ from the fixture');
+  assert.deepEqual(
+    entriesOf(swiftList() ?? ''),
+    fixture,
+    'Policy.swift entries differ from the fixture'
+  );
+  assert.equal(new Set(fixture).size, fixture.length, 'an entry repeats');
+  for (const entry of fixture) assert.doesNotThrow(() => joinPathEntries(entry), entry);
 });
 
 const additions = [
@@ -109,6 +144,16 @@ const additions = [
   ['scripts/security-findings.sh', 'scripts/test-security-findings.sh'],
   // queue-reentry turns auto-merge back on with a write token (#4273), like queue-repeat-guard.
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
+  // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
+  // the release-branch proof, the CLI publish step and the required set the gate reads.
+  [
+    'packages/cli/scripts/release-gate/ship-proof.ts',
+    'packages/cli/src/__tests__/release-ship-proof.test.ts',
+  ],
+  ['packages/cli/scripts/release-branch/proof.ts', 'packages/cli/scripts/release-branchx/proof.ts'],
+  ['packages/cli/scripts/release-cli.ts', 'packages/cli/scripts/release-cli.tsx'],
+  ['scripts/test-release-gate.sh', 'scripts/test-release-gates.sh'],
+  ['ci/required-checks.json', 'ci/required-checks.md'],
   // DOR-4972: the work graph's reads decide what a reader sees of a chat, the claim
   // service writes their history, `namesPerson` in the registry is the owner rule, the
   // composition root wires the claim recorder, and the shared shapes say what a reader gets.
@@ -239,6 +284,8 @@ for (const [match, miss, deep] of [
   // C9a's kernel homes (DOR-5482): the agent tool kit and the tool names left runtimes/.
   [`${S}/core/agent-tool-kit/agent-tool-kit.ts`, `${S}/core/agent-tool-kits/x.ts`, false],
   [`${S}/core/tool-names/tool-names.ts`, `${S}/core/tool-name/x.ts`, false],
+  // C6 (DOR-5272): the person gate, which hands core/auth's checks to the computer side.
+  [`${S}/core/person-gate/person-gate.ts`, `${S}/core/person-gates/person-gate.ts`, true],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
@@ -250,6 +297,28 @@ for (const [match, miss, deep] of [
     assert.equal(touchesSecurity([{ filename: match }], deepPattern), deep, 'deep');
     assert.equal(touchesSecurity([{ filename: miss }], reference), false, miss);
     assert.equal(touchesSecurity([{ filename: miss }], deepPattern), false, miss);
+  });
+}
+
+// C6 (DOR-5272): the startup file that composes the person gate from core/auth is on
+// both lists, by name; a look-alike stays off.
+for (const [match, miss] of [
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/person-gates.ts'],
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/steps/person-gate.ts'],
+]) {
+  test(`${match} is on the main and deep lists (not ${miss})`, () => {
+    assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
+    const deep = securityDeepPathPattern();
+    for (const pattern of [reference, deep]) {
+      assert.ok(
+        touchesSecurity([{ filename: match }], pattern),
+        pattern === deep ? 'deep' : 'main'
+      );
+      assert.ok(
+        touchesSecurity([{ filename: 'docs/moved.md', previous_filename: match }], pattern)
+      );
+      assert.equal(touchesSecurity([{ filename: miss }], pattern), false, miss);
+    }
   });
 }
 
@@ -371,6 +440,15 @@ for (const [match, miss] of [
   ['apps/server/src/lib/http/person-bar.ts', 'apps/server/src/lib/http/person-bars.ts'],
   // C9a (DOR-5482): what the tasks tools reach, wired at boot.
   ['apps/server/src/startup/task-tool-reach.ts', 'apps/server/src/startup/task-tool-reaches.ts'],
+  [
+    'apps/server/src/startup/member-directory.ts',
+    'apps/server/src/startup/member-directory-old.ts',
+  ],
+  // C9b (DOR-5483): what every converted tool group reaches, wired at boot, one folder.
+  [
+    'apps/server/src/startup/agent-tool-reach/core-tool-reach.ts',
+    'apps/server/src/startup/agent-tool-reaches/core-tool-reach.ts',
+  ],
   // Owner-scoped session locations and person draft settings, moved out of routes/ (DOR-4923).
   [
     'apps/server/src/services/core/runtime-seam/session-location-store.ts',
@@ -414,6 +492,34 @@ for (const [match, miss] of [
     'apps/server/src/services/core/mcp-tool-tier.ts',
   ],
   ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
+  // The owner-checks ratchet: its rule, its classed baseline and its checker (DOR-5331).
+  ['apps/server/eslint-rules/owner-checks.js', 'apps/server/eslint-rules/owner-checks.jsx'],
+  [
+    'apps/server/eslint-rules/owner-checks.baseline.json',
+    'apps/server/eslint-rules/owner-checks.baseline.json.bak',
+  ],
+  ['scripts/owner-checks/check-owner-checks.ts', 'scripts/owner-check/check-owner-checks.ts'],
+  // The ratchet registry and runner: dropping the entry turns the ratchet off (DOR-5331).
+  ['scripts/ratchets/registry.ts', 'scripts/ratchets/registry.tsx'],
+  ['scripts/ratchets/ratchet.ts', 'scripts/ratchets/ratchets.ts'],
+  // Who the owner is for rooms, and the room turn labelled as the person's (DOR-5331).
+  [
+    'apps/server/src/services/rooms/author-registry.ts',
+    'apps/server/src/services/rooms/author-registry.tsx',
+  ],
+  [
+    'apps/server/src/services/rooms/operator-author.ts',
+    'apps/server/src/services/rooms/operator-authors.ts',
+  ],
+  [
+    'apps/server/src/services/rooms/room-trigger/turn-starter.ts',
+    'apps/server/src/services/rooms/room-trigger/turn-starters.ts',
+  ],
+  // The room caller functions, which map the member directory's answer back (G4, DOR-5334).
+  [
+    'apps/server/src/services/rooms/service/room-caller-author.ts',
+    'apps/server/src/services/rooms/service/room-caller-authors.ts',
+  ],
   // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
   [
     'apps/server/src/services/core/agent-computer/agent-writes.ts',

@@ -159,7 +159,7 @@ function buildTestApp(agents: AgentManifest[] = [], options: BuildOptions = {}) 
 
 describe('A2A routes', () => {
   // -----------------------------------------------------------------------
-  // GET /.well-known/agent.json (Fleet Card)
+  // GET /.well-known/agent-card.json (Fleet Card)
   // -----------------------------------------------------------------------
 
   describe('GET /.well-known/agent-card.json', () => {
@@ -172,22 +172,20 @@ describe('A2A routes', () => {
       expect(res.headers['content-type']).toMatch(/json/);
       expect(res.body.name).toBe('DorkOS Agent Fleet');
     });
-  });
 
-  describe('GET /.well-known/agent.json (legacy alias)', () => {
-    it('returns 200 with valid JSON', async () => {
+    it('no longer answers at the pre-spec /.well-known/agent.json address', async () => {
       const { app } = buildTestApp([AGENT_ALPHA]);
 
       const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent.json');
 
-      expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toMatch(/json/);
+      expect(res.status).toBe(404);
+      expect(res.body.name).toBeUndefined();
     });
 
     it('returns a card with required A2A fields', async () => {
       const { app } = buildTestApp([AGENT_ALPHA]);
 
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent.json');
+      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
       const card = res.body;
 
       expect(card.name).toBe('DorkOS Agent Fleet');
@@ -220,7 +218,7 @@ describe('A2A routes', () => {
     it('populates skills from registered agents', async () => {
       const { app } = buildTestApp([AGENT_ALPHA, AGENT_BETA]);
 
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent.json');
+      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
       const { skills } = res.body;
 
       expect(skills).toHaveLength(2);
@@ -240,7 +238,7 @@ describe('A2A routes', () => {
     it('returns empty skills array when no agents are registered', async () => {
       const { app } = buildTestApp([]);
 
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent.json');
+      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
       const card = res.body;
 
       // A2A v1.0 serializes cards as protobuf JSON, which omits empty repeated
@@ -255,21 +253,21 @@ describe('A2A routes', () => {
       const { app, meshCore } = buildTestApp(agents);
 
       // First request: one agent
-      const res1 = await request(fixtureTarget.mount(app)).get('/.well-known/agent.json');
+      const res1 = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
       expect(res1.body.skills).toHaveLength(1);
 
       // Simulate agent registration by updating the mock
       meshCore.list.mockReturnValue([AGENT_ALPHA, AGENT_BETA]);
 
       // Second request: two agents
-      const res2 = await request(fixtureServer).get('/.well-known/agent.json');
+      const res2 = await request(fixtureServer).get('/.well-known/agent-card.json');
       expect(res2.body.skills).toHaveLength(2);
     });
 
     it('advertises the http/bearer scheme and a bearer requirement on the wire', async () => {
       const { app } = buildTestApp([AGENT_ALPHA]);
 
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent.json');
+      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
       const card = res.body;
 
       expect(card.securitySchemes?.bearerAuth?.httpAuthSecurityScheme).toMatchObject({

@@ -7,7 +7,7 @@
  *
  * DorkOS has two seams that turn a request into "a person decided this":
  *
- * - **deciding an approval** — the bar `POST /api/approvals/:id/grant|deny` runs
+ * - **deciding an approval** — the bar `POST /api/approvals/:id/decision` runs
  *   on top of `resolveDecisionAuthority`, which is
  *   {@link requireOperatorCookieUnderLogin};
  * - **acting without deciding** — {@link trustedCaller}, the marker that skips the

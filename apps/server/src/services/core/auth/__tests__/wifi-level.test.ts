@@ -58,7 +58,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/runtimes/opencode/provider/credential'],
   ['front-door', 'PUT', '/api/runtimes/doe/inference'],
   ['front-door', 'POST', '/api/marketplace/sources'],
-  ['front-door', 'DELETE', '/api/marketplace/sources/community'],
+  ['front-door', 'DELETE', '/api/marketplace/sources'],
   ['front-door', 'POST', '/api/extensions/trusted-sources'],
   ['front-door', 'DELETE', '/api/extensions/trusted-sources'],
   ['front-door', 'POST', '/api/auth/change-password'],
@@ -98,8 +98,8 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['host', 'POST', '/api/mesh/agents'],
   ['host', 'DELETE', '/api/mesh/agents/a1/data'],
   ['host', 'PUT', '/api/mesh/topology/access'],
-  ['front-door', 'POST', '/api/cloud/link/start'],
-  ['front-door', 'POST', '/api/cloud/unlink'],
+  ['front-door', 'POST', '/api/cloud/link-flows'],
+  ['front-door', 'DELETE', '/api/cloud/account-link'],
   ['front-door', 'POST', '/api/relay/adapters'],
   ['front-door', 'PATCH', '/api/relay/adapters/a1/config'],
   ['front-door', 'POST', '/api/relay/bindings'],
@@ -118,7 +118,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['sign-out-all', 'POST', '/api/auth/revoke-sessions'],
   ['sign-out-all', 'POST', '/api/auth/revoke-other-sessions'],
   ['front-door', 'GET', '/api/devices/sign-in-requests'],
-  ['front-door', 'POST', '/api/devices/sign-in-requests/abc/approve'],
+  ['front-door', 'POST', '/api/devices/sign-in-requests/abc/decision'],
   ['front-door', 'PUT', '/api/devices/sessions/abc/runs-agents'],
   ['front-door', 'GET', '/api/owner-factors'],
   ['front-door', 'POST', '/api/owner-factors/passkeys/options'],
@@ -304,6 +304,49 @@ describe('the Wi-Fi level', () => {
       'PATCH /api/agents/a/work-queue/items/i',
     ],
     ['work-queue', 'PUT /api/work-queues/stop', 'PUT /api/work-queues/stopped'],
+    // Batch 3. Approvals, canvas routes and permission reversals keep their own
+    // Wi-Fi checks in the route; the central list answers them as it did before.
+    [undefined, 'POST /api/approvals/a/grant', 'POST /api/approvals/a/decision'],
+    [undefined, 'POST /api/approvals/a/deny', 'POST /api/approvals/a/decision'],
+    [
+      'front-door',
+      'POST /api/devices/sign-in-requests/r/approve',
+      'POST /api/devices/sign-in-requests/r/decision',
+    ],
+    [
+      'front-door',
+      'POST /api/devices/sign-in-requests/r/decline',
+      'POST /api/devices/sign-in-requests/r/decision',
+    ],
+    [
+      undefined,
+      'POST /api/canvas/docs/d/routes/r/approve',
+      'PUT /api/canvas/docs/d/routes/r/grant',
+    ],
+    [
+      undefined,
+      'POST /api/canvas/docs/d/routes/r/revoke',
+      'DELETE /api/canvas/docs/d/routes/r/grant',
+    ],
+    [undefined, 'POST /api/canvas/docs/d/work/b/clear', 'PATCH /api/canvas/docs/d/work/b'],
+    [
+      undefined,
+      'POST /api/connectors/mini-app-access/m/revoke',
+      'DELETE /api/connectors/mini-app-access/m',
+    ],
+    [
+      'front-door',
+      'POST /api/connectors/access-changes/c/undo',
+      'POST /api/connectors/access-changes/c/reversal',
+    ],
+    [undefined, 'POST /api/permissions/history/e/undo', 'POST /api/permissions/history/e/reversal'],
+    // DOR-4982 batch 3: every answer to a chat goes through one door.
+    [undefined, 'POST /api/sessions/s/approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-answers', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-elicitation', 'POST /api/sessions/s/answers'],
   ])('answers Wi-Fi with %s for %s and its rename %s', (surface, before, after) => {
     const match = (line: string) => {
       const [method, path] = line.split(' ') as [string, string];

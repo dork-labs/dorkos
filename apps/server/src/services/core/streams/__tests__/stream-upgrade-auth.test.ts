@@ -18,6 +18,8 @@ import { authorizeStreamUpgrade, type ResolveAgentIdentity } from '../stream-upg
 import { markIngress, type IngressKind } from '../../remote/ingress-mark.js';
 import { configManager } from '../../config-manager.js';
 import { verifyRequestAuth as verifyRequestAuthImport } from '../../auth/session-gate.js';
+import { setPersonGate } from '../../person-gate/person-gate.js';
+import { wirePersonGate } from '../../../../startup/person-gate.js';
 
 const configGet = vi.mocked(configManager.get);
 const verifyRequestAuth = vi.mocked(verifyRequestAuthImport);
@@ -60,6 +62,18 @@ describe('authorizeStreamUpgrade', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resolveAgentIdentityFromHeaders.mockResolvedValue(undefined);
+    // The full server's person gate, over core/auth (spec computer-side-starts-alone §7.5).
+    wirePersonGate();
+  });
+
+  it('REFUSES even a person at this computer when no person gate is wired (C6)', async () => {
+    configGet.mockReturnValue({ enabled: false });
+    setPersonGate(undefined);
+
+    const result = await authorizeStreamUpgrade(upgrade(), resolveAgentIdentityFromHeaders);
+
+    expect(result).toEqual({ ok: false, status: 401, message: 'Unauthorized' });
+    expect(verifyRequestAuth).not.toHaveBeenCalled();
   });
 
   it('passes a person at this computer through with no identity when it asks for no password', async () => {

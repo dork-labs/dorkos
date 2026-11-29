@@ -20,6 +20,7 @@ import type { TranscriptReader } from '../../runtimes/claude-code/sessions/trans
 import type { TaskStore } from '../../tasks/task-store.js';
 import type { TaskRegistrar } from '../../tasks/task-registrar.js';
 import type { TaskToolReach } from '../../tasks/agent-tools/task-tool-reach.js';
+import type { CoreToolReach } from '../operator/agent-tools/core-tool-reach.js';
 import type { RelayCore } from '@dorkos/relay';
 import type { AdapterManager } from '../../relay/adapter-manager.js';
 import type { BindingStore } from '../../relay/binding-store.js';
@@ -93,6 +94,12 @@ export interface AgentToolDeps {
    * as they do with Tasks off.
    */
   tasksReach?: TaskToolReach;
+  /**
+   * What the core tools (`get_session_count`, `get_agent`) reach in other domains, handed in
+   * so they import none (`core/operator/agent-tools/core-tool-reach.ts`, C9b). Without it
+   * those two refuse; `ping` and `get_server_info` need nothing.
+   */
+  coreReach?: CoreToolReach;
   /**
    * The registration seam that keeps running cron jobs in step with task rows,
    * resolved LAZILY (DOR-1493).

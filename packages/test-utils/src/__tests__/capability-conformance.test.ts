@@ -307,7 +307,7 @@ describe('checkCapabilityConformance — seeded drift must fail', () => {
     expect(hasCheck(violations, 'tier-carve-out')).toBe(true);
   });
 
-  it('read-only carve-out: a carve-out tool missing from READ_ONLY_MCP_TOOL_NAMES', () => {
+  it('read-only carve-out: a carve-out tool missing from the tokenless read set', () => {
     const registry = conformantRegistry();
     const fixtures = conformantFixtures(registry);
     fixtures.readOnlyToolNames = ['legacy_ping']; // dropped demo_list

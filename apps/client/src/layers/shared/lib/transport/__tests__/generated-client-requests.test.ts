@@ -22,6 +22,7 @@ import { createQueuedChatMethods } from '../queued-chat-methods';
 import { createRelayMethods } from '../relay-methods';
 import { createRemoteAccessMethods } from '../remote-access-methods';
 import { createSessionLocationMethods } from '../session-location-methods';
+import { createSessionMethods } from '../session-methods';
 import { createSystemMethods } from '../system-methods';
 import { createTasksMethods } from '../task-methods';
 import { createTeamMethods } from '../team-methods';
@@ -45,6 +46,19 @@ const conn = createConnectorMethods(base);
 const relay = createRelayMethods(base, window1);
 const mcp = createMcpMethods(base);
 const accounts = createAccountMethods(base);
+const chats = createSessionMethods(base, window1, new Map(), new Map());
+const A = 'POST /api/sessions/s1/answers';
+const documentSave = {
+  documentId: 'doc-1',
+  eventId: '10000000-0000-4000-8000-000000000001',
+  incarnation: {
+    v: 1 as const,
+    documentId: 'doc-1',
+    physicalOpenedAt: '2026-10-15T00:00:00.000Z',
+    channelCreatedAt: '2026-10-15T00:00:00.000Z',
+    generation: 'a'.repeat(64),
+  },
+};
 const stdio = { transport: 'stdio' as const, command: 'npx', args: [], env: {} };
 const input = {
   leaseId: 'l1',
@@ -73,10 +87,23 @@ const ownHeader: Record<string, () => Promise<unknown>> = {
 };
 
 const plain: Record<string, () => Promise<unknown>> = {
-  'GET /api/projects': () => createProjectMethods(base).listProjects(),
+  // Every answer to a prompt is one door, by kind (DOR-4982).
+  [`${A} {"kind":"approve","toolCallId":"t1","alwaysAllow":true,"alwaysAllowBreadth":"server"}`]:
+    () => chats.approveTool('s1', 't1', 'server'),
+  [`${A} {"kind":"deny","toolCallId":"t1","reason":"no"}`]: () =>
+    chats.denyTool('s1', 't1', ' no '),
+  [`${A} {"kind":"approve-batch","toolCallIds":["t1"]}`]: () => chats.batchApprove('s1', ['t1']),
+  [`${A} {"kind":"deny-batch","toolCallIds":["t1"]}`]: () => chats.batchDeny('s1', ['t1']),
+  [`${A} {"kind":"answer","toolCallId":"t1","answers":{"0":"x"}}`]: () =>
+    chats.submitAnswers('s1', 't1', { 0: 'x' }),
+  [`${A} {"kind":"elicitation","interactionId":"i1","action":"decline"}`]: () =>
+    chats.submitElicitation('s1', 'i1', 'decline'),
+  'POST /api/sessions/s1/interrupt': () => chats.interruptSession('s1'),
+  'POST /api/sessions/s1/tasks/t1/stop': () => chats.stopTask('s1', 't1'),
+  'GET /api/projects?limit=200': () => createProjectMethods(base).listProjects(),
   'GET /api/projects/lookup?cwd=%2Fmy+repo%2B2': () =>
     createProjectMethods(base).resolveProject('/my repo+2'),
-  'GET /api/team': () => createTeamMethods(base).getTeamRoster(),
+  'GET /api/team?limit=200': () => createTeamMethods(base).getTeamRoster(),
   'GET /api/team/a%2Fb%20c/rooms': () => createTeamMethods(base).listMemberRooms('a/b c'),
   'POST /api/onboarding/first-run {"path":"none"}': () =>
     createOnboardingMethods(base).chooseFirstRunPath({ path: 'none' }),
@@ -123,15 +150,15 @@ const plain: Record<string, () => Promise<unknown>> = {
   'PATCH /api/agents/a%201/work-queue/items/i%2F1 {"status":"queued"}': () =>
     queue.requeueWorkItem('a 1', 'i/1'),
   // Tasks. `null` clears a schedule's effort, so it must reach the server as `null`.
-  'GET /api/tasks': () => tasks.listTasks(),
+  'GET /api/tasks?limit=200': () => tasks.listTasks(),
   // The task id is escaped now; the hand-written call sent it raw.
   'PATCH /api/tasks/task%20a {"effort":null}': () => tasks.updateTask('task a', { effort: null }),
   'DELETE /api/tasks/t1': () => tasks.deleteTask('t1'),
   'POST /api/tasks/t1/approve-file {"hash":"h1"}': () => tasks.approveTaskFile('t1', null, 'h1'),
   'POST /api/tasks/t1/approve-file {"capAt":"2026-01-01T00:00:00Z","hash":"h1"}': () =>
     tasks.approveTaskFile('t1', '2026-01-01T00:00:00Z', 'h1'),
-  'GET /api/tasks/runs?scheduleId=t1&status=failed&limit=5&offset=10': () =>
-    tasks.listTaskRuns({ scheduleId: 't1', status: 'failed', limit: 5, offset: 10 }),
+  'GET /api/tasks/runs?scheduleId=t1&status=failed&limit=5&cursor=c1': () =>
+    tasks.listTaskRuns({ scheduleId: 't1', status: 'failed', limit: 5, cursor: 'c1' }),
   'GET /api/tasks/runs': () => tasks.listTaskRuns(),
   'GET /api/tasks/runs/r1': () => tasks.getTaskRun('r1'),
   'POST /api/tasks/t1/trigger': () => tasks.triggerTask('t1', {}),
@@ -157,21 +184,21 @@ const plain: Record<string, () => Promise<unknown>> = {
     perms.getPermissionHistory({ agentId: '', cursor: 'c', limit: 0 }),
   'GET /api/permissions/history?agentId=a+1&cursor=c&limit=5': () =>
     perms.getPermissionHistory({ agentId: 'a 1', cursor: 'c', limit: 5 }),
-  'POST /api/permissions/history/e%2F1/undo {}': () => perms.undoPermissionChange('e/1'),
+  'POST /api/permissions/history/e%2F1/reversal {}': () => perms.undoPermissionChange('e/1'),
   // Cloud. The bodyless writes send no body, as they always have.
-  'POST /api/cloud/link/start': () => cloud.startCloudLink(),
-  'GET /api/cloud/link/status': () => cloud.getCloudLinkStatus(),
+  'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
+  'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),
   'POST /api/cloud/link/cancel': () => cloud.cancelCloudLink(),
-  'POST /api/cloud/unlink': () => cloud.unlinkCloud(),
+  'DELETE /api/cloud/account-link': () => cloud.unlinkCloud(),
   'GET /api/cloud/status': () => cloud.getCloudStatus(),
-  'POST /api/cloud/link/check': () => cloud.checkCloudLink(),
+  'POST /api/cloud/account-link/checks': () => cloud.checkCloudLink(),
   'GET /api/cloud/offers': () => cloud.getCloudOffers(),
   'POST /api/cloud/seats/s%2F1/assign {"subject":{"kind":"user","id":"u1"}}': () =>
     cloud.assignCloudSeat('s/1', { kind: 'user', id: 'u1' }),
   'POST /api/cloud/billing/portal {}': () => cloud.createCloudBillingSession('portal'),
   'POST /api/cloud/billing/checkout {"skuId":"k1"}': () =>
     cloud.createCloudBillingSession('checkout', 'k1'),
-  'POST /api/cloud/account/export': () => cloud.requestCloudAccountExport(),
+  'POST /api/cloud/account/exports': () => cloud.requestCloudAccountExport(),
   'POST /api/cloud/account/deletion': () => cloud.requestCloudAccountDeletion(),
   'PUT /api/cloud/credits/default {"runtime":"codex","useCredits":true}': () =>
     cloud.setCloudCreditsDefault('codex', true),
@@ -179,9 +206,8 @@ const plain: Record<string, () => Promise<unknown>> = {
     cloud.startHostedCommunity({ idempotencyKey: 'k', name: 'Team' }),
   'POST /api/cloud/communities/c%2F1/keep {"expectedHeldCommunityIds":["c2"]}': () =>
     cloud.keepHostedCommunity('c/1', ['c2']),
-  'POST /api/cloud/communities/c%2F1/restore': () => cloud.restoreHostedCommunity('c/1'),
-  'POST /api/cloud/communities/moves/m%2F1/upload': () =>
-    cloud.retryHostedCommunityMoveUpload('m/1'),
+  'POST /api/cloud/communities/c%2F1/restorations': () => cloud.restoreHostedCommunity('c/1'),
+  'PUT /api/cloud/communities/moves/m%2F1/file': () => cloud.retryHostedCommunityMoveUpload('m/1'),
   // Connectors. A paged list asks for its first page at the full page size.
   'GET /api/connectors/providers': () => conn.getConnectorProviders(),
   'PUT /api/connectors/providers/a%2Fb/credential {"secret":"s"}': () =>
@@ -252,8 +278,9 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.pollConnectorAgentRequestAuthentication('q/1', 'f/1'),
   'GET /api/connectors/access-changes/x%2F1': () => conn.getAccessChange('x/1'),
   // Files, diffs and system reads. A flag goes out only when it is on.
-  'GET /api/directory?path=%2Fa+b&showHidden=true': () => system.browseDirectory('/a b', true),
-  'GET /api/directory': () => system.browseDirectory(undefined, false),
+  'GET /api/directory?path=%2Fa+b&showHidden=true&limit=200': () =>
+    system.browseDirectory('/a b', true),
+  'GET /api/directory?limit=200': () => system.browseDirectory(undefined, false),
   'GET /api/directory/default': () => system.getDefaultCwd(),
   'GET /api/files/content?cwd=%2Fr&path=a+b.md': () => system.readFileContent('/r', 'a b.md'),
   'GET /api/diff/baseline?cwd=%2Fr&path=a&sessionId=s1&mode=head': () =>
@@ -272,14 +299,47 @@ const plain: Record<string, () => Promise<unknown>> = {
   'POST /api/files/rename {"cwd":"/r","from":"a","to":"b"}': () =>
     system.renameEntry('/r', 'a', 'b'),
   'POST /api/files/reveal {"cwd":"/r","path":"a"}': () => system.revealEntry('/r', 'a'),
-  'GET /api/commands?refresh=true&cwd=%2Fr&sessionId=s1&runtime=codex': () =>
+  'GET /api/commands?refresh=true&cwd=%2Fr&sessionId=s1&runtime=codex&limit=200': () =>
     system.getCommands(true, '/r', { sessionId: 's1', runtime: 'codex' }),
-  'GET /api/commands': () => system.getCommands(),
+  'GET /api/commands?limit=200': () => system.getCommands(),
   'GET /api/health': () => system.health(),
   'GET /api/keep-awake': () => system.getKeepAwake(),
   'GET /api/templates': () => system.getTemplates(),
   'POST /api/config/mcp/rotate-token': () => system.rotateMcpLocalToken(),
   'POST /api/config/mcp/reveal-token': () => system.revealMcpLocalToken(),
+  // Workbench, capabilities, runtime setup and activity. A flag or filter goes out only when set.
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r","path":"a b.html"}': () =>
+    system.createServeUrl('/r', 'a b.html'),
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r"}': () => system.createServeUrl('/r'),
+  'POST /api/workbench/sign {"kind":"proxy","port":5173}': () => system.createProxyUrl(5173),
+  'POST /api/workbench/port-checks {"port":5173}': () => system.probeLoopbackPort(5173),
+  'PUT /api/files/content {"cwd":"/r","path":"a.md","content":"x","expectedHash":"h1"}': () =>
+    system.writeFile('/r', 'a.md', 'x', { expectedHash: 'h1' }),
+  // A save that names its document sends both preconditions and `documentSave`, in this order.
+  [`PUT /api/files/content ${JSON.stringify({ cwd: '/r', path: 'a.md', content: 'x', expectedContent: 'old', documentSave })}`]:
+    () => system.writeFile('/r', 'a.md', 'x', { expectedContent: 'old', documentSave }),
+  'PATCH /api/config {"a":{"b":1}}': () => system.updateConfig({ a: { b: 1 } }),
+  'GET /api/models': () => system.getModels(),
+  'GET /api/models?sessionId=s1&runtime=codex&account=a+1&cwd=%2Fr': () =>
+    system.getModels({ sessionId: 's1', runtime: 'codex', account: 'a 1', cwd: '/r' }),
+  'GET /api/capabilities': () => system.getCapabilities(),
+  'GET /api/capabilities/catalog?detail=full&limit=200': () => system.getCapabilityCatalog(),
+  'GET /api/capabilities/catalog?detail=full&limit=200&area=rooms': () =>
+    system.getCapabilityCatalog({ area: 'rooms' }),
+  'GET /api/runtimes/doe/inference': () => system.getDoeInference(),
+  'GET /api/runtimes/opencode/provider': () => system.getOpenCodeDirectSetup(),
+  'GET /api/runtimes/a%2Fb/credential': () => system.getRuntimeKeyStatus('a/b'),
+  'GET /api/activity': () => system.listActivityEvents(),
+  'GET /api/activity?limit=5&before=2026-01-02T00%3A00%3A00Z&categories=a%2Cb&actorType=agent&actorId=a+1&since=2026-01-01T00%3A00%3A00Z':
+    () =>
+      system.listActivityEvents({
+        limit: 5,
+        before: '2026-01-02T00:00:00Z',
+        categories: 'a,b',
+        actorType: 'agent',
+        actorId: 'a 1',
+        since: '2026-01-01T00:00:00Z',
+      }),
   // Relay connections. A paged list asks for its first page at the full page size.
   'GET /api/relay/adapters?limit=200': () => relay.listRelayAdapters(),
   'GET /api/relay/adapters/catalog?limit=200': () => relay.getAdapterCatalog(),

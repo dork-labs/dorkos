@@ -9,8 +9,6 @@ import { createComputerReadMethods } from './computer-read-methods';
 import type { DoeCreditsCatalog, DoeInferenceStatus } from '@dorkos/shared/runtime-connect';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import type {
-  BrowseDirectoryResponse,
-  CommandRegistry,
   FileListResponse,
   FileTreeResponse,
   FileContentResponse,
@@ -120,14 +118,6 @@ export function createSystemMethods(baseUrl: string) {
     ...createComputerReadMethods(baseUrl),
     // ── Filesystem ────────────────────────────────────────────────────────
 
-    async browseDirectory(
-      dirPath?: string,
-      showHidden?: boolean
-    ): Promise<BrowseDirectoryResponse> {
-      const query = { path: dirPath, showHidden: showHidden || undefined };
-      return (await api.call('directory.browse', { query })) as BrowseDirectoryResponse;
-    },
-
     createDirectory(parentPath: string, folderName: string): Promise<{ path: string }> {
       return fetchJSON<{ path: string }>(baseUrl, '/directory', {
         method: 'POST',
@@ -157,28 +147,19 @@ export function createSystemMethods(baseUrl: string) {
     async createServeUrl(cwd: string, filePath?: string): Promise<string | null> {
       const body: WorkbenchSignRequest =
         filePath !== undefined ? { kind: 'serve', cwd, path: filePath } : { kind: 'serve', cwd };
-      const res = await fetchJSON<WorkbenchSignResponse>(baseUrl, '/workbench/sign', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      const res = (await api.call('workbench.sign', { body })) as WorkbenchSignResponse;
       return res.url;
     },
 
     async createProxyUrl(port: number): Promise<WorkbenchSignResponse> {
       const body: WorkbenchSignRequest = { kind: 'proxy', port };
-      return fetchJSON<WorkbenchSignResponse>(baseUrl, '/workbench/sign', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      return (await api.call('workbench.sign', { body })) as WorkbenchSignResponse;
     },
 
     /** Ask whether a loopback port has a dev server on it, before framing it. */
     async probeLoopbackPort(port: number): Promise<WorkbenchProbeResponse | null> {
       const body: WorkbenchProbeRequest = { port };
-      return fetchJSON<WorkbenchProbeResponse>(baseUrl, '/workbench/port-checks', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      return (await api.call('workbench.check_port', { body })) as WorkbenchProbeResponse;
     },
 
     // ── Workbench file service ────────────────────────────────────────────
@@ -274,23 +255,9 @@ export function createSystemMethods(baseUrl: string) {
       await api.call('files.reveal', { body: { cwd, path: filePath } });
     },
 
-    writeFile: (...args: Parameters<Transport['writeFile']>) => writeFileOverHttp(baseUrl, ...args),
+    writeFile: (...args: Parameters<Transport['writeFile']>) => writeFileOverHttp(api, ...args),
 
     // ── Commands ──────────────────────────────────────────────────────────
-
-    async getCommands(
-      refresh = false,
-      cwd?: string,
-      opts?: { sessionId?: string; runtime?: string }
-    ): Promise<CommandRegistry> {
-      const query = {
-        refresh: refresh ? ('true' as const) : undefined,
-        cwd,
-        sessionId: opts?.sessionId,
-        runtime: opts?.runtime,
-      };
-      return (await api.call('commands.get', { query })) as CommandRegistry;
-    },
 
     // ── Config & Health ───────────────────────────────────────────────────
 
@@ -303,10 +270,7 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async updateConfig(patch: Record<string, unknown>): Promise<void> {
-      await fetchJSON<void>(baseUrl, '/config', {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
+      await api.call('config.update', { body: patch });
     },
 
     async rotateMcpLocalToken(): Promise<{ localToken: string }> {
@@ -335,19 +299,20 @@ export function createSystemMethods(baseUrl: string) {
       }
     },
 
-    getModels(opts?: {
+    async getModels(opts?: {
       sessionId?: string;
       runtime?: string;
       account?: string;
       cwd?: string;
     }): Promise<ModelOption[]> {
-      const qs = buildQueryString({
+      const query = {
         sessionId: opts?.sessionId,
         runtime: opts?.runtime,
         account: opts?.account,
         cwd: opts?.cwd,
-      });
-      return fetchJSON<{ models: ModelOption[] }>(baseUrl, `/models${qs}`).then((r) => r.models);
+      };
+      const answer = (await api.call('models.get', { query })) as { models: ModelOption[] };
+      return answer.models;
     },
 
     getSubagents(opts?: { sessionId?: string }): Promise<SubagentInfo[]> {
@@ -357,11 +322,14 @@ export function createSystemMethods(baseUrl: string) {
       );
     },
 
-    getCapabilities(): Promise<{
+    async getCapabilities(): Promise<{
       capabilities: Record<string, RuntimeCapabilities>;
       defaultRuntime: string;
     }> {
-      return fetchJSON(baseUrl, '/capabilities');
+      return (await api.call('capabilities.get', {})) as {
+        capabilities: Record<string, RuntimeCapabilities>;
+        defaultRuntime: string;
+      };
     },
 
     async getCapabilityCatalog(opts?: { area?: string }): Promise<CapabilityCatalog> {
@@ -382,17 +350,17 @@ export function createSystemMethods(baseUrl: string) {
       // count beside them — so a dropped tail renders a wrong number with
       // nothing failing. If it ever throws, follow `nextCursor` rather than
       // raising the ceiling again.
-      const params = new URLSearchParams({
-        detail: 'full',
-        limit: String(MAX_CAPABILITY_LIMIT),
-      });
-      if (opts?.area) params.set('area', opts.area);
-      const page = await fetchJSON<{
+      const query = {
+        detail: 'full' as const,
+        limit: MAX_CAPABILITY_LIMIT,
+        ...(opts?.area ? { area: opts.area } : {}),
+      };
+      const page = (await api.call('capabilities.list', { query })) as {
         catalogVersion: string;
         generatedAt: string;
         total: number;
         capabilities: CapabilityCatalog['capabilities'];
-      }>(baseUrl, `/capabilities/catalog?${params.toString()}`);
+      };
       if (page.total > page.capabilities.length) {
         throw new Error(
           `Capability catalog truncated: ${page.capabilities.length} of ${page.total} returned`
@@ -422,8 +390,8 @@ export function createSystemMethods(baseUrl: string) {
 
     // ── Runtime Connect (terminal-free auth) ──────────────────────────────
 
-    getDoeInference(): Promise<DoeInferenceStatus> {
-      return fetchJSON(baseUrl, '/runtimes/doe/inference');
+    async getDoeInference(): Promise<DoeInferenceStatus> {
+      return (await api.call('runtimes.doe_model_setup', {})) as DoeInferenceStatus;
     },
     setDoeInference(inference: DoeInferenceConfig): Promise<{ ok: true }> {
       const init = { method: 'PUT', body: JSON.stringify(inference) };
@@ -463,8 +431,8 @@ export function createSystemMethods(baseUrl: string) {
       });
     },
 
-    getOpenCodeDirectSetup(): Promise<OpenCodeDirectSetup> {
-      return fetchJSON<OpenCodeDirectSetup>(baseUrl, '/runtimes/opencode/provider');
+    async getOpenCodeDirectSetup(): Promise<OpenCodeDirectSetup> {
+      return (await api.call('runtimes.opencode_key_setup', {})) as OpenCodeDirectSetup;
     },
 
     checkProviderCredential(
@@ -489,11 +457,10 @@ export function createSystemMethods(baseUrl: string) {
       );
     },
 
-    getRuntimeKeyStatus(type: string): Promise<RuntimeKeyStatus> {
-      return fetchJSON<RuntimeKeyStatus>(
-        baseUrl,
-        `/runtimes/${encodeURIComponent(type)}/credential`
-      );
+    async getRuntimeKeyStatus(type: string): Promise<RuntimeKeyStatus> {
+      // The API document's runtime-name list is out of date: the route answers for any runtime.
+      const path = { type: type as 'claude-code' | 'codex' };
+      return (await api.call('runtimes.key_status', { path })) as RuntimeKeyStatus;
     },
 
     checkRuntimeCredential(type: string, secret: string | null): Promise<CredentialCheckResult> {
@@ -613,16 +580,18 @@ export function createSystemMethods(baseUrl: string) {
     // ── Activity Feed ─────────────────────────────────────────────────────
 
     /** List activity events with optional filters and cursor-based pagination. */
-    listActivityEvents(query?: Partial<ListActivityQuery>): Promise<ListActivityResponse> {
-      const qs = buildQueryString({
+    async listActivityEvents(query?: Partial<ListActivityQuery>): Promise<ListActivityResponse> {
+      const filters = {
         limit: query?.limit,
         before: query?.before,
         categories: query?.categories,
         actorType: query?.actorType,
         actorId: query?.actorId,
         since: query?.since,
-      });
-      return fetchJSON<ListActivityResponse>(baseUrl, `/activity${qs}`);
+      };
+      return (await api.call('operator.activity_list', {
+        query: filters,
+      })) as ListActivityResponse;
     },
 
     // ── Templates & MCP Config ────────────────────────────────────────────

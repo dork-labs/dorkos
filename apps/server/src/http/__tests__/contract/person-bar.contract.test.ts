@@ -35,17 +35,25 @@ const ID = 'not-a-real-id';
 /** The routes an agent could use to approve its own work or widen its power. */
 const PERSON_WRITES: readonly PersonWrite[] = [
   // Deciding an approval, including a standing yes.
-  { method: 'POST', path: `/api/approvals/${ID}/grant`, body: { answer: 'always' } },
-  { method: 'POST', path: `/api/approvals/${ID}/deny`, body: {} },
+  { method: 'POST', path: `/api/approvals/${ID}/decision`, body: { answer: 'always' } },
+  { method: 'POST', path: `/api/approvals/${ID}/decision`, body: { answer: 'deny' } },
   { method: 'POST', path: `/api/approvals/${ID}/dismiss-suggestion`, body: {} },
   // Answering a chat's waiting tool call or question.
-  { method: 'POST', path: `/api/sessions/${ID}/approve`, body: { toolCallId: 't' } },
-  { method: 'POST', path: `/api/sessions/${ID}/deny`, body: { toolCallId: 't' } },
-  { method: 'POST', path: `/api/sessions/${ID}/submit-answers`, body: { toolCallId: 't' } },
+  {
+    method: 'POST',
+    path: `/api/sessions/${ID}/answers`,
+    body: { kind: 'approve', toolCallId: 't' },
+  },
+  { method: 'POST', path: `/api/sessions/${ID}/answers`, body: { kind: 'deny', toolCallId: 't' } },
+  {
+    method: 'POST',
+    path: `/api/sessions/${ID}/answers`,
+    body: { kind: 'answer', toolCallId: 't' },
+  },
   // Raising what agents may do.
   { method: 'PUT', path: '/api/permissions/preset', body: { preset: 'trusted' } },
   { method: 'PATCH', path: '/api/permissions/defaults', body: {} },
-  { method: 'POST', path: `/api/permissions/history/${ID}/undo`, body: {} },
+  { method: 'POST', path: `/api/permissions/history/${ID}/reversal`, body: {} },
   { method: 'PATCH', path: `/api/agents/${ID}/permissions`, body: {} },
   // Letting code into the server.
   { method: 'POST', path: `/api/extensions/${ID}/approve`, body: {} },

@@ -127,7 +127,7 @@ const { createCapabilityMcpClient } =
   await import('../../../runtimes/claude-code/mcp-tools/__tests__/capability-mcp-client.js');
 const { registerCapabilitiesAsMcpTools } =
   await import('../../external-mcp/capability-mcp-tools.js');
-const { READ_ONLY_MCP_TOOL_NAMES } = await import('../../external-mcp/tool-security.js');
+const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-security.js');
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
 const { callerAuthor } = await import('../../../rooms/service/room-caller-author.js');
 import type { CapabilityDeps } from '../capability-definition.js';
@@ -346,8 +346,8 @@ const registry = composeDorkOsCapabilityRegistry({
     todos: { list: () => ({ todos: [], doneCount: 0, badge: 0 }), get: () => undefined },
   },
   todoPromiseHttpDeps: {
+    pages: { page: () => ({ rows: [], more: false }) },
     service: {
-      list: () => [],
       create: () => {
         throw new Error('no promise is made in conformance');
       },
@@ -647,9 +647,9 @@ const requesterDecideProbe = async () => {
   };
 
   const decided = await request(requestTarget.server)
-    .post(`/api/approvals/${approvalId}/grant`)
+    .post(`/api/approvals/${approvalId}/decision`)
     .set(APPROVAL_TOKEN_HEADER, approvalToken)
-    .send();
+    .send({ answer: 'once' });
 
   // Read the outcome from the service rather than trusting the status code: the
   // approval must still be spendable-only-after-a-human, i.e. still pending.
@@ -668,7 +668,7 @@ capabilityConformance(registry, {
     external: externalToolNames,
   },
   cliVerbs: CLI_VERBS,
-  readOnlyToolNames: READ_ONLY_MCP_TOOL_NAMES,
+  readOnlyToolNames: readOnlyMcpToolNamesOf(registry),
   docsRegistry: composeCapabilityRegistryForDocs(),
   expectedInvokeRefusal: {
     'ui.configure_doc_channel': (error) =>

@@ -20,6 +20,11 @@
  *   is a leaf: a value import from it into another domain is refused outright. Only imports FROM a
  *   composition root are uncounted (it must import every domain); a domain importing the root still
  *   counts. Adding an entry is an edit to this file, with a ledger entry, read by the architect.
+ * - **A composition root re-exports no domain.** It exports what it composes, never a binding it
+ *   imported from a domain module (`export { x }` of an import, `export … from`, `export *`), so
+ *   no file reaches a domain through the root and the root's uncounted imports cannot carry
+ *   another domain's pair. `scripts/import-boundary/check-import-boundary.ts` refuses one
+ *   (`rootReExports`); spec `computer-side-starts-alone` §5.1 (C9b).
  * - The rule refuses a statement whose pair (`from -> to`) is not in
  *   `import-boundary.baseline.json`. The count beside each pair is for
  *   `scripts/import-boundary/check-import-boundary.ts`, which measures with this file's
@@ -57,6 +62,12 @@ export const PORTS = [
       'spec computer-side-starts-alone §5.1 (C9a: kernel homes, so no tool file imports runtimes/)',
   },
   {
+    path: 'core/person-gate/person-gate',
+    reason:
+      'The front-door checks about a person (the socket gate, credential check, Wi-Fi level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',
+    record: 'spec computer-side-starts-alone §7.5 (C6: front-door checks handed in)',
+  },
+  {
     path: 'core/tool-names/tool-names',
     reason:
       'How the DorkOS tool server and its tools are named on each runtime: tool files and prompt blocks in many domains spell them, and it imports no domain.',
@@ -68,6 +79,13 @@ export const PORTS = [
     reason:
       "The words for a marked and an unmarked turn: the copy of every door that names a turn's marks is built from it when its module loads, and it imports no domain.",
     record: 'spec computer-side-starts-alone §5.1 (C9a: the tasks tools text names marked turns)',
+  },
+  {
+    path: 'core/member-checks/member-directory',
+    reason:
+      'The member directory port and its slot: every domain that asks who a caller is as a member of the space (the rooms now; the member gate and the moved sites later) asks it, and it imports no domain, only types from packages/shared. Startup wires the private-space directory in; item 16 swaps in the space store directory.',
+    record:
+      'spec member-checks §6.1 (the directory is a small port); approved by the architect for G4 (DOR-5334)',
   },
 ];
 

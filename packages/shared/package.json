@@ -473,6 +473,10 @@
       "types": "./src/doc-links.ts",
       "default": "./dist/doc-links.js"
     },
+    "./app-version": {
+      "types": "./src/app-version.ts",
+      "default": "./dist/app-version.js"
+    },
     "./person-session": {
       "types": "./src/person-session.ts",
       "default": "./dist/person-session.js"

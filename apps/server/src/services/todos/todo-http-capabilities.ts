@@ -27,6 +27,7 @@
  * @module services/todos/todo-http-capabilities
  */
 import { z } from 'zod';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import {
   CreateTodoPromiseRequestSchema,
   ListTodoPromisesQuerySchema,
@@ -44,6 +45,7 @@ import {
 } from '../core/capabilities/index.js';
 import {
   defineCapability,
+  invalidCursor,
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
@@ -52,6 +54,44 @@ import { TodoPromiseError, type TodoPromiseService } from './todo-promise-servic
 import type { TodoPromiseActor } from './todo-promise-types.js';
 import type { TodoService } from './todo-service.js';
 import { markTurnIfOutside } from './todo-word-marks.js';
+import {
+  encodePageCursor,
+  openPageCursor,
+  pageInOwnOrder,
+  type PageKey,
+} from '../../lib/paging/keyset-page.js';
+import {
+  promisePageKey,
+  type PromisePageKey,
+  type TodoPromiseStore,
+} from './todo-promise-store.js';
+import { toTodoPromise } from './todo-promise-view.js';
+
+/** A promise page key as a cursor holds it: its place as text, then its id. */
+function cursorKeyOf(key: PromisePageKey): PageKey {
+  const at = key.phase === 'open' ? ['open', key.dueAt, key.createdAt] : ['closed', key.at];
+  return [JSON.stringify(at), key.id];
+}
+
+/** The promise page key a cursor names; a cursor that names none is refused. */
+function promiseKeyOf([at, id]: PageKey): PromisePageKey {
+  let place: unknown;
+  try {
+    place = JSON.parse(at);
+  } catch {
+    throw invalidCursor();
+  }
+  const text = (v: unknown) => typeof v === 'string';
+  if (Array.isArray(place) && place[0] === 'open' && place.length === 3) {
+    if ((place[1] === null || text(place[1])) && text(place[2])) {
+      return { phase: 'open', dueAt: place[1] as string | null, createdAt: place[2] as string, id };
+    }
+  }
+  if (Array.isArray(place) && place[0] === 'closed' && place.length === 2 && text(place[1])) {
+    return { phase: 'closed', at: place[1] as string, id };
+  }
+  throw invalidCursor();
+}
 
 /**
  * The owner checks a person's promise doors make on a request, read from what the server worked
@@ -96,7 +136,9 @@ declare module '../core/capabilities/capability-definition.js' {
     /** The promise reads and the owner's "add a promise". */
     todoPromiseHttpDeps?: TodoPromiseOwnerChecks & {
       /** The to-dos service. */
-      service: Pick<TodoPromiseService, 'create' | 'list'>;
+      service: Pick<TodoPromiseService, 'create'>;
+      /** The promise store, read a page at a time. */
+      pages: Pick<TodoPromiseStore, 'page'>;
       /**
        * Whether an agent with this Mesh id is on the team.
        *
@@ -164,7 +206,9 @@ export const todoViewDomain: CapabilityDomain = {
       title: 'Open a to-do list',
       description:
         'To-dos for a view (assigned to the person by default), open first, with how many done ' +
-        'ones the view hides and the rail badge.',
+        'ones the view hides and the rail badge, a page at a time: pass `nextCursor` back as ' +
+        '`cursor`, with the same filters, for the next page. A to-do changed while paging can ' +
+        'repeat or be missed.',
       tier: 'observe',
       area: 'todos',
       areaNote: AREA_NOTE,
@@ -173,21 +217,33 @@ export const todoViewDomain: CapabilityDomain = {
       input: z.object({
         ...ListTodosQuerySchema.shape,
         showDone: z.enum(['true', 'false']).optional().describe('Include done and declined ones.'),
+        ...PageQuerySchema.shape,
       }),
-      output: ListTodosResponseSchema,
+      output: ListTodosResponseSchema.extend({ nextCursor: nextCursorOutput }),
       surfaces: { http: { method: 'get', path: '/api/todos' } },
-      invoke: async (deps, { showDone, ...filter }, context) => {
+      invoke: async (deps, { showDone, cursor, limit, ...filter }, context) => {
         const view = viewDepsOf(deps);
+        // In the view's own order, bound to its filters. Every reader gets the
+        // same view, so the cursor is plain; the whole view is read, uncapped.
+        const name = `todos:${JSON.stringify([filter, showDone ?? null])}`;
         const list = view.todos.list({
           ...filter,
           ...(showDone === undefined ? {} : { showDone: showDone === 'true' }),
+          limit: Number.MAX_SAFE_INTEGER,
         });
+        const page = pageInOwnOrder(
+          name,
+          list.todos,
+          (todo) => todo.id,
+          { cursor, limit },
+          invalidCursor
+        );
         markIfInTurn(
           context,
-          list.todos.map((todo) => todo.id),
+          page.items.map((todo) => todo.id),
           view.carriesOutsideWords
         );
-        return list;
+        return { ...list, todos: page.items, nextCursor: page.nextCursor };
       },
     }),
     defineCapability({
@@ -256,27 +312,41 @@ export const todoPromiseHttpDomain: CapabilityDomain = {
       title: 'Open what agents promised',
       description:
         "Every agent's promises: open first (soonest due first), then kept, missed and dropped, " +
-        'newest first. `overdue` is worked out on read. Only the owner sees the chat each was ' +
-        'made in.',
+        'newest first, every one of them, a page at a time: pass `nextCursor` back as `cursor`, ' +
+        'with the same filters, for the next page; one changed while paging can repeat or be ' +
+        'missed. ' +
+        '`overdue` is worked out on read. Only the owner sees the chat each was made in.',
       tier: 'observe',
       area: 'todos',
       areaNote: AREA_NOTE,
-      input: z.object(ListTodoPromisesQuerySchema.shape),
-      output: ListTodoPromisesResponseSchema,
+      input: z.object({ ...ListTodoPromisesQuerySchema.shape, ...PageQuerySchema.shape }),
+      output: ListTodoPromisesResponseSchema.extend({ nextCursor: nextCursorOutput }),
       surfaces: { http: { method: 'get', path: '/api/todo-promises' } },
       invoke: async (deps, input, context) => {
         const promises = promiseDepsOf(deps);
-        const { limit, ...filter } = input;
-        const list = promises.service.list(filter, limit);
+        const { cursor, limit, ...filter } = input;
+        // The owner's rows carry one more field, so the list name says whose
+        // view it is; the rows are the same for everyone, so the cursor is plain.
+        const owner = callerIsOwner(promises, context);
+        const name = `todo-promises:${owner ? 'owner' : 'other'}:${JSON.stringify(filter)}`;
+        // Cut in SQL on the reading order, so no promise is ever left out (DOR-4982).
+        const after =
+          cursor === undefined
+            ? undefined
+            : promiseKeyOf(openPageCursor(name, cursor, invalidCursor));
+        const { rows, more } = promises.pages.page(filter, after, limit);
+        const now = Date.now();
+        const items = rows.map((row) => toTodoPromise(row, now));
         markIfInTurn(
           context,
-          list.map((item) => item.id),
+          items.map((item) => item.id),
           promises.carriesOutsideWords
         );
+        const last = rows.at(-1);
         return {
-          todoPromises: callerIsOwner(promises, context)
-            ? list
-            : list.map((item) => ({ ...item, sourceSessionId: null })),
+          todoPromises: owner ? items : items.map((item) => ({ ...item, sourceSessionId: null })),
+          nextCursor:
+            more && last ? encodePageCursor(name, cursorKeyOf(promisePageKey(last))) : null,
         };
       },
     }),

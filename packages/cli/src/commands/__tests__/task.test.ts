@@ -148,12 +148,11 @@ describe('parseTaskRunsArgs', () => {
 });
 
 describe('runTaskList', () => {
-  it('GETs /api/tasks and prints a table', async () => {
-    apiCallMock.mockResolvedValue([
-      { id: 't1', name: 'nightly', cron: '0 2 * * *', enabled: true, nextRun: null },
-    ]);
+  it('reads every page of /api/tasks and prints a table', async () => {
+    const row = { id: 't1', name: 'nightly', cron: '0 2 * * *', enabled: true, nextRun: null };
+    apiCallMock.mockResolvedValue({ tasks: [row], nextCursor: null });
     expect(await runTaskList(false)).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('GET', '/api/tasks');
+    expect(apiCallMock).toHaveBeenCalledWith('GET', '/api/tasks?limit=200');
   });
 
   it('returns 1 on an API error', async () => {
@@ -252,10 +251,18 @@ describe('runTaskTrigger', () => {
 });
 
 describe('runTaskRuns', () => {
-  it('GETs /api/tasks/runs with a query string', async () => {
-    apiCallMock.mockResolvedValue([{ id: 'r1', scheduleId: 't1', status: 'success' }]);
-    expect(await runTaskRuns({ scheduleId: 't1', limit: 5, json: false })).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('GET', '/api/tasks/runs?scheduleId=t1&limit=5');
+  it('GETs /api/tasks/runs with a query string, following nextCursor up to --limit', async () => {
+    const run = { id: 'r1', scheduleId: 't1', status: 'success' };
+    apiCallMock
+      .mockResolvedValueOnce({ runs: [run, run], nextCursor: 'c1' })
+      .mockResolvedValueOnce({ runs: [run], nextCursor: 'c2' });
+    expect(await runTaskRuns({ scheduleId: 't1', limit: 3, json: false })).toBe(0);
+    expect(apiCallMock).toHaveBeenNthCalledWith(1, 'GET', '/api/tasks/runs?scheduleId=t1&limit=3');
+    expect(apiCallMock).toHaveBeenLastCalledWith(
+      'GET',
+      '/api/tasks/runs?scheduleId=t1&limit=1&cursor=c1'
+    );
+    expect(apiCallMock).toHaveBeenCalledTimes(2);
   });
 });
 

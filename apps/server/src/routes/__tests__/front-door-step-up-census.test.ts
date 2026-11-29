@@ -71,8 +71,8 @@ const EXCEPTIONS: Record<string, string> = {
   'tunnel POST /stop': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'cloud POST /link/cancel': 'Cancels a link.',
-  'cloud POST /unlink': 'Removes the account link.',
-  'cloud POST /link/check': 'Checks an existing link; can only remove it.',
+  'cloud DELETE /account-link': 'Removes the account link.',
+  'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
   'cloud POST /seats/:seatId/release': 'Releases a seat.',
   'cloud POST /credits/undo-filled': 'Removes credits choices.',
   'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
@@ -82,9 +82,8 @@ const EXCEPTIONS: Record<string, string> = {
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
   'session-relay-passkeys DELETE /:credentialId': 'Existing password check removes a passkey.',
   'config PUT /agents/defaultAgent': 'Changes a preference.',
-  'devices POST /sign-in-requests/:id/approve':
-    'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
-  'devices POST /sign-in-requests/:id/decline': 'Turns a device away; grants nothing.',
+  'devices POST /sign-in-requests/:id/decision':
+    'Approve is held by a fresh passkey check here instead of a password (DOR-4744); decline grants nothing.',
   'devices PUT /sessions/:id/runs-agents':
     'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
   'owner-factors POST /passkeys/finish':
@@ -112,8 +111,7 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
   'marketplace/held-back POST /held-back/:name/review':
     'Asks the person about a held-back package on a card; allows nothing.',
-  'marketplace/sources DELETE /sources': 'Removes package sources.',
-  'marketplace/sources DELETE /sources/:name': 'Removes a package source.',
+  'marketplace/sources DELETE /sources': 'Removes a package source.',
   'marketplace/sources POST /sources/refreshes':
     'Re-reads a source a person already added; adds none.',
   'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',
@@ -142,7 +140,7 @@ const EXCEPTIONS: Record<string, string> = {
   'community-connections DELETE /:ref': 'Removes a space connection.',
   'canvas-doc-route-controls POST /:id/routes/:routeId/review':
     'Marks a page route reviewed; grants nothing.',
-  'canvas-doc-route-controls POST /:id/routes/:routeId/revoke': 'Stops a page route.',
+  'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
   'extensions POST /:id/init-server':
     'Starts the server of an extension that is already on; turns nothing on.',
   'extensions POST /reload': 'Reloads the extensions that are already on.',

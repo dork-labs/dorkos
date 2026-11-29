@@ -127,10 +127,11 @@ describe('ApprovalDriver: connection requests and question cards', () => {
     d.observe([card], 'sess-1');
     d.observe([card], 'sess-1');
     await d.stop();
-    const answers = seen.filter((r) => r.url.endsWith('/submit-answers'));
+    const answers = seen.filter((r) => r.url.endsWith('/answers'));
     expect(answers).toHaveLength(1);
-    expect(answers[0]!.url).toBe('/api/sessions/sess-1/submit-answers');
+    expect(answers[0]!.url).toBe('/api/sessions/sess-1/answers');
     expect(JSON.parse(answers[0]!.body)).toEqual({
+      kind: 'answer',
       toolCallId: 'q1',
       answers: { '0': 'Use your best judgment.', '1': 'Use your best judgment.' },
     });

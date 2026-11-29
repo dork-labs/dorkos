@@ -2,7 +2,6 @@ import { MCP_SERVER_OPTIONS } from './capabilities/mcp-input/limits.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from './agent-tool-kit/agent-tool-kit.js';
 import { resolveSenderIdentity } from '../runtimes/claude-code/mcp-tools/relay-helpers.js';
-import { registerCoreTools } from './external-mcp/core-tools.js';
 import { registerAccountTools } from './external-mcp/account-tools.js';
 import { registerSessionTools } from './external-mcp/session-tools.js';
 import { registerRelayTools } from './external-mcp/relay-tools.js';
@@ -34,7 +33,7 @@ import { gatedToolRegistrar } from './mcp-tool-gate.js';
  * `destructiveHint`, `idempotentHint`, `openWorldHint`) — see
  * `mcp-tool-metadata.ts` for the annotation presets and the PR description
  * for the full per-tool matrix. Registration itself is split by domain into
- * `external-mcp/*.ts` (core, tasks, relay, binding, mesh, agent+extension) so
+ * `external-mcp/*.ts` (account, session, relay, binding, mesh, agent+extension) so
  * this file stays a thin composer rather than a 700+ line registration
  * dispatch table. A handful of read/list tools with an exact existing Zod
  * schema also declare `outputSchema` and return matching `structuredContent`
@@ -109,7 +108,6 @@ export function createExternalMcpServer(
   // A tool Blocked for this caller is gated and built but not listed (spec
   // `agent-permissions` D15); the request tool reaches it through the reach.
   const registrar = gatedToolRegistrar(server, identity, hiddenToolNames);
-  registerCoreTools(registrar, deps);
   registerAccountTools(registrar, deps);
   registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);

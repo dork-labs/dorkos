@@ -1,4 +1,6 @@
 import { recoverChatReports } from '../../services/session/chat-messages/chat-message-current.js';
+import { handoffLeaseOwner } from '../../services/rooms/handoff/outbox/handoff-lease-owner.js';
+import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { HandoffTerminalNotices } from '../../services/rooms/handoff/handoff-terminal-notices.js';
 /**
  * Document delivery to private sessions, connector agent requests, and the
@@ -150,6 +152,11 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     (sessionId) => nudgePrivateSession(sessionId)
   );
   roomService.handoffs.initializeDurable(() => handoffNotices.flush());
+  // A hand-off a dead boot left is handed back here by the outbox worker (DOR-5217).
+  setRoomOutboxOwner(
+    'deliver_room_handoff',
+    handoffLeaseOwner(roomService.handoffs, roomStore.handoffOutbox)
+  );
   const recoverPrivateWork = (): void => {
     try {
       roomService.handoffs.flushTerminals();

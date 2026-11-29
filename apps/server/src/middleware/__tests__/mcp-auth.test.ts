@@ -31,6 +31,8 @@ vi.mock('../../services/core/auth/mcp-local-token.js', () => ({
 
 import type { IncomingMessage } from 'node:http';
 import { honoMcpAuth, type McpAuthEnv, type McpAuthSurface } from '../mcp-auth.js';
+import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
+import { coreAgentToolsDomain } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { env } from '../../env.js';
@@ -181,6 +183,9 @@ beforeEach(() => {
   // Login-off default: the local token exists and its path is known.
   vi.mocked(getMcpLocalToken).mockReturnValue(LOCAL_TOKEN);
   vi.mocked(getMcpLocalTokenPath).mockReturnValue(TOKEN_PATH);
+  // The carve-out reads the registry boot hands in (C9b): the core reads (`ping`,
+  // `get_server_info`), whose capabilities declare `readOnlyCarveOut`.
+  bindReadOnlyMcpToolRegistry(coreAgentToolsDomain);
 });
 
 describe('honoMcpAuth — surface "mcp", login off', () => {
@@ -203,32 +208,22 @@ describe('honoMcpAuth — surface "mcp", login off', () => {
     expect(next).toHaveBeenCalled();
   });
 
-  it('allows a read-only tools/call (ping) tokenless', async () => {
-    // A read-only tool in the carve-out needs no token.
-    mockConfig({ authEnabled: false });
-    const next = vi.fn() as NextFunction;
-    const res = createMockRes();
-    await mcpAuth(
-      createMockReq({ body: rpc('tools/call', 'ping') }) as Request,
-      res as Response,
-      next
-    );
-    expect(next).toHaveBeenCalled();
-  });
-
-  it('allows a read-only tools/call (marketplace_search) tokenless', async () => {
-    // The marketplace read-only tools register only with marketplace deps but
-    // are equally part of the carve-out.
-    mockConfig({ authEnabled: false });
-    const next = vi.fn() as NextFunction;
-    const res = createMockRes();
-    await mcpAuth(
-      createMockReq({ body: rpc('tools/call', 'marketplace_search') }) as Request,
-      res as Response,
-      next
-    );
-    expect(next).toHaveBeenCalled();
-  });
+  // A read-only tool in the carve-out needs no token: a capability whose declaration says
+  // so, read from the bound registry.
+  it.each(['ping', 'get_server_info'])(
+    'allows a read-only tools/call (%s) tokenless',
+    async (tool) => {
+      mockConfig({ authEnabled: false });
+      const next = vi.fn() as NextFunction;
+      const res = createMockRes();
+      await mcpAuth(
+        createMockReq({ body: rpc('tools/call', tool) }) as Request,
+        res as Response,
+        next
+      );
+      expect(next).toHaveBeenCalled();
+    }
+  );
 
   it('401s a mutating tools/call (create_extension) tokenless', async () => {
     // The RCE-adjacent extension tools must be gated.

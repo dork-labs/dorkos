@@ -137,7 +137,7 @@ export const ChatRunSchema = z
 export type ChatRun = z.infer<typeof ChatRunSchema>;
 
 /**
- * A page of a chat's runs (`GET /api/sessions/{id}/runs`): its live run, its
+ * A page of a chat's runs (`GET /api/sessions/{sessionId}/runs`): its live run, its
  * waiting runs and, while nothing is live, the run that ended last, oldest
  * first. The same list `run_update` and the session snapshot carry.
  */

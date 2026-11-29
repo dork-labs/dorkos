@@ -42,7 +42,6 @@ import type {
   CancelTaskRunResponse,
   CreateTaskInput,
   UpdateTaskRequest,
-  ListTaskRunsQuery,
   TaskTemplate,
   UploadResult,
   UploadProgress,
@@ -1884,8 +1883,6 @@ export interface Transport extends TransportSlices {
    * card: the run uses it or the trial's cap, whichever is stricter (DOR-4336).
    */
   triggerTask(id: string, opts?: { permissionMode?: string }): Promise<{ runId: string }>;
-  /** List Task runs with optional filters. */
-  listTaskRuns(opts?: Partial<ListTaskRunsQuery>): Promise<TaskRun[]>;
   /** Get a specific Task run. */
   getTaskRun(id: string): Promise<TaskRun>;
   /**

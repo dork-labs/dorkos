@@ -80,15 +80,6 @@ describe('writeFile', () => {
       await expect(
         setup().writeFile('/repo', 'doc.md', 'body', { expectedHash: 'previous' })
       ).resolves.toEqual({ ok: true, hash: 'server-hash', effect });
-      const [url, init] = lastCall();
-      expect(url).toBe(`${BASE}/files/content`);
-      expect(init.method).toBe('PUT');
-      expect(JSON.parse(init.body as string)).toEqual({
-        cwd: '/repo',
-        path: 'doc.md',
-        content: 'body',
-        expectedHash: 'previous',
-      });
     }
   );
 

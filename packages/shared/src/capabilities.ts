@@ -118,7 +118,7 @@ export interface McpSurface {
   /** Which MCP servers advertise this tool. */
   servers: McpServerId[];
   /**
-   * When `true`, this tool is derived into `READ_ONLY_MCP_TOOL_NAMES` — the set
+   * When `true`, this tool is derived into the server's tokenless read set — the set
    * reachable without the local token in login-off mode. Only ever set on
    * `observe`-tier tools; mutating tools must omit it.
    */
@@ -188,6 +188,7 @@ export const PERSON_ONLY_AGENT_HINTS = [
   'Agents scan for, register and remove agents with mesh_discover, mesh_register and mesh_unregister.',
   'Agents hide a folder from discovery with mesh_deny.',
   'Agents read a heartbeat with heartbeat_status.',
+  'Agents stop another chat with chat_stop.',
 ] as const;
 
 /** One of {@link PERSON_ONLY_AGENT_HINTS}. */

@@ -6,7 +6,7 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Transport } from '@dorkos/shared/transport';
-import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { createMockTransport, runPage } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { createMockRun } from '@dorkos/test-utils/mock-factories';
 import type { ListTaskRunsQuery } from '@dorkos/shared/types';
@@ -58,18 +58,19 @@ describe('useInfiniteTaskRuns', () => {
     vi.clearAllMocks();
   });
 
-  /** A paginated server whose run list the test can rewrite between fetches. */
+  /** A paged server whose run list the test can rewrite between fetches; its cursor is the next index. */
   function paginatedTransport(runs = [createMockRun({ id: 'run-1' })]) {
     const store = { runs };
     const listTaskRuns = vi.fn((opts?: Partial<ListTaskRunsQuery>) => {
-      const offset = opts?.offset ?? 0;
-      const limit = opts?.limit ?? 50;
-      return Promise.resolve(store.runs.slice(offset, offset + limit));
+      const from = Number(opts?.cursor ?? 0);
+      const to = from + (opts?.limit ?? 50);
+      const next = to < store.runs.length ? String(to) : null;
+      return Promise.resolve({ runs: store.runs.slice(from, to), nextCursor: next });
     });
     return { transport: createMockTransport({ listTaskRuns }), store, listTaskRuns };
   }
 
-  it('asks for the first page at offset 0', async () => {
+  it('asks for the first page with no cursor', async () => {
     const { transport, listTaskRuns } = paginatedTransport();
 
     const { result } = renderHook(
@@ -78,14 +79,10 @@ describe('useInfiniteTaskRuns', () => {
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listTaskRuns).toHaveBeenCalledWith({
-      scheduleId: 'sched-1',
-      limit: PAGE_SIZE,
-      offset: 0,
-    });
+    expect(listTaskRuns).toHaveBeenCalledWith({ scheduleId: 'sched-1', limit: PAGE_SIZE });
   });
 
-  it('walks the offset forward while pages come back full, then stops', async () => {
+  it('follows the server’s nextCursor, then stops when it is null', async () => {
     const { transport, listTaskRuns } = paginatedTransport([
       createMockRun({ id: 'run-1' }),
       createMockRun({ id: 'run-2' }),
@@ -96,7 +93,6 @@ describe('useInfiniteTaskRuns', () => {
       wrapper: createInfiniteWrapper(transport),
     });
 
-    // A full page means there may be more behind it.
     await waitFor(() => expect(result.current.hasNextPage).toBe(true));
 
     act(() => {
@@ -104,9 +100,9 @@ describe('useInfiniteTaskRuns', () => {
     });
 
     await waitFor(() => expect(result.current.data!.pages).toHaveLength(2));
-    expect(listTaskRuns).toHaveBeenLastCalledWith({ limit: PAGE_SIZE, offset: PAGE_SIZE });
-    expect(result.current.data!.pages.flat().map((r) => r.id)).toEqual(['run-1', 'run-2', 'run-3']);
-    // A short page is the last one — nothing left to ask for.
+    expect(listTaskRuns).toHaveBeenLastCalledWith({ limit: PAGE_SIZE, cursor: String(PAGE_SIZE) });
+    const ids = result.current.data!.pages.flatMap((page) => page.runs.map((r) => r.id));
+    expect(ids).toEqual(['run-1', 'run-2', 'run-3']);
     expect(result.current.hasNextPage).toBe(false);
   });
 
@@ -139,13 +135,13 @@ describe('useInfiniteTaskRuns', () => {
 
     // The run on the FIRST page is the one that moved.
     await waitFor(() =>
-      expect(result.current.data!.pages.flat().find((r) => r.id === 'run-1')!.status).toBe(
+      expect(result.current.data!.pages[0]!.runs.find((r) => r.id === 'run-1')!.status).toBe(
         'completed'
       )
     );
     // ...and page two is still there, not dropped by the refetch.
     expect(result.current.data!.pages).toHaveLength(2);
-    expect(result.current.data!.pages.flat()).toHaveLength(3);
+    expect(result.current.data!.pages.flatMap((page) => page.runs)).toHaveLength(3);
   });
 
   it('is skipped entirely when disabled', () => {
@@ -167,7 +163,7 @@ describe('useTaskRuns', () => {
   it('fetches runs via transport.listTaskRuns', async () => {
     const runs = [createMockRun({ id: 'run-1' }), createMockRun({ id: 'run-2' })];
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue(runs),
+      listTaskRuns: vi.fn().mockResolvedValue(runPage(runs)),
     });
 
     const { result } = renderHook(() => useTaskRuns(), { wrapper: createWrapper(transport) });
@@ -183,7 +179,7 @@ describe('useTaskRuns', () => {
 
   it('passes filter options to transport.listTaskRuns', async () => {
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue([]),
+      listTaskRuns: vi.fn().mockResolvedValue(runPage([])),
     });
     const opts = { taskId: 'task-1', limit: 10 };
 
@@ -214,7 +210,7 @@ describe('useTaskRuns', () => {
     try {
       const runs = [createMockRun({ id: 'run-1', status: 'running' })];
       const transport = createMockTransport({
-        listTaskRuns: vi.fn().mockResolvedValue(runs),
+        listTaskRuns: vi.fn().mockResolvedValue(runPage(runs)),
       });
 
       renderHook(() => useTaskRuns(), { wrapper: createWrapper(transport) });
@@ -239,7 +235,7 @@ describe('useTaskRuns', () => {
     vi.useFakeTimers();
     try {
       const transport = createMockTransport({
-        listTaskRuns: vi.fn().mockResolvedValue([]),
+        listTaskRuns: vi.fn().mockResolvedValue(runPage([])),
       });
 
       renderHook(() => useTaskRuns(), { wrapper: createWrapper(transport) });
@@ -332,7 +328,7 @@ describe('useCancelTaskRun', () => {
   it('invalidates task run queries on success', async () => {
     const runs = [createMockRun({ id: 'run-1', status: 'running' })];
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue(runs),
+      listTaskRuns: vi.fn().mockResolvedValue(runPage(runs)),
       cancelTaskRun: vi.fn().mockResolvedValue({ success: true, state: 'stopping' }),
     });
 

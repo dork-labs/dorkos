@@ -150,7 +150,7 @@ initOnStartup()` at `:1430` (same `start()` function), so a
     `'account'` (`apps/client/src/layers/features/settings/ui/SettingsDialog.tsx:43`)
     renders `CloudAccountTab` → `CloudLinkPanel`; `?settings=account`
     (`dialog-search-schema.ts:19`, `settings: z.string().optional()`) opens it.
-    The client polls `GET /api/cloud/link/status` every **2500ms**
+    The client polls `GET /api/cloud/account-link` every **2500ms**
     (`use-cloud-link.ts:25`, `POLL_INTERVAL_MS`) while `pending`, stopping on
     terminal states (`:28`, `TERMINAL_STATES`). Crucially, `start()` sets
     `pending` **optimistically** the instant `POST /link/start` returns
@@ -476,7 +476,7 @@ export function createFakeCloudLinkFetch(): FetchLike {
 
 **Timing — how the flip lands on camera (traced end-to-end):**
 
-1. Click **Link this instance** → `POST /api/cloud/link/start` →
+1. Click **Link this instance** → `POST /api/cloud/link-flows` →
    `getCloudLinkManager().startLink()` → fake `device/code` (pending) → returns
    codes. The client sets `pending` **optimistically** on return
    (`use-cloud-link.ts:146-149`) and starts its 2500ms status poll. **The pending

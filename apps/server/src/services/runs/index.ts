@@ -223,6 +223,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     effects,
     port,
     now,
+    // A dead boot's `once` effect ended at boot is recorded by its kind, as on the worker's pass.
+    onUnknown: (effect) => worker.endedUnknown(effect),
     chat: {
       keyOf: chatKeyOf,
       restoreDraft: restoreDraftRow,

@@ -73,8 +73,8 @@ beforeEach(() => {
 describe('a tool prompt in a chat', () => {
   it('refuses always-allow from Wi-Fi, and runs nothing', async () => {
     const res = await request(app('wifi'))
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1', alwaysAllow: true });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1', alwaysAllow: true });
     expect(res.status).toBe(403);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(res.body).toMatchObject({
@@ -86,8 +86,8 @@ describe('a tool prompt in a chat', () => {
 
   it('refuses Allow once with guidance but accepts Deny from Wi-Fi', async () => {
     const once = await request(app('wifi'))
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(once.status).toBe(403);
     expect(once.body).toMatchObject({
       code: 'not_from_wifi',
@@ -96,8 +96,8 @@ describe('a tool prompt in a chat', () => {
     expect(once.body.heldActionId).toBeUndefined();
     expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
     const deny = await request(app('wifi'))
-      .post(`/api/sessions/${SESSION_ID}/deny`)
-      .send({ toolCallId: 'tc-2' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'deny', toolCallId: 'tc-2' });
     expect(deny.status).toBe(200);
   });
 
@@ -116,8 +116,8 @@ describe('a tool prompt in a chat', () => {
     } satisfies Omit<Extract<SessionEvent, { type: 'approval_required' }>, 'seq'>;
     getOrCreateProjector(SESSION_ID, '/made-up').ingest(event);
     const res = await request(app('direct'))
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1', alwaysAllow: true });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1', alwaysAllow: true });
     expect(res.status).toBe(428);
     expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
     setTestOwner(null);

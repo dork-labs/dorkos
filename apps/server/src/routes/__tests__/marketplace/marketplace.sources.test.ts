@@ -139,7 +139,7 @@ describe('POST /sources fetches the new source listing (DOR-2304)', () => {
   });
 });
 
-describe('DELETE /sources/:name', () => {
+describe('DELETE /sources?name=', () => {
   it('removes the source and forgets its listing, so a new source by that name starts clean (DOR-2304)', async () => {
     // Purpose: listings are cached by name; one that outlives its source
     // would be listed and installed from as if the next source published it.
@@ -153,7 +153,7 @@ describe('DELETE /sources/:name', () => {
     await h.cache.writeMarketplace('bystander', listing);
     h.updateFlow.clearMemos.mockClear();
 
-    const res = await h.del('/sources/removable');
+    const res = await h.del('/sources?name=removable');
 
     expect(res.status).toBe(204);
     expect(await listSourceNames(h)).not.toContain('removable');
@@ -197,9 +197,8 @@ describe('POST /sources/refreshes', () => {
 });
 
 // A name saved by an older DorkOS may hold a `/`, and Remote Access refuses an
-// encoded `/` in a URL path (DOR-4212): the app removes one with `?name=` and
-// refreshes one with the name in the body. The path form of removing stays for
-// the CLI and every name made today.
+// encoded `/` in a URL path (DOR-4212): every caller removes a source with
+// `?name=` and refreshes one with the name in the body.
 describe('names that hold a /', () => {
   const LEGACY = 'acme/plugins';
 
@@ -266,13 +265,12 @@ describe('names that hold a /', () => {
     expect((await h.post('/sources/refreshes', body)).status).toBe(400);
   });
 
-  it('DELETE /sources?name= refuses an agent, as the path form does', async () => {
+  it('the name never rides in the path: DELETE /sources/:name is not a route', async () => {
     await h.post('/sources', { name: 'removable', source: 'https://example.com/r' });
-    h.agentHeader = 'agent-token';
 
-    const res = await h.del('/sources?name=removable');
+    const res = await h.del('/sources/removable');
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     expect(await h.sourceManager.get('removable')).not.toBeNull();
   });
 });
@@ -302,7 +300,7 @@ describe('the operator-only bar on the source routes (DOR-502)', () => {
     await h.post('/sources', { name: 'keeper', source: 'https://example.com/keeper' });
 
     h.agentHeader = 'agent-token';
-    const res = await h.del('/sources/keeper');
+    const res = await h.del('/sources?name=keeper');
 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('operator_only');
@@ -327,7 +325,7 @@ describe('the operator-only bar on the source routes (DOR-502)', () => {
     ).toBe(201);
     expect(await listSourceNames(h)).toContain('mine');
 
-    expect((await h.del('/sources/mine')).status).toBe(204);
+    expect((await h.del('/sources?name=mine')).status).toBe(204);
     expect(await listSourceNames(h)).not.toContain('mine');
   });
 

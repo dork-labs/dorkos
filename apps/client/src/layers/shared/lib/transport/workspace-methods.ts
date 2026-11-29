@@ -10,17 +10,23 @@
  */
 import type { Workspace, WorktreeScanResult } from '@dorkos/shared/workspace';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { fetchJSON, buildQueryString } from './http-client';
 
 /** Create the workspace methods bound to a base URL. */
 export function createWorkspaceMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
+    // The checkouts come in pages, in the scan's order (DOR-4982); the page shows
+    // them whole. The document also lists the capability mount's 202 approval
+    // answer, which a person's own read never gets; the cast keeps today's type.
     async scanWorktrees(): Promise<WorktreeScanResult> {
-      const answer = await api.call('workspaces.scan', {});
-      // The document also lists the capability mount's 202 approval answer,
-      // which a person's own read never gets; the cast keeps today's type.
-      return answer as WorktreeScanResult;
+      const read = async (cursor?: string) =>
+        (await api.call('workspaces.scan', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        })) as WorktreeScanResult & { nextCursor: string | null };
+      const { first, rows } = await readAllPages(read, (page) => page.worktrees, '/workspaces');
+      return { root: first.root, worktrees: rows, warnings: first.warnings };
     },
 
     // Stays hand-written: `GET /api/workspaces/resolve` has no operationId (DOR-5473).

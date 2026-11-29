@@ -10,8 +10,21 @@
  * Driven through the real report outbox and the real chat-message service on a migrated
  * database; only the seat hand-in, the launch and the notice stand in.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { roomMembers, roomReportOutbox, sessionStartedBy, type Db } from '@dorkos/db';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  eq,
+  roomMembers,
+  roomReportOutbox,
+  sessionStartedBy,
+  turnEffects,
+  type Db,
+} from '@dorkos/db';
+import { createRunRecord } from '../../../runs/index.js';
+import { createRoomOutboxLeases } from '../../../runs/effects/room-outbox-leases.js';
+import { setRoomOutboxOwner } from '../../../runs/effects/handlers/room-outboxes.js';
+import { EFFECT_LEASE_MS } from '../../../runs/effects/worker.js';
+import { reportLeaseOwner } from '../../../session/chat-messages/report-back/report-lease-owner.js';
+import { setOutboxLeases } from '../outbox/outbox-leases.js';
 import { DepartedSeatStore } from '../../manage/departed-seat-store.js';
 import {
   ChatReportBack,
@@ -35,6 +48,11 @@ let db: Db;
 
 beforeEach(() => {
   db = seedMovedSeat();
+});
+
+afterEach(() => {
+  setOutboxLeases(undefined);
+  setRoomOutboxOwner('report_to_parent', undefined);
 });
 
 /** Record `child` as a spin-off `parent` started at `startedAt`. */
@@ -297,5 +315,54 @@ describe('a saved report from a spin-off of a moved seat (DOR-3753)', () => {
     expect(await toRoomSeat.mock.results[0]?.value).toBe(false);
     expect(chatsReached(dispatched)).toEqual(['old-seat']);
     expect(row.state).toBe('delivered');
+  });
+
+  it('on the outbox lease: saved for the seat, the agent left while the server was down, the chat gets it', async () => {
+    startChild('seat-now', SECOND_MOVE + 60_000);
+    // Boot A saves it on its lease, and dies while the report waits on the busy seat.
+    const a = createRunRecord(db, { epoch: '01BOOTAAAAAAAAAAAAAAAAAAAA', now: () => NOW });
+    setOutboxLeases(createRoomOutboxLeases(a.effects, '01BOOTAAAAAAAAAAAAAAAAAAAA'));
+    const before = chatServiceOn(db);
+    const parked = vi.fn<ToRoomSeat>(() => new Promise<boolean>(() => {}));
+    void reportBack('seat-now', before.service, parked, vi.fn()).onTurnEnd('child', null, {
+      to: NOW,
+    });
+    await vi.waitFor(() => expect(parked).toHaveBeenCalled());
+    before.service.stop();
+    new DepartedSeatStore(db).removeFromChannels(
+      [{ authorId: 'river-author', manifestId: 'river' }],
+      iso(NOW)
+    );
+    // Boot B, once A's lease has run out, in startup's order.
+    const epoch = '01BOOTBBBBBBBBBBBBBBBBBBBB';
+    const b = createRunRecord(db, { epoch, now: () => NOW + EFFECT_LEASE_MS + 1 });
+    setOutboxLeases(createRoomOutboxLeases(b.effects, epoch));
+    const { service, dispatched } = chatServiceOn(db);
+    const onUndelivered = vi.fn().mockResolvedValue(undefined);
+    const back = reportBack('seat-now', service, seatTakes, onUndelivered);
+    const outbox = new HandoffOutboxStore(db);
+    setRoomOutboxOwner(
+      'report_to_parent',
+      reportLeaseOwner(
+        () => back,
+        () => outbox.reports
+      )
+    );
+    b.recovery.recoverAtBoot();
+    await b.worker.runOnce();
+    await vi.waitFor(() =>
+      expect(db.select().from(roomReportOutbox).get()?.state).toBe('delivered')
+    );
+    service.stop();
+    const row = db.select().from(roomReportOutbox).get()!;
+    expect(outbox.reports.decode(row).seat).toBeNull();
+    expect(chatsReached(dispatched)).toEqual(['seat-now']);
+    expect(onUndelivered).not.toHaveBeenCalled();
+    const effect = db
+      .select()
+      .from(turnEffects)
+      .where(eq(turnEffects.key, `report:${row.id}`))
+      .get();
+    expect(effect).toMatchObject({ state: 'done', leaseOwner: epoch });
   });
 });

@@ -130,6 +130,10 @@ export function setChatReportBack(value: ChatReportBack | undefined): void {
   if (reportBack !== value) reportBack?.stop();
   reportBack = value;
 }
+/** The current report producer, if the chat service has one. */
+export function getChatReportBack(): ChatReportBack | undefined {
+  return reportBack;
+}
 /** Resume waiting reports and pending notices owned by the current service. */
 export async function recoverChatReports(): Promise<void> {
   await reportBack?.recoverPending();

@@ -90,7 +90,7 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     ): Promise<CanvasDocRouteChange> {
       return sameRoute(
         CanvasDocRouteChangeSchema.parse(
-          await api.call('canvas.approveDocsRoutes', {
+          await api.call('canvas.grant_doc_route', {
             path: { id: documentId, routeId },
             body: request,
           })
@@ -101,14 +101,14 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     async revokeCanvasDocRoute(documentId: string, routeId: string): Promise<CanvasDocRouteChange> {
       return sameRoute(
         CanvasDocRouteChangeSchema.parse(
-          await api.call('canvas.revokeDocsRoutes', { path: { id: documentId, routeId }, body: {} })
+          await api.call('canvas.revoke_doc_route', { path: { id: documentId, routeId } })
         ),
         routeId
       );
     },
     async getCanvasDocWork(documentId: string): Promise<CanvasDocWork> {
       const work = CanvasDocWorkSchema.parse(
-        await api.call('canvas.getDocsWork', { path: { id: documentId } })
+        await api.call('canvas.listDocsWork', { path: { id: documentId } })
       );
       if (work.documentId !== documentId)
         throw new Error('The work list belongs to another document.');
@@ -132,7 +132,10 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     async clearCanvasDocWork(documentId: string, batchId: string): Promise<CanvasDocWorkChange> {
       return sameWork(
         CanvasDocWorkChangeSchema.parse(
-          await api.call('canvas.clearDocsWork', { path: { id: documentId, batchId }, body: {} })
+          await api.call('canvas.set_aside_doc_work', {
+            path: { id: documentId, batchId },
+            body: { status: 'set-aside' },
+          })
         ),
         batchId
       );
