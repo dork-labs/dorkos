@@ -59,7 +59,7 @@ export const OPERATION_ROUTES = {
   "cloud.start_link_flow": { method: "POST", path: "/cloud/link-flows" },
   "cloud.unlink_account": { method: "DELETE", path: "/cloud/account-link" },
   "cloud.updateCreditsDefault": { method: "PUT", path: "/cloud/credits/default" },
-  "commands.get": { method: "GET", path: "/commands" },
+  "commands.list": { method: "GET", path: "/commands" },
   "communities.getRoomsEvents": { method: "GET", path: "/communities/{ref}/rooms/{roomId}/events" },
   "communityConnections.create": { method: "POST", path: "/community-connections" },
   "communityConnections.updateAnswerIn": { method: "PUT", path: "/community-connections/{ref}/answer-in" },
