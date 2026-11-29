@@ -92,6 +92,7 @@ function createMinimalDeps(): AgentToolDeps {
     // Relay and a chat-connection manager run, as on a computer that runs agents, so the
     // trace and chat-connection tools are listed (C9b `requires`).
     adapterManager: {} as unknown as AgentToolDeps['adapterManager'],
+    relayCore: {} as unknown as AgentToolDeps['relayCore'],
     traceStore: {} as unknown as AgentToolDeps['traceStore'],
   };
 }

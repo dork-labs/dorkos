@@ -421,7 +421,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
 
 /**
  * Which services run, read from the tool deps boot built (C9b): Relay while
- * its trace store was handed in, and the chat-connection manager while one was.
+ * its core was handed in (boot hands it in only once Relay has started), and
+ * the chat-connection manager while one was. Absent counts as not running.
  *
  * @param toolDeps - The agent tool deps, when the server has them.
  */
@@ -429,7 +430,7 @@ function runningServicesOf(
   toolDeps: CapabilityDeps['operatorDeps']
 ): ReadonlySet<CapabilityService> {
   const running = new Set<CapabilityService>();
-  if (toolDeps?.traceStore) running.add('relay');
+  if (toolDeps?.relayCore) running.add('relay');
   if (toolDeps?.adapterManager) running.add('chat-connections');
   return running;
 }

@@ -82,7 +82,7 @@ function deps(withRelay = true): AgentToolDeps {
     transcriptReader: { listSessions: async () => [] },
     defaultCwd: '/tmp/d4',
     dorkHome: '/tmp/d4-home',
-    ...(withRelay ? { traceStore } : {}),
+    ...(withRelay ? { relayCore: {}, traceStore } : {}),
   } as unknown as AgentToolDeps;
 }
 
@@ -207,9 +207,14 @@ describe('the trace tools beside one another (D4)', () => {
   });
 
   it('are listed nowhere, and refuse by name, while Relay is off', async () => {
+    // Relay running is read from its core, which boot hands in only once Relay has
+    // started: a trace store on its own does not count.
+    const storeOnly = { ...deps(false), traceStore } as unknown as AgentToolDeps;
     const quiet = [
       registered(createDorkOsToolServer(deps(false)).instance),
       registered(createExternalMcpServer(deps(false))),
+      registered(createDorkOsToolServer(storeOnly).instance),
+      registered(createExternalMcpServer(storeOnly)),
     ];
     for (const server of quiet) {
       for (const name of TRACE_TOOL_NAMES) expect(server[name], name).toBeUndefined();

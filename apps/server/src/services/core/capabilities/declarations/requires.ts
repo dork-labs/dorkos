@@ -31,7 +31,7 @@ const SERVICES = {
   'chat-connections': {
     off: 'Chat connections are off. Turn on Agent messaging in Settings, under Tools.',
   },
-  // Relay itself: on, and started (C9b-4).
+  // Relay itself: on, and started, so boot handed in its core (C9b-4).
   relay: {
     off: 'Agent messaging is off. Turn it on in Settings, under Tools.',
   },

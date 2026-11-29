@@ -25,6 +25,7 @@ export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
     runtimeRegistry: { listRuntimes: () => [] },
     meshCore: { listWithPaths: () => [] },
     adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
+    relayCore: {},
     traceStore: {
       getSpanByMessageId: () => undefined,
       getMetrics: () => ({ totalMessages: 0 }),

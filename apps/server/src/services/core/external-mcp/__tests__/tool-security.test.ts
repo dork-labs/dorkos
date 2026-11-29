@@ -64,6 +64,7 @@ function createMinimalDeps(): AgentToolDeps {
     dorkHome: '/tmp/dorkos-test-home',
     // Relay and a chat-connection manager run, so their tools are live (C9b `requires`).
     adapterManager: { listAdapters: () => [] } as unknown as AgentToolDeps['adapterManager'],
+    relayCore: {} as unknown as AgentToolDeps['relayCore'],
     traceStore: {
       getMetrics: () => ({ totalMessages: 0 }),
     } as unknown as AgentToolDeps['traceStore'],
