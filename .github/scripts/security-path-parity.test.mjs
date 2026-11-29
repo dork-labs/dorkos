@@ -622,16 +622,16 @@ for (const [match, miss] of [
   // A continuation's carried start and identity, and the turn port's start contract (Security on #4653).
   [
     'apps/server/src/services/runs/recovery/continue-after-restart.ts',
-    'apps/server/src/services/runs/recovery/continue-after-restarts.ts',
+    'apps/server/src/services/run/recovery/continue-after-restart.ts',
   ],
   [
     'apps/server/src/services/runs/effects/start-payload.ts',
-    'apps/server/src/services/runs/effects/start-payloads.ts',
+    'apps/server/src/services/run/effects/start-payload.ts',
   ],
   ['packages/shared/src/turn-port.ts', 'packages/shared/src/turn-ports.ts'],
   [
     'apps/server/src/services/session/turn-port/computer-turn-port.ts',
-    'apps/server/src/services/session/turn-port/computer-turn-ports.ts',
+    'apps/server/src/services/session/turnport/computer-turn-port.ts',
   ],
   [
     'apps/server/src/services/runtimes/opencode/messaging/compaction-model.ts',
