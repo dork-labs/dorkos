@@ -32,16 +32,10 @@ describe('toSdkQuestionAnswers (canonical index-keyed → SDK question-text-keye
     });
   });
 
-  it('normalizes a legacy JSON-array value to comma-separated', () => {
-    expect(toSdkQuestionAnswers({ '1': JSON.stringify(['Cheese', 'Onion']) }, questions)).toEqual({
-      'Which toppings?': 'Cheese, Onion',
-    });
-  });
-
-  it('does not reinterpret a single-select freeform answer that looks like JSON', () => {
-    // Q0 is single-select — a freeform "Other" answer must reach the agent verbatim.
-    expect(toSdkQuestionAnswers({ '0': '[1, 2, 3]' }, questions)).toEqual({
+  it('passes an answer that looks like a JSON list through exactly as typed', () => {
+    expect(toSdkQuestionAnswers({ '0': '[1, 2, 3]', '1': '["a","b"]' }, questions)).toEqual({
       'What size?': '[1, 2, 3]',
+      'Which toppings?': '["a","b"]',
     });
   });
 
