@@ -12,9 +12,10 @@
  *
  * `hash = sha256(prev_hash + canonicalJson(columns))`, lowercase hex, where
  * `columns` is every stored column of the row except `hash`, keyed by its SQL
- * column name, with SQL NULL as JSON `null` ({@link hashInput}), but for
- * `actor_program_id`, which is there only when it is set: every row from before
- * that column existed hashes as it did when it was written. The first row
+ * column name, with SQL NULL as JSON `null` ({@link hashInput}), but for the two
+ * columns added after rows existed, `actor_program_id` and `member` (spec
+ * `member-checks` §7.2): each is keyed only when it is set, so every row from
+ * before a column existed hashes as it did when it was written. The first row
  * links to {@link GENESIS_HASH}. That sentence plus `canonical-json.ts` is all a
  * verifier anywhere needs.
  *
@@ -114,7 +115,16 @@ export interface AuditInput {
   visibility?: AuditVisibility;
   /** Account ids, required when `visibility` is `participants`. */
   participants?: string[];
+  /**
+   * `'outside'` for an allowed call by a caller the member directory made no member of
+   * (spec `member-checks` §7.2), set only from the gate's answer; absent for a member.
+   * Any other value is refused: the row is not written.
+   */
+  member?: 'outside';
 }
+
+/** The only value the member mark may hold (closed, spec `member-checks` §7.2). */
+const MEMBER_MARKS: readonly string[] = ['outside'];
 
 /** Something that wants to know an event landed, as it landed. */
 export type AuditObserver = (event: AuditEvent) => void;
@@ -128,8 +138,8 @@ function json(value: unknown): string | null {
 
 /**
  * The object a row's hash is computed over: every stored column except `hash`,
- * keyed by its SQL column name, `actor_program_id` only when it is set (so a
- * row written before the column existed keeps its hash). Spelled out rather
+ * keyed by its SQL column name, `actor_program_id` and `member` only when set (so a
+ * row written before either column existed keeps its hash). Spelled out rather
  * than derived, because this list IS the contract a verifier implements.
  *
  * @param row - The row as stored.
@@ -162,6 +172,9 @@ export function hashInput(row: Omit<AuditRow, 'hash'>): Record<string, unknown> 
     summary: row.summary,
     visibility: row.visibility,
     participants: row.participants,
+    // Keyed only when set, never as null: a row without the mark hashes byte for byte
+    // as every row did before the column existed (member-checks §7.2).
+    ...(row.member !== null ? { member: row.member } : {}),
     prev_hash: row.prevHash,
   };
 }
@@ -225,6 +238,7 @@ function toAuditEvent(row: AuditRow): AuditEvent {
     summary: row.summary,
     visibility: row.visibility,
     ...(participants ? { participants } : {}),
+    ...(row.member !== null ? { member: row.member } : {}),
     prevHash: row.prevHash,
     hash: row.hash,
   };
@@ -265,6 +279,9 @@ export class AuditLog {
       const visibility = input.visibility ?? 'space';
       if (visibility === 'participants' && !input.participants?.length) {
         throw new Error('a participants-only event must name its participants');
+      }
+      if (input.member !== undefined && !MEMBER_MARKS.includes(input.member)) {
+        throw new Error('a member mark may only be outside');
       }
       const target = input.target ?? null;
       row = this.db.transaction(
@@ -307,6 +324,7 @@ export class AuditLog {
             summary: redactAuditText(input.summary),
             visibility,
             participants: visibility === 'participants' ? json(input.participants) : null,
+            member: input.member ?? null,
             prevHash: last?.hash ?? GENESIS_HASH,
           };
           const stored: AuditRow = { ...unhashed, hash: computeAuditHash(unhashed) };
@@ -586,6 +604,9 @@ export class AuditLog {
         const { hash, ...unhashed } = row;
         if (computeAuditHash(unhashed) !== hash) {
           return broken(row.seq, 'its contents do not match its hash');
+        }
+        if (row.member !== null && !MEMBER_MARKS.includes(row.member)) {
+          return broken(row.seq, 'its member mark is not one the log writes');
         }
         checked += 1;
         lastSeq = row.seq;

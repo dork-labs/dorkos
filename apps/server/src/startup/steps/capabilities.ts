@@ -10,6 +10,7 @@
 import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/relay/agent-tools/relay-settings-capabilities.js';
+import { TRACE_TOOL_NAMES } from '../../services/relay/agent-tools/trace-capabilities.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -495,6 +496,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
           ...CORE_AGENT_TOOL_NAMES,
           // And the four chat-connection tools until C12f (C9b).
           ...RELAY_SETTINGS_TOOL_NAMES,
+          // And the two trace tools until C12g (C9b).
+          ...TRACE_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);

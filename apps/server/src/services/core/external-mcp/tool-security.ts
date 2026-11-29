@@ -85,8 +85,6 @@ const LEGACY_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'mesh_query_topology',
   // relay
   'relay_list_endpoints',
-  'relay_get_trace',
-  'relay_get_metrics',
 ];
 
 /**
@@ -185,6 +183,8 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   'get_agent',
   // `relay_list_adapters` needs the local token.
   'relay_list_adapters',
+  // `relay_get_trace` needs the local token.
+  'relay_get_trace',
 ]);
 
 /** The registry the carve-out reads, once boot has composed it. */

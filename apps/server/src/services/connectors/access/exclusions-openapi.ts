@@ -34,13 +34,18 @@ export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): v
     tags: ['Connectors'],
     summary: 'Access changes agents made on your apps',
     description:
-      "Owner only. Newest first, with each agent's own one-line reason. Show the reason as plain " +
-      "text, attributed to the agent: it is the agent's words, not DorkOS's.",
+      "Owner only. Newest first (`createdAt`, then id), with each agent's own one-line reason, " +
+      'a page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only ' +
+      'with the filters it was given under. Show the reason as plain text, attributed to the ' +
+      "agent: it is the agent's words, not DorkOS's.",
     request: { query: ConnectorAccessChangeListQuerySchema },
     responses: {
       500: INTERNAL_ERROR_RESPONSE,
+      400: problemResponse(
+        'A filter or the page size is invalid, or the cursor is not this list’s'
+      ),
       200: {
-        description: 'The changes',
+        description: 'One page of the changes',
         content: { 'application/json': { schema: ConnectorAccessChangeListSchema } },
       },
     },

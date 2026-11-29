@@ -104,6 +104,16 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   ),
   e('/api/canvas/docs/{id}/routes', 'small-fixed', "One document's declared event routes."),
   e('/api/config/backups', 'small-fixed', 'The few database backups kept on this computer.'),
+  e(
+    '/api/connectors/apps/{toolkit}/actions',
+    'small-fixed',
+    "One app's actions, fixed per service version (up to 2,000 actions); it does not grow with use."
+  ),
+  e(
+    '/api/connectors/mini-app-access',
+    'small-fixed',
+    'What each installed mini app waits for and holds: one per mini app and service.'
+  ),
   e('/api/connectors/providers', 'small-fixed', 'One setup state per provider: a fixed set.'),
   e('/api/connectors/spending', 'small-fixed', "This month's spend limit and spending: one view."),
   e('/api/devices/sign-in-requests', 'small-fixed', 'Open sign-in requests expire in minutes.'),

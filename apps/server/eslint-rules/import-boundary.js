@@ -87,6 +87,13 @@ export const PORTS = [
     record:
       'spec member-checks §6.1 (the directory is a small port); approved by the architect for G4 (DOR-5334)',
   },
+  {
+    path: 'core/member-checks/member-gate',
+    reason:
+      'Not a swappable seam: a pure decision over the shared predicate (mayMember) and the member directory port, with memberMay and the named-action table beside it. Imported by the registry, the hand tools gate and the hand-route helper, and by the moved sites from G7; it imports no domain, and writes its audit line through the writer its caller hands it.',
+    record:
+      'spec member-checks §7.1, §7.2 and §8.5; approved by the architect for G5 (DOR-5335): one entry, no third or fourth without asking',
+  },
 ];
 
 /**

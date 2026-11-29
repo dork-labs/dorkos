@@ -25,6 +25,10 @@
       "types": "./src/connector-hold-schemas.ts",
       "default": "./dist/connector-hold-schemas.js"
     },
+    "./connector-accessible-schemas": {
+      "types": "./src/connector-accessible-schemas.ts",
+      "default": "./dist/connector-accessible-schemas.js"
+    },
     "./connector-exclusion-schemas": {
       "types": "./src/connector-exclusion-schemas.ts",
       "default": "./dist/connector-exclusion-schemas.js"

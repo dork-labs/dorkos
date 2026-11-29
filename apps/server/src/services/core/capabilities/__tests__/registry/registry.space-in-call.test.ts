@@ -16,6 +16,7 @@ import {
 import { toolRefusalProblem } from '../../../../../routes/capability-refusals.js';
 import { createCapabilityAuthorityBinding } from '../../../../connectors/principal/capability-authority-binding.js';
 import { deps } from './registry.fixtures.js';
+import { setMemberDirectory } from '../../../member-checks/member-directory.js';
 
 const seen: { step: string; space: SpaceInCall | undefined }[] = [];
 const authorityBinding = createCapabilityAuthorityBinding({
@@ -30,6 +31,7 @@ const authorityBinding = createCapabilityAuthorityBinding({
 
 afterEach(() => {
   seen.length = 0;
+  setMemberDirectory(undefined);
 });
 
 /** A capability that records the space its preflight and handler were given. */
@@ -98,6 +100,18 @@ describe('registry.invoke sets the space', () => {
 
   it('passes the builder space unchanged when it names one', async () => {
     // Purpose: fails if invoke rewrote what the builder answered.
+    // A space that is not private meets the member gate (G5), which lets a member through;
+    // the directory here answers the Owner member, so the call reaches the handler.
+    setMemberDirectory({
+      memberOf: () => ({ kind: 'person', level: 'owner' }),
+      ownerAccountOf: () => null,
+      hasOwnerAccount: () => true,
+      loginOn: () => true,
+      resolveMember: () => ({
+        member: { kind: 'person', level: 'owner' },
+        actsAs: { operator: true },
+      }),
+    });
     const registry = composeRegistry([domain], deps, undefined, () => ANOTHER);
     await registry.invoke('probe.space', {}, { space: { private: true } });
     expect(seen.map((s) => s.space)).toEqual([ANOTHER, ANOTHER]);

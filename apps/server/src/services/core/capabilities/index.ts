@@ -24,7 +24,11 @@ export {
   type CapabilityInvocationObserver,
   type CapabilityPreflightResult,
 } from './registry.js';
-export type { CapabilityRequestFacts } from './context/request-facts.js';
+export {
+  spaceInCall,
+  SPACE_NOT_FOUND,
+  type CapabilityRequestFacts,
+} from './context/request-facts.js';
 export {
   ConfirmFirstRequired,
   personConfirmed,
@@ -79,6 +83,7 @@ export {
   type TierDeniedPayload,
   type TierDeniedReason,
   type TierEnforcementAttempt,
+  type AuthorizeDecision,
   type TierEnforcementDecision,
   type TierEnforcementRequest,
 } from './tier-enforcement.js';

@@ -428,6 +428,16 @@ A program is one of the owner's API keys, with what the owner set for it: a leve
 - **Where they answer.** A program is an API key, so the four doors are refused over Wi-Fi, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
 - The CLI's one verb is `dorkos program list`. A call carrying a key is that program, and one from an agent's shell carries its token; both are told "Only a person can see programs."
 
+## Connected apps lists (`/api/connectors/*`)
+
+These lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in, `nextCursor` back (`null` on the last page). A cursor this list did not give, or one given under other filters, is refused `400`, never read as page one.
+
+- `GET /api/connectors/access-changes` answers `{ changes, nextCursor }`, newest first on `(createdAt, id)` cut in SQL (`services/connectors/access/access-change-ledger.ts`). Owner only, so the cursor is plain; it is bound to the `connectionId` and `agentId` filters.
+- `GET /api/connectors/accessible` (API key only, `connectors.listAccessible`) answers `{ connections, nextCursor }` in its own order (account label, then id), with a plain cursor bound to `agentId`. An account granted, removed or renamed while paging can repeat or be missed: drop repeats by `connectionId`.
+- `GET /api/connectors/accessible/{connectionId}/operations` (API key only, `connectors.listAccessibleOperations`) answers `{ connectionId, operations, nextCursor }` by operation slug, then revision id, with the cursor bound to the agent and the account. An operation granted or taken back while paging can repeat or be missed: drop repeats by `operationRevisionId`.
+
+`GET /api/connectors/apps/{toolkit}/actions` and `GET /api/connectors/mini-app-access` are not paged (`scripts/api-lint/list-paging-exemptions.ts`).
+
 ## SSE Streaming
 
 ### POST /api/sessions/:id/messages

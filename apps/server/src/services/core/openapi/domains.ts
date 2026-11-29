@@ -3,7 +3,10 @@ import { registerAccountSigninOpenApi } from '../../health/account-signin-openap
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerFileSaveRecoveryOpenApi } from '../../canvas/doc-channel/writes/file-save-recovery/openapi.js';
 import { registerDocRouteControlsOpenApi } from '../../canvas/doc-channel/route-controls/openapi.js';
-import { registerConnectorEventOpenApi } from '../../connectors/events/openapi.js';
+import {
+  registerConnectorAccessibleOpenApi,
+  registerConnectorEventOpenApi,
+} from '../../connectors/events/openapi.js';
 import { registerConnectorSpendingOpenApi } from '../../connectors/spending/openapi.js';
 import { registerSessionContinueOpenApi } from '../../session/fleet/continue-openapi.js';
 import { registerSessionLocationsOpenApi } from '../../session/resolution/session-locations-openapi.js';
@@ -41,6 +44,7 @@ export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames
 export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProblemOpenApi(registry);
   registerConnectorEventOpenApi(registry);
+  registerConnectorAccessibleOpenApi(registry);
   registerConnectorSpendingOpenApi(registry);
   registerSessionContinueOpenApi(registry);
   registerSessionLocationsOpenApi(registry);
