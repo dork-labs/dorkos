@@ -87,6 +87,8 @@ describe('the parity table, through the real turn port (T10a)', () => {
     w.ask();
     await idle(w.h);
     expect(world.runtime.sendMessage).toHaveBeenCalled();
+    // A room's turn ends at once on a busy chat rather than waiting (T10a).
+    expect(world.inputs[0]).toMatchObject({ origin: { kind: 'room' }, endIfBusy: true });
     expect(w.lines()).toEqual([]);
   });
 
@@ -184,8 +186,13 @@ describe('the parity table, through the real turn port (T10a)', () => {
     world.script = async function* () {
       yield done;
     };
-    // A limit re-seat's seed: a summary at the seed cap plus the old chat's tail.
-    const seed = `${'s'.repeat(10_000)}\n\n${'t'.repeat(228)}`;
+    // A limit re-seat's seed: a summary at the seed cap, then DorkOS's own
+    // closing instruction (`reseat/seat-mover.ts`), which must survive the cut.
+    const instruction =
+      'Your previous session stopped while answering the latest message here, because its ' +
+      'account ran out of usage. It already posted in the room for that message. Do not ' +
+      'answer it again; only finish what is left, if anything.';
+    const seed = `${'s'.repeat(10_000)}\n\n${instruction}`;
     const result = await createSessionRoomTurnRunner({ waitMs: () => 5_000 }).run({
       room: w.h.store.getRoom(w.room.id)!,
       authorId: w.ana,
@@ -207,6 +214,7 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(result.unanswered).toBeUndefined();
     const sent = JSON.stringify(world.runtime.sendMessage.mock.calls.at(-1));
     expect(sent).toContain('truncated: this background was longer than DorkOS carries.');
+    expect(sent).toContain('Do not answer it again; only finish what is left, if anything.');
 
     // And a seat-message batch past the cap on one message: cut, saying so.
     world.runtime.sendMessage.mockClear();

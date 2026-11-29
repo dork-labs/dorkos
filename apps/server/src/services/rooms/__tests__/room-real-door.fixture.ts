@@ -15,6 +15,7 @@ import { agents, sessionMetadata, type Db } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { StreamEvent } from '@dorkos/shared/types';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { initBoundary } from '../../../lib/boundary.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 import {
@@ -59,6 +60,8 @@ export interface RealDoor {
   record: RunRecord;
   /** What the next turns do; replaced per test. */
   script: RealTurnScript;
+  /** Every start the room handed the port, as it handed it. */
+  inputs: StartTurnInput[];
   /** Mark a chat as bound to a runtime, as a turn that ran on it would have. */
   bindChat(sessionId: string, runtime: string, agentPath: string): void;
 }
@@ -77,6 +80,7 @@ export function useRealRoomTurnDoor(): RealDoor {
   beforeEach(async () => {
     await initBoundary(REAL_ROOT);
     world.db = createTestDb();
+    world.inputs = [];
     const now = new Date().toISOString();
     for (const [agent, name] of [
       [ANA, 'ana'],
@@ -127,8 +131,10 @@ export function useRealRoomTurnDoor(): RealDoor {
     );
     // Exactly as startup's `core-stores.ts` registers it.
     setRoomTurnDoor({
-      handOver: (input, opts) =>
-        handOverTurn(input, opts) ?? Promise.reject(new Error('no run record')),
+      handOver: (input, opts) => {
+        world.inputs.push(input);
+        return handOverTurn(input, opts) ?? Promise.reject(new Error('no run record'));
+      },
       watchSessionEvents: (runId, hear, ended) =>
         turnPort()?.watchSessionEvents(runId, hear, ended) ?? (() => undefined),
       stopTurn: (runId) => turnPort()?.stopTurn(runId) ?? Promise.resolve(undefined),

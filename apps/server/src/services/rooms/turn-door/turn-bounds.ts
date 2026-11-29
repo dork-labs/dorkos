@@ -6,9 +6,11 @@
  * so the agent never mistakes a fragment for the whole.
  *
  * Two callers reach a cap today: a moved seat's first turn, whose seed is a
- * summary up to the seed cap plus the old chat's tail (`reseat/seat-mover.ts`),
- * and a seat-message batch, which joins its messages without a bound
- * (`handoff/seat-message-prompt.ts`).
+ * summary of the old chat up to the seed cap followed by DorkOS's own closing
+ * instruction (`reseat/seat-mover.ts`: carry on, and whether the old turn
+ * already posted), and a seat-message batch, which joins its messages without
+ * a bound (`handoff/seat-message-prompt.ts`). A seed is cut in the middle, so
+ * the summary yields and the closing instruction always survives.
  *
  * @module services/rooms/turn-door/turn-bounds
  */
@@ -26,13 +28,24 @@ function cut(text: string, max: number, note: string): string {
   return text.length <= max ? text : text.slice(0, max - note.length) + note;
 }
 
+/** The longest closing paragraph a cut seed keeps whole: DorkOS's own instruction. */
+const CLOSING_MAX = 2_000;
+
 /**
- * A moved seat's seed, within the port's seed cap.
+ * A seed within the port's seed cap. When it is over, its closing paragraph
+ * (after the last blank line, DorkOS's own instruction) is kept whole and the
+ * text before it yields, cut and saying so.
  *
  * @param seed - The seed, of any length.
  */
 export function boundSeed(seed: string): string {
-  return cut(seed, SEED_CONTEXT_MAX_LENGTH, SEED_CUT);
+  if (seed.length <= SEED_CONTEXT_MAX_LENGTH) return seed;
+  const split = seed.lastIndexOf('\n\n');
+  const closing = split === -1 ? '' : seed.slice(split);
+  if (closing.length === 0 || closing.length > CLOSING_MAX) {
+    return cut(seed, SEED_CONTEXT_MAX_LENGTH, SEED_CUT);
+  }
+  return cut(seed.slice(0, split), SEED_CONTEXT_MAX_LENGTH - closing.length, SEED_CUT) + closing;
 }
 
 /**
