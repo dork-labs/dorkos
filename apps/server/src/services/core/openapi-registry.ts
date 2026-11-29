@@ -2763,9 +2763,7 @@ registry.registerPath({
         },
       },
     },
-    400: problemResponse(
-      '`invalid_request`: a body only an older CLI sends, or one that fails its checks'
-    ),
+    400: problemResponse('`invalid_request`: a body that fails its checks'),
     403: problemResponse(
       '`needs_approval` (a batch that would need a card per package), `declined` (a person said no), `outside_boundary`, or the permission check’s refusal'
     ),
