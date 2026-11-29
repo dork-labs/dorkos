@@ -126,7 +126,7 @@
     "core/directory -> core/capabilities": 1,
     "core/external-mcp -> core": 6,
     "core/external-mcp -> core/capabilities": 3,
-    "core/external-mcp -> runtimes": 8,
+    "core/external-mcp -> runtimes": 7,
     "core/hub -> core/auth": 2,
     "core/hub -> core/cloud": 2,
     "core/hub -> core/remote": 1,

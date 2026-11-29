@@ -224,16 +224,8 @@ export const MCP_TOOL_TIERS = {
   // names (`relay/agent-tools/relay-settings-capabilities.ts`, C9b).
 
   // ── Relay: traces and counters ──────────────────────────────────────────
-  relay_get_trace: {
-    tier: 'observe',
-    area: 'messages',
-    title: 'Read a message trace',
-  },
-  relay_get_metrics: {
-    tier: 'observe',
-    area: 'messages',
-    title: 'Read messaging counters',
-  },
+  // The two trace tools are capabilities now, gated by these same names
+  // (`relay/agent-tools/trace-capabilities.ts`, C9b).
 
   // ── Chat routes ─────────────────────────────────────────────────────────
   binding_list: {

@@ -10,9 +10,10 @@
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /**
- * Fake operator service handles: only the methods the invoked handlers call. A
- * chat-connection manager runs, so the chat-connection tools, which `require`
- * one (C9b), are composed, listed and checked like every other capability.
+ * Fake operator service handles: only the methods the invoked handlers call.
+ * Relay and a chat-connection manager run, so the trace and chat-connection
+ * tools, which `require` them (C9b), are composed, listed and checked like
+ * every other capability.
  *
  * @param sandboxCwd - The sandbox folder the operator tools may touch.
  */
@@ -24,6 +25,11 @@ export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
     runtimeRegistry: { listRuntimes: () => [] },
     meshCore: { listWithPaths: () => [] },
     adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
+    relayCore: {},
+    traceStore: {
+      getSpanByMessageId: () => undefined,
+      getMetrics: () => ({ totalMessages: 0 }),
+    },
   } as unknown as AgentToolDeps;
 }
 
@@ -93,6 +99,8 @@ export function conformanceSampleInputs(
     // so each answers that chat connections are off.
     'relay.enable_adapter': { id: 'conformance-connection' },
     'relay.disable_adapter': { id: 'conformance-connection' },
+    // The trace tools (C9b): the stub store holds no trace, so the read answers that.
+    'relay.get_trace': { messageId: 'conformance-message' },
     // Destructive, and `nopeContent` is REQUIRED — a fixture without it fails the
     // Zod parse before the gate ever runs, which would read as "the gate did not
     // refuse this" (DOR-1698).
