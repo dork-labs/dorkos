@@ -62,7 +62,8 @@ describe('to-do routes', () => {
     owner = true;
     ownerAccount = true;
     db = createTestDb();
-    service = new TodoPromiseService({ store: new TodoPromiseStore(db) });
+    const store = new TodoPromiseStore(db);
+    service = new TodoPromiseService({ store });
     const deps = {
       isOwner: () => owner,
       // The real proof, as the server works it out: these requests carry no session cookie, as a
@@ -70,12 +71,13 @@ describe('to-do routes', () => {
       personProven: (request: CapabilityRequestFacts) => request.ownerProven,
       ownerExists: () => ownerAccount,
       confirm: new TodoConfirm({
-        store: new TodoPromiseStore(db),
+        store,
         reopen: (actor, id, note) =>
           service.update(actor, id, { state: 'open', note, from: 'kept' }),
         wakeNow: (id) => service.wakeNow(id),
       }),
       service,
+      pages: store,
       agentExists: (id: string) => Object.values(AGENTS).includes(id),
     };
     const app = honoGroupListener(
@@ -380,8 +382,7 @@ describe('to-do routes', () => {
       .get('/api/todo-promises?agentId=agent-ana')
       .set(AGENT_IDENTITY_HEADER, '/agents/bo');
     expect(listed.status).toBe(200);
-    expect(listed.body.todoPromises).toHaveLength(1);
-    expect(listed.body.todoPromises[0].what).toBe('Reply to Acme');
+    expect(listed.body.todoPromises).toMatchObject([{ what: 'Reply to Acme' }]);
   });
 
   it('refuses an agent adding one through the person route', async () => {
@@ -527,8 +528,7 @@ describe('to-do routes', () => {
       .get('/api/todo-promises')
       .set(AGENT_IDENTITY_HEADER, '/agents/ana');
     expect(res.status).toBe(200);
-    expect(res.body.todoPromises[0].what).toBe('Ship it');
-    expect(res.body.todoPromises[0].sourceSessionId).toBeNull();
+    expect(res.body.todoPromises[0]).toMatchObject({ what: 'Ship it', sourceSessionId: null });
   });
 
   it('refuses a past due date with PAST_DUE', async () => {

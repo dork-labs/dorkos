@@ -12,7 +12,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { MeshCore } from '@dorkos/mesh';
-import type { TaskRun, TaskRunPage } from '@dorkos/shared/schemas';
+import type { Task, TaskRun, TaskRunPage } from '@dorkos/shared/schemas';
 import { noopLogger } from '@dorkos/shared/logger';
 import type {
   CapabilityHandlerContext,
@@ -62,7 +62,7 @@ function run(id: string, scheduleId: string): TaskRun {
 function fakeReader(): TaskViewReader & { listRuns: ReturnType<typeof vi.fn> } {
   const runs = [run('r-scout', 's-scout'), run('r-atlas', 's-atlas'), run('r-global', 's-global')];
   return {
-    listTasks: vi.fn(async () => []),
+    listTasks: vi.fn(async (): Promise<Task[]> => []),
     scheduleOwners: () =>
       new Map([
         ['s-scout', 'scout'],
@@ -150,6 +150,24 @@ describe('tasks.view_list', () => {
   });
 });
 
+describe('tasks.view_list paging', () => {
+  it('follows the cursor in the list’s order, and refuses it in the other view', async () => {
+    const reader = fakeReader();
+    const tasks = ['t-c', 't-a', 't-b'].map((id) => ({ id }) as unknown as Task);
+    vi.mocked(reader.listTasks).mockResolvedValue(tasks);
+    setTaskViewReader(reader);
+    const person = { request: { clearsAgentBar: true } } as CapabilityHandlerContext;
+    type Page = { tasks: Task[]; nextCursor: string | null };
+    const first = (await call('tasks.view_list', { limit: 2 }, person)) as Page;
+    const rest = (await call('tasks.view_list', { cursor: first.nextCursor }, person)) as Page;
+    expect([...first.tasks, ...rest.tasks].map((t) => t.id)).toEqual(['t-c', 't-a', 't-b']);
+    expect(rest.nextCursor).toBeNull();
+    await expect(call('tasks.view_list', { cursor: first.nextCursor })).rejects.toMatchObject({
+      payload: { code: 'INVALID_CURSOR' },
+    });
+  });
+});
+
 describe('tasks.view_runs paging over the store', () => {
   it('reads every run newest first across pages, and refuses a cursor sealed to another reader', async () => {
     const db = createTestDb();
@@ -184,7 +202,7 @@ describe('tasks.view_runs paging over the store', () => {
       first ??= page;
       read.push(...page.runs.map((r) => r.id));
       cursor = page.nextCursor ?? undefined;
-    } while (cursor);
+    } while (cursor && read.length < 20);
     // The same order the store reads whole, newest first, nothing repeated.
     expect(read).toEqual(whole);
     await expect(

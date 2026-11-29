@@ -32,7 +32,6 @@ import {
   CreateTodoPromiseRequestSchema,
   ListTodoPromisesQuerySchema,
   ListTodoPromisesResponseSchema,
-  TODO_PROMISE_LIST_MAX,
   TodoPromiseSchema,
 } from '@dorkos/shared/todo-promise-schemas';
 import {
@@ -55,7 +54,44 @@ import { TodoPromiseError, type TodoPromiseService } from './todo-promise-servic
 import type { TodoPromiseActor } from './todo-promise-types.js';
 import type { TodoService } from './todo-service.js';
 import { markTurnIfOutside } from './todo-word-marks.js';
-import { pageInOwnOrder } from '../../lib/paging/keyset-page.js';
+import {
+  encodePageCursor,
+  openPageCursor,
+  pageInOwnOrder,
+  type PageKey,
+} from '../../lib/paging/keyset-page.js';
+import {
+  promisePageKey,
+  type PromisePageKey,
+  type TodoPromiseStore,
+} from './todo-promise-store.js';
+import { toTodoPromise } from './todo-promise-view.js';
+
+/** A promise page key as a cursor holds it: its place as text, then its id. */
+function cursorKeyOf(key: PromisePageKey): PageKey {
+  const at = key.phase === 'open' ? ['open', key.dueAt, key.createdAt] : ['closed', key.at];
+  return [JSON.stringify(at), key.id];
+}
+
+/** The promise page key a cursor names; a cursor that names none is refused. */
+function promiseKeyOf([at, id]: PageKey): PromisePageKey {
+  let place: unknown;
+  try {
+    place = JSON.parse(at);
+  } catch {
+    throw invalidCursor();
+  }
+  const text = (v: unknown) => typeof v === 'string';
+  if (Array.isArray(place) && place[0] === 'open' && place.length === 3) {
+    if ((place[1] === null || text(place[1])) && text(place[2])) {
+      return { phase: 'open', dueAt: place[1] as string | null, createdAt: place[2] as string, id };
+    }
+  }
+  if (Array.isArray(place) && place[0] === 'closed' && place.length === 2 && text(place[1])) {
+    return { phase: 'closed', at: place[1] as string, id };
+  }
+  throw invalidCursor();
+}
 
 /**
  * The owner checks a person's promise doors make on a request, read from what the server worked
@@ -100,7 +136,9 @@ declare module '../core/capabilities/capability-definition.js' {
     /** The promise reads and the owner's "add a promise". */
     todoPromiseHttpDeps?: TodoPromiseOwnerChecks & {
       /** The to-dos service. */
-      service: Pick<TodoPromiseService, 'create' | 'list'>;
+      service: Pick<TodoPromiseService, 'create'>;
+      /** The promise store, read a page at a time. */
+      pages: Pick<TodoPromiseStore, 'page'>;
       /**
        * Whether an agent with this Mesh id is on the team.
        *
@@ -274,8 +312,9 @@ export const todoPromiseHttpDomain: CapabilityDomain = {
       title: 'Open what agents promised',
       description:
         "Every agent's promises: open first (soonest due first), then kept, missed and dropped, " +
-        'newest first, a page at a time: pass `nextCursor` back as `cursor`, with the same ' +
-        'filters, for the next page; one changed while paging can repeat or be missed. ' +
+        'newest first, every one of them, a page at a time: pass `nextCursor` back as `cursor`, ' +
+        'with the same filters, for the next page; one changed while paging can repeat or be ' +
+        'missed. ' +
         '`overdue` is worked out on read. Only the owner sees the chat each was made in.',
       tier: 'observe',
       area: 'todos',
@@ -290,23 +329,24 @@ export const todoPromiseHttpDomain: CapabilityDomain = {
         // view it is; the rows are the same for everyone, so the cursor is plain.
         const owner = callerIsOwner(promises, context);
         const name = `todo-promises:${owner ? 'owner' : 'other'}:${JSON.stringify(filter)}`;
-        const page = pageInOwnOrder(
-          name,
-          promises.service.list(filter, TODO_PROMISE_LIST_MAX),
-          (item) => item.id,
-          { cursor, limit },
-          invalidCursor
-        );
+        // Cut in SQL on the reading order, so no promise is ever left out (DOR-4982).
+        const after =
+          cursor === undefined
+            ? undefined
+            : promiseKeyOf(openPageCursor(name, cursor, invalidCursor));
+        const { rows, more } = promises.pages.page(filter, after, limit);
+        const now = Date.now();
+        const items = rows.map((row) => toTodoPromise(row, now));
         markIfInTurn(
           context,
-          page.items.map((item) => item.id),
+          items.map((item) => item.id),
           promises.carriesOutsideWords
         );
+        const last = rows.at(-1);
         return {
-          todoPromises: owner
-            ? page.items
-            : page.items.map((item) => ({ ...item, sourceSessionId: null })),
-          nextCursor: page.nextCursor,
+          todoPromises: owner ? items : items.map((item) => ({ ...item, sourceSessionId: null })),
+          nextCursor:
+            more && last ? encodePageCursor(name, cursorKeyOf(promisePageKey(last))) : null,
         };
       },
     }),
