@@ -59,6 +59,8 @@ export { readPersonProof, writePersonProof } from './person-proof-store';
 export { installPersonAwareFetch, personAwareFetch } from './person-aware-fetch';
 export {
   appVersionAwareFetch,
+  appVersionHeadersForChange,
+  noteAppVersionAnswer,
   getAppOutdated,
   installAppVersionGuard,
   subscribeAppOutdated,

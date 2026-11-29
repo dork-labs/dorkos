@@ -35,11 +35,22 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export function appVersionStep(version: string): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     if (!underMount(c.req.path, '/api')) return next();
-    c.header(APP_VERSION_HEADER, version);
+    // On the raw Node response too: an event stream or an extension router
+    // writes that itself and never builds a `Response`.
+    c.env.outgoing.setHeader(APP_VERSION_HEADER, version);
     const expected = c.req.header(EXPECTED_APP_VERSION_HEADER);
     if (expected !== undefined && expected !== version && !READ_METHODS.has(c.req.method)) {
       return problem(c, APP_VERSION_CHANGED_CODE);
     }
     await next();
+    // After the route, so a `Response` a route built itself (Better Auth's)
+    // carries it as well. Some arrive with immutable headers: copy those.
+    if (c.res.headers.get(APP_VERSION_HEADER) === version) return;
+    try {
+      c.res.headers.set(APP_VERSION_HEADER, version);
+    } catch {
+      c.res = new Response(c.res.body, c.res);
+      c.res.headers.set(APP_VERSION_HEADER, version);
+    }
   };
 }

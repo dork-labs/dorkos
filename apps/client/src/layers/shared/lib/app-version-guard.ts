@@ -13,7 +13,9 @@
  * go: they change nothing, and they are how a quiet tab finds out. Each change
  * also carries the remembered version, so a change that is the very first call
  * after an update is refused by the server before any route runs, and is held
- * the same way.
+ * the same way. The two `XMLHttpRequest` uploads (they need upload progress)
+ * ask the same state through {@link appVersionHeadersForChange} and
+ * {@link noteAppVersionAnswer}.
  *
  * A held change never settles. Rejecting it would hand every caller an error to
  * word, and a wrong sentence is what this exists to stop; the page is reloading
@@ -68,6 +70,13 @@ function held(): Promise<Response> {
   return new Promise<Response>(() => {});
 }
 
+/** Remember the version an answer names, and mark this page outdated when it moved. */
+function noteVersion(version: string | null): void {
+  if (version === null) return;
+  if (baseline === null) baseline = version;
+  else if (version !== baseline) markOutdated();
+}
+
 /** Whether a refusal is the server's "this page is older" one, reading a copy. */
 async function refusedAsOutdated(res: Response): Promise<boolean> {
   if (res.status !== 409) return false;
@@ -76,6 +85,36 @@ async function refusedAsOutdated(res: Response): Promise<boolean> {
     .json()
     .catch(() => null)) as { code?: unknown } | null;
   return body?.code === APP_VERSION_CHANGED_CODE;
+}
+
+/**
+ * The headers for a change sent without this window's `fetch` (an
+ * `XMLHttpRequest` upload), or `null` while this page is outdated: then the
+ * caller sends nothing and never settles, as a held `fetch` change does.
+ */
+export function appVersionHeadersForChange(): Record<string, string> | null {
+  if (outdated) return null;
+  return baseline === null ? {} : { [EXPECTED_APP_VERSION_HEADER]: baseline };
+}
+
+/**
+ * Note a change's answer heard without this window's `fetch`.
+ *
+ * @param version - The answer's {@link APP_VERSION_HEADER}, or `null`.
+ * @param status - Its HTTP status.
+ * @param body - Its parsed body, or `undefined`.
+ * @returns Whether it is the refusal for an outdated page: the caller then holds the change.
+ */
+export function noteAppVersionAnswer(
+  version: string | null,
+  status: number,
+  body: unknown
+): boolean {
+  noteVersion(version);
+  const code = (body as { code?: unknown } | null | undefined)?.code;
+  if (status !== 409 || code !== APP_VERSION_CHANGED_CODE) return false;
+  markOutdated();
+  return true;
 }
 
 /**
@@ -107,11 +146,7 @@ export function appVersionAwareFetch(base: typeof fetch, origin: string): typeof
       sendInit = { ...init, headers };
     }
     const res = await base(input, sendInit);
-    const version = res.headers.get(APP_VERSION_HEADER);
-    if (version !== null) {
-      if (baseline === null) baseline = version;
-      else if (version !== baseline) markOutdated();
-    }
+    noteVersion(res.headers.get(APP_VERSION_HEADER));
     if (change && (await refusedAsOutdated(res))) {
       markOutdated();
       return held();

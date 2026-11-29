@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import {
@@ -27,6 +28,14 @@ beforeAll(() => {
   initConfigManager(configDir);
   const routes = new Hono<ApiEnv>();
   routes.get('/thing', (c) => c.json({ ok: true }));
+  // A route that builds its own Response, as Better Auth does, with frozen headers.
+  routes.get('/own', () => Response.redirect('http://localhost/elsewhere', 302));
+  // A route that writes the Node response itself, as an event stream does.
+  routes.get('/raw', (c) => {
+    c.env.outgoing.writeHead(200, { 'content-type': 'text/plain' });
+    c.env.outgoing.end('raw');
+    return RESPONSE_ALREADY_SENT;
+  });
   routes.post('/thing', (c) => {
     writes += 1;
     return c.json({ ok: true });
@@ -38,11 +47,11 @@ afterAll(() => {
 });
 
 describe('the app version step', () => {
-  it('names this server’s version on every /api answer, a 404 included', async () => {
-    const ok = await request(target.server).get('/api/probe/thing');
-    const missing = await request(target.server).get('/api/probe/gone');
-    expect(ok.headers[APP_VERSION_HEADER.toLowerCase()]).toBe(SERVER_VERSION);
-    expect(missing.headers[APP_VERSION_HEADER.toLowerCase()]).toBe(SERVER_VERSION);
+  it('names this server’s version on every /api answer, however the route answers', async () => {
+    for (const url of ['/api/probe/thing', '/api/probe/gone', '/api/probe/own', '/api/probe/raw']) {
+      const res = await request(target.server).get(url);
+      expect(res.headers[APP_VERSION_HEADER.toLowerCase()], url).toBe(SERVER_VERSION);
+    }
   });
 
   it('refuses a change from an older page before any route runs, renamed paths too', async () => {

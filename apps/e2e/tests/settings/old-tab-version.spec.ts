@@ -61,9 +61,18 @@ test.describe('An old tab after an update', () => {
     expect(writes).toHaveLength(0);
     await expect(page.getByText(/too late|couldn.t|not found|timed out/i)).toHaveCount(0);
 
+    // With Settings open the message sits inside it, and the keyboard reaches Reload.
+    const reloadButton = settingsPage.dialog.getByRole('button', { name: 'Reload' });
+    await expect(reloadButton).toBeVisible();
+    for (let i = 0; i < 60; i += 1) {
+      if (await reloadButton.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(reloadButton).toBeFocused();
+
     // Reload starts the page over on the server as it answers now, so it no longer asks.
     await page.unroute(/\/api\/health(\?|$)/);
-    await bar.getByRole('button', { name: 'Reload' }).click();
+    await page.keyboard.press('Enter');
     await basePage.waitForAppReady();
     await expect(page.getByTestId('app-outdated-bar')).toHaveCount(0);
   });
