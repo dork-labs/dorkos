@@ -55,6 +55,7 @@ import { APPROVAL_REQUEST_REASON_MAX_LENGTH } from '@dorkos/shared/approval-sche
 import type { ActionConsent, McpServerId } from '@dorkos/shared/capabilities';
 
 import {
+  movedToolOf,
   permissionGateSources,
   REQUEST_PERMISSION_TOOL,
   type CapabilityHandlerContext,
@@ -326,7 +327,10 @@ async function requestAccess(
         ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
       });
     }
-    if (titleForMcpTool(bare) !== undefined) {
+    // A DorkOS tool by its old name: still in the hand table, or moved onto the
+    // registry and gated by that name (C9a, C9b), so a moved tool off this
+    // surface is named as one rather than as an action that does not exist.
+    if (titleForMcpTool(bare) !== undefined || movedToolOf(registry, bare)) {
       refuse(
         'NOT_ON_THIS_SURFACE',
         `"${input.action}" is a DorkOS tool this connection cannot reach. Ask from a DorkOS ` +

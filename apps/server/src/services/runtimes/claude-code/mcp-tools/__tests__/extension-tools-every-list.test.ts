@@ -51,7 +51,7 @@ import {
 } from '../tool-exposure.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { DORKOS_AGENT_TOOLS, READ_ONLY_TOOLS } from '../../tool-gate/auto-allow.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../../../../core/external-mcp/tool-security.js';
+import { readOnlyMcpToolNamesOf } from '../../../../core/external-mcp/tool-security.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import {
   initPermissionGate,
@@ -257,7 +257,8 @@ describe('extension tools never enter a privileged set (DOR-2685)', () => {
       ['alwaysLoadedToolsFor(agent)', alwaysLoadedToolsFor(true)],
       ['DORKOS_AGENT_TOOLS', DORKOS_AGENT_TOOLS],
       ['READ_ONLY_TOOLS', READ_ONLY_TOOLS],
-      ['READ_ONLY_MCP_TOOL_NAMES', READ_ONLY_MCP_TOOL_NAMES],
+      // Read from the registry with the fixture's tools in it, as `/mcp` reads it (C9b).
+      ['readOnlyMcpToolNamesOf(registry)', readOnlyMcpToolNamesOf(registry)],
     ];
     for (const name of FIXTURE_TOOLS) {
       for (const [setName, set] of privileged) {

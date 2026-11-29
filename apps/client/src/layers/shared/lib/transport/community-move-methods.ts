@@ -23,6 +23,8 @@ import {
 import { isProblem, readErrorBody, type Problem } from '@dorkos/shared/problem';
 import { noRoomSentence, tooLargeSentence } from '@dorkos/shared/move-sizes';
 import { buildQueryString } from './http-client';
+import { APP_VERSION_HEADER } from '@dorkos/shared/app-version';
+import { appVersionHeadersForChange, noteAppVersionAnswer } from '../app-version-guard';
 
 /** A whole, non-negative byte count, or `undefined`. */
 function bytesOf(value: unknown): number | undefined {
@@ -103,11 +105,15 @@ export function startHostedCommunityMoveOverHttp(
       reject(new Error(UPLOAD_CANCELED_MESSAGE));
       return;
     }
+    // A page older than its server sends no change; the move waits for the reload (DOR-5515).
+    const versionHeaders = appVersionHeadersForChange();
+    if (versionHeaders === null) return;
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);
     // Ride the session cookie when login is on, like every other call.
     xhr.withCredentials = true;
     xhr.setRequestHeader('Content-Type', 'application/zip');
+    for (const [name, value] of Object.entries(versionHeaders)) xhr.setRequestHeader(name, value);
     let stallTimer: ReturnType<typeof setTimeout> | undefined;
     // Silence, not duration: a big export on a slow link is healthy, a
     // connection that has said nothing for the stall window is not.
@@ -131,6 +137,7 @@ export function startHostedCommunityMoveOverHttp(
       } catch {
         body = undefined;
       }
+      if (noteAppVersionAnswer(xhr.getResponseHeader(APP_VERSION_HEADER), xhr.status, body)) return;
       const answer = moveResponseOf(body);
       if (answer) resolve(answer);
       else reject(new Error(`HTTP ${xhr.status}`));
