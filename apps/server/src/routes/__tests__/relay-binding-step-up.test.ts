@@ -113,6 +113,36 @@ describe('chat route confirmation', () => {
     expect(held.status).toBe(428);
   });
 
+  it('refuses an agent a move, with no confirm card, and changes nothing', async () => {
+    const res = await owner
+      .call('patch', `/api/relay/bindings/${bindingId}`, 'own-tunnel')
+      .set('X-DorkOS-Agent', 'made-up-unknown-token')
+      .send({ agentId: 'agent-b' });
+    expect(res.status).toBe(403);
+    expect(res.body.heldActionId).toBeUndefined();
+    expect(store.getById(bindingId)?.agentId).toBe('agent-a');
+  });
+
+  it('holds { agentId: null } as a move, never refusing it before the owner sees it', async () => {
+    const held = await owner
+      .call('patch', `/api/relay/bindings/${bindingId}`, 'own-tunnel')
+      .send({ agentId: null });
+    expect(held.status).toBe(428);
+    expect(store.getById(bindingId)?.agentId).toBe('agent-a');
+  });
+
+  it.each([
+    ['a differently spelled key', '{"AgentId":"agent-b"}'],
+    ['a key under __proto__', '{"__proto__":{"agentId":"agent-b"}}'],
+  ])('moves nothing for %s', async (_label, raw) => {
+    const res = await owner
+      .call('patch', `/api/relay/bindings/${bindingId}`, 'own-tunnel')
+      .set('Content-Type', 'application/json')
+      .send(raw);
+    expect(res.status).not.toBe(428);
+    expect(store.getById(bindingId)?.agentId).toBe('agent-a');
+  });
+
   it('refuses agentId sent with any other change, and changes nothing', async () => {
     const res = await owner
       .call('patch', `/api/relay/bindings/${bindingId}`, 'own-tunnel')

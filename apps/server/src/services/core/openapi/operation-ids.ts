@@ -62,7 +62,7 @@
  * | `POST`   | `/api/devices/sign-out-all`                             | `devices.signOutAll`                              |
  * | `POST`   | `/api/auth/revoke-session`                              | `auth.revokeSession`                              |
  * | `POST`   | `/api/hub/computers/link-code` (a named segment)        | `hub.createComputersLinkCode`                     |
- * | `POST`   | `/api/tunnel/start`                                     | `tunnel.start`                                    |
+ * | `POST`   | `/api/remote-access/close`                              | `remoteAccess.close`                              |
  * | `PATCH`  | `/api/config`                                           | `config.update`                                   |
  * | `DELETE` | `/api/config/backups/{name}`                            | `config.deleteBackups`                            |
  *

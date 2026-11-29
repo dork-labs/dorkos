@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): extensions, chat connections, sign-ins and the tunnel name a thing instead of an action (DOR-4982)'
+  - "fix(api): the last callers of the old extension on/off, and the binding move's negative rows (DOR-4982)"
 ---
 
 ### Changed
