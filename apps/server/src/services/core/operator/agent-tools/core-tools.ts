@@ -1,11 +1,20 @@
-import { tool } from '@anthropic-ai/claude-agent-sdk';
+/**
+ * The four core tools' handlers and words (`ping`, `get_server_info`,
+ * `get_session_count`, `get_agent`), as plain definitions the capabilities in
+ * `./core-agent-capabilities.ts` run (spec `computer-side-starts-alone` §5.1,
+ * C9b). They left Claude Code's folder: no Claude SDK `tool()` here, and what
+ * they read in other domains comes through `AgentToolDeps.coreReach`.
+ *
+ * @module services/core/operator/agent-tools/core-tools
+ */
 import { z } from 'zod';
-import { homeOf, readHomeManifest, resolveAgentHome } from '../../../core/agent-identity/index.js';
+import { homeOf, readHomeManifest } from '@dorkos/shared/agent-facts';
 import { env } from '../../../../env.js';
 import { SERVER_VERSION } from '../../../../lib/version.js';
 import { currentDistribution } from '../../../../lib/distribution/index.js';
-import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { jsonContent, structuredJsonContent } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
+import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
+import { coreReachOf } from './core-tool-reach.js';
 
 /**
  * Resolve the agent working directory from either an `agent_id` or `cwd` argument.
@@ -16,10 +25,7 @@ import { jsonContent, structuredJsonContent } from '../../../core/agent-tool-kit
  * @param args - The agent_id or cwd provided by the caller
  * @returns The resolved absolute working directory path
  */
-export function resolveAgentCwd(
-  deps: AgentToolDeps,
-  args: { agent_id?: string; cwd?: string }
-): string {
+function resolveAgentCwd(deps: AgentToolDeps, args: { agent_id?: string; cwd?: string }): string {
   if (!args.agent_id && !args.cwd) {
     throw new Error('Either agent_id or cwd must be provided to identify the agent.');
   }
@@ -44,7 +50,7 @@ export function resolveAgentCwd(
  * Ping handler — validates the MCP tool injection pipeline is working.
  * Returns a pong response with timestamp and server identifier.
  */
-export async function handlePing() {
+async function handlePing() {
   return {
     content: [
       {
@@ -63,7 +69,7 @@ export async function handlePing() {
  * Server info handler — returns DorkOS server metadata, including which kind of
  * DorkOS this is (`distribution`, see `lib/distribution/`), read on each call.
  */
-export async function handleGetServerInfo(args: { include_uptime?: boolean }) {
+async function handleGetServerInfo(args: { include_uptime?: boolean }) {
   const info: Record<string, unknown> = {
     product: 'DorkOS',
     port: env.DORKOS_PORT,
@@ -88,22 +94,19 @@ export async function handleGetServerInfo(args: { include_uptime?: boolean }) {
  * and how many of its chats still have background work running (DOR-2065).
  * Requires either `agent_id` (ULID) or `cwd` (working directory path) to scope the query.
  */
-export function createGetSessionCountHandler(deps: AgentToolDeps) {
+function createGetSessionCountHandler(deps: AgentToolDeps) {
   return async function handleGetSessionCount(args: { agent_id?: string; cwd?: string }) {
     try {
+      const reach = coreReachOf(deps);
       const resolvedCwd = resolveAgentCwd(deps, args);
       const sessions = await deps.transcriptReader.listSessions(resolvedCwd);
-      // Loaded on first call: the running read reaches the runtime registry,
-      // which must not become a load-time import of every tool module.
-      const { countBackgroundWorkIn } =
-        await import('../../../session/running-chats/background-work.js');
       return {
         content: [
           {
             type: 'text' as const,
             text: JSON.stringify({
               count: sessions.length,
-              backgroundWork: countBackgroundWorkIn(resolvedCwd),
+              backgroundWork: await reach.countBackgroundWorkIn(resolvedCwd),
               cwd: resolvedCwd,
               ...(args.agent_id && { agent_id: args.agent_id }),
             }),
@@ -131,13 +134,14 @@ export function createGetSessionCountHandler(deps: AgentToolDeps) {
  * Requires either `agent_id` (ULID) or `cwd` (working directory path).
  * Always available — not guarded by any feature flag.
  */
-export function createGetAgentHandler(deps: AgentToolDeps) {
+function createGetAgentHandler(deps: AgentToolDeps) {
   return async (args: { agent_id?: string; cwd?: string }) => {
     try {
+      const reach = coreReachOf(deps);
       // The folder resolved to the home it belongs to before anything is read:
       // a worktree or checkout of an agent's repo answers with the agent, and a
       // `.dork/` committed anywhere else answers nothing (spec `agent-home-desk`).
-      const home = homeOf(resolveAgentHome(resolveAgentCwd(deps, args)));
+      const home = homeOf(reach.resolveAgentHome(resolveAgentCwd(deps, args)));
       const manifest = home ? await readHomeManifest(home) : null;
       if (!manifest) {
         return structuredJsonContent({
@@ -156,48 +160,73 @@ export function createGetAgentHandler(deps: AgentToolDeps) {
 }
 
 /** Zod schema for the agent_id / cwd parameter pair shared by scoped core tools. */
-const agentScopeSchema = {
+export const AGENT_SCOPE_INPUT = {
   agent_id: z.string().optional().describe('Agent ULID to scope the query to'),
   cwd: z.string().optional().describe('Working directory path to scope the query to'),
 };
 
+/** `get_server_info`'s input. */
+export const SERVER_INFO_INPUT = {
+  include_uptime: z.boolean().optional().describe('Include server uptime in seconds'),
+};
+
+/** `ping`'s description, which the model reads. */
+export const PING_DESCRIPTION =
+  'Check that the DorkOS server is running. Returns pong with a timestamp.';
+
+/** `get_server_info`'s description, which the model reads. */
+export const SERVER_INFO_DESCRIPTION =
+  'Returns DorkOS server metadata: version, port, which kind of DorkOS this is (Mac app, Windows app, npm, Homebrew, Docker, dev checkout or unknown) with its architecture, and optionally uptime. Check the kind before giving update steps.';
+
+/** `get_session_count`'s description, which the model reads. */
+export const SESSION_COUNT_DESCRIPTION =
+  'Returns the number of sessions for a specific agent, and in `backgroundWork` how many of its chats still have background work (helpers, shells, Monitors) running. Provide either agent_id (ULID) or cwd (working directory path).';
+
+/** `get_agent`'s description, which the model reads. */
+export const GET_AGENT_DESCRIPTION =
+  'Get the agent manifest for a specific agent. Provide either agent_id (ULID) or cwd (working directory path). Returns the agent manifest from .dork/agent.json if one exists, or null if no agent is registered.';
+
+/** What a core handler answers: JSON text, flagged on failure, sometimes structured too. */
+type CoreToolResult = {
+  content: { type: 'text'; text: string }[];
+  isError?: boolean;
+  structuredContent?: Record<string, unknown>;
+};
+
+/** One core tool as a plain definition: its name, words, raw input shape and handler. */
+interface CoreToolDefinition {
+  /** The MCP tool name, which the capability keeps and is gated by. */
+  readonly name: string;
+  /** The model-facing description. */
+  readonly description: string;
+  /** The raw input shape. */
+  readonly inputSchema: z.ZodRawShape;
+  /** The handler, answering with the MCP envelope. */
+  readonly handler: (args: never) => Promise<CoreToolResult>;
+}
+
 /**
- * The core tool definitions: name, description, input schema, and handler.
- *
- * The single source for all of that on BOTH MCP servers — the external `/mcp`
- * server projects these through `registerFromDefinitions` rather than typing them
- * out again (DOR-499). Unguarded, so it needs no separate definitions function.
+ * The core tool definitions: name, description, input schema, and handler,
+ * the single source for both MCP servers.
  *
  * @param deps - Shared MCP tool dependencies.
  */
-export function getCoreTools(deps: AgentToolDeps) {
-  const handleGetSessionCount = createGetSessionCountHandler(deps);
-  const handleGetAgent = createGetAgentHandler(deps);
-
+export function getCoreTools(deps: AgentToolDeps): CoreToolDefinition[] {
+  const define = <A>(
+    name: string,
+    description: string,
+    inputSchema: z.ZodRawShape,
+    handler: (args: A) => Promise<CoreToolResult>
+  ): CoreToolDefinition => ({ name, description, inputSchema, handler: handler as never });
   return [
-    tool(
-      'ping',
-      'Check that the DorkOS server is running. Returns pong with a timestamp.',
-      {},
-      handlePing
-    ),
-    tool(
-      'get_server_info',
-      'Returns DorkOS server metadata: version, port, which kind of DorkOS this is (Mac app, Windows app, npm, Homebrew, Docker, dev checkout or unknown) with its architecture, and optionally uptime. Check the kind before giving update steps.',
-      { include_uptime: z.boolean().optional().describe('Include server uptime in seconds') },
-      handleGetServerInfo
-    ),
-    tool(
+    define('ping', PING_DESCRIPTION, {}, handlePing),
+    define('get_server_info', SERVER_INFO_DESCRIPTION, SERVER_INFO_INPUT, handleGetServerInfo),
+    define(
       'get_session_count',
-      'Returns the number of sessions for a specific agent, and in `backgroundWork` how many of its chats still have background work (helpers, shells, Monitors) running. Provide either agent_id (ULID) or cwd (working directory path).',
-      agentScopeSchema,
-      handleGetSessionCount
+      SESSION_COUNT_DESCRIPTION,
+      AGENT_SCOPE_INPUT,
+      createGetSessionCountHandler(deps)
     ),
-    tool(
-      'get_agent',
-      'Get the agent manifest for a specific agent. Provide either agent_id (ULID) or cwd (working directory path). Returns the agent manifest from .dork/agent.json if one exists, or null if no agent is registered.',
-      agentScopeSchema,
-      handleGetAgent
-    ),
+    define('get_agent', GET_AGENT_DESCRIPTION, AGENT_SCOPE_INPUT, createGetAgentHandler(deps)),
   ];
 }

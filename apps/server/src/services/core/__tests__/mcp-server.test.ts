@@ -78,6 +78,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedVa
 
 import { createExternalMcpServer } from '../mcp-server.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 
 /** Create minimal deps with only required fields */
 function createMinimalDeps(): AgentToolDeps {
@@ -87,6 +88,7 @@ function createMinimalDeps(): AgentToolDeps {
     } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
+    coreReach: createCoreToolReach(),
   };
 }
 

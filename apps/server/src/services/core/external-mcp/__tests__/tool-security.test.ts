@@ -44,6 +44,7 @@ import { mcpDomain } from '../../../mesh/mcp-capabilities.js';
 import type { McpCapabilityDeps } from '../../../mesh/mcp-capability-deps.js';
 import { roomsDomain } from '../../../rooms/room-capabilities.js';
 import { capabilitiesDomain } from '../../self-description/capabilities-domain.js';
+import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
@@ -147,10 +148,11 @@ async function fetchLiveTools(): Promise<ToolListEntry[]> {
 describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
   it('has exactly 32 members (the audited read-only set)', () => {
     // A hard count anchors the constant against silent additions/removals.
-    // 18 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 14 registry-derived carve-outs:
+    // 12 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 20 registry-derived carve-outs:
     // 5 operator, 5 marketplace, 2 connector, `mcp_list_server` from the
-    // MCP-server-management domain, plus `list_capabilities` from the
-    // self-description domain. A carve-out only counts when its tool reaches the
+    // MCP-server-management domain, `list_capabilities` from the self-description
+    // domain, the two tasks reads (C9a) and the four core reads (C9b), which moved
+    // from the legacy list. A carve-out only counts when its tool reaches the
     // `external` server, which is what `readOnlyCarveOutToolNames` checks.
     //
     // 31 -> 32 for `feedback_draft` (DOR-2056). It is tokenless on the login-off
@@ -271,6 +273,8 @@ describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
       ...mcpDomain.capabilities,
       ...roomsDomain.capabilities,
       ...capabilitiesDomain.capabilities,
+      // The four core reads, tokenless by their own declaration since C9b.
+      ...coreAgentToolsDomain.capabilities,
     ];
     const derived = readOnlyCarveOutToolNames(migratedCapabilities);
     const migratedToolNames = new Set(
