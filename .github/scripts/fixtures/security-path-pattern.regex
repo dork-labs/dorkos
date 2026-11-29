@@ -73,6 +73,13 @@
 ^packages/shared/src/safe-git\.ts$
 ^apps/server/src/services/session/message-dispatcher(\.ts$|/)
 ^apps/server/src/services/core/runtime-registry\.ts$
+^apps/server/src/startup/describe-approval-capability\.ts$
+^apps/server/src/services/session/browser-viewers/viewer-person\.ts$
+^packages/shared/src/(signed-in-devices|canvas-doc-routes)\.ts$
+(^|/)drizzle/
+^apps/server/src/services/runtimes/shared/awareness/
+^apps/server/src/services/runtimes/claude-code/messaging/classifier-context\.ts$
+^apps/server/src/services/runs/effects/
 ^apps/server/src/services/(workspace|audit|heartbeats|session/fleet|work-graph|session/claims)/
 ^apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools\.ts$
 ^apps/server/src/services/core/agent-computer/

@@ -438,6 +438,32 @@ for (const [match, miss] of [
   ],
   ['apps/server/src/lib/http/own-origin-write.ts', 'apps/server/src/lib/http/own-origin-writes.ts'],
   ['apps/server/src/lib/http/person-bar.ts', 'apps/server/src/lib/http/person-bars.ts'],
+  // Security's pending paths (t2d, 2026-11-29): the approval card's words, the browser viewer's
+  // person, two shared shapes the person surfaces read, every drizzle folder, the agents' view
+  // of DorkOS's areas, the Auto-mode classifier's context, and the effects that start turns.
+  [
+    'apps/server/src/startup/describe-approval-capability.ts',
+    'apps/server/src/startup/describe-approval-capabilities.ts',
+  ],
+  [
+    'apps/server/src/services/session/browser-viewers/viewer-person.ts',
+    'apps/server/src/services/session/browser-viewers/viewer-persons.ts',
+  ],
+  ['packages/shared/src/signed-in-devices.ts', 'packages/shared/src/signed-in-device.ts'],
+  ['packages/shared/src/canvas-doc-routes.ts', 'packages/shared/src/canvas-doc-route.ts'],
+  ['apps/site/drizzle/0000_silly_magik.sql', 'apps/site/drizzles/0000_silly_magik.sql'],
+  [
+    'apps/server/src/services/runtimes/shared/awareness/dorkos-areas.ts',
+    'apps/server/src/services/runtimes/shared/awareness-old/dorkos-areas.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/messaging/classifier-context.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/classifier-contexts.ts',
+  ],
+  [
+    'apps/server/src/services/runs/effects/effect-store.ts',
+    'apps/server/src/services/runs/effects-old/effect-store.ts',
+  ],
   // C9a (DOR-5482): what the tasks tools reach, wired at boot.
   ['apps/server/src/startup/task-tool-reach.ts', 'apps/server/src/startup/task-tool-reaches.ts'],
   [
