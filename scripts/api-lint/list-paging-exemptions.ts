@@ -107,7 +107,7 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e(
     '/api/connectors/apps/{toolkit}/actions',
     'small-fixed',
-    "One app's actions at one service version: fixed for that version, at most 2,000."
+    "One app's actions, fixed per service version (up to 2,000 actions); it does not grow with use."
   ),
   e(
     '/api/connectors/mini-app-access',
