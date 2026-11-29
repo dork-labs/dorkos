@@ -127,8 +127,7 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
   'runtimes POST /opencode/provider/credential/check': 'Tries a key; saves nothing.',
-  'runtimes POST /claude-code/accounts/:id/usage-checks':
-    'Checks an account signs in; saves nothing.',
+  'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
   'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
   'runtimes POST /:type/credential/check': 'Tries a key; saves nothing.',
   'runtimes POST /:type/login':
