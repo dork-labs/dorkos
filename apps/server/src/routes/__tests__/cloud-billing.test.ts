@@ -313,10 +313,10 @@ describe('billing-page routes', () => {
     });
   });
 
-  describe('POST /api/cloud/account/export', () => {
+  describe('POST /api/cloud/account/exports', () => {
     it('asks again with the ready email only when the first answer has no link', async () => {
       const seen = fakeAccount({ '/v1/account/export': { status: 200, body: exportFixture } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         ok: true,
@@ -343,7 +343,7 @@ describe('billing-page routes', () => {
         downloadUrl: 'https://files.example.invalid/exp_0001',
       };
       const seen = fakeAccount({ '/v1/account/export': { status: 200, body: ready } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body.export).toEqual({
         requestedAt: ready.requestedAt,
@@ -366,7 +366,7 @@ describe('billing-page routes', () => {
           { status: 200, body: ready },
         ],
       });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body.export).toMatchObject({
         downloadUrl: ready.downloadUrl,
@@ -381,7 +381,7 @@ describe('billing-page routes', () => {
         downloadUrl: 'http://files.example.invalid/x',
       };
       const seen = fakeAccount({ '/v1/account/export': { status: 200, body: ready } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body.export).toMatchObject({
         readyAt: null,
@@ -397,7 +397,7 @@ describe('billing-page routes', () => {
       ['a bare 404', 'Not Found'],
     ])('says exporting is not available on the account for %s', async (_shape, body) => {
       fakeAccount({ '/v1/account/export': { status: 404, body } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         ok: false,
@@ -407,7 +407,7 @@ describe('billing-page routes', () => {
 
     it('passes any other refusal through in the service`s own words', async () => {
       fakeAccount({ '/v1/account/export': { status: 403, body: refusalFixture } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: false, problem: refusalFixture });
     });
@@ -415,7 +415,7 @@ describe('billing-page routes', () => {
     it('sends nothing while this instance is not linked', async () => {
       config.cloud = undefined;
       const seen = fakeAccount({});
-      const res = await request(server).post('/api/cloud/account/export').expect(200);
+      const res = await request(server).post('/api/cloud/account/exports').expect(200);
       expect(res.body).toEqual({
         ok: false,
         message: 'This instance is not linked to a DorkOS account.',

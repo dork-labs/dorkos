@@ -350,7 +350,6 @@ describe('main HTTP admission through the real app', () => {
       '/api/docs',
       '/api/connectors/providers',
       '/.well-known/agent-card.json',
-      '/.well-known/agent.json',
       '/a2a',
       '/api/relay/webhooks/admission-fixture',
       '/api/activity',

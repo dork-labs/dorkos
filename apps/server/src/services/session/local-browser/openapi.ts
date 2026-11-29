@@ -79,7 +79,8 @@ function registerHandoverOpenApi(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/local-browser/sign-in',
+    path: '/api/local-browser/sign-in-window',
+    operationId: 'localBrowser.open_sign_in_window',
     tags: ['Local browser'],
     summary: 'Open the plain sign-in window',
     description:
@@ -100,8 +101,9 @@ function registerHandoverOpenApi(registry: OpenAPIRegistry): void {
     responses: { ...personStateResponses, 400: refusal('The request is invalid') },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/local-browser/sign-in/done',
+    method: 'delete',
+    path: '/api/local-browser/sign-in-window',
+    operationId: 'localBrowser.close_sign_in_window',
     tags: ['Local browser'],
     summary: 'Finish the open sign-in window',
     description:
@@ -143,8 +145,9 @@ function registerHandoverOpenApi(registry: OpenAPIRegistry): void {
     responses: { ...personStateResponses, 400: refusal('The request is invalid') },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/local-browser/handoff/stop',
+    method: 'delete',
+    path: '/api/local-browser/handoff',
+    operationId: 'localBrowser.stop_handoff',
     tags: ['Local browser'],
     summary: 'Stop the task that asked for a person',
     description:
@@ -221,7 +224,8 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/local-browser/open',
+    path: '/api/local-browser/windows',
+    operationId: 'localBrowser.open_window',
     tags: ['Local browser'],
     summary: 'Open a browser',
     description:

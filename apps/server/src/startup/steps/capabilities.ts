@@ -7,6 +7,7 @@
  *
  * @module startup/steps/capabilities
  */
+import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -26,6 +27,9 @@ import {
 } from '../../services/core/agent-identity/index.js';
 import { wireCapabilitiesChangedBroadcast } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
+import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
+import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
+import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
 import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
@@ -349,6 +353,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // A running extension's tools join and leave the registry (DOR-2685); every
   // open window re-fetches the catalog and the permissions page when they do.
   wireCapabilitiesChangedBroadcast(refs.capabilityRegistry, eventFanOut);
+  // The login-off `/mcp` carve-out reads each capability's own `readOnlyCarveOut` from this
+  // registry; until here nothing is tokenless (C9b).
+  bindReadOnlyMcpToolRegistry(refs.capabilityRegistry);
+  // Auto mode's notes keep covering the hand tools that moved onto the registry: a capability
+  // gated by its old tool name answers with its own tier, and nothing else does (C9b).
+  const composed = refs.capabilityRegistry;
+  bindMovedToolTiers((name) => movedToolTierOf(composed, name));
   // Extensions started at boot, before the registry existed: hand every
   // running one's tools over now, and every later start hands its own over
   // as it starts. An uninstall clears the removed extension's per-tool
@@ -470,9 +481,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 .find((runtime) => runtime.type === claims.runtime)
                 ?.getCapabilities()
             : undefined;
-        const hidden = runtimeCaps
-          ? new Set([...visibility.hiddenToolNames, ...compactionToolsHiddenFor(runtimeCaps)])
-          : visibility.hiddenToolNames;
+        // The tasks tools stay with Claude Code and the external server until C12d shows
+        // them here, whatever runtime is asking (C9a).
+        const hidden = new Set([
+          ...visibility.hiddenToolNames,
+          ...TASKS_AGENT_TOOL_NAMES,
+          ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
+        ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);
       },
     });

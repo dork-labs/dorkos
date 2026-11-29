@@ -351,7 +351,7 @@ async function run(): Promise<void> {
     await title('Saved fixture sign-in');
     await api('/api/local-browser/resume', {});
     await api('/api/local-browser/disconnect', {});
-    const openedWindow = await api<BrowserState>('/api/local-browser/open', {
+    const openedWindow = await api<BrowserState>('/api/local-browser/windows', {
       mode: 'new-window',
       url: versionProbeUrl,
     });
@@ -381,7 +381,7 @@ async function run(): Promise<void> {
       browserVersion: actualVersion,
     };
     await api('/api/local-browser/disconnect', {});
-    await api<BrowserState>('/api/local-browser/open', {
+    await api<BrowserState>('/api/local-browser/windows', {
       mode: 'embedded',
       url: `${fixtureUrl}/resume`,
     });
@@ -389,13 +389,13 @@ async function run(): Promise<void> {
     await quitCandidate();
     checks.firstParentQuit = { serverPortClosed: true, fixtureRequests: requestCount() };
     await launch('reopened', true);
-    await api<BrowserState>('/api/local-browser/open', {
+    await api<BrowserState>('/api/local-browser/windows', {
       mode: 'embedded',
       url: `${fixtureUrl}/resume`,
     });
     await title('Saved fixture sign-in');
     await api('/api/local-browser/disconnect', {});
-    await api<BrowserState>('/api/local-browser/open', {
+    await api<BrowserState>('/api/local-browser/windows', {
       mode: 'new-window',
       url: `${fixtureUrl}/resume`,
     });
@@ -407,7 +407,7 @@ async function run(): Promise<void> {
       fixtureRequests: requestCount(),
     };
     await api('/api/local-browser/disconnect', {});
-    await api<BrowserState>('/api/local-browser/open', {
+    await api<BrowserState>('/api/local-browser/windows', {
       mode: 'embedded',
       url: `${fixtureUrl}/resume`,
     });

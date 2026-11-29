@@ -7,6 +7,7 @@ import sessionRuntimes from './eslint-rules/session-runtimes-boundary.js';
 import problemOnly from './eslint-rules/problem-only.js';
 import turnPort from './eslint-rules/turn-port-boundary.js';
 import computerWall from './eslint-rules/computer-wall.js';
+import ownerChecks from './eslint-rules/owner-checks.js';
 import importBoundary from './eslint-rules/import-boundary.js';
 import { routesImportBlocks } from './eslint-rules/routes-imports.js';
 
@@ -23,6 +24,26 @@ const MIDDLEWARE_BAN = {
   message:
     "A service never imports middleware (DOR-4922). Declare the function type it needs and have its composition root pass the step's function in, or move a pure helper to lib/.",
 };
+
+// Only the startup step that composes the capability registry may bind it into the
+// tokenless `/mcp` set and the classifier's moved-tool tiers (C9b-1, DOR-5483; Security
+// t2d): any other module rebinding them could widen what answers on `/mcp` without a
+// token. Tests may bind. Rides `@typescript-eslint/no-restricted-imports` with the
+// middleware ban, so the services block below carries both.
+const REGISTRY_BIND_BANS = [
+  {
+    regex: 'external-mcp/tool-security(?:\\.js)?$',
+    importNames: ['bindReadOnlyMcpToolRegistry'],
+    message:
+      'Only startup/steps/capabilities.ts binds the tokenless /mcp set to the composed registry (C9b-1).',
+  },
+  {
+    regex: 'messaging/classifier-context(?:\\.js)?$',
+    importNames: ['bindMovedToolTiers'],
+    message:
+      "Only startup/steps/capabilities.ts binds the classifier's moved-tool tiers to the composed registry (C9b-1).",
+  },
+];
 
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
@@ -550,7 +571,29 @@ export default defineConfig([
     files: ['src/services/**/*.{ts,tsx}'],
     ignores: ['src/services/spaces/**', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [MIDDLEWARE_BAN] }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [MIDDLEWARE_BAN, ...REGISTRY_BIND_BANS] },
+      ],
+    },
+  },
+  // The registry bind bans (`REGISTRY_BIND_BANS`) everywhere else in the server.
+  {
+    files: [
+      'src/*.{ts,tsx}',
+      'src/config/**/*.{ts,tsx}',
+      'src/core-extensions/**/*.{ts,tsx}',
+      'src/http/**/*.{ts,tsx}',
+      'src/lib/**/*.{ts,tsx}',
+      'src/middleware/**/*.{ts,tsx}',
+      'src/routes/**/*.{ts,tsx}',
+      'src/scripts/**/*.{ts,tsx}',
+      'src/startup/**/*.{ts,tsx}',
+      'src/services/spaces/**/*.{ts,tsx}',
+    ],
+    ignores: ['src/startup/steps/capabilities.ts', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: REGISTRY_BIND_BANS }],
     },
   },
 
@@ -582,6 +625,17 @@ export default defineConfig([
     ignores: ['src/**/__tests__/**', 'src/**/__fixtures__/**', 'src/**/*.{test,spec}.{ts,tsx}'],
     plugins: { 'computer-wall': computerWall },
     rules: { 'computer-wall/wall': 'error' },
+  },
+
+  // The owner-checks ratchet (spec `member-checks` §11, DOR-5331): no file holds more owner tests
+  // of a name than its classed entry in `owner-checks.baseline.json`. Syntax only; the checker
+  // (`pnpm check:owner-checks`) resolves bindings and holds the baseline. Tests and fixtures, and
+  // the two places exempt by name, are not checked.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/__fixtures__/**', 'src/**/*.{test,spec}.{ts,tsx}'],
+    plugins: { 'owner-checks': ownerChecks },
+    rules: { 'owner-checks/count': 'error' },
   },
 
   // The services import boundary (DOR-4924): one domain under services/ (each folder under core/ is
