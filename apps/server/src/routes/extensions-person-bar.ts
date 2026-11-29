@@ -13,10 +13,10 @@
  *
  * | Route                                       | Writes                             |
  * | ------------------------------------------- | ---------------------------------- |
- * | `POST /api/extensions/:id/enable`           | `extensions.enabled` / `.disabled` |
- * | `POST /api/extensions/:id/disable`          | `extensions.enabled` / `.disabled` |
- * | `POST /api/extensions/:id/approve`          | `extensions.approvedToRun`         |
- * | `POST /api/extensions/:id/revoke`           | `extensions.approvedToRun`         |
+ * | `PUT /api/extensions/:id/enabled`           | `extensions.enabled` / `.disabled` |
+ * | `DELETE /api/extensions/:id/enabled`        | `extensions.enabled` / `.disabled` |
+ * | `PUT /api/extensions/:id/run-approval`      | `extensions.approvedToRun`         |
+ * | `DELETE /api/extensions/:id/run-approval`   | `extensions.approvedToRun`         |
  * | `…/:id/dismiss-approval` (mount)            | `extensions.dismissedApprovals`    |
  * | `POST /api/extensions/trusted-sources`      | `extensions.trustedSources`        |
  * | `DELETE /api/extensions/trusted-sources`    | `extensions.trustedSources`        |
@@ -100,8 +100,8 @@
  *
  * ## Why the narrowing direction is barred too
  *
- * `/disable` and `/revoke` only ever turn code OFF, and the tunnel route leaves
- * its `/stop` ungated on exactly that reasoning. Extensions do not follow it.
+ * Turning one off and taking its yes back only ever turn code OFF, and the
+ * tunnel route leaves its close ungated on exactly that reasoning. Extensions do not follow it.
  * `operator-only` is a rule about PATHS and never about values —
  * `config-write-policy.ts` says so and a drift guard pins it — so an agent may
  * not switch a person's extensions off on their behalf either. Silently

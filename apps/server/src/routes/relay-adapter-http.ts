@@ -391,7 +391,7 @@ export function registerConfirmReferencesRoute(
 }
 
 /**
- * Register `POST /adapters/:id/enable`. Turning a chat connection back on lets
+ * Register `PUT /adapters/:id/enabled`. Turning a chat connection back on lets
  * its people reach your agents again (Security S7 on DOR-4355 M3): the owner
  * confirms it's them, and no agent turns one on over HTTP. One that is on
  * already answers at once and changes nothing.
@@ -400,7 +400,7 @@ export function registerConfirmReferencesRoute(
  * @param adapterManager - The connections.
  */
 export function registerEnableRoute(router: Hono<ApiEnv>, adapterManager: AdapterManager): void {
-  router.post('/adapters/:id/enable', async (c) => {
+  router.put('/adapters/:id/enabled', async (c) => {
     const id = c.req.param('id');
     const enable = async () => {
       try {

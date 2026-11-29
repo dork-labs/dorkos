@@ -7,6 +7,25 @@
  *
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
+import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
+
+/**
+ * Fake operator service handles: only the methods the invoked handlers call. A
+ * chat-connection manager runs, so the chat-connection tools, which `require`
+ * one (C9b), are composed, listed and checked like every other capability.
+ *
+ * @param sandboxCwd - The sandbox folder the operator tools may touch.
+ */
+export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
+  return {
+    defaultCwd: sandboxCwd,
+    transcriptReader: {},
+    activityService: { list: async () => ({ items: [], nextCursor: null }) },
+    runtimeRegistry: { listRuntimes: () => [] },
+    meshCore: { listWithPaths: () => [] },
+    adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
+  } as unknown as AgentToolDeps;
+}
 
 import type { CapabilityDeps } from '../capability-definition.js';
 
@@ -70,6 +89,10 @@ export function conformanceSampleInputs(
     'tasks.update_task': { id: 'conformance-task' },
     'tasks.delete_task': { id: 'conformance-task' },
     'tasks.get_run_history': { schedule_id: 'conformance-task' },
+    // The chat-connection tools (C9b): the registry composes no chat-connection manager,
+    // so each answers that chat connections are off.
+    'relay.enable_adapter': { id: 'conformance-connection' },
+    'relay.disable_adapter': { id: 'conformance-connection' },
     // Destructive, and `nopeContent` is REQUIRED — a fixture without it fails the
     // Zod parse before the gate ever runs, which would read as "the gate did not
     // refuse this" (DOR-1698).

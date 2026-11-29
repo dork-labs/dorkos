@@ -122,7 +122,6 @@ import {
   type HandToolReach,
 } from './capabilities/index.js';
 import { approvalTokenArgument } from './capabilities/mcp-projection.js';
-import { escalateToolCall, noteEscalatedGrant } from './capabilities/tool-call-escalation.js';
 import {
   CapabilityGateRefusal,
   enforceCapabilityTier,
@@ -281,28 +280,17 @@ async function runGate(run: GateRun): Promise<GateOutcome> {
     ...(identity ? { identity } : {}),
     ...(requestingSession ? { sessionId: requestingSession.sessionId } : {}),
   });
-  // Arguments that reach an action of their own are decided as it (DOR-3703).
-  const escalation = await escalateToolCall({
-    action,
-    input,
-    permission: resolved,
-    context: {
-      ...(identity ? { identity } : {}),
-      origin,
-      ...(requestingSession ? { sessionId: requestingSession.sessionId } : {}),
-      ...(requestingSession?.cwd ? { cwd: requestingSession.cwd } : {}),
-    },
-  });
-  const permission = escalation ? escalation.permission : resolved;
+  // No hand tool has arguments that reach an action of their own any more: the
+  // tools that did are capabilities, decided by their `escalate` fields (C9a, C9b).
+  const permission = resolved;
 
   const decision = enforceCapabilityTier({
-    action: escalation?.action ?? action,
+    action,
     input,
     permission,
     ...(identity ? { identity } : {}),
     ...(approvalToken ? { approvalToken } : {}),
     ...(subject ? { subject } : {}),
-    ...(escalation?.change !== undefined ? { change: escalation.change } : {}),
     origin,
     // An MCP client cannot set an HTTP header on a tool call, so the retry
     // instructions must name the tool ARGUMENT this module advertises.
@@ -318,7 +306,6 @@ async function runGate(run: GateRun): Promise<GateOutcome> {
     ...(run.blockedRequest ? { blockedRequest: run.blockedRequest } : {}),
   });
 
-  noteEscalatedGrant(input, escalation, decision, origin);
   if (decision.outcome !== 'allowed') {
     const fresh =
       decision.outcome === 'approval_required' && isFreshApprovalAsk(decision.payload)

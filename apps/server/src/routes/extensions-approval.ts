@@ -154,9 +154,9 @@ export function registerExtensionApprovalRoutes(
     }
   });
 
-  // POST /api/extensions/:id/approve -- Record that a person approved this
+  // PUT /api/extensions/:id/run-approval -- Record that a person approved this
   // extension to run code inside the DorkOS server process, and start it.
-  router.post('/:id/approve', async (c) => {
+  router.put('/:id/run-approval', async (c) => {
     const id = c.req.param('id');
     try {
       if (!safeExtId.test(id)) return invalidId(c);
@@ -272,9 +272,9 @@ export function registerExtensionApprovalRoutes(
     }
   });
 
-  // POST /api/extensions/:id/revoke -- Withdraw that approval and stop the
+  // DELETE /api/extensions/:id/run-approval -- Withdraw that approval and stop the
   // extension's server-side code immediately.
-  router.post('/:id/revoke', async (c) => {
+  router.delete('/:id/run-approval', async (c) => {
     const id = c.req.param('id');
     try {
       if (!safeExtId.test(id)) return invalidId(c);

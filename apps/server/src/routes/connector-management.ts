@@ -296,7 +296,7 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
     }
   });
 
-  router.post('/reconciliation/apply', async (c) => {
+  router.post('/reconciliation/revisions', async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
     const input = ConnectorReconciliationApplyRequestSchema.safeParse(

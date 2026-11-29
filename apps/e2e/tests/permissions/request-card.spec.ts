@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../../fixtures';
+import { pendingApprovalIds } from '../../fixtures/pending-approvals';
 import { chooseTrusted, readPower, restorePower, type PowerSnapshot } from './trusted-preset';
 
 /**
@@ -90,11 +91,7 @@ async function openCard(page: Page, approvalId: string) {
  */
 async function answerLanded(request: APIRequestContext, approvalId: string): Promise<void> {
   await expect
-    .poll(async () => {
-      const res = await request.get('/api/approvals/pending');
-      const body = (await res.json()) as { approvals: { approvalId: string }[] };
-      return body.approvals.some((a) => a.approvalId === approvalId);
-    })
+    .poll(async () => (await pendingApprovalIds(request)).includes(approvalId))
     .toBe(false);
 }
 
@@ -328,10 +325,7 @@ test.describe('The request card @permissions', () => {
     const again = await invokeAsAgent(request, token, 'permissions.request_access', request_);
     expect(again.status()).toBe(403);
     expect(((await again.json()) as { code: string }).code).toBe('declined');
-    const pending = (await (await request.get('/api/approvals/pending')).json()) as {
-      approvals: { approvalId: string }[];
-    };
-    expect(pending.approvals.some((a) => a.approvalId === approvalId)).toBe(false);
+    expect(await pendingApprovalIds(request)).not.toContain(approvalId);
   });
 
   test('a floor-area card offers Allow and Deny only, and says why', async ({

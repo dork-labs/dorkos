@@ -79,6 +79,7 @@ import {
 import { markAfterDorkosTool } from './dorkos-tool-reads.js';
 import { createPackageReviewContinuations } from './package-review/continuation.js';
 import { computeCatalogVersion } from './catalog/version.js';
+import { NO_SERVICES, refuseServiceOff, runningCatalog } from './declarations/requires.js';
 export { computeCatalogVersion } from './catalog/version.js';
 import { serializeCapability } from './catalog/serialize.js';
 export { serializeCapability } from './catalog/serialize.js';
@@ -501,6 +502,12 @@ export interface CapabilityRegistry {
    */
   get(id: string): CapabilityDefinition | undefined;
   /**
+   * The services this server runs, from the one fact boot hands in
+   * (`CapabilityDeps.runningServices`); empty when none was handed in. Every
+   * projection reads it through `capabilityRuns` (C9b).
+   */
+  runningServices?(): typeof NO_SERVICES;
+  /**
    * Validate `input` against the capability's schema, ENFORCE ITS PERMISSION
    * TIER, invoke its handler with the captured dependency bag, and return the
    * plain typed output (see the result-wrapping seam note in
@@ -768,6 +775,7 @@ export function composeRegistry(
     get(id) {
       return lookup(id);
     },
+    runningServices: () => deps.runningServices?.() ?? NO_SERVICES,
     contribute,
     onChange(listener) {
       listeners.add(listener);
@@ -799,6 +807,9 @@ export function composeRegistry(
       // (`agent-computer/hub-owned.ts`).
       const sealed = agentComputerActionRefusal(capability);
       if (sealed) throw new CapabilityGateRefusal({ outcome: 'denied', payload: sealed });
+      // A service it needs is not running here: one named refusal, after the
+      // hub's own, before anything else is decided (C9b, `declarations/requires.ts`).
+      refuseServiceOff(capability, deps.runningServices?.());
       const supplied: CapabilityInvocationContext = { ...context, space };
 
       // The caller's proofs: a genuine trusted marker, never beside an agent
@@ -1047,11 +1058,8 @@ export function composeRegistry(
           catalogVersion: computeCatalogVersion(serialized),
         };
       }
-      return {
-        catalogVersion: serializedCache.catalogVersion,
-        generatedAt: new Date().toISOString(),
-        capabilities: serializedCache.capabilities,
-      };
+      // A capability whose service is not running here is not in the catalog (C9b).
+      return runningCatalog(serializedCache, capabilities, deps.runningServices?.());
     },
   };
 

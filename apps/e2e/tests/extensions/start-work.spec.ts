@@ -27,11 +27,10 @@ const API_URL = `http://localhost:${MOCK_PORT}`;
 /** The id the core extension ships under. */
 const HELLO = 'hello-world';
 
-/** Turn a core extension on or off through the same route Settings uses. */
+/** Turn a core extension on or off through the same route Settings uses (`PUT`/`DELETE …/enabled`). */
 async function setEnabled(request: APIRequestContext, id: string, enabled: boolean) {
-  const response = await request.post(
-    `${API_URL}/api/extensions/${id}/${enabled ? 'enable' : 'disable'}`
-  );
+  const url = `${API_URL}/api/extensions/${id}/enabled`;
+  const response = await (enabled ? request.put(url) : request.delete(url));
   expect(response.ok(), `${enabled ? 'enable' : 'disable'} ${id}: ${await response.text()}`).toBe(
     true
   );

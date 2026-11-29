@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { RUN_SUMMARIES_LEFT_OUT } from '../task-tool-parts.js';
 import {
   clearTestHomes,

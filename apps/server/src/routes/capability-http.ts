@@ -145,15 +145,20 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/connectors/reviews skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/connections/:connectionId/exclusions skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
+  // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
+  'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
+    '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
   'GET /api/tasks skips ALL /api/tasks': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs/:id skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   ...Object.fromEntries(
-    ['dismiss-approval', 'remove', 'forget', 'restart'].map((verb) => [
-      `POST /api/extensions/:id/${verb} skips ALL /api/extensions/media/:ticket`,
-      EXTENSION_ID_BEFORE_MEDIA,
-    ])
+    [
+      'POST /api/extensions/:id/dismiss-approval',
+      'DELETE /api/extensions/:id/installation',
+      'POST /api/extensions/:id/forget',
+      'POST /api/extensions/:id/restart',
+    ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
 });
 

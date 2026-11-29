@@ -41,7 +41,6 @@ import type {
   CloudCommunityMovePollResponse,
   CloudCommunityMoveResponse,
   CloudCommunityMoveRoomResponse,
-  CloudCommunityNameCheckResponse,
   CloudCommunityRefusal,
   CloudCommunityRestoreResponse,
   CloudCommunitySignInResponse,
@@ -50,7 +49,6 @@ import type {
 } from '@dorkos/shared/cloud-schemas';
 import {
   cancelMove,
-  checkCommunityName,
   keepCommunity,
   readAccountSignInOrigins,
   readHostedCommunities,
@@ -199,24 +197,7 @@ export function createCloudCommunitiesRoutes(
     }
   });
 
-  /** GET /name-check?name= — whether a web address is free right now. */
-  router.get('/name-check', async (c) => {
-    const name = CommunityShortNameSchema.safeParse(readQuery(c).name);
-    if (!name.success)
-      return validationProblem(c, name.error, { detail: 'That isn’t a web address.' });
-    if (!isCloudLinked())
-      return c.json({ available: false } satisfies CloudCommunityNameCheckResponse);
-    try {
-      const check = await checkCommunityName(name.data);
-      return c.json(
-        (check === null
-          ? { available: false }
-          : { available: true, check }) satisfies CloudCommunityNameCheckResponse
-      );
-    } catch (error) {
-      return readFailed(c, error, 'a web address');
-    }
-  });
+  // GET /name-check is `cloud.check_community_name` on the capability mount (DOR-4978).
 
   /**
    * GET /sign-in — the space servers where the linked account signs a person

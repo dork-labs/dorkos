@@ -35,6 +35,8 @@ import type { LanAccessStatus } from '@dorkos/shared/types';
 import { configManager } from '../../services/core/config-manager.js';
 import { decideSessionGate } from '../../services/core/auth/session-gate.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { createLanAccessReadDomain } from '../../services/core/lan-access/lan-access-capabilities.js';
 import { createLanAccessRoutes } from '../lan-access.js';
 
 const target = swappableServer();
@@ -57,7 +59,11 @@ let current: ReturnType<typeof deps>;
 
 function app() {
   return target.mount(
-    honoGroupListener({ path: '/api/lan-access', routes: createLanAccessRoutes(current) })
+    honoGroupListener([
+      // The read is `lan-access.status` on the capability mount (DOR-4978).
+      capabilityGroup(createLanAccessReadDomain(() => current.lanAccess.status())),
+      { path: '/api/lan-access', routes: createLanAccessRoutes(current) },
+    ])
   );
 }
 

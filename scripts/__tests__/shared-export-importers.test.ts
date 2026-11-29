@@ -50,6 +50,10 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
   'browser-schemas': "Shared's own browser-frame-wire (read by the client) imports its schemas.",
   'wire/features':
     'A contract, so it stays in shared for good: the feature ids both ends of the computer wire agree on (spec space-computer-contract §4.1, DOR-5164). Both ends live in the server today; the contract is what lets them run on two machines.',
+  'room-session-copy':
+    "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the room's place rule (rooms/repo) and a room turn's launch (session/turn-port) ask the same question of a chat's folder. Both sides live in the server today.",
+  'session-activity':
+    "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the computer side's projector derives a chat's activity, and a room turn's reply reads it the same way. Both sides live in the server today.",
   'turn-hand-over':
     "A contract, so it stays in shared for good: the turn port's hand-over answer (a receipt, a wait or a refusal) between the space side and the computer side (DOR-5214). Both live in the server today; the contract is what lets them part.",
   'turn-port':

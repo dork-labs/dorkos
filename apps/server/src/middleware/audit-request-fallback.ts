@@ -66,7 +66,7 @@ const NOT_ACTIONS: readonly RegExp[] = [
   /\/previews$/,
   /\/check-files$/,
   /\/check$/,
-  /\/probe$/,
+  /\/usage-checks$/,
   /\/port-checks$/,
   /\/heartbeat$/,
   /\/read$/,

@@ -28,7 +28,7 @@
  * down. The unlink step withdraws through the coordinator directly, never
  * through this route.
  *
- * Closing (`POST /close`) runs no bar, like `POST /api/tunnel/stop`: it only
+ * Closing (`POST /close`) runs no bar, like `DELETE /api/tunnel`: it only
  * narrows exposure, changes no consent, and gating it once stranded an open
  * tunnel (DOR-574).
  *
@@ -94,7 +94,7 @@ export interface RemoteAccessRouteDeps {
   >;
   /** The exposure guard: a real login and an owner account. */
   canExpose: () => boolean;
-  /** Stop the person's own tunnel and remember it is off, as `POST /api/tunnel/stop` does. */
+  /** Stop the person's own tunnel and remember it is off, as `DELETE /api/tunnel` does. */
   stopOwnTunnel: () => Promise<void>;
 }
 

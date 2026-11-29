@@ -535,6 +535,22 @@ export class EffectStore {
   }
 
   /**
+   * Cut one top-level key out of a run's `start_turn` payloads, in the caller's
+   * write: what a payload keeps only for a while (§3.7, `composer-words.ts`).
+   *
+   * @param runId - The run.
+   * @param field - The payload's own key.
+   */
+  cutStartField(runId: string, field: string): void {
+    const path = `$.${field}`;
+    this.db
+      .update(turnEffects)
+      .set({ payloadJson: sql`json_remove(${turnEffects.payloadJson}, ${path})` })
+      .where(and(this.startsOf(runId), sql`json_valid(${turnEffects.payloadJson})`))
+      .run();
+  }
+
+  /**
    * Hand a run's open `start_turn` back to `pending`, due at `availableAt`:
    * the run went back in line with its words at the space side (transition
    * 8), so it is handed over again for a new launch (§6.2).

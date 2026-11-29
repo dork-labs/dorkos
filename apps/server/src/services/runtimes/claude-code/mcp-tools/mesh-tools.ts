@@ -1,14 +1,7 @@
-import { tool } from '@anthropic-ai/claude-agent-sdk';
-import { z } from 'zod';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { readManifest } from '@dorkos/shared/manifest';
 import { AgentRuntimeSchema } from '@dorkos/shared/mesh-schemas';
-import {
-  INVALID_CURSOR_DETAIL,
-  PAGE_LIMIT_DEFAULT,
-  PAGE_LIMIT_MAX,
-  pageCursorInput,
-} from '@dorkos/shared/paging';
+import { INVALID_CURSOR_DETAIL, PAGE_LIMIT_DEFAULT } from '@dorkos/shared/paging';
 import {
   agentRosterPage,
   assertAgentRosterCursor,
@@ -42,6 +35,22 @@ async function asListedAgent<T extends { id: string }>(
   const home = mesh.getProjectPath(agent.id);
   const named = { ...agent, ref: dorkReferenceOrNull('agent', agent.id) };
   return home && (await installedFromOutside(home)) ? { ...named, fromPackage: true } : named;
+}
+
+/**
+ * What `caller` may read of each agent: the registry's own rule
+ * (`mesh/doors/mesh-read-capabilities.ts`, handed in through `coreReach`), so
+ * an agent reading ANOTHER agent gets no persona, conventions, permissions,
+ * MCP servers, workspace or folder (DOR-5300). The person reads every field.
+ * An agent asking with nothing wired is refused: unwired never answers whole.
+ */
+async function readerFor(
+  deps: AgentToolDeps,
+  caller: PageCaller
+): Promise<<T extends { id?: string }>(agent: T) => T> {
+  if (!caller.identity && caller.agentIdentityPresented !== true) return (agent) => agent;
+  if (!deps.coreReach) throw new Error('The agent directory has no reader wired.');
+  return deps.coreReach.forReader({ meshCore: deps.meshCore! }, caller);
 }
 
 /** Guard that returns an error response when Mesh is disabled. */
@@ -81,8 +90,16 @@ async function resolveBoundedPath(
   }
 }
 
-/** Discover agents by scanning directories. */
-export function createMeshDiscoverHandler(deps: AgentToolDeps) {
+/**
+ * Discover agents by scanning directories.
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param reader - Who is asking, for what a registered agent found reads as; the person when absent.
+ */
+export function createMeshDiscoverHandler(
+  deps: AgentToolDeps,
+  reader: () => PageCaller = () => ({})
+) {
   return async (args: { roots: string[]; maxDepth?: number; includeRegistered?: boolean }) => {
     const err = requireMesh(deps);
     if (err) return err;
@@ -112,11 +129,18 @@ export function createMeshDiscoverHandler(deps: AgentToolDeps) {
           if (args.includeRegistered) autoImported.push(event.data);
         }
       }
+      // A registered agent the scan found is read as any registry read: another
+      // agent's private fields, and its folder, are left out (DOR-5300).
+      const readable = args.includeRegistered ? await readerFor(deps, reader()) : undefined;
+      const registered = autoImported.map((entry) => {
+        const manifest = readable!(entry.manifest);
+        return manifest === entry.manifest ? entry : { manifest };
+      });
       return jsonContent({
         candidates,
         count: candidates.length,
         ...(args.includeRegistered && {
-          registered: autoImported,
+          registered,
           registeredCount: autoImported.length,
         }),
       });
@@ -140,8 +164,17 @@ export function createMeshDiscoverHandler(deps: AgentToolDeps) {
  * Every check and every normalisation lives in `resolveAgentIdentity`, which the
  * two HTTP register routes share — three doors, one answer. Read its header for
  * why whitespace is the whole test, and what a wider one would have moved.
+ *
+ * A folder that already holds another agent's file is adopted, so the answer
+ * is read as any registry read: that agent's private fields left out.
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param reader - Who is asking; the person when absent.
  */
-export function createMeshRegisterHandler(deps: AgentToolDeps) {
+export function createMeshRegisterHandler(
+  deps: AgentToolDeps,
+  reader: () => PageCaller = () => ({})
+) {
   return async (args: {
     path: string;
     name?: string;
@@ -231,7 +264,7 @@ export function createMeshRegisterHandler(deps: AgentToolDeps) {
         origin: 'registered',
       });
 
-      return jsonContent({ agent });
+      return jsonContent({ agent: (await readerFor(deps, reader()))(agent) });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Registration failed';
       return jsonContent({ error: message, code: 'REGISTER_FAILED' }, true);
@@ -282,7 +315,8 @@ export function createMeshListHandler(deps: AgentToolDeps, reader: () => PageCal
     if (err) return err;
     const { cursor, limit = PAGE_LIMIT_DEFAULT, ...filters } = args;
     const mesh = deps.meshCore!;
-    const sealedFor = callerReaderKey(reader());
+    const caller = reader();
+    const sealedFor = callerReaderKey(caller);
     const refuse = () => new RosterCursorRefused();
     let page: KeysetPage<ReturnType<typeof mesh.list>[number]>;
     try {
@@ -294,10 +328,13 @@ export function createMeshListHandler(deps: AgentToolDeps, reader: () => PageCal
       if (!(e instanceof RosterCursorRefused)) throw e;
       return jsonContent({ error: INVALID_CURSOR_DETAIL, code: 'INVALID_CURSOR' }, true);
     }
+    const readable = await readerFor(deps, caller);
     const agents = await Promise.all(
-      page.items.map((agent) => {
+      page.items.map(async (agent) => {
         const relaySubject = mesh.getSubject(agent.id);
-        return asListedAgent(mesh, { ...agent, ...(relaySubject ? { relaySubject } : {}) });
+        return readable(
+          await asListedAgent(mesh, { ...agent, ...(relaySubject ? { relaySubject } : {}) })
+        );
       })
     );
     return structuredJsonContent({ agents, nextCursor: page.nextCursor });
@@ -350,18 +387,38 @@ export function createMeshUnregisterHandler(deps: AgentToolDeps) {
   };
 }
 
-/** Get aggregate mesh health status. */
-export function createMeshStatusHandler(deps: AgentToolDeps) {
+/**
+ * Get aggregate mesh health status. `byProject` is keyed by every agent's
+ * folder, so an agent gets it empty, as `GET /api/mesh/status` answers it.
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param reader - Who is asking; the person when absent.
+ */
+export function createMeshStatusHandler(
+  deps: AgentToolDeps,
+  reader: () => PageCaller = () => ({})
+) {
   return async () => {
     const err = requireMesh(deps);
     if (err) return err;
     const status = deps.meshCore!.getStatus();
-    return structuredJsonContent(status);
+    const caller = reader();
+    const agentAsks = caller.identity !== undefined || caller.agentIdentityPresented === true;
+    return structuredJsonContent(agentAsks ? { ...status, byProject: {} } : status);
   };
 }
 
-/** Inspect a specific agent — manifest, health status, and its Relay endpoint for integrations. */
-export function createMeshInspectHandler(deps: AgentToolDeps) {
+/**
+ * Inspect a specific agent — manifest, health status, and its Relay endpoint
+ * for integrations. Another agent's private fields are left out ({@link readerFor}).
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param reader - Who is asking; the person when absent.
+ */
+export function createMeshInspectHandler(
+  deps: AgentToolDeps,
+  reader: () => PageCaller = () => ({})
+) {
   return async (args: { agentId: string }) => {
     const err = requireMesh(deps);
     if (err) return err;
@@ -372,171 +429,33 @@ export function createMeshInspectHandler(deps: AgentToolDeps) {
         isError: true,
       };
     }
+    const readable = await readerFor(deps, reader());
     return structuredJsonContent({
       ...result,
-      agent: await asListedAgent(deps.meshCore!, result.agent),
+      agent: readable(await asListedAgent(deps.meshCore!, result.agent)),
     });
   };
 }
 
-/** Query the agent network topology visible to a given namespace. */
-export function createMeshQueryTopologyHandler(deps: AgentToolDeps) {
+/**
+ * Query the agent network topology visible to a given namespace. Another
+ * agent's private fields are left out ({@link readerFor}).
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param reader - Who is asking; the person when absent.
+ */
+export function createMeshQueryTopologyHandler(
+  deps: AgentToolDeps,
+  reader: () => PageCaller = () => ({})
+) {
   return async (args: { namespace?: string }) => {
     const err = requireMesh(deps);
     if (err) return err;
     const topology = deps.meshCore!.getTopology(args.namespace ?? '*');
-    return structuredJsonContent(topology);
+    const readable = await readerFor(deps, reader());
+    return structuredJsonContent({
+      ...topology,
+      namespaces: topology.namespaces.map((ns) => ({ ...ns, agents: ns.agents.map(readable) })),
+    });
   };
-}
-
-/**
- * The mesh tool definitions: name, description, input schema, and handler.
- *
- * The single source for all of that on BOTH MCP servers. The external `/mcp`
- * server projects these through `registerFromDefinitions` rather than typing them
- * out again, which is what stopped the two surfaces describing `mesh_discover`
- * differently (DOR-499). Unguarded on purpose — see {@link getMeshTools} for the
- * in-session guard and `mcp-server.ts` for why the external server registers
- * every tool regardless of feature flags.
- *
- * @param deps - Shared MCP tool dependencies.
- * @param reader - Who is asking, for `mesh_list`'s cursor seal: fixed when this tool set is
- *   built (once per session in session, once per request on `/mcp`); the person when absent.
- */
-export function meshToolDefinitions(deps: AgentToolDeps, reader?: () => PageCaller) {
-  return [
-    tool(
-      'mesh_discover',
-      'Scan directories for agent candidates. By default returns only unregistered agents (candidates). Set includeRegistered to also see already-registered agents found during the scan.',
-      {
-        roots: z.array(z.string()).describe('Root directories to scan for agents'),
-        maxDepth: z
-          .number()
-          .int()
-          .min(1)
-          .optional()
-          .describe('Maximum directory depth (default: 5)'),
-        includeRegistered: z
-          .boolean()
-          .optional()
-          .describe(
-            'Include already-registered agents in results (default: false — unregistered candidates only)'
-          ),
-      },
-      createMeshDiscoverHandler(deps)
-    ),
-    tool(
-      'mesh_register',
-      'Register an agent from a filesystem path, and add it to the registry. A directory that ' +
-        'already has a .dork/agent.json is ADOPTED, not overwritten: that file is left untouched ' +
-        'and the agent it describes is what gets registered, so the returned agent — not the name ' +
-        'you passed — is authoritative, and its id may differ from anything you expected. Only a ' +
-        'directory with no manifest gets a new one written, and only that case needs name and ' +
-        'runtime.',
-      {
-        path: z.string().describe('Filesystem path to the agent directory'),
-        name: z
-          .string()
-          .optional()
-          .describe(
-            'The agent address: immutable, and what its @handle in a room is derived ' +
-              'from. Not a label — a name with a SPACE in it is read as one, slugified ' +
-              '("DorkOS Cloud" becomes "dorkos-cloud") and kept as the displayName. A name ' +
-              'with no whitespace is stored exactly as you send it. Defaults to the ' +
-              'directory name.'
-          ),
-        displayName: z
-          .string()
-          .optional()
-          .describe('Human-readable name shown in the app, e.g. "DorkOS Cloud"'),
-        description: z.string().optional().describe('Agent description'),
-        runtime: z.string().optional().describe('Runtime: claude-code, cursor, codex, or other'),
-        capabilities: z.array(z.string()).optional().describe('Agent capabilities'),
-        icon: z
-          .string()
-          .optional()
-          .describe('Exactly one emoji for the agent avatar. Omit to have one picked.'),
-        color: z
-          .string()
-          .optional()
-          .describe('Hex colour for the agent avatar, e.g. "#ec4899". Omit to have one picked.'),
-      },
-      createMeshRegisterHandler(deps)
-    ),
-    tool(
-      'mesh_list',
-      'List registered agents with optional filters, newest registered first, a page at a ' +
-        'time: pass nextCursor back as cursor until it is null, or you see only the first ' +
-        'page. To message an agent, pass its id as "to" to the chat send tool. The ' +
-        'relaySubject field is only for message-bus and A2A integrations.',
-      {
-        runtime: z.string().optional().describe('Filter by runtime'),
-        capability: z.string().optional().describe('Filter by capability'),
-        callerNamespace: z.string().optional().describe('Filter by namespace visibility'),
-        cursor: pageCursorInput,
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(PAGE_LIMIT_MAX)
-          .optional()
-          .describe(
-            `How many this page holds, 1 to ${PAGE_LIMIT_MAX} (default ${PAGE_LIMIT_DEFAULT}).`
-          ),
-      },
-      createMeshListHandler(deps, reader)
-    ),
-    tool(
-      'mesh_deny',
-      'Deny a candidate path from future discovery scans.',
-      {
-        path: z.string().describe('Path to deny'),
-        reason: z.string().optional().describe('Reason for denial'),
-      },
-      createMeshDenyHandler(deps)
-    ),
-    tool(
-      'mesh_unregister',
-      'Unregister an agent by ID, removing it from the registry.',
-      {
-        agentId: z.string().describe('Agent ID to unregister'),
-      },
-      createMeshUnregisterHandler(deps)
-    ),
-    tool(
-      'mesh_status',
-      'Get aggregate mesh health status — total agents, active/inactive/stale counts, by runtime, by project.',
-      {},
-      createMeshStatusHandler(deps)
-    ),
-    tool(
-      'mesh_inspect',
-      'Inspect a specific agent — manifest and health status. Its id is what the chat send ' +
-        'tool takes as "to"; the relay endpoint is only for message-bus and A2A integrations.',
-      {
-        agentId: z.string().describe('The agent ULID to inspect'),
-      },
-      createMeshInspectHandler(deps)
-    ),
-    tool(
-      'mesh_query_topology',
-      'Query the agent network topology visible to a given namespace. Returns namespaces, agents, and access rules.',
-      {
-        namespace: z.string().optional().describe('Caller namespace (omit for admin view)'),
-      },
-      createMeshQueryTopologyHandler(deps)
-    ),
-  ];
-}
-
-/**
- * The mesh tools for the in-session server — only when meshCore is provided.
- *
- * @param deps - Shared MCP tool dependencies.
- * @param reader - Who is asking, for `mesh_list`'s cursor seal: fixed when this tool set is
- *   built (once per session in session, once per request on `/mcp`); the person when absent.
- */
-export function getMeshTools(deps: AgentToolDeps, reader?: () => PageCaller) {
-  if (!deps.meshCore) return [];
-  return meshToolDefinitions(deps, reader);
 }

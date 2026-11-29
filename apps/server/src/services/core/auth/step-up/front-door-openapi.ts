@@ -9,6 +9,12 @@ import {
 } from '@dorkos/shared/step-up';
 import { z } from 'zod';
 import { CommunityShortNameSchema } from '@dork-labs/cloud-api';
+import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
+import {
+  AdapterTestRequestSchema,
+  CreateBindingRequestSchema,
+  UpdateBindingRequestSchema,
+} from '@dorkos/shared/relay-schemas';
 
 import { problemResponse } from '../../openapi/problem-openapi.js';
 
@@ -25,7 +31,7 @@ export const HELD_WRITES = new Set([
   ...AUTH_WRITES.map((path) => `post /api/auth/${path}`),
   'post /api/remote-access/enrolment',
   'post /api/remote-access/mode',
-  'post /api/tunnel/start',
+  'put /api/tunnel',
   'post /api/lan-access',
   'patch /api/config',
   'post /api/config/mcp/reveal-token',
@@ -66,7 +72,7 @@ export const HELD_WRITES = new Set([
   'patch /api/permissions/defaults',
   'patch /api/agents/{agentId}/permissions',
   'post /api/permissions/history/{eventId}/reversal',
-  'post /api/extensions/{id}/enable',
+  'put /api/extensions/{id}/enabled',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',
   // DOR-4355 M3: raises only; the reverse of each answers at once. Routes with no
@@ -74,7 +80,7 @@ export const HELD_WRITES = new Set([
   'put /api/connectors/providers/{provider}/credential',
   'post /api/connectors/reviews/{reviewRequestId}/decision',
   'delete /api/connectors/connections/{connectionId}/exclusions/{agentId}',
-  'post /api/connectors/reconciliation/apply',
+  'post /api/connectors/reconciliation/revisions',
   'post /api/connectors/connections',
   'post /api/connectors/connections/{connectionId}/reconnect',
   'post /api/connectors/connections/{connectionId}/resume',
@@ -90,8 +96,7 @@ export const HELD_WRITES = new Set([
   'post /api/marketplace/held-back/{name}/decision',
   'post /api/marketplace/sources',
   'post /api/shapes/{name}/applications',
-  'post /api/relay/bindings/{id}/move',
-  'post /api/relay/unclaimed-chats/{id}/claim',
+  'post /api/relay/unclaimed-chats/{id}/binding',
   // DOR-4355 M3, Security's census nit: every held M3 route documents its 428.
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
@@ -101,7 +106,7 @@ export const HELD_WRITES = new Set([
   'post /api/tasks/{id}/approve-file',
   'post /api/tasks/{id}/undo-agent-mode',
   'post /api/runtimes/opencode/openrouter/key',
-  'post /api/runtimes/opencode/openrouter/oauth/start',
+  'post /api/runtimes/opencode/openrouter/oauth-flows',
   'post /api/runtimes/opencode/provider/credential',
   'post /api/runtimes/{type}/credential',
   'put /api/runtimes/claude-code/project-accounts',
@@ -115,10 +120,10 @@ export const HELD_WRITES = new Set([
   'put /api/extensions/{id}/secrets/{key}',
   'post /api/relay/bindings',
   'patch /api/relay/bindings/{id}',
-  'post /api/relay/adapters/test',
+  'post /api/relay/adapters/config-tests',
   'post /api/relay/adapters',
   'patch /api/relay/adapters/{id}/config',
-  'post /api/relay/adapters/{id}/enable',
+  'put /api/relay/adapters/{id}/enabled',
   // Main's DOR-4204 spending routes: raising the limit, or lowering a price, holds.
   'put /api/connectors/spending/limit',
   'put /api/connectors/spending/prices/{toolkit}',
@@ -126,12 +131,43 @@ export const HELD_WRITES = new Set([
 
 /** The names a generated client calls the held writes documented only here by. */
 const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
+  'put /api/tunnel': 'tunnel.open_tunnel',
+  'put /api/extensions/{id}/enabled': 'extensions.enable_extension',
+  'post /api/runtimes/opencode/openrouter/oauth-flows': 'runtimes.start_openrouter_sign_in',
+  'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
+  'put /api/relay/adapters/{id}/enabled': 'relay.enable_adapter',
   'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
   'post /api/cloud/communities/{communityId}/restorations': 'cloud.restore_community',
 };
 
+/**
+ * The bodies the chat-route and key routes read (`routes/relay-adapters.ts`,
+ * `routes/relay-adapter-setting-routes.ts`, `routes/runtimes.ts`,
+ * `routes/runtimes-doe-setup.ts`), documented as they are sent. The key bodies
+ * mirror the routes' own schemas, which the routes keep.
+ */
+const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
+  '/api/relay/bindings': CreateBindingRequestSchema,
+  '/api/relay/bindings/{id}': UpdateBindingRequestSchema,
+  '/api/relay/adapters/config-tests': AdapterTestRequestSchema,
+  '/api/runtimes/opencode/openrouter/key': z.object({ key: z.string().min(1) }),
+  '/api/runtimes/opencode/provider/credential': z.object({
+    providerId: z.string().min(1),
+    secret: z.string().describe('Empty keeps the saved key and changes only the address.'),
+    baseURL: z.string().nullable().optional(),
+  }),
+  '/api/runtimes/{type}/credential': z.object({
+    secret: z.string().min(1),
+    inference: DoeInferenceConfigSchema.optional().describe(
+      'The model settings. `doe` needs them and takes nothing else; other runtimes ignore them.'
+    ),
+  }),
+};
+
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */
 function nativeBody(path: string): z.ZodType {
+  const read = READ_BODIES[path];
+  if (read) return read;
   if (path === '/api/remote-access/mode')
     return z.object({ mode: z.enum(['off', 'byo', 'managed']) });
   if (path === '/api/lan-access') return z.object({ enabled: z.boolean() });
@@ -235,14 +271,6 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
   }
 }
 
-/** The refusal a page from before 0.141.0 reads (`olderPageRefusal` in `routes/step-up.ts`). */
-const OlderPageRefusalSchema = z.object({
-  error: z.string(),
-  code: z.literal('extension-risk'),
-  blockedBy: z.array(z.unknown()).max(0).optional(),
-  stale: z.enum(['stale-sign-in', 'stale-page']),
-});
-
 /** A held action this caller may not see or answer. */
 const NOT_THIS_BROWSER = problemResponse(
   'Not the app’s own page or a program (`person_only`), or another browser held it ' +
@@ -273,13 +301,6 @@ function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlyS
         },
         403: NOT_THIS_BROWSER,
         404: EXPIRED,
-        // Not a problem document on purpose: the one body a page from before
-        // 0.141.0 reads. Since 0.141, remove in 0.143 (DOR-5089).
-        409: {
-          description:
-            'A page from before 0.141.0 (no page stamp) that is too old to confirm from. The one body that page reads.',
-          content: { 'application/json': { schema: OlderPageRefusalSchema } },
-        },
       },
     });
   for (const [method, schema] of [
@@ -316,8 +337,7 @@ function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlyS
             'Can’t confirm now: a matched password too short, with `minLength` ' +
               '(`password_too_short`), no owner password (`no_password`), a mini app an agent ' +
               'can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before ' +
-              'a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before ' +
-              '0.141.0 gets `{ error, code: "extension-risk", blockedBy, stale }` instead'
+              'a change, with `stale` (`stale_sign_in`, `stale_page`)'
           ),
           412: problemResponse(
             'The stored request changed after it was held (`precondition_failed`)'

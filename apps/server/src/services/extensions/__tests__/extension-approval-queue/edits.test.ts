@@ -67,7 +67,9 @@ describe('a waiting copy whose folder is gone', () => {
     // The manager checks presence even without a supplied digest.
     await expect(h.manager.approveToRun(EXT_ID)).rejects.toMatchObject({ reason: 'stale' });
 
-    const response = await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(shown);
+    const response = await request(server)
+      .put(`/api/extensions/${EXT_ID}/run-approval`)
+      .send(shown);
 
     expect(response.status).toBe(412);
     expect(response.body).toMatchObject({ code: 'precondition_failed' });
@@ -156,7 +158,7 @@ describe('an approved copy changed outside file tools', () => {
     expect(await pending()).toHaveLength(1);
     expect(approvalArrivals()).toHaveLength(1);
 
-    const response = await request(server).post('/api/extensions/desk/approve').send({
+    const response = await request(server).put('/api/extensions/desk/run-approval').send({
       version: record.manifest.version,
       expectedDigest: record.digest,
     });
@@ -244,7 +246,7 @@ describe('an approved copy changed outside file tools', () => {
       expect(await h.manager.readBundle('desk')).toBeNull();
 
       const held = h.manager.listPublic().find((copy) => copy.id === 'desk')!;
-      const allow = await request(server).post('/api/extensions/desk/approve').send({
+      const allow = await request(server).put('/api/extensions/desk/run-approval').send({
         version: held.manifest.version,
         expectedDigest: held.digest,
       });

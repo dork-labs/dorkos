@@ -245,10 +245,10 @@ Control the tunnel programmatically:
 
 ```bash
 # Start the tunnel
-curl -X POST http://localhost:4242/api/tunnel/start
+curl -X PUT http://localhost:4242/api/tunnel
 
 # Stop the tunnel
-curl -X POST http://localhost:4242/api/tunnel/stop
+curl -X DELETE http://localhost:4242/api/tunnel
 
 # On-demand status check
 curl http://localhost:4242/api/tunnel/status

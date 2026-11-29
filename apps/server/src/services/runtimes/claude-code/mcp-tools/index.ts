@@ -25,10 +25,9 @@ import {
 import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
-import { getAdapterTools } from './adapter-tools.js';
 import { getBindingTools } from './binding-tools.js';
 import { getTraceTools } from './trace-tools.js';
-import { getMeshTools } from './mesh-tools.js';
+import { getMeshTools } from './mesh/mesh-tool-definitions.js';
 import { getAgentTools } from './agent-tools.js';
 import { getExtensionTools } from './extension-tools.js';
 import {
@@ -41,6 +40,7 @@ import {
   resolveAgentHome,
 } from '../../../core/agent-identity/index.js';
 import type { AgentIdentity, HomeResolution } from '../../../core/agent-identity/index.js';
+import type { PageCaller } from '../../../../lib/paging/caller-reader-key.js';
 import {
   createHandToolReach,
   gateHandRegisteredMcpTools,
@@ -69,12 +69,6 @@ export type { McpToolSession } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
 export { createRelayListEndpointsHandler } from './relay-tools.js';
 export { createRelayNotifyUserHandler } from './relay-notify-tools.js';
-export {
-  createRelayListAdaptersHandler,
-  createRelayEnableAdapterHandler,
-  createRelayDisableAdapterHandler,
-  createRelayReloadAdaptersHandler,
-} from './adapter-tools.js';
 export {
   createBindingListHandler,
   createBindingCreateHandler,
@@ -273,11 +267,10 @@ export function handRegisteredInSessionToolSet(
       ...relayIdentity,
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
-    ...getAdapterTools(deps),
     ...getBindingTools(deps),
     ...getTraceTools(deps),
     // The roster's cursor is sealed to the agent this session speaks for (DOR-5480).
-    ...getMeshTools(deps, () => (identityPath ? { identity: { agentPath: identityPath } } : {})),
+    ...getMeshTools(deps, () => readerOfHome(identity)),
     ...getAgentTools(deps),
     // The same provenance the task tools read: present in a session, so a
     // Trusted install approves an extension an agent at Full creates (ADR 261006-225605,
@@ -341,6 +334,16 @@ function withToolExposure(tools: SdkMcpTool[], alwaysLoaded: ReadonlySet<string>
     );
     return rebuilt as unknown as SdkMcpTool;
   });
+}
+
+/**
+ * Who reads the registry through this session: its agent, or for a folder that
+ * is some agent's but not this turn's, an agent nobody resolved (never the person).
+ */
+function readerOfHome(identity: HomeResolution): PageCaller {
+  if (identity.kind === 'refused') return { agentIdentityPresented: true };
+  const home = homeOf(identity);
+  return home ? { identity: { agentPath: home } } : {};
 }
 
 /**
@@ -549,7 +552,9 @@ export function createDorkOsToolServer(
     server.instance,
     deps,
     capabilityRegistry,
-    session?.cwd ?? deps.defaultCwd
+    session?.cwd ?? deps.defaultCwd,
+    // The agent resources leave out what this session's agent may not read (DOR-5300).
+    readerOfHome(identity)
   );
 
   return server;

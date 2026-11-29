@@ -12,7 +12,9 @@ import { createComputerMethods } from '../computer-methods';
 import { createConnectorMethods } from '../connector-methods';
 import { createFrameBridgeMethods } from '../frame-bridge-methods';
 import { createGlobalMcpMethods } from '../global-mcp-methods';
+import { createMarketplaceMethods } from '../marketplace-methods';
 import { createMcpMethods } from '../mcp-methods';
+import { createMeshMethods } from '../mesh-methods';
 import { createOnboardingMethods } from '../onboarding-methods';
 import { createPermissionMethods } from '../permission-methods';
 import { createProfileMethods } from '../profile-methods';
@@ -46,6 +48,14 @@ const conn = createConnectorMethods(base);
 const relay = createRelayMethods(base, window1);
 const mcp = createMcpMethods(base);
 const accounts = createAccountMethods(base);
+const market = createMarketplaceMethods(base);
+const mesh = createMeshMethods(base);
+const target = {
+  installPath: '/x',
+  latestVersion: '2.0.0',
+  disclosed: null,
+  contentHash: 'sha256:a',
+};
 const chats = createSessionMethods(base, window1, new Map(), new Map());
 const A = 'POST /api/sessions/s1/answers';
 const documentSave = {
@@ -130,7 +140,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     signin.changeClaudeSigninPolicy({ action: 'exclude-folder', accountId: 'acc' }),
   'DELETE /api/runtimes/claude-code/signins/folders/a%2Fc': () =>
     signin.changeClaudeSigninPolicy({ action: 'allow-folder', accountId: 'a/c' }),
-  'POST /api/runtimes/claude-code/signins/a%2Fc/accept': () =>
+  'PUT /api/runtimes/claude-code/signins/a%2Fc/confirmation': () =>
     signin.changeClaudeSigninPolicy({ action: 'accept', accountId: 'a/c' }),
   // Profile.
   'PATCH /api/profile {"displayName":"Sam"}': () => profile.updateProfile('Sam'),
@@ -259,7 +269,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.getOperatorConnectorUsage({ connectionId: 'c' as never }),
   'POST /api/connectors/reconciliation/previews {"connectionId":"c"}': () =>
     conn.previewConnectorReconciliation({ connectionId: 'c' } as never),
-  'POST /api/connectors/reconciliation/apply {"previewId":"p"}': () =>
+  'POST /api/connectors/reconciliation/revisions {"previewId":"p"}': () =>
     conn.applyConnectorReconciliation({ previewId: 'p' } as never),
   'DELETE /api/connectors/connections/c%2F1/every-agent': () =>
     conn.stopSharingConnectorWithEveryAgent('c/1'),
@@ -388,24 +398,91 @@ const plain: Record<string, () => Promise<unknown>> = {
     relay.readRelayInbox('relay.agent.a', { status: 'failed', cursor: 'c', limit: 5 }),
   // Web push. The list pages; the read-all loop asks for the largest page.
   'GET /api/push/subscriptions?limit=200': () => createPushMethods(base).listPushSubscriptions(),
-  // Managed MCP servers. The path-only verbs have always sent `{}`, and still do.
+  // Managed MCP servers. The path-only verbs send no body: the route reads none.
   'GET /api/agents/a%2F1/mcp-servers?limit=200': () => mcp.listAgentMcpServers('a/1'),
   [`POST /api/agents/a%2F1/mcp-servers {"name":"fs","connection":${JSON.stringify(stdio)}}`]: () =>
     mcp.addAgentMcpServer({ agentId: 'a/1', name: 'fs', connection: stdio }),
-  'POST /api/agents/a/mcp-servers/s%2F1/import {}': () =>
+  'POST /api/agents/a/mcp-servers/s%2F1/import': () =>
     mcp.importAgentMcpServer({ agentId: 'a', name: 's/1' }),
   'PATCH /api/agents/a/mcp-servers/s%2F1 {"enabled":false}': () =>
     mcp.updateAgentMcpServer({ agentId: 'a', name: 's/1', enabled: false }),
   'DELETE /api/agents/a/mcp-servers/s%2F1': () => mcp.removeAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/enable {}': () => mcp.enableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/disable {}': () => mcp.disableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/test {}': () => mcp.testAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/enable': () => mcp.enableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/disable': () => mcp.disableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/test': () => mcp.testAgentMcpServer('a', 's/1'),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: '' }),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c","clientSecret":"k"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: 'k' }),
   'POST /api/mcp-servers/s%2F1/tools': () =>
     createGlobalMcpMethods(base).checkGlobalMcpServerTools('s/1'),
+  // Marketplace. A package name with a slash in it goes out escaped; a space in a query goes out as `+`.
+  'GET /api/marketplace/packages/%40org%2Fname?marketplace=mk': () =>
+    market.getMarketplacePackage('@org/name', 'mk'),
+  'POST /api/marketplace/packages/%40org%2Fname/preview {"marketplace":"mk"}': () =>
+    market.previewMarketplacePackage('@org/name', { marketplace: 'mk' }),
+  'POST /api/marketplace/packages/n/preview {}': () => market.previewMarketplacePackage('n'),
+  'POST /api/marketplace/packages/n/install {"force":true}': () =>
+    market.installMarketplacePackage('n', { force: true }),
+  'POST /api/marketplace/packages/n/uninstall {"purge":true,"projectPath":"/p"}': () =>
+    market.uninstallMarketplacePackage('n', { purge: true, projectPath: '/p' }),
+  'GET /api/marketplace/updates': () => market.checkMarketplaceUpdates(),
+  'GET /api/marketplace/updates?projectPath=%2Fmy+repo%2B2': () =>
+    market.checkMarketplaceUpdates('/my repo+2'),
+  [`POST /api/marketplace/updates {"apply":true,"targets":[${JSON.stringify(target)}]}`]: () =>
+    market.applyMarketplaceUpdates({ targets: [target] }),
+  // Each target goes back as it was shown.
+  [`POST /api/marketplace/updates {"apply":true,"targets":[${JSON.stringify(target)}],"projectPath":"/p"}`]:
+    () => market.applyMarketplaceUpdates({ targets: [target], projectPath: '/p' }),
+  'POST /api/marketplace/held-back/%40o%2Fn/review': () => market.reviewHeldBackPackage('@o/n'),
+  'GET /api/marketplace/held-back?limit=200': () => market.listHeldBackPackages(),
+  'GET /api/marketplace/dev-links?limit=200': () => market.listDevLinks(),
+  'POST /api/marketplace/dev-links/previews {"path":"/w","scope":"global"}': () =>
+    market.previewDevLink({ path: '/w', scope: 'global' }),
+  'POST /api/marketplace/dev-links {"path":"/w","scope":"global","via":"app"}': () =>
+    market.linkDevLink({ path: '/w', scope: 'global', via: 'app' }),
+  'DELETE /api/marketplace/dev-links/flow?scope=project&projectPath=%2Fw': () =>
+    market.unlinkDevLink('flow', { scope: 'project', projectPath: '/w' }),
+  'GET /api/marketplace/installed?limit=200': () => market.listInstalledPackages(),
+  'GET /api/marketplace/installed?projectPath=%2Fp&verify=true&limit=200': () =>
+    market.listInstalledPackages('/p', { verify: true }),
+  'GET /api/marketplace/installed/%40o%2Fn': () => market.listPackageInstallations('@o/n'),
+  'POST /api/marketplace/packages/n/check-files {}': () => market.checkPackageFiles('n'),
+  'POST /api/marketplace/packages/n/check-files {"projectPath":"/p"}': () =>
+    market.checkPackageFiles('n', { projectPath: '/p' }),
+  'POST /api/marketplace/packages/n/keep-files {"keepKey":"k"}': () =>
+    market.keepPackageFiles('n', { keepKey: 'k' }),
+  'GET /api/marketplace/sources?limit=200': () => market.listMarketplaceSources(),
+  'POST /api/marketplace/sources {"name":"s","source":"github.com/o/r"}': () =>
+    market.addMarketplaceSource({ name: 's', source: 'github.com/o/r' }),
+  'POST /api/marketplace/sources/refreshes {"name":"a/b"}': () =>
+    market.refreshMarketplaceSource('a/b'),
+  'DELETE /api/marketplace/sources?name=a+b%2Fc': () => market.removeMarketplaceSource('a b/c'),
+  // Mesh. An id goes out escaped now (the hand-written calls sent it raw); a space in a query goes out as `+`.
+  'GET /api/mesh/agents?limit=200': () => mesh.listMeshAgents(),
+  'GET /api/mesh/agents?runtime=codex&capability=x+y&limit=200': () =>
+    mesh.listMeshAgents({ runtime: 'codex', capability: 'x y' }),
+  'GET /api/mesh/agents/ag1': () => mesh.getMeshAgent('ag1'),
+  'POST /api/mesh/agents {"path":"/p"}': () => mesh.registerMeshAgent('/p'),
+  'POST /api/mesh/agents {"path":"/p","overrides":{"name":"n"},"approver":"me","scanRoot":"/r"}':
+    () => mesh.registerMeshAgent('/p', { name: 'n' }, 'me', '/r'),
+  'PATCH /api/mesh/agents/ag1 {"name":"x"}': () => mesh.updateMeshAgent('ag1', { name: 'x' }),
+  'DELETE /api/mesh/agents/a%2F1': () => mesh.unregisterMeshAgent('a/1'),
+  'DELETE /api/mesh/agents/ag1/data': () => mesh.deleteAgentData('ag1'),
+  'POST /api/mesh/denied {"path":"/p"}': () => mesh.denyMeshAgent('/p'),
+  'POST /api/mesh/denied {"path":"/p","reason":"why","denier":"me"}': () =>
+    mesh.denyMeshAgent('/p', 'why', 'me'),
+  'GET /api/mesh/denied?limit=200': () => mesh.listDeniedMeshAgents(),
+  'DELETE /api/mesh/denied?path=%2Fa+b': () => mesh.clearMeshDenial('/a b'),
+  'GET /api/agents/pauses?limit=200': () => mesh.listAgentPauses(),
+  'POST /api/agents/a%2F1/pause {"reason":"why"}': () => mesh.pauseAgent('a/1', 'why'),
+  'POST /api/agents/a%2F1/pause {}': () => mesh.pauseAgent('a/1'),
+  'POST /api/agents/a%2F1/resume {}': () => mesh.resumeAgent('a/1'),
+  'GET /api/mesh/status': () => mesh.getMeshStatus(),
+  'GET /api/mesh/topology': () => mesh.getMeshTopology(),
+  'GET /api/mesh/topology?namespace=ns+1': () => mesh.getMeshTopology('ns 1'),
+  'PUT /api/mesh/topology/access {"sourceNamespace":"a","targetNamespace":"b","action":"deny"}':
+    () => mesh.updateMeshAccessRule({ sourceNamespace: 'a', targetNamespace: 'b', action: 'deny' }),
 };
 
 describe('calls on the generated client', () => {

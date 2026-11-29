@@ -525,27 +525,6 @@ describe('ActionStepUpHost', () => {
       expect(screen.queryByLabelText('DorkOS password')).toBeNull();
     });
 
-    it('reads the named reason first, in the shape a page with no stamp gets', async () => {
-      heldWith(
-        {
-          ...VIEW,
-          methods: [],
-          passwordUnavailable: 'extension-risk',
-          blockedBy: [],
-          stale: 'stale-sign-in',
-        },
-        [200, {}]
-      );
-      render(<ActionStepUpHost />);
-      void ask();
-      expect(
-        await screen.findByText(
-          'Something changed after you signed in. Sign in again, then try once more.'
-        )
-      ).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'How to fix' })).toBeNull();
-    });
-
     it('never reloads for a mini app that is really there: it stays named', async () => {
       heldWith(
         {

@@ -1,7 +1,7 @@
 /**
  * One person bar, three doors (DOR-4978, Security's parity rows): a hand route
  * that keeps `refusedNotAPerson` (the wrapper every such route runs, and for
- * every refusal also the real `POST /api/extensions/:id/approve`), a
+ * every refusal also the real `PUT /api/extensions/:id/run-approval`), a
  * capability's REST path behind `http.callerBar: 'person'`
  * (`POST /api/extensions/:id/dismiss-approval`) and
  * `POST /api/capabilities/{id}/invoke` answer every case with the same status,
@@ -102,18 +102,19 @@ function app(): Hono<ApiEnv> {
   return router;
 }
 
-/** One POST, as the app's listener hands it over (from this computer). */
+/** One write (a POST unless named), as the app's listener hands it over (from this computer). */
 async function post(
   router: Hono<ApiEnv>,
   url: string,
   body: unknown,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  method = 'POST'
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   const res = await router.request(
     url,
     {
-      method: 'POST',
+      method,
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
     },
@@ -121,7 +122,7 @@ async function post(
       incoming: {
         headers: { host: 'localhost', 'content-type': 'application/json', ...lower },
         socket: { remoteAddress: '127.0.0.1' },
-        method: 'POST',
+        method,
       },
     }
   );
@@ -139,19 +140,19 @@ const DOORS = [
 
 /** For a refusal, the real hand route with the same copy too (it adds its own checks after). */
 const REFUSAL_DOORS = [
-  ['the approve hand route', '/api/extensions/my-ext/approve', {}],
+  ['the approve hand route', '/api/extensions/my-ext/run-approval', {}, 'PUT'],
   ...DOORS,
 ] as const;
 
 /** Every door's answer: status, code and sentence. */
 async function answers(
   headers: Record<string, string> = {},
-  doors: readonly (readonly [string, string, object])[] = DOORS
+  doors: readonly (readonly [string, string, object, string?])[] = DOORS
 ): Promise<{ status: number; code: unknown; detail: unknown }[]> {
   const server = app();
   const out = [];
-  for (const [, url, body] of doors) {
-    const res = await post(server, url, body, headers);
+  for (const [, url, body, method] of doors) {
+    const res = await post(server, url, body, headers, method);
     out.push({ status: res.status, code: res.body.code, detail: res.body.detail });
   }
   return out;
@@ -227,12 +228,13 @@ describe('who it lets through, on every door', () => {
     fs.mkdirSync(folder(), { recursive: true });
     await post(
       server,
-      '/api/extensions/my-ext/remove',
+      '/api/extensions/my-ext/installation',
       {},
-      { Authorization: 'Bearer made-up-key' }
+      { Authorization: 'Bearer made-up-key' },
+      'DELETE'
     );
     fs.mkdirSync(folder(), { recursive: true });
-    await post(server, '/api/extensions/my-ext/remove', {});
+    await post(server, '/api/extensions/my-ext/installation', {}, {}, 'DELETE');
     const actors = activity.emit.mock.calls.map((call) => {
       const event = (call as unknown as [{ actorType: string; actorLabel: string }])[0];
       return [event.actorType, event.actorLabel];
