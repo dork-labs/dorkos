@@ -107,19 +107,15 @@ function literalBlock(text, name) {
 }
 
 /**
- * The security path pattern from a value in either spelling: one entry per line
- * (more than one line: joined by {@link joinPathEntries}), or the single-line
- * pattern the list was written as before (one line: as it is). Both are read so
- * the switch to one entry per line can land while the queue still runs this
- * file from main; the next change reads only the lines.
+ * The security path pattern from the gate's env: the list, one entry per line,
+ * joined by {@link joinPathEntries}. The single-line spelling the list was
+ * written as before is no longer read (#4699 bridged the switch).
  *
- * @param {string | undefined} value - The list or the pattern.
+ * @param {string | undefined} value - The list.
  * @returns {string} The pattern.
  */
 export function pathPatternOf(value) {
-  if (typeof value !== 'string' || value.trim() === '')
-    throw new Error('Security path list missing');
-  return value.trim().includes('\n') ? joinPathEntries(value) : value.trim();
+  return joinPathEntries(value);
 }
 
 /** The workflow is the sole security-path list, shared by both read-only tools. */
@@ -131,18 +127,13 @@ export function securityPathPattern() {
 
 /**
  * The security path pattern a gate workflow's text holds: its
- * `SECURITY_PATH_PATTERN` literal block (one entry per line), or, as written
- * before, its single quoted line.
+ * `SECURITY_PATH_PATTERN` literal block, one entry per line.
  *
  * @param {string} text - The workflow file.
  * @returns {string} The pattern.
  */
 export function pathPatternFromWorkflow(text) {
-  const block = literalBlock(text, 'SECURITY_PATH_PATTERN');
-  if (block !== undefined) return joinPathEntries(block);
-  const pattern = /^ {2}SECURITY_PATH_PATTERN: '(.+)'$/m.exec(text)?.[1];
-  if (!pattern) throw new Error('Security path list missing');
-  return pattern;
+  return joinPathEntries(literalBlock(text, 'SECURITY_PATH_PATTERN'));
 }
 
 /** The P0 deep-review list, read from the same workflow file as {@link securityPathPattern}. */
