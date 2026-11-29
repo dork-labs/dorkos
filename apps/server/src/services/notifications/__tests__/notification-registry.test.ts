@@ -240,7 +240,6 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     fingerprint: 'fp-1',
   },
   'agent.folder_rules_too_long': { agentId: 'agent-1', agentName: 'Scout', hash: 'h-1' },
-  'program.carried_over': { names: ['Nightly report'], total: 1, fingerprint: 'fp-3' },
   'extension.stopped': {
     extensionId: 'people',
     name: 'People',
@@ -336,8 +335,6 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'signin.check_removed': 'notable',
   'agent.secret_files': 'notable',
   'agent.folder_rules_too_long': 'notable',
-  // Carried-over programs still reach all chats: the owner sets each (DOR-5313).
-  'program.carried_over': 'notable',
   // The fixture is a restart: history only. One that stays off is notable (DOR-4785).
   'extension.stopped': 'quiet',
   // A start a mini app was answered for never ran: worth a glance (DOR-5232).
@@ -451,7 +448,6 @@ describe('notification registry', () => {
       'mcp-server.reserved_name',
       'mcp-server.tool_added',
       'mention.received',
-      'program.carried_over',
       'report.daily',
       'report.undelivered',
       'run.completed',

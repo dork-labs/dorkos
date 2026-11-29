@@ -2,25 +2,30 @@
  * A program is never the person, on a read too (DOR-5313, Security t2d). With
  * login off a read asks for no person session, so before this a request
  * carrying a live key passed every person-only read that `clearsTheAgentBar`
- * or `refuseUnlessAccountOwner` guards. One row for each hand route those bars
- * guard on a read, behind the real `/api` chain and its session gate, with a
- * live key; the computers' reads and the capability mount's read answers have
- * their rows beside their own tests (`computers.test.ts`,
- * `capability-request-facts.test.ts`).
+ * or `refuseUnlessAccountOwner` guards. The fix is in `clearsTheAgentBar`
+ * itself; these rows prove it on the hand routes whose reads it changed, each
+ * behind the real `/api` chain and its session gate, with a live key, and
+ * each with the person's own answer beside it. The computers' reads and the
+ * capability mount's read answers have their rows beside their own tests
+ * (`computers.test.ts`, `capability-request-facts.test.ts`).
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
+import { initCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
+import type { GlobalMcpStore } from '../../services/mesh/global-mcp/global-mcp-store.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
+import cloudRoutes from '../cloud.js';
 import { createDebugRoutes } from '../debug.js';
 import { createLocalBrowserRoutes } from '../local-browser.js';
+import { createMcpServerRoutes } from '../mcp-servers.js';
 
 const target = swappableServer();
 const KEY = 'live-key-for-guarded-reads';
@@ -32,35 +37,76 @@ beforeAll(() => {
   initConfigManager(home);
 });
 afterAll(() => rmSync(home, { recursive: true, force: true }));
+afterEach(() => vi.restoreAllMocks());
 
 useProgramKeys([{ bearer: KEY, keyId: 'key-guarded-reads', userId: 'user-program' }]);
 
+/** The same read, once with the key and once as the person at this computer. */
+async function both(url: string) {
+  const program = await request(target.server).get(url).set('Authorization', `Bearer ${KEY}`);
+  const person = await request(target.server).get(url);
+  return { program, person };
+}
+
 describe('with login off, a key is refused where only the person reads', () => {
   it('GET /api/debug/doc-channels (the agent bar)', async () => {
+    const snapshot = { channels: [] };
+    const deps = { docChannelMetrics: { readCommittedSnapshot: () => snapshot } };
     target.mount(
-      honoGroupListener({ path: '/api/debug', routes: createDebugRoutes(() => undefined) })
+      honoGroupListener({ path: '/api/debug', routes: createDebugRoutes(() => deps as never) })
     );
-    const program = await request(target.server)
-      .get('/api/debug/doc-channels')
-      .set('Authorization', `Bearer ${KEY}`);
+    const { program, person } = await both('/api/debug/doc-channels');
     expect(program.status).toBe(403);
     expect(program.body.code).toBe('owner_only');
-    // The person at this computer gets past the bar to the read itself.
-    expect((await request(target.server).get('/api/debug/doc-channels')).status).not.toBe(403);
+    expect(person.status).toBe(200);
+    expect(person.body).toEqual(snapshot);
   });
 
-  it('GET /api/local-browser/* (the account-owner bar)', async () => {
-    const service = {} as LocalBrowserService;
+  it('GET /api/local-browser/capabilities (the account-owner bar)', async () => {
+    const service = { capabilities: () => ({ browsers: [] }) } as never as LocalBrowserService;
     target.mount(
       honoGroupListener({ path: '/api/local-browser', routes: createLocalBrowserRoutes(service) })
     );
-    const program = await request(target.server)
-      .get('/api/local-browser/status')
-      .set('Authorization', `Bearer ${KEY}`);
+    const { program, person } = await both('/api/local-browser/capabilities');
     expect(program.status).toBe(403);
     expect(program.body.code).toBe('owner_only');
-    // The person at this computer gets past both bars to the route itself.
-    const person = await request(target.server).get('/api/local-browser/status');
-    expect(['owner_only', 'operator_only']).not.toContain(person.body.code);
+    expect(person.status).toBe(200);
+    expect(person.body).toEqual({ browsers: [] });
+  });
+
+  describe('the global MCP servers (the agent bar)', () => {
+    const store = {
+      list: () => [{ name: 'files' }],
+      has: (name: string) => name === 'files',
+    } as never as GlobalMcpStore;
+    beforeAll(() =>
+      target.mount(
+        honoGroupListener({ path: '/api/mcp-servers', routes: createMcpServerRoutes(store) })
+      )
+    );
+
+    it.each([
+      ['GET /api/mcp-servers', '/api/mcp-servers', { servers: [{ name: 'files' }] }],
+      ['GET /api/mcp-servers/:name/allows', '/api/mcp-servers/files/allows', { allows: [] }],
+    ])('%s', async (_label, url, answer) => {
+      const { program, person } = await both(url);
+      expect(program.status).toBe(403);
+      expect(program.body.code).toBe('person_only');
+      expect(person.status).toBe(200);
+      expect(person.body).toEqual(answer);
+    });
+  });
+
+  it('GET /api/cloud/account-link never shows a key the code waiting for approval', async () => {
+    const manager = initCloudLinkManager();
+    const pending = { userCode: 'WXYZ7890', verificationUri: 'https://x/activate', expiresAt: 'x' };
+    vi.spyOn(manager, 'getStatus').mockReturnValue({ state: 'pending', pending } as never);
+    target.mount(honoGroupListener({ path: '/api/cloud', routes: cloudRoutes }));
+    const { program, person } = await both('/api/cloud/account-link');
+    // A key that saw the code could link this computer to an account of its own.
+    expect(program.status).toBe(200);
+    expect(program.body).toEqual({ state: 'pending' });
+    expect(person.status).toBe(200);
+    expect(person.body.pending).toEqual(pending);
   });
 });

@@ -133,38 +133,46 @@ export function getProgram(db: Db, ownerId: string, programId: string): StoredPr
 }
 
 /**
- * Write what the owner set for a program, and its name. Setting the reach
- * clears the upgrade's carried-over mark: the reach is now chosen.
+ * Write what the owner set for a program, and its name: only the fields the
+ * change names, merged onto the row as it stands inside one transaction, so a
+ * rename never writes back a level another change just lowered. Setting the
+ * reach clears the upgrade's carried-over mark: the reach is now chosen.
  *
  * @param db - The server's database.
- * @param current - The program as read just before, under the same owner.
+ * @param programId - The key's record id, already checked to be the owner's.
  * @param change - What to change.
  * @param setBy - The account that made the change.
  */
 export function writeProgram(
   db: Db,
-  current: StoredProgram,
+  programId: string,
   change: ProgramChange,
   setBy: string
 ): void {
-  const level = change.level === undefined ? current.level : change.level;
-  const values = {
-    levelJson: level === null ? null : JSON.stringify(level),
-    wordsTrusted: change.wordsTrusted ?? current.wordsTrusted,
-    reach: change.reach ?? current.reach,
-    carriedOver: change.reach === undefined ? current.carriedOver : false,
-    setBy,
-    updatedAt: new Date().toISOString(),
-  };
   db.transaction((tx) => {
+    const row = tx.select().from(programCallers).where(eq(programCallers.keyId, programId)).get();
+    const level =
+      change.level === undefined
+        ? (row?.levelJson ?? null)
+        : change.level === null
+          ? null
+          : JSON.stringify(change.level);
+    const values = {
+      levelJson: level,
+      wordsTrusted: change.wordsTrusted ?? row?.wordsTrusted ?? false,
+      reach: change.reach ?? row?.reach ?? 'own',
+      carriedOver: change.reach === undefined ? (row?.carriedOver ?? false) : false,
+      setBy,
+      updatedAt: new Date().toISOString(),
+    };
     if (change.name !== undefined) {
       tx.update(apikey)
         .set({ name: change.name, updatedAt: new Date() })
-        .where(eq(apikey.id, current.programId))
+        .where(eq(apikey.id, programId))
         .run();
     }
     tx.insert(programCallers)
-      .values({ keyId: current.programId, ...values })
+      .values({ keyId: programId, ...values })
       .onConflictDoUpdate({ target: programCallers.keyId, set: values })
       .run();
   });
@@ -195,21 +203,4 @@ export function sweepOrphanedPrograms(db: Db): number {
     .where(sql`${programCallers.keyId} NOT IN (SELECT ${apikey.id} FROM ${apikey})`)
     .run();
   return result.changes;
-}
-
-/**
- * The names of the programs whose reach is still the one an upgrade kept, for
- * the owner's notice (spec §8.5), oldest key first.
- *
- * @param db - The server's database.
- */
-export function carriedOverPrograms(db: Db): { programId: string; name: string }[] {
-  return selectPrograms(db)
-    .where(and(eq(programCallers.carriedOver, true), isNull(credentialMarks.keyId)))
-    .all()
-    .sort(
-      (a, b) =>
-        a.createdAt.getTime() - b.createdAt.getTime() || (a.programId < b.programId ? -1 : 1)
-    )
-    .map((row) => ({ programId: row.programId, name: nameOf(row.name, row.start) }));
 }

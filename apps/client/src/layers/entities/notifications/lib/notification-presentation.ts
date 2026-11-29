@@ -145,8 +145,6 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'agent.secret_files': ShieldAlert,
   // An agent's folder allow list too long for its approval card (DOR-4455).
   'agent.folder_rules_too_long': ShieldAlert,
-  // Programs an upgrade carried over still reach all chats (DOR-5313).
-  'program.carried_over': KeyRound,
   'shell.check_down': ShieldAlert,
   'report.undelivered': MailX,
   // An agent moved or dropped a promise it made to the person (DOR-3034).
@@ -341,9 +339,7 @@ export function notificationLink(notification: NotificationDTO): NotificationLin
   if (
     kind === 'step-up.remote-refused' ||
     kind === 'signin.check_added' ||
-    kind === 'signin.check_removed' ||
-    // Programs live in Settings → Security (DOR-5313).
-    kind === 'program.carried_over'
+    kind === 'signin.check_removed'
   )
     return { ...appRoutes.home(), search: { settings: 'security' } };
   if (kind === 'agent.unreachable') {

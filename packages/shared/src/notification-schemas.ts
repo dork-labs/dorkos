@@ -220,11 +220,6 @@ export const NOTIFICATION_KINDS = [
    */
   'agent.folder_rules_too_long',
   /**
-   * Programs an upgrade carried over still reach all chats at the lowest
-   * level (DOR-5313). One notice lists them, until each one is set.
-   */
-  'program.carried_over',
-  /**
    * A Claude account folder holds a sign-in DorkOS has not seen there before,
    * or a different one than it had (DOR-3245). Nothing pauses: DorkOS just
    * stops picking that folder on its own until the person confirms it.

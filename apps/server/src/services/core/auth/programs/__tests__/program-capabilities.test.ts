@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apikey, eq, user as userTable } from '@dorkos/db';
-import type { ProgramLevel } from '@dorkos/shared/program-schemas';
+import { PROGRAM_NAME_MAX, type ProgramLevel } from '@dorkos/shared/program-schemas';
 
-import type { AccountIds } from '../../../../audit/account-ids.js';
+import { AccountIds } from '../../../../audit/account-ids.js';
 import type { AuditLog } from '../../../../audit/audit-log.js';
 import { initAuditTrail, recordAudit, resetAuditTrail } from '../../../../audit/audit-trail.js';
 import { logger } from '../../../../../lib/logger.js';
@@ -21,12 +21,17 @@ import { personBarPassed } from '../../../capabilities/context/owner-authority.j
 import {
   ConfirmFirstRequired,
   personConfirmed,
+  type FrontDoorConfirmFirst,
 } from '../../../capabilities/declarations/confirm-first.js';
 import { resetHeldStepUpsForTests } from '../../step-up/step-up-holds.js';
 import { decideSessionGate } from '../../session-gate.js';
 import { createCapabilityHttpRoutes } from '../../../../../routes/capability-http.js';
 import { frontDoorStepUpHarness } from '../../../../../routes/__tests__/front-door-step-up-harness.js';
-import { programDomain, type ProgramDeps } from '../program-capabilities.js';
+import {
+  programDomain,
+  updateProgramCapability,
+  type ProgramDeps,
+} from '../program-capabilities.js';
 import { programDepsFor } from '../program-deps.js';
 
 const home = mkdtempSync(path.join(tmpdir(), 'dorkos-programs-'));
@@ -37,7 +42,7 @@ let registry: ReturnType<typeof composeRegistry>;
 
 const owner = frontDoorStepUpHarness(() => {
   const ownerId = () => owner.db().select().from(userTable).get()?.id ?? null;
-  deps = programDepsFor(owner.db(), home, () => {}, recordAudit, ownerId).programDeps;
+  deps = programDepsFor(owner.db(), home, recordAudit, ownerId).programDeps;
   registry = composeRegistry([programDomain], { logger: logger as never, programDeps: deps });
   return [
     {
@@ -51,14 +56,19 @@ const owner = frontDoorStepUpHarness(() => {
 });
 
 /** Every audit row asked for. */
-let audited: unknown[] = [];
+let audited: { action: string; actor: { kind: string; accountId: string } }[] = [];
 
 beforeEach(() => {
   resetHeldStepUpsForTests();
   audited = [];
+  // The real actor path: the request's audit scope, resolved against the real owner.
+  const readOwnerAccount = () => {
+    const row = owner.db().select().from(userTable).get();
+    return row ? { id: row.id, name: row.name } : null;
+  };
   initAuditTrail({
-    log: { record: (row: unknown) => (audited.push(row), row) } as never as AuditLog,
-    accounts: new Proxy({}, { get: () => () => 'made-up-actor' }) as AccountIds,
+    log: { record: (row: never) => (audited.push(row), row) } as never as AuditLog,
+    accounts: new AccountIds({ db: owner.db(), installId: 'inst-1', readOwnerAccount }),
   });
 });
 afterAll(() => resetAuditTrail());
@@ -76,8 +86,8 @@ async function make(body: Record<string, unknown>) {
 async function seed(name: string, level: ProgramLevel | null = null, reach: 'own' | 'all' = 'own') {
   const ownerId = deps.ownerId()!;
   const made = await deps.createKey(ownerId, name);
-  const { writeProgram, getProgram } = await import('../program-store.js');
-  writeProgram(owner.db(), getProgram(owner.db(), ownerId, made.id)!, { level, reach }, ownerId);
+  const { writeProgram } = await import('../program-store.js');
+  writeProgram(owner.db(), made.id, { level, reach }, ownerId);
   return made;
 }
 
@@ -104,9 +114,53 @@ describe('making a program', () => {
       expect(audited).toContainEqual(
         expect.objectContaining({ action: 'program.created', outcome: 'ok' })
       );
+      const ownerId = deps.ownerId()!;
+      const changed = await patch(made.programId, { name: 'Nightly' });
+      expect(changed.status).toBe(200);
+      expect((await owner.call('delete', `/api/programs/${made.programId}`)).status).toBe(204);
+      // Each as the person who did it: never the program, never DorkOS.
+      const programRows = audited.filter(({ action }) => action.startsWith('program.'));
+      expect(programRows.map(({ action, actor }) => [action, actor.kind, actor.accountId])).toEqual(
+        [
+          ['program.created', 'person', ownerId],
+          ['program.updated', 'person', ownerId],
+          ['program.revoked', 'person', ownerId],
+        ]
+      );
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
+  });
+
+  it('never shows the key in an error, and takes back a key whose making failed', async () => {
+    const minted = vi.spyOn(deps, 'createKey');
+    vi.spyOn(deps, 'audit').mockImplementationOnce(() => {
+      throw new Error('The audit table is closed');
+    });
+    const spies = (['debug', 'info', 'warn', 'error'] as const).map((l) => vi.spyOn(logger, l));
+    try {
+      const asked = await owner.call('post', '/api/programs').send({ name: 'Fails late' });
+      const done = await owner.confirm(asked.body.heldActionId as string);
+      expect(done.body).toMatchObject({ ok: true, status: 500 });
+      const { id, key } = await minted.mock.results[0]!.value;
+      expect(JSON.stringify(done.body)).not.toContain(key);
+      expect(JSON.stringify(spies.map((spy) => spy.mock.calls))).not.toContain(key);
+      expect(owner.db().select().from(apikey).where(eq(apikey.id, id)).get()).toBeUndefined();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('refuses a name one over the limit with 400, before any hold, on make and rename', async () => {
+    const made = await seed('Short');
+    const long = 'n'.repeat(PROGRAM_NAME_MAX + 1);
+    const create = await owner.call('post', '/api/programs').send({ name: long });
+    expect(create.status).toBe(400);
+    expect((await patch(made.id, { name: long, reach: 'all' })).status).toBe(400);
+    // At the limit, both doors take it: the same limit Better Auth holds a key's name to.
+    const atLimit = await make({ name: 'n'.repeat(PROGRAM_NAME_MAX) });
+    expect(atLimit.name).toHaveLength(PROGRAM_NAME_MAX);
+    expect((await patch(made.id, { name: 'm'.repeat(PROGRAM_NAME_MAX) })).status).toBe(200);
   });
 
   it('answers with Cache-Control: no-store on the door and on the confirm', async () => {
@@ -135,6 +189,23 @@ describe('changing a program (Security t1j round 2)', () => {
     expect(asked.status).toBe(428);
     const done = await owner.confirm(asked.body.heldActionId as string);
     expect(done.body).toMatchObject({ ok: true, result: { level: { reach: 'edit' } } });
+  });
+
+  it('says on the sheet what it gives, in the Files & commands picker’s words', async () => {
+    const made = await seed('Nightly report');
+    const sheetFor = (change: Record<string, unknown>) =>
+      (updateProgramCapability.confirmFirst as FrontDoorConfirmFirst<never>).sheet(
+        { programDeps: deps } as never,
+        { programId: made.id, ...change } as never
+      );
+    expect(sheetFor({ level: { asks: 'when-risky', reach: 'workspace' } })).toMatchObject({
+      reason: 'Let Nightly report run at Act.',
+      notes: ['It runs at Act.'],
+    });
+    expect(sheetFor({ reach: 'all', wordsTrusted: true })).toMatchObject({
+      reason: 'Give Nightly report more power.',
+      notes: ['Its messages count as yours.', 'It can read every chat.'],
+    });
   });
 
   it('runs a change that only lowers, narrows or renames at once', async () => {
@@ -224,7 +295,28 @@ describe('a program that is not yours', () => {
 });
 
 describe('listing', () => {
-  it('pages newest first, with an id tie-break, and never a key', async () => {
+  it('pages newest first, with an id tie-break, with no repeat or gap', async () => {
+    // Three keys made in the same instant: only the id can order them.
+    const tied = [await seed('Tie 1'), await seed('Tie 2'), await seed('Tie 3')];
+    const instant = new Date(Date.UTC(2030, 0, 1));
+    for (const { id } of tied) {
+      owner.db().update(apikey).set({ createdAt: instant }).where(eq(apikey.id, id)).run();
+    }
+    const ownerId = deps.ownerId()!;
+    const expected = owner
+      .db()
+      .select({ id: apikey.id, at: apikey.createdAt })
+      .from(apikey)
+      .where(eq(apikey.referenceId, ownerId))
+      .all()
+      .sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1))
+      .map((row) => row.id);
+    expect(expected.slice(0, 3)).toEqual(
+      tied
+        .map((t) => t.id)
+        .sort()
+        .reverse()
+    );
     const seen: string[] = [];
     let cursor: string | null = null;
     do {
@@ -234,11 +326,10 @@ describe('listing', () => {
       );
       expect(res.status).toBe(200);
       expect(res.body.programs.length).toBeLessThanOrEqual(2);
-      seen.push(...res.body.programs.map((p: { createdAt: string }) => p.createdAt));
+      seen.push(...res.body.programs.map((p: { programId: string }) => p.programId));
       cursor = res.body.nextCursor;
     } while (cursor);
-    expect([...seen].sort().reverse()).toEqual(seen);
-    expect(seen.length).toBeGreaterThan(2);
+    expect(seen).toEqual(expected);
   });
 });
 

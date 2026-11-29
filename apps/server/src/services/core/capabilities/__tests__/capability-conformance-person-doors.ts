@@ -26,6 +26,7 @@ export const conformancePersonDoorDeps: Pick<
     savedKey: { refresh: async () => undefined, id: async () => undefined, idNow: () => undefined },
     ownerId: () => undefined,
     createKey: async () => ({ id: 'conformance-key', key: 'conformance-key' }),
+    removeKey: () => undefined,
     audit: () => undefined,
   },
   // `/api/extensions`: behind the person bar, so a call with no mount pass is refused

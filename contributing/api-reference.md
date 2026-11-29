@@ -421,9 +421,10 @@ A program is one of the owner's API keys, with what the owner set for it: a leve
 - **The key.** Only `program.create`'s answer carries it, in `key` (`readOnly` and `x-sensitive` in the API document, a placeholder example). The door and the step-up confirm answer with `Cache-Control: no-store`. No list, update, problem detail, log line or audit row carries a key or its first characters.
 - **`programId`** is the key's record id. An unknown id and another account's id answer the same `404`.
 - **The command line's own key** (`<dork home>/api-key`, read at boot and whenever the file changes) is never raised or trusted: such an update answers `400 invalid_request`, "This is the command line’s own key. Make a separate key to do more." It may still be renamed or lowered, and `savedKey` marks it in a program's view.
-- **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level. Boot tells the owner, by name, in one Inbox notice (`program.carried_over`), until each one's reach is set.
+- **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level, until the owner sets each one's reach. The owner's notice about them comes with Settings' Programs page.
+- **The name** is 1 to 32 characters (`PROGRAM_NAME_MAX`), the limit Better Auth's api-key plugin holds a key's name to; making and renaming both refuse a longer one with `400` before any hold.
 - **Where they answer.** A program is an API key, so the four doors are refused over Wi-Fi, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
-- The CLI's one verb is `dorkos program list`. A call carrying a key is that program, so it is told "Programs are managed in the app, in Settings."
+- The CLI's one verb is `dorkos program list`. A call carrying a key is that program, so it is told "Only a person can see programs, and this command sent a key."
 
 ## SSE Streaming
 

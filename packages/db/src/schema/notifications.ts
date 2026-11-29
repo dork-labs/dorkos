@@ -84,7 +84,6 @@ export const notifications = sqliteTable(
         'web.new_device',
         'agent.secret_files',
         'agent.folder_rules_too_long',
-        'program.carried_over',
         'account.signin_review',
         'shell.check_down',
         'report.undelivered',

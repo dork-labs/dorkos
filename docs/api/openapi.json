@@ -18535,7 +18535,6 @@
           "signin.check_removed",
           "agent.secret_files",
           "agent.folder_rules_too_long",
-          "program.carried_over",
           "account.signin_review",
           "shell.check_down",
           "report.undelivered",
@@ -83102,7 +83101,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80,
+                    "maxLength": 32,
                     "description": "What the owner calls it."
                   },
                   "level": {
@@ -83685,7 +83684,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80,
+                    "maxLength": 32,
                     "description": "What the owner calls it."
                   },
                   "level": {

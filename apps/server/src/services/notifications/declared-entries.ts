@@ -91,10 +91,6 @@ import {
   type McpReservedNamePayloads,
 } from '../mesh/global-mcp/global-mcp-reserved-name-notice.js';
 import {
-  PROGRAM_CARRIED_OVER_ENTRIES,
-  type ProgramCarriedOverPayloads,
-} from './emitters/program-carried-over.js';
-import {
   EXTENSION_STOPPED_ENTRIES,
   type ExtensionStoppedPayloads,
 } from '../extensions/isolation/notices/extension-stopped-notice.js';
@@ -122,7 +118,6 @@ export interface DeclaredPayloads
     ComposioWriteNoticePayloads,
     McpToolAddedPayloads,
     McpReservedNamePayloads,
-    ProgramCarriedOverPayloads,
     TodoChangePayloads,
     FolderRulesTooLongPayloads,
     ExtensionStoppedPayloads,
@@ -146,7 +141,6 @@ export const DECLARED_ENTRIES = {
   ...COMPOSIO_WRITE_NOTICE_ENTRIES,
   ...MCP_TOOL_ADDED_ENTRIES,
   ...MCP_RESERVED_NAME_ENTRIES,
-  ...PROGRAM_CARRIED_OVER_ENTRIES,
   ...TODO_CHANGE_ENTRIES,
   ...FOLDER_RULES_TOO_LONG_ENTRIES,
   ...EXTENSION_STOPPED_ENTRIES,
@@ -176,7 +170,6 @@ export const DECLARED_WIRED_KINDS = [
   'connector.write_available',
   'mcp-server.tool_added',
   'mcp-server.reserved_name',
-  'program.carried_over',
   'todo.changed',
   'agent.folder_rules_too_long',
   'extension.stopped',

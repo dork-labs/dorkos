@@ -1,8 +1,8 @@
 /**
  * What boot does for programs (DOR-5313): it learns which key is the command
- * line's own from `<dork home>/api-key`, sweeps rows whose key is gone, and
- * tells the owner, by name, about the programs an upgrade carried over until
- * each is set. On a real database with real migrations.
+ * line's own from `<dork home>/api-key` and sweeps rows whose key is gone. And
+ * the store's write, which changes only what it is asked to. On a real
+ * database with real migrations.
  */
 import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,11 +11,6 @@ import { defaultKeyHasher } from '@better-auth/api-key';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { apikey, createDb, programCallers, runMigrations, type Db } from '@dorkos/db';
 
-import {
-  notificationEntry,
-  resolvePerKind,
-} from '../../../../notifications/notification-registry.js';
-import { sayCarriedOverPrograms } from '../carried-over-notice.js';
 import { createSavedKeyRef } from '../saved-key.js';
 import { getProgram, sweepOrphanedPrograms, writeProgram } from '../program-store.js';
 
@@ -70,6 +65,18 @@ describe('the command line’s saved key', () => {
     unlinkSync(path.join(home, 'api-key'));
     expect(await saved.id()).toBeUndefined();
   });
+
+  it('answers the last id while it reads a changed file, never none', async () => {
+    await key('key-a', 'bearer-a');
+    await key('key-b', 'bearer-b-longer');
+    writeFileSync(path.join(home, 'api-key'), 'bearer-a');
+    const saved = createSavedKeyRef(db, home);
+    expect(await saved.id()).toBe('key-a');
+    writeFileSync(path.join(home, 'api-key'), 'bearer-b-longer');
+    const reading = saved.id();
+    expect(saved.idNow()).toBe('key-a');
+    expect(await reading).toBe('key-b');
+  });
 });
 
 describe('the boot sweep', () => {
@@ -90,43 +97,24 @@ describe('the boot sweep', () => {
   });
 });
 
-describe('the owner’s carried-over notice', () => {
-  it('names what is left, oldest first, and stops once each is set', async () => {
-    await key('key-1', 'one', 'Nightly report', 1);
-    await key('key-2', 'two', null, 2);
-    await key('key-3', 'three', 'Set already', 3);
+describe('a program’s write', () => {
+  it('changes only the fields it names, so a rename never undoes a lowering', async () => {
+    await key('key-1', 'one', 'Nightly report');
     carried('key-1');
-    carried('key-2');
-    const said: unknown[] = [];
-    expect(sayCarriedOverPrograms(db, (p) => said.push(p))).toBe(2);
-    expect(said[0]).toMatchObject({ names: ['Nightly report', 'Program dk_ab'], total: 2 });
-    // Setting one's reach clears its mark; the set left is new, so the notice is new.
-    writeProgram(db, getProgram(db, 'owner', 'key-1')!, { reach: 'own' }, 'owner');
-    expect(sayCarriedOverPrograms(db, (p) => said.push(p))).toBe(1);
-    const [first, second] = said as { fingerprint: string; names: string[] }[];
-    expect(second!.names).toEqual(['Program dk_ab']);
-    expect(second!.fingerprint).not.toBe(first!.fingerprint);
-    writeProgram(db, getProgram(db, 'owner', 'key-2')!, { reach: 'all' }, 'owner');
-    expect(sayCarriedOverPrograms(db, (p) => said.push(p))).toBe(0);
-    expect(said).toHaveLength(2);
-  });
-});
-
-describe('the notice’s words', () => {
-  const entry = notificationEntry('program.carried_over');
-  it('names the programs, keeps to the spec’s line, and never leaves the app', () => {
-    expect(entry.title({ names: ['Nightly report'], total: 1, fingerprint: 'f' })).toBe(
-      'Nightly report reaches all chats'
-    );
-    expect(entry.title({ names: ['A', 'B', 'C'], total: 5, fingerprint: 'f' })).toBe(
-      'A, B, C and 2 more reach all chats'
-    );
-    expect(entry.title({ names: ['Bad‮name'], total: 1, fingerprint: 'f' })).toBe(
-      'Bad?name reaches all chats'
-    );
-    expect(entry.body?.({ names: [], total: 0, fingerprint: 'f' })).toBe(
-      'These programs run at the lowest level and reach all chats. Change them in Settings.'
-    );
-    expect(resolvePerKind(entry.relay, { names: [], total: 0, fingerprint: 'f' })).toBe('never');
+    const level = { asks: 'when-risky', reach: 'workspace' } as const;
+    writeProgram(db, 'key-1', { level, wordsTrusted: true }, 'owner');
+    // A lowering, then a rename made from a read taken before it.
+    writeProgram(db, 'key-1', { level: null }, 'owner');
+    writeProgram(db, 'key-1', { name: 'Nightly sales' }, 'owner');
+    expect(getProgram(db, 'owner', 'key-1')).toMatchObject({
+      name: 'Nightly sales',
+      level: null,
+      wordsTrusted: true,
+      reach: 'all',
+      carriedOver: true,
+    });
+    // Setting the reach, even to the same one, is a choice: the mark goes.
+    writeProgram(db, 'key-1', { reach: 'all' }, 'owner');
+    expect(getProgram(db, 'owner', 'key-1')).toMatchObject({ reach: 'all', carriedOver: false });
   });
 });

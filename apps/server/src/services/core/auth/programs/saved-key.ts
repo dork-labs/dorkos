@@ -32,8 +32,9 @@ export interface SavedKeyRef {
    */
   id(): Promise<string | undefined>;
   /**
-   * The id as last read, without looking at the file: for a check that cannot
-   * wait, such as a hold's sheet. The handler's own check reads {@link id}.
+   * The id as last read, answered at once: for a check that cannot wait, such
+   * as a hold's sheet. A changed file starts a re-read for the next call; the
+   * handler's own check reads {@link id}.
    */
   idNow(): string | undefined;
 }
@@ -59,26 +60,36 @@ export function createSavedKeyRef(db: Db, dorkHome: string): SavedKeyRef {
   let stamp: string | null | undefined;
   let keyId: string | undefined;
 
-  async function read(): Promise<void> {
-    stamp = stampOf(file);
-    keyId = undefined;
-    if (stamp === null) return;
+  /** The id the file names now, or `undefined`; reads and hashes, assigns nothing. */
+  async function lookUp(): Promise<string | undefined> {
     let key: string;
     try {
       key = readFileSync(file, 'utf8').trim();
     } catch {
-      return;
+      return undefined;
     }
-    if (key.length === 0) return;
+    if (key.length === 0) return undefined;
     try {
       const hashed = await defaultKeyHasher(key);
-      keyId = db.select({ id: apikey.id }).from(apikey).where(eq(apikey.key, hashed)).get()?.id;
+      return db.select({ id: apikey.id }).from(apikey).where(eq(apikey.key, hashed)).get()?.id;
     } catch (err) {
       // Never the key or the hash: only that it could not be looked up.
       logger.warn('[Programs] Could not look up the command line’s saved key', {
         reason: err instanceof Error ? err.name : 'unknown',
       });
+      return undefined;
     }
+  }
+
+  /**
+   * Read the file again. The id is assigned once, after the hash, so a call
+   * made while it re-reads sees the last id, never a blank one.
+   */
+  async function read(): Promise<void> {
+    const next = stampOf(file);
+    const id = next === null ? undefined : await lookUp();
+    stamp = next;
+    keyId = id;
   }
 
   return {
@@ -87,6 +98,10 @@ export function createSavedKeyRef(db: Db, dorkHome: string): SavedKeyRef {
       if (stamp === undefined || stampOf(file) !== stamp) await read();
       return keyId;
     },
-    idNow: () => keyId,
+    idNow() {
+      // Starts a re-read when the file changed, for the next call; answers now.
+      if (stamp !== undefined && stampOf(file) !== stamp) void read();
+      return keyId;
+    },
   };
 }

@@ -387,10 +387,8 @@ const operatorVerbs = new Set(
 if (operatorVerbs.has(process.argv[2] ?? '')) {
   process.env.DORK_HOME = DORK_HOME;
   const subArgs = process.argv.slice(3);
-  if (process.argv[2] === 'program') {
-    const { runProgramDispatcher } = await import('./commands/program.js');
-    process.exit(await runProgramDispatcher(subArgs));
-  }
+  if (process.argv[2] === 'program')
+    process.exit(await (await import('./commands/program.js')).runProgramDispatcher(subArgs));
   if (process.argv[2] === 'agent') {
     const { runAgentDispatcher } = await import('./commands/agent.js');
     process.exit(await runAgentDispatcher(subArgs));
@@ -516,6 +514,7 @@ Commands:
   browser <sub>        Inspect older saved sign-ins (status|forget)
   agent <sub>          Manage agents (list|show|create|update|permissions) — add --json for machine output
   permissions <sub>    See and change what agents may do (list|set|reset|history)
+  program list         List your programs: your API keys and what each may do
   task <sub>           Manage scheduled tasks (list|create|trigger|runs)
   room export <room>   Save a channel or DM's history as a file (--out|--force)
   activity             Show the activity feed (--actor|--category|--type|--limit)

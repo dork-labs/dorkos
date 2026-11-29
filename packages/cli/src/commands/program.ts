@@ -2,17 +2,21 @@
  * CLI handler for `dorkos program list` (spec `send-to-an-agent` §8.3,
  * DOR-5313): the owner's programs, from `GET /api/programs`.
  *
- * The one program verb. Making, changing and revoking a program happen in the
- * app, in Settings, never here. The list is the person's own, so it works only
- * where the server counts the caller as the person; a call that carries a key
- * (the saved `<dork home>/api-key` or `DORKOS_API_KEY`) is that program, and
- * a program never manages programs, so it is told where programs are managed.
- * No answer carries a key, and this prints none.
+ * The one program verb: making, changing and revoking a program never happen
+ * here. The list is the person's own, so it works only where the server
+ * counts the caller as the person; a call that carries a key (the saved
+ * `<dork home>/api-key` or `DORKOS_API_KEY`) is that program, and a program
+ * never sees programs, so it is told so. No answer carries a key, and this
+ * prints none.
  *
  * @module commands/program
  */
 import { parseArgs } from 'node:util';
-import type { ProgramListPage, ProgramView } from '@dorkos/shared/program-schemas';
+import {
+  programLevelName,
+  type ProgramListPage,
+  type ProgramView,
+} from '@dorkos/shared/program-schemas';
 import { ApiError, apiCall } from '../lib/api-client.js';
 import { printError, printJson, renderTable } from '../lib/operator-output.js';
 import { rethrowUnknownOption } from '../lib/parse-args-error.js';
@@ -21,7 +25,6 @@ import { rethrowUnknownOption } from '../lib/parse-args-error.js';
 export const PROGRAM_HELP = `Usage: dorkos program list [options]
 
 List your programs: your API keys, and what each may do.
-Make, change or revoke a program in the app, in Settings.
 
 Options:
       --limit <n>        How many to show, 1 to 200 (default: 50)
@@ -33,7 +36,7 @@ Examples:
   dorkos program list --json`;
 
 /** What the person is told when the server says only a person may list programs. */
-export const PROGRAMS_IN_THE_APP = 'Programs are managed in the app, in Settings.';
+export const PROGRAMS_PERSON_ONLY = 'Only a person can see programs, and this command sent a key.';
 
 /** Parsed arguments for `dorkos program list`. */
 export interface ProgramListArgs {
@@ -80,10 +83,9 @@ export function parseProgramListArgs(rawArgs: string[]): ProgramListArgs {
   };
 }
 
-/** A program's level in a few words. */
+/** A program's level, by the name an agent's Files & commands picker gives it. */
 function levelText(program: ProgramView): string {
-  if (program.savedKey || program.level === null) return 'lowest';
-  return `asks ${program.level.asks}, ${program.level.reach}`;
+  return programLevelName(program.savedKey ? null : program.level);
 }
 
 /** What a program may read. */
@@ -125,7 +127,7 @@ export async function runProgramList(args: ProgramListArgs): Promise<number> {
     return 0;
   } catch (err) {
     if (err instanceof ApiError && err.status === 403 && err.code === 'person_only') {
-      console.error(PROGRAMS_IN_THE_APP);
+      console.error(PROGRAMS_PERSON_ONLY);
       return 1;
     }
     printError(err);

@@ -15,8 +15,29 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
 
-/** The longest name a program may have. */
-export const PROGRAM_NAME_MAX = 80;
+/**
+ * The longest name a program may have: what Better Auth's api-key plugin
+ * accepts for a key's name (its `maximumNameLength`, 32 by default), so every
+ * door that names a key holds the same limit.
+ */
+export const PROGRAM_NAME_MAX = 32;
+
+/** A program's level by name, the names an agent's Files & commands picker uses. */
+export type ProgramLevelName = 'Read only' | 'Ask first' | 'Act' | 'Full autonomy';
+
+/**
+ * A program's level as a person reads it: the Files & commands picker's names,
+ * word for word (`stopLabel` in the client's trust dial), plus "Read only" for
+ * the lowest level, which reads and changes nothing. A level between two stops
+ * reads as the stop its asking matches.
+ *
+ * @param level - A level, or `null` for the lowest.
+ */
+export function programLevelName(level: ProgramLevel | null): ProgramLevelName {
+  if (level === null || level.reach === 'read') return 'Read only';
+  if (level.asks === 'always') return 'Ask first';
+  return level.asks === 'when-risky' ? 'Act' : 'Full autonomy';
+}
 
 /**
  * A program's level: how often its turns ask and how far they reach, the shape

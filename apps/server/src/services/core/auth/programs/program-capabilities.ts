@@ -32,6 +32,7 @@ import {
   ProgramRevokeInputSchema,
   ProgramUpdateInputSchema,
   ProgramViewSchema,
+  programLevelName,
   type ProgramLevel,
   type ProgramUpdateInput,
   type ProgramView,
@@ -86,17 +87,17 @@ export interface ProgramDeps {
   readonly ownerId: () => string | undefined;
   /** Make a key owned by `ownerId`, through Better Auth's server API. */
   readonly createKey: (ownerId: string, name: string) => Promise<{ id: string; key: string }>;
+  /** Delete a key and its row: for a key made by a create that then failed. */
+  readonly removeKey: (keyId: string) => void;
   /** Records one audit event in the request's scope: the person who made the change. */
   readonly audit: (input: RecordAuditInput) => void;
-  /** Called after a program's reach changes or a program goes, to refresh the owner's notice. */
-  readonly onReachChange?: () => void;
 }
 
 /** What the person bar's refusals say on these doors. */
 const PERSON_COPY = {
   code: 'person_only',
   subject: 'programs',
-  agent: 'Agents can’t manage programs. Programs are managed in the app, in Settings.',
+  agent: 'Agents can’t manage programs. Only a person can.',
 } as const;
 
 /** The person-only door every program capability takes. */
@@ -203,20 +204,43 @@ function auditChange(before: StoredProgram | undefined, change: ProgramChange): 
   return out;
 }
 
-/** The sheet's quiet lines: what the program would be, in plain words. */
+/**
+ * The sheet's quiet lines: what the program would be, in plain words, its
+ * level by the name an agent's Files & commands picker gives it.
+ */
 function sheetNotes(change: ProgramChange): string[] {
   const notes: string[] = [];
-  if (change.level !== undefined) {
-    const level = effective(change.level);
-    notes.push(`Level: asks ${level.asks}, reaches ${level.reach}.`);
-  }
+  if (change.level !== undefined) notes.push(`It runs at ${programLevelName(change.level)}.`);
   if (change.wordsTrusted !== undefined) {
-    notes.push(change.wordsTrusted ? 'Its messages count as yours.' : 'Its messages are marked.');
+    notes.push(
+      change.wordsTrusted ? 'Its messages count as yours.' : 'Its messages show as a program’s.'
+    );
   }
   if (change.reach !== undefined) {
     notes.push(change.reach === 'all' ? 'It can read every chat.' : 'It reads only its own chats.');
   }
   return notes;
+}
+
+/**
+ * The sheet's line for an update that gives more: the one thing it gives, or,
+ * for several, that it gives more, with the notes saying what.
+ *
+ * @param stored - The program as stored now.
+ * @param change - The change asked for.
+ */
+function updateReason(stored: StoredProgram, change: ProgramChange): string {
+  const gains: string[] = [];
+  if (
+    change.level !== undefined &&
+    !isNoLooserThan(effective(stored.level), effective(change.level))
+  ) {
+    gains.push(`run at ${programLevelName(change.level)}`);
+  }
+  if (change.wordsTrusted === true && !stored.wordsTrusted)
+    gains.push('count its messages as yours');
+  if (change.reach === 'all' && stored.reach === 'own') gains.push('read every chat');
+  return gains.length === 1 ? `Let ${stored.name} ${gains[0]}.` : `Give ${stored.name} more power.`;
 }
 
 /** The changed fields of an update, the program id left out. */
@@ -269,24 +293,29 @@ export const createProgramCapability = defineCapability({
     const programs = programDepsOf(deps);
     const owner = ownerOf(programs);
     const created = await programs.createKey(owner, input.name);
-    const blank = getProgram(programs.db, owner, created.id);
-    if (!blank) throw programNotFound();
     const change: ProgramChange = {
       level: input.level ?? null,
       wordsTrusted: input.wordsTrusted ?? false,
       reach: input.reach ?? 'own',
     };
-    writeProgram(programs.db, blank, change, owner);
-    const made = getProgram(programs.db, owner, created.id);
-    if (!made) throw programNotFound();
-    programs.audit({
-      action: 'program.created',
-      operation: 'create',
-      target: { type: 'program', id: made.programId, name: made.name },
-      outcome: 'ok',
-      change: auditChange(undefined, { name: made.name, ...change }),
-      summary: `Made the program ${made.name}`,
-    });
+    let made: StoredProgram | undefined;
+    try {
+      writeProgram(programs.db, created.id, change, owner);
+      made = getProgram(programs.db, owner, created.id);
+      if (!made) throw programNotFound();
+      programs.audit({
+        action: 'program.created',
+        operation: 'create',
+        target: { type: 'program', id: made.programId, name: made.name },
+        outcome: 'ok',
+        change: auditChange(undefined, { name: made.name, ...change }),
+        summary: `Made the program ${made.name}`,
+      });
+    } catch (error) {
+      // Nobody saw this key: take it back rather than leave one with no settings.
+      programs.removeKey(created.id);
+      throw error;
+    }
     return { ...viewOf(made, await programs.savedKey.id()), key: created.key };
   },
 });
@@ -359,7 +388,7 @@ export const updateProgramCapability = defineCapability({
       }
       return {
         target: stored.name,
-        reason: `Give the program ${stored.name} more.`,
+        reason: updateReason(stored, change),
         notes: sheetNotes(change),
         bound: input,
         heldState: fingerprintOf(stored),
@@ -372,12 +401,13 @@ export const updateProgramCapability = defineCapability({
   invoke: async (deps, input, context) => {
     requirePerson(context);
     const programs = programDepsOf(deps);
+    // Before the read, so nothing awaits between reading the program and writing it.
+    const savedKeyId = await programs.savedKey.id();
     const owner = programs.ownerId();
     const stored =
       owner === undefined ? undefined : getProgram(programs.db, owner, input.programId);
     if (!owner || !stored) throw programNotFound();
     const change = changeOf(input);
-    const savedKeyId = await programs.savedKey.id();
     if (stored.programId === savedKeyId && raisesSavedKey(stored, change)) throw savedKeyRefusal();
     if (givesMore(stored, change)) {
       // The program must be the one the sheet showed (sealed by the registry).
@@ -388,7 +418,7 @@ export const updateProgramCapability = defineCapability({
         throw programChanged();
       }
     }
-    writeProgram(programs.db, stored, change, owner);
+    writeProgram(programs.db, stored.programId, change, owner);
     const updated = getProgram(programs.db, owner, stored.programId);
     if (!updated) throw programNotFound();
     programs.audit({
@@ -399,7 +429,6 @@ export const updateProgramCapability = defineCapability({
       change: auditChange(stored, change),
       summary: `Changed the program ${updated.name}`,
     });
-    if (change.reach !== undefined) programs.onReachChange?.();
     return viewOf(updated, savedKeyId);
   },
 });
@@ -432,7 +461,6 @@ export const revokeProgramCapability = defineCapability({
       outcome: 'ok',
       summary: `Revoked the program ${stored.name}`,
     });
-    programs.onReachChange?.();
   },
 });
 
