@@ -55,6 +55,8 @@ import { connectionOwnerDomain } from '../../connectors/resources/owner-capabili
 import { connectionManagementDomain } from '../../connectors/resources/owner-management-capabilities.js';
 import { connectionListDomain } from '../../connectors/owner-lists/owner-list-capabilities.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
+import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
+import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
@@ -72,6 +74,9 @@ import { auditTrail } from '../../audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
+import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
+import { getCloudLinkManager } from '../auth/cloud-link.js';
+import { spacesEnabled } from '../../communities/spaces-config.js';
 import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
@@ -94,6 +99,27 @@ import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
+import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
+
+/**
+ * Where network access stands, read through a late import: the controller is built when
+ * its module loads (it reads the auth cookie setting), and the registry must not build it
+ * just by being imported (DOR-4978).
+ */
+async function readLanAccessStatus() {
+  const { lanAccess } = await import('../lan-access/index.js');
+  return lanAccess.status();
+}
+
+/**
+ * The DorkOS account's reads (DOR-4978): this folder's own, plus the link summary
+ * and the hosted-space switch, which live in other domains.
+ */
+const cloudReadDomain = createCloudReadDomain({
+  ...CLOUD_FOLDER_READS,
+  linkSummary: () => getCloudLinkManager().getSummary(),
+  spacesEnabled,
+});
 
 /**
  * The work graph's reads (DOR-4970), handed what they take from other domains
@@ -161,8 +187,11 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.connectionOwnerDeps) {
     domains.push(connectionOwnerDomain, connectionManagementDomain, connectionListDomain);
   }
-  // The person's extension doors, on `/api/extensions` behind the person bar (DOR-4978).
-  if (deps.extensionPersonDeps) domains.push(extensionPersonDomain);
+  // The person's extension doors, on `/api/extensions` behind the person bar, and the
+  // mini app lists beside them, which any caller reads (DOR-4978).
+  if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
+  // The Inbox's history, on `/api/notifications` wherever the server keeps one (DOR-4978).
+  if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
@@ -231,9 +260,13 @@ export function composeDorkOsCapabilityRegistry(
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
   // themselves before the runtimes start.
   domains.push(runtimeReadsDomain, ...computerReadsDomains);
+  // Where network access stands, on every server as the hand route was (DOR-4978).
+  domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // A person stops a chat or one of its tasks, and reads its queue (DOR-4978); still
   // starting until the session routes wire them.
   domains.push(turnControlDomain);
+  // The DorkOS account's reads, on every server as the hand routes were (DOR-4978).
+  domains.push(cloudReadDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -301,6 +334,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectionManagementDomain,
     connectionListDomain,
     extensionPersonDomain,
+    extensionListDomain,
+    notificationReadDomain,
     sessionRelayDomain,
     roomsDomain,
     sessionDomain,
@@ -334,7 +369,9 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     sessionReadsDomain,
     runtimeReadsDomain,
     ...computerReadsDomains,
+    createLanAccessReadDomain(readLanAccessStatus),
     turnControlDomain,
+    cloudReadDomain,
     directoryDomain,
     diffDomain,
     workspacesDomain,
@@ -351,6 +388,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
+    notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
     sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],

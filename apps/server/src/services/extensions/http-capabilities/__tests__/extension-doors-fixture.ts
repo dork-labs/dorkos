@@ -1,5 +1,5 @@
 /**
- * The person's extension doors as the capability mount serves them
+ * The person's extension doors and the mini app lists as the capability mount serves them
  * (`routes/capability-http.ts`), for route tests that used to mount the hand
  * routes: the real dispatcher and the real person bar, over a manager the test
  * chooses.
@@ -17,9 +17,10 @@ import {
   extensionPersonDomain,
   type ExtensionPersonDeps,
 } from '../extension-person-capabilities.js';
+import { extensionListDomain } from '../extension-list-capabilities.js';
 
 /**
- * The doors' routes, at `/api/extensions/{id}/…`, and the registry behind them.
+ * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978).
  *
  * @param manager - The manager the doors act on (a narrow fake is fine).
  * @param extra - The broadcast and the Activity feed, when the test reads them.
@@ -28,7 +29,7 @@ export function extensionDoorRoutes(
   manager: Partial<ExtensionManager>,
   extra: Partial<Omit<ExtensionPersonDeps, 'manager'>> = {}
 ): Hono<ApiEnv> {
-  const registry = composeRegistry([extensionPersonDomain], {
+  const registry = composeRegistry([extensionPersonDomain, extensionListDomain], {
     logger: noopLogger,
     extensionPersonDeps: {
       manager: manager as ExtensionManager,
@@ -38,6 +39,6 @@ export function extensionDoorRoutes(
   });
   return createCapabilityHttpRoutes({
     registry: () => registry,
-    capabilities: extensionPersonDomain.capabilities,
+    capabilities: [...extensionPersonDomain.capabilities, ...extensionListDomain.capabilities],
   });
 }

@@ -14136,88 +14136,6 @@
           }
         }
       },
-      "CloudOffersResponse": {
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "available": {
-                "type": "boolean",
-                "enum": [
-                  false
-                ]
-              }
-            },
-            "required": [
-              "available"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "available": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "offers": {
-                "type": "object",
-                "properties": {
-                  "offers": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "skuId": {
-                          "type": "string",
-                          "description": "Send back unchanged to checkout."
-                        },
-                        "planId": {
-                          "type": "string"
-                        },
-                        "displayName": {
-                          "type": "string"
-                        },
-                        "interval": {
-                          "type": "string"
-                        },
-                        "amountMicro": {
-                          "type": "string"
-                        },
-                        "limits": {
-                          "type": "object",
-                          "additionalProperties": {}
-                        }
-                      },
-                      "required": [
-                        "skuId",
-                        "planId",
-                        "displayName",
-                        "interval",
-                        "amountMicro",
-                        "limits"
-                      ],
-                      "additionalProperties": {}
-                    }
-                  },
-                  "denomination": {
-                    "type": "object",
-                    "additionalProperties": {}
-                  }
-                },
-                "required": [
-                  "offers"
-                ]
-              }
-            },
-            "required": [
-              "available",
-              "offers"
-            ]
-          }
-        ]
-      },
       "CloudBillingSessionResponse": {
         "anyOf": [
           {
@@ -18391,6 +18309,325 @@
           "message"
         ]
       },
+      "MarkNotificationsReadResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "marked": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "ok",
+          "marked",
+          "unreadCount"
+        ]
+      },
+      "MarkNotificationsReadRequest": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "read"
+        ],
+        "additionalProperties": false
+      },
+      "CapabilityApprovalRequired": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approval_required"
+            ]
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "The approval a person decides."
+          },
+          "approvalToken": {
+            "type": "string",
+            "description": "Send it back in the `X-DorkOS-Approval` header once a person allows the call."
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "capabilityId",
+          "approvalId",
+          "approvalToken",
+          "expiresAt",
+          "message"
+        ],
+        "additionalProperties": {}
+      },
+      "ActorType": {
+        "type": "string",
+        "enum": [
+          "user",
+          "agent",
+          "system",
+          "tasks"
+        ]
+      },
+      "ManagedMcpServerView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ManagedMcpServer"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "authStatus": {
+                "type": "string",
+                "enum": [
+                  "connected",
+                  "needs-auth"
+                ]
+              },
+              "authClientOrigin": {
+                "type": "string",
+                "enum": [
+                  "dcr",
+                  "manual"
+                ]
+              },
+              "leftOut": {
+                "type": "string",
+                "enum": [
+                  "own-browser-only"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ConnectorGrantExclusionChange": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "excluded": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connectionId",
+          "agentId",
+          "excluded",
+          "changed"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectorGrantExclusionPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConnectorGrantExclusionList"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "nextCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass as `cursor` for the next page; null on the last one."
+              }
+            },
+            "required": [
+              "nextCursor"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ConnectorGrantExclusion": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "agentId",
+          "displayName",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectorGrantExclusionList": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorGrantExclusion"
+            }
+          }
+        },
+        "required": [
+          "connectionId",
+          "exclusions"
+        ],
+        "additionalProperties": false
+      },
+      "ExtensionListPage": {
+        "type": "object",
+        "properties": {
+          "extensions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionListItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "extensions",
+          "nextCursor"
+        ]
+      },
+      "ExtensionListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The mini app’s id."
+          },
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version"
+            ],
+            "additionalProperties": {},
+            "description": "Its `extension.json`, as read."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "discovered",
+              "incompatible",
+              "invalid",
+              "disabled",
+              "enabled",
+              "compiled",
+              "compile_error",
+              "active",
+              "activate_error"
+            ],
+            "description": "Where it stands, from found to running."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "global",
+              "local"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "core",
+              "user"
+            ],
+            "description": "Whether it ships with DorkOS or was installed."
+          },
+          "approvedToRun": {
+            "type": "boolean",
+            "description": "Whether a person allowed it to run code in DorkOS."
+          },
+          "bundleReady": {
+            "type": "boolean"
+          },
+          "shadowedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The path of the newer copy that runs instead of this one; null for one that runs."
+          }
+        },
+        "required": [
+          "id",
+          "manifest",
+          "status",
+          "scope",
+          "origin",
+          "approvedToRun",
+          "bundleReady",
+          "shadowedBy"
+        ],
+        "additionalProperties": {}
+      },
       "ListNotificationsResponse": {
         "type": "object",
         "properties": {
@@ -18676,218 +18913,6 @@
           "rule",
           "extension"
         ]
-      },
-      "MarkNotificationsReadResponse": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "marked": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "unreadCount": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "ok",
-          "marked",
-          "unreadCount"
-        ]
-      },
-      "MarkNotificationsReadRequest": {
-        "type": "object",
-        "properties": {
-          "read": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "required": [
-          "read"
-        ],
-        "additionalProperties": false
-      },
-      "CapabilityApprovalRequired": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "approval_required"
-            ]
-          },
-          "capabilityId": {
-            "type": "string"
-          },
-          "approvalId": {
-            "type": "string",
-            "description": "The approval a person decides."
-          },
-          "approvalToken": {
-            "type": "string",
-            "description": "Send it back in the `X-DorkOS-Approval` header once a person allows the call."
-          },
-          "expiresAt": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "status",
-          "capabilityId",
-          "approvalId",
-          "approvalToken",
-          "expiresAt",
-          "message"
-        ],
-        "additionalProperties": {}
-      },
-      "ActorType": {
-        "type": "string",
-        "enum": [
-          "user",
-          "agent",
-          "system",
-          "tasks"
-        ]
-      },
-      "ManagedMcpServerView": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ManagedMcpServer"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "authStatus": {
-                "type": "string",
-                "enum": [
-                  "connected",
-                  "needs-auth"
-                ]
-              },
-              "authClientOrigin": {
-                "type": "string",
-                "enum": [
-                  "dcr",
-                  "manual"
-                ]
-              },
-              "leftOut": {
-                "type": "string",
-                "enum": [
-                  "own-browser-only"
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "ConnectorGrantExclusionChange": {
-        "type": "object",
-        "properties": {
-          "connectionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "agentId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "excluded": {
-            "type": "boolean"
-          },
-          "changed": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "connectionId",
-          "agentId",
-          "excluded",
-          "changed"
-        ],
-        "additionalProperties": false
-      },
-      "ConnectorGrantExclusionPage": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ConnectorGrantExclusionList"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "nextCursor": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Pass as `cursor` for the next page; null on the last one."
-              }
-            },
-            "required": [
-              "nextCursor"
-            ],
-            "additionalProperties": false
-          }
-        ]
-      },
-      "ConnectorGrantExclusion": {
-        "type": "object",
-        "properties": {
-          "agentId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "displayName": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "agentId",
-          "displayName",
-          "createdAt"
-        ],
-        "additionalProperties": false
-      },
-      "ConnectorGrantExclusionList": {
-        "type": "object",
-        "properties": {
-          "connectionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "exclusions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ConnectorGrantExclusion"
-            }
-          }
-        },
-        "required": [
-          "connectionId",
-          "exclusions"
-        ],
-        "additionalProperties": false
       },
       "TodoPromise": {
         "type": "object",
@@ -21945,113 +21970,6 @@
           "cwd",
           "path"
         ]
-      },
-      "ExtensionListPage": {
-        "type": "object",
-        "properties": {
-          "extensions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtensionListItem"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; null on the last one."
-          }
-        },
-        "required": [
-          "extensions",
-          "nextCursor"
-        ]
-      },
-      "ExtensionListItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The mini app’s id."
-          },
-          "manifest": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "version": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "version"
-            ],
-            "additionalProperties": {},
-            "description": "Its `extension.json`, as read."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "discovered",
-              "incompatible",
-              "invalid",
-              "disabled",
-              "enabled",
-              "compiled",
-              "compile_error",
-              "active",
-              "activate_error"
-            ],
-            "description": "Where it stands, from found to running."
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "global",
-              "local"
-            ]
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "core",
-              "user"
-            ],
-            "description": "Whether it ships with DorkOS or was installed."
-          },
-          "approvedToRun": {
-            "type": "boolean",
-            "description": "Whether a person allowed it to run code in DorkOS."
-          },
-          "bundleReady": {
-            "type": "boolean"
-          },
-          "shadowedBy": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The path of the newer copy that runs instead of this one; null for one that runs."
-          }
-        },
-        "required": [
-          "id",
-          "manifest",
-          "status",
-          "scope",
-          "origin",
-          "approvedToRun",
-          "bundleReady",
-          "shadowedBy"
-        ],
-        "additionalProperties": {}
       },
       "BackupList": {
         "type": "object",
@@ -28116,7 +28034,7 @@
           "Canvas"
         ],
         "summary": "List a document’s expired and in-doubt work",
-        "description": "**Preview.** This operation may change in any release.\n\nOperator only. Work that expired unadmitted after 24 hours, or reached the agent with its result unknown, oldest first. Nothing here replays on its own. Event payloads are never returned.",
+        "description": "**Preview.** This operation may change in any release.\n\nOperator only. Work that expired unadmitted after 24 hours, or reached the agent with its result unknown, oldest first. Nothing here replays on its own. Event payloads are never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for the next page; null on the last one. Items go by when they last changed, so one updated while you page can repeat: drop repeats by `batchId`. A cursor from another document, or one this list did not give, is refused `invalid_request`.",
         "parameters": [
           {
             "schema": {
@@ -28127,11 +28045,36 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50,
+              "description": "How many this page holds, 1 to 50."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 50.",
+            "name": "limit",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "The work waiting on a person",
+            "description": "One page of the work waiting on a person",
             "content": {
               "application/json": {
                 "schema": {
@@ -28196,11 +28139,19 @@
                         "additionalProperties": false
                       },
                       "maxItems": 50
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
                     }
                   },
                   "required": [
                     "documentId",
-                    "items"
+                    "items",
+                    "nextCursor"
                   ],
                   "additionalProperties": false
                 }
@@ -45165,54 +45116,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/cloud/status": {
-      "get": {
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "Settled linked/unlinked summary for Settings",
-        "responses": {
-          "200": {
-            "description": "Linked state, account label, and last heartbeat",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "linked": {
-                      "type": "boolean"
-                    },
-                    "accountLabel": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "lastHeartbeatAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "linked",
-                    "accountLabel",
-                    "lastHeartbeatAt"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "cloud.getStatus",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      }
-    },
     "/api/cloud/account-link/checks": {
       "post": {
         "operationId": "cloud.check_account_link",
@@ -45265,39 +45168,6 @@
             }
           }
         },
-        "x-stability": "preview"
-      }
-    },
-    "/api/cloud/offers": {
-      "get": {
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "What the DorkOS account will sell this account right now",
-        "description": "**Preview.** This operation may change in any release.\n\nPassed through exactly as the service sent it, in its order. `available: false` when this instance is not linked or the service does not serve offers; no request leaves the machine in the first case.",
-        "responses": {
-          "200": {
-            "description": "The offers, or nothing to show",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CloudOffersResponse"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The DorkOS account could not be reached (`upstream_unavailable`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "cloud.getOffers",
         "x-stability": "preview"
       }
     },
@@ -77897,162 +77767,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/notifications": {
-      "get": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "List notification history",
-        "description": "**Preview.** This operation may change in any release.\n\nNewest first (by id, which never changes), a page at a time: pass `nextCursor` back as `cursor` for the next page; it is null on the last one, and a cursor this list did not give is refused. Filters are lenses, not a search. A caller that is not entitled to the operator view reads an empty list rather than a refusal, so a response never says that notifications exist.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Refused: `before` was removed; page with `cursor`."
-            },
-            "required": false,
-            "description": "Refused: `before` was removed; page with `cursor`.",
-            "name": "before",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "agentId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "sessionId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "kind",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "required": false,
-            "name": "unread",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of history, with the unfiltered unread count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListNotificationsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "notifications.list",
-        "x-stability": "preview"
-      },
-      "patch": {
-        "operationId": "notifications.mark_all_read",
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Mark every unread notification read",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MarkNotificationsReadRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "How many rows moved, and the unread count after",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not `{ \"read\": true }`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only the operator may move read state",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      }
-    },
     "/api/notifications/{id}": {
       "patch": {
         "operationId": "notifications.mark_read",
@@ -78113,6 +77827,256 @@
         },
         "x-stability": "preview",
         "description": "**Preview.** This operation may change in any release."
+      }
+    },
+    "/api/notifications": {
+      "patch": {
+        "operationId": "notifications.mark_all_read",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark every unread notification read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkNotificationsReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many rows moved, and the unread count after",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not `{ \"read\": true }`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the operator may move read state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview",
+        "description": "**Preview.** This operation may change in any release."
+      },
+      "get": {
+        "operationId": "notifications.list",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Read the Inbox",
+        "description": "**Preview.** This operation may change in any release.\n\nThe person’s notification history, newest first (by id, which never changes), with how many are unread ignoring the filters. A page at a time: pass `nextCursor` back as `cursor` for the next page; it is null on the last one, and a cursor this list did not give is refused. Filters are lenses, not a search. An agent reads an empty list rather than a refusal, so a response never says that notifications exist.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Refused: `before` was removed; page with `cursor`."
+            },
+            "required": false,
+            "description": "Refused: `before` was removed; page with `cursor`.",
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "sessionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only these kinds, comma-separated, e.g. `run.completed,agent.note`."
+            },
+            "required": false,
+            "description": "Only these kinds, comma-separated, e.g. `run.completed,agent.note`.",
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "`true` for unread ones only."
+            },
+            "required": false,
+            "description": "`true` for unread ones only.",
+            "name": "unread",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the Inbox result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListNotificationsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
       }
     },
     "/api/activity": {
@@ -93345,6 +93309,156 @@
         "x-stability": "preview"
       }
     },
+    "/api/extensions": {
+      "get": {
+        "operationId": "extensions.list",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the installed mini apps",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery mini app DorkOS found, with where it stands, in the order DorkOS found them: each copy that runs, then each older copy a newer one from the same trusted source shadows, with `shadowedBy` set. Every page in turn is the whole list in that order. A mini app installed, removed or rescanned while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the installed mini apps result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionListPage"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/rooms/{id}/members/{authorId}/reseat-options": {
       "get": {
         "operationId": "rooms.reseat_options",
@@ -103791,6 +103905,1872 @@
         "x-stability": "preview"
       }
     },
+    "/api/cloud/status": {
+      "get": {
+        "operationId": "cloud.link_summary",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Read whether this computer is linked to a DorkOS account",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether this computer is linked to a DorkOS account, the account’s label, and when it last answered. The settled summary Settings first renders; it reaches no service.",
+        "responses": {
+          "200": {
+            "description": "Read whether this computer is linked to a DorkOS account result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "linked": {
+                      "type": "boolean"
+                    },
+                    "accountLabel": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The linked account’s label, or null until the first heartbeat lands."
+                    },
+                    "lastHeartbeatAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "When the account last answered (ISO 8601), or null if it has not yet."
+                    }
+                  },
+                  "required": [
+                    "linked",
+                    "accountLabel",
+                    "lastHeartbeatAt"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/cloud/plan": {
+      "get": {
+        "operationId": "cloud.plan",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Read the DorkOS account’s plan and credit position",
+        "description": "**Preview.** This operation may change in any release.\n\nWhat the DorkOS account’s plan includes and its credit position, as the service sent them. `balance` is null when the service serves no credit position. `{ \"available\": false }` when this computer is not linked or the service serves no plan.",
+        "responses": {
+          "200": {
+            "description": "Read the DorkOS account’s plan and credit position result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "entitlements": {
+                          "type": "object",
+                          "properties": {
+                            "planId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "An opaque identifier for the caller`s current subscription. Never switch on this value."
+                            },
+                            "planDisplayName": {
+                              "type": "string",
+                              "description": "The server-supplied string to show a person."
+                            },
+                            "periodStart": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "An ISO-8601 instant with an explicit UTC offset."
+                            },
+                            "periodEnd": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "An ISO-8601 instant with an explicit UTC offset."
+                            },
+                            "limits": {
+                              "type": "object",
+                              "properties": {
+                                "personSeatsIncluded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "agentSeatsIncluded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "includedCreditsMicro": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits.",
+                                  "amountKind": "credit"
+                                },
+                                "cloudHours": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "storageGb": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "remoteAccess": {
+                                  "type": "string",
+                                  "enum": [
+                                    "byo",
+                                    "on_demand",
+                                    "always_available"
+                                  ],
+                                  "description": "How remote access works for the caller: their own tunnel, opened on demand, or always up."
+                                },
+                                "alwaysAvailableInstances": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "customAddress": {
+                                  "type": "string",
+                                  "enum": [
+                                    "none",
+                                    "addon",
+                                    "included"
+                                  ],
+                                  "description": "Whether a custom address is unavailable, available as an add-on, or already included."
+                                },
+                                "managedConnectionActions": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 0,
+                                  "description": "Null means the allowance is counted per seat rather than for the organization as a whole."
+                                },
+                                "support": {
+                                  "type": "string",
+                                  "enum": [
+                                    "community",
+                                    "priority"
+                                  ],
+                                  "description": "Which support channel the caller reaches."
+                                },
+                                "emailAddressPerSeat": {
+                                  "type": "boolean"
+                                },
+                                "communities": {
+                                  "type": "object",
+                                  "properties": {
+                                    "maxCommunities": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "description": "How many hosted communities the account may keep open. Null means no fixed count."
+                                    },
+                                    "maxMembersPerCommunity": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "exclusiveMinimum": 0,
+                                      "description": "The most active members one hosted community may have. Null means no limit."
+                                    },
+                                    "maxStorageBytesPerCommunity": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "description": "The most bytes of files one hosted community may store. Null means communities draw on the account`s shared storage instead."
+                                    }
+                                  },
+                                  "required": [
+                                    "maxCommunities",
+                                    "maxMembersPerCommunity",
+                                    "maxStorageBytesPerCommunity"
+                                  ],
+                                  "description": "The limits on hosted communities. Absent means the service did not say."
+                                },
+                                "fullControl": {
+                                  "type": "boolean",
+                                  "description": "Whether the account may open a linked computer`s full control (terminal, files, settings) from the web. Absent reads as no."
+                                },
+                                "cloudComputers": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 0,
+                                  "description": "How many cloud agent computers the account may have. Null means no fixed count; absent means the service did not say."
+                                }
+                              },
+                              "required": [
+                                "personSeatsIncluded",
+                                "agentSeatsIncluded",
+                                "includedCreditsMicro",
+                                "cloudHours",
+                                "storageGb",
+                                "remoteAccess",
+                                "alwaysAvailableInstances",
+                                "customAddress",
+                                "managedConnectionActions",
+                                "support",
+                                "emailAddressPerSeat"
+                              ],
+                              "description": "The measurable limits of the caller`s entitlement. Interface behaviour is driven by these values, never by the plan identifier."
+                            },
+                            "used": {
+                              "type": "object",
+                              "properties": {
+                                "personSeats": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "agentSeats": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "communities": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "How many hosted communities count against `limits.communities.maxCommunities`. Absent means the service did not say."
+                                }
+                              },
+                              "required": [
+                                "personSeats",
+                                "agentSeats"
+                              ]
+                            },
+                            "seats": {
+                              "type": "object",
+                              "properties": {
+                                "total": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "assigned": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "byKind": {
+                                  "type": "object",
+                                  "properties": {
+                                    "person": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "agent": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "person",
+                                    "agent"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "total",
+                                "assigned",
+                                "byKind"
+                              ],
+                              "description": "Seat counts for the caller`s organization. Counts only."
+                            },
+                            "canCreateSeat": {
+                              "type": "boolean"
+                            },
+                            "canInviteMember": {
+                              "type": "boolean"
+                            },
+                            "staleAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "When this snapshot should be refetched."
+                            },
+                            "denomination": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "An ISO 4217 code. Rendered, never enumerated."
+                                },
+                                "microPerCredit": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]*$",
+                                  "description": "How many micro-units of currency one credit is. Served by the service; a client never hard-codes it."
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "microPerCredit"
+                              ],
+                              "description": "The unit these amounts are in. Absent from an older service; a client that receives none must not guess one."
+                            }
+                          },
+                          "required": [
+                            "planId",
+                            "planDisplayName",
+                            "periodStart",
+                            "periodEnd",
+                            "limits",
+                            "used",
+                            "seats",
+                            "canCreateSeat",
+                            "canInviteMember",
+                            "staleAt"
+                          ],
+                          "description": "What the caller is allowed to do. A caller with no subscription gets the free entitlement, never a 404."
+                        },
+                        "balance": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "allowance": {
+                              "type": "object",
+                              "properties": {
+                                "grantedMicro": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits.",
+                                  "amountKind": "credit"
+                                },
+                                "remainingMicro": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits.",
+                                  "amountKind": "credit"
+                                },
+                                "resetsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "description": "An ISO-8601 instant with an explicit UTC offset."
+                                }
+                              },
+                              "required": [
+                                "grantedMicro",
+                                "remainingMicro",
+                                "resetsAt"
+                              ]
+                            },
+                            "purchased": {
+                              "type": "object",
+                              "properties": {
+                                "remainingMicro": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits.",
+                                  "amountKind": "credit"
+                                },
+                                "holds": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "How many first-purchase holds are in force. Absent means the server did not say; zero means none."
+                                }
+                              },
+                              "required": [
+                                "remainingMicro"
+                              ]
+                            },
+                            "pendingMicro": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)$",
+                              "description": "Credit the caller has paid for that is not spendable yet, because a hold is still in force. Absent means the server did not say.",
+                              "amountKind": "credit"
+                            },
+                            "heldMicro": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)$",
+                              "description": "Reserved against turns currently running.",
+                              "amountKind": "credit"
+                            },
+                            "owedMicro": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)$",
+                              "description": "Debt from a turn that overran its reservation. May be \"0\"; when it is not, show it.",
+                              "amountKind": "credit"
+                            },
+                            "autoReload": {
+                              "type": "object",
+                              "properties": {
+                                "enabled": {
+                                  "type": "boolean"
+                                },
+                                "ceilingMicro": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "An exact integer count of micro-units of the response's currency: money paid, refunded, offered or capped.",
+                                  "amountKind": "money"
+                                }
+                              },
+                              "required": [
+                                "enabled",
+                                "ceilingMicro"
+                              ]
+                            },
+                            "paymentMethodOnFile": {
+                              "type": "boolean",
+                              "description": "Whether the account has a saved payment method that later charges can use. Absent means the server did not say; never read absence as \"no card\"."
+                            },
+                            "denomination": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "An ISO 4217 code. Rendered, never enumerated."
+                                },
+                                "microPerCredit": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]*$",
+                                  "description": "How many micro-units of currency one credit is. Served by the service; a client never hard-codes it."
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "microPerCredit"
+                              ],
+                              "description": "The unit these amounts are in. Absent from an older service; a client that receives none must not guess one."
+                            }
+                          },
+                          "required": [
+                            "allowance",
+                            "purchased",
+                            "heldMicro",
+                            "owedMicro",
+                            "autoReload"
+                          ],
+                          "description": "The caller`s credit position. Every amount is an exact integer of micro-units carried as a string, counted as credits except the auto-reload ceiling, which is money."
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "entitlements",
+                        "balance"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/cloud/usage": {
+      "get": {
+        "operationId": "cloud.usage",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Read the DorkOS account’s usage",
+        "description": "**Preview.** This operation may change in any release.\n\nThe last 30 days of inference on the DorkOS account, grouped by `seat` (the default), `model` or `day`, with the latest settled period of each other charge. `{ \"available\": false }` when this computer is not linked or the service serves no usage.",
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "How to group: `seat`, `model` or `day`. `seat` when left out."
+            },
+            "required": false,
+            "description": "How to group: `seat`, `model` or `day`. `seat` when left out.",
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the DorkOS account’s usage result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "usage": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "An ISO-8601 instant with an explicit UTC offset."
+                            },
+                            "to": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "An ISO-8601 instant with an explicit UTC offset."
+                            },
+                            "groupBy": {
+                              "type": "string",
+                              "enum": [
+                                "seat",
+                                "model",
+                                "day"
+                              ],
+                              "description": "How to group a usage query."
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "inactive",
+                                "active",
+                                "grace",
+                                "exhausted",
+                                "unknown"
+                              ],
+                              "description": "How a credit or subscription position reads at a glance."
+                            },
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "description": "The grouping key: an opaque seat identifier, an opaque model identifier, or a date."
+                                  },
+                                  "displayName": {
+                                    "type": "string",
+                                    "description": "The server-supplied string to show for this row."
+                                  },
+                                  "units": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "description": "How much was used, in the unit the row is measured in."
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "description": "What `units` counts, as a server-supplied string."
+                                  },
+                                  "listPriceMicro": {
+                                    "type": "string",
+                                    "pattern": "^-?(0|[1-9][0-9]*)$",
+                                    "description": "The upstream list price for this row.",
+                                    "amountKind": "money"
+                                  },
+                                  "dorkosPriceMicro": {
+                                    "type": "string",
+                                    "pattern": "^-?(0|[1-9][0-9]*)$",
+                                    "description": "What DorkOS charged for this row.",
+                                    "amountKind": "credit"
+                                  },
+                                  "costBasis": {
+                                    "type": "string",
+                                    "enum": [
+                                      "byo_key",
+                                      "managed",
+                                      "published_price"
+                                    ],
+                                    "description": "Where a usage line`s price came from: the caller`s own key, rates their organization configured, or the published DorkOS price."
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "displayName",
+                                  "units",
+                                  "unit",
+                                  "listPriceMicro",
+                                  "dorkosPriceMicro",
+                                  "costBasis"
+                                ],
+                                "description": "One row of the caller`s own usage, projected. No supplier and no price-list version appear here."
+                              }
+                            },
+                            "totals": {
+                              "type": "object",
+                              "properties": {
+                                "listPriceMicro": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "An exact integer count of micro-units of the response's currency: money paid, refunded, offered or capped.",
+                                  "amountKind": "money"
+                                },
+                                "dorkosPriceMicro": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits.",
+                                  "amountKind": "credit"
+                                }
+                              },
+                              "required": [
+                                "listPriceMicro",
+                                "dorkosPriceMicro"
+                              ],
+                              "description": "The inference rows summed. Charges under `otherCharges` are not included."
+                            },
+                            "otherCharges": {
+                              "type": "object",
+                              "properties": {
+                                "rows": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "periodStart": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "description": "When this billing period started, inclusive. Midnight UTC."
+                                      },
+                                      "periodEnd": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "description": "When this billing period ends, exclusive: the first instant after it, at midnight UTC. A calendar month ends at the start of the next."
+                                      },
+                                      "units": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "description": "How much was charged for, in `unit`. The service rounds it to three decimal places."
+                                      },
+                                      "unit": {
+                                        "type": "string",
+                                        "description": "What `units` counts, as a server-supplied string."
+                                      },
+                                      "displayName": {
+                                        "type": "string",
+                                        "description": "The server-supplied string to show for this charge."
+                                      },
+                                      "dorkosPriceMicro": {
+                                        "type": "string",
+                                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                                        "description": "What DorkOS charged for this period.",
+                                        "amountKind": "credit"
+                                      },
+                                      "costBasis": {
+                                        "type": "string",
+                                        "enum": [
+                                          "byo_key",
+                                          "managed",
+                                          "published_price"
+                                        ],
+                                        "description": "Where a usage line`s price came from: the caller`s own key, rates their organization configured, or the published DorkOS price."
+                                      }
+                                    },
+                                    "required": [
+                                      "periodStart",
+                                      "periodEnd",
+                                      "units",
+                                      "unit",
+                                      "displayName",
+                                      "dorkosPriceMicro",
+                                      "costBasis"
+                                    ],
+                                    "description": "One billing period of a charge that is not inference. It has no seat, no model and no upstream list price."
+                                  },
+                                  "description": "The billing periods that started inside the window, `from` inclusive, `to` exclusive."
+                                },
+                                "dorkosPriceMicro": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                                  "description": "What DorkOS charged across these rows.",
+                                  "amountKind": "credit"
+                                }
+                              },
+                              "required": [
+                                "rows",
+                                "dorkosPriceMicro"
+                              ],
+                              "description": "Charges in the window that are not inference. Absent when the service sent none."
+                            },
+                            "denomination": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "An ISO 4217 code. Rendered, never enumerated."
+                                },
+                                "microPerCredit": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]*$",
+                                  "description": "How many micro-units of currency one credit is. Served by the service; a client never hard-codes it."
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "microPerCredit"
+                              ],
+                              "description": "The unit these amounts are in. Absent from an older service; a client that receives none must not guess one."
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "groupBy",
+                            "state",
+                            "rows",
+                            "totals"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "usage"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/cloud/nudge": {
+      "get": {
+        "operationId": "cloud.nudge",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Read the DorkOS account’s plan suggestion",
+        "description": "**Preview.** This operation may change in any release.\n\nThe comparison the service already worked out between the account’s plan and one that would suit its usage, when it has one. `{ \"available\": false }` otherwise, and also when the service fails: a suggestion is optional and never an error.",
+        "responses": {
+          "200": {
+            "description": "Read the DorkOS account’s plan suggestion result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "nudge": {
+                          "type": "object",
+                          "properties": {
+                            "trailing30Micro": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)$",
+                              "description": "An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits.",
+                              "amountKind": "credit"
+                            },
+                            "suggestedPlanId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "An opaque identifier. Never switch on this value."
+                            },
+                            "suggestedPlanDisplayName": {
+                              "type": "string"
+                            },
+                            "suggestedPlanPriceMicro": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)$",
+                              "description": "An exact integer count of micro-units of the response's currency: money paid, refunded, offered or capped.",
+                              "amountKind": "money"
+                            },
+                            "savingMicro": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)$",
+                              "description": "The subtraction the server already did.",
+                              "amountKind": "money"
+                            },
+                            "computedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "An ISO-8601 instant with an explicit UTC offset."
+                            },
+                            "dismissible": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "denomination": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "An ISO 4217 code. Rendered, never enumerated."
+                                },
+                                "microPerCredit": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]*$",
+                                  "description": "How many micro-units of currency one credit is. Served by the service; a client never hard-codes it."
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "microPerCredit"
+                              ],
+                              "description": "The unit these amounts are in. Absent from an older service; a client that receives none must not guess one."
+                            }
+                          },
+                          "required": [
+                            "trailing30Micro",
+                            "suggestedPlanId",
+                            "suggestedPlanDisplayName",
+                            "suggestedPlanPriceMicro",
+                            "savingMicro",
+                            "computedAt",
+                            "dismissible"
+                          ],
+                          "description": "One already-computed comparison. 404 from this route means \"no nudge\", not an error."
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "nudge"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/cloud/offers": {
+      "get": {
+        "operationId": "cloud.offers",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Read what the DorkOS account can buy",
+        "description": "**Preview.** This operation may change in any release.\n\nEverything the service will sell this account right now, exactly as it sent it and in its order. Each `skuId` goes back unchanged to `POST /api/cloud/billing/checkout`. `{ \"available\": false }` when this computer is not linked or the service serves no offers.",
+        "responses": {
+          "200": {
+            "description": "Read what the DorkOS account can buy result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "offers": {
+                          "type": "object",
+                          "properties": {
+                            "offers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "skuId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The opaque identifier `POST /v1/checkout` takes back. Never constructed, parsed or enumerated by a client."
+                                  },
+                                  "planId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The opaque identifier `GET /v1/entitlements` publishes for the same subscription. Not interchangeable with `skuId`. Never switch on this value."
+                                  },
+                                  "displayName": {
+                                    "type": "string",
+                                    "description": "The server-supplied string to show a person."
+                                  },
+                                  "interval": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "month",
+                                          "year"
+                                        ],
+                                        "description": "How often an offer recurs: every month, or every year."
+                                      },
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unrecognised"
+                                        ]
+                                      }
+                                    ],
+                                    "description": "How often the offer recurs; `unrecognised` for one this release does not know."
+                                  },
+                                  "amountMicro": {
+                                    "type": "string",
+                                    "pattern": "^-?(0|[1-9][0-9]*)$",
+                                    "description": "The price for one interval, in micro-units of money. Rendered, never computed with.",
+                                    "amountKind": "money"
+                                  },
+                                  "limits": {
+                                    "type": "object",
+                                    "properties": {
+                                      "personSeatsIncluded": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "agentSeatsIncluded": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "includedCreditsMicro": {
+                                        "type": "string",
+                                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                                        "description": "An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits.",
+                                        "amountKind": "credit"
+                                      },
+                                      "cloudHours": {
+                                        "type": "number",
+                                        "minimum": 0
+                                      },
+                                      "storageGb": {
+                                        "type": "number",
+                                        "minimum": 0
+                                      },
+                                      "remoteAccess": {
+                                        "type": "string",
+                                        "enum": [
+                                          "byo",
+                                          "on_demand",
+                                          "always_available"
+                                        ],
+                                        "description": "How remote access works for the caller: their own tunnel, opened on demand, or always up."
+                                      },
+                                      "alwaysAvailableInstances": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "customAddress": {
+                                        "type": "string",
+                                        "enum": [
+                                          "none",
+                                          "addon",
+                                          "included"
+                                        ],
+                                        "description": "Whether a custom address is unavailable, available as an add-on, or already included."
+                                      },
+                                      "managedConnectionActions": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": 0,
+                                        "description": "Null means the allowance is counted per seat rather than for the organization as a whole."
+                                      },
+                                      "support": {
+                                        "type": "string",
+                                        "enum": [
+                                          "community",
+                                          "priority"
+                                        ],
+                                        "description": "Which support channel the caller reaches."
+                                      },
+                                      "emailAddressPerSeat": {
+                                        "type": "boolean"
+                                      },
+                                      "communities": {
+                                        "type": "object",
+                                        "properties": {
+                                          "maxCommunities": {
+                                            "type": [
+                                              "integer",
+                                              "null"
+                                            ],
+                                            "minimum": 0,
+                                            "description": "How many hosted communities the account may keep open. Null means no fixed count."
+                                          },
+                                          "maxMembersPerCommunity": {
+                                            "type": [
+                                              "integer",
+                                              "null"
+                                            ],
+                                            "exclusiveMinimum": 0,
+                                            "description": "The most active members one hosted community may have. Null means no limit."
+                                          },
+                                          "maxStorageBytesPerCommunity": {
+                                            "type": [
+                                              "integer",
+                                              "null"
+                                            ],
+                                            "minimum": 0,
+                                            "description": "The most bytes of files one hosted community may store. Null means communities draw on the account`s shared storage instead."
+                                          }
+                                        },
+                                        "required": [
+                                          "maxCommunities",
+                                          "maxMembersPerCommunity",
+                                          "maxStorageBytesPerCommunity"
+                                        ],
+                                        "description": "The limits on hosted communities. Absent means the service did not say."
+                                      },
+                                      "fullControl": {
+                                        "type": "boolean",
+                                        "description": "Whether the account may open a linked computer`s full control (terminal, files, settings) from the web. Absent reads as no."
+                                      },
+                                      "cloudComputers": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": 0,
+                                        "description": "How many cloud agent computers the account may have. Null means no fixed count; absent means the service did not say."
+                                      }
+                                    },
+                                    "required": [
+                                      "personSeatsIncluded",
+                                      "agentSeatsIncluded",
+                                      "includedCreditsMicro",
+                                      "cloudHours",
+                                      "storageGb",
+                                      "remoteAccess",
+                                      "alwaysAvailableInstances",
+                                      "customAddress",
+                                      "managedConnectionActions",
+                                      "support",
+                                      "emailAddressPerSeat"
+                                    ],
+                                    "description": "The measurable limits of the caller`s entitlement. Interface behaviour is driven by these values, never by the plan identifier."
+                                  }
+                                },
+                                "required": [
+                                  "skuId",
+                                  "planId",
+                                  "displayName",
+                                  "interval",
+                                  "amountMicro",
+                                  "limits"
+                                ]
+                              }
+                            },
+                            "denomination": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "An ISO 4217 code. Rendered, never enumerated."
+                                },
+                                "microPerCredit": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]*$",
+                                  "description": "How many micro-units of currency one credit is. Served by the service; a client never hard-codes it."
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "microPerCredit"
+                              ],
+                              "description": "The unit these amounts are in. Absent from an older service; a client that receives none must not guess one."
+                            }
+                          },
+                          "required": [
+                            "offers"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "offers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/cloud/communities/name-check": {
+      "get": {
+        "operationId": "cloud.check_community_name",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Check whether a space’s web address is free",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether a web address for a new hosted space is free right now, and why not when it is taken or reserved. Advisory: starting the space checks again. `{ \"available\": false }` when this computer is not linked. Off, like every hosted-space route, while spaces are off.",
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "The web address to check: lowercase letters, digits and dashes."
+            },
+            "required": false,
+            "description": "The web address to check: lowercase letters, digits and dashes.",
+            "name": "name",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check whether a space’s web address is free result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9])){2,31}$",
+                              "description": "A community short name: lower case, 3 to 32 characters, letters, digits and single hyphens, starting with a letter and not ending with a hyphen."
+                            },
+                            "available": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "taken",
+                                "reserved",
+                                null
+                              ],
+                              "description": "Why the name cannot be used. Null exactly when it is available."
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "available",
+                            "reason"
+                          ],
+                          "description": "Whether a short name is free right now. Advisory; starting a community checks again."
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "check"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/diff/baseline": {
       "get": {
         "operationId": "diff.baseline",
@@ -106020,76 +108000,6 @@
           }
         },
         "x-stability": "stable"
-      }
-    },
-    "/api/extensions": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List installed extensions",
-        "description": "**Preview.** This operation may change in any release.\n\nEvery extension DorkOS found, with where it stands, in the order DorkOS found them: each copy that runs, then each older copy a newer one from the same trusted source shadows, with `shadowedBy` set. Every page in turn is the whole list in that order. An extension installed, removed or rescanned while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of installed extensions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionListPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the list could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.list",
-        "x-stability": "preview"
       }
     },
     "/api/config/backups": {

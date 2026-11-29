@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, expect } from '../../fixtures';
+import { pendingApprovalIds } from '../../fixtures/pending-approvals';
 
 /** A real local package, reviewed through the real service; no command is executed. */
 test('whole hook review and one-at-a-time recovery @permissions', async ({ request, basePage }) => {
@@ -87,13 +88,7 @@ test('whole hook review and one-at-a-time recovery @permissions', async ({ reque
     body.getByText('Files these commands load can change without asking again.')
   ).toBeVisible();
   await decline.click();
-  await expect
-    .poll(async () =>
-      (await (await request.get('/api/approvals/pending')).json()).approvals.some(
-        (row: { approvalId: string }) => row.approvalId === id
-      )
-    )
-    .toBe(false);
+  await expect.poll(async () => (await pendingApprovalIds(request)).includes(id)).toBe(false);
   // The first decline stays as audit. A later incomplete review is a different outcome.
   await setHooks(' x '.repeat(1600));
   const incompleteId = await seed();

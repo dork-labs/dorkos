@@ -17,7 +17,8 @@ vi.mock('../../../../lib/logger.js', () => ({
   logError: (err: unknown) => ({ err }),
 }));
 
-const { HUB_OWNED_ACTIONS, agentComputerActionRefusal } = await import('../hub-owned.js');
+const { HUB_ACCOUNT_READS, HUB_OWNED_ACTIONS, agentComputerActionRefusal } =
+  await import('../hub-owned.js');
 const { MCP_TOOL_TIERS, gatedActionForMcpTool } = await import('../../mcp-tool-tiers.js');
 const { composeCapabilityRegistryForDocs } =
   await import('../../self-description/dorkos-registry.js');
@@ -47,14 +48,17 @@ beforeEach(() => {
 describe('the hub-owned table', () => {
   it('names only actions that exist', () => {
     const ids = new Set(everyAction().map((action) => action.id));
-    const stale = [...HUB_OWNED_ACTIONS.keys()].filter((id) => !ids.has(id));
+    const stale = [...HUB_OWNED_ACTIONS.keys(), ...HUB_ACCOUNT_READS].filter((id) => !ids.has(id));
     expect(stale).toEqual([]);
   });
 
   it('refuses every hub-owned and every destructive action, and nothing else', () => {
     for (const action of everyAction()) {
       const refused = agentComputerActionRefusal(action) !== null;
-      const expected = HUB_OWNED_ACTIONS.has(action.id) || action.tier === 'destructive';
+      const expected =
+        HUB_OWNED_ACTIONS.has(action.id) ||
+        HUB_ACCOUNT_READS.has(action.id) ||
+        action.tier === 'destructive';
       expect(refused, action.id).toBe(expected);
     }
   });
@@ -107,6 +111,19 @@ describe('the gates that run actions', () => {
       capabilityId: 'operator.update_agent',
       message: 'This is an agent computer. Only its hub changes its agents.',
     });
+  });
+
+  it('refuses the DorkOS account reads on every door, as the agent gate refuses their paths', async () => {
+    const registry = composeCapabilityRegistryForDocs();
+    for (const id of HUB_ACCOUNT_READS) {
+      const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);
+      expect(refusal, id).toBeInstanceOf(CapabilityGateRefusal);
+      expect(
+        (refusal as InstanceType<typeof CapabilityGateRefusal>).decision.payload
+      ).toMatchObject({
+        message: 'This is an agent computer. Its DorkOS account belongs to its hub.',
+      });
+    }
   });
 
   it('refuses a hub-owned hand-registered tool at once, without its handler', async () => {

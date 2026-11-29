@@ -42,6 +42,11 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
 
 import cloudRouter from '../cloud.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  CLOUD_FOLDER_READS,
+  createCloudReadDomain,
+} from '../../services/core/cloud/cloud-read-capabilities.js';
 import {
   confirmFixtureRequest,
   FIXTURE_BROWSER_HEADER,
@@ -54,6 +59,14 @@ const OWNER_PASSWORD = 'made-up-owner-password';
 const server = listeningServer(
   honoGroupListener(
     [
+      // `GET /api/cloud/status` is `cloud.link_summary` on the capability mount (DOR-4978).
+      capabilityGroup(
+        createCloudReadDomain({
+          ...CLOUD_FOLDER_READS,
+          linkSummary: () => manager.getSummary(),
+          spacesEnabled: () => false,
+        })
+      ),
       { path: '/api/cloud', routes: cloudRouter },
       stepUpFixtureRoutes({
         ownerId: () => 'user_owner',

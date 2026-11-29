@@ -4,7 +4,7 @@
  * The app's side of the approval primitive: list what is waiting, then say
  * yes or no.
  *
- * - `GET /api/approvals/pending` — approvals still waiting on a person
+ * - `GET /api/approvals/pending` — approvals still waiting on a person, a page at a time
  * - `GET /api/approvals/:id/full-detail` — the full list behind a pending
  *   Marketplace summary card (DOR-3070), as readable as the card itself
  * - `POST /api/approvals/:id/decision` — `{ answer: 'once' | 'always' }` allows
@@ -141,6 +141,8 @@ import { titleForMcpTool } from '../services/core/mcp-tool-tiers.js';
 import { permissionProblemBody, writerForPosture } from './permissions.js';
 import { isProblem, type Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
+import { answerPage } from '../lib/paging/hand-route-page.js';
+import { oldestFirstKey } from '../lib/paging/keyset-page.js';
 import { projectsOfFolders } from '../services/projects/project-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import {
@@ -508,15 +510,23 @@ export function createApprovalsRoutes(
     return result({ ok: true, approvalId, outcome: 'granted', answer });
   };
 
-  // GET /pending -- approvals still waiting on a person
+  // GET /pending -- approvals still waiting on a person, a page at a time,
+  // oldest first on when each was asked (DOR-4982). Every reader sees the same
+  // cards, so the cursor is plain; only the answer hints below differ.
   router.get('/pending', async (c) => {
-    // Resolve the asking folders' projects first (spec `flow-multiproject`
-    // §6.2), so every card this read builds carries its project.
-    await projectsOfFolders(approvals.pendingFolders());
     const facts = honoRequestFacts(c);
     const from = await answeringFrom(facts);
-    return c.json({
-      approvals: approvals.listPending().map((card) => {
+    return answerPage(c, {
+      list: 'approvals-pending',
+      noun: 'approvals',
+      // Resolve the asking folders' projects first (spec `flow-multiproject`
+      // §6.2), so every card this read builds carries its project.
+      read: async () => {
+        await projectsOfFolders(approvals.pendingFolders());
+        return approvals.listPending();
+      },
+      keyOf: (card) => oldestFirstKey([card.requestedAt, card.approvalId]),
+      show: (card) => {
         // A front-door settings card is confirmed at this computer too, so its
         // card says so there rather than springing the sheet (Security M1 on #3878).
         const deskConfirms =
@@ -524,16 +534,10 @@ export function createApprovalsRoutes(
           card.capabilityId === CONFIG_PATCH_CAPABILITY &&
           configPatchCardTouchesFrontDoor(card.approvalId) &&
           !deskGoesOnWithoutSheet(facts);
-        return {
-          ...card,
-          answerNeedsStepUp: !isAtThisComputer(facts) || deskConfirms,
-          ...(from
-            ? { answeringFrom: from }
-            : deskConfirms
-              ? { answeringFrom: 'this computer' }
-              : {}),
-        };
-      }),
+        const hint = from ?? (deskConfirms ? 'this computer' : undefined);
+        const stepUp = !isAtThisComputer(facts) || deskConfirms;
+        return { ...card, answerNeedsStepUp: stepUp, ...(hint ? { answeringFrom: hint } : {}) };
+      },
     });
   });
 

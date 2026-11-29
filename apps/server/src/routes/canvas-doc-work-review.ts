@@ -1,7 +1,7 @@
 /**
  * A person's review of a canvas document's unfinished work, under `/api/canvas/docs`.
  *
- * - `GET  /:id/work` — work that expired or ended in doubt, waiting on a person
+ * - `GET  /:id/work` — work that expired or ended in doubt, waiting on a person, a page at a time
  * - `POST /:id/work/:batchId/replay` — run it again as new work (`confirmRepeat` for in-doubt)
  * - `PATCH /:id/work/:batchId` `{ status: 'set-aside' }` — set it aside without running it
  *
@@ -25,7 +25,9 @@
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { INVALID_CURSOR_DETAIL, pageCursorInput, pageLimitInput } from '@dorkos/shared/paging';
 import {
+  CANVAS_DOC_WORK_PAGE_MAX,
   DOC_WORK_REVIEWED_EVENT,
   type CanvasDocWorkChange,
   type DocWorkReviewedMetadata,
@@ -41,11 +43,21 @@ import {
   type DocRoutePersonDecision,
 } from '../services/canvas/doc-channel/route-controls/person-decision.js';
 import { logger } from '../lib/logger.js';
+import { encodePageCursor, openPageCursor } from '../lib/paging/keyset-page.js';
 import { writerFor } from './canvas-doc-route-controls.js';
 import type { DocChannelHttpSource } from './canvas-doc-events.js';
 import { docRefusalProblem } from './canvas-doc-refusal.js';
 
 const IdSchema = z.string().min(1).max(200);
+
+/** The work list's query: a page of at most {@link CANVAS_DOC_WORK_PAGE_MAX}, nothing else. */
+const WorkPageQuerySchema = z
+  .object({ cursor: pageCursorInput, limit: pageLimitInput(CANVAS_DOC_WORK_PAGE_MAX) })
+  .strict();
+
+/** A cursor the work list did not give. */
+class BadCursorError extends Error {}
+const badCursor = () => new BadCursorError();
 
 /** What a held device reads when it asks to run document work again. */
 export const HELD_DEVICE_REPLAY =
@@ -173,14 +185,25 @@ export function createCanvasDocWorkReviewRoutes(
     });
   }
 
+  // A page at a time, oldest first by when each item last changed (a key that
+  // can move, so an item can repeat across pages), cut in SQL (DOR-4982). Only
+  // the operator reads it, so the cursor is plain, bound to its document.
   router.get('/:id/work', async (c) => {
     c.header('Cache-Control', 'no-store');
     try {
-      if (Object.keys(readQuery(c)).length) throw new z.ZodError([]);
+      const { cursor, limit } = WorkPageQuerySchema.parse(readQuery(c));
       const id = IdSchema.parse(c.req.param('id'));
+      const list = `canvas-doc-work:${id}`;
+      const after = cursor === undefined ? undefined : openPageCursor(list, cursor, badCursor);
       const { review: service, actor } = review();
-      return c.json(await service.list(id, actor(honoRequestFacts(c))));
+      const { next, ...work } = await service.list(id, actor(honoRequestFacts(c)), {
+        ...(after && { after }),
+        limit,
+      });
+      return c.json({ ...work, nextCursor: next ? encodePageCursor(list, next) : null });
     } catch (error) {
+      if (error instanceof BadCursorError)
+        return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
       return failure(c, error);
     }
   });

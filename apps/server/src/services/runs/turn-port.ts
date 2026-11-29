@@ -14,10 +14,10 @@
  * **Where the words are.** The run record holds no words (§4.1). Until the
  * turn starts they are where the caller keeps them: in its own store, named
  * by `sourceRef` and read back through the {@link WordSource} its kind's owner
- * registered, so a restart in between loses nothing; or, for a caller with no
- * store, in this process only, so a restart in between cancels the run as
- * `start_lost` (§4.7) and its asker hears it. Either way the words are
- * forgotten here the moment the run starts or ends without starting.
+ * registered; or a composer's words with no row yet in the run's own start
+ * (`composer-words.ts`, §3.7); a restart in between loses neither. Any other
+ * caller's are in this process only: a restart cancels the run `start_lost`
+ * (§4.7) and its asker hears it. This process's copy goes once the run ends.
  *
  * **Refusals at the door.** A start the space face can judge itself is
  * refused before anything is saved, with the plain sentence the caller shows:
@@ -53,6 +53,7 @@ import { chatKeyOf, type ComputerTurnPort } from '../session/turn-port/index.js'
 import type { StartTurns } from './effects/start-turns.js';
 import type { EffectStore } from './effects/effect-store.js';
 import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects/start-payload.js';
+import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
@@ -253,7 +254,7 @@ export class SpaceTurnPort {
         // The chat it orders behind: only a run whose words stay at their
         // source waits in line here; a composer's words wait as a queue row.
         ...(wordsWaitInComposer(start.origin) ? {} : { sessionId: created.sessionId }),
-        payload: startPayloadOf(start),
+        payload: savedStartOf(start),
         delivery: 'repeatable',
         notAfter: start.notAfter ?? null,
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
@@ -428,15 +429,16 @@ export class SpaceTurnPort {
   }
 
   /**
-   * A run's words, where its caller keeps them: this process's copy, else
-   * its source. `undefined` once neither has them (a restart took this
-   * process's copy, or the source let them go).
+   * A run's words: this process's copy, else its source, else what its open
+   * start keeps (§3.7). `undefined` once none has them (a restart took this
+   * process's copy, the source let them go, or there never was another).
    *
    * @param run - The run.
    */
   wordsOf(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): string | undefined {
     const held = this.words.get(run.id);
-    if (held !== undefined || run.sourceRef === null) return held;
+    if (held !== undefined) return held;
+    if (run.sourceRef === null) return composerWordsOf(this.deps.effects, run.id);
     const colon = run.sourceRef.indexOf(':');
     return this.sources
       .get(run.sourceRef.slice(0, colon))

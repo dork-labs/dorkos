@@ -103,8 +103,11 @@ describe('individual hook re-asks', () => {
       db.select().from(approvals).where(eq(approvals.id, source.approvalId)).get()
     ).toMatchObject({ state: 'denied', declineKind: 'refused' });
     expect(db.select().from(approvals).all()).toHaveLength(2);
-    expect(service.declinedHooks()[0]).toMatchObject({ canAskAgain: false, askedAgain: true });
-    expect(JSON.stringify(service.declinedHooks())).not.toMatch(
+    expect(service.declinedHooks({ limit: 50 }).approvals[0]).toMatchObject({
+      canAskAgain: false,
+      askedAgain: true,
+    });
+    expect(JSON.stringify(service.declinedHooks({ limit: 50 }).approvals)).not.toMatch(
       /packageRequest|tokenHash|inputHash/
     );
   });
@@ -114,9 +117,11 @@ describe('individual hook re-asks', () => {
     const second = declined();
     expect(typeof service.reaskHook(first.approvalId, input())).toBe('object');
     expect(service.reaskHook(second.approvalId, input())).toBe('already_reasked');
-    expect(service.declinedHooks().every((row) => !row.canAskAgain && row.reviewPending)).toBe(
-      true
-    );
+    expect(
+      service
+        .declinedHooks({ limit: 50 })
+        .approvals.every((row) => !row.canAskAgain && row.reviewPending)
+    ).toBe(true);
   });
 
   it('cannot re-ask a different capability, a pending row, or another project', () => {
@@ -217,7 +222,7 @@ describe('individual hook re-asks', () => {
     expect(config.harness.refusedHooks).toEqual([]);
     expect(config.harness.approvedHooks).toEqual([hookApprovalEntry(changed)]);
     expect(restarted.grant(source.approvalId)).toBe('not_pending');
-    expect(restarted.declinedHooks()).toEqual([]);
+    expect(restarted.declinedHooks({ limit: 50 }).approvals).toEqual([]);
     expect(restarted.consume(next.token, hookProjectionBinding(changed, true)).outcome).toBe(
       'unknown'
     );
@@ -240,7 +245,7 @@ describe('individual hook re-asks', () => {
     await vi.waitFor(() => expect(service.declineKind(row.approvalId)).toBe('incomplete'));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(config.harness.refusedHooks).toEqual([]);
-    expect(service.declinedHooks()[0]).toMatchObject({
+    expect(service.declinedHooks({ limit: 50 }).approvals[0]).toMatchObject({
       declineKind: 'incomplete',
       canAskAgain: true,
     });

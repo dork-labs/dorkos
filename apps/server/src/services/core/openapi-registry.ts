@@ -211,8 +211,6 @@ import {
   TrustedSourcesResponseSchema,
 } from '@dorkos/shared/extension-approval-schemas';
 import {
-  ListNotificationsQuerySchema,
-  ListNotificationsResponseSchema,
   MarkNotificationsReadRequestSchema,
   MarkNotificationsReadResponseSchema,
 } from '@dorkos/shared/notification-schemas';
@@ -3053,19 +3051,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/cloud/status',
-  tags: ['Cloud'],
-  summary: 'Settled linked/unlinked summary for Settings',
-  responses: {
-    200: {
-      description: 'Linked state, account label, and last heartbeat',
-      content: { 'application/json': { schema: CloudSummarySchema } },
-    },
-    ...INTERNAL_ONLY,
-  },
-});
+// `GET /api/cloud/status` is `cloud.link_summary`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -3105,31 +3091,6 @@ const CloudProblemDocSchema = z
   .passthrough()
   .openapi({ description: 'The service`s own refusal, in its own words.' });
 
-/** Simplified documentation mirror of `OffersResponseSchema` in `@dork-labs/cloud-api`. */
-const CloudOffersResponseDocSchema = z
-  .union([
-    z.object({ available: z.literal(false) }),
-    z.object({
-      available: z.literal(true),
-      offers: z.object({
-        offers: z.array(
-          z
-            .object({
-              skuId: z.string().openapi({ description: 'Send back unchanged to checkout.' }),
-              planId: z.string(),
-              displayName: z.string(),
-              interval: z.string(),
-              amountMicro: z.string(),
-              limits: z.record(z.string(), z.unknown()),
-            })
-            .passthrough()
-        ),
-        denomination: z.record(z.string(), z.unknown()).optional(),
-      }),
-    }),
-  ])
-  .openapi('CloudOffersResponse');
-
 const CloudBillingSessionResponseDocSchema = z
   .union([
     z.object({
@@ -3141,23 +3102,7 @@ const CloudBillingSessionResponseDocSchema = z
   ])
   .openapi('CloudBillingSessionResponse');
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/cloud/offers',
-  tags: ['Cloud'],
-  summary: 'What the DorkOS account will sell this account right now',
-  description:
-    'Passed through exactly as the service sent it, in its order. `available: false` when this ' +
-    'instance is not linked or the service does not serve offers; no request leaves the machine ' +
-    'in the first case.',
-  responses: {
-    200: {
-      description: 'The offers, or nothing to show',
-      content: { 'application/json': { schema: CloudOffersResponseDocSchema } },
-    },
-    ...CLOUD_UNREACHABLE_502,
-  },
-});
+// `GET /api/cloud/offers` is `cloud.offers`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -6388,26 +6333,7 @@ registry.registerPath({
 // (spec `capability-registry`, task 2.5). Runs once at module load; the
 // --- Notifications (spec `notification-system`) ---
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/notifications',
-  tags: ['Notifications'],
-  summary: 'List notification history',
-  description:
-    'Newest first (by id, which never changes), a page at a time: pass `nextCursor` back as ' +
-    '`cursor` for the next page; it is null on the last one, and a cursor this list did not ' +
-    'give is refused. Filters are lenses, not a search. A caller that is not ' +
-    'entitled to the operator view reads an empty list rather than a refusal, so a response ' +
-    'never says that notifications exist.',
-  request: { query: ListNotificationsQuerySchema },
-  responses: {
-    200: {
-      description: 'One page of history, with the unfiltered unread count',
-      content: { 'application/json': { schema: ListNotificationsResponseSchema } },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `GET /api/notifications` is `notifications.list`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'patch',

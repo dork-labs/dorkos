@@ -13,6 +13,7 @@
  * @module shared/canvas-doc-routes
  */
 import { z } from 'zod';
+import { nextCursorOutput } from './paging.js';
 import {
   CanvasChannelEventPatternSchema,
   CanvasChannelRouteSchema,
@@ -229,12 +230,24 @@ export const CanvasDocWorkItemSchema = z
 /** One piece of work to review. */
 export type CanvasDocWorkItem = z.infer<typeof CanvasDocWorkItemSchema>;
 
-/** `GET /api/canvas/docs/:id/work`: the work waiting on a person, oldest first. */
+/** Every piece of work on one document a person should look at, oldest first. */
 export const CanvasDocWorkSchema = z
-  .object({ documentId: IdentifierSchema, items: z.array(CanvasDocWorkItemSchema).max(50) })
+  .object({ documentId: IdentifierSchema, items: z.array(CanvasDocWorkItemSchema) })
   .strict();
 /** Every piece of work on one document a person should look at. */
 export type CanvasDocWork = z.infer<typeof CanvasDocWorkSchema>;
+
+/** The most items one page of a document's work holds. */
+export const CANVAS_DOC_WORK_PAGE_MAX = 50;
+
+/** `GET /api/canvas/docs/:id/work`: one page of the work waiting on a person (DOR-4982). */
+export const CanvasDocWorkPageSchema = z
+  .object({
+    documentId: IdentifierSchema,
+    items: z.array(CanvasDocWorkItemSchema).max(CANVAS_DOC_WORK_PAGE_MAX),
+    nextCursor: nextCursorOutput,
+  })
+  .strict();
 
 /**
  * `POST /api/canvas/docs/:id/work/:batchId/replay` body. In-doubt work runs again
