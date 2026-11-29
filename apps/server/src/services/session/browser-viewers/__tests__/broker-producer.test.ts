@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserViewerRegistry } from '../viewer-registry.js';
 import { leaseFixture } from '../../local-browser/__tests__/page-leases-fixture.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 const principal = { ownerId: 'owner', sessionId: 'app', clientId: 'client' };
 const image = Buffer.from([255, 216, 255, 192, 0, 11, 8, 1, 224, 2, 128, 1, 1, 17, 0, 255, 217]);
 const fixtures: { f: Awaited<ReturnType<typeof leaseFixture>>; registry: BrowserViewerRegistry }[] =

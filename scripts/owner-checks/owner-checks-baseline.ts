@@ -115,6 +115,12 @@ export function compare(
  * Entries the baseline raised against its base, in either section: an entry
  * (file, name, class) higher than before, or one the base did not have.
  *
+ * One narrow exception (Security t2d, C6): an entry the base lacked is a move,
+ * not an addition, when its group (the same section, file, class and, for
+ * `counted`, step) sums no higher across names than at base. So a read that
+ * only changed its name in the same file passes; a move across files, classes
+ * or steps, or a rename that grows, is still raised.
+ *
  * @param current - The baseline on this tree.
  * @param base - The baseline on the base tree.
  */
@@ -123,12 +129,16 @@ export function raisedAgainst(
   base: Pick<Baseline, 'counted' | 'allowed'>
 ): Finding[] {
   const findings: Finding[] = [];
+  const nowSums = groupSums(current);
+  const baseSums = groupSums(base);
   for (const section of ['counted', 'allowed'] as const) {
     for (const [file, names] of Object.entries(current[section])) {
       for (const [name, entries] of Object.entries(names)) {
         for (const entry of entries) {
           const before = base[section][file]?.[name]?.find((e) => e.class === entry.class);
-          if (!before || entry.n > before.n) {
+          const group = groupKey(section, file, entry);
+          const moved = !before && (nowSums[group] ?? 0) <= (baseSums[group] ?? 0);
+          if ((!before && !moved) || (before && entry.n > before.n)) {
             findings.push({
               kind: 'raised',
               file,
@@ -143,6 +153,27 @@ export function raisedAgainst(
     }
   }
   return findings;
+}
+
+/** A group for {@link raisedAgainst}'s move rule: section, file, class and, for `counted`, step. */
+function groupKey(section: 'counted' | 'allowed', file: string, entry: Entry): string {
+  return [section, file, entry.class, section === 'counted' ? (entry.step ?? '') : ''].join('|');
+}
+
+/** Each group's total across names. */
+function groupSums(baseline: Pick<Baseline, 'counted' | 'allowed'>): Record<string, number> {
+  const sums: Record<string, number> = {};
+  for (const section of ['counted', 'allowed'] as const) {
+    for (const [file, names] of Object.entries(baseline[section])) {
+      for (const entries of Object.values(names)) {
+        for (const entry of entries) {
+          const key = groupKey(section, file, entry);
+          sums[key] = (sums[key] ?? 0) + entry.n;
+        }
+      }
+    }
+  }
+  return sums;
 }
 
 /**
