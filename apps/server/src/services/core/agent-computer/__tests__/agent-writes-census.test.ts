@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONNECTIONS_REFUSED, FILE_BROWSER_REFUSED } from './agent-writes-census.fixtures.js';
+import { MOVED_REFUSED } from './agent-writes-census.fixtures.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
 const role = vi.hoisted(() => ({ value: 'agent-computer' as Role }));
@@ -142,8 +142,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PUT /api/cloud/credits/default',
     ],
   ],
-  CONNECTIONS_REFUSED,
-  FILE_BROWSER_REFUSED,
+  ...MOVED_REFUSED,
   [
     'a person’s window or own browser, which nobody opens here',
     [

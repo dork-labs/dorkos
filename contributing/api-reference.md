@@ -422,6 +422,7 @@ A program is one of the owner's API keys, with what the owner set for it: a leve
 - **`programId`** is the key's record id. An unknown id and another account's id answer the same `404`.
 - **The command line's own key** (`<dork home>/api-key`, read at boot and whenever the file changes) is never raised or trusted: such an update answers `400 invalid_request`, "This is the command line’s own key. Make a separate key to do more." It may still be renamed or lowered, and `savedKey` marks it in a program's view.
 - **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level. Boot tells the owner, by name, in one Inbox notice (`program.carried_over`), until each one's reach is set.
+- **Where they answer.** A program is an API key, so the four doors are refused over Wi-Fi, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
 - The CLI's one verb is `dorkos program list`. A call carrying a key is that program, so it is told "Programs are managed in the app, in Settings."
 
 ## SSE Streaming
