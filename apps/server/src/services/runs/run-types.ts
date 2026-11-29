@@ -93,6 +93,8 @@ export interface TurnRun {
   queueMessageId: string | null;
   /** Where the words wait when they are not in the queue (`<kind>:<id>`, §4.1). */
   sourceRef: string | null;
+  /** A waiting room run's place among its agent's waiting room runs (T10b, §3.10). */
+  agentPlace: number | null;
   /** Epoch ms: a run still waiting past this is cancelled as `expired`. */
   notAfter: number | null;
   /** What the launch owed a person to know, from its `started` fact (T3 shows them). */
@@ -164,6 +166,8 @@ export interface NewRun {
   /** A caller on the turn port: where its words wait, and its deadline. */
   sourceRef?: string;
   notAfter?: number;
+  /** A room trigger's place in its agent's line (T10b): set by `RoomLine` only. */
+  agentPlace?: number;
   /** Who asked, as a `dork:` reference (§4.1 `asked_by_ref`), when the caller named one. */
   askedByRef?: string;
   agentId?: string;
@@ -196,6 +200,7 @@ export type RunPatch = Partial<
     | 'warningsJson'
     | 'lostBackgroundJson'
     | 'recoveryDecidedAt'
+    | 'agentPlace'
   >
 > & { endingDetail?: RunEndingDetail };
 

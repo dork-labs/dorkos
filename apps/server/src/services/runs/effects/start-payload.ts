@@ -16,6 +16,7 @@ import {
   StartTurnInputSchema,
   type StartTurnInput,
 } from '@dorkos/shared/turn-port';
+import { RoomHoldSchema } from '../room-hold.js';
 
 const fields = StartTurnInputSchema.shape;
 
@@ -41,6 +42,7 @@ export const StartPayloadSchema = z
     newDirectChat: fields.newDirectChat,
     // A room turn's fields, saved without its context, which stays in this process (T10).
     room: RoomTurnSchema.omit({ context: true }).optional(),
+    roomTrigger: RoomHoldSchema.optional(),
     endIfBusy: StartTurnInputSchema.shape.endIfBusy,
     content: fields.content.optional(),
   })

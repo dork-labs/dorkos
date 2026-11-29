@@ -411,6 +411,41 @@ export class RunStore {
   }
 
   /**
+   * The waiting runs that hold a place in an agent's line (`agent_place`, T10b):
+   * room triggers' runs still `queued`, lowest place first.
+   */
+  waitingPlaced(): TurnRun[] {
+    return this.db
+      .select()
+      .from(turnRuns)
+      .where(and(eq(turnRuns.status, 'queued'), isNotNull(turnRuns.agentPlace)))
+      .orderBy(turnRuns.agentPlace)
+      .all()
+      .map(toRun);
+  }
+
+  /**
+   * The live runs of an origin, for a domain that rebuilds what it holds for
+   * them after a restart (a room's slots, T10b): `starting`, `started` or
+   * `running`, whoever owns them.
+   *
+   * @param kind - The origin's kind.
+   */
+  liveRunsOfOrigin(kind: string): TurnRun[] {
+    return this.db
+      .select()
+      .from(turnRuns)
+      .where(
+        and(
+          inArray(turnRuns.status, ['starting', 'started', 'running']),
+          sql`json_extract(${turnRuns.originJson}, '$.kind') = ${kind}`
+        )
+      )
+      .all()
+      .map(toRun);
+  }
+
+  /**
    * Runs whose ending waits on recovery (§7.1): `process_died` or `shutdown`
    * and not decided yet, of one chat or every chat, oldest first.
    *
@@ -509,6 +544,7 @@ export class RunStore {
           status: input.status,
           queueMessageId: input.queueMessageId ?? null,
           sourceRef: input.sourceRef ?? null,
+          agentPlace: input.agentPlace ?? null,
           notAfter: input.notAfter ?? null,
           askedByRef: input.askedByRef ?? null,
           runtime: input.runtime ?? null,

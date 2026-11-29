@@ -90,6 +90,16 @@ export interface AdmissionDeps {
   webChatsFull?: () => boolean;
   /** Whether a run's start opens a new direct chat (its `start_turn` carries `newDirectChat`). */
   opensChat?: (runId: string) => boolean;
+  /**
+   * The room rule (T10b, §3.10): a room trigger's run waits while its room and
+   * member's hold is taken (`chat_busy`) or its agent has no place left, or a
+   * run ahead of it in the agent's line may go first (`agent_busy`). Absent
+   * where no rooms domain is wired.
+   */
+  roomRule?: (
+    run: TurnRun,
+    start: Pick<StartPayload, 'roomTrigger'>
+  ) => Extract<AdmissionVerdict, { wait: unknown }> | undefined;
 }
 
 /** A run that has not started yet: waiting, or its launch under way. */
@@ -154,7 +164,7 @@ function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | unde
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended'>,
+  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger'>,
   deps: AdmissionDeps
 ): AdmissionVerdict {
   if (!personTyped(run.origin) && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
@@ -165,6 +175,8 @@ export function admit(
   const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
   const composer = wordsWaitInComposer(run.origin);
   if (!composer && chatBusy) return { wait: 'chat_busy' };
+  const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;
+  if (room) return room;
   if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
     return { wait: 'machine_full' };
   }
