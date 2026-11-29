@@ -136,25 +136,6 @@ export interface ScriptedTurnRunner extends RoomTurnRunner {
    *   what the room used to do on the agent's behalf.
    */
   sayInRoom(request: RoomTurnRequest, text: string, opts?: { replyTo?: string }): void;
-  /**
-   * Where this runner ends the runs it is handed over the turn port: the
-   * harness's computer face. `createRoomHarness` binds it.
-   *
-   * @param ender - The computer face that took the runs.
-   */
-  endsRunsOn(ender: RunEnder): void;
-  /**
-   * Play one scripted turn the way the production runner plays a turn the turn
-   * port lets go (T10b): hand it over first, and end its run once the outcome
-   * settles. A turn that carries no hand-over is played as it is.
-   *
-   * @param request - The room's turn.
-   * @param play - The scripted turn itself.
-   */
-  overThePort(
-    request: RoomTurnRequest,
-    play: () => Promise<RoomTurnResult>
-  ): Promise<RoomTurnResult>;
 }
 
 /**
@@ -250,9 +231,7 @@ export function outcomeRunner(
       // for a runner whose turns are already over by the time a halt runs.
       return Promise.resolve(mockInterruptReceipt('not-running'));
     },
-    run(request: RoomTurnRequest): Promise<RoomTurnResult> {
-      return voice.overThePort(request, () => play(request));
-    },
+    run: (request: RoomTurnRequest): Promise<RoomTurnResult> => play(request),
   };
   function play(request: RoomTurnRequest): Promise<RoomTurnResult> {
     const sessionId = request.sessionId ?? `session-${(minted += 1)}`;
@@ -302,53 +281,13 @@ export function outcomeRunner(
  * it like any other, which is cheaper than making every such runner reimplement
  * a seam it mostly does not use.
  *
- * @returns The members {@link ScriptedTurnRunner} requires for speaking and for
- *   playing a turn over the turn port.
+ * @returns The three members {@link ScriptedTurnRunner} requires for speaking.
  */
-export function roomVoice(): Pick<
-  ScriptedTurnRunner,
-  'refusals' | 'speaksThrough' | 'sayInRoom' | 'endsRunsOn' | 'overThePort'
-> {
+export function roomVoice(): Pick<ScriptedTurnRunner, 'refusals' | 'speaksThrough' | 'sayInRoom'> {
   const refusals: string[] = [];
   let service: RoomService | undefined;
-  let ender: RunEnder | undefined;
   return {
     refusals,
-    endsRunsOn(bound) {
-      ender = bound;
-    },
-    async overThePort(request, play) {
-      if (request.handOver === undefined || request.runId === undefined) return play();
-      const runId = request.runId;
-      const answer = await request.handOver(
-        {
-          origin: { kind: 'room', externalAuthor: request.externalAuthor },
-          ...turnInputOf(
-            request,
-            request.sessionId ?? '',
-            request.sessionId !== null,
-            ulid(),
-            null
-          ),
-        },
-        { runId }
-      );
-      if (answer.kind !== 'handed') return endedBeforeTurn(answer, request);
-      const end = (ending: RunEnding): void => ender?.end(runId, ending);
-      try {
-        const result = await play();
-        if (result.late) {
-          result.late.then(
-            (late) => end(late.unanswered === 'failed' ? 'failed' : 'completed'),
-            () => end('failed')
-          );
-        } else end(result.unanswered === 'failed' ? 'failed' : 'completed');
-        return result;
-      } catch (err) {
-        end('failed');
-        throw err;
-      }
-    },
     speaksThrough(bound) {
       service = bound;
     },
@@ -373,6 +312,56 @@ export function roomVoice(): Pick<
       } catch (err) {
         // Swallowed on purpose — see {@link ScriptedTurnRunner.refusals}.
         refusals.push(err instanceof Error ? err.message : String(err));
+      }
+    },
+  };
+}
+
+/**
+ * The runner the room service is handed: any scripted runner, played the way
+ * the production runner plays a turn the turn port lets go (T10b). A turn that
+ * carries a hand-over (`RoomTurnRequest.handOver`) is handed over first; once
+ * the computer face took it, the scripted runner plays it, and its run ends on
+ * that computer face when the outcome settles. Every other turn is played as it
+ * is. The scripted runner itself is untouched, so a test reads it as before.
+ *
+ * @param runner - The scripted runner a test drives.
+ * @param ender - The harness's computer face.
+ */
+export function overThePort(runner: RoomTurnRunner, ender: RunEnder): RoomTurnRunner {
+  return {
+    interrupt: (request) => runner.interrupt(request),
+    async run(request) {
+      if (request.handOver === undefined || request.runId === undefined) return runner.run(request);
+      const runId = request.runId;
+      const answer = await request.handOver(
+        {
+          origin: { kind: 'room', externalAuthor: request.externalAuthor },
+          ...turnInputOf(
+            request,
+            request.sessionId ?? '',
+            request.sessionId !== null,
+            ulid(),
+            null
+          ),
+        },
+        { runId }
+      );
+      if (answer.kind !== 'handed') return endedBeforeTurn(answer, request);
+      const end = (ending: RunEnding): void => ender.end(runId, ending);
+      const { handOver: _handOver, ...played } = request;
+      try {
+        const result = await runner.run(played);
+        if (result.late) {
+          result.late.then(
+            (late) => end(late.unanswered === 'failed' ? 'failed' : 'completed'),
+            () => end('failed')
+          );
+        } else end(result.unanswered === 'failed' ? 'failed' : 'completed');
+        return result;
+      } catch (err) {
+        end('failed');
+        throw err;
       }
     },
   };

@@ -2,7 +2,7 @@
  * Admission's room rule (T10b, spec turns-survive-restarts §3.5 and §3.10): the
  * two ceilings a room has always kept, as slots taken at admission's `go`.
  *
- * The slots are the rooms domain's (`rooms/room-slots.ts`), reached through a
+ * The slots are the rooms domain's (`rooms/limits/room-slots.ts`), reached through a
  * seat startup registers, as the scheduler's cap is (`schedule-cap.ts`). A slot
  * belongs to its run, by the run's id: taking it twice is one slot, and a run
  * never waits behind its own. A room and member whose hold is taken makes a new

@@ -66,9 +66,9 @@ describe('the room context a trigger derives', () => {
       // context — a room-mate went quiet, and Ana may be the one to pick it up.
       open({
         agentPaths: ['/agents/ana', '/agents/bo'],
-        // Both are busy from the runner's point of view, so the room writes a
-        // notice about each of them and neither ever answers.
-        runner: outcomeRunner(() => ({ text: null, unanswered: 'busy' })),
+        // Both turns fail, so the room writes a notice about each of them and
+        // neither ever answers.
+        runner: outcomeRunner(() => ({ text: null, unanswered: 'failed' })),
       });
       await say('who is around?');
       const written = service
@@ -80,8 +80,7 @@ describe('the room context a trigger derives', () => {
       await say('anyone?');
 
       const pending = contextFor(ana).pending;
-      // The runner-busy notice reads "is busy in its own chat" (DOR-2823).
-      const notices = pending.filter((entry) => entry.text.includes('is busy in its own chat'));
+      const notices = pending.filter((entry) => entry.text.includes('ran into a problem'));
       expect(notices).toHaveLength(1);
       expect(notices[0].text).toContain('Bo');
       expect(pending.some((entry) => entry.text.includes('Ana'))).toBe(false);

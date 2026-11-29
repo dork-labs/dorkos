@@ -7,6 +7,7 @@
  * Direct chat afterwards, so "refused" means the message is not there, not
  * just that the status was 403.
  */
+import { testTurnLine } from '../../services/rooms/__tests__/room-test-record.js';
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -157,14 +158,16 @@ beforeEach(async () => {
   db = createTestDb();
   registerAgent(ANA_ID, 'ana', ANA_PATH);
   registerAgent(BO_ID, 'bo', BO_PATH);
-  const subsystem = createRoomSubsystem({
+  const line = testTurnLine(
     db,
-    turns: scriptedRunner((request) => {
+    scriptedRunner((request) => {
       turns.push(request);
       return null;
-    }),
-  });
+    })
+  );
+  const subsystem = createRoomSubsystem({ db, turns: line.turns });
   service = subsystem.service;
+  line.connect(service);
   roomStore = subsystem.store;
   setRoomService(service);
   setEntryMarksStore(createEntryMarksStore(db));

@@ -1,0 +1,12 @@
+---
+covers:
+  - "feat(rooms): a busy agent's room message waits its turn as a saved run (DOR-5532)"
+---
+
+### Changed
+
+- When you message an agent in a room while it is busy, your message now waits its turn instead of being tried again and again. The agent answers it as soon as it is free, in the order the messages came in, and the room no longer posts "it will answer when it's free" or "send it again". The room only says something if the agent stays busy for too long. (DOR-5532)
+
+### Fixed
+
+- A room message waiting for a busy agent is no longer lost if DorkOS restarts. The agent still answers it once it is free. (DOR-5532)

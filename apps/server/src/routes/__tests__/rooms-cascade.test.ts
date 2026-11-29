@@ -15,6 +15,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  * assert the honest position, not a comfortable one: the cascade guard is
  * defeated by this move, and the turn budget is what holds.
  */
+import { testTurnLine } from '../../services/rooms/__tests__/room-test-record.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
@@ -147,10 +148,12 @@ describe('/api/rooms — what a headerless caller gets', () => {
     runner = scriptedRunner(() => null);
     perRoomCap = perRoom;
     globalCap = global;
+    // A trigger is a waiting run on the turn port (T10b): the test's own record.
+    const line = testTurnLine(db, runner);
     setRoomService(
       createRoomSubsystem({
         db,
-        turns: runner,
+        turns: line.turns,
         // Read through the mutable locals, so a test can raise a cap mid-run the
         // way Settings does rather than rebuilding the service.
         budget: new RoomTurnBudget({
@@ -159,6 +162,7 @@ describe('/api/rooms — what a headerless caller gets', () => {
         }),
       }).service
     );
+    line.connect(getRoomService());
   }
 
   /** Let the live budget spend again, so the notice re-arms on the next exhaustion. */

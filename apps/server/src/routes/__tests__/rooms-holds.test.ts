@@ -14,6 +14,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  * something else in room B while it is still working, and expect room B to keep
  * the question and answer it rather than hand it back.
  */
+import { testTurnLine } from '../../services/rooms/__tests__/room-test-record.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import request from '@dorkos/test-utils/supertest';
@@ -186,7 +187,10 @@ describe('two rooms, one agent, over HTTP', () => {
     db = createTestDb();
     turns = [];
     registerAna(db);
-    setRoomService(createRoomSubsystem({ db, turns: holdingRunner() }).service);
+    const line = testTurnLine(db, holdingRunner());
+    const subsystem = createRoomSubsystem({ db, turns: line.turns });
+    setRoomService(subsystem.service);
+    line.connect(subsystem.service);
   });
 
   it('keeps the question, says so on the live stream, and answers it where it was asked', async () => {

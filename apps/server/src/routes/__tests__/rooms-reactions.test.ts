@@ -12,6 +12,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  * pills, including on messages BELOW its cursor, which is the one case an entry
  * replay structurally cannot carry.
  */
+import { testTurnLine } from '../../services/rooms/__tests__/room-test-record.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -154,8 +155,13 @@ describe('POST /api/rooms/:id/entries/:entryId/reactions', () => {
     registerAgent(db, 'ana', ANA_PATH);
     // Ana's turns end at once with nothing to say. No runtime is registered
     // here, so the real runner would fail them and write a notice.
-    const subsystem = createRoomSubsystem({ db, turns: scriptedRunner(() => null) });
+    const line = testTurnLine(
+      db,
+      scriptedRunner(() => null)
+    );
+    const subsystem = createRoomSubsystem({ db, turns: line.turns });
     setRoomService(subsystem.service);
+    line.connect(subsystem.service);
     anaAuthorId = subsystem.authors.resolveAgent(ANA_PATH, 'Ana').id;
     const created = await request(testServer)
       .post('/api/rooms')

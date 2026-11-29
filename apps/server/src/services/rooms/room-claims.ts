@@ -17,10 +17,10 @@
 import type { RoomEntry, RoomWorkingClaim } from '@dorkos/shared/room-schemas';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
 import type { DispatchOutcome } from '../observability/dispatch-buffers.js';
-import type { BusyContext } from './notices/notice-copy.js';
 import type { CascadeStamp, RoomTurnUnanswered } from './notices/notice-log.js';
 import type { EngagementWindow } from './engagement.js';
 import type { TriggerReason } from './addressing.js';
+import type { RoomTurnHandOver } from './room-turn-port.js';
 
 /**
  * One turn in flight: which cascade it belongs to, how deep it sits, what it is
@@ -233,26 +233,6 @@ export type ClaimOutcome = 'answered' | 'quiet' | 'halted' | RoomTurnUnanswered;
 export type HoldEnd = 'started' | 'halted' | 'expired' | 'refused' | 'left';
 
 /**
- * Which of the two claim ceilings an agent is up against, and the claim that is
- * in the way.
- *
- * Both ceilings hold the message rather than refusing it — see
- * {@link claimBusyWith} for why they are still two answers.
- */
-export interface ClaimBusy {
-  /** `'here'` when the blocking claim is in the room being triggered. */
-  where: 'here' | 'elsewhere';
-  /**
-   * The claim in the way.
-   *
-   * Carried because an `'elsewhere'` hold has to say WHICH room it is waiting
-   * behind: the held indicator points at `blocking.roomId`, and the reader
-   * resolves that id against the rooms it can already see.
-   */
-  blocking: ActiveClaim;
-}
-
-/**
  * One room's unanswered message, waiting on a turn the same agent is running in
  * a different room.
  *
@@ -372,6 +352,11 @@ export interface TriggerTarget {
    * turn must be held to the strictest of them, not to whoever wrote last.
    * Absent for a turn that answers one message, which is decided on that.
    */
+  /**
+   * The waiting run this turn is, when the turn port let it go (T10b): its id,
+   * and the hand-over its `start_turn` takes the built words back through.
+   */
+  port?: { runId: string; handOver: RoomTurnHandOver };
   answers?: readonly (Pick<RoomEntry, 'id' | 'authorId'> & {
     sessionId?: string | null;
     /** Only what says where its words came from: a mini app's forward (DOR-4023). */
@@ -598,75 +583,6 @@ export function claimsWorkingIn(
  */
 export function claimedAgentPaths(claims: ReadonlyMap<string, ActiveClaim>): string[] {
   return [...new Set([...claims.values()].map((claim) => claim.agentPath))];
-}
-
-/**
- * Which ceiling an agent is already up against, or `null` when it is free.
- *
- * **Two ceilings, one outcome, and two answers anyway.** The `(room, agent)` key
- * bounds one TRANSCRIPT: a claim under it means the agent is mid-turn HERE, and
- * since RP8 the message is held and becomes its next turn (`room-collect.ts`).
- * That one is always exactly one — a room is one session, and two turns on one
- * session is not a thing any setting can buy.
- *
- * The agent PATH bounds one CHECKOUT, which is shared by every room the agent is
- * in — the contention DOR-500 measured (ADR `260726-170125`). It is a COUNT, not
- * a flag: `limit` live claims on this path is the agent at its ceiling, and
- * `rooms.maxConcurrentTurnsPerAgent` is how many that is (DOR-2104; `1` is the
- * behaviour before it existed). It used to be a refusal; it is now held too
- * (spec `room-hold-when-busy`, ADR `260818-234541`), because a message the room
- * already committed to its log is not made truer by asking the person to type
- * it again.
- *
- * "At or above", not "at": lowering the limit in Settings while turns are
- * running stops none of them, so the count can briefly exceed it, and every new
- * turn waits until enough of those finish to bring it back under.
- *
- * The two are still distinguished for two reasons, and both are visible to a
- * reader. A `'here'` hold marks its messages `arrivedDuringPrevTurn`, which an
- * `'elsewhere'` one must not: the agent was not working here, so telling the
- * model "this arrived while you were working" would be false. And an
- * `'elsewhere'` hold publishes a `held` indicator pointing at
- * `blocking.roomId`, while a `'here'` hold needs none — the room is already
- * showing that agent as working.
- *
- * Deliberately no longer {@link BusyContext}: that type is the vocabulary of the
- * busy NOTICE, and neither of these values reaches it any more.
- *
- * @param claims - The live claim map.
- * @param roomId - The room being triggered.
- * @param authorId - The agent a trigger would run.
- * @param agentPath - That agent's directory, which is what the second ceiling
- *   is really about.
- * @param limit - How many turns may run in that directory at once —
- *   `rooms.maxConcurrentTurnsPerAgent`. Anything below one, or not a number at
- *   all, is read as one, so a bad value can only ever make the ceiling tighter.
- * @returns Which ceiling it is up against and the claim in the way, or `null`
- *   when it may start a turn. For the path ceiling the claim in the way is the
- *   OLDEST on that path — the one that has run longest, and the one a held
- *   indicator should name.
- */
-export function claimBusyWith(
-  claims: ReadonlyMap<string, ActiveClaim>,
-  roomId: string,
-  authorId: string,
-  agentPath: string,
-  limit: number
-): ClaimBusy | null {
-  const here = claims.get(agentKey(roomId, authorId));
-  if (here !== undefined) return { where: 'here', blocking: here };
-  const ceiling = Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : 1;
-  let oldest: ActiveClaim | undefined;
-  let live = 0;
-  // The map iterates in insertion order and a claim is inserted when it is
-  // taken, so the first match is the oldest.
-  for (const claim of claims.values()) {
-    if (claim.agentPath !== agentPath) continue;
-    oldest ??= claim;
-    live += 1;
-  }
-  if (oldest === undefined || live < ceiling) return null;
-  return { where: 'elsewhere', blocking: oldest };
 }
 
 /**

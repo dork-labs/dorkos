@@ -118,9 +118,7 @@ export function gatedRunner({
       }
       return Promise.resolve(mockInterruptReceipt(stoppedSomething ? 'acked' : 'not-running'));
     },
-    run(request: RoomTurnRequest): Promise<RoomTurnResult> {
-      return voice.overThePort(request, () => play(request));
-    },
+    run: (request: RoomTurnRequest): Promise<RoomTurnResult> => play(request),
     holdsFor(authorId) {
       return held.get(authorId)?.length ?? 0;
     },

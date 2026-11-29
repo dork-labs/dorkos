@@ -29,13 +29,17 @@ import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
 
-/** The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope. */
+/**
+ * The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope.
+ *
+ * @returns How the turn ended for the room: `busy` when its run is back in line.
+ */
 export async function runOneInDispatch(
   self: RoomTriggerDispatcher,
   room: Room,
   entry: RoomEntry,
   target: TriggerTarget
-): Promise<void> {
+): Promise<ClaimOutcome> {
   const key = agentKey(room.id, target.authorId);
   recordDispatchStart({
     dispatchId: target.dispatchId,
@@ -70,7 +74,7 @@ export async function runOneInDispatch(
       // The same value reaches the runner as `cwd` a few lines down.
       cwd,
       entry,
-      working: self.workingIn(room.id),
+      working: self.workingFor(room.id),
       // The cursor as it stood before the claim moved it. The stored row has
       // already advanced past this entry, so reading it here would describe
       // an empty window every time (room-participation spec §8.3).
@@ -123,6 +127,7 @@ export async function runOneInDispatch(
       sessionId: target.sessionId,
       ...launch,
       entry,
+      ...(target.port ? { runId: target.port.runId, handOver: target.port.handOver } : {}),
       ...(turnStarter !== undefined ? { turnStarter } : {}),
       // Over EVERY message the turn answers: a gathered burst that mixes a
       // stranger and a person is external if any author is.
@@ -338,6 +343,7 @@ export async function runOneInDispatch(
     // above declines to arm the late delivery.
     self.forgetHalt(target.dispatchId);
   }
+  return outcome;
 }
 
 /**

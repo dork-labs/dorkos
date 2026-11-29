@@ -13,13 +13,24 @@ import type { Db } from '@dorkos/db';
 import type { InterruptReceipt } from '@dorkos/shared/types';
 import type { RunEnding, TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { ComputerTurnPort, HandOverResult } from '../../session/turn-port/index.js';
-import { createRunFactsSink, createRunRecord, type RunRecord } from '../../runs/index.js';
+import { forgetHeldRuns, holdRun, releaseRun } from '../../session/turn-port/facts.js';
+import {
+  createRunFactsSink,
+  createRunRecord,
+  type RoomSlotSeat,
+  type RunRecord,
+  type RunRecordOptions,
+} from '../../runs/index.js';
+import type { RoomService } from '../room-service.js';
+import type { RoomTurnRunner } from '../room-turn-port.js';
+import { overThePort } from './room-test-runners.js';
 
 /** Every record a harness made in this test, stopped when it ends. */
 const live = new Set<RunRecord>();
 afterEach(() => {
   for (const record of live) record.worker.stop();
   live.clear();
+  forgetHeldRuns();
 });
 
 /** How a scripted turn tells the harness its run is over. */
@@ -44,6 +55,17 @@ export class HarnessComputer implements ComputerTurnPort, RunEnder {
   /** Every request it was handed, in order, for a test that reads them. */
   readonly requests: TurnStartRequest[] = [];
   private seq = 0;
+  private busyLeft = 0;
+
+  /**
+   * Refuse the next hand-overs as `chat_busy`, as the dispatcher does when a
+   * holder that is not this room's has the chat (a person typing into it).
+   *
+   * @param times - How many hand-overs to refuse; `Infinity` for every one.
+   */
+  refuseAsBusy(times: number): void {
+    this.busyLeft = times;
+  }
 
   constructor(private readonly record: () => RunRecord) {}
 
@@ -60,8 +82,14 @@ export class HarnessComputer implements ComputerTurnPort, RunEnder {
   /** @inheritdoc */
   async handOver(request: TurnStartRequest): Promise<HandOverResult> {
     if (this.held.has(request.runId)) return { answer: { refused: 'already_held' } };
+    if (this.busyLeft > 0) {
+      this.busyLeft -= 1;
+      return { answer: { refused: 'chat_busy' } };
+    }
     this.held.set(request.runId, request);
     this.requests.push(request);
+    // This process holds the turn, as the dispatcher does, so the record keeps it.
+    holdRun(request.runId);
     const facts = this.facts();
     facts.report({
       kind: 'started',
@@ -79,6 +107,7 @@ export class HarnessComputer implements ComputerTurnPort, RunEnder {
   end(runId: string, ending: RunEnding): void {
     if (!this.held.delete(runId)) return;
     this.facts().report({ kind: 'ended', runId, ending });
+    releaseRun(runId);
   }
 
   /** @inheritdoc */
@@ -109,19 +138,59 @@ export interface HarnessRecord {
 }
 
 /**
- * The real run record on `db`, its worker started, its runs handed to a
- * {@link HarnessComputer}. Stopped after the test.
+ * The real run record on `db`, its runs handed to a {@link HarnessComputer}.
+ * A fresh boot: a new epoch on whatever the database already holds. The caller
+ * starts its worker once the room is connected (`createRoomHarness`, which
+ * rebuilds the room's slots first, as startup does). Stopped after the test.
  *
  * @param db - The harness's database.
+ * @param opts - The room's slots admission asks (T10b), read at call time; the
+ *   record's clock; and a pause admission reads.
  */
-export function createHarnessRecord(db: Db): HarnessRecord {
+export function createHarnessRecord(
+  db: Db,
+  opts: Pick<RunRecordOptions, 'roomSlots' | 'now'> & {
+    pausedAgent?: (agentId: string | null, cwd: string | undefined) => { name: string } | undefined;
+  } = {}
+): HarnessRecord {
   const computer: HarnessComputer = new HarnessComputer(() => record);
   const record: RunRecord = createRunRecord(db, {
     epoch: ulid(),
     computer: () => computer,
-    admission: { admission: { pausedAgent: () => undefined, machineFull: () => false } },
+    admission: {
+      admission: {
+        pausedAgent: (agentId, cwd) => opts.pausedAgent?.(agentId, cwd),
+        machineFull: () => false,
+      },
+    },
+    ...(opts.roomSlots ? { roomSlots: opts.roomSlots } : {}),
+    ...(opts.now ? { now: opts.now } : {}),
   });
-  record.worker.start();
   live.add(record);
   return { record, computer };
+}
+
+/**
+ * The run record and computer face for a room service a test composes itself
+ * (`createRoomSubsystem`, as the route tests do), outside `createRoomHarness`.
+ * Hand the service `turns`, then `connect` it once it is built.
+ *
+ * @param db - The test's database.
+ * @param runner - The scripted runner the test drives.
+ */
+export function testTurnLine(
+  db: Db,
+  runner: RoomTurnRunner
+): { turns: RoomTurnRunner; connect(service: RoomService): HarnessRecord } {
+  let slots: RoomSlotSeat | undefined;
+  const own = createHarnessRecord(db, { roomSlots: () => slots });
+  return {
+    turns: overThePort(runner, own.computer),
+    connect(service) {
+      slots = service.connectTurnLine(own.record.line).slots;
+      own.record.rebuildRoomSlots();
+      own.record.worker.start();
+      return own;
+    },
+  };
 }

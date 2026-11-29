@@ -26,6 +26,7 @@
  *
  * @module server/services/rooms/room-trigger/reseat
  */
+import { answerAgain } from './waiting-runs.js';
 import type { ReseatOptions, Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
 import { agentKey, type TriggerTarget } from '../room-claims.js';
@@ -285,7 +286,6 @@ export async function reseatAfterLimit(
     return false;
   }
   if (result.kind === 'cannot-move' || result.kind === 'already-moved') return false;
-  self.receipts.forgetRetry(room.id, target.authorId, entry.id);
   if (result.kind === 'none') {
     self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId, {
       outOfUsageUntil: result.earliestResetAt ?? limit.resetsAt,
@@ -303,7 +303,7 @@ export async function reseatAfterLimit(
     pending.add(continuationKey(room.id, target.authorId, entry.id));
   }
   rewindForRerun(self, room, entry, target);
-  self.retryNow(room.id, entry.id, target);
+  answerAgain(self, room.id, entry.id, target);
   return true;
 }
 

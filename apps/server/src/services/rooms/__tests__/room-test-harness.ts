@@ -52,8 +52,8 @@ import type { RoomWorktreeManager } from '../repo/room-worktree-manager.js';
 import { RoomBroadcaster } from '../room-stream.js';
 import { resolveRoomLimits, type RoomLimitsResolver } from '../limits/room-limits.js';
 import { RoomTurnBudget } from '../limits/turn-budget.js';
-import { scriptedRunner, type ScriptedTurnRunner } from './room-test-runners.js';
-import type { RunRecord } from '../../runs/index.js';
+import { overThePort, scriptedRunner, type ScriptedTurnRunner } from './room-test-runners.js';
+import { setRoomSlotSeat, type RoomSlotSeat, type RunRecord } from '../../runs/index.js';
 import { createHarnessRecord, type HarnessComputer } from './room-test-record.js';
 import '../../../__tests__/wire-member-directory.js';
 
@@ -163,8 +163,11 @@ export interface RoomHarness {
   runner: ScriptedTurnRunner;
   /** The real run record the room's turns are saved in, on this harness's database. */
   record: RunRecord;
-  /** The computer face that takes the record's runs and ends them as the runner says. */
-  computer: HarnessComputer;
+  /**
+   * The computer face that takes the record's runs and ends them as the runner
+   * says; absent when the harness was handed a real record.
+   */
+  computer: HarnessComputer | undefined;
   /** The owner's human author id — the `'local'` sentinel, or the bound account. */
   human: string;
   /**
@@ -353,6 +356,15 @@ export function createRoomHarness(opts: {
    * in-memory one.
    */
   db?: Db;
+  /**
+   * A run record to save the room's runs in, with its own computer face (the
+   * real door, `room-real-door.fixture.ts`). Absent, the harness makes its own.
+   */
+  record?: RunRecord;
+  /** The clock of the harness's own record (leases, deadlines), for a restart test. */
+  runNow?: () => number;
+  /** A pause admission reads, for the harness's own record. */
+  pausedAgent?: (agentId: string | null, cwd: string | undefined) => { name: string } | undefined;
 }): RoomHarness {
   const db = opts.db ?? createTestDb();
   const agentLookup = typeof opts.agents === 'function' ? opts.agents(db) : opts.agents;
@@ -427,7 +439,11 @@ export function createRoomHarness(opts: {
     broadcaster,
     bridges,
     agents: agentLookup,
-    turns: runner,
+    // A runner of the harness's own plays over its computer face; one given a
+    // real record is the production runner, which hands its turns over itself.
+    turns: opts.record
+      ? runner
+      : overThePort(runner, { end: (runId, ending) => computer?.end(runId, ending) }),
     ...(opts.worktrees ? { worktrees: opts.worktrees } : {}),
     budget: new RoomTurnBudget({
       db,
@@ -503,8 +519,25 @@ export function createRoomHarness(opts: {
   // exactly as an agent does, so it needs the service — which is built here,
   // after the runner (`turns: runner` above is why the order cannot flip).
   runner.speaksThrough(service);
-  const { record, computer } = createHarnessRecord(db);
-  runner.endsRunsOn(computer);
+  const seat: { slots?: RoomSlotSeat } = {};
+  const own = opts.record
+    ? undefined
+    : createHarnessRecord(db, {
+        roomSlots: () => seat.slots,
+        ...(opts.runNow ? { now: opts.runNow } : {}),
+        ...(opts.pausedAgent ? { pausedAgent: opts.pausedAgent } : {}),
+      });
+  const record = opts.record ?? own!.record;
+  const computer = own?.computer;
+  const { slots } = service.connectTurnLine(record.line);
+  seat.slots = slots;
+  // A record installed for the whole process reads the seat startup registers.
+  if (opts.record) setRoomSlotSeat(slots);
+  // As startup does: the slots from the record, then the worker's first pass.
+  if (own) {
+    record.rebuildRoomSlots();
+    record.worker.start();
+  }
   const human = ownerUserId === null ? authors.localHuman() : authors.bindOwner(ownerUserId);
   return {
     db,

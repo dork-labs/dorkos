@@ -7,7 +7,7 @@
  * **What these rows cover.** Each drives the real room service and dispatcher
  * with the turn RUNNER scripted, so they hold the room's half: which line each
  * runner answer becomes. They cannot see the port. The rows the move could
- * change (posted, declined, failed, busy then retried, the runtime gone,
+ * change (posted, declined, failed, busy then answered, the runtime gone,
  * paused) are driven again through the production runner over the real turn
  * port in `room-outcome-parity-port.test.ts`, with the same lines. Four cases
  * are held by their own suites, which run beside this one: a pause mid-turn
@@ -19,7 +19,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
-import { BUSY_RETRY_DELAYS_MS } from '../receipts/turn-receipts.js';
 import { RoomTurnRuntimeGoneError } from '../room-turn-port.js';
 import type { RoomService } from '../room-service.js';
 import {
@@ -28,7 +27,6 @@ import {
   gatedRunner,
   outcomeRunner,
   scriptedRunner,
-  speakingRunner,
   type ScriptedTurnRunner,
 } from './room-test-harness.js';
 
@@ -55,12 +53,14 @@ function open(
   opts: {
     usageLimitFor?: (sessionId: string) => { resetsAt: string | null } | null;
     maxAutomaticTurnsPerRoomPerHour?: number;
+    holdCeilingMs?: number;
   } = {}
 ): Wired & { harness: ReturnType<typeof createRoomHarness> } {
   const harness = createRoomHarness({
     agents: AGENTS,
     runner,
     ...(opts.usageLimitFor ? { usageLimitFor: opts.usageLimitFor } : {}),
+    ...(opts.holdCeilingMs !== undefined ? { holdCeilingMs: opts.holdCeilingMs } : {}),
     ...(opts.maxAutomaticTurnsPerRoomPerHour !== undefined
       ? { maxAutomaticTurnsPerRoomPerHour: opts.maxAutomaticTurnsPerRoomPerHour }
       : {}),
@@ -87,8 +87,7 @@ function linesAboutAna(w: Wired): string[] {
     .map((entry) => {
       const kind = entry.body.notice ?? 'unknown';
       if (kind !== 'agent_busy') return kind;
-      if (entry.body.text.includes('stayed busy')) return 'agent_busy:gave-up';
-      return entry.body.text.includes("when it's free") ? 'agent_busy:retrying' : kind;
+      return entry.body.text.includes('for a long time') ? 'agent_busy:waited-too-long' : kind;
     });
 }
 
@@ -314,38 +313,36 @@ const ROWS: Row[] = [
     lines: ['turn_failed'],
   },
   {
+    // T10b: a busy chat is a wait, not a retry. The run waits its turn, with no
+    // line, and is answered once the chat is free.
     case: 'the chat was busy, then the agent answered',
     drive: async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      let calls = 0;
-      const w = open(
-        speakingRunner(() => {
-          calls += 1;
-          return calls === 1 ? { text: null, unanswered: 'busy' } : { text: 'green' };
-        })
-      );
+      const w = open(scriptedRunner(() => 'green'));
+      w.harness.computer!.refuseAsBusy(1);
       personAsksAna(w);
-      await w.service.triggersIdle();
-      await vi.advanceTimersByTimeAsync(BUSY_RETRY_DELAYS_MS[0]! + 1_000);
+      await vi.advanceTimersByTimeAsync(2_000);
       await w.service.triggersIdle();
       return linesAboutAna(w);
     },
-    lines: ['agent_busy:retrying'],
+    lines: [],
   },
   {
-    case: 'the chat stayed busy until the room gave up',
+    // T10b: the `busy` line is written only for a wait that ran out.
+    case: 'the chat stayed busy until its wait ran out',
     drive: async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      const w = open(outcomeRunner(() => ({ text: null, unanswered: 'busy' })));
+      const w = open(
+        scriptedRunner(() => 'green'),
+        { holdCeilingMs: 50 }
+      );
+      w.harness.computer!.refuseAsBusy(Number.POSITIVE_INFINITY);
       personAsksAna(w);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      await w.harness.record.worker.runOnce();
       await w.service.triggersIdle();
-      for (const delay of BUSY_RETRY_DELAYS_MS) {
-        await vi.advanceTimersByTimeAsync(delay + 1_000);
-        await w.service.triggersIdle();
-      }
       return linesAboutAna(w);
     },
-    lines: ['agent_busy:retrying', 'agent_busy:gave-up'],
+    lines: ['agent_busy:waited-too-long'],
   },
   {
     case: 'a re-mention while its own turn runs: held, then answered next, no busy line (DOR-1230)',

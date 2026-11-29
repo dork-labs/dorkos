@@ -218,7 +218,7 @@ export function createSessionRoomTurnRunner(
     boundSessionId: string | null
   ): Promise<RoomTurnResult> => {
     const sessionId = boundSessionId ?? randomUUID();
-    const runId = ulid();
+    const runId = request.runId ?? ulid();
     const turn: InFlightTurn = { runId, stopOwed: false, handed: false };
     const turnIds = new Set<string>([sessionId]);
     turns.set(sessionId, turn);
@@ -310,8 +310,11 @@ export function createSessionRoomTurnRunner(
     let answer: HandOverNowAnswer;
     // The run exists from here: a stop is asked of it, and owed when nothing was there yet.
     turn.handed = true;
+    // A trigger's waiting run is handed back to the turn port that let it go
+    // (T10b); any other turn hands itself over through the door.
+    const handTurnOver = request.handOver ?? port.handOver.bind(port);
     try {
-      answer = await port.handOver(
+      answer = await handTurnOver(
         {
           // A room turn, carrying the one fact that decides its power (DOR-2105).
           origin: { kind: 'room', externalAuthor: request.externalAuthor },
@@ -335,8 +338,10 @@ export function createSessionRoomTurnRunner(
       collecting.cancel();
       forgetTurn();
       releaseFiles();
+      // A fresh chat at home is a turn of its own: it hands itself over.
+      const { runId: _letGoRun, handOver: _letGo, ...fresh } = request;
       return endedBeforeTurn(port, answer, request, sessionId, boundSessionId, () =>
-        runOn(port, request, null)
+        runOn(port, fresh, null)
       );
     }
     const canonicalId = answer.receipt?.canonicalId ?? sessionId;
