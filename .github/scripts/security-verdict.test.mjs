@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { describe } from 'node:test';
-import { checkMergeGroup } from './security-gate.mjs';
+import { checkMergeGroup, securityPathPattern } from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
 import { trustedLists, verdictForMergeGroup, verdictForPullRequest } from './security-verdict.mjs';
 
@@ -390,7 +390,8 @@ describe('main decides, never the PR', () => {
       'utf8'
     );
     const listed = trustedLists();
-    assert.equal(listed.pattern, /^ {2}SECURITY_PATH_PATTERN: '(.+)'$/m.exec(workflow)[1]);
+    assert.equal(listed.pattern, securityPathPattern());
+    assert.match(workflow, /^ {2}SECURITY_PATH_PATTERN: \|-$/m);
     assert.equal(listed.deepPattern, /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.+)'$/m.exec(workflow)[1]);
     assert.equal(
       listed.botUserId,
