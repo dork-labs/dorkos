@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { approvals } from '@dorkos/db';
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -87,8 +88,14 @@ function app(login: boolean, credential?: 'cookie' | 'api-key') {
     )
   );
 }
-function decline() {
-  const ticket = service.request(input());
+function decline(packageName = full.packageName) {
+  const request = { ...full, packageName };
+  const base = input();
+  const ticket = service.request({
+    ...base,
+    ...hookProjectionBinding(request, true),
+    packageRequest: { ...base.packageRequest, request },
+  });
   service.deny(ticket.approvalId);
   return ticket.approvalId;
 }
@@ -132,6 +139,57 @@ describe('person-only individual hook reviews', () => {
       expect(service.listPending()).toHaveLength(0);
     }
   );
+
+  it('pages the history newest first, never brings back a replaced decline, and refuses a foreign cursor', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const at = (minute: number) => vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+    at(1);
+    decline();
+    at(2);
+    const solar = decline('solar-hooks');
+    at(3);
+    const newest = decline();
+    vi.useRealTimers();
+    const server = app(true, 'cookie');
+    const read = (query: string) => request(server).get(`/api/approvals/declined-hooks${query}`);
+    const first = await read('?limit=1');
+    expect(
+      first.body.approvals.map(
+        (row: { approval: { approvalId: string } }) => row.approval.approvalId
+      )
+    ).toEqual([newest]);
+    const second = await read(`?limit=1&cursor=${first.body.nextCursor}`);
+    expect(
+      second.body.approvals.map(
+        (row: { approval: { approvalId: string } }) => row.approval.approvalId
+      )
+    ).toEqual([solar]);
+    expect(second.body.nextCursor).toBeNull();
+    const refused = await read('?cursor=not-ours');
+    expect(refused.status).toBe(400);
+    expect(refused.body.detail).toBe(INVALID_CURSOR_DETAIL);
+  });
+
+  it('pages the pending approvals in the order the app always showed, oldest first', async () => {
+    const now = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const second of [3, 2, 1]) {
+      vi.setSystemTime(now - second * 1000);
+      service.request({ capabilityId: 'files.write', inputHash: `h${second}`, summary: 'Save' });
+    }
+    vi.useRealTimers();
+    const server = app(false);
+    const ids: string[] = [];
+    let cursor = '';
+    do {
+      const page = await request(server).get(`/api/approvals/pending?limit=1${cursor}`);
+      ids.push(...page.body.approvals.map((card: { approvalId: string }) => card.approvalId));
+      cursor = page.body.nextCursor ? `&cursor=${page.body.nextCursor}` : '';
+    } while (cursor);
+    expect(ids).toEqual(service.listPending().map((card) => card.approvalId));
+    expect(ids).toHaveLength(3);
+    expect((await request(server).get('/api/approvals/pending?cursor=nope')).status).toBe(400);
+  });
 
   it('has no bulk re-ask route', async () => {
     decline();

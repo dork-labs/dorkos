@@ -89,7 +89,7 @@ test('whole hook review and one-at-a-time recovery @permissions', async ({ reque
   await decline.click();
   await expect
     .poll(async () =>
-      (await (await request.get('/api/approvals/pending')).json()).approvals.some(
+      (await (await request.get('/api/approvals/pending?limit=200')).json()).approvals.some(
         (row: { approvalId: string }) => row.approvalId === id
       )
     )

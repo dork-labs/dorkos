@@ -585,7 +585,7 @@ export interface paths {
          * List a document’s expired and in-doubt work
          * @description **Preview.** This operation may change in any release.
          *
-         *     Operator only. Work that expired unadmitted after 24 hours, or reached the agent with its result unknown, oldest first. Nothing here replays on its own. Event payloads are never returned.
+         *     Operator only. Work that expired unadmitted after 24 hours, or reached the agent with its result unknown, oldest first. Nothing here replays on its own. Event payloads are never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for the next page; null on the last one. A cursor from another document, or one this list did not give, is refused `invalid_request`.
          */
         get: operations["canvas.listDocsWork"];
         put?: never;
@@ -7122,7 +7122,7 @@ export interface paths {
         };
         /**
          * List named browser profiles
-         * @description Only the owner on this computer can call this route. Lists each profile and the agents a person let use it.
+         * @description Only the owner on this computer can call this route. Lists each profile and the agents a person let use it, oldest first. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.
          */
         get: operations["localBrowser.listProfiles"];
         put?: never;
@@ -8139,9 +8139,9 @@ export interface paths {
         };
         /**
          * List approvals waiting on a person
-         * @description Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests are excluded, and no response here ever carries token material.
+         * @description Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests are excluded, and no response here ever carries token material. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.
          */
-        get: operations["approvals.getPending"];
+        get: operations["approvals.listPending"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8223,9 +8223,9 @@ export interface paths {
         };
         /**
          * Read individual declined hook requests
-         * @description Person-only history. No tokens or saved full request objects are returned.
+         * @description Person-only history, newest decision first: the latest decline of each package in each folder. No tokens or saved full request objects are returned. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.
          */
-        get: operations["approvals.getDeclinedHooks"];
+        get: operations["approvals.listDeclinedHooks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15668,6 +15668,10 @@ export interface components {
             port: number;
             path: string;
         };
+        PendingApprovalsPage: components["schemas"]["PendingApprovalsResponse"] & {
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
         PendingApprovalsResponse: {
             approvals: components["schemas"]["PendingApproval"][];
         };
@@ -19008,7 +19012,12 @@ export interface operations {
     };
     "canvas.listDocsWork": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 50. */
+                limit?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -19017,7 +19026,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The work waiting on a person */
+            /** @description One page of the work waiting on a person */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -19036,6 +19045,8 @@ export interface operations {
                             /** @enum {string} */
                             replay: "ready" | "no_grant" | "route_changed" | "inputs_gone" | "route_busy" | "still_running";
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -56255,14 +56266,19 @@ export interface operations {
     };
     "localBrowser.listProfiles": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The named profiles */
+            /** @description One page of the named profiles */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -56275,7 +56291,18 @@ export interface operations {
                             createdAt: string;
                             agentIds: string[];
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
@@ -59986,22 +60013,36 @@ export interface operations {
             };
         };
     };
-    "approvals.getPending": {
+    "approvals.listPending": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Pending approvals */
+            /** @description One page of the pending approvals */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PendingApprovalsResponse"];
+                    "application/json": components["schemas"]["PendingApprovalsPage"];
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
@@ -60207,16 +60248,21 @@ export interface operations {
             };
         };
     };
-    "approvals.getDeclinedHooks": {
+    "approvals.listDeclinedHooks": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Declined hook requests */
+            /** @description One page of the declined hook requests */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -60231,7 +60277,18 @@ export interface operations {
                             reviewPending: boolean;
                             askedAgain: boolean;
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description `unauthenticated`: sign-in required */

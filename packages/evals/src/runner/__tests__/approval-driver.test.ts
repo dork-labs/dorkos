@@ -54,7 +54,7 @@ describe('ApprovalDriver', () => {
         headers: req.headers,
       };
       seen.push(entry);
-      if (req.url === '/api/approvals/pending') {
+      if (req.url === '/api/approvals/pending?limit=200') {
         res.setHeader('content-type', 'application/json');
         res.end(JSON.stringify({ approvals: pending }));
         return;

@@ -373,7 +373,8 @@ export class ApprovalDriver {
     if (!target || !this.running) return;
     let pending: PendingApprovalShape[];
     try {
-      const res = await fetch(`${this.options.baseUrl}/api/approvals/pending`);
+      // One page of 200 (DOR-4982) holds every approval one eval run raises.
+      const res = await fetch(`${this.options.baseUrl}/api/approvals/pending?limit=200`);
       if (!res.ok) {
         this.entries.errors.push(`GET /api/approvals/pending returned ${res.status}`);
         return;

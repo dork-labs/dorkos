@@ -169,7 +169,7 @@ describe('approvals routes', () => {
     it('returns an empty list when nothing is waiting', async () => {
       const res = await request(app).get('/api/approvals/pending');
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ approvals: [] });
+      expect(res.body).toEqual({ approvals: [], nextCursor: null });
     });
 
     it('returns the card payload and never the token', async () => {

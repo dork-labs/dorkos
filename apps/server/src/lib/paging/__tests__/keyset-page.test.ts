@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keysetPage } from '../keyset-page.js';
+import { keysetPage, oldestFirstKey } from '../keyset-page.js';
 
 const rows = [
   { id: 'a', at: '2026-01-01T00:00:00.000Z' },
@@ -46,6 +46,24 @@ describe('keysetPage', () => {
         'refused'
       );
     }
+  });
+
+  it('walks an oldest-first key oldest first, the lower id first on a tie', () => {
+    const oldest = (row: (typeof rows)[number]) => oldestFirstKey(keyOf(row));
+    const ids: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = keysetPage(
+        'list',
+        rows,
+        oldest,
+        { limit: 1, ...(cursor && { cursor }) },
+        refuse
+      );
+      ids.push(...page.items.map((row) => row.id));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect(ids).toEqual(['a', 'd', 'b', 'c']);
   });
 
   it('seals a reader-bound cursor that walks the same order and opens for no other reader', () => {

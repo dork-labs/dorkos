@@ -415,7 +415,7 @@ export class TeamRoomApi {
 
   /** The ids still waiting on a person. */
   async pendingApprovalIds(): Promise<string[]> {
-    const res = await this.request.get('/api/approvals/pending');
+    const res = await this.request.get('/api/approvals/pending?limit=200');
     if (!res.ok()) throw new Error(`Could not read approvals: ${await res.text()}`);
     const { approvals } = (await res.json()) as { approvals: { approvalId: string }[] };
     return approvals.map((approval) => approval.approvalId);

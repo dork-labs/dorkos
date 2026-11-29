@@ -85,10 +85,11 @@ describe('document work review over HTTP', () => {
 
   it('reads one document’s work and refuses a list for another document', async () => {
     const transport: Transport = new HttpTransport('/api');
-    vi.mocked(fetch).mockResolvedValueOnce(json({ documentId: 'doc 1', items: [] }));
+    const page = (documentId: string) => json({ documentId, items: [], nextCursor: null });
+    vi.mocked(fetch).mockResolvedValueOnce(page('doc 1'));
     expect((await transport.getCanvasDocWork('doc 1')).items).toEqual([]);
-    expect(String(call()[0])).toContain('/api/canvas/docs/doc%201/work');
-    vi.mocked(fetch).mockResolvedValueOnce(json({ documentId: 'other', items: [] }));
+    expect(String(call()[0])).toContain('/api/canvas/docs/doc%201/work?limit=50');
+    vi.mocked(fetch).mockResolvedValueOnce(page('other'));
     await expect(transport.getCanvasDocWork('doc 1')).rejects.toThrow('another document');
   });
 

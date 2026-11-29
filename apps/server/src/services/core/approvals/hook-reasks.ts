@@ -1,5 +1,20 @@
 /** One-at-a-time, person-requested reviews; the previous denial stays in the audit log. */
-import { and, approvals, desc, eq, isNotNull, isNull, type Db } from '@dorkos/db';
+import {
+  alias,
+  and,
+  approvals,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+  type Db,
+  type SQL,
+} from '@dorkos/db';
+import type { SQLWrapper } from 'drizzle-orm';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { ApprovalBinding, ApprovalTicket } from './approval-service.js';
 import type { ApprovalRequestInput } from './approval-request-input.js';
@@ -18,67 +33,133 @@ export function declinedHookRequest(db: Db, id: string) {
     : undefined;
 }
 
-/** A bounded history of individual declined cards; never returns token or full-request fields. */
-export function declinedHookCards(db: Db, toCard: (row: ApprovalRow) => PendingApproval) {
+/** Where a page of declined hooks stops: the decision's time, then the row's id. */
+export type DeclinedHookKey = readonly [decidedAt: string, id: string];
+
+const HOOKS = 'harness.project_hooks';
+
+/** One field of a stored hook request, or NULL for a row whose request can't be read. */
+function hookField(
+  table: { packageRequest: SQLWrapper },
+  field: 'projectPath' | 'packageName'
+): SQL {
+  const stored = table.packageRequest;
+  return sql`CASE WHEN json_valid(${stored}) AND json_extract(${stored}, '$.kind') = 'hooks'
+    THEN json_extract(${stored}, ${`$.request.${field}`}) END`;
+}
+
+/**
+ * One page of the declined hook history, newest decision first, the higher id
+ * first on a tie, cut in SQL (DOR-4982). Each package in each folder shows its
+ * latest decline only, and none whose ask-again was granted: both are read in
+ * the query, so a page is never short because of them and an older decline of
+ * a package on an earlier page never comes back. Never returns token or
+ * full-request fields.
+ *
+ * @param db - The approvals database.
+ * @param toCard - Builds a row's card.
+ * @param page - The last row of the page before, if any, and the page size.
+ */
+export function declinedHookPage(
+  db: Db,
+  toCard: (row: ApprovalRow) => PendingApproval,
+  page: { after?: DeclinedHookKey; limit: number }
+) {
+  const newer = alias(approvals, 'newer');
+  const answered = alias(approvals, 'answered');
+  const declined = (table: { capabilityId: SQLWrapper; state: SQLWrapper }) =>
+    and(eq(table.capabilityId, HOOKS), eq(table.state, 'denied'));
+  const [at, id] = page.after ?? [];
   const rows = db
     .select()
     .from(approvals)
-    .where(and(eq(approvals.capabilityId, 'harness.project_hooks'), eq(approvals.state, 'denied')))
-    .orderBy(desc(approvals.decidedAt))
-    .limit(100)
-    .all();
-  // A granted follow-up is no longer an off-hooks recovery row. Its denial
-  // remains in SQLite for audit; a new refusal has its own newer history row.
-  const granted = new Set(
-    db
-      .select({ source: approvals.retryOf })
-      .from(approvals)
-      .where(
-        and(
-          eq(approvals.capabilityId, 'harness.project_hooks'),
-          eq(approvals.state, 'granted'),
-          isNotNull(approvals.retryOf)
-        )
+    .where(
+      and(
+        declined(approvals),
+        at === undefined
+          ? undefined
+          : or(
+              lt(approvals.decidedAt, at),
+              and(eq(approvals.decidedAt, at), lt(approvals.id, id!))
+            ),
+        // A later decline of the same package in the same folder replaces this one.
+        sql`NOT EXISTS ${db
+          .select({ id: newer.id })
+          .from(newer)
+          .where(
+            and(
+              declined(newer),
+              sql`${hookField(newer, 'projectPath')} = ${hookField(approvals, 'projectPath')}`,
+              sql`${hookField(newer, 'packageName')} = ${hookField(approvals, 'packageName')}`,
+              or(
+                gt(newer.decidedAt, approvals.decidedAt),
+                and(eq(newer.decidedAt, approvals.decidedAt), gt(newer.id, approvals.id))
+              )
+            )
+          )}`,
+        // A granted follow-up is no longer an off-hooks recovery row. Its denial
+        // remains in SQLite for audit; a new refusal has its own newer history row.
+        sql`NOT EXISTS ${db
+          .select({ id: answered.id })
+          .from(answered)
+          .where(
+            and(
+              eq(answered.capabilityId, HOOKS),
+              eq(answered.state, 'granted'),
+              eq(answered.retryOf, approvals.id)
+            )
+          )}`
       )
+    )
+    .orderBy(desc(approvals.decidedAt), desc(approvals.id))
+    .limit(page.limit + 1)
+    .all();
+  const shown = rows.slice(0, page.limit);
+  const last = shown.at(-1);
+  const running = runningReviews(db);
+  return {
+    approvals: shown.map((row) => declinedHookCard(db, toCard, running, row)),
+    next: rows.length > page.limit && last ? ([last.decidedAt ?? '', last.id] as const) : null,
+  };
+}
+
+/** The folder and package of every live, unexpired hook review, as `folder\0package`. */
+function runningReviews(db: Db): Set<string> {
+  return new Set(
+    db
+      .select()
+      .from(approvals)
+      .where(and(eq(approvals.capabilityId, HOOKS), isNull(approvals.consumedAt)))
       .all()
-      .map((row) => row.source)
+      .filter((row) => row.state !== 'denied' && Date.parse(row.expiresAt) > Date.now())
+      .flatMap((row) => {
+        const request = storedHookRequest(row.packageRequest);
+        return request ? [`${request.projectPath}\0${request.packageName}`] : [];
+      })
   );
-  const active = db
-    .select()
+}
+
+/** One declined row as the history shows it. */
+function declinedHookCard(
+  db: Db,
+  toCard: (row: ApprovalRow) => PendingApproval,
+  running: ReadonlySet<string>,
+  row: ApprovalRow
+) {
+  const request = storedHookRequest(row.packageRequest);
+  const reviewPending = !!request && running.has(`${request.projectPath}\0${request.packageName}`);
+  const retried = db
+    .select({ id: approvals.id })
     .from(approvals)
-    .where(and(eq(approvals.capabilityId, 'harness.project_hooks'), isNull(approvals.consumedAt)))
-    .all()
-    .filter((row) => row.state !== 'denied' && Date.parse(row.expiresAt) > Date.now())
-    .flatMap((row) => {
-      const request = storedHookRequest(row.packageRequest);
-      return request ? [`${request.projectPath}\0${request.packageName}`] : [];
-    });
-  const seen = new Set<string>();
-  return rows
-    .filter((row) => {
-      const request = storedHookRequest(row.packageRequest);
-      const key = request ? `${request.projectPath}\0${request.packageName}` : row.id;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return !granted.has(row.id);
-    })
-    .map((row) => {
-      const request = storedHookRequest(row.packageRequest);
-      const reviewPending =
-        !!request && active.includes(`${request.projectPath}\0${request.packageName}`);
-      const retried = db
-        .select({ id: approvals.id })
-        .from(approvals)
-        .where(eq(approvals.retryOf, row.id))
-        .get();
-      return {
-        approval: toCard(row),
-        declineKind: row.declineKind ?? ('refused' as const),
-        canAskAgain: !retried && !reviewPending && request !== undefined,
-        reviewPending,
-        askedAgain: retried !== undefined,
-      };
-    });
+    .where(eq(approvals.retryOf, row.id))
+    .get();
+  return {
+    approval: toCard(row),
+    declineKind: row.declineKind ?? ('refused' as const),
+    canAskAgain: !retried && !reviewPending && request !== undefined,
+    reviewPending,
+    askedAgain: retried !== undefined,
+  };
 }
 
 /** Create a fresh pending row exactly once for this denial; no consent is cleared or granted. */
