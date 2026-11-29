@@ -604,6 +604,73 @@ reset_fixtures
 run run 12
 check 'run mode makes no write call either' no "$(grep -qE -- '-X|--method|-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
 
+# --- signoff: one queued PR at one exact head (the merge queue's security-gate) ---
+cloud_ok='[{"id":1,"context":"security-verdict","state":"success","creator":{"login":"github-actions[bot]"},"created_at":"2026-11-23T10:20:00Z"}]'
+reset_fixtures
+run signoff 12 "$H"
+check 'signoff: a signed review at the head passes' 0 "$rc"
+check 'signoff: it says the signed review counted' yes "$(has "$out" "SIGNOFF pass: Security's signed review for #12")"
+check 'signoff: it reads only the PR, its statuses, files and comments' no "$(grep -qE 'actions/runs|check-runs|issues/12/(events|labels)' "$GH_LOG" && echo yes || echo no)"
+check 'signoff: it makes no write call' no "$(grep -qE -- '-X|--method|-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
+reset_fixtures
+comments
+echo "$cloud_ok" >"$fx/statuses"
+run signoff 12 "$H"
+check 'signoff: the cloud verdict alone passes a same-repo PR' 0 "$rc"
+check 'signoff: it says the cloud lens passed' yes "$(has "$out" 'SIGNOFF pass: the cloud Security lens passed #12')"
+reset_fixtures
+comments
+run signoff 12 "$H"
+check 'signoff: no signed review and no cloud verdict fails' 1 "$rc"
+check 'signoff: and says so' yes "$(has "$out" 'SIGNOFF none: #12')"
+reset_fixtures
+echo '[{"id":1,"context":"security-verdict","state":"success","creator":{"login":"someone"},"created_at":"2026-11-23T10:20:00Z"}]' >"$fx/statuses"
+comments
+run signoff 12 "$H"
+check "signoff: a security-verdict not posted by GitHub Actions does not count" 1 "$rc"
+reset_fixtures
+echo '[{"name":"security-reviewed"},{"name":"security-deep-reviewed"}]' >"$fx/labels"
+comments
+run signoff 12 "$H"
+check 'signoff: labels alone never count' 1 "$rc"
+reset_fixtures
+comments "$(review '' '' "$H2")"
+run signoff 12 "$H"
+check "signoff: a signed review for another head does not count" 1 "$rc"
+reset_fixtures
+run signoff 12 "$H2"
+check "signoff: a PR whose head is no longer the queued one fails" 1 "$rc"
+check 'signoff: and names both heads' yes "$(has "$out" "head is now ${H:0:10}, not ${H2:0:10}")"
+reset_fixtures
+pull_json other/fork 1
+files_json .github/workflows/ci.yml
+comments
+echo "$cloud_ok" >"$fx/statuses"
+run signoff 12 "$H"
+check 'signoff: an outside contribution to a workflow fails on the cloud verdict alone' 1 "$rc"
+check 'signoff: and says it needs a signed review' yes "$(has "$out" 'outside contribution')"
+reset_fixtures
+pull_json other/fork 1
+files_json .github/workflows/ci.yml
+run signoff 12 "$H"
+check 'signoff: an outside contribution with a signed review passes' 0 "$rc"
+reset_fixtures
+FAKE_FAIL=statuses run signoff 12 "$H"
+check 'signoff: an unreadable status list is exit 2' 2 "$rc"
+reset_fixtures
+FAKE_FAIL=comments run signoff 12 "$H"
+check 'signoff: unreadable comments are exit 2' 2 "$rc"
+run signoff 12
+check 'signoff: a missing head is a usage error' 2 "$rc"
+run signoff 12 "${H:0:39}"
+check 'signoff: a short head is a usage error' 2 "$rc"
+run signoff 12 "$(tr 1 A <<<"$H")"
+check 'signoff: an uppercase head is a usage error' 2 "$rc"
+run signoff 0 "$H"
+check 'signoff: PR 0 is a usage error' 2 "$rc"
+run signoff 12 "$H" extra
+check 'signoff: a third argument is a usage error' 2 "$rc"
+
 run
 check 'no arguments is a usage error' 2 "$rc"
 run run 0

@@ -22,8 +22,11 @@ import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { recoverRuns, startRunEffects } from '../../services/runs/index.js';
 import {
   getChatMessageService,
+  getChatReportBack,
   recoverChatReports,
 } from '../../services/session/chat-messages/chat-message-current.js';
+import { reportLeaseOwner } from '../../services/session/chat-messages/report-back/report-lease-owner.js';
+import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { sweepExpiredTurnContext } from '../../services/session/turn-context/record-turn-context.js';
 import { INTERVALS } from '../../config/constants.js';
 import { takeDailySnapshot } from '@dorkos/db';
@@ -133,6 +136,13 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // The records are Claude Code's ledger's, so they name it as their runtime;
   // whether it wakes is that runtime's own declaration.
   const leftoverLedger = sharedBackgroundWorkLedger();
+  // The report outbox's owner, before recovery: a dead boot's claimed report ends `interrupted`
+  // in recovery's own pass (DOR-5217). Saved reports it hands back resume only once the worker
+  // runs, below, after the rooms link is wired (DOR-3753).
+  setRoomOutboxOwner(
+    'report_to_parent',
+    reportLeaseOwner(getChatReportBack, () => roomStore.handoffOutbox?.reports)
+  );
   recoverRuns({
     lostWork: backgroundWorkCutShort.map((record) => ({ ...record, runtime: 'claude-code' })),
     release: (record) => leftoverLedger.release(record.key, record.since),

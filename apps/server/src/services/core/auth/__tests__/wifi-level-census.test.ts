@@ -22,7 +22,6 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
     'POST /api/sessions/:id/stream-health',
-    'POST /api/sessions/:id/interrupt',
     'POST /api/sessions/:id/wait',
     'POST /api/sessions/:id/fork',
     'DELETE /api/sessions/:id/continue',
@@ -33,9 +32,6 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/sessions/:id/process/switch',
     'POST /api/sessions/:id/queue/:messageId/steer',
     'POST /api/sessions/:id/reload-plugins',
-    'POST /api/sessions/:id/submit-answers',
-    'POST /api/sessions/:id/submit-elicitation',
-    'POST /api/sessions/:id/tasks/:taskId/stop',
     'POST /api/sessions/:id/mcp-app/resource',
     'POST /api/sessions/:id/devtools/action',
     'POST /api/sessions/:id/devtools/ingest',
@@ -113,10 +109,8 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       // Starts one person-only review; grants nothing and keeps the prior refusal.
       'POST /api/approvals/:id/ask-again',
       'POST /api/approvals/:id/dismiss-suggestion',
-      'POST /api/sessions/:id/approve',
-      'POST /api/sessions/:id/deny',
-      'POST /api/sessions/:id/batch-approve',
-      'POST /api/sessions/:id/batch-deny',
+      // Every kind of answer, one door (DOR-4982); a yes and typed words are refused in the route.
+      'POST /api/sessions/:id/answers',
       'POST /api/capabilities/:id/invoke',
       'POST /api/connectors/reviews',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
@@ -186,10 +180,13 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   // capability dispatcher, which refuses every act and destructive capability
   // from Wi-Fi before it runs, unless it declares a network mode (ADR
   // 261125-114705): pausing lowers power (`lowers-power`), and a person's own
-  // to-do writes are held to the Wi-Fi hold (`person-held`, DOR-5070).
+  // to-do writes are held to the Wi-Fi hold (`person-held`, DOR-5070); so does
+  // stopping a chat or one of its tasks (`lowers-power`, DOR-4978).
   'Capability paths: the dispatcher refuses act and destructive tiers; pausing and a person’s to-do writes declare a network mode':
     [
       'POST /api/agents/:agentId/pause',
+      'POST /api/sessions/:sessionId/interrupt',
+      'POST /api/sessions/:sessionId/tasks/:taskId/stop',
       'POST /api/todos',
       'PATCH /api/todos/:id',
       'PATCH /api/todo-promises/:id',

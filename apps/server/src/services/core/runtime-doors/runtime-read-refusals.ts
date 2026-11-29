@@ -22,6 +22,11 @@ export const RUNTIME_READ_SENTENCES = {
   setupFailed: 'Could not read your saved settings.',
   modelSetupFailed: 'Could not read your model setup.',
   outsideFolder: 'That folder is outside the folders DorkOS may open.',
+  // The turn controls (`turn-control-capabilities.ts`), as the session hand routes said them.
+  turnsNotReady: 'Chats are not ready yet.',
+  invalidChatId: 'That chat id isn’t valid.',
+  taskNotRunning: 'That task already stopped.',
+  taskStopFailed: 'The task couldn’t be stopped. Try again.',
 } as const;
 
 /**
@@ -67,4 +72,7 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   DEBUG_CHAT_ID_INVALID: { code: 'invalid_request', detail: C.chatIdInvalid },
   DEBUG_CHAT_NOT_FOUND: { code: 'session_not_found', detail: C.chatNotFound },
   GIT_STATUS_FAILED: { code: 'internal_error', detail: C.gitFailed },
+  TURNS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: S.turnsNotReady },
+  TASK_NOT_RUNNING: { code: 'task_not_running', detail: S.taskNotRunning },
+  TASK_STOP_FAILED: { code: 'internal_error', detail: S.taskStopFailed },
 };

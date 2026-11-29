@@ -34,6 +34,7 @@ import type {
 import type { Task } from '@dorkos/shared/schemas';
 import type { DeliveryMetrics } from '@dorkos/shared/relay-schemas';
 import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 import { createExternalMcpServer } from '../mcp-server.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
@@ -171,6 +172,7 @@ describe('external MCP structured-output tools (real tools/call pipeline)', () =
         runHistory: () => () => ({ lastRunAt: null }),
       } as unknown as AgentToolDeps['taskStore'],
       tasksReach: createTaskToolReach(),
+      coreReach: createCoreToolReach(),
       traceStore: {
         getMetrics: () => METRICS,
       } as unknown as AgentToolDeps['traceStore'],
