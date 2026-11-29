@@ -77,8 +77,8 @@ export function createMeshRoutes(deps: MeshRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
   // GET /agents/paths — Lightweight agent list with projectPath (for onboarding/scheduling)
-  router.get('/agents/paths', (c) => {
-    const readable = readerOf(c, meshCore);
+  router.get('/agents/paths', async (c) => {
+    const readable = await readerOf(c, meshCore);
     const agents = meshCore
       .listWithPaths()
       .map((agent) => readable(projectComputerPlacement(agent)));
@@ -86,18 +86,18 @@ export function createMeshRoutes(deps: MeshRouterDeps): Hono<ApiEnv> {
   });
 
   // GET /agents/:id/access — Get reachable agents for a specific agent
-  router.get('/agents/:id/access', (c) => {
+  router.get('/agents/:id/access', async (c) => {
     const agents = meshCore.getAgentAccess(c.req.param('id'));
     if (!agents) return agentNotFound(c);
-    return c.json({ agents: agents.map(readerOf(c, meshCore)) });
+    return c.json({ agents: agents.map(await readerOf(c, meshCore)) });
   });
 
   // GET /agents/:id — One agent. By hand while `/agents/paths` is: on the mount
   // its `{id}` would answer that path first.
-  router.get('/agents/:id', (c) => {
+  router.get('/agents/:id', async (c) => {
     const agent = meshCore.get(c.req.param('id'));
     if (!agent) return agentNotFound(c);
-    return c.json(readerOf(c, meshCore)(agent));
+    return c.json((await readerOf(c, meshCore))(agent));
   });
 
   // GET /agents/:id/health — Health snapshot for a single agent

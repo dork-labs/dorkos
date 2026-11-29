@@ -24,56 +24,57 @@ import {
   TopologyViewSchema,
   type TopologyView,
 } from '@dorkos/shared/mesh-schemas';
+import type { MeshCore } from '@dorkos/mesh';
 
-import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import { defineCapability, invalidCursor } from '../../core/capabilities/capability-definition.js';
 import { agentRosterPage, assertAgentRosterCursor } from '../../../lib/paging/agent-roster-page.js';
 import { keysetPage } from '../../../lib/paging/keyset-page.js';
-import { callerReaderKey } from '../../../lib/paging/caller-reader-key.js';
-import { agentIsAsking, meshOf, type MeshCapabilityDeps } from './mesh-capability-deps.js';
-
-/**
- * What an agent never reads about another agent: its instructions (persona
- * and conventions), its permissions, its MCP servers (which can carry keys),
- * its workspace and its folder.
- */
-const PRIVATE_TO_THE_AGENT = [
-  'persona',
-  'conventions',
-  'permissions',
-  'mcpServers',
-  'workspace',
-  'projectPath',
-] as const;
+import { callerReaderKey, type PageCaller } from '../../../lib/paging/caller-reader-key.js';
+import { agentIsAsking, meshOf } from './mesh-capability-deps.js';
+import { realFolder, withoutPrivateToTheAgent } from './agent-current-capability.js';
 
 /**
  * One agent as this caller may read it: whole for a person and for the agent
- * itself, and without {@link PRIVATE_TO_THE_AGENT} for any other agent. The
- * one rule for every registry read: the reads the mount serves here, and the
- * ones `routes/mesh.ts` still serves by hand.
+ * itself, and for any other agent without the fields `agent.current` keeps
+ * private ({@link withoutPrivateToTheAgent}). The one rule for every registry
+ * read: the reads the mount serves here, the ones `routes/mesh.ts` still serves
+ * by hand, and the `mesh_*` agent tools (handed it through `coreReach`).
+ *
+ * "Itself" is found by id, from the caller's folder as the file system names
+ * it, so an agent reaching its home through a symlink still reads itself whole.
  *
  * @param mesh - The registry, for the folder each id lives in.
- * @param context - The call's context: who is reading.
+ * @param caller - Who is reading.
  */
-export function forReader(
-  mesh: Pick<MeshCapabilityDeps, 'meshCore'>,
-  context: Pick<CapabilityHandlerContext, 'identity' | 'agentIdentityPresented'>
-): <T extends { id?: string }>(agent: T) => T {
-  if (!agentIsAsking(context)) return (agent) => agent;
-  const own = context.identity?.agentPath;
-  return <T extends { id?: string }>(agent: T): T => {
-    if (own !== undefined && agent.id && mesh.meshCore.getProjectPath(agent.id) === own) {
-      return agent;
-    }
-    const kept: Record<string, unknown> = { ...agent };
-    for (const field of PRIVATE_TO_THE_AGENT) delete kept[field];
-    return kept as T;
-  };
+export async function forReader(
+  mesh: { meshCore: Pick<MeshCore, 'listWithPaths'> },
+  caller: PageCaller
+): Promise<<T extends { id?: string }>(agent: T) => T> {
+  if (!agentIsAsking(caller)) return (agent) => agent;
+  const ownId = await ownAgentId(mesh.meshCore, caller.identity?.agentPath);
+  return <T extends { id?: string }>(agent: T): T =>
+    ownId !== undefined && agent.id === ownId ? agent : (withoutPrivateToTheAgent(agent) as T);
+}
+
+/** The id of the agent living at `own`, compared as the file system names both folders. */
+async function ownAgentId(
+  meshCore: Pick<MeshCore, 'listWithPaths'>,
+  own: string | undefined
+): Promise<string | undefined> {
+  if (own === undefined) return undefined;
+  const rows = meshCore.listWithPaths();
+  const exact = rows.find((row) => row.projectPath === own);
+  if (exact) return exact.id;
+  const real = await realFolder(own);
+  for (const row of rows) {
+    if (row.projectPath === real || (await realFolder(row.projectPath)) === real) return row.id;
+  }
+  return undefined;
 }
 
 /**
  * An agent as a read answers it: an agent reading ANOTHER agent gets it
- * without {@link PRIVATE_TO_THE_AGENT}, so the fields with defaults are
+ * without its private fields ({@link forReader}), so the fields with defaults are
  * optional here.
  */
 const AgentAsReadSchema = AgentManifestSchema.partial({
@@ -119,7 +120,7 @@ export const meshListAgentsCapability = defineCapability({
       sealedFor
     );
     const paths = mesh.meshCore.listWithPaths();
-    const readable = forReader(mesh, context);
+    const readable = await forReader(mesh, context);
     const agents = page.items.map((agent) =>
       readable(mesh.views.projectPlacementById(agent, paths))
     );
@@ -171,7 +172,7 @@ export const meshTopologyCapability = defineCapability({
       mesh.meshCore.getTopology(input.namespace ?? '*') as TopologyView,
       mesh
     );
-    const readable = forReader(mesh, context);
+    const readable = await forReader(mesh, context);
     enriched.namespaces.forEach((ns) => {
       ns.agents = ns.agents.map((agent) => readable(mesh.views.projectPlacement(agent)));
     });

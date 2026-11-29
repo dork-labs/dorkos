@@ -36,6 +36,7 @@ const SCOUT = {
   runtime: 'claude-code' as const,
   registeredAt: '2026-11-01T00:00:00.000Z',
   persona: 'Scout’s own instructions.',
+  conventions: { soul: true },
   permissions: { areas: { agents: 'allowed' } },
   mcpServers: [{ name: 'notes' }],
   workspace: { mode: 'home' },
@@ -50,7 +51,7 @@ const AS_SCOUT: AgentIdentity = {
   displayName: 'Scout',
   createdAt: '2026-11-25T00:00:00.000Z',
 };
-const PRIVATE = ['persona', 'permissions', 'mcpServers', 'workspace', 'projectPath'];
+const PRIVATE = ['persona', 'conventions', 'permissions', 'mcpServers', 'workspace', 'projectPath'];
 
 let meshCore: MockMeshCore & Record<string, ReturnType<typeof vi.fn>>;
 

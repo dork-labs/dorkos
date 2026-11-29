@@ -33,7 +33,7 @@ vi.mock('../../../lib/boundary.js', async () => {
   };
 });
 
-import { meshToolDefinitions } from '../../runtimes/claude-code/mcp-tools/mesh-tools.js';
+import { meshToolDefinitions } from '../../runtimes/claude-code/mcp-tools/mesh/mesh-tool-definitions.js';
 import { readManifest } from '@dorkos/shared/manifest';
 import {
   validateBoundary,
@@ -41,6 +41,7 @@ import {
   BoundaryError,
 } from '../../../lib/boundary.js';
 import { setOnAgentCreated } from '../agent-created-hook.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 
 /** Registration times for listed agents: the roster pages newest first by them. */
 const AT = '2026-11-02T00:00:00.000Z';
@@ -52,6 +53,7 @@ function createMockDeps(meshEnabled = true): AgentToolDeps {
     register: vi.fn(),
     registerByPath: vi.fn(),
     list: vi.fn().mockReturnValue([]),
+    listWithPaths: vi.fn().mockReturnValue([]),
     get: vi.fn(),
     getByPath: vi.fn(),
     getSubject: vi.fn((agentId: string) => `relay.agent.ns.${agentId}`),
@@ -69,6 +71,7 @@ function createMockDeps(meshEnabled = true): AgentToolDeps {
   return {
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
     defaultCwd: '/test',
+    coreReach: createCoreToolReach(),
     ...(meshEnabled && { meshCore: mockMeshCore as unknown as AgentToolDeps['meshCore'] }),
   };
 }

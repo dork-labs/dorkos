@@ -312,8 +312,10 @@ describe('mesh_list on /mcp seals its cursor to the request’s caller (DOR-5480
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
     defaultCwd: tmpdir(),
     dorkHome: '/tmp/dorkos-test-home',
+    coreReach: createCoreToolReach(),
     meshCore: {
       list: () => [MANIFEST, OLDER],
+      listWithPaths: () => [],
       getSubject: () => null,
       getProjectPath: () => undefined,
     } as unknown as AgentToolDeps['meshCore'],

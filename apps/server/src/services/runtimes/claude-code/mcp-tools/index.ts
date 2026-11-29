@@ -28,7 +28,7 @@ import { resolveSenderIdentity } from './relay-helpers.js';
 import { getAdapterTools } from './adapter-tools.js';
 import { getBindingTools } from './binding-tools.js';
 import { getTraceTools } from './trace-tools.js';
-import { getMeshTools } from './mesh-tools.js';
+import { getMeshTools } from './mesh/mesh-tool-definitions.js';
 import { getAgentTools } from './agent-tools.js';
 import { getExtensionTools } from './extension-tools.js';
 import {
