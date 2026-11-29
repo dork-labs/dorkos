@@ -2011,7 +2011,7 @@ A card carrying that requirement does not claim the card endpoint is closed. A2A
 
 ### GET /.well-known/agent-card.json
 
-Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` path is kept as a legacy alias during the transition.
+Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` address was removed; it serves no card.
 
 **Responses:**
 
