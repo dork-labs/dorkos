@@ -571,7 +571,9 @@ describe('waiting posts pending, wrong posts failure (DOR-4459)', () => {
 });
 
 describe("the merge queue reads the sign-off, not the head's label verdict (DOR-4459, DOR-5119)", () => {
-  for (const [what, { why: _why, ...fixture }] of Object.entries(WAITING)) {
+  for (const [what, entry] of Object.entries(WAITING)) {
+    // The PR leg's reason (`why`) is not the queue's: the queue reads the sign-off.
+    const fixture = Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'why'));
     const held = (fixture.labels ?? []).includes('hold');
     test(`waiting, ${what}: with no sign-off both queue legs refuse`, async () => {
       const gh = fakeGitHub(fixture);
