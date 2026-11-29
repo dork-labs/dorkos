@@ -13,12 +13,12 @@ const WORK_GRAPH_KEY = ['work-graph'] as const;
 export const workGraphKeys = {
   /** Everything the work graph answers. */
   all: WORK_GRAPH_KEY,
-  /** `GET /api/sessions/{id}/tree`, every page, for one chat. */
+  /** `GET /api/sessions/{sessionId}/tree`, every page, for one chat. */
   tree: (chatId: string) => [...WORK_GRAPH_KEY, 'tree', chatId] as const,
   /** `GET /api/agents/{agentId}/work`, every page, of one kind. */
   agentWork: (agentId: string, kind: WorkKind) =>
     [...WORK_GRAPH_KEY, 'work', 'agent', agentId, kind] as const,
-  /** `GET /api/sessions/{id}/work` with the chats below it, every page, of one kind. */
+  /** `GET /api/sessions/{sessionId}/work` with the chats below it, every page, of one kind. */
   chatWork: (chatId: string, kind: WorkKind) =>
     [...WORK_GRAPH_KEY, 'work', 'chat', chatId, kind] as const,
 };

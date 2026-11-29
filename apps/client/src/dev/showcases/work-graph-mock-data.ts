@@ -41,7 +41,7 @@ const HOST_DESCENDANTS: ChatTree['descendants'] = [
 ];
 
 /**
- * A chat's tree, as `GET /api/sessions/{id}/tree` answers: the host's full
+ * A chat's tree, as `GET /api/sessions/{sessionId}/tree` answers: the host's full
  * tree, and a tree of one for any other chat.
  *
  * @param chatId - The chat asked about.

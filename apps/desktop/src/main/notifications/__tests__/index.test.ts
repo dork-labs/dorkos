@@ -344,11 +344,11 @@ describe('watchNotifications — Asks', () => {
     // that reads its answer ever suspends.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      `http://localhost:${PORT}/api/sessions/session-9/approve`,
+      `http://localhost:${PORT}/api/sessions/session-9/answers`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ toolCallId: 'tool-9' }),
+        body: JSON.stringify({ kind: 'approve', toolCallId: 'tool-9' }),
       }
     );
   });
@@ -360,11 +360,14 @@ describe('watchNotifications — Asks', () => {
     host.shown[0]?.spec.onAction?.(1);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(`http://localhost:${PORT}/api/sessions/session-9/deny`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ toolCallId: 'tool-9' }),
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://localhost:${PORT}/api/sessions/session-9/answers`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: 'deny', toolCallId: 'tool-9' }),
+      }
+    );
   });
 
   it('offers a reply field for a single-question ask, and Reply POSTs the typed text as answer 0', () => {
@@ -379,11 +382,15 @@ describe('watchNotifications — Asks', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      `http://localhost:${PORT}/api/sessions/session-9/submit-answers`,
+      `http://localhost:${PORT}/api/sessions/session-9/answers`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ toolCallId: 'question-1', answers: { '0': 'Blue, please' } }),
+        body: JSON.stringify({
+          kind: 'answer',
+          toolCallId: 'question-1',
+          answers: { '0': 'Blue, please' },
+        }),
       }
     );
   });

@@ -66,6 +66,7 @@ import { auditTrail } from '../../audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
+import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
@@ -218,6 +219,9 @@ export function composeDorkOsCapabilityRegistry(
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
   // themselves before the runtimes start.
   domains.push(runtimeReadsDomain, ...computerReadsDomains);
+  // A person stops a chat or one of its tasks, and reads its queue (DOR-4978); still
+  // starting until the session routes wire them.
+  domains.push(turnControlDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -312,6 +316,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     sessionReadsDomain,
     runtimeReadsDomain,
     ...computerReadsDomains,
+    turnControlDomain,
     directoryDomain,
     diffDomain,
     workspacesDomain,
