@@ -112,8 +112,7 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
   'marketplace/held-back POST /held-back/:name/review':
     'Asks the person about a held-back package on a card; allows nothing.',
-  'marketplace/sources DELETE /sources': 'Removes package sources.',
-  'marketplace/sources DELETE /sources/:name': 'Removes a package source.',
+  'marketplace/sources DELETE /sources': 'Removes a package source.',
   'marketplace/sources POST /sources/refreshes':
     'Re-reads a source a person already added; adds none.',
   'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',

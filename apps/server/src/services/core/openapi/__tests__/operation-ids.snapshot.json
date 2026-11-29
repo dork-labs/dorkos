@@ -17,7 +17,6 @@
   "DELETE /api/marketplace/cache": "marketplace.deleteCache",
   "DELETE /api/marketplace/dev-links/{name}": "marketplace.delete_dev_link",
   "DELETE /api/marketplace/sources": "marketplace.deleteSourcesByQuery",
-  "DELETE /api/marketplace/sources/{name}": "marketplace.deleteSources",
   "DELETE /api/mcp-servers/{name}": "mcp.remove_global_server",
   "DELETE /api/mcp-servers/{name}/allows": "mcp.undo_global_allow",
   "DELETE /api/mesh/agents/{id}": "mesh.remove_agent",
