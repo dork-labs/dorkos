@@ -96,9 +96,9 @@ export function registerSessionApprovalStepUpCases(): void {
     });
     const approve = (remote: boolean | 'managed' = true, extra = {}) =>
       request(app(remote))
-        .post(`/api/sessions/${sessionId}/approve`)
+        .post(`/api/sessions/${sessionId}/answers`)
         .set('Origin', origin)
-        .send({ toolCallId: 'tool-one', ...extra });
+        .send({ kind: 'approve', toolCallId: 'tool-one', ...extra });
     const confirm = (id: string) =>
       request(app()).post(`/api/step-up/${id}/password`).set('Origin', origin).send({ password });
 
@@ -134,18 +134,18 @@ export function registerSessionApprovalStepUpCases(): void {
       pending('tool-two');
       expect((await approve(true, { alwaysAllow: true })).status).toBe(428);
       const batch = await request(app())
-        .post(`/api/sessions/${sessionId}/batch-approve`)
+        .post(`/api/sessions/${sessionId}/answers`)
         .set('Origin', origin)
-        .send({ toolCallIds: ['tool-one', 'tool-two'] });
+        .send({ kind: 'approve-batch', toolCallIds: ['tool-one', 'tool-two'] });
       expect(batch.status).toBe(403);
       expect(batch.body).toMatchObject({
         code: 'forbidden',
         detail: 'Confirm each request separately.',
       });
       const single = await request(app())
-        .post(`/api/sessions/${sessionId}/batch-approve`)
+        .post(`/api/sessions/${sessionId}/answers`)
         .set('Origin', origin)
-        .send({ toolCallIds: ['tool-one'] });
+        .send({ kind: 'approve-batch', toolCallIds: ['tool-one'] });
       expect(single.status).toBe(200);
       expect(runtime.approveTool).toHaveBeenCalledTimes(1);
     });
@@ -312,8 +312,8 @@ export function registerSessionApprovalStepUpCases(): void {
       expect(
         (
           await request(app())
-            .post(`/api/sessions/${sessionId}/deny`)
-            .send({ toolCallId: 'tool-one' })
+            .post(`/api/sessions/${sessionId}/answers`)
+            .send({ kind: 'deny', toolCallId: 'tool-one' })
         ).status
       ).toBe(200);
       expect(runtime.approveTool).toHaveBeenCalledTimes(2);

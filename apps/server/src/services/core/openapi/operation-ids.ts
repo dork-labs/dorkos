@@ -40,7 +40,7 @@
  *      Resource. A `GET` reads, so its last segment always names what it reads;
  *   3. `GET` → `list` when the path is a collection: it does not end in a
  *      `{param}`, and the document also has the same path with one `{param}`
- *      segment added (`/api/sessions` beside `/api/sessions/{id}`); or when
+ *      segment added (`/api/sessions` beside `/api/sessions/{sessionId}`); or when
  *      the operation pages, declaring a `limit` or `cursor` query parameter
  *      (`GET /api/rooms/{id}/entries`). Both read the request's
  *      shape, never a response. Every list pages by cursor, so every list
@@ -50,12 +50,12 @@
  *
  * | Method   | Path                                                    | operationId                                       |
  * | -------- | ------------------------------------------------------- | ------------------------------------------------- |
- * | `GET`    | `/api/sessions` (beside `/api/sessions/{id}`)           | `sessions.list`                                   |
- * | `GET`    | `/api/sessions/{id}`                                    | `sessions.get`                                    |
+ * | `GET`    | `/api/sessions` (beside `/api/sessions/{sessionId}`)           | `sessions.list`                                   |
+ * | `GET`    | `/api/sessions/{sessionId}`                                    | `sessions.get`                                    |
  * | `GET`    | `/api/health/deep` (no `/api/health/deep/{id}`)         | `health.getDeep`                                  |
  * | `GET`    | `/api/rooms/{id}/entries` (takes `cursor`)              | `rooms.listEntries`                               |
  * | `POST`   | `/api/sessions`                                         | `sessions.create`                                 |
- * | `POST`   | `/api/sessions/{id}/messages`                           | `sessions.createMessages`                         |
+ * | `POST`   | `/api/sessions/{sessionId}/messages`                           | `sessions.createMessages`                         |
  * | `POST`   | `/api/connectors/connections/{id}/events/subscriptions` | `connectors.createConnectionsEventsSubscriptions` |
  * | `POST`   | `/api/cloud/link/cancel`                                | `cloud.cancelLink`                                |
  * | `POST`   | `/api/agents/{agentId}/pause`                           | `agents.pause`                                    |
@@ -212,7 +212,7 @@ export function deriveOperationId(
 
 /**
  * Whether a path is a collection: some other path in the set is this one with
- * one `{param}` segment added (`/api/sessions` beside `/api/sessions/{id}`).
+ * one `{param}` segment added (`/api/sessions` beside `/api/sessions/{sessionId}`).
  *
  * @param path - The path to ask about.
  * @param paths - Every path in the document.

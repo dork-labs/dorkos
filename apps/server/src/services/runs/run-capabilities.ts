@@ -1,7 +1,7 @@
 /**
  * `runs.chat_runs` (spec `turns-survive-restarts` §4.6, DOR-5212): a chat's
  * runs for integrations, served by the capability mount on
- * `GET /api/sessions/{id}/runs` (ADR 261123-170830). The same list the
+ * `GET /api/sessions/{sessionId}/runs` (ADR 261123-170830). The same list the
  * session snapshot and every `run_update` carry, so a script reads what
  * every window shows: the live run, the waiting runs and, while nothing is
  * live, the run that ended last with its line.
@@ -97,7 +97,13 @@ export const runsDomain: CapabilityDomain = {
       areaNote: 'reading',
       input: ChatRunsInputSchema,
       output: ChatRunsPageSchema,
-      surfaces: { http: { method: 'get', path: '/api/sessions/{id}/runs' } },
+      surfaces: {
+        http: {
+          method: 'get',
+          path: '/api/sessions/{sessionId}/runs',
+          params: { sessionId: 'id' },
+        },
+      },
       invoke: async (_deps, input, context) => chatRunsPage(input, context),
     }),
   ],

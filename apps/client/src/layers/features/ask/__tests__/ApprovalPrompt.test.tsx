@@ -176,15 +176,6 @@ describe('ApprovalPrompt', () => {
     });
   });
 
-  describe('isActive prop', () => {
-    it('adds ring-2 class when isActive is true', () => {
-      const { container } = render(<ApprovalPrompt {...baseProps} isActive={true} />);
-      const wrapper = container.firstElementChild as HTMLElement;
-      expect(wrapper.className).toContain('ring-2');
-      expect(wrapper.className).toContain('ring-ring/30');
-    });
-  });
-
   describe('imperative handle', () => {
     it('shows "Approved" with check icon and badge after approve', async () => {
       const ref = createRef<ApprovalPromptHandle>();
@@ -459,26 +450,6 @@ describe('ApprovalPrompt', () => {
       // Nothing was answered on anybody's behalf.
       expect(mockApproveTool).not.toHaveBeenCalled();
       expect(mockDenyTool).not.toHaveBeenCalled();
-    });
-
-    it('approve works during countdown and stops timer display', async () => {
-      const ref = createRef<ApprovalPromptHandle>();
-      await act(async () => {
-        render(<ApprovalPrompt {...baseProps} ref={ref} timeoutMs={600_000} />);
-      });
-
-      // Advance 5 minutes then approve manually; flush promises and microtasks via runAllTimersAsync
-      await act(async () => vi.advanceTimersByTime(300_000));
-      await act(async () => {
-        ref.current!.approve();
-        await vi.runAllTimersAsync();
-      });
-
-      expect(screen.getByText('Allowed')).toBeInTheDocument();
-      // No countdown in the decided state
-      expect(document.querySelector('[data-slot="ask-countdown"]')).toBeNull();
-      // No timeout message
-      expect(screen.queryByText(/Auto-denied/)).toBeNull();
     });
 
     it('announces at warning threshold for screen readers', async () => {

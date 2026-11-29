@@ -176,7 +176,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, a person’s four to-do writes and the credits answer', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes and the credits answer', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -194,6 +194,20 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         'person-held',
         'put',
         '/api/heartbeats/triage-credits',
+        'person',
+      ],
+      [
+        'sessions.interrupt',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/interrupt',
+        'person',
+      ],
+      [
+        'sessions.stop_task',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/tasks/{taskId}/stop',
         'person',
       ],
       ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
