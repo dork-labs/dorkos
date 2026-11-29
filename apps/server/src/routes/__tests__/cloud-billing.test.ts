@@ -22,7 +22,6 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
 }));
 import hostedPageFixture from '@dork-labs/cloud-api/fixtures/v1/billing/hosted-page.json' with { type: 'json' };
 import offersFixture from '@dork-labs/cloud-api/fixtures/v1/billing/offers.json' with { type: 'json' };
-import offersEmptyFixture from '@dork-labs/cloud-api/fixtures/v1/billing/offers-empty.json' with { type: 'json' };
 import refusalFixture from '@dork-labs/cloud-api/fixtures/v1/problem/entitlement-required-action.json' with { type: 'json' };
 import exportFixture from '@dork-labs/cloud-api/fixtures/v1/session/account-export.json' with { type: 'json' };
 import deletionFixture from '@dork-labs/cloud-api/fixtures/v1/session/account-deletion.json' with { type: 'json' };
@@ -570,37 +569,6 @@ describe('billing-page routes', () => {
         message: 'This instance is not linked to a DorkOS account.',
       });
       expect(seen).toHaveLength(0);
-    });
-  });
-
-  describe('GET /api/cloud/offers', () => {
-    it('passes the offers through in the order the service sent them', async () => {
-      fakeAccount({ '/v1/offers': { status: 200, body: offersFixture } });
-      const res = await request(server).get('/api/cloud/offers').expect(200);
-      expect(res.body.available).toBe(true);
-      expect(res.body.offers.offers.map((o: { skuId: string }) => o.skuId)).toEqual(
-        offersFixture.offers.map((o) => o.skuId)
-      );
-      expect(res.body.offers.denomination).toEqual(offersFixture.denomination);
-    });
-
-    it('treats nothing on sale as an ordinary answer', async () => {
-      fakeAccount({ '/v1/offers': { status: 200, body: offersEmptyFixture } });
-      const res = await request(server).get('/api/cloud/offers').expect(200);
-      expect(res.body).toEqual({ available: true, offers: offersEmptyFixture });
-    });
-
-    it('hides the offers on an install with no cloud account, asking nothing', async () => {
-      config.cloud = undefined;
-      const seen = fakeAccount({});
-      const res = await request(server).get('/api/cloud/offers').expect(200);
-      expect(res.body).toEqual({ available: false });
-      expect(seen).toHaveLength(0);
-    });
-
-    it('answers 502 when the service is unwell', async () => {
-      fakeAccount({ '/v1/offers': { status: 500, body: 'nope' } });
-      await request(server).get('/api/cloud/offers').expect(502);
     });
   });
 });

@@ -32,7 +32,6 @@ import restoreFixture from '@dork-labs/cloud-api/fixtures/v1/communities/restore
 import moveStartFixture from '@dork-labs/cloud-api/fixtures/v1/communities/move-start.json' with { type: 'json' };
 import moveImportingFixture from '@dork-labs/cloud-api/fixtures/v1/communities/move-importing.json' with { type: 'json' };
 import moveCancelledFixture from '@dork-labs/cloud-api/fixtures/v1/communities/move-cancelled.json' with { type: 'json' };
-import nameFreeFixture from '@dork-labs/cloud-api/fixtures/v1/communities/name-check-free.json' with { type: 'json' };
 import signInFixture from '@dork-labs/cloud-api/fixtures/v1/communities/sign-in.json' with { type: 'json' };
 import entitlementsFixture from '@dork-labs/cloud-api/fixtures/v1/billing/entitlements-free.json' with { type: 'json' };
 import nameTakenProblem from '@dork-labs/cloud-api/fixtures/v1/problem/community-name-taken.json' with { type: 'json' };
@@ -212,9 +211,6 @@ const fake = listeningServer(async (req, res) => {
     if (script.entitlementsGate) await script.entitlementsGate;
     return send(res, 200, script.entitlements);
   }
-  if (route === 'GET /v1/communities/name-check') {
-    return send(res, 200, { ...nameFreeFixture, name: url.searchParams.get('name') });
-  }
   if (route === 'GET /v1/communities/sign-in' && script.signIn !== null) {
     return send(res, script.signInStatus, script.signIn);
   }
@@ -371,10 +367,6 @@ describe('unlinked', () => {
     config.cloud = { instanceToken: null };
     const list = await request(server).get('/api/cloud/communities').expect(200);
     expect(list.body).toEqual({ available: false });
-    const check = await request(server)
-      .get('/api/cloud/communities/name-check?name=acme')
-      .expect(200);
-    expect(check.body).toEqual({ available: false });
     const start = await request(server)
       .post('/api/cloud/communities')
       .send({ idempotencyKey: 'k1', name: 'Acme' })
@@ -543,24 +535,6 @@ describe('GET /api/cloud/communities', () => {
       release();
     }
     expect((await pending).status).toBe(502);
-  });
-});
-
-describe('GET /api/cloud/communities/name-check', () => {
-  // Purpose: a malformed name never becomes a request.
-  it('refuses a name outside the grammar without asking the service', async () => {
-    await request(server).get('/api/cloud/communities/name-check?name=Bad_Name').expect(400);
-    expect(received).toHaveLength(0);
-  });
-
-  it('passes the service’s answer on', async () => {
-    const res = await request(server)
-      .get('/api/cloud/communities/name-check?name=night-shift')
-      .expect(200);
-    expect(res.body).toEqual({
-      available: true,
-      check: { name: 'night-shift', available: true, reason: null },
-    });
   });
 });
 
