@@ -97,7 +97,10 @@ export function AppOutdatedBar({
             className="bg-background sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t px-4 py-2 text-sm"
             data-testid="app-outdated-in-dialog"
           >
-            <RefreshCw className="text-status-error-fg size-4 shrink-0" aria-hidden />
+            <RefreshCw
+              className="text-status-error-fg size-(--size-icon-sm) shrink-0"
+              aria-hidden
+            />
             <span className="flex-1">{MESSAGE}</span>
             {button}
           </div>,

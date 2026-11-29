@@ -4,6 +4,7 @@ covers:
   - 'fix(client): keep the old-tab reload bar clickable over an open dialog'
   - 'fix(client): old tabs hold uploads too, every answer names the version, and Reload is reachable in a dialog'
   - 'fix(client): the reload message skips popovers and is announced once'
+  - 'fix(client): size the reload message icon with the icon token'
 ---
 
 ### Fixed
