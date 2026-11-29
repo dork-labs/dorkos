@@ -118,11 +118,9 @@ export function createSystemMethods(baseUrl: string) {
     ...createComputerReadMethods(baseUrl),
     // ── Filesystem ────────────────────────────────────────────────────────
 
-    createDirectory(parentPath: string, folderName: string): Promise<{ path: string }> {
-      return fetchJSON<{ path: string }>(baseUrl, '/directory', {
-        method: 'POST',
-        body: JSON.stringify({ parentPath, folderName }),
-      });
+    async createDirectory(parentPath: string, folderName: string): Promise<{ path: string }> {
+      const answer = await api.call('directory.create', { body: { parentPath, folderName } });
+      return answer as { path: string };
     },
 
     async getDefaultCwd(): Promise<{ path: string }> {

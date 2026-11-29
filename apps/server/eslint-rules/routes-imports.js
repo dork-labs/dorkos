@@ -27,7 +27,6 @@ export const FS_ALLOWED = [
   'src/routes/admin.ts',
   'src/routes/agents.ts',
   'src/routes/debug.ts',
-  'src/routes/directory.ts',
   'src/routes/extensions-prefs.ts',
   'src/routes/extensions.ts',
   'src/routes/file-entries.ts',
