@@ -13,8 +13,8 @@
  * the connector store's `503` first (`http.precheck: 'connector-store'`), as
  * the hand group did.
  *
- * The owner's list of accounts, one account, disconnecting, pausing and
- * previewing grants are in `owner-accounts/`, the other paged
+ * The owner's list of accounts, one account, disconnecting and pausing are
+ * in `owner-accounts/`, the other paged
  * lists in `owner-lists/`. The rest of the groups stay hand routes for now
  * (`routes/connector-resources.ts`, `routes/connector-management.ts`): the
  * reads that set their own caching, the writes a Wi-Fi sign-in may make, and

@@ -30,7 +30,6 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.get_connection': 'account-decision',
   'connectors.disconnect_connection': 'account-decision',
   'connectors.pause_connection': 'account-decision',
-  'connectors.preview_reconciliation': 'account-decision',
   'extensions.dismiss_approval': 'person',
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',

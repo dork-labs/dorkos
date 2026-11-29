@@ -341,7 +341,7 @@
   "POST /api/connectors/executions": "connectors.createExecutions",
   "POST /api/connectors/holds/{holdId}/cancel": "connectors.cancelHolds",
   "POST /api/connectors/mini-app-access/decision": "connectors.createMiniAppAccessDecision",
-  "POST /api/connectors/reconciliation/previews": "connectors.preview_reconciliation",
+  "POST /api/connectors/reconciliation/previews": "connectors.createReconciliationPreviews",
   "POST /api/connectors/reconciliation/revisions": "connectors.apply_reconciliation",
   "POST /api/connectors/reviews": "connectors.createReviews",
   "POST /api/connectors/reviews/{reviewRequestId}/decision": "connectors.createReviewsDecision",

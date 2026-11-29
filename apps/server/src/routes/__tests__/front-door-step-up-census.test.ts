@@ -92,6 +92,8 @@ const EXCEPTIONS: Record<string, string> = {
     'Confirms the secret the confirmed /authenticator/start made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
+  'connector-management POST /reconciliation/previews':
+    'Builds a review of current access to read; writes no grant.',
   'connector-resources PUT /sessions/:sessionId/connections/:connectionId':
     'Turns an app the chat’s agent already holds on or off for one chat; never more than the agent’s own access.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':

@@ -1,17 +1,19 @@
 /**
  * The owner's account doors the capability mount serves on `/api/connectors`
  * (ADR 261123-170830, DOR-4978): the owner's list of connected accounts, one
- * account, disconnecting one, pausing one, and previewing who may use what.
+ * account, disconnecting one and pausing one.
  *
  * Behind the account-decision bar like the other owner doors
  * (`resources/owner-capabilities.ts`), whose deps, bar and refusals they share:
  * person-only, with no MCP surface, and the connector store's `503` first.
  * Each follows the client going away through `context.signal`, as its hand
  * route did, and answers the codes and sentences its hand route did
- * (`routes/connector-resources.ts`, `routes/connector-management.ts`).
+ * (`routes/connector-resources.ts`).
  *
  * Turning an account back on waits for "Confirm it's you", so it stays a hand
  * route beside reconnecting; pausing only takes access away and answers at once.
+ * Previewing grants stays a hand route too: it stops when the answer's socket
+ * closes, even after its body was read, which the mount's signal does not follow.
  *
  * @module services/connectors/owner-accounts/owner-account-capabilities
  */
@@ -22,10 +24,6 @@ import {
   ConnectorConnectionListResourceSchema,
   ConnectorLifecycleResultSchema,
 } from '@dorkos/shared/connector-resource-schemas';
-import {
-  ConnectorReconciliationPreviewRequestSchema,
-  ConnectorReconciliationPreviewSchema,
-} from '@dorkos/shared/connector-schemas';
 
 import {
   defineCapability,
@@ -42,7 +40,6 @@ import {
   connectionRefusal,
   ownerOf,
 } from '../resources/owner-capabilities.js';
-import { managementRefusal } from '../resources/owner-management-capabilities.js';
 
 /** The live request's signal, or one that never fires when there is none. */
 function signalOf(context: CapabilityHandlerContext): AbortSignal {
@@ -176,40 +173,6 @@ export const pauseConnectionCapability = defineCapability({
   },
 });
 
-/** `connectors.preview_reconciliation`: who may use what on one account, ready to change. */
-export const previewReconciliationCapability = defineCapability({
-  id: 'connectors.preview_reconciliation',
-  title: 'Preview who may use an account',
-  description:
-    'Every action one connected account offers and which agents may use each, fixed as one ' +
-    'preview the owner then changes and saves. Gives no access by itself. Only the owner of this DorkOS.',
-  tier: 'act',
-  area: null,
-  areaNote: PERSON_ONLY_NOTE,
-  input: ConnectorReconciliationPreviewRequestSchema,
-  output: ConnectorReconciliationPreviewSchema,
-  surfaces: {
-    http: {
-      method: 'post',
-      path: '/api/connectors/reconciliation/previews',
-      success: 201,
-      ...OWNER_BAR,
-    },
-  },
-  invoke: async (deps, input, context) => {
-    const owner = ownerOf(context);
-    try {
-      return await connectionOwnerDepsOf(deps).reconciliation.preview(
-        owner,
-        input,
-        signalOf(context)
-      );
-    } catch (error) {
-      managementRefusal(deps, error);
-    }
-  },
-});
-
 /** The owner's account doors, served on `/api/connectors` by the mount. */
 export const connectionAccountDomain: CapabilityDomain = {
   name: 'connectors',
@@ -219,6 +182,5 @@ export const connectionAccountDomain: CapabilityDomain = {
     getConnectionCapability,
     disconnectConnectionCapability,
     pauseConnectionCapability,
-    previewReconciliationCapability,
   ],
 };

@@ -3,6 +3,8 @@
  * their hand routes did (DOR-4978): the same status, code and sentence.
  */
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,6 +18,7 @@ import { ConnectorGrantExclusionError } from '../../services/connectors/access/g
 import { ConnectorAccessQueryError } from '../../services/connectors/execution/access-query-service.js';
 import { ConnectorManagementReviewError } from '../../services/connectors/management-review-service.js';
 import { createConnectorManagementRoutes } from '../connector-management.js';
+import { createConnectorResourcesRoutes } from '../connector-resources.js';
 import {
   ACCESS_QUERY_PROBLEM,
   GRANT_EXCLUSION_PROBLEM,
@@ -136,5 +139,63 @@ describe('connection management doors on the mount', () => {
       .expect(500);
     expect(response.body.code).toBe('internal_error');
     expect(JSON.stringify(response.body)).not.toContain('internalField');
+  });
+});
+
+describe('the owner’s account doors on the mount', () => {
+  /** A service call that waits until its signal fires, and says when it started. */
+  function waitsForAbort() {
+    let started!: () => void;
+    const begun = new Promise<void>((resolve) => (started = resolve));
+    let aborted!: () => void;
+    const ended = new Promise<void>((resolve) => (aborted = resolve));
+    const call = vi.fn((...args: unknown[]) => {
+      const signal = args.find((arg): arg is AbortSignal => arg instanceof AbortSignal);
+      started();
+      return new Promise((resolve) => {
+        signal?.addEventListener('abort', () => {
+          aborted();
+          resolve({});
+        });
+      });
+    });
+    return { call, begun, ended };
+  }
+
+  // Each stops its service call when the client goes away, as its hand route did.
+  it.each([
+    ['GET', '/api/connectors/connections', 'list'],
+    ['GET', '/api/connectors/connections/connection-a', 'get'],
+    ['DELETE', '/api/connectors/connections/connection-a', 'disconnect'],
+    ['POST', '/api/connectors/connections/connection-a/pause', 'pause'],
+  ] as const)('%s %s stops when the client goes away', async (method, url, which) => {
+    const waiting = waitsForAbort();
+    const pick = (name: typeof which) => (name === which ? waiting.call : vi.fn());
+    const deps = {
+      registry: { migrationHealth: () => ({ status: 'ready', migrated: false }) },
+      query: { listConnections: pick('list'), getConnection: pick('get'), createdAtOf: vi.fn() },
+      lifecycle: { disconnect: pick('disconnect'), pause: pick('pause') },
+      signIns: { refreshOnDemand: vi.fn(async () => undefined) },
+      resolveOwner: () => OWNER,
+      loginEnabled: () => false,
+      trustedOrigins: () => ['http://localhost:4242'],
+    } as unknown as Parameters<typeof createConnectorResourcesRoutes>[0];
+    const served = fixtureTarget.mount(
+      honoGroupListener(withOwnerDoors(createConnectorResourcesRoutes, deps))
+    );
+    const { port } = served.address() as AddressInfo;
+    // No body, as the client sends none (DOR-5473).
+    const req = http.request({
+      host: '127.0.0.1',
+      port,
+      method,
+      path: url,
+    });
+    req.on('error', () => undefined);
+    req.end();
+    await waiting.begun;
+    req.destroy();
+    await waiting.ended;
+    expect(waiting.call).toHaveBeenCalledOnce();
   });
 });

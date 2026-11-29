@@ -256,7 +256,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.get_connection': 'local',
   'connectors.disconnect_connection': 'local',
   'connectors.pause_connection': 'local',
-  'connectors.preview_reconciliation': 'local',
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',

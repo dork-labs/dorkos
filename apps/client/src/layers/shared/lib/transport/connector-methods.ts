@@ -374,7 +374,7 @@ export function createConnectorMethods(baseUrl: string) {
     async previewConnectorReconciliation(
       input: ConnectorReconciliationPreviewRequest
     ): Promise<ConnectorReconciliationPreview> {
-      return (await api.call('connectors.preview_reconciliation', {
+      return (await api.call('connectors.createReconciliationPreviews', {
         body: input,
       })) as ConnectorReconciliationPreview;
     },

@@ -137,7 +137,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.list_session_connections`, `connectors.list_reviews`,
     // `connectors.list_exclusions`, DOR-4982; and `connectors.list_connections`,
     // `connectors.get_connection`, `connectors.disconnect_connection`,
-    // `connectors.pause_connection`, `connectors.preview_reconciliation`, DOR-4978), behind
+    // `connectors.pause_connection`, DOR-4978), behind
     // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request and start_agent_request_sign_in also
     // wait for the owner to confirm it's them.
     covers: ['connector.', 'connectors.'],

@@ -53,7 +53,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'connectors.get_connection',
   'connectors.disconnect_connection',
   'connectors.pause_connection',
-  'connectors.preview_reconciliation',
   'extensions.dismiss_approval',
   'extensions.remove',
   'extensions.forget_approval',

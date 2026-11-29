@@ -229,6 +229,8 @@ import {
   ConnectorProgramReviewStatusSchema,
   ConnectorReconciliationApplyRequestSchema,
   ConnectorReconciliationApplyResponseSchema,
+  ConnectorReconciliationPreviewRequestSchema,
+  ConnectorReconciliationPreviewSchema,
   ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
@@ -3694,6 +3696,25 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorManagementReviewDecisionResultSchema } },
     },
     409: problemResponse('Review is no longer pending or the target changed'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/connectors/reconciliation/previews',
+  tags: ['Connectors'],
+  summary: 'Preview a complete immutable grant revision',
+  request: {
+    body: {
+      content: { 'application/json': { schema: ConnectorReconciliationPreviewRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Complete immutable grant preview',
+      content: { 'application/json': { schema: ConnectorReconciliationPreviewSchema } },
+    },
+    409: problemResponse('The connection must be reconciled before it can be edited'),
   },
 });
 

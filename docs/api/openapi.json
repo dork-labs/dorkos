@@ -68035,6 +68035,276 @@
         "x-stability": "stable"
       }
     },
+    "/api/connectors/reconciliation/previews": {
+      "post": {
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "Preview a complete immutable grant revision",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "connectionId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Complete immutable grant preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "previewId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "connection": {
+                      "type": "object",
+                      "properties": {
+                        "connectionId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "toolkit": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "expired",
+                            "revoked",
+                            "pending",
+                            "paused"
+                          ]
+                        },
+                        "custody": {
+                          "type": "string",
+                          "enum": [
+                            "managed",
+                            "self-host",
+                            "external"
+                          ]
+                        },
+                        "reconciliationStatus": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "migration_needs_reconcile"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "connectionId",
+                        "toolkit",
+                        "label",
+                        "status",
+                        "custody",
+                        "reconciliationStatus"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "operationRevisionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operationSlug": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkitVersion": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "capabilityClassification": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "write",
+                              "destructive"
+                            ]
+                          },
+                          "retryPolicy": {
+                            "type": "string",
+                            "enum": [
+                              "never",
+                              "provider_idempotency_key"
+                            ]
+                          },
+                          "inputSchema": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "supported": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "operationRevisionId",
+                          "toolkit",
+                          "operationSlug",
+                          "toolkitVersion",
+                          "capabilityClassification",
+                          "retryPolicy",
+                          "inputSchema",
+                          "supported"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "agentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "agentId",
+                          "displayName"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "currentGrants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "agentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operationRevisionIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "read-write"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "agentId",
+                          "operationRevisionIds"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "everyAgent": {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "operationRevisionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "read",
+                            "read-write"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "operationRevisionIds"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "catalogComplete": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "previewId",
+                    "connection",
+                    "candidates",
+                    "agents",
+                    "currentGrants",
+                    "everyAgent",
+                    "catalogComplete",
+                    "createdAt",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connection must be reconciled before it can be edited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "connectors.createReconciliationPreviews",
+        "x-stability": "stable"
+      }
+    },
     "/api/connectors/reconciliation/revisions": {
       "post": {
         "operationId": "connectors.apply_reconciliation",
@@ -93631,367 +93901,6 @@
                     "authenticationStatus",
                     "authoritySync",
                     "externalCleanup"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/connectors/reconciliation/previews": {
-      "post": {
-        "operationId": "connectors.preview_reconciliation",
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "Preview who may use an account",
-        "description": "**Preview.** This operation may change in any release.\n\nEvery action one connected account offers and which agents may use each, fixed as one preview the owner then changes and saves. Gives no access by itself. Only the owner of this DorkOS.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "connectionId": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "connectionId"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Preview who may use an account result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "previewId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "connection": {
-                      "type": "object",
-                      "properties": {
-                        "connectionId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "toolkit": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "label": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "active",
-                            "expired",
-                            "revoked",
-                            "pending",
-                            "paused"
-                          ]
-                        },
-                        "custody": {
-                          "type": "string",
-                          "enum": [
-                            "managed",
-                            "self-host",
-                            "external"
-                          ]
-                        },
-                        "reconciliationStatus": {
-                          "type": "string",
-                          "enum": [
-                            "ready",
-                            "migration_needs_reconcile"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "connectionId",
-                        "toolkit",
-                        "label",
-                        "status",
-                        "custody",
-                        "reconciliationStatus"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "candidates": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "operationRevisionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "operationSlug": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkitVersion": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "capabilityClassification": {
-                            "type": "string",
-                            "enum": [
-                              "read",
-                              "write",
-                              "destructive"
-                            ]
-                          },
-                          "retryPolicy": {
-                            "type": "string",
-                            "enum": [
-                              "never",
-                              "provider_idempotency_key"
-                            ]
-                          },
-                          "inputSchema": {
-                            "type": "object",
-                            "additionalProperties": {}
-                          },
-                          "supported": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "operationRevisionId",
-                          "toolkit",
-                          "operationSlug",
-                          "toolkitVersion",
-                          "capabilityClassification",
-                          "retryPolicy",
-                          "inputSchema",
-                          "supported"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "agents": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "agentId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "displayName": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "required": [
-                          "agentId",
-                          "displayName"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "currentGrants": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "agentId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "operationRevisionIds": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "minLength": 1
-                            }
-                          },
-                          "level": {
-                            "type": "string",
-                            "enum": [
-                              "read",
-                              "read-write"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "agentId",
-                          "operationRevisionIds"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "everyAgent": {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean"
-                        },
-                        "operationRevisionIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "level": {
-                          "type": "string",
-                          "enum": [
-                            "read",
-                            "read-write"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "available",
-                        "operationRevisionIds"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "catalogComplete": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "previewId",
-                    "connection",
-                    "candidates",
-                    "agents",
-                    "currentGrants",
-                    "everyAgent",
-                    "catalogComplete",
-                    "createdAt",
-                    "expiresAt"
                   ],
                   "additionalProperties": false
                 }
