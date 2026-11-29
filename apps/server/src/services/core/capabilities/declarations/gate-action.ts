@@ -31,13 +31,19 @@ import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../capability-definition.js';
 import type { CapabilityRegistry } from '../registry.js';
 
-/** The hand tools' names a converted capability may be gated by. Frozen: C9b adds its own. */
+/** The hand tools' names a converted capability may be gated by. Frozen: each C9b group adds its own. */
 export const LEGACY_GATE_ACTION_IDS = Object.freeze([
+  // C9a: the tasks tools.
   'tasks_list',
   'tasks_create',
   'tasks_update',
   'tasks_delete',
   'tasks_get_run_history',
+  // C9b: the core tools.
+  'ping',
+  'get_server_info',
+  'get_session_count',
+  'get_agent',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */

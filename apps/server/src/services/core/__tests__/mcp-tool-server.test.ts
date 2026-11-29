@@ -4,13 +4,9 @@ import path from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import {
-  handlePing,
-  handleGetServerInfo,
-  createGetSessionCountHandler,
-  createGetAgentHandler,
-  createDorkOsToolServer,
-} from '../../runtimes/claude-code/mcp-tools/index.js';
+import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
+import { getCoreTools } from '../operator/agent-tools/core-tools.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 import {
   createCreateScheduleHandler,
   createGetRunHistoryHandler,
@@ -96,6 +92,7 @@ function makeMockDeps(overrides: { listSessions?: ReturnType<typeof vi.fn> } = {
     } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/test/cwd',
     dorkHome: TASKS_HOME,
+    coreReach: createCoreToolReach(),
   };
 }
 
@@ -139,6 +136,17 @@ function makeTasksDeps(
     tasksReach: createTaskToolReach(),
   };
 }
+
+/** One core tool's handler, from the definitions the capabilities run (C9b). */
+const coreTool = (deps: AgentToolDeps, name: string) =>
+  getCoreTools(deps).find((t) => t.name === name)!.handler as unknown as (
+    args: Record<string, unknown>
+  ) => ReturnType<ReturnType<typeof getCoreTools>[number]['handler']>;
+const handlePing = () => coreTool(makeMockDeps(), 'ping')({});
+const handleGetServerInfo = (args: Record<string, unknown>) =>
+  coreTool(makeMockDeps(), 'get_server_info')(args);
+const createGetSessionCountHandler = (deps: AgentToolDeps) => coreTool(deps, 'get_session_count');
+const createGetAgentHandler = (deps: AgentToolDeps) => coreTool(deps, 'get_agent');
 
 describe('MCP Tool Handlers', () => {
   describe('handlePing', () => {
