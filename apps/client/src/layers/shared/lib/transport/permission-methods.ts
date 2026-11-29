@@ -93,7 +93,7 @@ export function createPermissionMethods(baseUrl: string) {
       eventId: string,
       body: UndoPermissionChangeBody = {}
     ): Promise<UndoPermissionChangeResponse> {
-      return (await api.call('permissions.undoHistory', {
+      return (await api.call('permissions.reverse_history_event', {
         path: { eventId },
         body,
       })) as UndoPermissionChangeResponse;

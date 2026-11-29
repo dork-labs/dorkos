@@ -12,7 +12,7 @@ import {
   CanvasDocRouteRevokeRequestSchema,
   CanvasDocRoutesSchema,
   CanvasDocWorkChangeSchema,
-  CanvasDocWorkClearRequestSchema,
+  CanvasDocWorkSetAsideRequestSchema,
   CanvasDocWorkReplayRequestSchema,
   CanvasDocWorkSchema,
 } from '@dorkos/shared/canvas-doc-routes';
@@ -78,8 +78,9 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/canvas/docs/{id}/routes/{routeId}/approve',
+    method: 'put',
+    path: '/api/canvas/docs/{id}/routes/{routeId}/grant',
+    operationId: 'canvas.grant_doc_route',
     tags: ['Canvas'],
     summary: 'Allow a reviewed route',
     description: `${PERSON} Records a person's approval through the approval service and grants it only while the current binding still matches reviewHash; otherwise 412 precondition_failed.`,
@@ -101,15 +102,15 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/canvas/docs/{id}/routes/{routeId}/revoke',
+    method: 'delete',
+    path: '/api/canvas/docs/{id}/routes/{routeId}/grant',
+    operationId: 'canvas.revoke_doc_route',
     tags: ['Canvas'],
     summary: 'Turn a route’s grant off',
     description: `${PERSON} New events stop starting work. Work already started keeps its recorded source.`,
     request: {
       params: z.object({ id, routeId: id }),
       body: {
-        required: true,
         content: { 'application/json': { schema: CanvasDocRouteRevokeRequestSchema } },
       },
     },
@@ -165,16 +166,17 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/canvas/docs/{id}/work/{batchId}/clear',
+    method: 'patch',
+    path: '/api/canvas/docs/{id}/work/{batchId}',
+    operationId: 'canvas.set_aside_doc_work',
     tags: ['Canvas'],
     summary: 'Set reviewed work aside without running it',
-    description: `${PERSON} Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.`,
+    description: `${PERSON} The body is \`{ status: "set-aside" }\`, the one status a person may set; any other is a 400. Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.`,
     request: {
       params: z.object({ id, batchId: id }),
       body: {
         required: true,
-        content: { 'application/json': { schema: CanvasDocWorkClearRequestSchema } },
+        content: { 'application/json': { schema: CanvasDocWorkSetAsideRequestSchema } },
       },
     },
     responses: {

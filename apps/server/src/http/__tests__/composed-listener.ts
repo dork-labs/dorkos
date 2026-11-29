@@ -12,6 +12,7 @@ import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
 // The composed app launches turns, which read agent facts through the port; wired as boot does.
 import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
+import '../../__tests__/wire-member-directory.js';
 
 /**
  * A Node request listener routing as the running server does

@@ -184,7 +184,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     perms.getPermissionHistory({ agentId: '', cursor: 'c', limit: 0 }),
   'GET /api/permissions/history?agentId=a+1&cursor=c&limit=5': () =>
     perms.getPermissionHistory({ agentId: 'a 1', cursor: 'c', limit: 5 }),
-  'POST /api/permissions/history/e%2F1/undo {}': () => perms.undoPermissionChange('e/1'),
+  'POST /api/permissions/history/e%2F1/reversal {}': () => perms.undoPermissionChange('e/1'),
   // Cloud. The bodyless writes send no body, as they always have.
   'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
   'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),

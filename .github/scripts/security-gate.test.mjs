@@ -14,7 +14,11 @@ import {
   touchesSecurity,
   latestReview,
   githubApi,
+  joinPathEntries,
+  pathPatternFromWorkflow,
+  pathPatternOf,
   prGatesSignoff,
+  securityPathPattern,
 } from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
 
@@ -23,7 +27,12 @@ const initializerWorkflow = readFileSync(
   new URL('../workflows/security-review-initialize.yml', import.meta.url),
   'utf8'
 );
-const pattern = /^ {2}SECURITY_PATH_PATTERN: '(.*)'$/m.exec(workflow)[1];
+// The list, one entry per line, as the workflow hands it to the gate's env.
+const pathList = readFileSync(
+  new URL('./fixtures/security-path-pattern.regex', import.meta.url),
+  'utf8'
+);
+const pattern = pathPatternOf(pathList);
 const deepPattern = /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.*)'$/m.exec(workflow)[1];
 const appSlug = 'dorkos-security-review';
 const botUserId = 424242;
@@ -169,6 +178,48 @@ function labelFixture({ deep = false, reviewAt = LABELLED, deepAt = LABELLED } =
     },
   });
 }
+
+test('the path list joins one entry per line, each line a pattern alone', () => {
+  assert.equal(joinPathEntries(' a/ \n\n^b\\.ts$\n(^|/)c/ '), 'a/|^b\\.ts$|(^|/)c/');
+  for (const [list, why] of [
+    ['a/|b/', /two entries/],
+    ['a/\na/', /repeats/],
+    ['(a', /not a pattern/],
+    ['', /missing/],
+    [undefined, /missing/],
+  ])
+    assert.throws(() => joinPathEntries(list), why);
+  // A bar inside a group, a class or escaped belongs to one entry.
+  assert.equal(joinPathEntries('x/(a|b)/\n[|]\n\\|'), 'x/(a|b)/|[|]|\\|');
+});
+
+test('the gate reads its list one entry per line, in the env and in the workflow', () => {
+  // The env carries the lines; the old single joined line is refused, never read.
+  assert.equal(pathPatternOf(pathList), pattern);
+  assert.throws(() => pathPatternOf(pattern), /two entries/);
+  assert.equal(pathPatternOf('^a/\n^b/\n'), '^a/|^b/');
+  assert.equal(pathPatternOf('^a/'), '^a/');
+  assert.throws(() => pathPatternOf('^a/\n^a/'), /repeats/);
+  assert.throws(() => pathPatternOf('^a/|^b/\n^c/'), /two entries/);
+  for (const value of [undefined, '', '  \n '])
+    assert.throws(() => pathPatternOf(value), /missing/);
+  // The workflow: a literal block of lines; the old quoted line is no list at all.
+  const block = "env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n  OTHER: 'x'\n";
+  assert.equal(pathPatternFromWorkflow(block), '^a/|^b/');
+  const quoted = "env:\n  SECURITY_PATH_PATTERN: '^a/|^b/'\n  OTHER: 'x'\n";
+  assert.throws(() => pathPatternFromWorkflow(quoted), /missing/);
+  assert.throws(() => pathPatternFromWorkflow('env:\n  OTHER: x\n'), /missing/);
+  // A blank line inside the block is refused, so no file reader sees a shorter
+  // list than the env; blank lines after it, before the next key, end it.
+  const gap = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n\n    ^b/\n  OTHER: x\n';
+  assert.throws(() => pathPatternFromWorkflow(gap), /blank line/);
+  const after = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n\n  # next\n  OTHER: x\n';
+  assert.equal(pathPatternFromWorkflow(after), '^a/|^b/');
+  // A comment-looking line is content to YAML: refused, never matched as text.
+  assert.throws(() => pathPatternOf('^a/\n# note\n^b/'), /comment/);
+  // The real workflow's block and the reviewed fixture are the same list.
+  assert.equal(securityPathPattern(), pattern);
+});
 
 test('label-at-head finds the required ruleset by exact name', async () => {
   const f = labelFixture();
@@ -1062,7 +1113,7 @@ test('pinned-main fixture blocks a branch whose workflow and script both exit 0'
         GITHUB_EVENT_NAME: 'merge_group',
         SECURITY_APPROVAL_BOT_USER_ID: String(botUserId),
         GITHUB_EVENT_PATH: eventPath,
-        SECURITY_PATH_PATTERN: pattern,
+        SECURITY_PATH_PATTERN: pathList,
         SECURITY_DEEP_PATH_PATTERN: deepPattern,
       },
     });

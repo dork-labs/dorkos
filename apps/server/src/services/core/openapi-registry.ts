@@ -4294,18 +4294,18 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/permissions/history/{eventId}/undo',
+  path: '/api/permissions/history/{eventId}/reversal',
+  operationId: 'permissions.reverse_history_event',
   tags: ['Permissions'],
   summary: 'Undo one permission change',
   description:
-    'Sets every key a recorded `permission.changed` event moved back to its value before, as ' +
-    "one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed " +
-    'since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each ' +
-    'conflict) and writes nothing, while a change that reached several targets sets back the ' +
-    'ones that still match and reports the rest in `skipped`. `force` sets every key back. A ' +
-    'preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a ' +
-    '"Not now" on the Always allow suggestion lets the suggestion come back ' +
-    '(`suggestionRestored`). A key already back where the change found it is nothing to do.',
+    'Sets every key a recorded `permission.changed` event moved back to its value before, as one ' +
+    "new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is " +
+    'a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) ' +
+    'and writes nothing, while a change that reached several targets sets back the ones that ' +
+    'still match and reports the rest in `skipped`. `force` sets every key back. A preset switch ' +
+    'goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" ' +
+    'on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.',
   request: {
     params: z.object({ eventId: z.string() }),
     body: { content: { 'application/json': { schema: UndoPermissionChangeBodySchema } } },

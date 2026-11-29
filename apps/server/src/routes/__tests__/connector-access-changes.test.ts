@@ -58,7 +58,7 @@ describe('access-change routes', () => {
 
   it.each([
     ['get', '/api/connectors/access-changes'],
-    ['post', '/api/connectors/access-changes/change-a/undo'],
+    ['post', '/api/connectors/access-changes/change-a/reversal'],
     ['get', '/api/connectors/access-changes/change-a'],
   ] as const)(
     'refuses an agent, an approval token and a foreign page on %s %s',
@@ -92,7 +92,7 @@ describe('access-change routes', () => {
       .get('/api/connectors/access-changes')
       .expect(200, { changes: [] });
     await request(fixtureTarget.mount(buildApp()))
-      .post('/api/connectors/access-changes/change-a/undo')
+      .post('/api/connectors/access-changes/change-a/reversal')
       .expect(200, { changeId: 'change-a', undoId: 'undo-a' });
     expect(narrowing.undo).toHaveBeenCalledWith(OWNER, 'change-a');
   });
@@ -111,12 +111,12 @@ describe('access-change routes', () => {
   it('answers a stale Undo with 412 and an unknown one with 404', async () => {
     narrowing.undo.mockRejectedValueOnce(new AccessNarrowingError('UNDO_STALE'));
     await request(fixtureTarget.mount(buildApp()))
-      .post('/api/connectors/access-changes/change-a/undo')
+      .post('/api/connectors/access-changes/change-a/reversal')
       .expect(412)
       .expect((res) => expect(res.body.code).toBe('precondition_failed'));
     narrowing.undo.mockRejectedValueOnce(new AccessNarrowingError('UNDO_NOT_FOUND'));
     await request(fixtureTarget.mount(buildApp()))
-      .post('/api/connectors/access-changes/change-z/undo')
+      .post('/api/connectors/access-changes/change-z/reversal')
       .expect(404);
   });
 });

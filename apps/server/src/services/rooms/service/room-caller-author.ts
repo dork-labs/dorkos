@@ -5,11 +5,16 @@
  * @module services/rooms/service/room-caller-author
  */
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
-import { readOwnerAccount } from '../../core/auth/index.js';
 import { configManager } from '../../core/config-manager.js';
-import type { AuthorRecord } from '../author-registry.js';
+import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
+import {
+  memberDirectory,
+  type MemberCaller,
+  type RefusalReason,
+  type Resolution,
+} from '../../core/member-checks/member-directory.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
-import { RoomError } from '../room-errors.js';
+import { RoomError, type RoomErrorCode } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
 
 /**
@@ -91,55 +96,109 @@ export function requireAgentCwd(context: CapabilityHandlerContext): string {
  *   login is on and the surface named neither an agent nor a person.
  */
 export function callerAuthor(rooms: RoomService, context: CapabilityHandlerContext): AuthorRecord {
-  const registry = rooms.authorRegistry;
-  // `!context.identity.inactive` is what keeps branch 2 doing its job through a
-  // change one domain over (DOR-486). Resolution used to answer `undefined` for a
-  // revoked or expired token, so those callers fell into branch 2 by omission; it
-  // now NAMES them, because the capability gate has to tell a shut-off agent from
-  // a stranger to stop revocation widening a tier ceiling. Without this test that
-  // change would have undone DOR-1361 outright — a revoked token reading room
-  // history, an expired one posting — which is the whole defect this function was
-  // written to close, arriving through the front door.
-  if (context.identity && !context.identity.inactive) {
-    return registry.resolveAgent(context.identity.agentPath, context.identity.displayName);
-  }
-  if (context.identity?.inactive || context.agentIdentityPresented) {
-    throw new RoomError(
-      'AGENT_IDENTITY_UNVERIFIED',
-      'That agent identity could not be verified. Its token may have been revoked, or it may have expired.'
-    );
-  }
+  // The ladder lives in the member directory (member-checks §6.3); this builds its caller
+  // from what the registry resolved and maps the answer back to an author and today's words.
+  // `!context.identity.inactive` keeps a revoked or expired token out of the agent rung (DOR-486):
+  // it is a token that cannot be verified, and must never fall through.
+  const live = context.identity && !context.identity.inactive ? context.identity : undefined;
+  const verified = live ? agentCaller(rooms.authorRegistry, live) : undefined;
+  const answer = memberDirectory().resolveMember(
+    {
+      door: 'capability',
+      ...(verified ? { agent: verified.agent } : {}),
+      agentTokenPresented:
+        context.identity !== undefined || context.agentIdentityPresented === true,
+      ...(context.sessionId !== undefined ? { chatSessionId: context.sessionId } : {}),
+      ...(context.userId !== undefined
+        ? { account: { userId: context.userId, browserSession: false } }
+        : {}),
+      loginOn: loginIsOn(),
+    },
+    'write'
+  );
+  return authorOf(rooms.authorRegistry, answer, verified?.author);
+}
 
-  // **A call from inside a chat is that chat's agent, or nobody (DOR-2863).**
-  // The in-session server names the calling chat, and a chat is never the
-  // person: what it posts is the model's words, not theirs. One with no agent
-  // identity (a chat whose folder belongs to no agent, started by nobody) used
-  // to fall through to the last rung and write as the person, which let any
-  // chat forge the person's approval in a room's record.
-  if (context.sessionId !== undefined) {
-    throw new RoomError(
-      'UNIDENTIFIED_CALLER',
-      'This chat has no agent of its own, so it cannot act in rooms. Start it from an agent.'
-    );
-  }
+/**
+ * A live verified agent, for the member directory: its author, resolved once (today's
+ * first rung, the same single `resolveAgent` call), and the agent the directory is told
+ * about. Its id is the manifest id that author row was minted for, or `null` (an old
+ * row, or none minted); it never decides membership.
+ *
+ * @param registry - The rooms' author registry.
+ * @param identity - A live, verified agent identity.
+ */
+export function agentCaller(
+  registry: AuthorRegistry,
+  identity: { agentPath: string; displayName: string }
+): { author: AuthorRecord; agent: NonNullable<MemberCaller['agent']> } {
+  const author = registry.resolveAgent(identity.agentPath, identity.displayName);
+  return {
+    author,
+    agent: {
+      agentId: author.mintedForManifestId ?? null,
+      roomsHandle: { agentPath: identity.agentPath, displayName: identity.displayName },
+    },
+  };
+}
 
-  const owner = readOwnerAccount();
-  if (context.userId !== undefined) {
-    // The owner reaches their author through `bindOwner`, which is what rebinds
-    // the unbound `'local'` sentinel onto their account the first time they ask
-    // for anything — so turning login on does not strand the rooms they already
-    // had. Everybody else gets their own author and nobody else's.
-    return context.userId === owner?.id
-      ? registry.bindOwner(owner.id)
-      : registry.human(context.userId);
-  }
+/**
+ * Today's code and words for each refusal, so both doors refuse exactly as before. The code
+ * is the one the member directory carries; a test holds the two equal.
+ */
+export const ROOM_REFUSALS: Readonly<
+  Record<RefusalReason, { code: RoomErrorCode; words: string }>
+> = {
+  'agent-unverified': {
+    code: 'AGENT_IDENTITY_UNVERIFIED',
+    words:
+      'That agent identity could not be verified. Its token may have been revoked, or it may have expired.',
+  },
+  'chat-without-agent': {
+    code: 'UNIDENTIFIED_CALLER',
+    words: 'This chat has no agent of its own, so it cannot act in rooms. Start it from an agent.',
+  },
+  'named-nobody': {
+    code: 'UNIDENTIFIED_CALLER',
+    words:
+      'This DorkOS requires a login, and this call named nobody. Present an agent token or sign in.',
+  },
+  'key-writes': { code: 'PERSON_SESSION_REQUIRED', words: 'Post as yourself from the DorkOS app.' },
+  'no-session-write': {
+    code: 'PERSON_SESSION_REQUIRED',
+    words: 'Confirm it’s you with your password to do this.',
+  },
+  'directory-unwired': {
+    code: 'UNIDENTIFIED_CALLER',
+    words: 'DorkOS is still starting, so it can’t tell who is calling yet.',
+  },
+};
 
-  if (loginIsOn()) {
-    throw new RoomError(
-      'UNIDENTIFIED_CALLER',
-      'This DorkOS requires a login, and this call named nobody. Present an agent token or sign in.'
-    );
+/**
+ * The author a resolved caller acts as, or today's refusal, thrown. The owner reaches
+ * their author through `bindOwner`, which rebinds the unbound `'local'` sentinel onto
+ * their account the first time they ask for anything; anybody else gets their own.
+ *
+ * @param registry - The rooms' author registry.
+ * @param answer - What the member directory resolved.
+ * @param agentAuthor - The verified agent's author, already resolved, handed back for the agent answer.
+ * @throws {RoomError} The refusal's code, with today's sentence.
+ */
+export function authorOf(
+  registry: AuthorRegistry,
+  answer: Resolution,
+  agentAuthor?: AuthorRecord
+): AuthorRecord {
+  if ('reason' in answer) {
+    const { code, words } = ROOM_REFUSALS[answer.reason];
+    throw new RoomError(code, words);
   }
+  const { actsAs } = answer;
+  if ('agent' in actsAs) {
+    return agentAuthor ?? registry.resolveAgent(actsAs.agent.agentPath, actsAs.agent.displayName);
+  }
+  if ('owner' in actsAs) return registry.bindOwner(actsAs.owner);
+  if ('human' in actsAs) return registry.human(actsAs.human);
   return resolveOperatorAuthor(registry);
 }
 

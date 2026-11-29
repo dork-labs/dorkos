@@ -105,8 +105,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   ],
   'Answers: approvals and agent questions; a destructive yes and act/destructive calls are refused in the route':
     [
-      'POST /api/approvals/:id/grant',
-      'POST /api/approvals/:id/deny',
+      'POST /api/approvals/:id/decision',
       // Starts one person-only review; grants nothing and keeps the prior refusal.
       'POST /api/approvals/:id/ask-again',
       'POST /api/approvals/:id/dismiss-suggestion',
@@ -236,7 +235,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'PATCH /api/permissions/defaults',
     'PUT /api/permissions/preset',
     'PATCH /api/agents/:agentId/permissions',
-    'POST /api/permissions/history/:eventId/undo',
+    'POST /api/permissions/history/:eventId/reversal',
   ],
   'Settings: front-door settings refused by the route; a looser Files & commands stop too (DOR-3037)':
     ['PATCH /api/config'],
@@ -256,17 +255,14 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   'Document routes: reviewing and turning off only narrow; allowing one is a standing route, so the route itself refuses Wi-Fi':
     [
       'POST /api/canvas/docs/:id/routes/:routeId/review',
-      'POST /api/canvas/docs/:id/routes/:routeId/approve',
-      'POST /api/canvas/docs/:id/routes/:routeId/revoke',
+      'PUT /api/canvas/docs/:id/routes/:routeId/grant',
+      'DELETE /api/canvas/docs/:id/routes/:routeId/grant',
     ],
   'Mini app access: taking a yes back only narrows, and a person can approve it again': [
-    'POST /api/connectors/mini-app-access/:approvalId/revoke',
+    'DELETE /api/connectors/mini-app-access/:approvalId',
   ],
   'Document work review: one run under a route that is already allowed, or clearing it, which only narrows':
-    [
-      'POST /api/canvas/docs/:id/work/:batchId/replay',
-      'POST /api/canvas/docs/:id/work/:batchId/clear',
-    ],
+    ['POST /api/canvas/docs/:id/work/:batchId/replay', 'PATCH /api/canvas/docs/:id/work/:batchId'],
   // DOR-3234: plain-http Wi-Fi gets `insecure-connection` from the route itself,
   // with no password field, so the password never crosses Wi-Fi in the clear.
   '"Confirm it’s you": the route itself refuses plain-http Wi-Fi': [

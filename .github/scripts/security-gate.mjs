@@ -19,12 +19,121 @@ const CONTEXT = 'security-review';
  */
 export const DEEP_LABEL = 'security-deep-reviewed';
 
+/**
+ * A one-entry-per-line security path list, joined into one pattern: each
+ * non-empty line, trimmed, is a regex on its own, and the lines are joined with
+ * `|`. A line is refused (and the whole list with it) when it does not compile
+ * alone, holds a `|` outside any group (two entries on one line), or repeats
+ * another line, so a list cannot be read as something other than its lines.
+ * Every home of the list (the gate workflow, the reviewed fixture,
+ * `tools/security-approve/Policy.swift`) is read through this rule.
+ *
+ * @param {string | undefined} text - The list, one entry per line.
+ * @returns {string} The joined pattern.
+ */
+export function joinPathEntries(text) {
+  if (typeof text !== 'string') throw new Error('Security path list missing');
+  const entries = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+  if (entries.length === 0) throw new Error('Security path list missing');
+  const seen = new Set();
+  for (const entry of entries) {
+    // A comment is content inside a YAML literal block: refused, never matched as text.
+    if (entry.startsWith('#')) throw new Error(`Security path list line is a comment: ${entry}`);
+    if (seen.has(entry)) throw new Error(`Security path list repeats an entry: ${entry}`);
+    seen.add(entry);
+    if (hasTopLevelBar(entry))
+      throw new Error(`Security path list line holds two entries: ${entry}`);
+    try {
+      new RegExp(entry);
+    } catch (error) {
+      throw new Error(`Security path list line is not a pattern on its own: ${entry}`, {
+        cause: error,
+      });
+    }
+  }
+  return entries.join('|');
+}
+
+/** Whether a pattern has a `|` outside every group (escapes and classes skipped). */
+function hasTopLevelBar(entry) {
+  let depth = 0;
+  let inClass = false;
+  for (let i = 0; i < entry.length; i++) {
+    const c = entry[i];
+    if (c === '\\') {
+      i++;
+      continue;
+    }
+    if (inClass) {
+      if (c === ']') inClass = false;
+      continue;
+    }
+    if (c === '[') inClass = true;
+    else if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === '|' && depth === 0) return true;
+  }
+  return false;
+}
+
+/**
+ * The lines of a workflow `env` literal block (`  NAME: |-`, then lines indented
+ * four spaces), or undefined when the workflow has no such block.
+ *
+ * @param {string} text - The workflow file.
+ * @param {string} name - The variable.
+ */
+function literalBlock(text, name) {
+  const lines = text.split('\n');
+  const start = lines.indexOf(`  ${name}: |-`);
+  if (start === -1) return undefined;
+  const body = [];
+  let blank = false;
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === '') {
+      blank = true;
+      continue;
+    }
+    if (!line.startsWith('    ')) break;
+    // YAML keeps reading a literal block past a blank line; a reader that stopped
+    // there would see a shorter list than the env does. One is never allowed.
+    if (blank) throw new Error('Security path list has a blank line inside it');
+    body.push(line.slice(4));
+  }
+  return body.join('\n');
+}
+
+/**
+ * The security path pattern from the gate's env: the list, one entry per line,
+ * joined by {@link joinPathEntries}. The single-line spelling the list was
+ * written as before is no longer read (#4699 bridged the switch).
+ *
+ * @param {string | undefined} value - The list.
+ * @returns {string} The pattern.
+ */
+export function pathPatternOf(value) {
+  return joinPathEntries(value);
+}
+
 /** The workflow is the sole security-path list, shared by both read-only tools. */
 export function securityPathPattern() {
-  const text = readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8');
-  const pattern = /^ {2}SECURITY_PATH_PATTERN: '(.+)'$/m.exec(text)?.[1];
-  if (!pattern) throw new Error('Security path list missing');
-  return pattern;
+  return pathPatternFromWorkflow(
+    readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8')
+  );
+}
+
+/**
+ * The security path pattern a gate workflow's text holds: its
+ * `SECURITY_PATH_PATTERN` literal block, one entry per line.
+ *
+ * @param {string} text - The workflow file.
+ * @returns {string} The pattern.
+ */
+export function pathPatternFromWorkflow(text) {
+  return joinPathEntries(literalBlock(text, 'SECURITY_PATH_PATTERN'));
 }
 
 /** The P0 deep-review list, read from the same workflow file as {@link securityPathPattern}. */
@@ -851,11 +960,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.env.GITHUB_API_URL
     );
     if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-      if (!process.env.SECURITY_PATH_PATTERN) throw new Error('Security path list missing');
-      const said = await checkPullRequest(api, event, process.env.SECURITY_PATH_PATTERN, {
-        botUserId: process.env.SECURITY_APPROVAL_BOT_USER_ID,
-        deepPattern: process.env.SECURITY_DEEP_PATH_PATTERN,
-      });
+      const said = await checkPullRequest(
+        api,
+        event,
+        pathPatternOf(process.env.SECURITY_PATH_PATTERN),
+        {
+          botUserId: process.env.SECURITY_APPROVAL_BOT_USER_ID,
+          deepPattern: process.env.SECURITY_DEEP_PATH_PATTERN,
+        }
+      );
       console.log(said);
       // A waiting run succeeds, so say so where people look: an annotation on the
       // run and a line in its summary. It approves nothing (DOR-4459).
@@ -872,7 +985,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         await checkMergeGroup(
           api,
           event,
-          process.env.SECURITY_PATH_PATTERN,
+          pathPatternOf(process.env.SECURITY_PATH_PATTERN),
           process.env.SECURITY_APPROVAL_BOT_USER_ID,
           process.env.SECURITY_DEEP_PATH_PATTERN
         )

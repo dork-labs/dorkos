@@ -154,14 +154,16 @@ describe('an agent cannot grant itself its folder allow list', () => {
     const { answered, approvalId } = await raiseCard();
 
     const res = await request(approvalsApp('agent'))
-      .post(`/api/approvals/${approvalId}/grant`)
-      .send();
+      .post(`/api/approvals/${approvalId}/decision`)
+      .send({ answer: 'once' });
 
     expect(res.status).toBe(403);
     expect(approvals.listPending().map((row) => row.approvalId)).toContain(approvalId);
     expect((await nextLaunch()).kind).toBe('waiting');
     // Let the asking loop finish so it does not outlive the test.
-    await request(approvalsApp('person')).post(`/api/approvals/${approvalId}/deny`).send();
+    await request(approvalsApp('person'))
+      .post(`/api/approvals/${approvalId}/decision`)
+      .send({ answer: 'deny' });
     expect(await answered).toBe(false);
   });
 
@@ -170,13 +172,15 @@ describe('an agent cannot grant itself its folder allow list', () => {
     const { answered, approvalId } = await raiseCard();
 
     const res = await request(approvalsApp('person'))
-      .post(`/api/approvals/${approvalId}/grant`)
+      .post(`/api/approvals/${approvalId}/decision`)
       .set(APPROVAL_TOKEN_HEADER, 'any-token-at-all')
-      .send();
+      .send({ answer: 'once' });
 
     expect(res.status).toBe(403);
     expect((await nextLaunch()).kind).toBe('waiting');
-    await request(approvalsApp('person')).post(`/api/approvals/${approvalId}/deny`).send();
+    await request(approvalsApp('person'))
+      .post(`/api/approvals/${approvalId}/decision`)
+      .send({ answer: 'deny' });
     expect(await answered).toBe(false);
   });
 
@@ -185,8 +189,8 @@ describe('an agent cannot grant itself its folder allow list', () => {
     const { answered, approvalId } = await raiseCard();
 
     const res = await request(approvalsApp('person'))
-      .post(`/api/approvals/${approvalId}/grant`)
-      .send();
+      .post(`/api/approvals/${approvalId}/decision`)
+      .send({ answer: 'once' });
 
     expect(res.status).toBe(200);
     expect(await answered).toBe(true);

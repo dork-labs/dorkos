@@ -789,7 +789,7 @@ export const SessionEventSchema = z
     // the operator's decision (DOR-939 / spec approvals-resume-inline). The
     // same approval a person answers on the dashboard is rendered inline here,
     // and the SAME `approvalId` resolves both — the inline card calls the
-    // capability decision route (`POST /api/approvals/:id/grant|deny`), never
+    // capability decision route (`POST /api/approvals/:id/decision`), never
     // the SDK `approveTool` path. Deliberately NOT a
     // `BLOCKING_INTERACTION_EVENT_TYPES` member: it does not ride the
     // PendingInteractionDTO recovery machinery (the hold is bounded by
