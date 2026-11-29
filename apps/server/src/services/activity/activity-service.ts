@@ -34,6 +34,19 @@ interface EmitEvent {
   summary: string;
   linkPath?: string | null;
   metadata?: Record<string, unknown> | null;
+  /**
+   * The audit row's member mark (spec `member-checks` §7.2): `'outside'` for an allowed
+   * call by a caller the member directory made no member of. Not stored in the feed and
+   * never part of `metadata`: it is handed to observers beside the event, so the audit
+   * tee can carry it, and only server code that read the member gate's answer sets it.
+   */
+  auditMember?: 'outside';
+}
+
+/** What an observer is handed beside the event: facts the feed does not store. */
+export interface ActivityObserverFacts {
+  /** The audit row's member mark; see `EmitEvent.auditMember`. */
+  readonly auditMember?: 'outside';
 }
 
 /**
@@ -42,7 +55,7 @@ interface EmitEvent {
  * Called with the event exactly as it was written, AFTER the write succeeded —
  * so an observer never reacts to something that failed to persist.
  */
-export type ActivityObserver = (event: ActivityItem) => void;
+export type ActivityObserver = (event: ActivityItem, facts: ActivityObserverFacts) => void;
 
 /** One stored row, as the public shape: metadata parsed back into an object. */
 function toActivityItem(row: typeof activityEvents.$inferSelect): ActivityItem {
@@ -153,7 +166,10 @@ export class ActivityService {
       createdAt: now,
     };
     await this.db.insert(activityEvents).values(row);
-    this.notify({ ...row, metadata: event.metadata ?? null });
+    this.notify(
+      { ...row, metadata: event.metadata ?? null },
+      event.auditMember ? { auditMember: event.auditMember } : {}
+    );
   }
 
   /**
@@ -163,11 +179,12 @@ export class ActivityService {
    * neither the write that already happened nor the other observers.
    *
    * @param item - The event as it was written.
+   * @param facts - What the feed does not store, for the observers.
    */
-  private notify(item: ActivityItem): void {
+  private notify(item: ActivityItem, facts: ActivityObserverFacts): void {
     for (const observer of this.observers) {
       try {
-        observer(item);
+        observer(item, facts);
       } catch (err) {
         logger.warn('[Activity] An activity observer failed', { err, event: item.eventType });
       }

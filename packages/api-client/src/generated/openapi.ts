@@ -15021,6 +15021,8 @@ export interface components {
             summary: string;
             visibility: components["schemas"]["AuditVisibility"];
             participants?: string[];
+            /** @enum {string} */
+            member?: "outside";
             prevHash: string;
             hash: string;
         };

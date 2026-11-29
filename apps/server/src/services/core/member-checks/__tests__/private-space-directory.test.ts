@@ -35,12 +35,17 @@ beforeAll(() => {
 const PRIVATE = { private: true } as const;
 const HANDLE = { agentPath: '/agents/example', displayName: 'Example' };
 
-/** A directory over a fixed posture, counting its reads. */
-function directory(owner: string | null) {
+/** A directory over a fixed posture (who owns it, and whether login is on), counting its reads. */
+function directory(owner: string | null, login: boolean | 'throws' = false) {
   const reads = { count: 0 };
   const dir = createPrivateSpaceDirectory({
     ownerAccountId: () => (reads.count++, owner),
     ownerExists: () => (reads.count++, owner !== null),
+    loginOn: () => {
+      reads.count++;
+      if (login === 'throws') throw new Error('the config cannot be read');
+      return login;
+    },
   });
   return { dir, reads };
 }
@@ -66,7 +71,6 @@ const route = (rest: Partial<MemberCaller> = {}): MemberCaller => ({
 const capability = (rest: Partial<MemberCaller> = {}): MemberCaller => ({
   door: 'capability',
   agentTokenPresented: false,
-  loginOn: false,
   ...rest,
 });
 
@@ -74,8 +78,11 @@ const agent = (agentId: string | null) => ({ agent: { agentId, roomsHandle: HAND
 const cookie = (userId: string) => ({ account: { userId, browserSession: true } });
 const key = (userId: string) => ({ account: { userId, browserSession: false, keyId: 'key-1' } });
 
+/** Whether login is on in a row's posture; off when a row says nothing. */
+type Login = boolean | 'throws';
+
 describe('resolveMember, every cell of §6.3 (V7)', () => {
-  type Row = [string, MemberCaller, 'read' | 'write', string | null, Resolution];
+  type Row = [string, MemberCaller, 'read' | 'write', string | null, Resolution, Login?];
   const UNVERIFIED = refusal('agent-unverified', 'AGENT_IDENTITY_UNVERIFIED');
   const ROUTE_KEY = { ...OWNER, program: { keyId: 'key-1', ceiling: 'owner' as const } };
   it.each<Row>([
@@ -89,10 +96,11 @@ describe('resolveMember, every cell of §6.3 (V7)', () => {
     ],
     [
       'verified agent, capability, login on',
-      capability({ ...agent('agent-1'), loginOn: true }),
+      capability({ ...agent('agent-1') }),
       'write',
       OWNER_ID,
       { member: agentMember('agent-1'), actsAs: { agent: HANDLE } },
+      true,
     ],
     [
       'verified agent, id unresolved, route',
@@ -154,10 +162,11 @@ describe('resolveMember, every cell of §6.3 (V7)', () => {
     ],
     [
       'owner account, capability (key or session alike)',
-      capability({ ...key(OWNER_ID), loginOn: true }),
+      capability({ ...key(OWNER_ID) }),
       'write',
       OWNER_ID,
       { member: OWNER, actsAs: { owner: OWNER_ID } },
+      true,
     ],
     // A second account: not a member, no refusal; it acts as its own author.
     [
@@ -169,10 +178,11 @@ describe('resolveMember, every cell of §6.3 (V7)', () => {
     ],
     [
       'second account, capability',
-      capability({ account: { userId: 'account-second', browserSession: false }, loginOn: true }),
+      capability({ account: { userId: 'account-second', browserSession: false } }),
       'read',
       OWNER_ID,
       { notAMember: true, actsAs: { human: 'account-second' } },
+      true,
     ],
     // No agent token and no session.
     [
@@ -205,21 +215,23 @@ describe('resolveMember, every cell of §6.3 (V7)', () => {
     ],
     [
       'nobody, capability, login on',
-      capability({ loginOn: true }),
+      capability(),
       'read',
       OWNER_ID,
       refusal('named-nobody', 'UNIDENTIFIED_CALLER'),
+      true,
     ],
     [
-      'nobody, capability, login unknown (fails closed)',
-      { door: 'capability', agentTokenPresented: false },
+      'nobody, capability, login unreadable (fails closed)',
+      capability(),
       'read',
       null,
       refusal('named-nobody', 'UNIDENTIFIED_CALLER'),
+      'throws',
     ],
-  ])('%s', (_name, caller, access, owner, expected) => {
+  ])('%s', (_name, caller, access, owner, expected, login = false) => {
     // Purpose: fails if any cell's member or refusal differs from today's resolution.
-    const { dir, reads } = directory(owner);
+    const { dir, reads } = directory(owner, login);
     expect(dir.resolveMember(caller, access)).toEqual(expected);
     // The directory only reads: the same call again gives the same answer.
     const before = reads.count;
@@ -258,6 +270,10 @@ describe('memberOf, ownerAccountOf and hasOwnerAccount', () => {
     expect(directory(null).dir.ownerAccountOf(PRIVATE)).toBeNull();
     expect(directory(OWNER_ID).dir.hasOwnerAccount(PRIVATE)).toBe(true);
     expect(directory(null).dir.hasOwnerAccount(PRIVATE)).toBe(false);
+    // Whether login is on, for memberMay's receipts rule: read per call, on when unreadable.
+    expect(directory(OWNER_ID, true).dir.loginOn(PRIVATE)).toBe(true);
+    expect(directory(OWNER_ID, false).dir.loginOn(PRIVATE)).toBe(false);
+    expect(directory(OWNER_ID, 'throws').dir.loginOn(PRIVATE)).toBe(true);
   });
 });
 
@@ -285,11 +301,11 @@ describe('V22: a key ceiling below Owner', () => {
 describe('the rooms say what the directory refuses', () => {
   it('every refusal reason carries the same code in the rooms as in the directory', () => {
     // Purpose: fails if the rooms threw a different code than the member gate records.
-    const { dir } = directory(OWNER_ID);
+    const { dir } = directory(OWNER_ID, true);
     const callers: [RefusalReason, MemberCaller, 'read' | 'write'][] = [
       ['agent-unverified', route({ agentTokenPresented: true }), 'read'],
       ['chat-without-agent', capability({ chatSessionId: 'session-1' }), 'read'],
-      ['named-nobody', capability({ loginOn: true }), 'read'],
+      ['named-nobody', capability(), 'read'],
       ['key-writes', route(key(OWNER_ID)), 'write'],
       ['no-session-write', route(), 'write'],
     ];
@@ -319,7 +335,7 @@ describe('the slot', () => {
     expect(wired.hasOwnerAccount(PRIVATE)).toBe(ownerAccountExists());
   });
 
-  it('an empty slot fails closed: not a member, refused, and an owner is said to exist', () => {
+  it('an empty slot fails closed: not a member, refused, an owner said to exist and login on', () => {
     // Purpose: fails if a server that never wired the directory let any caller in.
     setMemberDirectory(undefined);
     try {
@@ -333,7 +349,11 @@ describe('the slot', () => {
         notAMember: true,
         refusal: 'UNIDENTIFIED_CALLER',
       });
-      expect([empty.ownerAccountOf(PRIVATE), empty.hasOwnerAccount(PRIVATE)]).toEqual([null, true]);
+      expect([
+        empty.ownerAccountOf(PRIVATE),
+        empty.hasOwnerAccount(PRIVATE),
+        empty.loginOn(PRIVATE),
+      ]).toEqual([null, true, true]);
     } finally {
       setMemberDirectory(wired);
     }

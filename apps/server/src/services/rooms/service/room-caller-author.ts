@@ -5,7 +5,6 @@
  * @module services/rooms/service/room-caller-author
  */
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
-import { configManager } from '../../core/config-manager.js';
 import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
 import {
   memberDirectory,
@@ -112,7 +111,6 @@ export function callerAuthor(rooms: RoomService, context: CapabilityHandlerConte
       ...(context.userId !== undefined
         ? { account: { userId: context.userId, browserSession: false } }
         : {}),
-      loginOn: loginIsOn(),
     },
     'write'
   );
@@ -200,31 +198,6 @@ export function authorOf(
   if ('owner' in actsAs) return registry.bindOwner(actsAs.owner);
   if ('human' in actsAs) return registry.human(actsAs.human);
   return resolveOperatorAuthor(registry);
-}
-
-/**
- * Whether this install requires a login.
- *
- * Read per call rather than captured, for the reason every other live read in
- * this domain is: an install becomes owned partway through its life, and a value
- * captured at boot would leave the branch above believing forever that anybody
- * may act as the operator.
- *
- * **`=== true`, matching every other reader of this flag** (`mcp-auth.ts`,
- * `room-caller.ts`): an absent `auth` block is the default posture and means
- * login is OFF. Spelling it `!== false` would make a fresh install refuse every
- * call, which is the opposite mistake and just as wrong.
- *
- * **A THROW degrades to ON**, though, and that asymmetry is deliberate: an
- * unreadable config is not evidence that anybody may act as the operator, and
- * the only safe direction to fail here is the one that refuses.
- */
-function loginIsOn(): boolean {
-  try {
-    return configManager.get('auth')?.enabled === true;
-  } catch {
-    return true;
-  }
 }
 
 /**

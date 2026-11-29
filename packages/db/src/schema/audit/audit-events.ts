@@ -117,6 +117,13 @@ export const auditEvents = sqliteTable(
     visibility: text('visibility', { enum: ['space', 'participants', 'admins'] }).notNull(),
     /** JSON array of account ids, for `visibility = 'participants'`. */
     participants: text('participants'),
+    /**
+     * `'outside'` when a caller the member directory made no member of made an allowed
+     * call (spec `member-checks` §7.2); NULL for a member, and for every row written
+     * before the mark existed. Closed: the log refuses any other value at write and
+     * flags one at verify, and a NULL adds nothing to the row's hash.
+     */
+    member: text('member', { enum: ['outside'] }),
     /** The previous row's `hash`; 64 zeros for the first row. */
     prevHash: text('prev_hash').notNull(),
     /** sha256(prev_hash + canonical JSON of this row without `hash`), lowercase hex. */

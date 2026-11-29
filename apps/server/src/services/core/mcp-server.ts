@@ -107,7 +107,10 @@ export function createExternalMcpServer(
   // file has nothing ungated to register against.
   // A tool Blocked for this caller is gated and built but not listed (spec
   // `agent-permissions` D15); the request tool reaches it through the reach.
-  const registrar = gatedToolRegistrar(server, identity, hiddenToolNames);
+  const registrar = gatedToolRegistrar(server, identity, hiddenToolNames, {
+    ...(userId ? { userId } : {}),
+    ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
+  });
   registerAccountTools(registrar, deps);
   registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);

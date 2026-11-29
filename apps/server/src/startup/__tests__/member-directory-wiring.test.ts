@@ -51,9 +51,10 @@ describe('the member directory slot is filled by startup, not by the test helper
     expect(reaching).toEqual([]);
   });
 
-  it('startup hands the directory exactly the two owner reads, and reads the owner nowhere else', async () => {
+  it('startup hands the directory exactly two owner reads and one login read, and reads the owner nowhere else', async () => {
     // Purpose: fails if the wiring file, exempt from the owner-checks ratchet by name, gained
-    // any other auth import or called an owner read itself instead of handing it over.
+    // any other auth import, called an owner read itself instead of handing it over, or
+    // handed the directory a fourth read.
     const wiring = await readFile(path.join(SERVER_SRC, 'startup/member-directory.ts'), 'utf-8');
     // Comments blanked, strings kept: the import paths and the reads are what is checked.
     const { code, parseErrors } = lexWithoutComments(wiring, 'member-directory.ts');
@@ -69,10 +70,16 @@ describe('the member directory slot is filled by startup, not by the test helper
     expect(code.match(/ownerAccountExists/gu)).toHaveLength(2);
     expect(code).toContain('ownerAccountId: () => readOwnerAccount()?.id ?? null,');
     expect(code).toContain('ownerExists: ownerAccountExists,');
+    const reads = code.match(/createPrivateSpaceDirectory\(\{([^}]*)\}\)/u)?.[1] ?? '';
+    const keys = [...reads.matchAll(/^\s*(\w+)\s*[:,]/gmu)].map((m) => m[1]).sort();
+    expect(keys).toEqual(['loginOn', 'ownerAccountId', 'ownerExists']);
+    expect(code.match(/configManager/gu)).toHaveLength(2);
+    expect(code).toContain("return configManager.get('auth')?.enabled === true;");
     const sources = [...code.matchAll(/from\s+'([^']+)'/gu)].map((m) => m[1]).sort();
     expect(sources).toEqual([
       '../services/core/auth/gate-policy.js',
       '../services/core/auth/index.js',
+      '../services/core/config-manager.js',
       '../services/core/member-checks/index.js',
       '../services/core/member-checks/member-directory.js',
     ]);
