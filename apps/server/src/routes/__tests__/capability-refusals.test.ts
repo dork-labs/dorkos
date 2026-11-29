@@ -116,6 +116,19 @@ describe('toolRefusalProblem', () => {
     expect(body.detail).toBe('That is one of DorkOS’s own names. Pick another.');
   });
 
+  it('answers a capability whose service is off with 503 and where to turn it on (C9b)', () => {
+    const body = toolRefusalProblem({
+      error: 'Chat connections are off on this server.',
+      code: 'SERVICE_NOT_RUNNING',
+      service: 'chat-connections',
+    });
+    expect(isProblem(body)).toBe(true);
+    expect(body).toMatchObject({ code: 'temporarily_unavailable', status: 503 });
+    expect(body.detail).toBe(
+      'Chat connections are off. Turn on Agent messaging in Settings, under Tools.'
+    );
+  });
+
   it('answers a payload with no code, or no object at all, as invalid_request', () => {
     expect(toolRefusalProblem({ error: 'x' }).code).toBe('invalid_request');
     expect(toolRefusalProblem('a bare string').code).toBe('invalid_request');

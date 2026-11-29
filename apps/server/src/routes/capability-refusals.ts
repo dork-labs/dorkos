@@ -279,6 +279,12 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     code: 'temporarily_unavailable',
     detail: 'Scheduled tasks are not running on this server.',
   },
+  // A capability whose service is not running here (`declarations/requires.ts`, C9b). The one
+  // service on the closed list today is the chat-connection manager.
+  SERVICE_NOT_RUNNING: {
+    code: 'temporarily_unavailable',
+    detail: 'Chat connections are off. Turn on Agent messaging in Settings, under Tools.',
+  },
   // The to-do reads and a person's to-do writes kept the hand routes' codes and
   // sentences when they moved onto the mount (`services/todos/todo-http-capabilities.ts`,
   // `services/todos/todo-write-capabilities.ts`).

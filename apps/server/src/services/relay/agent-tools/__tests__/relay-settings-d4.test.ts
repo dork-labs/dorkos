@@ -2,7 +2,7 @@
  * Proofs D4 and D6 for the four chat-connection tools (spec
  * `computer-side-starts-alone` §8, C9b): on the real in-session and external
  * servers each keeps its name, words, search hint, audit name, tier, area,
- * annotations and tokenless access; its listed input gains nothing but
+ * annotations (`relay_list_adapters` needs the local token); its listed input gains nothing but
  * `approvalToken` where it can ask; an extra argument is still dropped; the
  * loopback runtimes are not offered it; and it runs only while the
  * chat-connection manager runs (`requires`). D6: turning a connection back on
@@ -22,7 +22,10 @@ import type { PermissionConfigInput } from '@dorkos/shared/permissions';
 import { searchHintFrom } from '../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
-import { readOnlyMcpToolNamesOf } from '../../../core/external-mcp/tool-security.js';
+import {
+  GUARDED_READ_ONLY_TOOL_NAMES,
+  readOnlyMcpToolNamesOf,
+} from '../../../core/external-mcp/tool-security.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { ApprovalService } from '../../../core/approvals/index.js';
 import { eventFanOut } from '../../../core/event-fan-out.js';
@@ -138,16 +141,15 @@ describe.each(RELAY_SETTINGS_TOOL_NAMES)('%s (D4)', (name) => {
     }
   });
 
-  it('keeps its external annotations and its tokenless access', () => {
+  it('keeps its external annotations; none is tokenless, and relay_list_adapters is guarded', () => {
     expect(external[name]!.annotations).toMatchObject({
       readOnlyHint: row.tier === 'observe',
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: row.openWorld,
     });
-    expect(readOnlyMcpToolNamesOf(relaySettingsAgentToolsDomain).has(name)).toBe(
-      row.tier === 'observe'
-    );
+    expect(readOnlyMcpToolNamesOf(relaySettingsAgentToolsDomain).has(name)).toBe(false);
+    expect(GUARDED_READ_ONLY_TOOL_NAMES.has(name)).toBe(name === 'relay_list_adapters');
   });
 });
 
@@ -178,6 +180,10 @@ describe('the chat-connection tools beside one another (D4)', () => {
       code: 'SERVICE_NOT_RUNNING',
       service: 'chat-connections',
     });
+    // Before the input is parsed, so before any member or gate step reads it: a call with
+    // no `id` still answers that the service is off, not that the input is wrong.
+    const early = await invokeCapabilityAsMcpResult(registry, 'relay.enable_adapter', {}, {});
+    expect(payloadOf(early)).toMatchObject({ code: 'SERVICE_NOT_RUNNING' });
   });
 
   it('are not offered to Codex, OpenCode or Doe: the loopback listener hides all four', () => {

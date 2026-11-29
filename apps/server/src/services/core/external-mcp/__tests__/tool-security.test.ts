@@ -149,20 +149,20 @@ async function fetchLiveTools(): Promise<ToolListEntry[]> {
 }
 
 describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
-  it('has exactly 31 members (the audited read-only set)', () => {
+  it('has exactly 30 members (the audited read-only set)', () => {
     // A hard count anchors the constant against silent additions/removals.
-    // 11 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 20 registry-derived carve-outs:
+    // 11 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 19 registry-derived carve-outs:
     // 5 operator, 5 marketplace, 2 connector, `mcp_list_server` from the
     // MCP-server-management domain, `list_capabilities` from the self-description
-    // domain, the two tasks reads (C9a), three of the core reads and
-    // `relay_list_adapters` (C9b), which moved from the legacy list; `get_agent`
-    // needs the local token since C9b. A carve-out only counts when its tool reaches the
+    // domain, the two tasks reads (C9a) and three of the core reads (C9b), which
+    // moved from the legacy list; `get_agent` and `relay_list_adapters` need the
+    // local token since C9b. A carve-out only counts when its tool reaches the
     // `external` server, which is what `readOnlyCarveOutToolNames` checks.
     //
     // 31 -> 32 for `feedback_draft` (DOR-2056). It is tokenless on the login-off
     // external server deliberately: it discloses a strict SUBSET of `config_get`,
     // which is already in this set, and it sends nothing.
-    expect(READ_ONLY_MCP_TOOL_NAMES.size).toBe(31);
+    expect(READ_ONLY_MCP_TOOL_NAMES.size).toBe(30);
   });
 
   it('every live tool with readOnlyHint === true is accounted for', async () => {
@@ -279,7 +279,7 @@ describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
       ...capabilitiesDomain.capabilities,
       // The core reads: three tokenless by their own declaration since C9b, `get_agent` guarded.
       ...coreAgentToolsDomain.capabilities,
-      // `relay_list_adapters`, tokenless by its own declaration since C9b.
+      // The chat-connection tools: none tokenless; `relay_list_adapters` is guarded (C9b).
       ...relaySettingsAgentToolsDomain.capabilities,
     ];
     const derived = readOnlyCarveOutToolNames(migratedCapabilities);
@@ -340,6 +340,12 @@ describe('tokenless reads come from the registry boot hands in (C9b)', () => {
     bindReadOnlyMcpToolRegistry(liveRegistry);
     expect(GUARDED_READ_ONLY_TOOL_NAMES.has('get_agent')).toBe(true);
     expect((await tokenless('get_agent')).status).toBe(401);
+  });
+
+  it('asks for the local token before relay_list_adapters (C9b)', async () => {
+    bindReadOnlyMcpToolRegistry(liveRegistry);
+    expect(GUARDED_READ_ONLY_TOOL_NAMES.has('relay_list_adapters')).toBe(true);
+    expect((await tokenless('relay_list_adapters')).status).toBe(401);
   });
 
   it('imports no domain and not the composition root', () => {

@@ -13,6 +13,8 @@
  * - **The gate.** Each is gated by its old tool name (`gateActionId`), so a
  *   stored setting, an approval, the card, `HUB_OWNED_ACTIONS` and the audit
  *   name keep that id. Tiers, areas and card fields are the hand table's rows.
+ * - **Tokenless access.** `relay_list_adapters` needs the local token on the
+ *   login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
  * - **The escalator.** Turning a connection back on asks a person as its own
  *   action, now through `relay_enable_adapter`'s `escalate` field rather than
  *   the name registry (C8), which goes.
@@ -117,13 +119,8 @@ export const relaySettingsAgentToolsDomain: CapabilityDomain = {
       requires: CHAT_CONNECTIONS,
       input: z.object({}),
       output: z.unknown(),
-      surfaces: {
-        mcp: {
-          ...surfaceOf('relay_list_adapters', { idempotentHint: true }),
-          // Keeps the tokenless access its hand-listed name had (`tool-security.ts`).
-          readOnlyCarveOut: true,
-        },
-      },
+      // Needs the local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
+      surfaces: { mcp: surfaceOf('relay_list_adapters', { idempotentHint: true }) },
       invoke: (deps, input) => runTool(deps, 'relay_list_adapters', input),
     }),
     defineCapability({

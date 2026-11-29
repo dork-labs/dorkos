@@ -24,6 +24,9 @@ const { composeCapabilityRegistryForDocs } =
 const { CapabilityGateRefusal } = await import('../../capabilities/tier-enforcement.js');
 const { gateHandRegisteredMcpTools } = await import('../../mcp-tool-gate.js');
 const { gateViewOf } = await import('../../capabilities/declarations/gate-action.js');
+const { composeRegistry } = await import('../../capabilities/registry.js');
+const { relaySettingsAgentToolsDomain } =
+  await import('../../../relay/agent-tools/relay-settings-capabilities.js');
 
 /** Every action that exists: registry capabilities, then hand-registered tools. */
 function everyAction() {
@@ -142,6 +145,23 @@ describe('the gates that run actions', () => {
       capabilityId: gateId,
       approvable: false,
       message: `This is an agent computer. Only its hub changes its ${what}.`,
+    });
+  });
+
+  // A service being off is a fact about this server, like the hub's rule, and comes after it:
+  // on an agent computer with no chat-connection manager, a write is refused as the hub's.
+  it('refuses a hub-owned write before saying its service is off', async () => {
+    const registry = composeRegistry([relaySettingsAgentToolsDomain], {
+      logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
+      runningServices: () => new Set(),
+    });
+    const refusal: unknown = await registry
+      .invoke('relay.enable_adapter', { id: 'tg' })
+      .catch((err) => err);
+    expect(refusal).toBeInstanceOf(CapabilityGateRefusal);
+    expect((refusal as InstanceType<typeof CapabilityGateRefusal>).decision.payload).toMatchObject({
+      capabilityId: 'relay_enable_adapter',
+      message: 'This is an agent computer. Only its hub changes its connections.',
     });
   });
 });
