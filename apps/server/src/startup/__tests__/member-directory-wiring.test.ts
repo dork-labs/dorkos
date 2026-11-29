@@ -12,6 +12,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { lexWithoutComments } from '../../../../../scripts/lib/code-only.mjs';
 
 /** `apps/server/src`, resolved from this file rather than from the cwd. */
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -54,7 +55,9 @@ describe('the member directory slot is filled by startup, not by the test helper
     // Purpose: fails if the wiring file, exempt from the owner-checks ratchet by name, gained
     // any other auth import or called an owner read itself instead of handing it over.
     const wiring = await readFile(path.join(SERVER_SRC, 'startup/member-directory.ts'), 'utf-8');
-    const code = wiring.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '');
+    // Comments blanked, strings kept: the import paths and the reads are what is checked.
+    const { code, parseErrors } = lexWithoutComments(wiring, 'member-directory.ts');
+    expect(parseErrors).toBe(0);
     const authImports = [
       ...code.matchAll(/import\s+\{([^}]*)\}\s+from\s+'[^']*core\/auth\/[^']*'/gu),
     ]
