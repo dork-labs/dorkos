@@ -67,7 +67,8 @@ export function createMeshMethods(baseUrl: string) {
       scanRoot?: string
     ): Promise<AgentManifest> {
       return (await api.call('mesh.register_agent', {
-        // The document's `description` is required on the way in, as it is on the way out.
+        // The cast is a known gap: the document makes `description` required in `overrides`,
+        // which the route does not (it defaults it), so a partial manifest does not type (DOR-5473).
         body: {
           path,
           ...(overrides && { overrides }),
@@ -80,6 +81,7 @@ export function createMeshMethods(baseUrl: string) {
     async updateMeshAgent(id: string, updates: AgentManifestUpdate): Promise<AgentManifest> {
       return (await api.call('mesh.updateAgents', {
         path: { id },
+        // Same gap as `registerMeshAgent`: the document makes `description` required in an update.
         body: updates as OperationInput<'mesh.updateAgents'>['body'],
       })) as AgentManifest;
     },
@@ -167,12 +169,12 @@ export function createMeshMethods(baseUrl: string) {
 
     // Stays hand-written: `GET /api/mesh/agents/{id}/health` has no operationId (DOR-5473).
     getMeshAgentHealth(id: string): Promise<AgentHealth> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}/health`);
+      return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(id)}/health`);
     },
 
     // Stays hand-written: `POST /api/mesh/agents/{id}/heartbeat` has no operationId (DOR-5473).
     sendMeshHeartbeat(id: string, event?: string): Promise<{ success: boolean }> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}/heartbeat`, {
+      return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(id)}/heartbeat`, {
         method: 'POST',
         body: JSON.stringify({ ...(event && { event }) }),
       });

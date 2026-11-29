@@ -367,7 +367,8 @@ const plain: Record<string, () => Promise<unknown>> = {
   'POST /api/marketplace/packages/n/uninstall {"purge":true,"projectPath":"/p"}': () =>
     market.uninstallMarketplacePackage('n', { purge: true, projectPath: '/p' }),
   'GET /api/marketplace/updates': () => market.checkMarketplaceUpdates(),
-  'GET /api/marketplace/updates?projectPath=%2Fp+q': () => market.checkMarketplaceUpdates('/p q'),
+  'GET /api/marketplace/updates?projectPath=%2Fmy+repo%2B2': () =>
+    market.checkMarketplaceUpdates('/my repo+2'),
   [`POST /api/marketplace/updates {"apply":true,"targets":[${JSON.stringify(target)}]}`]: () =>
     market.applyMarketplaceUpdates({ targets: [target] }),
   // Each target goes back as it was shown.
