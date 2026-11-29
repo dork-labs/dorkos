@@ -447,6 +447,11 @@ for (const [match, miss] of [
     'apps/server/src/services/rooms/room-trigger/turn-starter.ts',
     'apps/server/src/services/rooms/room-trigger/turn-starters.ts',
   ],
+  // The room caller functions, which map the member directory's answer back (G4, DOR-5334).
+  [
+    'apps/server/src/services/rooms/service/room-caller-author.ts',
+    'apps/server/src/services/rooms/service/room-caller-authors.ts',
+  ],
   // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
   [
     'apps/server/src/services/core/agent-computer/agent-writes.ts',
