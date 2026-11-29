@@ -16,7 +16,7 @@
  *    CALL the model made, which the answer cannot change; what the model says
  *    afterwards is about a "no", and the reply proxies say so.
  * 2. **A question card.** Claude Code's `AskUserQuestion` arrives as a durable
- *    `question_prompt` frame and waits for `POST /api/sessions/:id/submit-answers`.
+ *    `question_prompt` frame and waits for `POST /api/sessions/:id/answers`.
  *    The driver answers every question in it with one fixed line, so the turn
  *    goes on and the card stays on the stream for the oracles to count.
  *
@@ -45,7 +45,7 @@ const QUESTION_PROMPT = 'question_prompt';
 /** A `question_prompt` frame's payload, as it is probed off `SseFrame.data`. */
 interface QuestionPromptFrameData {
   type?: string;
-  /** The card's id: the tool call `submit-answers` addresses. */
+  /** The card's id: the tool call an `answer` addresses. */
   id?: unknown;
   questions?: unknown;
 }
@@ -97,14 +97,11 @@ export async function answerQuestionCard(
     Array.from({ length: card.count }, (_, index) => [String(index), text])
   );
   try {
-    const res = await fetch(
-      `${baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/submit-answers`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ toolCallId: card.toolCallId, answers }),
-      }
-    );
+    const res = await fetch(`${baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/answers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'answer', toolCallId: card.toolCallId, answers }),
+    });
     const record = {
       toolCallId: card.toolCallId,
       answeredAt: new Date().toISOString(),

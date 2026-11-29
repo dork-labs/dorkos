@@ -39,9 +39,17 @@ const PERSON_WRITES: readonly PersonWrite[] = [
   { method: 'POST', path: `/api/approvals/${ID}/deny`, body: {} },
   { method: 'POST', path: `/api/approvals/${ID}/dismiss-suggestion`, body: {} },
   // Answering a chat's waiting tool call or question.
-  { method: 'POST', path: `/api/sessions/${ID}/approve`, body: { toolCallId: 't' } },
-  { method: 'POST', path: `/api/sessions/${ID}/deny`, body: { toolCallId: 't' } },
-  { method: 'POST', path: `/api/sessions/${ID}/submit-answers`, body: { toolCallId: 't' } },
+  {
+    method: 'POST',
+    path: `/api/sessions/${ID}/answers`,
+    body: { kind: 'approve', toolCallId: 't' },
+  },
+  { method: 'POST', path: `/api/sessions/${ID}/answers`, body: { kind: 'deny', toolCallId: 't' } },
+  {
+    method: 'POST',
+    path: `/api/sessions/${ID}/answers`,
+    body: { kind: 'answer', toolCallId: 't' },
+  },
   // Raising what agents may do.
   { method: 'PUT', path: '/api/permissions/preset', body: { preset: 'trusted' } },
   { method: 'PATCH', path: '/api/permissions/defaults', body: {} },

@@ -1569,6 +1569,13 @@
       "when": 1795728922562,
       "tag": "20261126213522_dor4972_claim_spans",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "6",
+      "when": 1795897343630,
+      "tag": "20261128202223_dor5217_outbox_leases",
+      "breakpoints": true
     }
   ]
 }

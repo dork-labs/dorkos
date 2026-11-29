@@ -39,6 +39,7 @@ import { attachUpgradeRouter } from '../../streams/upgrade-router.js';
 import { env } from '../../../../env.js';
 import census from '../../../../http/__tests__/route-census.baseline.json' with { type: 'json' };
 import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';

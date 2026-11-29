@@ -96,14 +96,22 @@ const EXTENSION_ID_BEFORE_MEDIA =
 export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.freeze({
   'GET /api/sessions/running skips ALL /api/sessions/:id/*':
     'The session read guard acts only on a session id, and `running` is not one.',
-  'GET /api/sessions/:id/runs skips ALL /api/sessions/:id/*':
+  'GET /api/sessions/:sessionId/runs skips ALL /api/sessions/:id/*':
     '`runs.chat_runs` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:id/tree skips ALL /api/sessions/:id/*':
+  'GET /api/sessions/:sessionId/tree skips ALL /api/sessions/:id/*':
     '`work-graph.chat_tree` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:id/work skips ALL /api/sessions/:id/*':
+  'GET /api/sessions/:sessionId/work skips ALL /api/sessions/:id/*':
     '`work-graph.chat_work` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:id/runtime-type skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/:id/settings skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/runtime-type skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/settings skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  // The turn controls fold the guard in too (`runtime-doors/turn-control-capabilities.ts`).
+  'POST /api/sessions/:sessionId/interrupt skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
   'GET /api/connectors/connections/:connectionId/disconnect-impact skips ALL /api/connectors/*':

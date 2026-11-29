@@ -42,6 +42,7 @@ import {
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { resolveAgentIdentityFromHeaders } from '../../middleware/agent-identity.js';
+import '../../startup/__tests__/wire-person-gate.js';
 
 /** A token shaped like the real thing that resolves to nobody: a revoked agent. */
 const UNVERIFIABLE = 'dork_agent_this-token-resolves-to-nothing';

@@ -4,10 +4,10 @@
  *
  * | Capability                  | Path                                  |
  * | --------------------------- | ------------------------------------- |
- * | `sessions.get_runtime_type` | `GET /api/sessions/{id}/runtime-type` |
- * | `sessions.get_settings`     | `GET /api/sessions/{id}/settings`     |
+ * | `sessions.get_runtime_type` | `GET /api/sessions/{sessionId}/runtime-type` |
+ * | `sessions.get_settings`     | `GET /api/sessions/{sessionId}/settings`     |
  *
- * The canvas document read (`GET /api/sessions/{id}/canvas/{documentId}`) stays
+ * The canvas document read (`GET /api/sessions/{sessionId}/canvas/{documentId}`) stays
  * by hand until the widget definition can be described as JSON Schema.
  *
  * ## Who may read what: exactly the hand routes' readers
@@ -108,7 +108,13 @@ export function createSessionReadsDomain(ports: SessionReadPorts): CapabilityDom
         areaNote: AREA_NOTE,
         input: z.object({ id: ChatIdSchema }),
         output: z.object({ runtime: z.string() }),
-        surfaces: { http: { method: 'get', path: '/api/sessions/{id}/runtime-type' } },
+        surfaces: {
+          http: {
+            method: 'get',
+            path: '/api/sessions/{sessionId}/runtime-type',
+            params: { sessionId: 'id' },
+          },
+        },
         invoke: async (_deps, input, context) => {
           const id = readableChatId(input.id, context, ports);
           return { runtime: await ports.runtimeTypeOf(id) };
@@ -125,7 +131,13 @@ export function createSessionReadsDomain(ports: SessionReadPorts): CapabilityDom
         areaNote: AREA_NOTE,
         input: z.object({ id: ChatIdSchema }),
         output: StoredSessionSettingsResponseSchema,
-        surfaces: { http: { method: 'get', path: '/api/sessions/{id}/settings' } },
+        surfaces: {
+          http: {
+            method: 'get',
+            path: '/api/sessions/{sessionId}/settings',
+            params: { sessionId: 'id' },
+          },
+        },
         invoke: async (_deps, input, context) => {
           const id = readableChatId(input.id, context, ports);
           // Under the id as asked: a chat that has not started has no runtime to hold an alias.

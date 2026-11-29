@@ -31,7 +31,7 @@
  *   in sync, and this module imports no domain and not the composition root
  *   (spec `computer-side-starts-alone` §5.1, C9b): every capability the registry
  *   holds is under the drift guard.
- * - The tools still registered by hand (core, binding, agent-extension, mesh,
+ * - The tools still registered by hand (binding, agent-extension, mesh,
  *   relay) are listed literally in {@link LEGACY_READ_ONLY_TOOL_NAMES} until
  *   their groups become capabilities (C9b).
  *
@@ -41,7 +41,7 @@ import { readOnlyCarveOutToolNames, type CapabilityRegistry } from '../capabilit
 
 /**
  * Read-only tool names from domains NOT yet migrated onto the Capability
- * Registry (core, binding, agent-extension, mesh, relay). Each is still
+ * Registry (binding, agent-extension, mesh, relay). Each is still
  * hand-registered with `readOnlyHint: true` on the external server; they move
  * out of this list and into a `readOnlyCarveOut` capability flag as their
  * domains migrate. Mirrors the `readOnlyHint` audit in
@@ -49,7 +49,7 @@ import { readOnlyCarveOutToolNames, type CapabilityRegistry } from '../capabilit
  *
  * ## Why this list is written out rather than derived (DOR-499)
  *
- * These 16 names are exactly the `observe`-tier tools that reach the external
+ * These names are the `observe`-tier hand tools that reach the external
  * server, so deriving them from `MCP_TOOL_TIERS` would produce an identical set
  * today. That was considered and rejected, because the two lists mean different
  * things and only one of them is a security boundary:
@@ -72,11 +72,6 @@ import { readOnlyCarveOutToolNames, type CapabilityRegistry } from '../capabilit
  * appears. That catches a mistake without letting the tier table grant anything.
  */
 const LEGACY_READ_ONLY_TOOL_NAMES: readonly string[] = [
-  // core
-  'ping',
-  'get_server_info',
-  'get_session_count',
-  'get_agent',
   // binding
   'binding_list',
   // agent + extension
@@ -187,6 +182,8 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   // rules and tool guidance, and `my_next_turn` answers for a caller's own
   // agent. A tokenless health check has no need of either.
   'agent_instructions',
+  // `get_agent` reads like `agent.current`, and needs the local token.
+  'get_agent',
 ]);
 
 /** The registry the carve-out reads, once boot has composed it. */

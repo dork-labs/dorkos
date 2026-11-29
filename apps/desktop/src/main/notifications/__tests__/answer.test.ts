@@ -33,14 +33,14 @@ function jsonResponse(status: number): Response {
 }
 
 describe('approveTool', () => {
-  it('POSTs the exact approve payload the cockpit sends', async () => {
+  it('POSTs the exact approve answer the app sends', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200));
     await approveTool(() => 4242, 'session-1', 'tool-1');
 
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:4242/api/sessions/session-1/approve', {
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:4242/api/sessions/session-1/answers', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ toolCallId: 'tool-1' }),
+      body: JSON.stringify({ kind: 'approve', toolCallId: 'tool-1' }),
     });
   });
 
@@ -48,7 +48,7 @@ describe('approveTool', () => {
     fetchMock.mockResolvedValue(jsonResponse(200));
     await approveTool(() => 4242, 'a session/1', 'tool-1');
     const [url] = fetchMock.mock.calls[0] as [string];
-    expect(url).toBe('http://localhost:4242/api/sessions/a%20session%2F1/approve');
+    expect(url).toBe('http://localhost:4242/api/sessions/a%20session%2F1/answers');
   });
 });
 
@@ -57,10 +57,10 @@ describe('denyTool', () => {
     fetchMock.mockResolvedValue(jsonResponse(200));
     await denyTool(() => 4242, 'session-1', 'tool-1');
 
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:4242/api/sessions/session-1/deny', {
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:4242/api/sessions/session-1/answers', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ toolCallId: 'tool-1' }),
+      body: JSON.stringify({ kind: 'deny', toolCallId: 'tool-1' }),
     });
   });
 });
@@ -70,14 +70,15 @@ describe('submitReplyAnswer', () => {
     fetchMock.mockResolvedValue(jsonResponse(200));
     await submitReplyAnswer(() => 4242, 'session-1', 'question-1', 'Blue, please');
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:4242/api/sessions/session-1/submit-answers',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ toolCallId: 'question-1', answers: { '0': 'Blue, please' } }),
-      }
-    );
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:4242/api/sessions/session-1/answers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'answer',
+        toolCallId: 'question-1',
+        answers: { '0': 'Blue, please' },
+      }),
+    });
   });
 });
 
@@ -172,8 +173,8 @@ describe.skipIf(!(await canStageIpv6OnlyLocalhost()))('the host it dials (DOR-42
     expect(received).toEqual([
       {
         method: 'POST',
-        url: '/api/sessions/session-1/approve',
-        body: JSON.stringify({ toolCallId: 'tool-1' }),
+        url: '/api/sessions/session-1/answers',
+        body: JSON.stringify({ kind: 'approve', toolCallId: 'tool-1' }),
       },
     ]);
   });

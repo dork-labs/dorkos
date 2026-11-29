@@ -36,6 +36,7 @@ import { composeFrontDoor } from '../hono-api.js';
 import { computerReadsRegistry } from './computer-reads-registry.js';
 import { streamToNodeResponse } from '../raw-node-stream.js';
 import { upgradeGuards } from '../../startup/upgrade-guards.js';
+import '../../startup/__tests__/wire-person-gate.js';
 
 const TWO_MB = 2 * 1024 * 1024;
 

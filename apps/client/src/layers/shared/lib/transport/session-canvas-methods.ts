@@ -39,7 +39,7 @@ export function createSessionCanvasMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
     async listSessionCanvas(sessionId: string): Promise<CanvasDocument[]> {
-      const body = (await api.call('sessions.listCanvas', { path: { id: sessionId } })) as {
+      const body = (await api.call('sessions.listCanvas', { path: { sessionId } })) as {
         documents: CanvasDocument[];
       };
       return body.documents;
@@ -51,7 +51,7 @@ export function createSessionCanvasMethods(baseUrl: string) {
     ): Promise<CanvasDocument | null> {
       try {
         return (await api.call('sessions.getCanvas', {
-          path: { id: sessionId, documentId },
+          path: { sessionId, documentId },
         })) as CanvasDocument;
       } catch (err: unknown) {
         // A document that is not there is an answer, not a failure: the table is
@@ -99,7 +99,7 @@ export function createSessionCanvasMethods(baseUrl: string) {
     },
 
     async closeSessionCanvasDocument(sessionId: string, documentId: string): Promise<void> {
-      await api.call('sessions.deleteCanvas', { path: { id: sessionId, documentId } });
+      await api.call('sessions.deleteCanvas', { path: { sessionId, documentId } });
     },
 
     async setSessionCanvasEditing(
@@ -108,7 +108,7 @@ export function createSessionCanvasMethods(baseUrl: string) {
       editing: boolean
     ): Promise<CanvasEditingResponse> {
       return (await api.call('sessions.createCanvasEditing', {
-        path: { id: sessionId, documentId },
+        path: { sessionId, documentId },
         body: { editing },
       })) as CanvasEditingResponse;
     },
