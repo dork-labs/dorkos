@@ -21588,44 +21588,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "A page from before 0.141.0 (no page stamp) that is too old to confirm from. The one body that page reads.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "extension-risk"
-                      ]
-                    },
-                    "blockedBy": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "stale": {
-                      "type": "string",
-                      "enum": [
-                        "stale-sign-in",
-                        "stale-page"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error",
-                    "code",
-                    "stale"
-                  ]
-                }
-              }
-            }
           }
         },
         "operationId": "stepUp.get",
@@ -21773,7 +21735,7 @@
             }
           },
           "409": {
-            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before 0.141.0 gets `{ error, code: \"extension-risk\", blockedBy, stale }` instead",
+            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21920,7 +21882,7 @@
             }
           },
           "409": {
-            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before 0.141.0 gets `{ error, code: \"extension-risk\", blockedBy, stale }` instead",
+            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`)",
             "content": {
               "application/problem+json": {
                 "schema": {

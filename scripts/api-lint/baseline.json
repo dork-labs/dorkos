@@ -3,8 +3,7 @@
   "rules": {
     "error-missing": {},
     "error-shape": {
-      "extensions": 3,
-      "step-up": 1
+      "extensions": 3
     },
     "hand-registered-path": {
       "apps/server/src/services/browser/profile-scan-openapi.ts": 1,
