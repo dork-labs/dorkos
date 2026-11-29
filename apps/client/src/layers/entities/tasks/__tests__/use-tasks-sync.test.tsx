@@ -14,7 +14,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { createMockTransport, createMockSchedule } from '@dorkos/test-utils/mock-factories';
+import {
+  createMockTransport,
+  createMockSchedule,
+  runPage,
+} from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 
 /** Handlers registered through `useEventSubscription`, by event name. */
@@ -145,7 +149,9 @@ describe('useTasksSync', () => {
   it.each(['task_run_failed', 'task_run_updated'])(
     'refetches the newest runs when the server broadcasts %s (DOR-2820)',
     async (event) => {
-      const transport = createMockTransport({ listTaskRuns: vi.fn().mockResolvedValue([]) });
+      const transport = createMockTransport({
+        listTaskRuns: vi.fn().mockResolvedValue(runPage([])),
+      });
       const { result } = renderHook(
         () => {
           useTasksSync();

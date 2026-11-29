@@ -408,6 +408,10 @@ for (const [match, miss] of [
     'apps/server/src/startup/agent-tool-reach/task-tool-reach.ts',
     'apps/server/src/startup/task-tool-reach.ts',
   ],
+  [
+    'apps/server/src/startup/member-directory.ts',
+    'apps/server/src/startup/member-directory-old.ts',
+  ],
   // C9b (DOR-5483): what every converted tool group reaches, wired at boot, one folder.
   [
     'apps/server/src/startup/agent-tool-reach/core-tool-reach.ts',

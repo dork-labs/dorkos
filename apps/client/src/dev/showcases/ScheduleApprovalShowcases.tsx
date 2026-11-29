@@ -52,8 +52,10 @@ function testRunTransport(outcome: TaskRunStatus): Transport {
         return async (id: string) => ({ runId: run(id).id });
       }
       if (prop === 'listTaskRuns') {
-        return async (opts?: { scheduleId?: string }) =>
-          opts?.scheduleId ? [run(opts.scheduleId)] : [];
+        return async (opts?: { scheduleId?: string }) => ({
+          runs: opts?.scheduleId ? [run(opts.scheduleId)] : [],
+          nextCursor: null,
+        });
       }
       return Reflect.get(target, prop, receiver);
     },

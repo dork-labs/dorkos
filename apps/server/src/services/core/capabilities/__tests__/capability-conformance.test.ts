@@ -342,8 +342,8 @@ const registry = composeDorkOsCapabilityRegistry({
     todos: { list: () => ({ todos: [], doneCount: 0, badge: 0 }), get: () => undefined },
   },
   todoPromiseHttpDeps: {
+    pages: { page: () => ({ rows: [], more: false }) },
     service: {
-      list: () => [],
       create: () => {
         throw new Error('no promise is made in conformance');
       },

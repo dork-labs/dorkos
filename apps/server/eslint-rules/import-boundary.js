@@ -80,6 +80,13 @@ export const PORTS = [
       "The words for a marked and an unmarked turn: the copy of every door that names a turn's marks is built from it when its module loads, and it imports no domain.",
     record: 'spec computer-side-starts-alone §5.1 (C9a: the tasks tools text names marked turns)',
   },
+  {
+    path: 'core/member-checks/member-directory',
+    reason:
+      'The member directory port and its slot: every domain that asks who a caller is as a member of the space (the rooms now; the member gate and the moved sites later) asks it, and it imports no domain, only types from packages/shared. Startup wires the private-space directory in; item 16 swaps in the space store directory.',
+    record:
+      'spec member-checks §6.1 (the directory is a small port); approved by the architect for G4 (DOR-5334)',
+  },
 ];
 
 /**

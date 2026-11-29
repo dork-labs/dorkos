@@ -196,6 +196,27 @@ describe('Directory Routes', () => {
       expect(res.body.entries).toHaveLength(2);
     });
 
+    it('pages A to Z, and a cursor from one folder is refused in another', async () => {
+      mockValidateBoundaryOrDorkHome.mockResolvedValue(BOUNDARY);
+      mockReaddir.mockResolvedValue(
+        ['c', 'a', 'b'].map((name) => ({ name, isDirectory: () => true }))
+      );
+      const first = await request(testServer).get('/api/directory?limit=2');
+      const rest = await request(testServer)
+        .get('/api/directory')
+        .query({ cursor: first.body.nextCursor });
+      const names = [...first.body.entries, ...rest.body.entries].map(
+        (e: { name: string }) => e.name
+      );
+      expect(names).toEqual(['a', 'b', 'c']);
+      expect(rest.body.nextCursor).toBeNull();
+      mockValidateBoundaryOrDorkHome.mockResolvedValue(`${BOUNDARY}/projects`);
+      const elsewhere = await request(testServer)
+        .get('/api/directory')
+        .query({ path: `${BOUNDARY}/projects`, cursor: first.body.nextCursor });
+      expect(elsewhere.status).toBe(400);
+    });
+
     it('parent navigation stops at boundary root', async () => {
       mockValidateBoundaryOrDorkHome.mockResolvedValue(BOUNDARY);
       mockReaddir.mockResolvedValue([]);

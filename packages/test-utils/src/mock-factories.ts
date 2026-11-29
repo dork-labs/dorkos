@@ -23,7 +23,7 @@ import type {
 import type { Transport } from '@dorkos/shared/transport';
 import { transportSliceMocks } from './mock-transport-slices.js';
 import { createMockApprovalTransport } from './mock-approvals.js';
-export { createMockSchedule, createMockRun } from './mock-tasks.js';
+export { createMockSchedule, createMockRun, runPage } from './mock-tasks.js';
 import { mockOnboardingMethods, mockProfileMethods } from './mock-person-methods.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import {
@@ -988,7 +988,7 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     updateTask: vi.fn(),
     deleteTask: vi.fn().mockResolvedValue({ success: true }),
     triggerTask: vi.fn().mockResolvedValue({ runId: 'run-1' }),
-    listTaskRuns: vi.fn().mockResolvedValue([]),
+    listTaskRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: null }),
     getTaskRun: vi.fn(),
     cancelTaskRun: vi.fn().mockResolvedValue({ success: true, state: 'stopping' }),
     getTaskTemplates: vi.fn().mockResolvedValue([]),
