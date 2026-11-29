@@ -182,6 +182,8 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   // rules and tool guidance, and `my_next_turn` answers for a caller's own
   // agent. A tokenless health check has no need of either.
   'agent_instructions',
+  // `get_agent` reads like `agent.current`, and needs the local token.
+  'get_agent',
 ]);
 
 /** The registry the carve-out reads, once boot has composed it. */

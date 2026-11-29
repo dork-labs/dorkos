@@ -3,7 +3,7 @@
  * `AgentToolDeps.coreReach` rather than imported (spec
  * `computer-side-starts-alone` §5.1, C9b), as the tasks tools' reach is.
  *
- * Imported, these two would have added a pair to the services import boundary
+ * Imported, these would have added pairs to the services import boundary
  * and raised another; handed in, `core/operator/agent-tools/` imports no other
  * domain by value. Boot fills it (`startup/agent-tool-reach/core-tool-reach.ts`),
  * and a tool that needs it with nothing wired refuses: unwired is a refusal,
@@ -16,6 +16,10 @@
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { resolveAgentHome } from '../../agent-identity/agent-home.js';
 import type { countBackgroundWorkIn } from '../../../session/running-chats/background-work.js';
+import type {
+  anotherAgentAsks,
+  withoutPrivateToTheAgent,
+} from '../../../mesh/doors/agent-current-capability.js';
 
 /** The helpers the core tools call in other domains. */
 export interface CoreToolReach {
@@ -26,6 +30,10 @@ export interface CoreToolReach {
    * module behind it reaches the runtime registry, so boot loads it on first call.
    */
   countBackgroundWorkIn: (folder: string) => Promise<ReturnType<typeof countBackgroundWorkIn>>;
+  /** Whether an agent other than the one at a home is asking, as `agent.current` decides it. */
+  anotherAgentAsks: typeof anotherAgentAsks;
+  /** An agent's file as another agent reads it, with the fields `agent.current` leaves out. */
+  withoutPrivateToTheAgent: typeof withoutPrivateToTheAgent;
 }
 
 /**

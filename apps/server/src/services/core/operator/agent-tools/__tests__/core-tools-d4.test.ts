@@ -16,7 +16,10 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { searchHintFrom } from '../../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../mcp-server.js';
-import { readOnlyMcpToolNamesOf } from '../../../external-mcp/tool-security.js';
+import {
+  GUARDED_READ_ONLY_TOOL_NAMES,
+  readOnlyMcpToolNamesOf,
+} from '../../../external-mcp/tool-security.js';
 import type { AgentToolDeps } from '../../../agent-tool-kit/agent-tool-kit.js';
 import { composeRegistry } from '../../../capabilities/registry.js';
 import { invokeCapabilityAsMcpResult } from '../../../capabilities/mcp-projection.js';
@@ -92,14 +95,15 @@ describe.each(CORE_AGENT_TOOL_NAMES)('%s (D4)', (name) => {
     }
   });
 
-  it('keeps its external annotations and its tokenless access, now by its own declaration', () => {
+  it('keeps its external annotations; three keep tokenless access, get_agent needs the token', () => {
     expect(external[name]!.annotations).toMatchObject({
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false,
     });
-    expect(readOnlyMcpToolNamesOf(coreAgentToolsDomain).has(name)).toBe(true);
+    expect(readOnlyMcpToolNamesOf(coreAgentToolsDomain).has(name)).toBe(name !== 'get_agent');
+    expect(GUARDED_READ_ONLY_TOOL_NAMES.has(name)).toBe(name === 'get_agent');
   });
 });
 
@@ -187,9 +191,11 @@ describe('a stored old-name setting decides each core tool as the hand gate did 
       sessionId: 'ses-1',
       mcpServer: server,
     });
-    const payload = payloadOf(result);
-    expect(payload).not.toHaveProperty('reason', 'permission_blocked');
-    expect(payload).not.toHaveProperty('status', 'approval_required');
+    // The tool's own answer, not a gate's: each names a key only it answers with.
+    const answered = { ping: 'status', get_server_info: 'product', get_session_count: 'count' };
+    const key = tool === 'get_agent' ? 'agent' : answered[tool];
+    expect(result.isError).toBeFalsy();
+    expect(payloadOf(result)).toHaveProperty(key);
   });
 
   it('lists each in the settings rows by its old name', () => {

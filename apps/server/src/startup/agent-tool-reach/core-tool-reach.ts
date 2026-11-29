@@ -9,12 +9,16 @@
  * @module startup/agent-tool-reach/core-tool-reach
  */
 import * as agentHome from '../../services/core/agent-identity/agent-home.js';
+import * as agentCurrent from '../../services/mesh/doors/agent-current-capability.js';
 import type { CoreToolReach } from '../../services/core/operator/agent-tools/core-tool-reach.js';
 
 /** The core tools' reach, over this process's live services. */
 export function createCoreToolReach(): CoreToolReach {
   return {
     resolveAgentHome: (...args) => agentHome.resolveAgentHome(...args),
+    // `get_agent` reads another agent's file as `agent.current` does: one list, one rule.
+    anotherAgentAsks: (...args) => agentCurrent.anotherAgentAsks(...args),
+    withoutPrivateToTheAgent: (manifest) => agentCurrent.withoutPrivateToTheAgent(manifest),
     // Loaded on first call, as the tool did: the running read reaches the runtime
     // registry, which must not become a load-time import of the tool deps.
     countBackgroundWorkIn: async (folder) =>

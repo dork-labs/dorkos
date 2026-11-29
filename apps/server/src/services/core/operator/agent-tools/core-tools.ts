@@ -13,6 +13,7 @@ import { env } from '../../../../env.js';
 import { SERVER_VERSION } from '../../../../lib/version.js';
 import { currentDistribution } from '../../../../lib/distribution/index.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
+import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
 import { coreReachOf } from './core-tool-reach.js';
 
@@ -129,12 +130,18 @@ function createGetSessionCountHandler(deps: AgentToolDeps) {
   };
 }
 
+/** Who is calling, as the registry verified it: what `get_agent` reads the file for. */
+export type CoreToolCaller = Pick<CapabilityHandlerContext, 'identity' | 'agentIdentityPresented'>;
+
 /**
  * Get the agent manifest for a specific agent.
  * Requires either `agent_id` (ULID) or `cwd` (working directory path).
- * Always available — not guarded by any feature flag.
+ * Always available — not guarded by any feature flag. It reads like
+ * `agent.current`: an agent reading another agent's home gets the file without
+ * the fields that read leaves out; the person, and an agent reading its own
+ * home, get all of it.
  */
-function createGetAgentHandler(deps: AgentToolDeps) {
+function createGetAgentHandler(deps: AgentToolDeps, caller: CoreToolCaller) {
   return async (args: { agent_id?: string; cwd?: string }) => {
     try {
       const reach = coreReachOf(deps);
@@ -143,13 +150,16 @@ function createGetAgentHandler(deps: AgentToolDeps) {
       // `.dork/` committed anywhere else answers nothing (spec `agent-home-desk`).
       const home = homeOf(reach.resolveAgentHome(resolveAgentCwd(deps, args)));
       const manifest = home ? await readHomeManifest(home) : null;
-      if (!manifest) {
+      if (!home || !manifest) {
         return structuredJsonContent({
           agent: null,
           message: 'No agent registered for the specified directory',
         });
       }
-      return structuredJsonContent({ agent: manifest });
+      const agent = (await reach.anotherAgentAsks(caller, home))
+        ? (reach.withoutPrivateToTheAgent(manifest) as typeof manifest)
+        : manifest;
+      return structuredJsonContent({ agent });
     } catch (err) {
       return jsonContent(
         { error: err instanceof Error ? err.message : 'Failed to read agent manifest' },
@@ -210,8 +220,12 @@ interface CoreToolDefinition {
  * the single source for both MCP servers.
  *
  * @param deps - Shared MCP tool dependencies.
+ * @param caller - Who is calling; none is the person.
  */
-export function getCoreTools(deps: AgentToolDeps): CoreToolDefinition[] {
+export function getCoreTools(
+  deps: AgentToolDeps,
+  caller: CoreToolCaller = {}
+): CoreToolDefinition[] {
   const define = <A>(
     name: string,
     description: string,
@@ -227,6 +241,11 @@ export function getCoreTools(deps: AgentToolDeps): CoreToolDefinition[] {
       AGENT_SCOPE_INPUT,
       createGetSessionCountHandler(deps)
     ),
-    define('get_agent', GET_AGENT_DESCRIPTION, AGENT_SCOPE_INPUT, createGetAgentHandler(deps)),
+    define(
+      'get_agent',
+      GET_AGENT_DESCRIPTION,
+      AGENT_SCOPE_INPUT,
+      createGetAgentHandler(deps, caller)
+    ),
   ];
 }
