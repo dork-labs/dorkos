@@ -107,7 +107,7 @@
     "apps/server/src/routes/__tests__/canvas-doc-route-controls.test.ts": 736,
     "apps/server/src/routes/__tests__/capability-http.test.ts": 690,
     "apps/server/src/routes/__tests__/cloud-communities.test.ts": 970,
-    "apps/server/src/routes/__tests__/cloud-owner-bar.test.ts": 684,
+    "apps/server/src/routes/__tests__/cloud-owner-bar.test.ts": 686,
     "apps/server/src/routes/__tests__/community-connections.test.ts": 1091,
     "apps/server/src/routes/__tests__/connector-management.test.ts": 890,
     "apps/server/src/routes/__tests__/debug.test.ts": 589,

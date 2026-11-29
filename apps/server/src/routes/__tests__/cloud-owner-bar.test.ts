@@ -457,6 +457,7 @@ describe('the DorkOS account owner bar', () => {
       '/orgs',
       '/orgs/org_1/seats',
       '/orgs/org_1/members',
+      '/credits',
       '/communities',
       '/communities/sign-in',
       '/communities/moves/move_1',
@@ -471,6 +472,7 @@ describe('the DorkOS account owner bar', () => {
       posture.authEnabled = true;
       signedInUser = { userId: 'user_member', credential: 'cookie' };
       await request(server).get('/api/cloud/orgs').expect(200);
+      await request(server).get('/api/cloud/credits').expect(200);
       await request(server).get('/api/cloud/account-link').expect(200);
     });
     describe('the code waiting for approval', () => {
