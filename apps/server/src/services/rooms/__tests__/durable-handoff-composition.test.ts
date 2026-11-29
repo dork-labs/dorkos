@@ -1,5 +1,4 @@
 /** Real public Registry/RoomService/append+outbox/coordinator; fake external turn runner only. */
-import { RUN_LEASE_MS } from '../../runs/index.js';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -84,7 +83,7 @@ async function open(initialize = true, runNow?: () => number): Promise<Compositi
       },
     }),
     runner,
-    ...(runNow ? { runNow } : {}),
+    runNow,
     operatorName: () => 'Owner',
   });
   services.push(harness.service);
@@ -104,9 +103,7 @@ async function open(initialize = true, runNow?: () => number): Promise<Compositi
     harness.store.handoffOutbox,
     source,
     acceptance,
-    (id) => {
-      nudged.push(id);
-    }
+    (id) => void nudged.push(id)
   );
   const ctx: CompositionContext = {
     db,
@@ -265,11 +262,10 @@ describe('durable public handoff full composition', () => {
         if (shutdown === 'stop') f.harness.service.dispose();
         script = publish;
         // The old process is gone: its run worker stops, and the next boot reads
-        // a clock past its running turn's lease, so its first pass retires that
-        // turn and frees the seat's slot, which the restart rebuilt (T10b).
+        // a clock past its running turn's lease, so its worker's first pass
+        // retires that turn and frees the seat's slot the restart rebuilt (T10b).
         f.harness.record.worker.stop();
-        const restored = await open(true, () => Date.now() + RUN_LEASE_MS + 1_000);
-        await restored.harness.record.worker.runOnce();
+        const restored = await open(true, () => Date.now() + 61_000); // past the 60 s run lease
         await restored.harness.service.handoffs.idle();
         expect(restored.harness.service.handoffs.status(id, authorId)).toMatchObject({
           status: 'posted',
