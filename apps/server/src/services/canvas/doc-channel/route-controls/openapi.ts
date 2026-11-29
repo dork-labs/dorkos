@@ -14,8 +14,10 @@ import {
   CanvasDocWorkChangeSchema,
   CanvasDocWorkSetAsideRequestSchema,
   CanvasDocWorkReplayRequestSchema,
-  CanvasDocWorkSchema,
+  CanvasDocWorkPageSchema,
+  CANVAS_DOC_WORK_PAGE_MAX,
 } from '@dorkos/shared/canvas-doc-routes';
+import { pageCursorInput, pageLimitInput } from '@dorkos/shared/paging';
 import { problemResponse } from '../../../core/openapi/problem-openapi.js';
 
 /**
@@ -130,12 +132,21 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     description:
       'Operator only. Work that expired unadmitted after 24 hours, or reached the agent with ' +
       'its result unknown, oldest first. Nothing here replays on its own. Event payloads are ' +
-      'never returned.',
-    request: { params: z.object({ id }) },
+      'never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for ' +
+      'the next page; null on the last one. Items go by when they last changed, so one updated ' +
+      'while you page can repeat: drop repeats by `batchId`. A cursor from another ' +
+      'document, or one this list did not give, is refused `invalid_request`.',
+    request: {
+      params: z.object({ id }),
+      query: z.object({
+        cursor: pageCursorInput,
+        limit: pageLimitInput(CANVAS_DOC_WORK_PAGE_MAX),
+      }),
+    },
     responses: {
       200: {
-        description: 'The work waiting on a person',
-        content: { 'application/json': { schema: CanvasDocWorkSchema } },
+        description: 'One page of the work waiting on a person',
+        content: { 'application/json': { schema: CanvasDocWorkPageSchema } },
       },
       ...failures,
     },

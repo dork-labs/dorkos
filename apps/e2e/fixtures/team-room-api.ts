@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
+import { pendingApprovalIds } from './pending-approvals';
 
 /**
  * Where this helper's agents live — inside the repo's gitignored `.temp`, and
@@ -415,10 +416,7 @@ export class TeamRoomApi {
 
   /** The ids still waiting on a person. */
   async pendingApprovalIds(): Promise<string[]> {
-    const res = await this.request.get('/api/approvals/pending');
-    if (!res.ok()) throw new Error(`Could not read approvals: ${await res.text()}`);
-    const { approvals } = (await res.json()) as { approvals: { approvalId: string }[] };
-    return approvals.map((approval) => approval.approvalId);
+    return pendingApprovalIds(this.request);
   }
 
   /**
