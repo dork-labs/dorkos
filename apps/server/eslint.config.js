@@ -24,6 +24,18 @@ const MIDDLEWARE_BAN = {
     "A service never imports middleware (DOR-4922). Declare the function type it needs and have its composition root pass the step's function in, or move a pure helper to lib/.",
 };
 
+// Only the startup step that composes the person gate may fill its slot (C6, DOR-5272;
+// Security t2d): `startup/person-gate.ts` is on Security's deep list, its call sites are
+// not, so a call site must not be able to hand in another gate. Tests may set it.
+// Rides `@typescript-eslint/no-restricted-imports` with the middleware ban, so the
+// services block below carries both.
+const PERSON_GATE_SLOT_BAN = {
+  regex: 'person-gate/person-gate(?:\\.js)?$',
+  importNames: ['setPersonGate'],
+  message:
+    'Only startup/person-gate.ts fills the person gate (C6). Call wirePersonGate(), which always builds its own gate.',
+};
+
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
 // so every block below that configures `no-restricted-imports` must restate
@@ -550,7 +562,29 @@ export default defineConfig([
     files: ['src/services/**/*.{ts,tsx}'],
     ignores: ['src/services/spaces/**', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [MIDDLEWARE_BAN] }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [MIDDLEWARE_BAN, PERSON_GATE_SLOT_BAN] },
+      ],
+    },
+  },
+  // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`) everywhere else in the server.
+  {
+    files: [
+      'src/*.{ts,tsx}',
+      'src/config/**/*.{ts,tsx}',
+      'src/core-extensions/**/*.{ts,tsx}',
+      'src/http/**/*.{ts,tsx}',
+      'src/lib/**/*.{ts,tsx}',
+      'src/middleware/**/*.{ts,tsx}',
+      'src/routes/**/*.{ts,tsx}',
+      'src/scripts/**/*.{ts,tsx}',
+      'src/startup/**/*.{ts,tsx}',
+      'src/services/spaces/**/*.{ts,tsx}',
+    ],
+    ignores: ['src/startup/person-gate.ts', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [PERSON_GATE_SLOT_BAN] }],
     },
   },
 

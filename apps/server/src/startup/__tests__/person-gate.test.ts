@@ -8,6 +8,7 @@
  * file that swapped a `core/cloud` import for a `core/auth` one would keep its
  * number. This census names `core/auth` itself.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
@@ -22,7 +23,10 @@ import {
   personGate,
   setPersonGate,
 } from '../../services/core/person-gate/person-gate.js';
+import type { Db } from '@dorkos/db';
 import { createPersonGate, wirePersonGate } from '../person-gate.js';
+
+const gateOver = (db: Db) => createPersonGate({ auth: () => undefined, db: () => db });
 
 const SERVICES = path.resolve(__dirname, '../../services');
 
@@ -100,6 +104,26 @@ describe('the person gate over core/auth', () => {
     );
     expect(gate.ownerAccount()).toBeNull();
     expect(gate.sessionRecord('c6-session')).toBeNull();
+  });
+
+  it("hands a stored sign-in's three fields and its digest, never the row", () => {
+    const row = {
+      id: 'c6-session',
+      userId: 'acct-northwind',
+      expiresAt: new Date('2030-01-01T00:00:00Z'),
+      token: 'secret-session-token',
+      ipAddress: '127.0.0.1',
+    };
+    const chain = { from: () => chain, where: () => chain, get: () => row };
+    const db = { select: () => chain } as unknown as Db;
+    const record = gateOver(db).sessionRecord('c6-session');
+    expect(record).toEqual({
+      id: 'c6-session',
+      userId: 'acct-northwind',
+      expiresAt: row.expiresAt,
+      digest: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
+    });
+    expect(JSON.stringify(record)).not.toContain('secret-session-token');
   });
 });
 

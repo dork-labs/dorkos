@@ -18,6 +18,12 @@
  * connection that asks to be registered is closed at once, since nothing could
  * close it when its sign-in ends.
  *
+ * `accessFor` can answer `'agent'` (an agent computer's own caller), but a
+ * computer entry wires no gate today, so there every socket upgrade is
+ * refused: it opens no gated socket yet, and item 8 decides who answers
+ * `'agent'` there. Never wire a person gate on a computer entry to make a
+ * socket work.
+ *
  * A port (`PORTS` in `eslint-rules/import-boundary.js`): every computer-side
  * domain that serves a person imports it, so it imports no domain, only
  * types from outside `services/`.
@@ -59,8 +65,11 @@ export interface CookiePerson {
 }
 
 /**
- * A stored sign-in, read fresh. Callers may digest the whole record; only
- * these fields are read by name.
+ * A stored sign-in, read fresh: three fields and a digest the gate made of the
+ * whole stored row on its own side. The row itself (its token and the rest)
+ * never crosses the gate, so computer-side code never holds a sign-in's
+ * stored secrets; a caller that must notice any change to the row compares
+ * digests.
  */
 export interface PersonSessionRecord {
   /** The session id. */
@@ -69,6 +78,8 @@ export interface PersonSessionRecord {
   readonly userId: string;
   /** When it ends. */
   readonly expiresAt: Date;
+  /** SHA-256 (hex) of the whole stored row, made by the gate. */
+  readonly digest: string;
 }
 
 /** The front-door checks computer-side code makes about a person. */
@@ -115,7 +126,14 @@ export interface PersonGate {
   ): boolean;
   /** Whether this computer may be reached from other devices. Unwired: `false`. */
   canExpose(): boolean;
-  /** The account that owns this install, or `null`. Unwired: `null`. */
+  /**
+   * The account that owns this install, or `null`. Unwired: `null`.
+   *
+   * A second way for the computer side to learn the owner, kept only until
+   * member checks' G11 moves the private browser authority onto
+   * `computerOwner.accountId()` (spec `member-checks` §9.2); it leaves this
+   * gate then, so add no new reader of it.
+   */
   ownerAccount(): PersonAccount | null;
   /**
    * The person a `Cookie` header's session proves, read from the store (no

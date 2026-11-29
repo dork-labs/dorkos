@@ -148,7 +148,7 @@ export function createLiveBrowserAuthority(options: {
       !credential ||
       credential.userId !== grant.ownerId ||
       credential.expiresAt.getTime() <= utcNow ||
-      digest(credential) !== grant.sessionDigest ||
+      credential.digest !== grant.sessionDigest ||
       !workspace ||
       workspace.status !== 'ready' ||
       digest(workspace) !== grant.workspaceDigest
@@ -275,7 +275,7 @@ export function createLiveBrowserAuthority(options: {
         ownerId: authenticated.userId,
         workspaceId,
         sessionId: credential.id,
-        sessionDigest: digest(credential),
+        sessionDigest: credential.digest,
         workspaceDigest: digest(workspace),
         epoch,
         used: false,

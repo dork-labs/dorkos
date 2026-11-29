@@ -15,6 +15,7 @@
  *
  * @module startup/person-gate
  */
+import { createHash } from 'node:crypto';
 import { eq, session, type Db } from '@dorkos/db';
 import { fromNodeHeaders, getAuth, readAuthDb, type Auth } from '../services/core/auth/index.js';
 import { findOwnerAccount } from '../services/core/auth/accounts.js';
@@ -79,16 +80,24 @@ export function createPersonGate(sources: PersonGateSources = processAuth): Pers
         return null;
       return { sessionId: authenticated.session.id, userId: authenticated.user.id };
     },
-    sessionRecord: (sessionId) =>
-      sources.db()?.select().from(session).where(eq(session.id, sessionId)).get() ?? null,
+    sessionRecord: (sessionId) => {
+      const row = sources.db()?.select().from(session).where(eq(session.id, sessionId)).get();
+      if (!row) return null;
+      // The same digest the private browser authority made of the whole row
+      // before C6, so a grant minted before still compares equal.
+      const digest = createHash('sha256').update(JSON.stringify(row)).digest('hex');
+      return { id: row.id, userId: row.userId, expiresAt: row.expiresAt, digest };
+    },
   };
 }
 
 /**
- * Fill the person gate.
- *
- * @param gate - The gate; this server's own, over `core/auth`, by default.
+ * Fill the person gate with this server's own, over `core/auth`. It takes no
+ * gate: this file is on Security's deep list and its call sites are not, so no
+ * call site can hand in another (Security, C6). Only this file may import
+ * `setPersonGate` (`PERSON_GATE_SLOT_BAN` in the server's ESLint config); tests
+ * may set the slot directly.
  */
-export function wirePersonGate(gate: PersonGate = createPersonGate()): void {
-  setPersonGate(gate);
+export function wirePersonGate(): void {
+  setPersonGate(createPersonGate());
 }
