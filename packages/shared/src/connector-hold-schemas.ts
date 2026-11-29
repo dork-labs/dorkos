@@ -17,7 +17,7 @@ extendZodWithOpenApiOnce();
 /** How long a held action waits before it runs, unless someone cancels it. */
 export const DESTRUCTIVE_HOLD_MS = 60_000;
 
-/** Path parameters of `POST /api/connectors/holds/{holdId}/cancel`. */
+/** Path parameters of `DELETE /api/connectors/holds/{holdId}`. */
 export const CancelHeldActionParamsSchema = z
   .object({
     /** The hold, as its notification and the agent's tool call name it. */

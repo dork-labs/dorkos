@@ -1,5 +1,5 @@
 /**
- * `POST /api/connectors/holds/:holdId/cancel`: cancel an agent's irreversible
+ * `DELETE /api/connectors/holds/:holdId`: cancel an agent's irreversible
  * action in a connected app while it waits out its cancel window (spec
  * `trusted-by-default-flip` §5.6, DOR-2739). The Cancel button on its
  * notification calls this.
@@ -25,7 +25,7 @@ import type { ConnectorProblem } from './connector-problems.js';
 /** Each cancel refusal's problem: a fixed sentence per code (DOR-4979). */
 const CANCEL_PROBLEM: Record<Exclude<CancelHoldResult, { ok: true }>['code'], ConnectorProblem> = {
   HOLD_NOT_FOUND: {
-    code: 'not_found',
+    code: 'hold_not_waiting',
     detail: 'Nothing is waiting under that id. It ran, was cancelled, or DorkOS restarted.',
   },
   HOLD_REQUESTER: {
@@ -49,7 +49,7 @@ export interface ConnectorHoldRouterDeps {
 export function createConnectorHoldRoutes(deps: ConnectorHoldRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
-  router.post('/holds/:holdId/cancel', (c) => {
+  router.delete('/holds/:holdId', (c) => {
     const facts = honoRequestFacts(c);
     const identity = facts.agentIdentity;
     const canceller: HoldCanceller = !presentsAgentIdentity(facts)

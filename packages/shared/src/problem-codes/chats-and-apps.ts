@@ -178,4 +178,10 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
   { code: 'file_too_large', status: 409, title: 'A file is bigger than this room allows.' },
   { code: 'repo_cap_exceeded', status: 409, title: 'This room’s files are full.' },
   { code: 'merge_in_flight', status: 429, title: 'Another merge is running here. Try again soon.' },
+  /**
+   * No held action waits under that id: it ran, was cancelled, or DorkOS
+   * restarted. Its own code, so a client never reads a missing route's
+   * `not_found` as "too late to cancel" (DOR-5515).
+   */
+  { code: 'hold_not_waiting', status: 404, title: 'Nothing is waiting under that id.' },
 ] as const satisfies readonly ProblemCodeDefinition[];

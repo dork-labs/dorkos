@@ -159,10 +159,10 @@ describe('cloud routes', () => {
     });
   });
 
-  describe('POST /api/cloud/link/cancel', () => {
+  describe('DELETE /api/cloud/link-flows/current', () => {
     it('stops the link flow and answers the state it settled in', async () => {
       manager.cancelLink.mockResolvedValue({ state: 'linked', accountLabel: 'kai@dork.dev' });
-      const res = await request(server).post('/api/cloud/link/cancel').expect(200);
+      const res = await request(server).delete('/api/cloud/link-flows/current').expect(200);
       expect(res.body).toEqual({ state: 'linked', accountLabel: 'kai@dork.dev' });
       expect(manager.cancelLink).toHaveBeenCalledOnce();
     });

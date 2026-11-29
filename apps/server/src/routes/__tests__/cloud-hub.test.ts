@@ -76,7 +76,7 @@ const server = listeningServer(
 
 const WRITES = [
   ['post', '/api/cloud/link-flows', manager.startLink],
-  ['post', '/api/cloud/link/cancel', manager.cancelLink],
+  ['delete', '/api/cloud/link-flows/current', manager.cancelLink],
   ['delete', '/api/cloud/account-link', manager.unlink],
 ] as const;
 

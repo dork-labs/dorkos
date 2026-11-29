@@ -133,7 +133,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PUT /api/cloud/communities/moves/:moveId/file',
       'POST /api/cloud/credits/notices/dismiss',
       'POST /api/cloud/credits/undo-filled',
-      'POST /api/cloud/link/cancel',
+      'DELETE /api/cloud/link-flows/current',
       'POST /api/cloud/account-link/checks',
       'POST /api/cloud/link-flows',
       'POST /api/cloud/seats/:seatId/assign',

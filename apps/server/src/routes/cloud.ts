@@ -170,7 +170,7 @@ const hubLinkWriteBar: MiddlewareHandler<ApiEnv> = async (c, next) => {
   await next();
 };
 router.post('/link-flows', hubLinkWriteBar);
-router.post('/link/cancel', hubLinkWriteBar);
+router.delete('/link-flows/current', hubLinkWriteBar);
 router.delete('/account-link', hubLinkWriteBar);
 
 /** POST /api/cloud/link-flows — begin the device flow; returns codes to display. */
@@ -214,12 +214,12 @@ router.get('/account-link', (c) => {
 });
 
 /**
- * POST /api/cloud/link/cancel — stop a link flow in progress, or dismiss the
+ * DELETE /api/cloud/link-flows/current — stop a link flow in progress, or dismiss the
  * note a finished relink left. A token exchange already in flight finishes
  * first and a key it issues is kept. Answers the state it settled in:
  * `linked` while this computer holds a key, else `idle`.
  */
-router.post('/link/cancel', async (c) => {
+router.delete('/link-flows/current', async (c) => {
   const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkCancel);
   if (refusal) return sendProblem(c, refusal);
   return c.json(await getCloudLinkManager().cancelLink());

@@ -165,8 +165,8 @@ const ALLOWED: readonly [string, string][] = [
   ['POST', '/api/workspaces/w1/pin'],
   ['POST', '/api/mesh/agents/a1/heartbeat'],
   ['POST', '/api/relay/messages'],
-  ['POST', '/api/connectors/holds/h1/cancel'],
-  ['POST', '/api/cloud/link/cancel'],
+  ['DELETE', '/api/connectors/holds/h1'],
+  ['DELETE', '/api/cloud/link-flows/current'],
   ['POST', '/api/agents/resolve'],
   ['POST', '/api/extensions/cwd-changed'],
   ['PUT', '/api/extensions/x1/data'],
@@ -379,6 +379,18 @@ describe('the Wi-Fi level', () => {
     // path's answer moves: it is the same scan the stream already ran from Wi-Fi.
     const now = matchWifiRefusedRoute(newMethod, [newPath], false)?.surface;
     expect(now).toBe(before === 'POST /api/mesh/discover' ? undefined : surface);
+  });
+
+  // DOR-5515: the two cancels name a thing. No rule names either path, so the
+  // real list answers the old and the new path alike, and the list is unedited.
+  it.each([
+    ['POST /api/connectors/holds/h1/cancel', 'DELETE /api/connectors/holds/h1'],
+    ['POST /api/cloud/link/cancel', 'DELETE /api/cloud/link-flows/current'],
+  ])('lets %s through from Wi-Fi, as its rename %s', (before, after) => {
+    const [oldMethod, oldPath] = before.split(' ') as [string, string];
+    const [newMethod, newPath] = after.split(' ') as [string, string];
+    expect(matchWifiRefusedRoute(oldMethod, [oldPath], false)).toBeUndefined();
+    expect(matchWifiRefusedRoute(newMethod, [newPath], false)).toBeUndefined();
   });
 
   it('refuses nothing new after the batch 2 edits', () => {
