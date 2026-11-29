@@ -8,7 +8,7 @@
  * admission and slots, with the turn scripted.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EFFECT_MAX_ATTEMPTS } from '../../runs/effects/worker.js';
+import { EFFECT_MAX_ATTEMPTS, EFFECT_RETRY_BACKOFF_MS } from '../../runs/effects/worker.js';
 import { agentKey, type ActiveClaim } from '../room-claims.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { gatedRunner, scriptedRunner, settleUntil } from './room-test-harness.js';
@@ -23,12 +23,31 @@ function triggersOf(w: World): RoomTriggerDispatcher {
   return (w.h.service as unknown as { triggers: RoomTriggerDispatcher }).triggers;
 }
 
+/** Wait in real time, up to `ms`, for `reached`. */
+async function reachedWithin(reached: () => boolean, ms: number): Promise<void> {
+  const until = Date.now() + ms;
+  while (!reached()) {
+    if (Date.now() > until) throw new Error(`not reached within ${ms} ms`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 /** The room's notice kinds about Ana. */
 function noticesAboutAna(w: World, roomId: string): string[] {
   return w.h.service
     .listEntries(roomId, w.h.human, { limit: 100 })
     .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
     .map((entry) => entry.body.notice ?? 'unknown');
+}
+
+/** The entries Ana's 👀 still stands on in a room. */
+function standingFor(triggers: RoomTriggerDispatcher, roomId: string, authorId: string): string[] {
+  const standing = (
+    triggers.receipts as unknown as {
+      standing: Map<string, { entries: Map<string, number> }>;
+    }
+  ).standing.get(agentKey(roomId, authorId));
+  return [...(standing?.entries.keys() ?? [])];
 }
 
 describe('a waiting run at its edges', () => {
@@ -49,8 +68,9 @@ describe('a waiting run at its edges', () => {
     await settleUntil(() => w.runOf(room)?.status === 'cancelled', 'the run given up on');
     expect(w.runOf(room)!.endingDetail.cancelledBecause).toBe('start_failed');
     await settleUntil(() => noticesAboutAna(w, room.id).length > 0, 'the failed line');
-    expect(noticesAboutAna(w, room.id)).toEqual(['turn_failed']);
     await w.h.service.triggersIdle();
+    await hops(20);
+    expect(noticesAboutAna(w, room.id)).toEqual(['turn_failed']);
   });
 
   it('a follow-up behind the member’s own long turn outlives the late-reply ceiling and is answered', async () => {
@@ -127,8 +147,34 @@ describe('a waiting run at its edges', () => {
     expect(runner.turns).toHaveLength(0);
     expect(triggers.claimed.get(key)).toBe(lingering);
 
-    triggers.releaseOwnClaim(key, 'old-dispatch', 'answered');
-    await settleUntil(() => runner.turns.length === 1, 'the next turn, once the claim is gone');
+    // Released as `busy` (its own turn was sent back), which wakes no other run;
+    // the bounce does. Waited on well past the first retry, so a backoff would show.
+    const released = Date.now();
+    triggers.releaseOwnClaim(key, 'old-dispatch', 'busy');
+    await reachedWithin(() => runner.turns.length === 1, 3 * EFFECT_RETRY_BACKOFF_MS[0]);
+    expect(Date.now() - released).toBeLessThan(EFFECT_RETRY_BACKOFF_MS[0]);
+    await w.h.service.triggersIdle();
+  });
+  it('an answered run’s ending leaves the 👀 on a message a newer waiting run still owes', async () => {
+    const runner = gatedRunner();
+    const w = boot(runner, { count: 1 });
+    const room = w.rooms[0]!;
+    const triggers = triggersOf(w);
+    w.ask(room, '@ana first');
+    await settleUntil(() => runner.holdsFor(w.ana) === 1, 'Ana answering the first');
+    const answered = w.runOf(room)!;
+    const second = w.ask(room, '@ana second');
+    await settleUntil(() => w.runOf(room)?.id !== answered.id, 'a second run opened');
+    expect(standingFor(triggers, room.id, w.ana)).toContain(second.id);
+    runner.release(w.ana);
+    await settleUntil(
+      () => w.h.record.line.get(answered.id)?.status === 'settled',
+      'the first run settled'
+    );
+    await settleUntil(() => runner.holdsFor(w.ana) === 1, 'Ana answering the second');
+    await hops();
+    expect(standingFor(triggers, room.id, w.ana)).toContain(second.id);
+    runner.releaseAll();
     await w.h.service.triggersIdle();
   });
 });

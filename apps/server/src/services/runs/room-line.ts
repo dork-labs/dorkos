@@ -120,6 +120,11 @@ export class RoomLine {
     });
   }
 
+  /** The run record's clock, epoch ms: the one its deadlines and windows are read by. */
+  now(): number {
+    return this.deps.now();
+  }
+
   /** A slot freed: every room run waiting on one may go now, without a backoff. */
   wake(): void {
     this.deps.effects.wakeAllStarts();

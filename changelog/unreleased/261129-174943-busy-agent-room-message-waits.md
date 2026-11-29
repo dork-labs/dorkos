@@ -3,6 +3,7 @@ covers:
   - "feat(rooms): a busy agent's room message waits its turn as a saved run (DOR-5532)"
   - "fix(runs): the room's slots are rebuilt at boot for a run that had already started (DOR-5532)"
   - "fix(rooms): a waiting room message never ends in silence, and one behind the agent's own turn here never times out (DOR-5532)"
+  - "fix(rooms): an answered run's ending leaves a newer waiting run's 👀 and held marks alone (DOR-5532)"
 ---
 
 ### Changed

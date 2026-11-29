@@ -216,7 +216,10 @@ export async function letGo(
   // The member's last turn here can free its slot (its run ended) a moment
   // before its frame has finished and dropped its claim: wait for that claim,
   // so two frames never share one member's claim (its marks, root and depth).
-  if (self.claimed.has(holdKey(hold))) return { kind: 'busy' };
+  if (self.claimed.has(holdKey(hold))) {
+    self.bounced.add(holdKey(hold));
+    return { kind: 'busy' };
+  }
   const collection = collectionOf(self, room, hold);
   const seat = store.getRoomSession(room.id, hold.authorId);
   if (seat && seat !== run.sessionId) self.line?.moveToChat(run.id, seat);
@@ -314,6 +317,9 @@ export function markStarted(self: RoomTriggerDispatcher, run: TurnRun): void {
   if (entry) self.deps.store.setReadCursor(hold.roomId, hold.authorId, entry.seq);
 }
 
+/** How many heard endings {@link RoomTriggerDispatcher.heard} keeps. */
+export const HEARD_KEPT = 1_000;
+
 /**
  * A room trigger's run moved. One that ended while it waited, with no frame
  * here, writes today's line for how it ended (its wait ran out: `busy`; the
@@ -327,7 +333,9 @@ export function markStarted(self: RoomTriggerDispatcher, run: TurnRun): void {
 export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
   if (!run.sourceRef?.startsWith(TRIGGER_REF)) return;
   if (run.status !== 'cancelled' && run.status !== 'superseded' && run.status !== 'settled') return;
-  if (self.frames.has(run.id)) return;
+  if (self.frames.has(run.id) || self.heard.has(run.id)) return;
+  self.heard.add(run.id);
+  if (self.heard.size > HEARD_KEPT) self.heard.delete(self.heard.values().next().value!);
   self.comingUp.delete(run.id);
   const hold = self.line?.holdOf(run.id);
   if (!hold) {
@@ -412,14 +420,15 @@ export function answerAgain(
       engaged: target.engaged,
       reason: target.reason ?? 'mention',
     },
-    Date.now()
+    self.line?.now() ?? Date.now()
   );
   if (authors.getById(entry.authorId)?.kind === 'human')
     self.receipts.mark(roomId, entry, target.authorId);
 }
 
 /**
- * A waiting run was made to wait: set how long it may (§3.10, `notAfter`). Behind
+ * A waiting run was made to wait: it is no longer coming up, a slot wait shows
+ * the room who is in the way, and how long it may wait is set (§3.10, `notAfter`). Behind
  * its own member's turn here it has no deadline: it waits as long as that turn
  * runs, as the in-memory hold did. Waiting on anything else (another room's
  * turn, a chat another holder has) it is bounded by `rooms.lateReplyCeilingMinutes`
@@ -436,13 +445,23 @@ export function waitedOn(
   hold: RoomHold,
   reason: 'chat_busy' | 'agent_busy'
 ): void {
+  // A run made to wait is not about to work: its context line goes.
+  self.comingUp.delete(run.id);
+  // Waiting on a slot, the room shows it held behind whoever is in the way.
+  const busy =
+    reason === 'agent_busy' ? self.busyWith(hold.roomId, hold.authorId, hold.agentPath) : null;
+  if (busy?.where === 'elsewhere') {
+    self.noteHold(hold.roomId, hold.authorId, hold.agentPath, hold.firstEntryId, busy);
+  }
   const ownTurn =
     reason === 'chat_busy' && self.slots.holdTaken(hold.roomId, hold.authorId, run.id);
   if (ownTurn) {
     if (run.notAfter !== null) self.line?.setDeadline(run.id, null);
     return;
   }
-  if (run.notAfter === null) self.line?.setDeadline(run.id, Date.now() + self.deps.holdCeilingMs());
+  const line = self.line;
+  if (run.notAfter === null && line)
+    line.setDeadline(run.id, line.now() + self.deps.holdCeilingMs());
 }
 
 /** The line a run that ended while it waited writes, as the in-memory hold wrote it. */

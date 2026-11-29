@@ -96,16 +96,25 @@ export function restateSiblingHolds(self: RoomTriggerDispatcher, record: HeldRec
  * **It writes no notice, whatever the reason**, and each reason has a durable
  * sibling written by the path that caused it: `started` is the turn itself,
  * `halted` is the room-wide `halted` line, `refused` is the guard's or the
- * budget's own notice, and `expired` is the one `agent_busy` line
- * {@link RoomTriggerDispatcher.expireHolds} writes — there, because only there
- * is the dropped collection in hand to write it about.
+ * budget's own notice, and `expired` is the one `busy` line the waiting run's
+ * ending writes (`heardRun` in `waiting-runs.ts`), because only there is the
+ * dropped collection in hand to write it about.
  *
  * @param key - The `(room, agent)` key whose hold is ending.
  * @param reason - How it ended, for the log. Never rendered.
+ * @param clearReceipts - Whether every 👀 under the key comes off with it. A
+ *   waiting run's end ({@link endHold}) clears only its own and passes false.
  */
-export function releaseHold(self: RoomTriggerDispatcher, key: string, reason: HoldEnd): void {
+export function releaseHold(
+  self: RoomTriggerDispatcher,
+  key: string,
+  reason: HoldEnd,
+  clearReceipts = true
+): void {
   // Nothing will answer a hold that ends any way but starting, so its 👀 goes.
-  if (reason !== 'started') self.receipts.clearUpTo(key, Number.POSITIVE_INFINITY);
+  if (clearReceipts && reason !== 'started') {
+    self.receipts.clearUpTo(key, Number.POSITIVE_INFINITY);
+  }
   const record = self.held.get(key);
   if (record === undefined) return;
   self.held.delete(key);
@@ -273,7 +282,9 @@ export function heldBehind(self: RoomTriggerDispatcher, record: HeldRecord): Roo
 
 /**
  * A waiting run is over, however it ended: its 👀 receipts come down and its
- * held indicator resolves.
+ * held indicator resolves. Only its own: a message after its newest belongs
+ * to a newer waiting run of the same member (one opened while this one's turn
+ * ran), which keeps its 👀 and its held indicator.
  *
  * @param self - The dispatcher.
  * @param hold - What the run held.
@@ -283,6 +294,9 @@ export function endHold(self: RoomTriggerDispatcher, hold: RoomHold, reason: Hol
   const key = agentKey(hold.roomId, hold.authorId);
   const room = self.deps.store.getRoom(hold.roomId);
   const newest = room ? collectionOf(self, room, hold).entries.at(-1)?.entry.seq : undefined;
-  if (newest !== undefined) self.receipts.clearUpTo(key, newest);
-  self.releaseHold(key, reason);
+  self.receipts.clearUpTo(key, newest ?? Number.POSITIVE_INFINITY);
+  const record = self.held.get(key);
+  const recordSeq = record && room ? self.deps.store.getEntryById(room.id, record.entryId)?.seq : 0;
+  if (newest !== undefined && recordSeq !== undefined && recordSeq > newest) return;
+  releaseHold(self, key, reason, false);
 }

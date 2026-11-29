@@ -148,8 +148,9 @@ export function countsTowardCap(origin: TurnOrigin): boolean {
  * run in it is that member's own, and a re-mention waits it out in the
  * dispatcher rather than meeting a busy chat.
  */
-// T10b removes this: a room run then waits `chat_busy` like any other run and
-// takes the port's own lock identity (spec §3.10).
+// It stays: a room trigger's waiting run meets its own member's turn in the
+// room rule (`room-admission.ts`) first, and a room's asides and hand-off seat
+// turns still end when busy rather than wait (T10b-1, ruling Q4).
 function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | undefined): boolean {
   return run.origin.kind === 'room' && live?.origin?.kind === 'room';
 }

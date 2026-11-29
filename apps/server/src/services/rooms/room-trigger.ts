@@ -384,6 +384,18 @@ export class RoomTriggerDispatcher {
   /** The waiting runs this process saved and still owes {@link RoomTriggerDispatcher.idle}. */
   readonly owed = new Set<string>();
 
+  /**
+   * The ended runs already heard (`heardRun`), newest last, so the frame's close
+   * and the run watch hearing one ending write its line once. Kept to the last
+   * `HEARD_KEPT` (`waiting-runs.ts`): an ending is heard within moments of itself.
+   */
+  readonly heard = new Set<string>();
+  /**
+   * The `(room, agent)` keys a waiting run went back in line on, because the
+   * member's last frame still held the claim (`waiting-runs.ts`): that claim's
+   * release wakes the line, whatever its outcome.
+   */
+  readonly bounced = new Set<string>();
   /** The runs whose turn's frame is open here, built and not yet over. */
   readonly frames = new Set<string>();
 
@@ -421,12 +433,7 @@ export class RoomTriggerDispatcher {
       places: deps.maxConcurrentTurnsPerAgent,
       freed: (holder) => this.slotFreed(holder.agentPath),
       taken: (holder) => holds.restateHolds(this, holder.agentPath),
-      waiting: (run, hold, reason) => {
-        // A run made to wait is not about to work: its context line goes.
-        this.comingUp.delete(run.id);
-        waitingRuns.waitedOn(this, run, hold, reason);
-        this.runWaits(hold, reason);
-      },
+      waiting: (run, hold, reason) => waitingRuns.waitedOn(this, run, hold, reason),
     });
   }
 
@@ -502,14 +509,6 @@ export class RoomTriggerDispatcher {
     return holds.endHold(this, hold, reason);
   }
 
-  /** A room trigger's run waits on a slot: the room shows it held behind whoever is in the way. */
-  private runWaits(hold: RoomHold, reason: 'chat_busy' | 'agent_busy'): void {
-    if (reason !== 'agent_busy') return;
-    const busy = this.busyWith(hold.roomId, hold.authorId, hold.agentPath);
-    if (busy?.where !== 'elsewhere') return;
-    this.noteHold(hold.roomId, hold.authorId, hold.agentPath, hold.firstEntryId, busy);
-  }
-
   /**
    * Trigger whoever this entry addresses. Returns immediately: posting is
    * trigger-only (ADR-0264), so the HTTP 202 must not wait on a model call.
@@ -540,7 +539,8 @@ export class RoomTriggerDispatcher {
     // apart can straddle a millisecond boundary, and a message that addressed
     // two agents would then be answered by them in two different sweeps — the
     // second triggered by the first's reply rather than by the message itself.
-    const arrivedAt = Date.now();
+    // The run record's clock when there is one, which reads its deadlines.
+    const arrivedAt = this.line?.now() ?? Date.now();
     const selection = this.selectCandidates(room, entry, namedUnreachable);
     for (const candidate of selection.candidates) {
       this.collectOne(room, entry, candidate, arrivedAt);

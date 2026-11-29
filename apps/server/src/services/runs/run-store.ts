@@ -429,6 +429,7 @@ export class RunStore {
     const highest = this.db
       .select({ value: max(turnRuns.agentPlace) })
       .from(turnRuns)
+      .where(isNotNull(turnRuns.agentPlace))
       .get();
     return highest?.value ?? 0;
   }
