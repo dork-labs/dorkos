@@ -98,7 +98,7 @@ SIG_NAMESPACE=dorkos-security-review
 SIG_PRINCIPAL=security@dorkos
 
 usage() {
-  sed -n '4,6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {

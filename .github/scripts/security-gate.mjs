@@ -373,7 +373,7 @@ export function prGatesSignoff(number, sha, run = execFile) {
     run(
       'bash',
       [PR_GATES_CHECK, 'signoff', String(number), sha],
-      { env: process.env, timeout: 120_000, maxBuffer: 1 << 20 },
+      { env: process.env, timeout: 60_000, maxBuffer: 1 << 20 },
       (error, stdout, stderr) => {
         const said = `${stdout ?? ''}\n${stderr ?? ''}`
           .split('\n')
