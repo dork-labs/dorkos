@@ -63,23 +63,18 @@ export function createLocalBrowserMethods(
       const { rows } = await readAllPages(read, (page) => page.profiles, '/local-browser/profiles');
       return { profiles: rows.map((profile) => LocalBrowserProfileSchema.parse(profile)) };
     },
-    // Stays hand-written: the document leaves out its `sessionId` query (DOR-5473).
     bindLocalBrowserProfile: async (id, agentId, sessionId) =>
       LocalBrowserProfileSchema.parse(
-        await fetchJSON(
-          baseUrl,
-          `/local-browser${selected(`/profiles/${encodeURIComponent(id)}/agents`, sessionId)}`,
-          { method: 'POST', body: JSON.stringify({ agentId }) }
-        )
+        await api.call('localBrowser.createProfilesAgents', {
+          path: { id },
+          query: { sessionId },
+          body: { agentId },
+        })
       ),
-    // Stays hand-written: the document leaves out its `sessionId` query (DOR-5473).
-    unbindLocalBrowserProfile: async (id, agentId, sessionId) =>
+    // The route names the agent in the path and reads no chat.
+    unbindLocalBrowserProfile: async (id, agentId) =>
       LocalBrowserProfileSchema.parse(
-        await fetchJSON(
-          baseUrl,
-          `/local-browser${selected(`/profiles/${encodeURIComponent(id)}/agents/${encodeURIComponent(agentId)}`, sessionId)}`,
-          { method: 'DELETE' }
-        )
+        await api.call('localBrowser.deleteProfilesAgents', { path: { id, agentId } })
       ),
     forgetLocalBrowserSignIns: (id) =>
       api.call('localBrowser.createProfilesForgetSignIns', { path: { id: id ?? 'default' } }),

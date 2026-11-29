@@ -83,7 +83,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     await import('../../../mesh/pause/agent-pause.js');
   const { createRoomHarness, agentLookupFor, roomVoice } =
     await import('../../../rooms/__tests__/room-test-harness.js');
-  const { createSessionRoomTurnRunner } = await import('../../../rooms/room-turn-runner.js');
+  const { directRoomRunner } = await import('../../../rooms/__tests__/room-door.fixture.js');
   const { setRoomService } = await import('../../../rooms/index.js');
   const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
   const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
@@ -153,7 +153,8 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const runtime: ClaudeCodeRuntime = new ClaudeCodeRuntime(p.dorkHome, p.home);
   runtimeRegistry.register(runtime);
   runtime.setSessionSettings(runtimeRegistry);
-  const productionRunner = createSessionRoomTurnRunner({
+  // The production runner, starting its turns through the turn port's room launch (T10a).
+  const productionRunner = directRoomRunner({
     waitMs: () => 10000,
     ceilingMs: () => 15000,
   });

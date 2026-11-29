@@ -31,22 +31,19 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
   return {
     // --- Relay Message Bus ---
 
-    // Stays hand-written: the API document names the page's cursor `cursor`; the route sends `nextCursor` (DOR-5473).
-    listRelayMessages(filters?: {
+    async listRelayMessages(filters?: {
       subject?: string;
       status?: string;
       from?: string;
       cursor?: string;
       limit?: number;
     }): Promise<{ messages: unknown[]; nextCursor?: string }> {
-      const qs = buildQueryString({
-        subject: filters?.subject,
-        status: filters?.status,
-        from: filters?.from,
-        cursor: filters?.cursor,
-        limit: filters?.limit,
+      const { subject, from, cursor, limit } = filters ?? {};
+      // The document lists the three statuses the route takes; the caller's own type is a string.
+      const status = filters?.status as 'new' | 'cur' | 'failed' | undefined;
+      return await api.call('relay.listMessages', {
+        query: { subject, status, from, cursor, limit },
       });
-      return fetchJSON(baseUrl, `/relay/messages${qs}`);
     },
 
     async getRelayMessage(id: string): Promise<unknown> {
@@ -75,13 +72,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return await api.call('relay.listEndpoints', {});
     },
 
-    // Stays hand-written: the API document says the route answers `{ subject, created }`; it sends the whole endpoint, with no `created` (DOR-5473).
-    registerRelayEndpoint(subject: string): Promise<unknown> {
-      return fetchJSON(baseUrl, '/relay/endpoints', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject }),
-      });
+    async registerRelayEndpoint(subject: string): Promise<unknown> {
+      return await api.call('relay.createEndpoints', { body: { subject } });
     },
 
     async unregisterRelayEndpoint(subject: string): Promise<{ success: boolean }> {
@@ -100,15 +92,14 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       });
     },
 
-    // Stays hand-written: the API document gives the answer as three counts the route does not send (DOR-5473).
-    getRelayMetrics(): Promise<unknown> {
-      return fetchJSON(baseUrl, '/relay/metrics');
+    async getRelayMetrics(): Promise<unknown> {
+      return await api.call('relay.getMetrics', {});
     },
 
-    // Stays hand-written: the API document says the route answers `{ messages }`; it sends a bare list (DOR-5473).
-    listRelayDeadLetters(filters?: { endpointHash?: string }): Promise<unknown[]> {
-      const qs = buildQueryString({ endpointHash: filters?.endpointHash });
-      return fetchJSON(baseUrl, `/relay/dead-letters${qs}`);
+    async listRelayDeadLetters(filters?: { endpointHash?: string }): Promise<unknown[]> {
+      return await api.call('relay.getDeadLetters', {
+        query: { endpointHash: filters?.endpointHash },
+      });
     },
 
     listAggregatedDeadLetters(): Promise<{ groups: AggregatedDeadLetter[] }> {
@@ -229,15 +220,15 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return await api.call('relay.updateAdaptersConfig', { path: { id }, body: { config } });
     },
 
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
-    testRelayAdapterConnection(
+    async testRelayAdapterConnection(
       type: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean; error?: string; botUsername?: string }> {
-      return fetchJSON(baseUrl, '/relay/adapters/config-tests', {
-        method: 'POST',
-        body: JSON.stringify({ type, config }),
-      });
+      return (await api.call('relay.test_adapter_config', { body: { type, config } })) as {
+        ok: boolean;
+        error?: string;
+        botUsername?: string;
+      };
     },
 
     /** Fetch adapter lifecycle events by adapter instance ID. */
@@ -272,7 +263,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
+    // Stays hand-written: the generated body makes the defaulted fields (`label`,
+    // `enabled`, `roomId` and more) required, where the route lets them out (DOR-5473).
     createBinding(input: CreateBindingRequest): Promise<AdapterBinding> {
       return fetchJSON<{ binding: AdapterBinding }>(baseUrl, '/relay/bindings', {
         method: 'POST',
@@ -288,10 +280,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {
-      const r = (await api.call('relay.updateBindings', { path: { id }, body: updates })) as {
-        binding: AdapterBinding;
-      };
-      return r.binding;
+      const answer = await api.call('relay.updateBindings', { path: { id }, body: updates });
+      return (answer as { binding: AdapterBinding }).binding;
     },
 
     // Stays hand-written: `POST /api/relay/bindings/{id}/test` has no operationId (DOR-5473).

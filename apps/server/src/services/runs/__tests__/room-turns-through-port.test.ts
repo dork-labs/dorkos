@@ -1,0 +1,218 @@
+/**
+ * A room's turn through the turn port (spec `turns-survive-restarts` §3.10
+ * T10a, DOR-5221): the run record, its outbox and the computer face over the
+ * real dispatcher, with only the runtime faked.
+ *
+ * - A room run is handed over now and runs under the room's lock identity,
+ *   reading its turn through `watchSessionEvents`.
+ * - A busy chat does not keep it waiting: it is cancelled `refused_busy` and
+ *   answered `refused` in the same call, so the room retries on its own.
+ * - Its own room and member's last turn is waited out (DOR-1230).
+ * - It never counts toward the launch cap, in admission or at the computer face.
+ *
+ * @module services/runs/tests/room-turns-through-port
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RoomContextData } from '@dorkos/shared/additional-context';
+import type { SessionEvent } from '@dorkos/shared/session-stream';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import { ulid } from 'ulidx';
+import { ROOMS } from '../../../config/constants.js';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
+import type { DispatchSessionMessageOpts } from '../../session/launch/launch-session.js';
+import { createComputerTurnPort } from '../../session/turn-port/computer-turn-port.js';
+import { roomRequestOf } from '../../rooms/__tests__/room-door.fixture.js';
+import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
+import { countsTowardCap } from '../admission.js';
+import { getRunRecord, installRunRecord, type RunRecord } from '../index.js';
+import { TurnStartRefusedError } from '../turn-port.js';
+import {
+  AGENT,
+  answered,
+  chat,
+  fillMachine,
+  inner,
+  releases,
+  settle,
+  spinOff,
+  db,
+  useHandOverNow,
+} from './hand-over-now.fixture.js';
+
+useHandOverNow();
+
+const ROOM_ID = 'room-backend';
+const AUTHOR_ID = 'author-ana';
+const CONTEXT = { room: { id: ROOM_ID, kind: 'channel', name: 'Backend' } } as RoomContextData;
+
+let rooms: RunRecord;
+
+beforeEach(() => {
+  // The record over a computer face that launches room turns, as startup wires it.
+  const computer = createComputerTurnPort({
+    meshCore: () => ({
+      getProjectPath: (id: string) => (id === AGENT.id ? AGENT.home : undefined),
+      listWithPaths: () =>
+        [{ id: AGENT.id, name: 'relay-scout', projectPath: AGENT.home }] as never,
+    }),
+    roomSessionPlace: () => undefined,
+    roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: async () => inner.type },
+  });
+  installRunRecord(db, {
+    epoch: '01BOOTEPOCHROOMTURNS000000',
+    computer: () => computer,
+    agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
+    admission: { admission: { pausedAgent: () => undefined, machineFull: isAgentLaunchCapFull } },
+  });
+  rooms = getRunRecord()!;
+});
+
+/** A room's turn for the agent in a chat, as the room runner starts it. */
+function roomTurn(sessionId: string, content: string): StartTurnInput {
+  return {
+    sessionId,
+    cwd: AGENT.home,
+    content,
+    origin: { kind: 'room', externalAuthor: false },
+    tier: 'owner',
+    endIfBusy: true,
+    room: {
+      roomId: ROOM_ID,
+      authorId: AUTHOR_ID,
+      turnId: ulid(),
+      agentPath: AGENT.home,
+      bound: true,
+      aheadOfMain: null,
+      context: JSON.stringify(CONTEXT),
+    },
+  };
+}
+
+/** Hand a room turn over, watching its events from before the hand-over, as the runner does. */
+async function handRoomTurn(sessionId: string, content: string) {
+  const runId = ulid();
+  const heard: SessionEvent[] = [];
+  let ended = false;
+  rooms.port.watchSessionEvents(
+    runId,
+    (event) => heard.push(event),
+    () => {
+      ended = true;
+    }
+  );
+  const answer = await rooms.handOver(roomTurn(sessionId, content), { runId });
+  return { runId, answer, heard, isEnded: () => ended };
+}
+
+describe('a room’s turn through the turn port', () => {
+  it('is handed over now, runs under the room’s identity, and is read through its events', async () => {
+    const sessionId = chat();
+    const turn = await handRoomTurn(sessionId, '@ana is the build green?');
+    expect(turn.answer).toMatchObject({ kind: 'handed', runId: turn.runId });
+    // The room context holds the room's words, so it is never saved with the run.
+    const saved = rooms.effects.listForRun(turn.runId).find((e) => e.kind === 'start_turn');
+    expect(saved?.payload).toMatchObject({ room: { roomId: ROOM_ID, authorId: AUTHOR_ID } });
+    expect((saved?.payload as { room?: object }).room).not.toHaveProperty('context');
+    await settle();
+    expect(answered).toEqual(['@ana is the build green?']);
+    expect(inner.acquireLock.mock.calls.map((call) => call[1])).toContain(ROOMS.CLIENT_ID);
+    releases.splice(0).forEach((release) => release());
+    await settle();
+    expect(turn.heard.map((event) => event.type)).toContain('text_delta');
+    expect(turn.heard.at(-1)?.type).toBe('turn_end');
+    expect(turn.isEnded()).toBe(true);
+    expect(rooms.store.get(turn.runId)).toMatchObject({ status: 'ended', ending: 'completed' });
+  });
+
+  it('stays handed when passing it to the worker fails after the computer took it', async () => {
+    const sessionId = chat();
+    const runId = ulid();
+    const read = rooms.effects.openStartOf.bind(rooms.effects);
+    // The first read builds the request; the second, after the computer face
+    // took the run, is the hand-on to the worker.
+    let reads = 0;
+    const reopen = vi.spyOn(rooms.effects, 'openStartOf').mockImplementation((id) => {
+      reads += 1;
+      if (reads > 1) throw new Error('SQLITE_BUSY: database is locked');
+      return read(id);
+    });
+    const answer = await rooms.handOver(roomTurn(sessionId, '@ana is the build green?'), { runId });
+    reopen.mockRestore();
+    expect(answer).toMatchObject({ kind: 'handed', runId });
+    await settle();
+    expect(answered).toEqual(['@ana is the build green?']);
+  });
+
+  it('ends at once, refused, when another caller’s run holds the chat', async () => {
+    const sessionId = chat();
+    expect(await rooms.handOver(spinOff(sessionId, 'From Scout: tidy the tests'))).toMatchObject({
+      kind: 'handed',
+    });
+    await settle();
+    const turn = await handRoomTurn(sessionId, '@ana is the build green?');
+    expect(turn.answer).toMatchObject({ kind: 'refused', reason: 'chat_busy' });
+    expect(rooms.store.get(turn.runId)).toMatchObject({
+      status: 'cancelled',
+      endingDetail: { cancelledBecause: 'refused_busy' },
+    });
+    // Nothing left to hand it over later: the room retries on its own.
+    expect(rooms.effects.openStartOf(turn.runId)).toBeUndefined();
+    expect(answered).toEqual(['From Scout: tidy the tests']);
+  });
+
+  it('waits out its own room and member’s last turn, and runs next (DOR-1230)', async () => {
+    const sessionId = chat();
+    const first = await handRoomTurn(sessionId, '@ana is the build green?');
+    expect(first.answer).toMatchObject({ kind: 'handed' });
+    await settle();
+    const again = await handRoomTurn(sessionId, '@ana and the styles?');
+    expect(again.answer).toMatchObject({ kind: 'handed' });
+    expect(rooms.store.get(again.runId)?.status).not.toBe('cancelled');
+    await settle();
+    // It waits: the runtime has seen only the first turn's words so far.
+    expect(answered).toEqual(['@ana is the build green?']);
+    releases.splice(0).forEach((release) => release());
+    await settle();
+    await rooms.worker.runOnce();
+    await settle();
+    expect(answered).toEqual(['@ana is the build green?', '@ana and the styles?']);
+  });
+
+  it('never waits for the launch cap: a full machine still hands it over', async () => {
+    fillMachine();
+    const turn = await handRoomTurn(chat(), '@ana is the build green?');
+    expect(turn.answer).toMatchObject({ kind: 'handed' });
+    expect(countsTowardCap({ kind: 'room', externalAuthor: false })).toBe(false);
+    expect(countsTowardCap({ kind: 'room', externalAuthor: true })).toBe(false);
+  });
+
+  it('never counts toward the launch cap at the computer face either', async () => {
+    const launched: DispatchSessionMessageOpts[] = [];
+    const face = createComputerTurnPort({
+      meshCore: () => undefined,
+      roomSessionPlace: () => undefined,
+      dispatch: async (opts) => {
+        launched.push(opts);
+        return {
+          accepted: true,
+          queued: false,
+          queuePosition: 0,
+          outcome: { requested: 'auto', applied: 'turn' },
+        } as never;
+      },
+    });
+    // A room's run that reaches the launch path itself (no room block), as a
+    // continuation would: told not to take a launch slot.
+    await face.handOver!({
+      ...roomRequestOf({ ...roomTurn(chat(), 'carry on'), room: undefined }, ulid()),
+    });
+    expect(launched[0]?.countsTowardLaunchCap).toBe(false);
+  });
+
+  it('is the only origin that may end its run when the chat is busy', () => {
+    const sessionId = chat();
+    expect(() =>
+      rooms.port.start({ ...spinOff(sessionId, 'tidy'), endIfBusy: true } as StartTurnInput)
+    ).toThrow(TurnStartRefusedError);
+  });
+});

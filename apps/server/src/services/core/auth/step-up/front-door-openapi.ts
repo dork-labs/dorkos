@@ -9,6 +9,12 @@ import {
 } from '@dorkos/shared/step-up';
 import { z } from 'zod';
 import { CommunityShortNameSchema } from '@dork-labs/cloud-api';
+import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
+import {
+  AdapterTestRequestSchema,
+  CreateBindingRequestSchema,
+  UpdateBindingRequestSchema,
+} from '@dorkos/shared/relay-schemas';
 
 import { problemResponse } from '../../openapi/problem-openapi.js';
 
@@ -134,8 +140,34 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
   'post /api/cloud/communities/{communityId}/restorations': 'cloud.restore_community',
 };
 
+/**
+ * The bodies the chat-route and key routes read (`routes/relay-adapters.ts`,
+ * `routes/relay-adapter-setting-routes.ts`, `routes/runtimes.ts`,
+ * `routes/runtimes-doe-setup.ts`), documented as they are sent. The key bodies
+ * mirror the routes' own schemas, which the routes keep.
+ */
+const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
+  '/api/relay/bindings': CreateBindingRequestSchema,
+  '/api/relay/bindings/{id}': UpdateBindingRequestSchema,
+  '/api/relay/adapters/config-tests': AdapterTestRequestSchema,
+  '/api/runtimes/opencode/openrouter/key': z.object({ key: z.string().min(1) }),
+  '/api/runtimes/opencode/provider/credential': z.object({
+    providerId: z.string().min(1),
+    secret: z.string().describe('Empty keeps the saved key and changes only the address.'),
+    baseURL: z.string().nullable().optional(),
+  }),
+  '/api/runtimes/{type}/credential': z.object({
+    secret: z.string().min(1),
+    inference: DoeInferenceConfigSchema.optional().describe(
+      'The model settings. `doe` needs them and takes nothing else; other runtimes ignore them.'
+    ),
+  }),
+};
+
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */
 function nativeBody(path: string): z.ZodType {
+  const read = READ_BODIES[path];
+  if (read) return read;
   if (path === '/api/remote-access/mode')
     return z.object({ mode: z.enum(['off', 'byo', 'managed']) });
   if (path === '/api/lan-access') return z.object({ enabled: z.boolean() });

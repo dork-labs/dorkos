@@ -13512,8 +13512,37 @@
           "from"
         ]
       },
-      "RelayEnvelope": {
+      "EndpointRegistration": {
         "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ]
+      },
+      "InboxStatusFilter": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "delivered",
+          "failed",
+          "all"
+        ],
+        "default": "pending",
+        "description": "Filter messages by status. Defaults to \"pending\" (deliverable, unread messages) so budget-rejected failures never surface silently next to real deliverables. Pass \"failed\" to see budget-rejected/dead-lettered messages, \"delivered\" for already-read ones (metadata only — the payload is removed once a message completes), or \"all\" for every status."
+      },
+      "RelayEnvelope": {
+        "type": [
+          "object",
+          "null"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -13547,7 +13576,8 @@
           "from",
           "budget",
           "createdAt"
-        ]
+        ],
+        "description": "Null when it can’t be read"
       },
       "RelayBudget": {
         "type": "object",
@@ -13583,32 +13613,6 @@
           "ttl",
           "callBudgetRemaining"
         ]
-      },
-      "EndpointRegistration": {
-        "type": "object",
-        "properties": {
-          "subject": {
-            "type": "string",
-            "minLength": 1
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "subject"
-        ]
-      },
-      "InboxStatusFilter": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "delivered",
-          "failed",
-          "all"
-        ],
-        "default": "pending",
-        "description": "Filter messages by status. Defaults to \"pending\" (deliverable, unread messages) so budget-rejected failures never surface silently next to real deliverables. Pass \"failed\" to see budget-rejected/dead-lettered messages, \"delivered\" for already-read ones (metadata only — the payload is removed once a message completes), or \"all\" for every status."
       },
       "AgentManifest": {
         "type": "object",
@@ -22082,6 +22086,94 @@
           "createdAt",
           "busy"
         ]
+      },
+      "CreateBindingRequest": {
+        "type": "object",
+        "properties": {
+          "adapterId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "chatId": {
+            "type": "string"
+          },
+          "channelType": {
+            "$ref": "#/components/schemas/ChannelType"
+          },
+          "platformChatType": {
+            "$ref": "#/components/schemas/PlatformChatType"
+          },
+          "sessionStrategy": {
+            "$ref": "#/components/schemas/SessionStrategy"
+          },
+          "label": {
+            "type": "string",
+            "default": ""
+          },
+          "permissionMode": {
+            "$ref": "#/components/schemas/PermissionMode"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "canInitiate": {
+            "type": "boolean",
+            "default": false
+          },
+          "canReply": {
+            "type": "boolean",
+            "default": true
+          },
+          "canReceive": {
+            "type": "boolean",
+            "default": true
+          },
+          "notifyOnTaskComplete": {
+            "type": "boolean",
+            "default": true
+          },
+          "bridge": {
+            "type": "string",
+            "enum": [
+              "off",
+              "room"
+            ],
+            "default": "off"
+          },
+          "roomId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "adapterId",
+          "agentId"
+        ]
+      },
+      "AdapterTestRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ]
       }
     }
   },
@@ -29180,8 +29272,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {}
+                "$ref": "#/components/schemas/CreateBindingRequest"
               }
             }
           }
@@ -31585,6 +31676,16 @@
             "required": true,
             "name": "sessionId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Project directory (boundary-checked)."
+            },
+            "required": false,
+            "description": "Project directory (boundary-checked).",
+            "name": "cwd",
+            "in": "query"
           }
         ],
         "responses": {
@@ -31627,6 +31728,16 @@
             "required": true,
             "name": "sessionId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Project directory (boundary-checked)."
+            },
+            "required": false,
+            "description": "Project directory (boundary-checked).",
+            "name": "cwd",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -34096,6 +34207,16 @@
             "required": true,
             "name": "sessionId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Project directory (boundary-checked)."
+            },
+            "required": false,
+            "description": "Project directory (boundary-checked).",
+            "name": "cwd",
+            "in": "query"
           }
         ],
         "responses": {
@@ -35469,6 +35590,24 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "notificationId": {
+                    "type": "string",
+                    "description": "The notice that named the change."
+                  }
+                },
+                "required": [
+                  "notificationId"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The schedule, back on its old mode",
@@ -35476,6 +35615,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No notice, or one that names no change to this schedule",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -36076,7 +36225,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Array of messages with cursor",
+            "description": "One page of index rows, and the cursor of the next page when there is one",
             "content": {
               "application/json": {
                 "schema": {
@@ -36085,10 +36234,52 @@
                     "messages": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/RelayEnvelope"
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "endpointHash": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "delivered",
+                              "failed"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sender": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "endpointHash",
+                          "status",
+                          "createdAt",
+                          "expiresAt"
+                        ]
                       }
                     },
-                    "cursor": {
+                    "nextCursor": {
                       "type": "string"
                     }
                   },
@@ -36378,7 +36569,7 @@
         },
         "responses": {
           "201": {
-            "description": "Endpoint registered",
+            "description": "The registered endpoint",
             "content": {
               "application/json": {
                 "schema": {
@@ -36387,13 +36578,25 @@
                     "subject": {
                       "type": "string"
                     },
-                    "created": {
-                      "type": "boolean"
+                    "hash": {
+                      "type": "string",
+                      "description": "The same value as `subject`, kept for older callers."
+                    },
+                    "maildirPath": {
+                      "type": "string"
+                    },
+                    "registeredAt": {
+                      "type": "string"
+                    },
+                    "owner": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "subject",
-                    "created"
+                    "hash",
+                    "maildirPath",
+                    "registeredAt"
                   ]
                 }
               }
@@ -36617,25 +36820,38 @@
         ],
         "responses": {
           "200": {
-            "description": "Dead-letter messages",
+            "description": "The dead letters, as a list",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "messages": {
-                      "type": "array",
-                      "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "messageId": {
+                        "type": "string"
+                      },
+                      "endpointHash": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "failedAt": {
+                        "type": "string"
+                      },
+                      "envelope": {
                         "$ref": "#/components/schemas/RelayEnvelope"
                       }
                     },
-                    "cursor": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "messages"
-                  ]
+                    "required": [
+                      "messageId",
+                      "endpointHash",
+                      "reason",
+                      "failedAt",
+                      "envelope"
+                    ]
+                  }
                 }
               }
             }
@@ -36666,17 +36882,35 @@
                     "totalMessages": {
                       "type": "number"
                     },
-                    "totalEndpoints": {
-                      "type": "number"
+                    "byStatus": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
                     },
-                    "totalDeadLetters": {
-                      "type": "number"
+                    "bySubject": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "subject",
+                          "count"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "totalMessages",
-                    "totalEndpoints",
-                    "totalDeadLetters"
+                    "byStatus",
+                    "bySubject"
                   ]
                 }
               }
@@ -112159,8 +112393,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {}
+                "$ref": "#/components/schemas/AdapterTestRequest"
               }
             }
           }

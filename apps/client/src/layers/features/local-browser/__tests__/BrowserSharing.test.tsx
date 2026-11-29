@@ -96,11 +96,7 @@ it('stops sharing before reopening the agent’s own browser', async () => {
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Stop sharing' }));
   await waitFor(() =>
-    expect(transport.unbindLocalBrowserProfile).toHaveBeenCalledExactlyOnceWith(
-      'default',
-      'atlas',
-      'example-chat'
-    )
+    expect(transport.unbindLocalBrowserProfile).toHaveBeenCalledExactlyOnceWith('default', 'atlas')
   );
   expect(transport.openLocalBrowser).toHaveBeenCalledWith({
     mode: 'new-window',
@@ -125,11 +121,7 @@ it('keeps Stop sharing available after reopening the agent’s own profile', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Stop sharing' }));
   expect(screen.queryByRole('button', { name: 'Share yours' })).toBeNull();
   await waitFor(() =>
-    expect(transport.unbindLocalBrowserProfile).toHaveBeenCalledExactlyOnceWith(
-      'default',
-      'atlas',
-      'example-chat'
-    )
+    expect(transport.unbindLocalBrowserProfile).toHaveBeenCalledExactlyOnceWith('default', 'atlas')
   );
 });
 

@@ -11,7 +11,11 @@
  * @module services/runs/effects/start-payload
  */
 import { z } from 'zod';
-import { StartTurnInputSchema, type StartTurnInput } from '@dorkos/shared/turn-port';
+import {
+  RoomTurnSchema,
+  StartTurnInputSchema,
+  type StartTurnInput,
+} from '@dorkos/shared/turn-port';
 
 const fields = StartTurnInputSchema.shape;
 
@@ -35,6 +39,9 @@ export const StartPayloadSchema = z
     relay: fields.relay,
     launcher: fields.launcher,
     newDirectChat: fields.newDirectChat,
+    // A room turn's fields, saved without its context, which stays in this process (T10).
+    room: RoomTurnSchema.omit({ context: true }).optional(),
+    endIfBusy: StartTurnInputSchema.shape.endIfBusy,
     content: fields.content.optional(),
   })
   .transform(({ content: _content, ...payload }) => payload);
@@ -56,7 +63,10 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
     sourceRef: _sourceRef,
     notAfter: _notAfter,
     askedByRef: _askedByRef,
+    room,
     ...payload
   } = start;
-  return payload;
+  if (!room) return payload;
+  const { context: _context, ...saved } = room;
+  return { ...payload, room: saved };
 }

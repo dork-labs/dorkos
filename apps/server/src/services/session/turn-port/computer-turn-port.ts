@@ -80,6 +80,7 @@ import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { isRunHeld, turnFacts } from './facts.js';
 import { stopRunTurn } from './run-events.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
+import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
 
 /** What the computer face needs at startup. */
 export interface ComputerTurnPortDeps {
@@ -89,6 +90,8 @@ export interface ComputerTurnPortDeps {
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
   /** The launch path; tests stand in a thinner one. */
   dispatch?: (opts: DispatchSessionMessageOpts) => Promise<DispatchSessionMessageResult>;
+  /** What a room turn's launch needs (T10); without it this computer refuses room turns. */
+  roomLaunch?: RoomLaunchDeps;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -189,6 +192,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
   async function handOver(input: unknown): Promise<HandOverResult> {
     const request = TurnStartRequestSchema.parse(input);
     if (holds(request.runId)) return { answer: { refused: 'already_held' } };
+    if (request.room) return handOverRoom(request, request.room);
     // A continuation after a restart (attempt 2 on) carries DorkOS's own
     // words, never a person's: they stay at their source, out of every
     // composer, whatever origin it copied from the turn it picks up (§7.3).
@@ -197,8 +201,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     const chatBusy = live !== undefined && live !== request.runId;
     if (!composer && chatBusy) return { answer: { refused: 'chat_busy' } };
     if (request.prepare || request.additionalDirectories) {
-      // Each arrives with the caller that first sets it (rooms, T10).
-      throw new Error('This computer face does not take launch options yet');
+      // Only a room's turn launches with them (T10, `handOverRoom`).
+      throw new Error('Only a room’s turn carries launch options');
     }
     if (request.task && request.origin.kind !== 'schedule') {
       throw new Error('Only a schedule’s run carries a task’s level');
@@ -236,7 +240,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       roomSessionPlace: deps.roomSessionPlace(),
       ...(request.launcher ? { launcher: request.launcher } : {}),
       // A composer's words into a busy chat add no turn beside the running one.
-      countsTowardLaunchCap: !personTyped(request.origin) && !(composer && chatBusy),
+      countsTowardLaunchCap:
+        !personTyped(request.origin) && request.origin.kind !== 'room' && !(composer && chatBusy),
       ...(request.permissionCeiling !== undefined
         ? { permissionCeiling: request.permissionCeiling }
         : {}),
@@ -288,6 +293,24 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         ...(result.warnings ? { warnings: result.warnings } : {}),
       },
     };
+  }
+  /**
+   * A room's turn (T10): its own launch, which decides a busy chat as the room
+   * always has (`'refuse-foreign'` under the room's lock identity). It never
+   * counts toward the launch cap, as no room turn ever has.
+   */
+  async function handOverRoom(
+    request: TurnStartRequest,
+    room: NonNullable<TurnStartRequest['room']>
+  ): Promise<HandOverResult> {
+    if (request.origin.kind !== 'room') throw new Error('Only a room’s run carries a room turn');
+    if (!deps.roomLaunch) throw new Error('This computer does not launch room turns yet');
+    inFlight.add(request.runId);
+    try {
+      return await launchRoomTurn(deps.roomLaunch, { ...request, room });
+    } finally {
+      inFlight.delete(request.runId);
+    }
   }
   return {
     holds,
