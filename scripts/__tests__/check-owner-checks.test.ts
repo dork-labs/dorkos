@@ -239,6 +239,7 @@ describe('the baseline only falls', () => {
     expect(EXEMPT).toEqual([
       'services/core/member-checks/',
       'startup/steps/computer-owner.ts',
+      'startup/member-directory.ts',
       'services/core/person-gate/person-gate.ts',
       'startup/person-gate.ts',
     ]);

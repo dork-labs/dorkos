@@ -88,6 +88,16 @@ describe('GET /api/team', () => {
     ownerAuthorId = registry.bindOwner(OWNER_USER_ID).id;
   });
 
+  it('pages the roster in its own order, and refuses a cursor it did not give', async () => {
+    const server = fixtureTarget.mount(app());
+    const first = await request(server).get('/api/team?limit=2');
+    const rest = await request(server).get('/api/team').query({ cursor: first.body.nextCursor });
+    const ids = [...first.body.members, ...rest.body.members].map((m: { id: string }) => m.id);
+    expect(ids).toEqual([ownerAuthorId, 'agent-ana', 'agent-dorkbot']);
+    expect(rest.body.nextCursor).toBeNull();
+    expect((await request(server).get('/api/team?cursor=bm9wZQ')).status).toBe(400);
+  });
+
   it('serves one roster of people and agents', async () => {
     const res = await request(fixtureTarget.mount(app())).get('/api/team');
 

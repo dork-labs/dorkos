@@ -13,16 +13,19 @@
  */
 import { z } from 'zod';
 import { WorkspaceSchema, WorktreeScanResultSchema } from '@dorkos/shared/workspace';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 
 import { logger } from '../../lib/logger.js';
+import { assertPageCursor, pageInOwnOrder } from '../../lib/paging/keyset-page.js';
 import { readerFor } from '../audit/audit-capabilities.js';
 import { auditTrail } from '../audit/audit-trail.js';
 import { readableSessionIds } from '../audit/session-visibility.js';
 import {
   CapabilityToolError,
   defineCapability,
+  invalidCursor,
   type CapabilityDomain,
-} from '../core/capabilities/index.js';
+} from '../core/capabilities/capability-definition.js';
 import { getWorkspaceManager, getWorkspaceRoot, scanWorktrees } from './index.js';
 
 /** `workspaces.list`: every workspace, or one project's, with the chats in each. */
@@ -58,6 +61,9 @@ export const workspacesListCapability = defineCapability({
   },
 });
 
+/** The scan's list name, bound into its cursors. */
+const SCAN_LIST = 'workspaces:disk-checkouts';
+
 /** `workspaces.scan`: the real checkouts on disk under the workspace root. */
 export const workspacesScanCapability = defineCapability({
   id: 'workspaces.scan',
@@ -65,14 +71,24 @@ export const workspacesScanCapability = defineCapability({
   description:
     'Scan the workspace root and report every git checkout there: branch, uncommitted ' +
     'changes, ahead/behind and last commit. Writes to none of them. A checkout git cannot ' +
-    'describe is reported with `readable: false` rather than left out.',
+    'describe is reported with `readable: false` rather than left out. A page at a time, in ' +
+    'the scan’s order (newest commit first within each project): pass `nextCursor` back as ' +
+    '`cursor` for the next page. Each page scans again, so a checkout made or removed while ' +
+    'paging can repeat or be missed; `root` and `warnings` ride every page.',
   tier: 'observe',
   area: null,
   areaNote: 'reading',
-  input: z.object({}),
-  output: WorktreeScanResultSchema,
+  input: PageQuerySchema,
+  output: WorktreeScanResultSchema.extend({ nextCursor: nextCursorOutput }),
   surfaces: { http: { method: 'get', path: '/api/workspaces/disk-checkouts' } },
-  invoke: async () => scanWorktrees(getWorkspaceRoot()),
+  invoke: async (_deps, input) => {
+    // A scan runs git in every checkout, so a cursor this list did not give is
+    // refused before it starts. Every reader sees the same disk: a plain cursor.
+    assertPageCursor(SCAN_LIST, input.cursor, invalidCursor);
+    const { worktrees, ...alongside } = await scanWorktrees(getWorkspaceRoot());
+    const page = pageInOwnOrder(SCAN_LIST, worktrees, (entry) => entry.path, input, invalidCursor);
+    return { ...alongside, worktrees: page.items, nextCursor: page.nextCursor };
+  },
 });
 
 /** `workspaces.pin`: keep a workspace at the top of the list, or stop. */

@@ -165,7 +165,8 @@ describe('TaskStore', () => {
 
       expect(run).toMatchObject({ scheduleId: taskId1, status: 'running', finishedAt: null });
       expect(store.listRuns({ taskId: taskId1 })).toHaveLength(2);
-      expect(store.listRuns({ limit: 2, offset: 2 })).toHaveLength(1);
+      const [, second] = store.listRuns({ limit: 2 });
+      expect(store.listRuns({ after: [second!.createdAt, second!.id] })).toHaveLength(1);
       expect(store.countRuns()).toBe(3);
       expect(store.countRuns(taskId2)).toBe(1);
     });

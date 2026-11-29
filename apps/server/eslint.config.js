@@ -57,6 +57,20 @@ const REGISTRY_BIND_BANS = [
   },
 ];
 
+// Only the startup file that makes the member directory may fill the port's slot
+// (member-checks G4, DOR-5334; Security t2d, the same ruling as the person gate's
+// slot): `startup/member-directory.ts` is on Security's list and the port's other
+// importers are not, so no call site may hand in another directory. The port's own
+// file and the member-checks barrel are both named; the barrel does not re-export
+// it. Tests may set it. Rides `@typescript-eslint/no-restricted-imports` with the
+// middleware ban, so the services block below carries both.
+const MEMBER_DIRECTORY_SLOT_BAN = {
+  regex: '(?:^|/)(?:member-directory|member-checks(?:/index)?)(?:\\.js)?$',
+  importNames: ['setMemberDirectory'],
+  message:
+    'Only startup/member-directory.ts fills the member directory (member-checks G4). Call wireMemberDirectory(), which always builds its own directory.',
+};
+
 // Only the startup step that builds the owner's account id reader may hand it to the
 // capability caller (DOR-5313; Security t2d, the same ruling as the other slot setters):
 // any other module setting it could make a person caller name another account. Tests
@@ -590,7 +604,8 @@ export default defineConfig([
 
   // The middleware ban (`MIDDLEWARE_BAN`) for every service. Not `services/spaces/**`: it is
   // frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).
-  // Tests are exempt: they mount a chain step to drive a service.
+  // Tests are exempt: they mount a chain step to drive a service. The slot and bind bans ride
+  // along, since this block sets the rule.
   {
     files: ['src/services/**/*.{ts,tsx}'],
     ignores: ['src/services/spaces/**', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
@@ -602,6 +617,7 @@ export default defineConfig([
             MIDDLEWARE_BAN,
             PERSON_GATE_SLOT_BAN,
             ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
           ],
         },
@@ -609,9 +625,12 @@ export default defineConfig([
     },
   },
   // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`), the registry bind bans
-  // (`REGISTRY_BIND_BANS`) and the caller's owner reader slot ban
-  // (`CALLER_OWNER_READER_SLOT_BAN`) everywhere else in the server. The three startup files
-  // that may import one of them get their own block below, keeping the others.
+  // (`REGISTRY_BIND_BANS`), the member directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`)
+  // and the capability caller's owner reader slot ban (`CALLER_OWNER_READER_SLOT_BAN`)
+  // everywhere else in the server, `services/spaces/**` included (a lint rule over it, no
+  // change to its code). The four startup files that may import one of them get their own
+  // block below, keeping the other bans (`__tests__/member-directory-slot-lint.test.ts` and
+  // `__tests__/caller-owner-reader-lint.test.ts` pin the two slot bans' reach).
   {
     files: [
       'src/*.{ts,tsx}',
@@ -629,7 +648,14 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS, CALLER_OWNER_READER_SLOT_BAN] },
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
@@ -638,7 +664,13 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [...REGISTRY_BIND_BANS, CALLER_OWNER_READER_SLOT_BAN] },
+        {
+          patterns: [
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
@@ -647,17 +679,28 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, CALLER_OWNER_READER_SLOT_BAN] },
+        {
+          patterns: [PERSON_GATE_SLOT_BAN, MEMBER_DIRECTORY_SLOT_BAN, CALLER_OWNER_READER_SLOT_BAN],
+        },
       ],
     },
   },
-  // The step that sets the caller's owner reader keeps the other two bans.
+  {
+    files: ['src/startup/member-directory.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS, CALLER_OWNER_READER_SLOT_BAN] },
+      ],
+    },
+  },
+  // The step that sets the capability caller's owner reader keeps the other bans.
   {
     files: ['src/startup/steps/core-stores.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS] },
+        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS, MEMBER_DIRECTORY_SLOT_BAN] },
       ],
     },
   },

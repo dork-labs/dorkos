@@ -49,6 +49,13 @@ export type Member =
       level: MemberLevel;
       /** The level of the member who owns the agent, in the same space (M6). */
       ownerLevel: MemberLevel;
+      /**
+       * The agent's id, or `null` when it could not be found for a verified identity
+       * (spec `member-checks` §6.3, as built). Membership is decided by the verified
+       * identity, never by this id: nothing may decide by it until it says what `null`
+       * answers. Item 16 needs it non-null (DOR-5316).
+       */
+      agentId: string | null;
     };
 
 /** What the member wants to do: the capability's own id, its fixed tier, and the area this call touches. */
