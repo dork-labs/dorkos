@@ -168,15 +168,6 @@ describe('one seat per agent per room, and the hand-off', () => {
   let setupPromise: Promise<void> | undefined;
   let ownedService: RoomService | undefined;
 
-  /**
-   * Seat Bo in #dorkos on this chat. The setup's "morning" already bound a seat
-   * when its waiting run was saved (T10b), so this moves it.
-   */
-  function seatBoAt(sessionId: string): void {
-    store.bindRoomSession(dorkos.id, bo, sessionId, new Date().toISOString());
-    store.rebindRoomSession(dorkos.id, bo, sessionId);
-  }
-
   /** Post as Bo from `sessionId`, the way the in-session server calls. */
   async function postAsBo(sessionId: string, input: Record<string, unknown>): Promise<PostResult> {
     const { recordFixturePublicSource } = await import('./durable-handoff-fixture.js');
@@ -412,7 +403,8 @@ describe('one seat per agent per room, and the hand-off', () => {
   });
 
   it('a second session of the same agent cannot post: its post goes to the seat', async () => {
-    seatBoAt('bo-seat');
+    // The setup's "morning" bound Bo's seat when its waiting run was saved (T10b).
+    store.rebindRoomSession(dorkos.id, bo, 'bo-seat');
     seatPostsDraft();
 
     const result = await postAsBo('bo-second', { roomId: dorkos.id, text: 'stale plan, again' });
@@ -429,7 +421,8 @@ describe('one seat per agent per room, and the hand-off', () => {
   });
 
   it('the seat itself posts as written, with no label', async () => {
-    seatBoAt('bo-seat');
+    // The setup's "morning" bound Bo's seat when its waiting run was saved (T10b).
+    store.rebindRoomSession(dorkos.id, bo, 'bo-seat');
 
     await expect(
       postAsBo('bo-seat', { roomId: dorkos.id, text: 'deploy green', confirm: true })

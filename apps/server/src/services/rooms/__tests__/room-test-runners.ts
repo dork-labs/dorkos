@@ -139,6 +139,19 @@ export interface ScriptedTurnRunner extends RoomTurnRunner {
 }
 
 /**
+ * A runner that says nothing and keeps every turn's request in `into`, for a
+ * test that reads what each turn was asked.
+ *
+ * @param into - Where each request goes.
+ */
+export function recordingRunner(into: RoomTurnRequest[]): ScriptedTurnRunner {
+  return scriptedRunner((request) => {
+    into.push(request);
+    return null;
+  });
+}
+
+/**
  * Build a runner that says `reply(request)` in the room for every turn, minting
  * a session id the first time each `(room, agent)` pair answers.
  *

@@ -205,9 +205,7 @@ describe('a room turn that speaks only through the tool', () => {
       // all from T10b; a failure is the refusal that still does.)
       let refuse = false;
       open(
-        outcomeRunner(() =>
-          refuse ? { text: null, unanswered: 'failed' as const } : { text: null }
-        )
+        outcomeRunner(() => ({ text: null, ...(refuse ? { unanswered: 'failed' as const } : {}) }))
       );
 
       await seedAndSettle('@ana are you there?');
