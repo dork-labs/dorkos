@@ -429,6 +429,34 @@ for (const [match, miss] of [
     'apps/server/src/services/core/mcp-tool-tier.ts',
   ],
   ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
+  // The owner-checks ratchet: its rule, its classed baseline and its checker (DOR-5331).
+  ['apps/server/eslint-rules/owner-checks.js', 'apps/server/eslint-rules/owner-checks.jsx'],
+  [
+    'apps/server/eslint-rules/owner-checks.baseline.json',
+    'apps/server/eslint-rules/owner-checks.baseline.json.bak',
+  ],
+  ['scripts/owner-checks/check-owner-checks.ts', 'scripts/owner-check/check-owner-checks.ts'],
+  // The ratchet registry and runner: dropping the entry turns the ratchet off (DOR-5331).
+  ['scripts/ratchets/registry.ts', 'scripts/ratchets/registry.tsx'],
+  ['scripts/ratchets/ratchet.ts', 'scripts/ratchets/ratchets.ts'],
+  // Who the owner is for rooms, and the room turn labelled as the person's (DOR-5331).
+  [
+    'apps/server/src/services/rooms/author-registry.ts',
+    'apps/server/src/services/rooms/author-registry.tsx',
+  ],
+  [
+    'apps/server/src/services/rooms/operator-author.ts',
+    'apps/server/src/services/rooms/operator-authors.ts',
+  ],
+  [
+    'apps/server/src/services/rooms/room-trigger/turn-starter.ts',
+    'apps/server/src/services/rooms/room-trigger/turn-starters.ts',
+  ],
+  // The room caller functions, which map the member directory's answer back (G4, DOR-5334).
+  [
+    'apps/server/src/services/rooms/service/room-caller-author.ts',
+    'apps/server/src/services/rooms/service/room-caller-authors.ts',
+  ],
   // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
   [
     'apps/server/src/services/core/agent-computer/agent-writes.ts',
