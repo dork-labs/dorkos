@@ -4,10 +4,10 @@
  *
  * The one program verb: making, changing and revoking a program never happen
  * here. The list is the person's own, so it works only where the server
- * counts the caller as the person; a call that carries a key (the saved
- * `<dork home>/api-key` or `DORKOS_API_KEY`) is that program, and a program
- * never sees programs, so it is told so. No answer carries a key, and this
- * prints none.
+ * counts the caller as the person. A call that carries a key (the saved
+ * `<dork home>/api-key` or `DORKOS_API_KEY`) is that program, and one from an
+ * agent's shell carries its agent token; neither is the person, so both are
+ * told only a person can. No answer carries a key, and this prints none.
  *
  * @module commands/program
  */
@@ -35,8 +35,8 @@ Examples:
   dorkos program list
   dorkos program list --json`;
 
-/** What the person is told when the server says only a person may list programs. */
-export const PROGRAMS_PERSON_ONLY = 'Only a person can see programs, and this command sent a key.';
+/** What a key or an agent is told when the server says only a person may list programs. */
+export const PROGRAMS_PERSON_ONLY = 'Only a person can see programs.';
 
 /** Parsed arguments for `dorkos program list`. */
 export interface ProgramListArgs {

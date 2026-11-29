@@ -22,38 +22,81 @@ extendZodWithOpenApiOnce();
  */
 export const PROGRAM_NAME_MAX = 32;
 
-/** A program's level by name, the names an agent's Files & commands picker uses. */
+/** A program's level by name: "Read only", then the agent Files & commands picker's three. */
 export type ProgramLevelName = 'Read only' | 'Ask first' | 'Act' | 'Full autonomy';
 
 /**
- * A program's level as a person reads it: the Files & commands picker's names,
- * word for word (`stopLabel` in the client's trust dial), plus "Read only" for
- * the lowest level, which reads and changes nothing. A level between two stops
- * reads as the stop its asking matches.
- *
- * @param level - A level, or `null` for the lowest.
+ * The four levels a program may have, each one fixed pair of how often its
+ * turns ask and how far they reach. "Read only" is the lowest, which every
+ * program has until its owner sets one; the other three are the agent Files &
+ * commands picker's stops, word for word and pair for pair
+ * (`CANONICAL_TRUST_STOPS` in the client's trust dial). No pair in between is
+ * a program's level, so a name never hides a reach.
  */
-export function programLevelName(level: ProgramLevel | null): ProgramLevelName {
-  if (level === null || level.reach === 'read') return 'Read only';
-  if (level.asks === 'always') return 'Ask first';
-  return level.asks === 'when-risky' ? 'Act' : 'Full autonomy';
+export const PROGRAM_LEVELS = {
+  'Read only': { asks: 'always', reach: 'read' },
+  'Ask first': { asks: 'always', reach: 'edit' },
+  Act: { asks: 'when-risky', reach: 'edit' },
+  'Full autonomy': { asks: 'never', reach: 'everything' },
+} as const satisfies Record<ProgramLevelName, { asks: string; reach: string }>;
+
+/** One named level as its exact pair, described for the API document. */
+function namedLevel<L extends { readonly asks: string; readonly reach: string }>(
+  name: ProgramLevelName,
+  level: L,
+  what: string
+) {
+  return z
+    .strictObject({
+      asks: z.literal(level.asks as L['asks']),
+      reach: z.literal(level.reach as L['reach']),
+    })
+    .describe(`${name}: ${what}`);
 }
 
 /**
- * A program's level: how often its turns ask and how far they reach, the shape
- * a turn's ceiling takes. `null` in a program's view is the lowest level,
- * `{ asks: 'always', reach: 'read' }`, which every program has until its owner
- * sets one.
+ * A program's level: one of the four named levels, as the pair a turn's
+ * ceiling takes. Any other pair is refused. `null` in a program's view is
+ * "Read only".
  */
 export const ProgramLevelSchema = z
-  .strictObject({
-    asks: z.enum(['always', 'when-risky', 'never']).describe('How often its turns ask first.'),
-    reach: z.enum(['read', 'edit', 'workspace', 'everything']).describe('How far its turns reach.'),
-  })
+  .union(
+    [
+      namedLevel(
+        'Read only',
+        PROGRAM_LEVELS['Read only'],
+        'reads and answers; every action past reading waits.'
+      ),
+      namedLevel('Ask first', PROGRAM_LEVELS['Ask first'], 'asks before it changes anything.'),
+      namedLevel('Act', PROGRAM_LEVELS.Act, 'gets on with the work and stops for the risky parts.'),
+      namedLevel(
+        'Full autonomy',
+        PROGRAM_LEVELS['Full autonomy'],
+        'edits files and runs commands without asking.'
+      ),
+    ],
+    { error: 'Use one of the four levels: Read only, Ask first, Act or Full autonomy.' }
+  )
   .describe('How far a program’s turns may go. The agent’s own level is always a bound too.');
 
 /** One {@link ProgramLevelSchema}. */
 export type ProgramLevel = z.infer<typeof ProgramLevelSchema>;
+
+/**
+ * A program's level by name: exact, since each name is one pair.
+ *
+ * @param level - A level, or `null` for "Read only".
+ */
+export function programLevelName(level: ProgramLevel | null): ProgramLevelName {
+  if (level === null) return 'Read only';
+  const names = Object.keys(PROGRAM_LEVELS) as ProgramLevelName[];
+  return (
+    names.find(
+      (name) =>
+        PROGRAM_LEVELS[name].asks === level.asks && PROGRAM_LEVELS[name].reach === level.reach
+    ) ?? 'Read only'
+  );
+}
 
 /** What a program may read: its own conversations, or all chats (spec §8.7). */
 export const ProgramReachSchema = z
@@ -79,7 +122,7 @@ export const ProgramViewSchema = z.object({
   programId: ProgramIdSchema,
   name: z.string().describe('What the owner calls it.'),
   level: ProgramLevelSchema.nullable().describe(
-    'The level its owner set; null for the lowest level, every action past reading waits.'
+    'The level its owner set; null for Read only, the lowest, where every action past reading waits.'
   ),
   wordsTrusted: z.boolean().describe('Whether its messages count as the owner’s own.'),
   reach: ProgramReachSchema,
@@ -116,7 +159,7 @@ export const ProgramCreateInputSchema = z.strictObject({
   name: ProgramNameSchema,
   level: ProgramLevelSchema.nullable()
     .optional()
-    .describe('Its level; left out or null for the lowest level.'),
+    .describe('Its level; left out or null for Read only, the lowest.'),
   wordsTrusted: z
     .boolean()
     .optional()
@@ -146,7 +189,7 @@ export const ProgramUpdateInputSchema = z
     name: ProgramNameSchema.optional(),
     level: ProgramLevelSchema.nullable()
       .optional()
-      .describe('Its new level; null for the lowest level.'),
+      .describe('Its new level; null for Read only, the lowest.'),
     wordsTrusted: z.boolean().optional().describe('Whether its messages count as the owner’s own.'),
     reach: ProgramReachSchema.optional(),
   })

@@ -40378,18 +40378,27 @@ export interface operations {
                             programId: string;
                             /** @description What the owner calls it. */
                             name: string;
-                            /** @description The level its owner set; null for the lowest level, every action past reading waits. */
+                            /** @description The level its owner set; null for Read only, the lowest, where every action past reading waits. */
                             level: {
-                                /**
-                                 * @description How often its turns ask first.
-                                 * @enum {string}
-                                 */
-                                asks: "always" | "when-risky" | "never";
-                                /**
-                                 * @description How far its turns reach.
-                                 * @enum {string}
-                                 */
-                                reach: "read" | "edit" | "workspace" | "everything";
+                                /** @enum {string} */
+                                asks: "always";
+                                /** @enum {string} */
+                                reach: "read";
+                            } | {
+                                /** @enum {string} */
+                                asks: "always";
+                                /** @enum {string} */
+                                reach: "edit";
+                            } | {
+                                /** @enum {string} */
+                                asks: "when-risky";
+                                /** @enum {string} */
+                                reach: "edit";
+                            } | {
+                                /** @enum {string} */
+                                asks: "never";
+                                /** @enum {string} */
+                                reach: "everything";
                             } | null;
                             /** @description Whether its messages count as the owner’s own. */
                             wordsTrusted: boolean;
@@ -40518,18 +40527,27 @@ export interface operations {
                 "application/json": {
                     /** @description What the owner calls it. */
                     name: string;
-                    /** @description Its level; left out or null for the lowest level. */
+                    /** @description Its level; left out or null for Read only, the lowest. */
                     level?: {
-                        /**
-                         * @description How often its turns ask first.
-                         * @enum {string}
-                         */
-                        asks: "always" | "when-risky" | "never";
-                        /**
-                         * @description How far its turns reach.
-                         * @enum {string}
-                         */
-                        reach: "read" | "edit" | "workspace" | "everything";
+                        /** @enum {string} */
+                        asks: "always";
+                        /** @enum {string} */
+                        reach: "read";
+                    } | {
+                        /** @enum {string} */
+                        asks: "always";
+                        /** @enum {string} */
+                        reach: "edit";
+                    } | {
+                        /** @enum {string} */
+                        asks: "when-risky";
+                        /** @enum {string} */
+                        reach: "edit";
+                    } | {
+                        /** @enum {string} */
+                        asks: "never";
+                        /** @enum {string} */
+                        reach: "everything";
                     } | null;
                     /** @description Whether its messages count as the owner’s own. Off unless set. */
                     wordsTrusted?: boolean;
@@ -40553,18 +40571,27 @@ export interface operations {
                         programId: string;
                         /** @description What the owner calls it. */
                         name: string;
-                        /** @description The level its owner set; null for the lowest level, every action past reading waits. */
+                        /** @description The level its owner set; null for Read only, the lowest, where every action past reading waits. */
                         level: {
-                            /**
-                             * @description How often its turns ask first.
-                             * @enum {string}
-                             */
-                            asks: "always" | "when-risky" | "never";
-                            /**
-                             * @description How far its turns reach.
-                             * @enum {string}
-                             */
-                            reach: "read" | "edit" | "workspace" | "everything";
+                            /** @enum {string} */
+                            asks: "always";
+                            /** @enum {string} */
+                            reach: "read";
+                        } | {
+                            /** @enum {string} */
+                            asks: "always";
+                            /** @enum {string} */
+                            reach: "edit";
+                        } | {
+                            /** @enum {string} */
+                            asks: "when-risky";
+                            /** @enum {string} */
+                            reach: "edit";
+                        } | {
+                            /** @enum {string} */
+                            asks: "never";
+                            /** @enum {string} */
+                            reach: "everything";
                         } | null;
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;
@@ -40820,18 +40847,27 @@ export interface operations {
                 "application/json": {
                     /** @description What the owner calls it. */
                     name?: string;
-                    /** @description Its new level; null for the lowest level. */
+                    /** @description Its new level; null for Read only, the lowest. */
                     level?: {
-                        /**
-                         * @description How often its turns ask first.
-                         * @enum {string}
-                         */
-                        asks: "always" | "when-risky" | "never";
-                        /**
-                         * @description How far its turns reach.
-                         * @enum {string}
-                         */
-                        reach: "read" | "edit" | "workspace" | "everything";
+                        /** @enum {string} */
+                        asks: "always";
+                        /** @enum {string} */
+                        reach: "read";
+                    } | {
+                        /** @enum {string} */
+                        asks: "always";
+                        /** @enum {string} */
+                        reach: "edit";
+                    } | {
+                        /** @enum {string} */
+                        asks: "when-risky";
+                        /** @enum {string} */
+                        reach: "edit";
+                    } | {
+                        /** @enum {string} */
+                        asks: "never";
+                        /** @enum {string} */
+                        reach: "everything";
                     } | null;
                     /** @description Whether its messages count as the owner’s own. */
                     wordsTrusted?: boolean;
@@ -40855,18 +40891,27 @@ export interface operations {
                         programId: string;
                         /** @description What the owner calls it. */
                         name: string;
-                        /** @description The level its owner set; null for the lowest level, every action past reading waits. */
+                        /** @description The level its owner set; null for Read only, the lowest, where every action past reading waits. */
                         level: {
-                            /**
-                             * @description How often its turns ask first.
-                             * @enum {string}
-                             */
-                            asks: "always" | "when-risky" | "never";
-                            /**
-                             * @description How far its turns reach.
-                             * @enum {string}
-                             */
-                            reach: "read" | "edit" | "workspace" | "everything";
+                            /** @enum {string} */
+                            asks: "always";
+                            /** @enum {string} */
+                            reach: "read";
+                        } | {
+                            /** @enum {string} */
+                            asks: "always";
+                            /** @enum {string} */
+                            reach: "edit";
+                        } | {
+                            /** @enum {string} */
+                            asks: "when-risky";
+                            /** @enum {string} */
+                            reach: "edit";
+                        } | {
+                            /** @enum {string} */
+                            asks: "never";
+                            /** @enum {string} */
+                            reach: "everything";
                         } | null;
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;

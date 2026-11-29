@@ -32,12 +32,15 @@ import {
   ProgramRevokeInputSchema,
   ProgramUpdateInputSchema,
   ProgramViewSchema,
+  PROGRAM_LEVELS,
+  PROGRAM_NAME_MAX,
   programLevelName,
   type ProgramLevel,
   type ProgramUpdateInput,
   type ProgramView,
 } from '@dorkos/shared/program-schemas';
-import { isNoLooserThan, READ_ONLY_LEVEL } from '@dorkos/shared/permission-semantics';
+import { isNoLooserThan } from '@dorkos/shared/permission-semantics';
+import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import type { HttpSurface } from '@dorkos/shared/capabilities';
 import { z } from 'zod';
@@ -139,32 +142,64 @@ function ownerOf(deps: ProgramDeps): string {
   return owner;
 }
 
+/** The lowest level, Read only, standing in for none. */
+const LOWEST: ProgramLevel = PROGRAM_LEVELS['Read only'];
+
 /** A stored level, the lowest standing in for none. */
 function effective(level: ProgramLevel | null): ProgramLevel {
-  return level ?? READ_ONLY_LEVEL;
+  return level ?? LOWEST;
+}
+
+/** One thing a change gives a program that it doesn't have now. */
+type Gain = 'level' | 'wordsTrusted' | 'reach';
+
+/**
+ * What a change gives a program that it doesn't have, decided from the stored
+ * program alone: a looser level, Trust its words turned on, or a reach widened
+ * from its own conversations to all chats. The one list both the hold and the
+ * sheet read, so what is held and what the sheet names can't drift apart.
+ *
+ * @param stored - The program as stored now.
+ * @param change - The change asked for.
+ */
+function gainsOf(stored: StoredProgram, change: ProgramChange): Gain[] {
+  const gains: Gain[] = [];
+  if (
+    change.level !== undefined &&
+    !isNoLooserThan(effective(stored.level), effective(change.level))
+  ) {
+    gains.push('level');
+  }
+  if (change.wordsTrusted === true && !stored.wordsTrusted) gains.push('wordsTrusted');
+  if (change.reach === 'all' && stored.reach === 'own') gains.push('reach');
+  return gains;
 }
 
 /**
- * Whether a change gives a program more than it has, decided from the stored
- * program alone: a looser level, Trust its words turned on, or a reach widened
- * from its own conversations to all chats. Any one of them is enough, so a
- * change that lowers one thing and raises another gives more.
+ * Whether a change gives a program more than it has: any one gain is enough,
+ * so a change that lowers one thing and raises another gives more.
  *
  * @param stored - The program as stored now.
  * @param change - The change asked for.
  */
 export function givesMore(stored: StoredProgram, change: ProgramChange): boolean {
-  if (change.level !== undefined) {
-    if (!isNoLooserThan(effective(stored.level), effective(change.level))) return true;
-  }
-  if (change.wordsTrusted === true && !stored.wordsTrusted) return true;
-  return change.reach === 'all' && stored.reach === 'own';
+  return gainsOf(stored, change).length > 0;
 }
 
 /** Whether a change would raise the command line's saved key or trust its words. */
 function raisesSavedKey(stored: StoredProgram, change: ProgramChange): boolean {
   if (change.wordsTrusted === true) return true;
-  return change.level !== undefined && !isNoLooserThan(READ_ONLY_LEVEL, effective(change.level));
+  return change.level !== undefined && !isNoLooserThan(LOWEST, effective(change.level));
+}
+
+/**
+ * A name as the sheet and the audit show it: control and direction characters
+ * removed, so a name made through any door can't reorder the line it sits in.
+ *
+ * @param name - The name as stored or asked for.
+ */
+function shownName(name: string): string {
+  return sanitizeIdentity(name, PROGRAM_NAME_MAX) ?? 'Program';
 }
 
 /** A program as its owner sees it. */
@@ -210,7 +245,7 @@ function auditChange(before: StoredProgram | undefined, change: ProgramChange): 
  */
 function sheetNotes(change: ProgramChange): string[] {
   const notes: string[] = [];
-  if (change.level !== undefined) notes.push(`It runs at ${programLevelName(change.level)}.`);
+  if (change.level !== undefined) notes.push(`Level: ${programLevelName(change.level)}.`);
   if (change.wordsTrusted !== undefined) {
     notes.push(
       change.wordsTrusted ? 'Its messages count as yours.' : 'Its messages show as a program’s.'
@@ -222,6 +257,13 @@ function sheetNotes(change: ProgramChange): string[] {
   return notes;
 }
 
+/** What each gain lets a program do, as the sheet's line says it. */
+function gainText(gain: Gain, change: ProgramChange): string {
+  if (gain === 'level')
+    return `work at the ${programLevelName(effective(change.level ?? null))} level`;
+  return gain === 'wordsTrusted' ? 'count its messages as yours' : 'read every chat';
+}
+
 /**
  * The sheet's line for an update that gives more: the one thing it gives, or,
  * for several, that it gives more, with the notes saying what.
@@ -230,17 +272,11 @@ function sheetNotes(change: ProgramChange): string[] {
  * @param change - The change asked for.
  */
 function updateReason(stored: StoredProgram, change: ProgramChange): string {
-  const gains: string[] = [];
-  if (
-    change.level !== undefined &&
-    !isNoLooserThan(effective(stored.level), effective(change.level))
-  ) {
-    gains.push(`run at ${programLevelName(change.level)}`);
-  }
-  if (change.wordsTrusted === true && !stored.wordsTrusted)
-    gains.push('count its messages as yours');
-  if (change.reach === 'all' && stored.reach === 'own') gains.push('read every chat');
-  return gains.length === 1 ? `Let ${stored.name} ${gains[0]}.` : `Give ${stored.name} more power.`;
+  const gains = gainsOf(stored, change);
+  const name = shownName(stored.name);
+  return gains.length === 1
+    ? `Let ${name} ${gainText(gains[0]!, change)}.`
+    : `Give ${name} more power.`;
 }
 
 /** The changed fields of an update, the program id left out. */
@@ -274,8 +310,8 @@ export const createProgramCapability = defineCapability({
     sheet: (deps, input) => {
       ownerOf(programDepsOf(deps));
       return {
-        target: input.name,
-        reason: `Make a program named ${input.name}.`,
+        target: shownName(input.name),
+        reason: `Make a program named ${shownName(input.name)}.`,
         notes: sheetNotes({
           level: input.level ?? null,
           wordsTrusted: input.wordsTrusted ?? false,
@@ -309,7 +345,7 @@ export const createProgramCapability = defineCapability({
         target: { type: 'program', id: made.programId, name: made.name },
         outcome: 'ok',
         change: auditChange(undefined, { name: made.name, ...change }),
-        summary: `Made the program ${made.name}`,
+        summary: `Made the program ${shownName(made.name)}`,
       });
     } catch (error) {
       // Nobody saw this key: take it back rather than leave one with no settings.
@@ -387,7 +423,7 @@ export const updateProgramCapability = defineCapability({
         throw savedKeyRefusal();
       }
       return {
-        target: stored.name,
+        target: shownName(stored.name),
         reason: updateReason(stored, change),
         notes: sheetNotes(change),
         bound: input,
@@ -427,7 +463,7 @@ export const updateProgramCapability = defineCapability({
       target: { type: 'program', id: updated.programId, name: updated.name },
       outcome: 'ok',
       change: auditChange(stored, change),
-      summary: `Changed the program ${updated.name}`,
+      summary: `Changed the program ${shownName(updated.name)}`,
     });
     return viewOf(updated, savedKeyId);
   },
@@ -459,7 +495,7 @@ export const revokeProgramCapability = defineCapability({
       operation: 'remove',
       target: { type: 'program', id: stored.programId, name: stored.name },
       outcome: 'ok',
-      summary: `Revoked the program ${stored.name}`,
+      summary: `Revoked the program ${shownName(stored.name)}`,
     });
   },
 });

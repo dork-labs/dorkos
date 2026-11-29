@@ -81,26 +81,41 @@ export function createSavedKeyRef(db: Db, dorkHome: string): SavedKeyRef {
     }
   }
 
+  /** How many reads have started; only the newest one may assign. */
+  let started = 0;
+
   /**
    * Read the file again. The id is assigned once, after the hash, so a call
-   * made while it re-reads sees the last id, never a blank one.
+   * made while it re-reads sees the last id, never a blank one. Reads can
+   * overlap: one that a newer read has overtaken drops its result, so an
+   * older file never wins.
    */
   async function read(): Promise<void> {
+    const mine = ++started;
     const next = stampOf(file);
     const id = next === null ? undefined : await lookUp();
+    if (mine !== started) return;
     stamp = next;
     keyId = id;
   }
 
+  /** The newest read started, which every waiting caller follows. */
+  let latest: Promise<void> = Promise.resolve();
+  const refresh = (): Promise<void> => (latest = read());
+
   return {
-    refresh: read,
+    refresh,
     async id() {
-      if (stamp === undefined || stampOf(file) !== stamp) await read();
-      return keyId;
+      if (stamp === undefined || stampOf(file) !== stamp) void refresh();
+      // Wait for the newest read, even one started while waiting.
+      for (let seen = latest; ; seen = latest) {
+        await seen;
+        if (seen === latest) return keyId;
+      }
     },
     idNow() {
       // Starts a re-read when the file changed, for the next call; answers now.
-      if (stamp !== undefined && stampOf(file) !== stamp) void read();
+      if (stamp !== undefined && stampOf(file) !== stamp) void refresh();
       return keyId;
     },
   };

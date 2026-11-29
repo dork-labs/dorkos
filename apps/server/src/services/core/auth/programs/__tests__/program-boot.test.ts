@@ -10,6 +10,7 @@ import path from 'node:path';
 import { defaultKeyHasher } from '@better-auth/api-key';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { apikey, createDb, programCallers, runMigrations, type Db } from '@dorkos/db';
+import { programLevelName } from '@dorkos/shared/program-schemas';
 
 import { createSavedKeyRef } from '../saved-key.js';
 import { getProgram, sweepOrphanedPrograms, writeProgram } from '../program-store.js';
@@ -77,6 +78,22 @@ describe('the command line’s saved key', () => {
     expect(saved.idNow()).toBe('key-a');
     expect(await reading).toBe('key-b');
   });
+
+  it('keeps the newest file when two reads overlap', async () => {
+    await key('key-a', 'bearer-a');
+    await key('key-b', 'bearer-bb');
+    await key('key-c', 'bearer-ccc');
+    writeFileSync(path.join(home, 'api-key'), 'bearer-a');
+    const saved = createSavedKeyRef(db, home);
+    expect(await saved.id()).toBe('key-a');
+    writeFileSync(path.join(home, 'api-key'), 'bearer-bb');
+    const first = saved.id();
+    writeFileSync(path.join(home, 'api-key'), 'bearer-ccc');
+    const second = saved.id();
+    // The earlier caller waits for the newest read, never its own older one.
+    expect(await Promise.all([first, second])).toEqual(['key-c', 'key-c']);
+    expect(saved.idNow()).toBe('key-c');
+  });
 });
 
 describe('the boot sweep', () => {
@@ -101,7 +118,7 @@ describe('a program’s write', () => {
   it('changes only the fields it names, so a rename never undoes a lowering', async () => {
     await key('key-1', 'one', 'Nightly report');
     carried('key-1');
-    const level = { asks: 'when-risky', reach: 'workspace' } as const;
+    const level = { asks: 'when-risky', reach: 'edit' } as const;
     writeProgram(db, 'key-1', { level, wordsTrusted: true }, 'owner');
     // A lowering, then a rename made from a read taken before it.
     writeProgram(db, 'key-1', { level: null }, 'owner');
@@ -116,5 +133,15 @@ describe('a program’s write', () => {
     // Setting the reach, even to the same one, is a choice: the mark goes.
     writeProgram(db, 'key-1', { reach: 'all' }, 'owner');
     expect(getProgram(db, 'owner', 'key-1')).toMatchObject({ reach: 'all', carriedOver: false });
+  });
+
+  it('reads a carried-over key, and a stored level that is not one of the four, as Read only', async () => {
+    await key('key-c', 'carried');
+    carried('key-c');
+    expect(programLevelName(getProgram(db, 'owner', 'key-c')!.level)).toBe('Read only');
+    db.update(programCallers)
+      .set({ levelJson: JSON.stringify({ asks: 'never', reach: 'edit' }) })
+      .run();
+    expect(getProgram(db, 'owner', 'key-c')!.level).toBeNull();
   });
 });

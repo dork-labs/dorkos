@@ -10,7 +10,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apikey, eq, user as userTable } from '@dorkos/db';
-import { PROGRAM_NAME_MAX, type ProgramLevel } from '@dorkos/shared/program-schemas';
+import {
+  PROGRAM_LEVELS,
+  PROGRAM_NAME_MAX,
+  programLevelName,
+  type ProgramLevel,
+} from '@dorkos/shared/program-schemas';
 
 import { AccountIds } from '../../../../audit/account-ids.js';
 import type { AuditLog } from '../../../../audit/audit-log.js';
@@ -191,16 +196,19 @@ describe('changing a program (Security t1j round 2)', () => {
     expect(done.body).toMatchObject({ ok: true, result: { level: { reach: 'edit' } } });
   });
 
-  it('says on the sheet what it gives, in the Files & commands picker’s words', async () => {
-    const made = await seed('Nightly report');
+  it('holds a raise from Ask first to Act, and the sheet names Act', async () => {
+    const made = await seed('Nightly‮ report', PROGRAM_LEVELS['Ask first']);
     const sheetFor = (change: Record<string, unknown>) =>
       (updateProgramCapability.confirmFirst as FrontDoorConfirmFirst<never>).sheet(
         { programDeps: deps } as never,
         { programId: made.id, ...change } as never
       );
-    expect(sheetFor({ level: { asks: 'when-risky', reach: 'workspace' } })).toMatchObject({
-      reason: 'Let Nightly report run at Act.',
-      notes: ['It runs at Act.'],
+    expect((await patch(made.id, { level: PROGRAM_LEVELS.Act })).status).toBe(428);
+    // The name's direction override is dropped, so it can't reorder the line.
+    expect(sheetFor({ level: PROGRAM_LEVELS.Act })).toMatchObject({
+      target: 'Nightly report',
+      reason: 'Let Nightly report work at the Act level.',
+      notes: ['Level: Act.'],
     });
     expect(sheetFor({ reach: 'all', wordsTrusted: true })).toMatchObject({
       reason: 'Give Nightly report more power.',
@@ -208,8 +216,31 @@ describe('changing a program (Security t1j round 2)', () => {
     });
   });
 
+  it('refuses a level between two named ones with 400, before any hold, on make and change', async () => {
+    const made = await seed('Between');
+    for (const level of [
+      { asks: 'always', reach: 'everything' },
+      { asks: 'never', reach: 'edit' },
+      { asks: 'when-risky', reach: 'workspace' },
+    ]) {
+      const create = await owner.call('post', '/api/programs').send({ name: 'Between', level });
+      expect(create.status).toBe(400);
+      expect(create.body.code).toBe('invalid_request');
+      expect((await patch(made.id, { level })).status).toBe(400);
+    }
+  });
+
+  it('takes each of the four named levels, and reads each back by its name', async () => {
+    const names = Object.keys(PROGRAM_LEVELS) as (keyof typeof PROGRAM_LEVELS)[];
+    for (const name of names) {
+      const made = await make({ name: `At ${name}`, level: PROGRAM_LEVELS[name] });
+      const level = (made as unknown as { level: ProgramLevel | null }).level;
+      expect(programLevelName(level)).toBe(name);
+    }
+  });
+
   it('runs a change that only lowers, narrows or renames at once', async () => {
-    const made = await seed('Lower', { asks: 'never', reach: 'workspace' }, 'all');
+    const made = await seed('Lower', PROGRAM_LEVELS['Full autonomy'], 'all');
     const res = await patch(made.id, {
       name: 'Lowered',
       level: { asks: 'always', reach: 'read' },
@@ -257,7 +288,7 @@ describe('the command line’s saved key', () => {
     const made = await seed('Command line');
     writeFileSync(path.join(home, 'api-key'), `${made.key}\n`);
     await deps.savedKey.refresh();
-    for (const body of [{ wordsTrusted: true }, { level: { asks: 'never', reach: 'edit' } }]) {
+    for (const body of [{ wordsTrusted: true }, { level: PROGRAM_LEVELS.Act }]) {
       const res = await patch(made.id, body);
       expect(res.status).toBe(400);
       expect(res.body.detail).toBe(

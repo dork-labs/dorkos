@@ -13,7 +13,11 @@
  *
  * @module services/core/auth/programs/program-store
  */
-import type { ProgramLevel, ProgramReach } from '@dorkos/shared/program-schemas';
+import {
+  ProgramLevelSchema,
+  type ProgramLevel,
+  type ProgramReach,
+} from '@dorkos/shared/program-schemas';
 import { and, apikey, credentialMarks, eq, isNull, programCallers, sql, type Db } from '@dorkos/db';
 
 /** One program as stored, before anything decides what the caller sees. */
@@ -52,14 +56,16 @@ function nameOf(name: string | null, start: string | null): string {
   return start ? `Program ${start}` : 'Program';
 }
 
-/** A stored level, or null for the lowest; a value that does not parse reads as the lowest. */
+/**
+ * A stored level, or null for Read only. Only the API writes a level, and it
+ * takes the four named ones alone, so anything else (a value that does not
+ * parse) reads as the lowest.
+ */
 function levelOf(json: string | null): ProgramLevel | null {
   if (json === null) return null;
   try {
-    const parsed = JSON.parse(json) as Partial<ProgramLevel> | null;
-    return parsed && typeof parsed.asks === 'string' && typeof parsed.reach === 'string'
-      ? ({ asks: parsed.asks, reach: parsed.reach } as ProgramLevel)
-      : null;
+    const parsed = ProgramLevelSchema.safeParse(JSON.parse(json));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

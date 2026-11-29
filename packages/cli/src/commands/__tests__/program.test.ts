@@ -80,7 +80,7 @@ describe('dorkos program list', () => {
     expect(printed).toContain('--cursor c-2');
   });
 
-  it('tells a program it is not the person when the server says only a person may', async () => {
+  it('tells a key only a person can see programs', async () => {
     await serve((response) => {
       response.writeHead(403, { 'Content-Type': 'application/problem+json' });
       response.end(
@@ -97,6 +97,26 @@ describe('dorkos program list', () => {
     expect(await runProgramDispatcher(['list'])).toBe(1);
     expect(err).toEqual([PROGRAMS_PERSON_ONLY]);
     expect(headers[0]?.authorization).toBe('Bearer made-up-key');
+  });
+
+  it('tells an agent, with no key, only a person can, and sends its token, never a key', async () => {
+    await serve((response) => {
+      response.writeHead(403, { 'Content-Type': 'application/problem+json' });
+      response.end(
+        JSON.stringify({
+          type: 'urn:dorkos:problem:person_only',
+          title: 'Person only',
+          status: 403,
+          code: 'person_only',
+          detail: 'Agents can’t manage programs. Only a person can.',
+        })
+      );
+    });
+    vi.stubEnv('DORKOS_AGENT_TOKEN', 'made-up-agent-token');
+    expect(await runProgramDispatcher(['list'])).toBe(1);
+    expect(err).toEqual([PROGRAMS_PERSON_ONLY]);
+    expect(headers[0]?.authorization).toBeUndefined();
+    expect(headers[0]?.['x-dorkos-agent']).toBe('made-up-agent-token');
   });
 
   it('has no verb that makes, changes or revokes a program', async () => {

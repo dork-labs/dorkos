@@ -83105,37 +83105,104 @@
                     "description": "What the owner calls it."
                   },
                   "level": {
-                    "type": [
-                      "object",
-                      "null"
-                    ],
-                    "properties": {
-                      "asks": {
-                        "type": "string",
-                        "enum": [
-                          "always",
-                          "when-risky",
-                          "never"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "always"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "read"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
                         ],
-                        "description": "How often its turns ask first."
+                        "additionalProperties": false,
+                        "description": "Read only: reads and answers; every action past reading waits."
                       },
-                      "reach": {
-                        "type": "string",
-                        "enum": [
-                          "read",
-                          "edit",
-                          "workspace",
-                          "everything"
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "always"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "edit"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
                         ],
-                        "description": "How far its turns reach."
+                        "additionalProperties": false,
+                        "description": "Ask first: asks before it changes anything."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "when-risky"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "edit"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Act: gets on with the work and stops for the risky parts."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "never"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "everything"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Full autonomy: edits files and runs commands without asking."
+                      },
+                      {
+                        "type": "null"
                       }
-                    },
-                    "required": [
-                      "asks",
-                      "reach"
                     ],
-                    "additionalProperties": false,
-                    "description": "Its level; left out or null for the lowest level."
+                    "description": "Its level; left out or null for Read only, the lowest."
                   },
                   "wordsTrusted": {
                     "type": "boolean",
@@ -83177,37 +83244,104 @@
                       "description": "What the owner calls it."
                     },
                     "level": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "asks": {
-                          "type": "string",
-                          "enum": [
-                            "always",
-                            "when-risky",
-                            "never"
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "always"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "read"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
                           ],
-                          "description": "How often its turns ask first."
+                          "additionalProperties": false,
+                          "description": "Read only: reads and answers; every action past reading waits."
                         },
-                        "reach": {
-                          "type": "string",
-                          "enum": [
-                            "read",
-                            "edit",
-                            "workspace",
-                            "everything"
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "always"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "edit"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
                           ],
-                          "description": "How far its turns reach."
+                          "additionalProperties": false,
+                          "description": "Ask first: asks before it changes anything."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "when-risky"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "edit"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Act: gets on with the work and stops for the risky parts."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "never"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "everything"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Full autonomy: edits files and runs commands without asking."
+                        },
+                        {
+                          "type": "null"
                         }
-                      },
-                      "required": [
-                        "asks",
-                        "reach"
                       ],
-                      "additionalProperties": false,
-                      "description": "The level its owner set; null for the lowest level, every action past reading waits."
+                      "description": "The level its owner set; null for Read only, the lowest, where every action past reading waits."
                     },
                     "wordsTrusted": {
                       "type": "boolean",
@@ -83451,37 +83585,104 @@
                             "description": "What the owner calls it."
                           },
                           "level": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "asks": {
-                                "type": "string",
-                                "enum": [
-                                  "always",
-                                  "when-risky",
-                                  "never"
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "asks": {
+                                    "type": "string",
+                                    "enum": [
+                                      "always"
+                                    ]
+                                  },
+                                  "reach": {
+                                    "type": "string",
+                                    "enum": [
+                                      "read"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "asks",
+                                  "reach"
                                 ],
-                                "description": "How often its turns ask first."
+                                "additionalProperties": false,
+                                "description": "Read only: reads and answers; every action past reading waits."
                               },
-                              "reach": {
-                                "type": "string",
-                                "enum": [
-                                  "read",
-                                  "edit",
-                                  "workspace",
-                                  "everything"
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "asks": {
+                                    "type": "string",
+                                    "enum": [
+                                      "always"
+                                    ]
+                                  },
+                                  "reach": {
+                                    "type": "string",
+                                    "enum": [
+                                      "edit"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "asks",
+                                  "reach"
                                 ],
-                                "description": "How far its turns reach."
+                                "additionalProperties": false,
+                                "description": "Ask first: asks before it changes anything."
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "asks": {
+                                    "type": "string",
+                                    "enum": [
+                                      "when-risky"
+                                    ]
+                                  },
+                                  "reach": {
+                                    "type": "string",
+                                    "enum": [
+                                      "edit"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "asks",
+                                  "reach"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Act: gets on with the work and stops for the risky parts."
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "asks": {
+                                    "type": "string",
+                                    "enum": [
+                                      "never"
+                                    ]
+                                  },
+                                  "reach": {
+                                    "type": "string",
+                                    "enum": [
+                                      "everything"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "asks",
+                                  "reach"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Full autonomy: edits files and runs commands without asking."
+                              },
+                              {
+                                "type": "null"
                               }
-                            },
-                            "required": [
-                              "asks",
-                              "reach"
                             ],
-                            "additionalProperties": false,
-                            "description": "The level its owner set; null for the lowest level, every action past reading waits."
+                            "description": "The level its owner set; null for Read only, the lowest, where every action past reading waits."
                           },
                           "wordsTrusted": {
                             "type": "boolean",
@@ -83688,37 +83889,104 @@
                     "description": "What the owner calls it."
                   },
                   "level": {
-                    "type": [
-                      "object",
-                      "null"
-                    ],
-                    "properties": {
-                      "asks": {
-                        "type": "string",
-                        "enum": [
-                          "always",
-                          "when-risky",
-                          "never"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "always"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "read"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
                         ],
-                        "description": "How often its turns ask first."
+                        "additionalProperties": false,
+                        "description": "Read only: reads and answers; every action past reading waits."
                       },
-                      "reach": {
-                        "type": "string",
-                        "enum": [
-                          "read",
-                          "edit",
-                          "workspace",
-                          "everything"
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "always"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "edit"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
                         ],
-                        "description": "How far its turns reach."
+                        "additionalProperties": false,
+                        "description": "Ask first: asks before it changes anything."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "when-risky"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "edit"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Act: gets on with the work and stops for the risky parts."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "asks": {
+                            "type": "string",
+                            "enum": [
+                              "never"
+                            ]
+                          },
+                          "reach": {
+                            "type": "string",
+                            "enum": [
+                              "everything"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "asks",
+                          "reach"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Full autonomy: edits files and runs commands without asking."
+                      },
+                      {
+                        "type": "null"
                       }
-                    },
-                    "required": [
-                      "asks",
-                      "reach"
                     ],
-                    "additionalProperties": false,
-                    "description": "Its new level; null for the lowest level."
+                    "description": "Its new level; null for Read only, the lowest."
                   },
                   "wordsTrusted": {
                     "type": "boolean",
@@ -83756,37 +84024,104 @@
                       "description": "What the owner calls it."
                     },
                     "level": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "asks": {
-                          "type": "string",
-                          "enum": [
-                            "always",
-                            "when-risky",
-                            "never"
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "always"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "read"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
                           ],
-                          "description": "How often its turns ask first."
+                          "additionalProperties": false,
+                          "description": "Read only: reads and answers; every action past reading waits."
                         },
-                        "reach": {
-                          "type": "string",
-                          "enum": [
-                            "read",
-                            "edit",
-                            "workspace",
-                            "everything"
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "always"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "edit"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
                           ],
-                          "description": "How far its turns reach."
+                          "additionalProperties": false,
+                          "description": "Ask first: asks before it changes anything."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "when-risky"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "edit"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Act: gets on with the work and stops for the risky parts."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asks": {
+                              "type": "string",
+                              "enum": [
+                                "never"
+                              ]
+                            },
+                            "reach": {
+                              "type": "string",
+                              "enum": [
+                                "everything"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "asks",
+                            "reach"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Full autonomy: edits files and runs commands without asking."
+                        },
+                        {
+                          "type": "null"
                         }
-                      },
-                      "required": [
-                        "asks",
-                        "reach"
                       ],
-                      "additionalProperties": false,
-                      "description": "The level its owner set; null for the lowest level, every action past reading waits."
+                      "description": "The level its owner set; null for Read only, the lowest, where every action past reading waits."
                     },
                     "wordsTrusted": {
                       "type": "boolean",
