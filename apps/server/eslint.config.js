@@ -7,6 +7,7 @@ import sessionRuntimes from './eslint-rules/session-runtimes-boundary.js';
 import problemOnly from './eslint-rules/problem-only.js';
 import turnPort from './eslint-rules/turn-port-boundary.js';
 import computerWall from './eslint-rules/computer-wall.js';
+import ownerChecks from './eslint-rules/owner-checks.js';
 import importBoundary from './eslint-rules/import-boundary.js';
 import { routesImportBlocks } from './eslint-rules/routes-imports.js';
 
@@ -624,6 +625,17 @@ export default defineConfig([
     ignores: ['src/**/__tests__/**', 'src/**/__fixtures__/**', 'src/**/*.{test,spec}.{ts,tsx}'],
     plugins: { 'computer-wall': computerWall },
     rules: { 'computer-wall/wall': 'error' },
+  },
+
+  // The owner-checks ratchet (spec `member-checks` §11, DOR-5331): no file holds more owner tests
+  // of a name than its classed entry in `owner-checks.baseline.json`. Syntax only; the checker
+  // (`pnpm check:owner-checks`) resolves bindings and holds the baseline. Tests and fixtures, and
+  // the two places exempt by name, are not checked.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/__fixtures__/**', 'src/**/*.{test,spec}.{ts,tsx}'],
+    plugins: { 'owner-checks': ownerChecks },
+    rules: { 'owner-checks/count': 'error' },
   },
 
   // The services import boundary (DOR-4924): one domain under services/ (each folder under core/ is
