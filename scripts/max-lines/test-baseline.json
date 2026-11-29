@@ -204,7 +204,6 @@
     "apps/server/src/services/rooms/__tests__/room-hold-elsewhere.test.ts": 614,
     "apps/server/src/services/rooms/__tests__/room-silence.test.ts": 573,
     "apps/server/src/services/rooms/__tests__/room-stopped-turns.test.ts": 659,
-    "apps/server/src/services/rooms/__tests__/room-test-harness.ts": 529,
     "apps/server/src/services/rooms/__tests__/room-tool-only-replies.test.ts": 566,
     "apps/server/src/services/rooms/__tests__/room-turn-runner.test.ts": 2020,
     "apps/server/src/services/rooms/__tests__/seat-report.test.ts": 719,

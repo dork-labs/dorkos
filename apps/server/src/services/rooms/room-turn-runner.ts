@@ -392,8 +392,16 @@ export function createSessionRoomTurnRunner(
   };
 }
 
-/** The port's start for one room turn, but its origin: plain data, with the room's own block. */
-function turnInputOf(
+/**
+ * The port's start for one room turn, but its origin: plain data, with the room's own block.
+ *
+ * @param request - The room's turn.
+ * @param sessionId - The chat it runs on.
+ * @param bound - Whether that chat is already bound to a runtime.
+ * @param turnId - The canvas turn id the computer side marks the turn's edits with.
+ * @param conventions - The room's conventions block, or `null`.
+ */
+export function turnInputOf(
   request: RoomTurnRequest,
   sessionId: string,
   bound: boolean,

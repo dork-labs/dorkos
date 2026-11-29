@@ -236,6 +236,8 @@ describe('a claim lives until its turn is done', () => {
       try {
         vi.setSystemTime(new Date('2026-07-30T04:00:00.000Z'));
         open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'gated') }));
+        // The run record's worker keeps its own lease heartbeat; the room's loop is counted on top.
+        const idleTimers = vi.getTimerCount();
 
         service.post(room.id, { authorId: human, text: '@ana @bo can you check the deploy?' });
         await settleUntil(
@@ -245,7 +247,7 @@ describe('a claim lives until its turn is done', () => {
         expect(statesFor(ana)).toEqual(['working', 'working_late']);
         expect(statesFor(bo)).toEqual(['working']);
         // One loop for the whole dispatcher, not one per claim.
-        expect(vi.getTimerCount()).toBe(1);
+        expect(vi.getTimerCount()).toBe(idleTimers + 1);
 
         vi.advanceTimersByTime(10_000);
 
@@ -272,7 +274,7 @@ describe('a claim lives until its turn is done', () => {
         expect(statesFor(ana).at(-1)).toBe('done');
         expect(statesFor(bo).at(-1)).toBe('done');
         // The map is empty, so the loop is gone: an idle room runs no timer.
-        expect(vi.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(idleTimers);
       } finally {
         vi.useRealTimers();
       }
