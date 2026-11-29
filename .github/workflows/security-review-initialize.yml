@@ -74,6 +74,8 @@ jobs:
       contents: read
       statuses: write
       pull-requests: read
+      # Each queued PR's signed review marker is a PR comment (pr-gates-check.sh signoff).
+      issues: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
