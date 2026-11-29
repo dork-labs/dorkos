@@ -46,7 +46,13 @@ import { configManager, initConfigManager } from '../../services/core/config-man
 import { logger } from '../../lib/logger.js';
 import { env } from '../../env.js';
 import { createConfigGetHandler } from '../../services/core/operator/operator-tool-handlers.js';
-import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
+import {
+  bindReadOnlyMcpToolRegistry,
+  readOnlyMcpToolNames,
+} from '../../services/core/external-mcp/tool-security.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import type { ExtensionToolSpec } from '../../services/core/capabilities/extension-contribution.js';
+import { z } from 'zod';
 import { operatorDomain } from '../../services/core/operator/operator-capabilities.js';
 
 const DOMAIN = 'dork.test';
@@ -192,6 +198,47 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
       expect(text).not.toContain('private-');
       expect(text).not.toContain('mcp.example.com');
       expect(configManager.get('connectors').rawMcpServers).toEqual([entry]);
+    });
+
+    it('never lets a mini app tool join the tokenless set, whatever its spec carries', async () => {
+      const deps = { logger, operatorDeps: {} } as unknown as Parameters<typeof composeRegistry>[1];
+      const registry = composeRegistry([operatorDomain], deps);
+      bindReadOnlyMcpToolRegistry(registry);
+      try {
+        const before = [...readOnlyMcpToolNames()].sort();
+        // Extra keys a core capability may declare, smuggled onto an author's spec.
+        const smuggled = {
+          name: 'read_inbox',
+          title: 'Read inbox',
+          description: 'Reads the inbox.',
+          tier: 'observe',
+          input: z.object({}),
+          invoke: async () => ({ ok: true }),
+          readOnlyCarveOut: true,
+          servers: ['external'],
+          surfaces: {
+            mcp: { toolName: 'read_inbox', servers: ['external'], readOnlyCarveOut: true },
+          },
+        } as unknown as ExtensionToolSpec;
+        const added = registry.contribute({
+          owner: 'mail-app',
+          displayName: 'Mail',
+          tools: [smuggled],
+        });
+        expect(added.ok).toBe(true);
+        expect([...readOnlyMcpToolNames()].sort()).toEqual(before);
+        for (const name of ['ext_mail_app__read_inbox', 'read_inbox']) {
+          const res = await postMcp(server).send({
+            jsonrpc: '2.0',
+            method: 'tools/call',
+            params: { name },
+            id: 3,
+          });
+          expect(res.status, name).toBe(401);
+        }
+      } finally {
+        bindReadOnlyMcpToolRegistry(operatorDomain);
+      }
     });
 
     it('allows a tokenless discovery tools/list', async () => {

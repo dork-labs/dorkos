@@ -182,6 +182,11 @@ export function deriveMcpAnnotations(capability: CapabilityDefinition): ToolAnno
  * the registry-derived portion of `readOnlyMcpToolNames()`, the tokenless
  * carve-out for the login-off `/mcp` surface.
  *
+ * Only DorkOS's own capabilities can be in it. A capability with a `source` (a
+ * mini app's, or any package's) is skipped whatever it declares: the
+ * extension builder never sets the flag, and this is the second lock, so code
+ * DorkOS did not write never answers on `/mcp` without a token.
+ *
  * @param capabilities - The capabilities to scan (typically a registry's or a
  *   domain set's).
  * @returns The read-only carve-out tool names on the external server.
@@ -192,6 +197,7 @@ export function readOnlyCarveOutToolNames(
   const names = new Set<string>();
   for (const cap of capabilities) {
     const mcp = cap.surfaces.mcp;
+    if (cap.source) continue;
     if (mcp?.readOnlyCarveOut && mcp.servers.includes('external')) {
       names.add(mcp.toolName);
     }
