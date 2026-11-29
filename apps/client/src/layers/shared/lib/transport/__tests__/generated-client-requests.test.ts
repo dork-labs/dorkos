@@ -388,18 +388,18 @@ const plain: Record<string, () => Promise<unknown>> = {
     relay.readRelayInbox('relay.agent.a', { status: 'failed', cursor: 'c', limit: 5 }),
   // Web push. The list pages; the read-all loop asks for the largest page.
   'GET /api/push/subscriptions?limit=200': () => createPushMethods(base).listPushSubscriptions(),
-  // Managed MCP servers. The path-only verbs have always sent `{}`, and still do.
+  // Managed MCP servers. The path-only verbs send no body: the route reads none.
   'GET /api/agents/a%2F1/mcp-servers?limit=200': () => mcp.listAgentMcpServers('a/1'),
   [`POST /api/agents/a%2F1/mcp-servers {"name":"fs","connection":${JSON.stringify(stdio)}}`]: () =>
     mcp.addAgentMcpServer({ agentId: 'a/1', name: 'fs', connection: stdio }),
-  'POST /api/agents/a/mcp-servers/s%2F1/import {}': () =>
+  'POST /api/agents/a/mcp-servers/s%2F1/import': () =>
     mcp.importAgentMcpServer({ agentId: 'a', name: 's/1' }),
   'PATCH /api/agents/a/mcp-servers/s%2F1 {"enabled":false}': () =>
     mcp.updateAgentMcpServer({ agentId: 'a', name: 's/1', enabled: false }),
   'DELETE /api/agents/a/mcp-servers/s%2F1': () => mcp.removeAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/enable {}': () => mcp.enableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/disable {}': () => mcp.disableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/test {}': () => mcp.testAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/enable': () => mcp.enableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/disable': () => mcp.disableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/test': () => mcp.testAgentMcpServer('a', 's/1'),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: '' }),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c","clientSecret":"k"}': () =>

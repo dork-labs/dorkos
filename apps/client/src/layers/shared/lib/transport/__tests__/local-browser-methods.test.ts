@@ -58,32 +58,14 @@ describe('createLocalBrowserMethods', () => {
     ]);
   });
 
-  it('changes profiles at their encoded ids', async () => {
+  it('forgets and deletes profiles at their encoded ids', async () => {
     const fetchMock = record();
     await settle([
-      () => methods.bindLocalBrowserProfile('agent-a', 'agent 1', 'chat-a'),
-      () => methods.unbindLocalBrowserProfile('agent-a', 'agent 1', 'chat-a'),
-      () => methods.unbindLocalBrowserProfile('agent-a', 'agent 1'),
       () => methods.forgetLocalBrowserSignIns('agent-a'),
       () => methods.forgetLocalBrowserSignIns(null),
       () => methods.deleteLocalBrowserProfile('agent-a'),
     ]);
     expect(sent(fetchMock)).toEqual([
-      {
-        url: '/api/local-browser/profiles/agent-a/agents?sessionId=chat-a',
-        method: 'POST',
-        body: '{"agentId":"agent 1"}',
-      },
-      {
-        url: '/api/local-browser/profiles/agent-a/agents/agent%201?sessionId=chat-a',
-        method: 'DELETE',
-        body: undefined,
-      },
-      {
-        url: '/api/local-browser/profiles/agent-a/agents/agent%201',
-        method: 'DELETE',
-        body: undefined,
-      },
       {
         url: '/api/local-browser/profiles/agent-a/forget-sign-ins',
         method: 'POST',

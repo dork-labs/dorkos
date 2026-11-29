@@ -115,11 +115,7 @@ export interface LocalBrowserTransport extends BrowserViewerTransport {
     sessionId?: string
   ): Promise<LocalBrowserProfile>;
   /** Stop sharing on the next agent call. */
-  unbindLocalBrowserProfile(
-    profileId: string,
-    agentId: string,
-    sessionId?: string
-  ): Promise<LocalBrowserProfile>;
+  unbindLocalBrowserProfile(profileId: string, agentId: string): Promise<LocalBrowserProfile>;
   /** Forget every site in one profile; null selects the shared default. */
   forgetLocalBrowserSignIns(profileId: string | null): Promise<{ success: true }>;
   /** Remove a named profile, its saved site data and agent access. */

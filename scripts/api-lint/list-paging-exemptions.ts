@@ -68,7 +68,7 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   // The architect's avoid list.
   e('/api/relay/dead-letters', 'avoid-list', RELAY),
   e('/api/relay/endpoints', 'avoid-list', RELAY),
-  e('/api/relay/messages', 'avoid-list', RELAY),
+  e('/api/relay/metrics', 'avoid-list', RELAY),
   e('/api/relay/unclaimed-chats', 'avoid-list', RELAY),
   e('/api/connectors/connections/{connectionId}/events/definitions', 'avoid-list', EVENTS),
   e('/api/connectors/connections/{connectionId}/events/subscriptions', 'avoid-list', EVENTS),

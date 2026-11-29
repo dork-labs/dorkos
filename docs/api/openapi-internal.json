@@ -4364,6 +4364,18 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "The chat the agent uses the profile in. Without one, the request is refused."
+            },
+            "required": false,
+            "description": "The chat the agent uses the profile in. Without one, the request is refused.",
+            "name": "sessionId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -16544,7 +16556,75 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "inference": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "api-key",
+                          "local",
+                          "dorkos-credits"
+                        ]
+                      },
+                      "provider": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "enum": [
+                          "anthropic-messages",
+                          "openai-chat-completions",
+                          "openai-responses"
+                        ]
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "contextWindow": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxOutputTokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "credentialRef": {
+                        "type": "string",
+                        "pattern": "^(?:keychain|env|file):.+"
+                      },
+                      "credentialEndpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "provider",
+                      "protocol",
+                      "endpoint",
+                      "model",
+                      "contextWindow",
+                      "maxOutputTokens"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The model settings. `doe` needs them and takes nothing else; other runtimes ignore them."
+                  }
+                },
+                "required": [
+                  "secret"
+                ]
               }
             }
           }
@@ -22595,7 +22675,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "key"
+                ]
               }
             }
           }
@@ -22719,7 +22807,26 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {
+                  "providerId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "secret": {
+                    "type": "string",
+                    "description": "Empty keeps the saved key and changes only the address."
+                  },
+                  "baseURL": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "providerId",
+                  "secret"
+                ]
               }
             }
           }

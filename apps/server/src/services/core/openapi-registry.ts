@@ -718,6 +718,9 @@ registry.registerPath({
   summary: 'Get session details',
   request: {
     params: z.object({ sessionId: z.string().uuid() }),
+    query: z.object({
+      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
+    }),
   },
   responses: {
     200: {
@@ -878,6 +881,9 @@ registry.registerPath({
   summary: 'Get task state from session transcript',
   request: {
     params: z.object({ sessionId: z.string().uuid() }),
+    query: z.object({
+      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
+    }),
   },
   responses: {
     200: {
@@ -914,6 +920,9 @@ registry.registerPath({
     'once one is recorded, and it never appears as `false`.',
   request: {
     params: z.object({ sessionId: z.string().uuid() }),
+    query: z.object({
+      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
+    }),
     body: {
       content: { 'application/json': { schema: UpdateSessionRequestSchema } },
     },
@@ -1729,12 +1738,22 @@ registry.registerPath({
     'is refused. Answers 409 once the mode changed again since.',
   request: {
     params: z.object({ id: z.string() }),
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            notificationId: z.string().describe('The notice that named the change.'),
+          }),
+        },
+      },
+    },
   },
   responses: {
     200: {
       description: 'The schedule, back on its old mode',
       content: { 'application/json': { schema: TaskSchema } },
     },
+    400: problemResponse('No notice, or one that names no change to this schedule'),
     403: problemResponse('Only a person can do this'),
     404: problemResponse('Schedule not found'),
     409: problemResponse('Nothing to undo: the mode changed again since'),
@@ -1901,6 +1920,17 @@ registry.registerPath({
   },
 });
 
+/** A single derived index row for a relay message (per endpoint). */
+const IndexedMessageSchema = z.object({
+  id: z.string(),
+  subject: z.string(),
+  endpointHash: z.string(),
+  status: z.enum(['pending', 'delivered', 'failed']),
+  createdAt: z.string(),
+  expiresAt: z.string().nullable(),
+  sender: z.string().nullable().optional(),
+});
+
 registry.registerPath({
   method: 'get',
   path: '/api/relay/messages',
@@ -1912,28 +1942,17 @@ registry.registerPath({
   responses: {
     500: INTERNAL_ERROR_RESPONSE,
     200: {
-      description: 'Array of messages with cursor',
+      description: 'One page of index rows, and the cursor of the next page when there is one',
       content: {
         'application/json': {
           schema: z.object({
-            messages: z.array(RelayEnvelopeSchema),
-            cursor: z.string().optional(),
+            messages: z.array(IndexedMessageSchema),
+            nextCursor: z.string().optional(),
           }),
         },
       },
     },
   },
-});
-
-/** A single derived index row for a relay message (per endpoint). */
-const IndexedMessageSchema = z.object({
-  id: z.string(),
-  subject: z.string(),
-  endpointHash: z.string(),
-  status: z.enum(['pending', 'delivered', 'failed']),
-  createdAt: z.string(),
-  expiresAt: z.string().nullable(),
-  sender: z.string().nullable().optional(),
 });
 
 /**
@@ -1991,10 +2010,16 @@ registry.registerPath({
   },
   responses: {
     201: {
-      description: 'Endpoint registered',
+      description: 'The registered endpoint',
       content: {
         'application/json': {
-          schema: z.object({ subject: z.string(), created: z.boolean() }),
+          schema: z.object({
+            subject: z.string(),
+            hash: z.string().describe('The same value as `subject`, kept for older callers.'),
+            maildirPath: z.string(),
+            registeredAt: z.string(),
+            owner: z.string().optional(),
+          }),
         },
       },
     },
@@ -2075,13 +2100,18 @@ registry.registerPath({
   responses: {
     500: INTERNAL_ERROR_RESPONSE,
     200: {
-      description: 'Dead-letter messages',
+      description: 'The dead letters, as a list',
       content: {
         'application/json': {
-          schema: z.object({
-            messages: z.array(RelayEnvelopeSchema),
-            cursor: z.string().optional(),
-          }),
+          schema: z.array(
+            z.object({
+              messageId: z.string(),
+              endpointHash: z.string(),
+              reason: z.string(),
+              failedAt: z.string(),
+              envelope: RelayEnvelopeSchema.nullable().describe('Null when it can’t be read'),
+            })
+          ),
         },
       },
     },
@@ -2101,8 +2131,8 @@ registry.registerPath({
         'application/json': {
           schema: z.object({
             totalMessages: z.number(),
-            totalEndpoints: z.number(),
-            totalDeadLetters: z.number(),
+            byStatus: z.record(z.string(), z.number()),
+            bySubject: z.array(z.object({ subject: z.string(), count: z.number() })),
           }),
         },
       },
