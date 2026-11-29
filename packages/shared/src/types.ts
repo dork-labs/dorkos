@@ -135,6 +135,7 @@ export type {
   UpdateTaskRequest,
   TriggerTaskRequest,
   ListTaskRunsQuery,
+  TaskRunPage,
   RelayReceiptEvent,
   MessageDeliveredEvent,
   RelayMessageEvent,

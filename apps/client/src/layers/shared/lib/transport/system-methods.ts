@@ -9,8 +9,6 @@ import { createComputerReadMethods } from './computer-read-methods';
 import type { DoeCreditsCatalog, DoeInferenceStatus } from '@dorkos/shared/runtime-connect';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import type {
-  BrowseDirectoryResponse,
-  CommandRegistry,
   FileListResponse,
   FileTreeResponse,
   FileContentResponse,
@@ -119,14 +117,6 @@ export function createSystemMethods(baseUrl: string) {
     ...createAccountSigninMethods(baseUrl),
     ...createComputerReadMethods(baseUrl),
     // ── Filesystem ────────────────────────────────────────────────────────
-
-    async browseDirectory(
-      dirPath?: string,
-      showHidden?: boolean
-    ): Promise<BrowseDirectoryResponse> {
-      const query = { path: dirPath, showHidden: showHidden || undefined };
-      return (await api.call('directory.browse', { query })) as BrowseDirectoryResponse;
-    },
 
     createDirectory(parentPath: string, folderName: string): Promise<{ path: string }> {
       return fetchJSON<{ path: string }>(baseUrl, '/directory', {
@@ -277,20 +267,6 @@ export function createSystemMethods(baseUrl: string) {
     writeFile: (...args: Parameters<Transport['writeFile']>) => writeFileOverHttp(baseUrl, ...args),
 
     // ── Commands ──────────────────────────────────────────────────────────
-
-    async getCommands(
-      refresh = false,
-      cwd?: string,
-      opts?: { sessionId?: string; runtime?: string }
-    ): Promise<CommandRegistry> {
-      const query = {
-        refresh: refresh ? ('true' as const) : undefined,
-        cwd,
-        sessionId: opts?.sessionId,
-        runtime: opts?.runtime,
-      };
-      return (await api.call('commands.get', { query })) as CommandRegistry;
-    },
 
     // ── Config & Health ───────────────────────────────────────────────────
 

@@ -14,6 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { BrowseDirectoryQuerySchema, BrowseDirectoryResponseSchema } from '@dorkos/shared/schemas';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 
 import {
   getBoundary,
@@ -25,9 +26,14 @@ import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import {
   CapabilityToolError,
   defineCapability,
+  invalidCursor,
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
+import { pageInOwnOrder } from '../../../lib/paging/keyset-page.js';
 import { boundaryToolError } from './path-refusal.js';
+
+/** The folder, `showHidden`, and the page's `cursor` and `limit`. */
+const BrowseDirectoryPageQuerySchema = BrowseDirectoryQuerySchema.extend(PageQuerySchema.shape);
 
 /** A refusal for a folder the system answered with an errno, or `null` for another failure. */
 function folderToolError(err: unknown): CapabilityToolError | null {
@@ -58,7 +64,7 @@ function unreadable(): CapabilityToolError {
  *
  * @param input - The folder (the boundary's root when absent) and `showHidden`.
  */
-async function browseDirectory(input: z.infer<typeof BrowseDirectoryQuerySchema>) {
+async function browseDirectory(input: z.infer<typeof BrowseDirectoryPageQuerySchema>) {
   const boundary = getBoundary();
   const targetPath = input.path || boundary;
 
@@ -109,7 +115,22 @@ async function browseDirectory(input: z.infer<typeof BrowseDirectoryQuerySchema>
       parent === agentsRoot ||
       parent.startsWith(agentsRoot + path.sep));
 
-  return { path: resolved, entries, parent: hasParent ? parent : null };
+  // A page at a time, A to Z as the folder always came (DOR-4982). The list is
+  // bound to the folder and `showHidden`, so a cursor from another folder is
+  // refused; every reader sees the same folders, so it is plain.
+  const page = pageInOwnOrder(
+    `directory:${input.showHidden}:${resolved}`,
+    entries,
+    (entry) => entry.name,
+    input,
+    invalidCursor
+  );
+  return {
+    path: resolved,
+    entries: page.items,
+    parent: hasParent ? parent : null,
+    nextCursor: page.nextCursor,
+  };
 }
 
 /** `directory.browse`: the folders in one folder inside the boundary. */
@@ -119,12 +140,14 @@ export const directoryBrowseCapability = defineCapability({
   description:
     'List the folders inside one folder DorkOS may use, sorted by name, with the folder above ' +
     'when it is still inside. Pass `path` (an absolute folder; the boundary root when left ' +
-    'out) and `showHidden` to include folders whose name starts with a dot. Files are not listed.',
+    'out) and `showHidden` to include folders whose name starts with a dot. Files are not ' +
+    'listed. A page at a time: pass `nextCursor` back as `cursor`, with the same `path` and ' +
+    '`showHidden`, for the next page; a folder made or removed while paging can repeat or be missed.',
   tier: 'observe',
   area: null,
   areaNote: 'reading folder names inside the boundary',
-  input: BrowseDirectoryQuerySchema,
-  output: BrowseDirectoryResponseSchema,
+  input: BrowseDirectoryPageQuerySchema,
+  output: BrowseDirectoryResponseSchema.extend({ nextCursor: nextCursorOutput }),
   surfaces: { http: { method: 'get', path: '/api/directory' } },
   invoke: async (_deps, input) => browseDirectory(input),
 });

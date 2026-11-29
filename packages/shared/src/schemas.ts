@@ -63,7 +63,13 @@ export {
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
-import { nextCursorOutput, PageQuerySchema } from './paging.js';
+import {
+  nextCursorOutput,
+  pageCursorInput,
+  pageLimitInput,
+  PageQuerySchema,
+  retiredPageParam,
+} from './paging.js';
 // `ClientContextSchema` lives in additional-context.ts (which imports UiStateSchema
 // from here). The reference below is wrapped in `z.lazy`, so this cyclic import is
 // resolved at validation time, not module-load time — no initialization hazard.
@@ -6867,16 +6873,28 @@ export const TriggerTaskRequestSchema = z
 /** The body of a manual trigger. */
 export type TriggerTaskRequest = z.infer<typeof TriggerTaskRequestSchema>;
 
+/**
+ * The query of `GET /api/tasks/runs`: the filters, and the page's `cursor` and
+ * `limit` (DOR-4982). `offset` is refused by name: page with `cursor`.
+ */
 export const ListTaskRunsQuerySchema = z
   .object({
     scheduleId: z.string().optional(),
     status: TaskRunStatusSchema.optional(),
-    limit: z.coerce.number().int().min(1).max(500).optional().default(50),
-    offset: z.coerce.number().int().min(0).optional().default(0),
+    cursor: pageCursorInput,
+    limit: pageLimitInput(),
+    offset: retiredPageParam('offset'),
   })
   .openapi('ListTaskRunsQuery');
 
 export type ListTaskRunsQuery = z.infer<typeof ListTaskRunsQuerySchema>;
+
+/** One page of task runs, newest first, and where the next one starts. */
+export const TaskRunPageSchema = z
+  .object({ runs: z.array(TaskRunSchema), nextCursor: nextCursorOutput })
+  .openapi('TaskRunPage');
+
+export type TaskRunPage = z.infer<typeof TaskRunPageSchema>;
 
 // === Config PATCH Schemas ===
 

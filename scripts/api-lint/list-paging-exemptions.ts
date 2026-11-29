@@ -92,6 +92,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One agent's Heartbeat page: its last 50 beats."
   ),
   e('/api/agents/{agentId}/permissions', 'small-fixed', "One agent's state per area and action."),
+  e(
+    '/api/agents/{agentId}/work-queue',
+    'small-fixed',
+    "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
+  ),
   e('/api/canvas/docs/{id}/routes', 'small-fixed', "One document's declared event routes."),
   e('/api/config/backups', 'small-fixed', 'The few database backups kept on this computer.'),
   e('/api/connectors/providers', 'small-fixed', 'One setup state per provider: a fixed set.'),
@@ -118,6 +123,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     '/api/mesh/topology',
     'read-whole',
     'A graph needs every node and edge to draw; bounded by the agents on this computer.'
+  ),
+  e(
+    '/api/documents/index',
+    'read-whole',
+    'Wiki links resolve against the whole index; a timed walk capped at 2,000 docs.'
   ),
   // Wait for a later item that reshapes them.
   e('/api/rooms', 'waits-later-item', ROOMS),

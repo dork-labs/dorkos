@@ -16,6 +16,7 @@ import type {
   ConfirmTodoPromiseRequest,
 } from '@dorkos/shared/todo-promise-schemas';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 
 /**
  * Create the to-do methods bound to a base URL.
@@ -27,15 +28,23 @@ export function createTodoPromiseMethods(baseUrl: string) {
   // The document also lists each capability's 202 approval answer, which a
   // person's own call never gets; the casts keep today's types.
   return {
+    // The promises come in pages (DOR-4982); every screen shows them whole.
     async listTodoPromises(query: ListTodoPromisesQuery = {}): Promise<ListTodoPromisesResponse> {
       // An empty string is no filter, as it always was here.
-      return (await api.call('todos.view_promises', {
-        query: {
-          agentId: query.agentId || undefined,
-          state: query.state || undefined,
-          to: query.to || undefined,
-        },
-      })) as ListTodoPromisesResponse;
+      const filter = {
+        agentId: query.agentId || undefined,
+        state: query.state || undefined,
+        to: query.to || undefined,
+        limit: LIST_PAGE_LIMIT,
+      };
+      const read = async (cursor?: string) =>
+        (await api.call('todos.view_promises', {
+          query: { ...filter, ...(cursor && { cursor }) },
+        })) as ListTodoPromisesResponse & { nextCursor: string | null };
+      return {
+        todoPromises: (await readAllPages(read, (page) => page.todoPromises, '/todo-promises'))
+          .rows,
+      };
     },
 
     async createTodoPromise(agentId: string, body: CreateTodoPromiseRequest): Promise<TodoPromise> {

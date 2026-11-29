@@ -190,7 +190,7 @@ describe('PATCH /api/tasks/:id — only a person turns a task on (DOR-3309)', ()
     expect(synced).toMatchObject({ enabled: false, offersTurnOn: true });
     // The person's own file is left as the sync found it.
     expect(readFileSync(filePath, 'utf-8')).toBe(SKILL);
-    expect((await request(fixtureTarget.server).get('/api/tasks')).body).toEqual(
+    expect((await request(fixtureTarget.server).get('/api/tasks')).body.tasks).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: task.id, offersTurnOn: true })])
     );
   });
