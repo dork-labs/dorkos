@@ -460,9 +460,18 @@ for (const [match, miss] of [
     'apps/server/src/services/runtimes/claude-code/messaging/classifier-context.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/classifier-contexts.ts',
   ],
+  ['apps/server/src/services/runs/admission.ts', 'apps/server/src/services/runsx/admission.ts'],
   [
     'apps/server/src/services/runs/effects/effect-store.ts',
-    'apps/server/src/services/runs/effects-old/effect-store.ts',
+    'apps/server/src/services/runs-old/effects/effect-store.ts',
+  ],
+  [
+    'apps/server/src/services/session/turn-port/computer-turn-port.ts',
+    'apps/server/src/services/session/turn-ports/computer-turn-port.ts',
+  ],
+  [
+    'apps/server/src/services/rooms/room-turn-runner.ts',
+    'apps/server/src/services/rooms/room-turn-runners.ts',
   ],
   // C9a (DOR-5482): what the tasks tools reach, wired at boot.
   ['apps/server/src/startup/task-tool-reach.ts', 'apps/server/src/startup/task-tool-reaches.ts'],

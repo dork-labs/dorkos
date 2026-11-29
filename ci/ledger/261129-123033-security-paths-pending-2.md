@@ -1,6 +1,6 @@
 ---
 id: 261129-123033
-title: the security path list covers seven paths Security had pending
+title: the security path list covers nine paths Security had pending
 kind: hygiene
 status: proposed
 actor: agent
@@ -10,7 +10,7 @@ ratchet-release: []
 field-changes: []
 ---
 
-Seven entries Security held on its host checker until the list went one entry
+Nine entries Security held on its host checker until the list went one entry
 per line (#4698), now added as new lines in all three homes, each with a
 parity row and a look-alike that must not match:
 
@@ -20,8 +20,10 @@ parity row and a look-alike that must not match:
 - `(^|/)drizzle/`: every drizzle migration folder, not only the root's and `packages/db`'s (adds `apps/site/drizzle/`);
 - `services/runtimes/shared/awareness/`: what agents are told DorkOS's areas are;
 - `services/runtimes/claude-code/messaging/classifier-context.ts`: the Auto-mode classifier's context;
-- `services/runs/effects/`: the effects worker and handlers that decide which boot carries out a hand-off or report and so starts a turn (#4695).
+- `services/runs/`: admission, the turn port's start acceptance (room fields only on a room origin) and the effects worker that decides which boot carries out a hand-off or report and so starts a turn (#4695, #4710);
+- `services/session/turn-port/`: the computer side of the turn port, which launches room turns with their ceiling and marks (#4710);
+- `services/rooms/room-turn-runner.ts`: builds a room turn's ceiling, folders and marks (#4710). (`rooms/turn-door/` follows once #4710 is on main.)
 
-58 tracked files newly need Security's sign-off; nothing else changes:
+103 tracked files newly need Security's sign-off; nothing else changes:
 hygiene. Revert an entry if it routes PRs to Security that never touch caller,
 turn or approval power.

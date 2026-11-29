@@ -114,11 +114,13 @@ let gatePathEntries = #"""
 ^packages/cli/src/lib/__tests__/project-env-census\.test\.ts$
 ^apps/server/src/services/runtimes/shared/__tests__/runtime-launch-census\.test\.ts$
 ^apps/server/src/services/rooms/handoff/outbox/
-^apps/server/src/services/runs/effects/
+^apps/server/src/services/rooms/room-turn-runner\.ts$
+^apps/server/src/services/runs/
 ^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/session-turn-windows)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/classifier-context\.ts$
 ^apps/server/src/services/runtimes/claude-code/sessions/frames/
 ^apps/server/src/services/session/runtime-turns/
+^apps/server/src/services/session/turn-port/
 ^apps/server/src/services/core/(mcp-tool-tiers|mcp-server)\.ts$
 ^apps/server/src/services/runtimes/opencode/messaging/compaction-model\.ts$
 ^apps/server/src/(services/core/self-description/dorkos-registry|startup/steps/work-graph)\.ts$
