@@ -18,12 +18,12 @@ import {
   createPrivateSpaceDirectory,
   memberDirectory,
   memberDirectoryWired,
-  setMemberDirectory,
   type MemberDirectory,
   type MemberCaller,
   type RefusalReason,
   type Resolution,
 } from '../index.js';
+import { setMemberDirectory } from '../member-directory.js';
 
 const OWNER_ID = 'account-owner';
 

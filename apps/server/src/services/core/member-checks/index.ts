@@ -6,15 +6,16 @@
  *
  * Other domains ask the port, `member-directory.ts`, never this barrel: the
  * port imports no domain, so asking it makes no import-boundary edge. This
- * barrel is for startup, which makes the private-space directory and puts it
- * in the port's slot.
+ * barrel is for startup, which makes the private-space directory. Filling the
+ * port's slot (`setMemberDirectory`) is not re-exported here: only
+ * `startup/member-directory.ts` may import it, from the port itself
+ * (`MEMBER_DIRECTORY_SLOT_BAN` in the server's ESLint config).
  *
  * @module services/core/member-checks
  */
 export {
   memberDirectory,
   memberDirectoryWired,
-  setMemberDirectory,
   type ActsAs,
   type MemberCaller,
   type MemberDirectory,

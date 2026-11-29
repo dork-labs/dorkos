@@ -71,6 +71,7 @@ describe('the member directory slot is filled by startup, not by the test helper
       '../services/core/auth/gate-policy.js',
       '../services/core/auth/index.js',
       '../services/core/member-checks/index.js',
+      '../services/core/member-checks/member-directory.js',
     ]);
   });
 

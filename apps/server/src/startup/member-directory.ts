@@ -8,7 +8,9 @@
  * owner reads, `readOwnerAccount` and `ownerAccountExists`, as values: they are
  * the directory's own reads (§6.3), so the owner-checks ratchet exempts this
  * file by name, beside `services/core/member-checks/`. It reads the owner
- * nowhere else (`__tests__/member-directory-wiring.test.ts` pins both).
+ * nowhere else (`__tests__/member-directory-wiring.test.ts` pins both). It is the
+ * only server file that may fill the slot (`MEMBER_DIRECTORY_SLOT_BAN` in the
+ * server's ESLint config): a call site cannot hand in another directory.
  *
  * @module startup/member-directory
  */
@@ -17,9 +19,9 @@ import { ownerAccountExists } from '../services/core/auth/gate-policy.js';
 import {
   createPrivateSpaceDirectory,
   memberDirectoryWired,
-  setMemberDirectory,
   type MemberDirectory,
 } from '../services/core/member-checks/index.js';
+import { setMemberDirectory } from '../services/core/member-checks/member-directory.js';
 
 /**
  * Put the private-space directory, over the auth store, in the slot. Called once,
