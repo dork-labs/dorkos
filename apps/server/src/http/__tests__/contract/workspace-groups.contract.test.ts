@@ -31,7 +31,7 @@ import { ReadCursorSchema } from '@dorkos/shared/read-cursor-schemas';
 import { TemplateCatalogSchema } from '@dorkos/shared/template-catalog';
 import { HarnessStatusResponseSchema } from '@dorkos/shared/harness-schemas';
 import { WorktreeScanResultSchema } from '@dorkos/shared/workspace';
-import { contractSuite } from './harness.js';
+import { contractSuite, type ContractCase } from './harness.js';
 import { problemBody, validationProblemBody } from '@dorkos/http-kit';
 
 /** The repository root: the composed server's directory boundary. */
@@ -204,34 +204,25 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     path: '/api/directory/default',
     expect: { status: 200, headers: JSON_TYPE, body: '' },
   },
-  {
-    name: 'POST /api/directory refuses a body without its fields',
-    method: 'POST',
-    path: '/api/directory',
-    body: {},
-    expect: {
-      status: 400,
-      body: validationProblemBody({
-        formErrors: [],
-        fieldErrors: {
-          parentPath: ['Invalid input: expected string, received undefined'],
-          folderName: ['Invalid input: expected string, received undefined'],
-        },
-      }),
-    },
-  },
-  {
-    name: 'POST /api/directory refuses a request with no body',
-    method: 'POST',
-    path: '/api/directory',
-    expect: {
-      status: 400,
-      body: validationProblemBody({
-        formErrors: ['Invalid input: expected object, received undefined'],
-        fieldErrors: {},
-      }),
-    },
-  },
+  // The mount reads a missing body as `{}` (DOR-4978), so both name the missing fields.
+  ...(['a body without its fields', 'a request with no body'] as const).map(
+    (what): ContractCase => ({
+      name: `POST /api/directory refuses ${what}`,
+      method: 'POST',
+      path: '/api/directory',
+      ...(what === 'a request with no body' ? {} : { body: {} }),
+      expect: {
+        status: 400,
+        body: validationProblemBody({
+          formErrors: [],
+          fieldErrors: {
+            parentPath: ['Invalid input: expected string, received undefined'],
+            folderName: ['Invalid input: expected string, received undefined'],
+          },
+        }),
+      },
+    })
+  ),
   {
     name: 'POST /api/directory refuses a folder name that is not kebab-case',
     method: 'POST',

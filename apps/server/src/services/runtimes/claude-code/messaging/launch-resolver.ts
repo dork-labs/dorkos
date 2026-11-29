@@ -47,7 +47,7 @@ import { logger } from '../../../../lib/logger.js';
 import { parseSessionId } from '../../../../lib/route-utils.js';
 import { resolveClaudeCredentialEnv } from '../../../core/credential-env.js';
 import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
-import { inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
+import { inSessionCallerFacts, inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
 import { resolveCreditsLaunchEnv } from '../../../core/cloud/credits-inference.js';
 import { decideCreditsLaunchModel } from '../../../core/cloud/credits-models.js';
 // The error event a refused credits launch ends its turn with, or `null` when
@@ -253,7 +253,14 @@ export async function resolveLaunch(args: {
   // prompt never names an area the tools disagree with.
   // The anchored agent or nobody: a refused session must not be shown some
   // OTHER agent's Blocked areas off the directory it happens to stand in.
-  const toolVisibility = await resolveToolVisibilityFor(toolAgentPath);
+  // And what the session's level refuses (member-checks §7.4), for the facts the
+  // in-session tool server's calls carry: the anchored agent and the chat.
+  const resolveIdentity = inSessionIdentity(toolIdentity);
+  const toolVisibility = await resolveToolVisibilityFor(
+    toolAgentPath,
+    {},
+    inSessionCallerFacts(await resolveIdentity(), session, sessionId)
+  );
   // The four switchable tool-doc blocks follow the same resolution: a Blocked
   // area's docs go with its tools.
   const toolConfig = toolDocGates(toolVisibility.blockedAreas);
@@ -742,7 +749,6 @@ export async function resolveLaunch(args: {
   // The gate answers "does this session have an agent identity?" off the SAME
   // anchor the tool server acts as, so a call it waves through is never one the
   // tool then runs as somebody else (DOR-2091).
-  const resolveIdentity = inSessionIdentity(toolIdentity);
   const turnGrantPaths = (turnGrants ?? []).map((grant) => grant.path);
   const heldReadFolders = { cwd: effectiveCwd, roots: [effectiveCwd, ...turnGrantPaths] };
   // The status reads' outsider bound (DOR-3971, DOR-4601), shared by canUseTool and the hook.

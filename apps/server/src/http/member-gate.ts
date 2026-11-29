@@ -19,7 +19,12 @@ import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { recordAudit } from '../services/audit/audit-trail.js';
 import { memberGateRuns } from '../services/core/agent-computer/hub-owned.js';
-import { SPACE_NOT_FOUND, spaceInCall } from '../services/core/capabilities/index.js';
+import {
+  memberListFilter,
+  SPACE_NOT_FOUND,
+  spaceInCall,
+  type MemberListFilter,
+} from '../services/core/capabilities/index.js';
 import type { MemberCaller } from '../services/core/member-checks/member-directory.js';
 import { memberGate, type GateMember } from '../services/core/member-checks/member-gate.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
@@ -94,4 +99,21 @@ export function memberGateForRoute(
   );
   if (!gate.allowed) return problem(c, 'forbidden', { detail: gate.refusal.error });
   return { member: gate.member };
+}
+
+/**
+ * The member filter for a pending hand route that lists capabilities (§7.4): the
+ * route door's caller from the request's facts, for the space from the one builder.
+ * No filter on an agent computer, where the gate does not run (§5.3). Its call leaves
+ * with the route when item 1 converts it.
+ *
+ * @param c - The request.
+ * @param route - The route, as item 1's pending list names it; the census reads it.
+ */
+export function memberListFilterForRoute(
+  c: Context<RequestFactsEnv>,
+  // Read by the census, not here: it names the pending route this call belongs to.
+  _route: string
+): MemberListFilter {
+  return memberListFilter(routeCaller(honoRequestFacts(c)));
 }

@@ -29,7 +29,8 @@ function sources(dir = SRC): string[] {
 }
 
 /** A call of the helper, with the route it names (or `null` when the name is not a literal). */
-const CALL = /memberGateForRoute\(\s*[^,]+,\s*(?:'([^']*)'|"([^"]*)"|([^,)]+))/gu;
+const CALL =
+  /(?:memberGateForRoute|memberListFilterForRoute)\(\s*[^,]+,\s*(?:'([^']*)'|"([^"]*)"|([^,)]+))/gu;
 
 /**
  * What is wrong with the calls in `files`: a call that does not name its route as a
