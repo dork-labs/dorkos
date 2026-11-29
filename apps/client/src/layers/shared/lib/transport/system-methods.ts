@@ -475,10 +475,8 @@ export function createSystemMethods(baseUrl: string) {
       }) as Promise<OpenRouterKeyResult>;
     },
 
-    startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
-      return fetchJSON<OpenRouterOAuthStart>(baseUrl, '/runtimes/opencode/openrouter/oauth-flows', {
-        method: 'POST',
-      });
+    async startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
+      return (await api.call('runtimes.start_openrouter_sign_in', {})) as OpenRouterOAuthStart;
     },
 
     detectOllama(): Promise<OllamaStatus> {
@@ -514,8 +512,8 @@ export function createSystemMethods(baseUrl: string) {
 
     // ── Tunnel ────────────────────────────────────────────────────────────
 
-    startTunnel(): Promise<{ url: string }> {
-      return fetchJSON<{ url: string }>(baseUrl, '/tunnel', { method: 'PUT' });
+    async startTunnel(): Promise<{ url: string }> {
+      return (await api.call('tunnel.open_tunnel', {})) as { url: string };
     },
 
     async stopTunnel(): Promise<void> {
