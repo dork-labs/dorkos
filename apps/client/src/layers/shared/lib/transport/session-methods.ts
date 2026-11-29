@@ -136,9 +136,11 @@ export function createSessionMethods(
       );
     },
 
-    getSession(id: string, cwd?: string): Promise<Session> {
-      const qs = buildQueryString({ cwd });
-      return fetchJSON<Session>(baseUrl, `/sessions/${id}${qs}`);
+    async getSession(id: string, cwd?: string): Promise<Session> {
+      return (await api.call('sessions.get', {
+        path: { sessionId: id },
+        query: { cwd },
+      })) as Session;
     },
 
     async getChatActivity(sessionId: string): Promise<ChatActivityResponse> {
@@ -172,19 +174,18 @@ export function createSessionMethods(
       return res.settings;
     },
 
-    updateSession(
+    async updateSession(
       id: string,
       opts: UpdateSessionRequest,
       cwd?: string
     ): Promise<SessionUpdateResponse> {
-      const qs = buildQueryString({ cwd });
       // A `202` is a success here, not a failure: the setting is saved and the
-      // body says which reply it starts on (DOR-1435). `fetchJSON` throws on
-      // `!res.ok`, so both 200 and 202 land in the same place.
-      return fetchJSON<SessionUpdateResponse>(baseUrl, `/sessions/${id}${qs}`, {
-        method: 'PATCH',
-        body: JSON.stringify(opts),
-      });
+      // body says which reply it starts on (DOR-1435). Both are 2xx answers.
+      return (await api.call('sessions.update', {
+        path: { sessionId: id },
+        query: { cwd },
+        body: opts,
+      })) as SessionUpdateResponse;
     },
 
     forkSession(
@@ -654,8 +655,10 @@ export function createSessionMethods(
     // wipes the one on screen. A failed read throws, so the query keeps the
     // last good list (DOR-3154).
     async getTasks(sessionId: string, cwd?: string): Promise<{ tasks: TaskItem[] }> {
-      const qs = buildQueryString({ cwd });
-      return fetchJSON<{ tasks: TaskItem[] }>(baseUrl, `/sessions/${sessionId}/tasks${qs}`);
+      return (await api.call('sessions.getTasks', {
+        path: { sessionId },
+        query: { cwd },
+      })) as { tasks: TaskItem[] };
     },
   };
 }

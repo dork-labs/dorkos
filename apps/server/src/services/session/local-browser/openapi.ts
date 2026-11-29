@@ -412,6 +412,14 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
       authority + 'Nothing changes until the person confirms it’s them through the step-up routes.',
     request: {
       params: z.object({ id: z.string() }),
+      query: z.object({
+        sessionId: z
+          .string()
+          .min(1)
+          .max(256)
+          .optional()
+          .describe('The chat the agent uses the profile in. Without one, the request is refused.'),
+      }),
       body: {
         required: true,
         content: { 'application/json': { schema: LocalBrowserProfileBindSchema } },

@@ -13188,6 +13188,17 @@ export interface components {
                 callBudgetRemaining?: number;
             };
         };
+        EndpointRegistration: {
+            subject: string;
+            description?: string;
+        };
+        /**
+         * @description Filter messages by status. Defaults to "pending" (deliverable, unread messages) so budget-rejected failures never surface silently next to real deliverables. Pass "failed" to see budget-rejected/dead-lettered messages, "delivered" for already-read ones (metadata only — the payload is removed once a message completes), or "all" for every status.
+         * @default pending
+         * @enum {string}
+         */
+        InboxStatusFilter: "pending" | "delivered" | "failed" | "all";
+        /** @description Null when it can’t be read */
         RelayEnvelope: {
             /** @description ULID message ID */
             id: string;
@@ -13200,7 +13211,7 @@ export interface components {
             payload?: unknown;
             /** @description Opaque correlation id joining every hop of one dispatch */
             dispatchId?: string;
-        };
+        } | null;
         RelayBudget: {
             hopCount: number;
             /** @default 5 */
@@ -13210,16 +13221,6 @@ export interface components {
             ttl: number;
             callBudgetRemaining: number;
         };
-        EndpointRegistration: {
-            subject: string;
-            description?: string;
-        };
-        /**
-         * @description Filter messages by status. Defaults to "pending" (deliverable, unread messages) so budget-rejected failures never surface silently next to real deliverables. Pass "failed" to see budget-rejected/dead-lettered messages, "delivered" for already-read ones (metadata only — the payload is removed once a message completes), or "all" for every status.
-         * @default pending
-         * @enum {string}
-         */
-        InboxStatusFilter: "pending" | "delivered" | "failed" | "all";
         AgentManifest: {
             /** @description ULID assigned at registration */
             id: string;
@@ -15486,6 +15487,55 @@ export interface components {
             createdAt: string;
             /** @description A write is in progress next to it, so it cannot be acted on now. */
             busy: boolean;
+        };
+        CreateBindingRequest: {
+            adapterId: string;
+            agentId: string;
+            chatId?: string;
+            channelType?: components["schemas"]["ChannelType"];
+            platformChatType?: components["schemas"]["PlatformChatType"];
+            sessionStrategy?: components["schemas"]["SessionStrategy"];
+            /** @default  */
+            label: string;
+            permissionMode?: components["schemas"]["PermissionMode"];
+            /** @default true */
+            enabled: boolean;
+            /** @default false */
+            canInitiate: boolean;
+            /** @default true */
+            canReply: boolean;
+            /** @default true */
+            canReceive: boolean;
+            /** @default true */
+            notifyOnTaskComplete: boolean;
+            /**
+             * @default off
+             * @enum {string}
+             */
+            bridge: "off" | "room";
+            /** @default null */
+            roomId: string | null;
+        };
+        UpdateBindingRequest: {
+            sessionStrategy?: components["schemas"]["SessionStrategy"];
+            label?: string;
+            chatId?: string | null;
+            channelType?: components["schemas"]["ChannelType"] | null;
+            canInitiate?: boolean;
+            canReply?: boolean;
+            canReceive?: boolean;
+            notifyOnTaskComplete?: boolean;
+            permissionMode?: components["schemas"]["PermissionMode"];
+            enabled?: boolean;
+            /** @enum {string} */
+            bridge?: "off" | "room";
+            roomId?: string | null;
+        };
+        AdapterTestRequest: {
+            type: string;
+            config: {
+                [key: string]: unknown;
+            };
         };
         HarnessStatusResponse: {
             projectPath: string;
@@ -19723,7 +19773,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["CreateBindingRequest"];
             };
         };
         responses: {
@@ -21256,7 +21306,10 @@ export interface operations {
     };
     "sessions.get": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Project directory (boundary-checked). */
+                cwd?: string;
+            };
             header?: never;
             path: {
                 sessionId: string;
@@ -21287,7 +21340,10 @@ export interface operations {
     };
     "sessions.update": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Project directory (boundary-checked). */
+                cwd?: string;
+            };
             header?: never;
             path: {
                 sessionId: string;
@@ -21988,7 +22044,10 @@ export interface operations {
     };
     "sessions.getTasks": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Project directory (boundary-checked). */
+                cwd?: string;
+            };
             header?: never;
             path: {
                 sessionId: string;
@@ -22810,7 +22869,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The notice that named the change. */
+                    notificationId: string;
+                };
+            };
+        };
         responses: {
             /** @description The schedule, back on its old mode */
             200: {
@@ -22819,6 +22885,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description No notice, or one that names no change to this schedule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Only a person can do this */
@@ -23118,15 +23193,24 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of messages with cursor */
+            /** @description One page of index rows, and the cursor of the next page when there is one */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        messages: components["schemas"]["RelayEnvelope"][];
-                        cursor?: string;
+                        messages: {
+                            id: string;
+                            subject: string;
+                            endpointHash: string;
+                            /** @enum {string} */
+                            status: "pending" | "delivered" | "failed";
+                            createdAt: string;
+                            expiresAt: string | null;
+                            sender?: string | null;
+                        }[];
+                        nextCursor?: string;
                     };
                 };
             };
@@ -23364,7 +23448,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Endpoint registered */
+            /** @description The registered endpoint */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -23372,7 +23456,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         subject: string;
-                        created: boolean;
+                        /** @description The same value as `subject`, kept for older callers. */
+                        hash: string;
+                        maildirPath: string;
+                        registeredAt: string;
+                        owner?: string;
                     };
                 };
             };
@@ -23482,16 +23570,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Dead-letter messages */
+            /** @description The dead letters, as a list */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        messages: components["schemas"]["RelayEnvelope"][];
-                        cursor?: string;
-                    };
+                        messageId: string;
+                        endpointHash: string;
+                        reason: string;
+                        failedAt: string;
+                        envelope: components["schemas"]["RelayEnvelope"];
+                    }[];
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
@@ -23514,8 +23605,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         totalMessages: number;
-                        totalEndpoints: number;
-                        totalDeadLetters: number;
+                        byStatus: {
+                            [key: string]: number;
+                        };
+                        bySubject: {
+                            subject: string;
+                            count: number;
+                        }[];
                     };
                 };
             };
@@ -55592,7 +55688,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["UpdateBindingRequest"];
             };
         };
         responses: {
@@ -55636,7 +55732,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["AdapterTestRequest"];
             };
         };
         responses: {
@@ -57704,7 +57800,10 @@ export interface operations {
     };
     "localBrowser.createProfilesAgents": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The chat the agent uses the profile in. Without one, the request is refused. */
+                sessionId?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -64885,7 +64984,25 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    secret: string;
+                    /** @description The model settings. `doe` needs them and takes nothing else; other runtimes ignore them. */
+                    inference?: {
+                        /** @enum {string} */
+                        source: "api-key" | "local" | "dorkos-credits";
+                        provider: string;
+                        /** @enum {string} */
+                        protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
+                        /** Format: uri */
+                        endpoint: string;
+                        model: string;
+                        contextWindow: number;
+                        maxOutputTokens: number;
+                        credentialRef?: string;
+                        /** Format: uri */
+                        credentialEndpoint?: string;
+                    };
+                };
             };
         };
         responses: {
@@ -68560,7 +68677,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    key: string;
+                };
             };
         };
         responses: {
@@ -68648,7 +68767,12 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    providerId: string;
+                    /** @description Empty keeps the saved key and changes only the address. */
+                    secret: string;
+                    baseURL?: string | null;
+                };
             };
         };
         responses: {

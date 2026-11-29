@@ -52,13 +52,11 @@ export function createTasksMethods(baseUrl: string) {
       return (await api.call('tasks.delete', { path: { id } })) as { success: boolean };
     },
 
-    // Stays hand-written: the document gives `tasks.undoAgentMode` no body, but
-    // the route reads `notificationId` from one (DOR-5473).
-    undoAgentTaskMode(taskId: string, notificationId: string): Promise<Task> {
-      return fetchJSON<Task>(baseUrl, `/tasks/${taskId}/undo-agent-mode`, {
-        method: 'POST',
-        body: JSON.stringify({ notificationId }),
-      });
+    async undoAgentTaskMode(taskId: string, notificationId: string): Promise<Task> {
+      return (await api.call('tasks.undoAgentMode', {
+        path: { id: taskId },
+        body: { notificationId },
+      })) as Task;
     },
 
     async approveTaskFile(taskId: string, capAt: string | null, hash: string): Promise<Task> {

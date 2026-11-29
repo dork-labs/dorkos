@@ -3,7 +3,7 @@
  * CRUD (spec `mcp-server-management` §7). Each verb rides its capability's own
  * REST path under `/api/agents/:agentId/mcp-servers`, which the server serves
  * from the capability's declaration, through the generated API client
- * (DOR-5473); the sign-in verbs and the browser preset declare no path, so they
+ * (DOR-5473); a path-only verb sends no body. The sign-in verbs and the browser preset declare no path, so they
  * ride `POST /api/capabilities/:id/invoke` by hand. Either
  * way the body is the capability's input (less what the path carries), the
  * response is the plain result, and a destructive verb answers `202` with a
@@ -80,19 +80,6 @@ export function createMcpMethods(baseUrl: string) {
     });
   }
 
-  /**
-   * Run a path-only verb (import, enable, disable, test) by hand: each sends a
-   * `{}` body the API document does not describe (DOR-5473).
-   */
-  function postEmpty<T>(agentId: string, name: string, verb: string, approvalToken?: string) {
-    const path = `/agents/${encodeURIComponent(agentId)}/mcp-servers/${encodeURIComponent(name)}`;
-    return fetchJSON<T>(baseUrl, `${path}/${verb}`, {
-      method: 'POST',
-      body: '{}',
-      ...approvalHeaders(approvalToken),
-    });
-  }
-
   return {
     // The list comes in pages, in the agent's own order (DOR-4982); the tab shows it whole.
     async listAgentMcpServers(agentId: string): Promise<ManagedMcpServerView[]> {
@@ -125,7 +112,8 @@ export function createMcpMethods(baseUrl: string) {
       { agentId, name }: ImportAgentMcpServerInput,
       opts?: { approvalToken?: string }
     ): Promise<AgentMcpMutationResult> {
-      return mutation(postEmpty(agentId, name, 'import', opts?.approvalToken));
+      const headers = approvalHeaders(opts?.approvalToken);
+      return mutation(api.call('mcp.import', { path: { agentId, name }, ...headers }));
     },
 
     updateAgentMcpServer(
@@ -140,16 +128,17 @@ export function createMcpMethods(baseUrl: string) {
       return (await api.call('mcp.remove', { path: { agentId, name } })) as ManagedMcpServer[];
     },
 
-    enableAgentMcpServer(agentId: string, name: string): Promise<ManagedMcpServer[]> {
-      return postEmpty<ManagedMcpServer[]>(agentId, name, 'enable');
+    // The path-only verbs send no body: the route reads none (DOR-5473).
+    async enableAgentMcpServer(agentId: string, name: string): Promise<ManagedMcpServer[]> {
+      return (await api.call('mcp.enable', { path: { agentId, name } })) as ManagedMcpServer[];
     },
 
-    disableAgentMcpServer(agentId: string, name: string): Promise<ManagedMcpServer[]> {
-      return postEmpty<ManagedMcpServer[]>(agentId, name, 'disable');
+    async disableAgentMcpServer(agentId: string, name: string): Promise<ManagedMcpServer[]> {
+      return (await api.call('mcp.disable', { path: { agentId, name } })) as ManagedMcpServer[];
     },
 
-    testAgentMcpServer(agentId: string, name: string): Promise<AgentMcpTestResult> {
-      return postEmpty<AgentMcpTestResult>(agentId, name, 'test');
+    async testAgentMcpServer(agentId: string, name: string): Promise<AgentMcpTestResult> {
+      return (await api.call('mcp.test', { path: { agentId, name } })) as AgentMcpTestResult;
     },
 
     startMcpSignin(agentId: string, name: string): Promise<StartMcpSigninResult> {

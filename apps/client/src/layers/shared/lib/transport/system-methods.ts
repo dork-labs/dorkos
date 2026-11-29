@@ -401,10 +401,10 @@ export function createSystemMethods(baseUrl: string) {
       inference: DoeInferenceConfig,
       secret: string
     ): Promise<{ ok: true; hasKey: boolean }> {
-      return fetchJSON(baseUrl, '/runtimes/doe/credential', {
-        method: 'POST',
-        body: JSON.stringify({ inference, secret }),
-      });
+      return api.call('runtimes.createCredential', {
+        path: { type: 'doe' },
+        body: { inference, secret },
+      }) as Promise<{ ok: true; hasKey: boolean }>;
     },
     getDoeCreditsModels(protocol: DoeInferenceConfig['protocol']): Promise<DoeCreditsCatalog> {
       return fetchJSON(
@@ -413,11 +413,10 @@ export function createSystemMethods(baseUrl: string) {
       );
     },
     storeRuntimeCredential(type: string, secret: string): Promise<StoreCredentialResult> {
-      return fetchJSON<StoreCredentialResult>(
-        baseUrl,
-        `/runtimes/${encodeURIComponent(type)}/credential`,
-        { method: 'POST', body: JSON.stringify({ secret }) }
-      );
+      return api.call('runtimes.createCredential', {
+        path: { type },
+        body: { secret },
+      }) as Promise<StoreCredentialResult>;
     },
 
     storeProviderCredential(
@@ -425,10 +424,9 @@ export function createSystemMethods(baseUrl: string) {
       secret: string,
       baseURL?: string | null
     ): Promise<StoreCredentialResult> {
-      return fetchJSON<StoreCredentialResult>(baseUrl, '/runtimes/opencode/provider/credential', {
-        method: 'POST',
-        body: JSON.stringify({ providerId, secret, baseURL: baseURL ?? null }),
-      });
+      return api.call('runtimes.createOpencodeProviderCredential', {
+        body: { providerId, secret, baseURL: baseURL ?? null },
+      }) as Promise<StoreCredentialResult>;
     },
 
     async getOpenCodeDirectSetup(): Promise<OpenCodeDirectSetup> {
@@ -472,10 +470,9 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     storeOpenRouterKey(key: string): Promise<OpenRouterKeyResult> {
-      return fetchJSON<OpenRouterKeyResult>(baseUrl, '/runtimes/opencode/openrouter/key', {
-        method: 'POST',
-        body: JSON.stringify({ key }),
-      });
+      return api.call('runtimes.createOpencodeOpenrouterKey', {
+        body: { key },
+      }) as Promise<OpenRouterKeyResult>;
     },
 
     startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
