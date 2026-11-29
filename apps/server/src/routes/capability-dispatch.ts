@@ -104,7 +104,14 @@ const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabi
  * handler as `context.signal`. A held call's commit gets none, as the hand
  * route's closure over the asking request never fired once that request ended.
  */
-const FOLLOWS_CLIENT: ReadonlySet<string> = new Set(['connectors.answer_agent_request']);
+const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
+  'connectors.answer_agent_request',
+  // The owner's account doors (`services/connectors/owner-accounts/`, DOR-4978).
+  'connectors.list_connections',
+  'connectors.get_connection',
+  'connectors.disconnect_connection',
+  'connectors.pause_connection',
+]);
 
 /** What a commit answers when its confirmation was not for the call it ran. */
 const CONFIRMED_ANOTHER_CALL = 'That confirmation was for a different request. Confirm this one.';

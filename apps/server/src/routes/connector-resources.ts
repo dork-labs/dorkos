@@ -4,6 +4,8 @@
  * Seeing what disconnecting an account touches, renaming one and removing one
  * are capabilities the mount serves behind the account-decision bar
  * (`services/connectors/resources/owner-capabilities.ts`, DOR-4978); so are the
+ * owner's list of accounts, one account, disconnecting and pausing one
+ * (`services/connectors/owner-accounts/`), and the
  * paged lists of one agent's, one chat's and every agent's accounts
  * (`services/connectors/owner-lists/`, DOR-4982).
  */
@@ -23,12 +25,6 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
-import { INVALID_CURSOR_DETAIL, PageQuerySchema } from '@dorkos/shared/paging';
-import { assertPageCursor, keysetPage } from '../lib/paging/keyset-page.js';
-import {
-  invalidCursor,
-  isInvalidCursor,
-} from '../services/core/capabilities/capability-definition.js';
 import {
   requestAbortSignal,
   resolveConnectorOperator,
@@ -55,7 +51,6 @@ import {
   ConnectorSessionAccessError,
   type ConnectorSessionAccessService,
 } from '../services/connectors/resources/session-access-service.js';
-import type { SignInRefresher } from '../services/connectors/resources/sign-in-refresh.js';
 import { resolveConnectReturnTo } from '../services/connectors/resources/connect-return-to.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
 import { logError, logger } from '../lib/logger.js';
@@ -84,20 +79,15 @@ const ToolkitParamSchema = z.string().min(1).max(200);
 /** Dependencies for the canonical provider-neutral Connections resource boundary. */
 export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps {
   /** Account-free catalog and owner-scoped resource reads. */
-  readonly query: Pick<
-    ConnectorOperatorQueryService,
-    'catalog' | 'listConnections' | 'getConnection' | 'createdAtOf'
-  >;
+  readonly query: Pick<ConnectorOperatorQueryService, 'catalog'>;
   /** App logos, fetched once from the service's logo host and served from this server. */
   readonly logos: Pick<CatalogLogoService, 'get'>;
   /** Restart-safe provider authentication flows. */
   readonly authentication: Pick<ConnectorAuthenticationFlowService, 'start' | 'reconnect'>;
   /** Canonical local lifecycle mutations. */
-  readonly lifecycle: Pick<ConnectorLifecycleService, 'pause' | 'resume' | 'disconnect'>;
+  readonly lifecycle: Pick<ConnectorLifecycleService, 'resume'>;
   /** What an app lets agents do, read on demand and kept. */
   readonly actions: Pick<ConnectorAppActionsService, 'list'>;
-  /** Asks each service whether its sign-ins still hold when the owner looks (debounced). */
-  readonly signIns: Pick<SignInRefresher, 'refreshOnDemand'>;
   /** The owner's per-chat app switch. */
   readonly sessionAccess: Pick<ConnectorSessionAccessService, 'setAccess'>;
   /**
@@ -237,35 +227,6 @@ export function createConnectorResourcesRoutes(deps: ConnectorResourcesRouterDep
     }
   });
 
-  // Newest connected first, a page at a time (DOR-4982). A hand route: it
-  // follows the client going away, which the mount does not.
-  router.get('/connections', async (c) => {
-    const operator = owner(c);
-    if (operator instanceof Response) return operator;
-    const query = PageQuerySchema.safeParse(readQuery(c));
-    if (!query.success) return validationProblem(c, query.error);
-    try {
-      // A bad cursor is refused before the sign-in check and the list are paid for.
-      assertPageCursor('connections', query.data.cursor, invalidCursor);
-      await deps.signIns.refreshOnDemand();
-      const all = await withSignal(c, (signal) => deps.query.listConnections(operator, signal));
-      const ages = deps.query.createdAtOf(all.map((row) => row.connectionId));
-      const page = keysetPage(
-        'connections',
-        all,
-        (row) => [ages.get(row.connectionId) ?? '', row.connectionId],
-        query.data,
-        invalidCursor
-      );
-      return c.json({ connections: page.items, nextCursor: page.nextCursor });
-    } catch (error) {
-      if (isInvalidCursor(error)) {
-        return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
-      }
-      return resourceErrorResponse(c, error);
-    }
-  });
-
   router.post('/connections', async (c) => {
     const operator = owner(c);
     if (operator instanceof Response) return operator;
@@ -325,60 +286,29 @@ export function createConnectorResourcesRoutes(deps: ConnectorResourcesRouterDep
     });
   });
 
-  for (const action of ['pause', 'resume'] as const) {
-    router.post(`/connections/:connectionId/${action}`, async (c) => {
-      const operator = owner(c);
-      if (operator instanceof Response) return operator;
-      const connectionId = c.req.param('connectionId');
-      const change = async () => {
+  // Turning an account back on waits for the owner (DOR-4355). Pausing only
+  // takes access away, so it is on the mount with disconnecting, the list and
+  // one account (`services/connectors/owner-accounts/`).
+  router.post('/connections/:connectionId/resume', async (c) => {
+    const operator = owner(c);
+    if (operator instanceof Response) return operator;
+    const connectionId = c.req.param('connectionId');
+    return runFrontDoorWrite(c, {
+      kind: 'connection.grant',
+      target: connectionId,
+      input: { op: 'resume', connectionId },
+      reason: 'Turn this connected account back on for your agents.',
+      subject: CONNECTED_APPS,
+      run: async () => {
         try {
           return c.json(
-            await withSignal(c, (signal) => deps.lifecycle[action](operator, connectionId, signal))
+            await withSignal(c, (signal) => deps.lifecycle.resume(operator, connectionId, signal))
           );
         } catch (error) {
           return resourceErrorResponse(c, error);
         }
-      };
-      // Pausing only takes access away; turning one back on waits for the owner (DOR-4355).
-      if (action === 'pause') return change();
-      return runFrontDoorWrite(c, {
-        kind: 'connection.grant',
-        target: connectionId,
-        input: { op: 'resume', connectionId },
-        reason: 'Turn this connected account back on for your agents.',
-        subject: CONNECTED_APPS,
-        run: change,
-      });
+      },
     });
-  }
-
-  router.delete('/connections/:connectionId', async (c) => {
-    const operator = owner(c);
-    if (operator instanceof Response) return operator;
-    try {
-      return c.json(
-        await withSignal(c, (signal) =>
-          deps.lifecycle.disconnect(operator, c.req.param('connectionId'), signal)
-        )
-      );
-    } catch (error) {
-      return resourceErrorResponse(c, error);
-    }
-  });
-
-  router.get('/connections/:connectionId', async (c) => {
-    const operator = owner(c);
-    if (operator instanceof Response) return operator;
-    try {
-      await deps.signIns.refreshOnDemand();
-      return c.json(
-        await withSignal(c, (signal) =>
-          deps.query.getConnection(operator, c.req.param('connectionId'), signal)
-        )
-      );
-    } catch (error) {
-      return resourceErrorResponse(c, error);
-    }
   });
 
   // The owner turns one app on or off for one chat's agent. Behind the same

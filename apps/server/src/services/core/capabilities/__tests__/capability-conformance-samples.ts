@@ -265,6 +265,10 @@ export function conformanceSampleInputs(
     'connectors.list_session_connections': { sessionId: 'conformance-session' },
     'connectors.list_reviews': {},
     'connectors.list_exclusions': { connectionId: 'conformance-connection' },
+    'connectors.list_connections': {},
+    'connectors.get_connection': { connectionId: 'conformance-connection' },
+    'connectors.disconnect_connection': { connectionId: 'conformance-connection' },
+    'connectors.pause_connection': { connectionId: 'conformance-connection' },
     // Behind the person bar: refused before the handler without the mount's pass.
     'extensions.dismiss_approval': {
       id: 'conformance-ext',
