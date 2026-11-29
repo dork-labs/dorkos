@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deriveSessionActivity, ACTIVITY_TARGET_MAX_LENGTH } from '../derive-activity.js';
+import { deriveSessionActivity, ACTIVITY_TARGET_MAX_LENGTH } from '../session-activity.js';
 
 describe('deriveSessionActivity', () => {
   it('returns nothing for a nameless tool call', () => {

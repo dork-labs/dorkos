@@ -46,6 +46,8 @@ export interface HandOverRefusal {
   agentId?: string;
   /** With a place the caller may not use: which part of the rule refused it. */
   launcherRefused?: string;
+  /** With a chat bound to a runtime this server does not run: that runtime's type (a room turn). */
+  runtime?: string;
 }
 
 /**

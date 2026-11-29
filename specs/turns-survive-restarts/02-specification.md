@@ -300,6 +300,43 @@ Added 2026-11-28. §6.5 gives the end state ("a held trigger is a `queued` run")
 - **A room run never counts toward `runtimes.maxAgentChats`.** No room path counts toward it today, so the port's rule (every run a person did not type counts, §3.5) gains this one exception by origin, in both places that decide it: admission's count and what the computer face tells the launch path. An aside, a hand-off seat turn and a continuation carry origin `room` too, so one rule covers them.
 - **After a restart.** A room run a restart cut stays decided `quiet` (§7.3): nothing continues, and no line is written for it, as today. `deliver.ts` writes the room's lines from its in-memory marks as it does now. The `post_room_outcome` effect, and K7 for a room's line, land in T10b, when the facts it needs are saved.
 
+**As built (T10a, DOR-5221).** Every caller of the runner starts through the space face: a trigger's turn (`room-trigger/run-turn.ts`), the welcome-back offer and the hand-off seat turns, which all reach it as an aside (`room-trigger/aside.ts`: `handoff/room-handoff.ts`, `handoff/seat-report.ts`, `handoff/seat-messages.ts`, `welcome-back/`). `room-turn-runner.ts` asks a door startup registers (`rooms/turn-door/door.ts`) to save the run and hand it over now (`handOverTurn`), and reads the turn through `watchSessionEvents`, the chat's events of that run's turn, forwarded by the computer side from just after its own `turn_start` (`session/turn-port/run-events.ts`). What needed a runtime moved to the computer side (`session/turn-port/room-launch.ts`): the runtime by binding, else manifest; a chat bound to a runtime not running is refused `unknown_runtime` naming it; an OpenCode chat still in the room's copy is refused `room_session_moved` and the room starts a fresh chat; a new chat's level and defaults; the owner row at launch and its take-back. `room-files` is a named preparation resolved by `session/turn-port/preparers.ts`. The room block (`RoomTurnSchema`) carries the room context, which the space face keeps in this process beside the words and never saves with the run. `endIfBusy` ends a room run that meets a busy chat at admission or at the computer face; a chat busy with no run parks it, as today; a room run's own room and member's last turn is waited out (admission: a live run of origin `room` is not busy for a room run; the dispatcher: the room's lock identity with `'refuse-foreign'`; both go in T10b). A room run never counts toward `runtimes.maxAgentChats`, in admission or at the computer face.
+
+A room bounds its turn's words to the port's caps before it starts it, cut and saying so: a moved seat's seed at the seed cap, cut in the middle so the summary yields and DorkOS's closing instruction survives, and a seat-message batch at the cap on one message (`rooms/turn-door/turn-bounds.ts`). The late-reply ceiling waits while the turn's own chat says it is parked on a person (an ask, an approval, a capability hold, each within its expiry), asked through the port (`waitsOnPerson`). Once the computer side has taken a room's run, nothing after it reads as a start that never happened.
+
+The parity table (`rooms/__tests__/room-outcome-parity.test.ts`, the room's half with the runner scripted; its rows for what moved again through the real port in `room-outcome-parity-port.test.ts`), green before the move and after:
+
+| Case                                                                                         | Line                                          |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| the agent posted through the tool                                                            | none                                          |
+| the agent reacted                                                                            | none                                          |
+| an accepted private `chat_send` (`room-private-answers.test.ts`)                             | none                                          |
+| a person named the agent at depth 0 and it said nothing                                      | `agent_declined`                              |
+| another agent asked and it said nothing                                                      | none                                          |
+| nobody asked (engaged) and it said nothing                                                   | none                                          |
+| the turn failed                                                                              | `turn_failed`                                 |
+| failed on a usage limit                                                                      | `turn_failed`, with when usage returns        |
+| failed with the runtime's refusal                                                            | `turn_failed`, naming it                      |
+| a pause mid-turn (`room-paused-mid-turn.test.ts`)                                            | `agent_paused`                                |
+| the turn never started                                                                       | `turn_failed`                                 |
+| the runtime is not running here                                                              | `runtime_gone`                                |
+| the agent was paused before its turn                                                         | `agent_paused`                                |
+| a person stopped the turn                                                                    | none (the halt's own line)                    |
+| a late answer posted / late and quiet / never landed                                         | none / `agent_declined` / `turn_failed`       |
+| a busy chat, then answered                                                                   | `agent_busy` (will answer when free), once    |
+| a busy chat until the room gave up                                                           | `agent_busy` twice: will answer, then gave up |
+| a re-mention while its own turn runs (DOR-1230)                                              | none; answered next                           |
+| re-seat after a limit, and a continuation that counts as answered (`reseat-in-room.test.ts`) | the move's line; none                         |
+| the agent left while its message waited                                                      | `agent_left`                                  |
+| every entry refused (repeat limit)                                                           | `cascade_stopped`                             |
+| out of automatic turns this hour                                                             | `budget_reached`                              |
+| the room session could not be bound                                                          | `agent_unavailable`                           |
+
+**Two things to carry into T10b.**
+
+- `waitsOnPerson` is a new synchronous call on the space face that reads the computer side's projector (`runTurnWaitsOnPerson`). It is not a §3.1 verb. That is fine on one Mac, where both sides share a process. Before a room's turn can run on an agent computer it must become a contract verb or an event (`waiting_on_person`, `resumed_from_person` already exist as facts), in T10b or later.
+- The real-door fixture (`rooms/__tests__/room-real-door.fixture.ts`) stubs admission's `pausedAgent` and the computer face's `roomSessionPlace`. So a pause that reaches admission, and `room_session_moved`, are not covered by its rows. Their own suites hold them: `room-paused-mid-turn.test.ts` and the runner suite's OpenCode cases (`room-turn-runner.test.ts`).
+
 #### T10b: a held trigger is a `queued` run
 
 **The one idea.** A room's words are already saved as room entries. So a room run that waits carries no words: it is a saved promise that this agent owes this room a turn. It names the entries that asked for the turn, and the turn is built from the room when it is let go.
