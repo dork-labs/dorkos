@@ -27,7 +27,8 @@
  * waits too. It is not given up on: "holding" does not promise a later turn. A
  * delivery owed can expire with nothing following it, and a process can be
  * reclaimed with its shell inside it (DOR-3720: every such report was lost, and
- * nobody heard). So the report is checked on every {@link DEFER_RECHECK_MS}:
+ * nobody heard). So the report is checked on every {@link DEFER_RECHECK_MS}, a look the outbox
+ * worker hands back when the report is saved (its effect's `available_at`, DOR-5217):
  *
  * - a later turn ends first: that turn reports, and this one is dropped, falling
  *   back to its words only if the later turn said nothing;
@@ -80,6 +81,7 @@ import { mergeMarks, NO_MARKS, type TurnMarks } from '../../core/turn-power/turn
 import type { ChatMessageService } from './chat-message-service.js';
 import type { ChatMessageStore } from './chat-message-store.js';
 import type { HandoffOutboxStore } from '../../rooms/handoff/outbox/handoff-outbox-store.js';
+import type { ReportOutboxRow } from '../../rooms/handoff/outbox/report-outbox-store.js';
 import { lastTurnText } from './report-back/report-text.js';
 import { reasonOf } from './report-back/report-reason.js';
 import type { NotificationStoredWitness } from '../../notifications/notification-store.js';
@@ -92,6 +94,7 @@ import {
   type ReportReason,
 } from './report-back/report-words.js';
 import { deliverReport } from './report-back/deliver-report.js';
+import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-state.js';
 
 export { lastTurnText } from './report-back/report-text.js';
 export { reasonOf } from './report-back/report-reason.js';
@@ -107,9 +110,6 @@ export {
 
 /** How long after a turn ends the report reads the chat's words, so the runtime has written them. */
 export const REPORT_SETTLE_MS = 750;
-
-/** A stop the parent made within this long of a turn ending is the parent's own, not news. */
-const OWN_STOP_WINDOW_MS = 60_000;
 
 /** How often a report waiting on background work looks again. */
 export const DEFER_RECHECK_MS = 5_000;
@@ -244,6 +244,8 @@ export class ChatReportBack {
   stop(): void {
     this.stopped = true;
     this.deferred.clear();
+    // Waiting reports this boot holds go to the next boot (or the next producer) at once.
+    this.deps.outbox?.reports.letGo();
   }
 
   constructor(private readonly deps: ChatReportBackDeps) {
@@ -268,70 +270,89 @@ export class ChatReportBack {
     if (!journal || this.stopped) return;
     const rows = journal.recover(this.now());
     await this.durable.flushNotices();
-    await Promise.all(
-      rows.map(async (row) => {
-        if (this.stopped) return;
-        const saved = journal.decode(row);
-        const target = this.deps.reportTargetOf(row.sourceSessionId);
-        if (!target) {
-          journal.finish(row.id, 'declined', this.now(), 'The report has no parent.');
-          return;
-        }
-        if (row.state === 'ready' && saved.message !== undefined) {
-          if (saved.retryAt !== undefined)
-            await this.delay(Math.max(0, saved.retryAt - this.now()));
-          if (this.stopped) return;
-          await this.durable.deliverSaved(row, saved, target.parentSessionId);
-        } else if (saved.kind === 'startup') {
-          await this.report(
-            row.sourceSessionId,
-            target,
-            saved.reason,
-            saved.marks,
-            '',
-            saved.detail,
-            row.id
-          );
-        } else if (saved.kind === 'waiting') {
-          // The old ask may have been answered while the server was down.
-          if (this.deps.statusOf(row.sourceSessionId)?.lifecycle !== 'blocked') {
-            journal.finish(row.id, 'delivered', this.now());
-          } else
-            await this.report(
-              row.sourceSessionId,
-              target,
-              'needs-you',
-              saved.marks,
-              lastTurnText(await this.deps.history(row.sourceSessionId).catch(() => [])),
-              saved.detail,
-              row.id
-            );
-        } else if (row.state === 'deferred' || saved.reason === 'finished') {
-          const entry: DeferredReport = { ...saved, jobId: row.id };
-          this.deferred.set(row.sourceSessionId, entry);
-          await this.recheck(row.sourceSessionId, entry);
-        } else {
-          await this.completeTurn(
-            row.sourceSessionId,
-            target,
-            saved.reason,
-            saved.window,
-            saved.marks,
-            saved.earliestFrom !== undefined
-              ? {
-                  window: saved.window,
-                  earliestFrom: saved.earliestFrom,
-                  marks: saved.marks,
-                  since: saved.since,
-                }
-              : undefined,
-            row.id,
-            saved.detail
-          );
-        }
-      })
-    );
+    await Promise.all(rows.map((row) => this.replaySaved(row)));
     await this.durable.flushNotices();
+  }
+
+  /**
+   * Carry out a saved, waiting report this boot now holds: one recovery found, or one the outbox
+   * worker handed back (`report-lease-owner.ts`, DOR-5217).
+   */
+  async replaySaved(row: ReportOutboxRow): Promise<void> {
+    const journal = this.deps.outbox?.reports;
+    if (!journal || this.stopped) return;
+    const saved = journal.decode(row);
+    const target = this.deps.reportTargetOf(row.sourceSessionId);
+    if (!target) {
+      journal.finish(row.id, 'declined', this.now(), 'The report has no parent.');
+      return;
+    }
+    if (row.state === 'ready' && saved.message !== undefined) {
+      if (saved.retryAt !== undefined) await this.delay(Math.max(0, saved.retryAt - this.now()));
+      if (this.stopped) return;
+      await this.durable.deliverSaved(row, saved, target.parentSessionId);
+    } else if (saved.kind === 'startup') {
+      await this.report(
+        row.sourceSessionId,
+        target,
+        saved.reason,
+        saved.marks,
+        '',
+        saved.detail,
+        row.id
+      );
+    } else if (saved.kind === 'waiting') {
+      // The old ask may have been answered while the server was down.
+      if (this.deps.statusOf(row.sourceSessionId)?.lifecycle !== 'blocked') {
+        journal.finish(row.id, 'delivered', this.now());
+      } else
+        await this.report(
+          row.sourceSessionId,
+          target,
+          'needs-you',
+          saved.marks,
+          lastTurnText(await this.deps.history(row.sourceSessionId).catch(() => [])),
+          saved.detail,
+          row.id
+        );
+    } else if (row.state === 'deferred' || saved.reason === 'finished') {
+      const entry: DeferredReport = { ...saved, jobId: row.id };
+      this.deferred.set(row.sourceSessionId, entry);
+      await this.recheck(row.sourceSessionId, entry);
+    } else {
+      await this.completeTurn(
+        row.sourceSessionId,
+        target,
+        saved.reason,
+        saved.window,
+        saved.marks,
+        saved.earliestFrom !== undefined
+          ? {
+              window: saved.window,
+              earliestFrom: saved.earliestFrom,
+              marks: saved.marks,
+              since: saved.since,
+            }
+          : undefined,
+        row.id,
+        saved.detail
+      );
+    }
+  }
+
+  /** Send the Inbox notices of reports that ended undelivered. */
+  flushNotices(): Promise<void> {
+    return this.durable.flushNotices();
+  }
+
+  /** Look again now at a report this boot keeps waiting, when the worker's look fell due. */
+  recheckSaved(row: ReportOutboxRow): boolean {
+    const entry = this.deferred.get(row.sourceSessionId);
+    if (this.stopped || entry?.jobId !== row.id) return false;
+    void this.recheck(row.sourceSessionId, entry).catch((err: unknown) =>
+      logger.warn('[chat report-back] a waiting report could not be checked', logError(err))
+    );
+    return true;
   }
 
   /**
@@ -396,7 +417,7 @@ export class ChatReportBack {
     ended: SessionStatus | null = null
   ): Promise<ReportReason | null> {
     const earliestFrom = earlier?.earliestFrom ?? earlier?.window.from;
-    const holding = reason === 'finished' && (await this.isHolding(sessionId, ended));
+    const holding = reason === 'finished' && (await isHolding(this.deps, sessionId, ended));
     if (this.stopped) return null;
     if (holding) {
       this.defer(sessionId, {
@@ -408,7 +429,10 @@ export class ChatReportBack {
       });
       return null;
     }
-    if (reason === 'stopped' && this.stoppedByParent(sessionId, target.parentSessionId)) {
+    if (
+      reason === 'stopped' &&
+      stoppedByParent(this.deps, this.now(), sessionId, target.parentSessionId)
+    ) {
       if (jobId) this.deps.outbox?.reports.finish(jobId, 'delivered', this.now());
       return null;
     }
@@ -508,19 +532,6 @@ export class ChatReportBack {
     return this.deps.marksOfTurn?.(sessionId) ?? NO_MARKS;
   }
 
-  /** Whether the chat still holds a helper or background work. */
-  private async isHolding(sessionId: string, status: SessionStatus | null): Promise<boolean> {
-    if ((status?.runningSubagentCount ?? 0) > 0) return true;
-    return this.deps.holdsBackgroundWork(sessionId).catch(() => false);
-  }
-
-  /** Whether more may still come on this chat: a turn open, or work held. */
-  private async isBusy(sessionId: string): Promise<boolean> {
-    const status = this.deps.statusOf(sessionId);
-    if (status?.lifecycle === 'streaming' || status?.lifecycle === 'blocked') return true;
-    return this.isHolding(sessionId, status);
-  }
-
   /** Make a report wait, and start looking again. */
   private defer(sessionId: string, entry: DeferredReport): void {
     if (entry.jobId) {
@@ -542,8 +553,10 @@ export class ChatReportBack {
     this.recheckLater(sessionId, entry);
   }
 
-  /** Look at a waiting report again after {@link DEFER_RECHECK_MS}. */
+  /** Look at a waiting report again after {@link DEFER_RECHECK_MS}: the worker's, when it is saved. */
   private recheckLater(sessionId: string, entry: DeferredReport): void {
+    const at = this.now() + DEFER_RECHECK_MS;
+    if (entry.jobId && this.deps.outbox?.reports.later(entry.jobId, at)) return;
     this.later(DEFER_RECHECK_MS, () => {
       void this.recheck(sessionId, entry).catch((err: unknown) =>
         logger.warn('[chat report-back] a waiting report could not be checked', {
@@ -563,13 +576,13 @@ export class ChatReportBack {
   private async recheck(sessionId: string, entry: DeferredReport): Promise<void> {
     if (this.stopped || this.deferred.get(sessionId) !== entry) return;
     const overdue = this.now() - entry.since >= DEFER_MAX_MS;
-    let busy = await this.isBusy(sessionId);
+    let busy = await isBusy(this.deps, sessionId);
     if (busy && !overdue) return this.recheckLater(sessionId, entry);
     // A delivery segment clears the debt a moment before its turn shows as open,
     // so "released" is only believed once it has stayed true through the settle.
     await this.delay(REPORT_SETTLE_MS);
     if (this.stopped || this.deferred.get(sessionId) !== entry) return;
-    busy = await this.isBusy(sessionId);
+    busy = await isBusy(this.deps, sessionId);
     // A turn can end during that await too.
     if (this.stopped || this.deferred.get(sessionId) !== entry) return;
     if (busy && !overdue) return this.recheckLater(sessionId, entry);
@@ -641,18 +654,6 @@ export class ChatReportBack {
     const text = lastTurnText(await this.deps.history(sessionId).catch(() => []));
     await this.report(sessionId, target, 'needs-you', marks, text, wait.what, job?.id);
     return true;
-  }
-
-  /**
-   * Whether the parent itself stopped this chat just now: with `chat_stop`,
-   * or by sending it a message with `delivery: 'interrupt'`.
-   */
-  private stoppedByParent(sessionId: string, parentSessionId: string): boolean {
-    const recent = (iso: string) => this.now() - Date.parse(iso) < OWN_STOP_WINDOW_MS;
-    const stop = this.deps.store.listStopsOf(sessionId).at(-1);
-    if (stop && stop.fromSessionId === parentSessionId && recent(stop.createdAt)) return true;
-    const interrupt = this.deps.store.latestInterruptFrom(parentSessionId, sessionId);
-    return interrupt !== undefined && recent(interrupt.createdAt);
   }
 
   /**

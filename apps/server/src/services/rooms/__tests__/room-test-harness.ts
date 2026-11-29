@@ -56,6 +56,11 @@ import type {
   RoomTurnRunner,
   RoomTurnWaiting,
 } from '../room-trigger.js';
+import '../../../__tests__/wire-member-directory.js';
+
+/** What a scripted turn answers: its result (a session id optional), or an error to throw. */
+type ScriptedOutcome =
+  (Omit<RoomTurnResult, 'sessionId'> & { sessionId?: string }) | { throws: Error };
 
 /** How many macrotask hops a room gets to reach a state before a test gives up. */
 const SETTLE_HOPS = 500;
@@ -245,9 +250,7 @@ export function scriptedRunner(
  * @param outcome - The whole turn result; see {@link outcomeRunner}.
  */
 export function speakingRunner(
-  outcome: (
-    request: RoomTurnRequest
-  ) => (Omit<RoomTurnResult, 'sessionId'> & { sessionId?: string }) | { throws: Error }
+  outcome: (request: RoomTurnRequest) => ScriptedOutcome
 ): ScriptedTurnRunner {
   const runner: ScriptedTurnRunner = outcomeRunner((request) => {
     const result = outcome(request);
@@ -280,9 +283,7 @@ export function speakingRunner(
  * @param outcome.throws - Throw instead of returning, for the runtime-is-down path.
  */
 export function outcomeRunner(
-  outcome: (
-    request: RoomTurnRequest
-  ) => (Omit<RoomTurnResult, 'sessionId'> & { sessionId?: string }) | { throws: Error }
+  outcome: (request: RoomTurnRequest) => ScriptedOutcome
 ): ScriptedTurnRunner {
   const turns: RecordedTurn[] = [];
   const interrupted: Array<{ sessionId: string; agentPath: string }> = [];

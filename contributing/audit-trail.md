@@ -7,7 +7,7 @@ The audit log is one append-only, hash-chained table, `audit_events`, that recor
 | Piece                            | File                                                                                                                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Table, CHECK constraints         | `packages/db/src/schema/audit/audit-events.ts`                                                                                                          |
-| Migration + the three triggers   | `packages/db/drizzle/20261006231015_audit_events.sql`; rebuilt by `20261128053456_dor5313_audit_program_actor.sql`, triggers in `AUDIT_EVENTS_TRIGGERS` |
+| Migration + the three triggers   | `packages/db/drizzle/20261006231015_audit_events.sql`; rebuilt by `20261129095931_dor5313_audit_program_actor.sql`, triggers in `AUDIT_EVENTS_TRIGGERS` |
 | Wire shapes                      | `packages/shared/src/audit-schemas.ts` (`@dorkos/shared/audit-schemas`)                                                                                 |
 | The one writer                   | `apps/server/src/services/audit/audit-log.ts` (`AuditLog`)                                                                                              |
 | Canonical JSON for the hash      | `apps/server/src/services/audit/canonical-json.ts`                                                                                                      |

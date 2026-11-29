@@ -171,8 +171,8 @@ describe('async handler rejections reach the error middleware', () => {
     );
 
     const res = await request(server)
-      .post(`/api/sessions/${S1}/approve`)
-      .send({ toolCallId: 'tool-1' });
+      .post(`/api/sessions/${S1}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tool-1' });
 
     expect(res.status).toBe(500);
     expect(res.body.code).toBe('internal_error');

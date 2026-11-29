@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FUNCTION_HOMES } from '../../apps/server/eslint-rules/owner-checks.js';
+import { EXEMPT, FUNCTION_HOMES } from '../../apps/server/eslint-rules/owner-checks.js';
 import { measure } from '../owner-checks/check-owner-checks.ts';
 import {
   BASELINE_PATH,
@@ -203,6 +203,46 @@ describe('the baseline only falls', () => {
       'routes/config.ts allowed e 1',
     ]);
     expect(raisedAgainst(BASE, BASE)).toEqual([]);
+  });
+
+  it('raisedAgainst: a same-file rename is a move; growing, adding or moving across file, class or step is raised', () => {
+    // Purpose: fails if the move rule (Security, C6) lets a hand edit add a site under a new name.
+    const raised = (counted: Baseline['counted']) =>
+      raisedAgainst({ ...BASE, counted }, BASE).map(
+        (f) => `${f.file} ${f.name} ${f.entry} ${f.count}`
+      );
+    expect(raised({ 'services/plain.ts': { ownerAccount: [entry('a', 1, 'G7')] } })).toEqual([]);
+    expect(raised({ 'services/plain.ts': { ownerAccount: [entry('a', 2, 'G7')] } })).toEqual([
+      'services/plain.ts ownerAccount counted a 2',
+    ]);
+    expect(
+      raised({
+        'services/plain.ts': {
+          readOwnerAccount: [entry('a', 1, 'G7')],
+          ownerAccount: [entry('a', 1, 'G7')],
+        },
+      })
+    ).toEqual(['services/plain.ts ownerAccount counted a 1']);
+    expect(raised({ 'services/other.ts': { ownerAccount: [entry('a', 1, 'G7')] } })).toEqual([
+      'services/other.ts ownerAccount counted a 1',
+    ]);
+    expect(raised({ 'services/plain.ts': { ownerAccount: [entry('d', 1, 'G7')] } })).toEqual([
+      'services/plain.ts ownerAccount counted d 1',
+    ]);
+    expect(raised({ 'services/plain.ts': { ownerAccount: [entry('a', 1, 'G11')] } })).toEqual([
+      'services/plain.ts ownerAccount counted a 1',
+    ]);
+  });
+
+  it('EXEMPT is exactly these places', () => {
+    // Purpose: fails if a file or folder joins the exemption without Security reading it.
+    expect(EXEMPT).toEqual([
+      'services/core/member-checks/',
+      'startup/steps/computer-owner.ts',
+      'startup/member-directory.ts',
+      'services/core/person-gate/person-gate.ts',
+      'startup/person-gate.ts',
+    ]);
   });
 
   it('--update lowers counted entries first, drops empty ones, and never raises', () => {

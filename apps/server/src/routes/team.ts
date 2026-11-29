@@ -25,7 +25,11 @@ import { projectComputerPlacement } from './computer-placement.js';
 import { Hono } from 'hono';
 import type { DisplayNameSource } from '@dorkos/shared/config-schema';
 import { logError, logger } from '../lib/logger.js';
-import { problem } from '@dorkos/http-kit';
+import { problem, validationProblem } from '@dorkos/http-kit';
+import { PageQuerySchema } from '@dorkos/shared/paging';
+import { readQuery } from '../http/request-query.js';
+import { answerQueriedPage } from '../lib/paging/hand-route-page.js';
+import { listPosition } from '../lib/paging/keyset-page.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import type { AuthorRegistry } from '../services/rooms/author-registry.js';
@@ -119,7 +123,13 @@ export function createTeamRoutes(deps: TeamRouterDeps): Hono<ApiEnv> {
   // GET /api/team — the roster. Per-source degradation in the ADR-0310
   // envelope: `{ members, warnings? }`, always 200 when the request itself is
   // well-formed, `warnings` omitted entirely when every source read cleanly.
+  //
+  // A page at a time (DOR-4982), in the roster's own order (the operator, then
+  // people, then agents): the key is each member's place in it. Every reader
+  // gets the same roster, so the cursor is plain; `warnings` rides every page.
   router.get('/', async (c) => {
+    const query = PageQuerySchema.strict().safeParse(readQuery(c));
+    if (!query.success) return validationProblem(c, query.error);
     try {
       const mesh = deps.meshCore;
 
@@ -161,11 +171,17 @@ export function createTeamRoutes(deps: TeamRouterDeps): Hono<ApiEnv> {
         defaultAgentName: () => deps.defaultAgentName(),
       });
 
-      return c.json({
-        ...roster,
-        members: roster.members.map((member) =>
-          member.agent ? { ...member, agent: projectComputerPlacement(member.agent) } : member
-        ),
+      const { members, ...alongside } = roster;
+      return await answerQueriedPage(c, query.data, {
+        list: 'team',
+        noun: 'members',
+        read: async () => ({
+          rows: members.map((member, index) => ({ member, index })),
+          alongside,
+        }),
+        keyOf: ({ member, index }) => [listPosition(index), member.id],
+        show: ({ member }) =>
+          member.agent ? { ...member, agent: projectComputerPlacement(member.agent) } : member,
       });
     } catch (err) {
       // Nothing the roster reads reaches here — every source is caught inside

@@ -54,6 +54,7 @@ import { composeRegistry } from '../../services/core/capabilities/index.js';
 import type { ExtensionToolSpec } from '../../services/core/capabilities/extension-contribution.js';
 import { z } from 'zod';
 import { operatorDomain } from '../../services/core/operator/operator-capabilities.js';
+import { coreAgentToolsDomain } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 
 const DOMAIN = 'dork.test';
 const OWNER_EMAIL = 'owner' + '@' + DOMAIN;
@@ -62,6 +63,11 @@ const OWNER_NAME = 'Owner';
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
 
 /** JSON-RPC bodies used to drive the carve-out. */
+/** The core reads and the operator's: what `ping` and `config_get` are tokenless by. */
+const TOKENLESS = {
+  capabilities: [...operatorDomain.capabilities, ...coreAgentToolsDomain.capabilities],
+};
+
 const READ_ONLY_CALL = { jsonrpc: '2.0', method: 'tools/call', params: { name: 'ping' }, id: 1 };
 const DISCOVERY_LIST = { jsonrpc: '2.0', method: 'tools/list', id: 1 };
 const MUTATING_CALL = {
@@ -137,7 +143,7 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
     const auth = initAuth(db, tmpDir);
     target.mount(buildApp());
     // The carve-out reads the registry boot hands in (C9b): `ping` and `config_get` stay tokenless.
-    bindReadOnlyMcpToolRegistry(operatorDomain);
+    bindReadOnlyMcpToolRegistry(TOKENLESS);
 
     const signUp = await request(server)
       .post('/api/auth/sign-up/email')
@@ -237,7 +243,7 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
           expect(res.status, name).toBe(401);
         }
       } finally {
-        bindReadOnlyMcpToolRegistry(operatorDomain);
+        bindReadOnlyMcpToolRegistry(TOKENLESS);
       }
     });
 

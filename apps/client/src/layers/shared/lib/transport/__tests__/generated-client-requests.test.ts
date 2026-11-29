@@ -22,6 +22,7 @@ import { createQueuedChatMethods } from '../queued-chat-methods';
 import { createRelayMethods } from '../relay-methods';
 import { createRemoteAccessMethods } from '../remote-access-methods';
 import { createSessionLocationMethods } from '../session-location-methods';
+import { createSessionMethods } from '../session-methods';
 import { createSystemMethods } from '../system-methods';
 import { createTasksMethods } from '../task-methods';
 import { createTeamMethods } from '../team-methods';
@@ -45,6 +46,8 @@ const conn = createConnectorMethods(base);
 const relay = createRelayMethods(base, window1);
 const mcp = createMcpMethods(base);
 const accounts = createAccountMethods(base);
+const chats = createSessionMethods(base, window1, new Map(), new Map());
+const A = 'POST /api/sessions/s1/answers';
 const documentSave = {
   documentId: 'doc-1',
   eventId: '10000000-0000-4000-8000-000000000001',
@@ -84,10 +87,23 @@ const ownHeader: Record<string, () => Promise<unknown>> = {
 };
 
 const plain: Record<string, () => Promise<unknown>> = {
-  'GET /api/projects': () => createProjectMethods(base).listProjects(),
+  // Every answer to a prompt is one door, by kind (DOR-4982).
+  [`${A} {"kind":"approve","toolCallId":"t1","alwaysAllow":true,"alwaysAllowBreadth":"server"}`]:
+    () => chats.approveTool('s1', 't1', 'server'),
+  [`${A} {"kind":"deny","toolCallId":"t1","reason":"no"}`]: () =>
+    chats.denyTool('s1', 't1', ' no '),
+  [`${A} {"kind":"approve-batch","toolCallIds":["t1"]}`]: () => chats.batchApprove('s1', ['t1']),
+  [`${A} {"kind":"deny-batch","toolCallIds":["t1"]}`]: () => chats.batchDeny('s1', ['t1']),
+  [`${A} {"kind":"answer","toolCallId":"t1","answers":{"0":"x"}}`]: () =>
+    chats.submitAnswers('s1', 't1', { 0: 'x' }),
+  [`${A} {"kind":"elicitation","interactionId":"i1","action":"decline"}`]: () =>
+    chats.submitElicitation('s1', 'i1', 'decline'),
+  'POST /api/sessions/s1/interrupt': () => chats.interruptSession('s1'),
+  'POST /api/sessions/s1/tasks/t1/stop': () => chats.stopTask('s1', 't1'),
+  'GET /api/projects?limit=200': () => createProjectMethods(base).listProjects(),
   'GET /api/projects/lookup?cwd=%2Fmy+repo%2B2': () =>
     createProjectMethods(base).resolveProject('/my repo+2'),
-  'GET /api/team': () => createTeamMethods(base).getTeamRoster(),
+  'GET /api/team?limit=200': () => createTeamMethods(base).getTeamRoster(),
   'GET /api/team/a%2Fb%20c/rooms': () => createTeamMethods(base).listMemberRooms('a/b c'),
   'POST /api/onboarding/first-run {"path":"none"}': () =>
     createOnboardingMethods(base).chooseFirstRunPath({ path: 'none' }),
@@ -134,15 +150,15 @@ const plain: Record<string, () => Promise<unknown>> = {
   'PATCH /api/agents/a%201/work-queue/items/i%2F1 {"status":"queued"}': () =>
     queue.requeueWorkItem('a 1', 'i/1'),
   // Tasks. `null` clears a schedule's effort, so it must reach the server as `null`.
-  'GET /api/tasks': () => tasks.listTasks(),
+  'GET /api/tasks?limit=200': () => tasks.listTasks(),
   // The task id is escaped now; the hand-written call sent it raw.
   'PATCH /api/tasks/task%20a {"effort":null}': () => tasks.updateTask('task a', { effort: null }),
   'DELETE /api/tasks/t1': () => tasks.deleteTask('t1'),
   'POST /api/tasks/t1/approve-file {"hash":"h1"}': () => tasks.approveTaskFile('t1', null, 'h1'),
   'POST /api/tasks/t1/approve-file {"capAt":"2026-01-01T00:00:00Z","hash":"h1"}': () =>
     tasks.approveTaskFile('t1', '2026-01-01T00:00:00Z', 'h1'),
-  'GET /api/tasks/runs?scheduleId=t1&status=failed&limit=5&offset=10': () =>
-    tasks.listTaskRuns({ scheduleId: 't1', status: 'failed', limit: 5, offset: 10 }),
+  'GET /api/tasks/runs?scheduleId=t1&status=failed&limit=5&cursor=c1': () =>
+    tasks.listTaskRuns({ scheduleId: 't1', status: 'failed', limit: 5, cursor: 'c1' }),
   'GET /api/tasks/runs': () => tasks.listTaskRuns(),
   'GET /api/tasks/runs/r1': () => tasks.getTaskRun('r1'),
   'POST /api/tasks/t1/trigger': () => tasks.triggerTask('t1', {}),
@@ -262,8 +278,9 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.pollConnectorAgentRequestAuthentication('q/1', 'f/1'),
   'GET /api/connectors/access-changes/x%2F1': () => conn.getAccessChange('x/1'),
   // Files, diffs and system reads. A flag goes out only when it is on.
-  'GET /api/directory?path=%2Fa+b&showHidden=true': () => system.browseDirectory('/a b', true),
-  'GET /api/directory': () => system.browseDirectory(undefined, false),
+  'GET /api/directory?path=%2Fa+b&showHidden=true&limit=200': () =>
+    system.browseDirectory('/a b', true),
+  'GET /api/directory?limit=200': () => system.browseDirectory(undefined, false),
   'GET /api/directory/default': () => system.getDefaultCwd(),
   'GET /api/files/content?cwd=%2Fr&path=a+b.md': () => system.readFileContent('/r', 'a b.md'),
   'GET /api/diff/baseline?cwd=%2Fr&path=a&sessionId=s1&mode=head': () =>
@@ -282,9 +299,9 @@ const plain: Record<string, () => Promise<unknown>> = {
   'POST /api/files/rename {"cwd":"/r","from":"a","to":"b"}': () =>
     system.renameEntry('/r', 'a', 'b'),
   'POST /api/files/reveal {"cwd":"/r","path":"a"}': () => system.revealEntry('/r', 'a'),
-  'GET /api/commands?refresh=true&cwd=%2Fr&sessionId=s1&runtime=codex': () =>
+  'GET /api/commands?refresh=true&cwd=%2Fr&sessionId=s1&runtime=codex&limit=200': () =>
     system.getCommands(true, '/r', { sessionId: 's1', runtime: 'codex' }),
-  'GET /api/commands': () => system.getCommands(),
+  'GET /api/commands?limit=200': () => system.getCommands(),
   'GET /api/health': () => system.health(),
   'GET /api/keep-awake': () => system.getKeepAwake(),
   'GET /api/templates': () => system.getTemplates(),

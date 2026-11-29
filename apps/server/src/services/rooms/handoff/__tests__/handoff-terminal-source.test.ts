@@ -124,8 +124,8 @@ describe('closed room handoff terminal source', () => {
       .run();
     compose();
     outbox.admit(input());
-    outbox.claimQueued('source', input().envelopeJson, 'boot-a', 1000, () => {});
-    outbox.declineOwned('source', 'boot-a', 'No room post was made.');
+    outbox.claimQueued('source', input().envelopeJson, 1000, () => {});
+    outbox.declineOwned('source', 'No room post was made.');
   });
   afterEach(() => {
     try {

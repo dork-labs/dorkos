@@ -182,7 +182,7 @@
       ]
     },
     "services/browser/egress/broker/live/live-authority.ts": {
-      "findOwnerAccount": [
+      "ownerAccount": [
         {
           "class": "d",
           "n": 1,
@@ -947,15 +947,6 @@
         }
       ]
     },
-    "routes/room-caller.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: resolve the room caller as owner"
-        }
-      ]
-    },
     "routes/room-error-response.ts": {
       "isOwnerRecord": [
         {
@@ -1559,15 +1550,6 @@
           "class": "e",
           "n": 5,
           "reason": "who is calling, or names the owner: room authority (view/post/seed)"
-        }
-      ]
-    },
-    "services/rooms/service/room-caller-author.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: caller author"
         }
       ]
     },

@@ -10,6 +10,7 @@ import {
   ProjectResolveQuerySchema,
   ProjectResolveResponseSchema,
 } from '@dorkos/shared/project-schemas';
+import { PageQuerySchema } from '@dorkos/shared/paging';
 
 import { problemResponse } from '../core/openapi/problem-openapi.js';
 import { MAX_LOOKUP_ROOTS } from './project-registry.js';
@@ -34,10 +35,16 @@ export function registerProjectsOpenApi(registry: OpenAPIRegistry): void {
       'project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each ' +
       "project's `name` is URL-safe, unique, and never changes once given: the folder's name, or " +
       '`name~parent` when another project already had it. `originRepo` is the `owner/name` of a ' +
-      'GitHub `origin` remote, else null.',
+      'GitHub `origin` remote, else null. A page at a time: pass `nextCursor` back as `cursor` ' +
+      'for the next page. A project seen or hidden while paging can repeat or be missed.',
+    request: { query: PageQuerySchema },
     responses: {
+      400: error(
+        '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
+          'was not given by this list'
+      ),
       200: {
-        description: 'The known projects',
+        description: 'One page of the known projects',
         content: { 'application/json': { schema: ProjectListResponseSchema } },
       },
       500: error('`internal_error`: the projects could not be read'),

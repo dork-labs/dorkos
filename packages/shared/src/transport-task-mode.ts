@@ -1,11 +1,24 @@
 /**
  * Putting back the mode one of our agents set on a running schedule without
- * asking (DOR-3703): the Undo on the notice DorkOS posts for it. A slice of
- * the `Transport` (`transport-slices.ts`).
+ * asking (DOR-3703): the Undo on the notice DorkOS posts for it. Also a
+ * schedule's runs, a page at a time (DOR-4982). Slices of the `Transport`
+ * (`transport-slices.ts`).
  *
  * @module shared/transport-task-mode
  */
-import type { Task } from './types.js';
+import type { ListTaskRunsQuery, Task, TaskRunPage } from './types.js';
+
+/** Read Task runs a page at a time. */
+export interface TaskRunPageTransport {
+  /**
+   * One page of Task runs, newest first, with optional filters
+   * (`GET /api/tasks/runs`). Pass a page's `nextCursor` back as `cursor` for
+   * the next one; it is null on the last.
+   *
+   * @param opts - The filters, the page size and the cursor.
+   */
+  listTaskRuns(opts?: Partial<ListTaskRunsQuery>): Promise<TaskRunPage>;
+}
 
 /** Undo an agent's mode change on a scheduled task. */
 export interface TaskModeUndoTransport {

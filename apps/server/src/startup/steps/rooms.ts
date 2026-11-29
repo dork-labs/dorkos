@@ -87,6 +87,7 @@ import {
 } from '../../services/tasks/approvals/marked-schedules.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
+import { requireMemberDirectory } from '../member-directory.js';
 import {
   createRoomSeatMover,
   setRoomSeatMover,
@@ -105,6 +106,8 @@ export interface WireRoomsInput {
  * @param built - What the steps before this one built.
  */
 export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
+  // Every room caller asks the member directory; without one, boot stops here and says why.
+  requireMemberDirectory();
   const { db, dorkHome } = built;
   // Rooms subsystem (spec `rooms`, ADR 260726-170125) — channels, DMs and
   // threads. Unconditional: a room is a durable store plus an in-process

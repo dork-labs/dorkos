@@ -22,7 +22,7 @@ import { notify } from '../../notifications/notification-service.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
-import { canExpose } from '../auth/exposure-guard.js';
+import { personGate } from '../person-gate/person-gate.js';
 import { configManager } from '../config-manager.js';
 import {
   computerSigningKey,
@@ -134,7 +134,7 @@ export function sessionRelayDialer(): RelayDialer {
   dialer ??= new RelayDialer({
     readPin: () => dialablePin(),
     // One source for "an owner exists for other devices to sign in as" (ADR rule 5).
-    ownerExists: () => canExpose(),
+    ownerExists: () => personGate().canExpose(),
     computerKey: () => computerSigningKey(),
     appVersion: SERVER_VERSION,
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),

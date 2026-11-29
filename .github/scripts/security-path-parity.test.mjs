@@ -249,6 +249,8 @@ for (const [match, miss, deep] of [
   // C9a's kernel homes (DOR-5482): the agent tool kit and the tool names left runtimes/.
   [`${S}/core/agent-tool-kit/agent-tool-kit.ts`, `${S}/core/agent-tool-kits/x.ts`, false],
   [`${S}/core/tool-names/tool-names.ts`, `${S}/core/tool-name/x.ts`, false],
+  // C6 (DOR-5272): the person gate, which hands core/auth's checks to the computer side.
+  [`${S}/core/person-gate/person-gate.ts`, `${S}/core/person-gates/person-gate.ts`, true],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
@@ -260,6 +262,28 @@ for (const [match, miss, deep] of [
     assert.equal(touchesSecurity([{ filename: match }], deepPattern), deep, 'deep');
     assert.equal(touchesSecurity([{ filename: miss }], reference), false, miss);
     assert.equal(touchesSecurity([{ filename: miss }], deepPattern), false, miss);
+  });
+}
+
+// C6 (DOR-5272): the startup file that composes the person gate from core/auth is on
+// both lists, by name; a look-alike stays off.
+for (const [match, miss] of [
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/person-gates.ts'],
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/steps/person-gate.ts'],
+]) {
+  test(`${match} is on the main and deep lists (not ${miss})`, () => {
+    assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
+    const deep = securityDeepPathPattern();
+    for (const pattern of [reference, deep]) {
+      assert.ok(
+        touchesSecurity([{ filename: match }], pattern),
+        pattern === deep ? 'deep' : 'main'
+      );
+      assert.ok(
+        touchesSecurity([{ filename: 'docs/moved.md', previous_filename: match }], pattern)
+      );
+      assert.equal(touchesSecurity([{ filename: miss }], pattern), false, miss);
+    }
   });
 }
 
@@ -381,6 +405,15 @@ for (const [match, miss] of [
   ['apps/server/src/lib/http/person-bar.ts', 'apps/server/src/lib/http/person-bars.ts'],
   // C9a (DOR-5482): what the tasks tools reach, wired at boot.
   ['apps/server/src/startup/task-tool-reach.ts', 'apps/server/src/startup/task-tool-reaches.ts'],
+  [
+    'apps/server/src/startup/member-directory.ts',
+    'apps/server/src/startup/member-directory-old.ts',
+  ],
+  // C9b (DOR-5483): what every converted tool group reaches, wired at boot, one folder.
+  [
+    'apps/server/src/startup/agent-tool-reach/core-tool-reach.ts',
+    'apps/server/src/startup/agent-tool-reaches/core-tool-reach.ts',
+  ],
   // Owner-scoped session locations and person draft settings, moved out of routes/ (DOR-4923).
   [
     'apps/server/src/services/core/runtime-seam/session-location-store.ts',

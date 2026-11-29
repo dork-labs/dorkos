@@ -577,7 +577,8 @@ test.describe("DorkBot's one quiet suggestion @smoke", () => {
     );
     const { sessions } = (await sessionsResponse.json()) as { sessions: unknown[] };
     expect(sessions, 'no agent has run, so the schedule offer is not earned').not.toHaveLength(0);
-    expect((await tasksResponse.json()) as unknown[], 'a schedule already exists').toHaveLength(0);
+    const { tasks } = (await tasksResponse.json()) as { tasks: unknown[] };
+    expect(tasks, 'a schedule already exists').toHaveLength(0);
 
     // First visit reads the room to the end. "All quiet." is a claim about right
     // now, measured against the cursor as it stood when the page opened, so the

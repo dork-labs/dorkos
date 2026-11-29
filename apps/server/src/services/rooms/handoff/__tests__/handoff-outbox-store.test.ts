@@ -11,11 +11,15 @@ import {
   authors,
   sessionMetadata,
   roomHandoffOutbox,
+  turnEffects,
   type Db,
 } from '@dorkos/db';
 import { RoomStore, type NewRoomEntry } from '../../room-store.js';
 import { captureAdmissionRecipient } from '../outbox/admission-recipient.js';
 import { HandoffOutboxStore, HandoffOutboxConflict } from '../outbox/handoff-outbox-store.js';
+import { setOutboxLeases } from '../outbox/outbox-leases.js';
+import { EffectStore } from '../../../runs/effects/effect-store.js';
+import { createRoomOutboxLeases } from '../../../runs/effects/room-outbox-leases.js';
 const now = 1000;
 function entry(id: string): NewRoomEntry {
   return {
@@ -126,6 +130,7 @@ describe('durable public handoff outbox', () => {
     );
   });
   afterEach(() => {
+    setOutboxLeases(undefined);
     try {
       db?.$client.close();
     } finally {
@@ -135,7 +140,7 @@ describe('durable public handoff outbox', () => {
   function claim(id: string) {
     const original = input(id);
     store.admit(original);
-    store.claimQueued(id, original.envelopeJson, 'boot-a', now, (_tx, envelope) => {
+    store.claimQueued(id, original.envelopeJson, now, (_tx, envelope) => {
       expect(envelope.seat.roomId).toBe('room');
     });
     return original;
@@ -173,7 +178,7 @@ describe('durable public handoff outbox', () => {
     store.admit(input('queued'));
     claim('preparing');
     claim('running');
-    store.markRunning('running', 'boot-a', 'dispatch', now);
+    store.markRunning('running', 'dispatch', now);
     store.admit(input('expired'));
     db.update(roomHandoffOutbox)
       .set({
@@ -211,10 +216,10 @@ describe('durable public handoff outbox', () => {
     });
     store.admit(input('late'));
     expect(() =>
-      store.claimQueued('late', input('late').envelopeJson, 'boot-b', now + 120000, () => {})
+      store.claimQueued('late', input('late').envelopeJson, now + 120000, () => {})
     ).toThrow(HandoffOutboxConflict);
     claim('preparing-late');
-    expect(() => store.markRunning('preparing-late', 'boot-a', 'dispatch', now + 120000)).toThrow(
+    expect(() => store.markRunning('preparing-late', 'dispatch', now + 120000)).toThrow(
       HandoffOutboxConflict
     );
   });
@@ -224,7 +229,6 @@ describe('durable public handoff outbox', () => {
       store.claimQueued(
         'async-authority',
         input('async-authority').envelopeJson,
-        'boot',
         now,
         async () => {}
       )
@@ -238,9 +242,9 @@ describe('durable public handoff outbox', () => {
       .set({ createdAt: '2026-11-16T12:01:00.000Z' })
       .where(eq(sessionMetadata.sessionId, 'casey-source'))
       .run();
-    expect(() =>
-      store.claimQueued('epoch', original.envelopeJson, 'new-boot', now, () => {})
-    ).toThrow(HandoffOutboxConflict);
+    expect(() => store.claimQueued('epoch', original.envelopeJson, now, () => {})).toThrow(
+      HandoffOutboxConflict
+    );
     const another = JSON.parse(original.envelopeJson);
     another.source.id = 'new-original-epoch';
     expect(() => store.admit({ ...original, envelopeJson: JSON.stringify(another) })).toThrow(
@@ -251,11 +255,11 @@ describe('durable public handoff outbox', () => {
   });
   it('real RoomStore append commits entry + posted CAS + notice-ready atomically', () => {
     claim('posted');
-    store.markRunning('posted', 'boot-a', 'dispatch', now);
+    store.markRunning('posted', 'dispatch', now);
     const posted = rooms.appendEntry(
       entry('entry'),
       undefined,
-      store.postedBinder('posted', 'boot-a', 'dispatch', 'entry')
+      store.postedBinder('posted', 'dispatch', 'entry')
     );
     expect(store.readOwned('posted', 'casey')).toMatchObject({
       state: 'posted',
@@ -266,39 +270,36 @@ describe('durable public handoff outbox', () => {
     expect(rooms.listEntries('room', { limit: 10 }).map((e) => e.id)).toEqual(['entry']);
   });
   it('zero CAS from wrong owner rolls back actual RoomStore append, then valid owner succeeds once', () => {
+    // The owner is the boot holding the row's effect on the outbox worker's lease (DOR-5217).
+    setOutboxLeases(createRoomOutboxLeases(new EffectStore(db), 'boot-a'));
     claim('rollback');
-    store.markRunning('rollback', 'boot-a', 'dispatch', now);
+    store.markRunning('rollback', 'dispatch', now);
+    const effect = eq(turnEffects.key, 'handoff:rollback');
+    db.update(turnEffects).set({ leaseOwner: 'wrong' }).where(effect).run();
     expect(() =>
-      rooms.appendEntry(
-        entry('bad'),
-        undefined,
-        store.postedBinder('rollback', 'wrong', 'dispatch', 'bad')
-      )
+      rooms.appendEntry(entry('bad'), undefined, store.postedBinder('rollback', 'dispatch', 'bad'))
     ).toThrow(HandoffOutboxConflict);
     expect(rooms.listEntries('room', { limit: 10 })).toEqual([]);
     expect(store.readOwned('rollback', 'casey')?.state).toBe('running');
-    rooms.appendEntry(
-      entry('good'),
-      undefined,
-      store.postedBinder('rollback', 'boot-a', 'dispatch', 'good')
-    );
+    db.update(turnEffects).set({ leaseOwner: 'boot-a' }).where(effect).run();
+    rooms.appendEntry(entry('good'), undefined, store.postedBinder('rollback', 'dispatch', 'good'));
     expect(() =>
       rooms.appendEntry(
         entry('duplicate'),
         undefined,
-        store.postedBinder('rollback', 'boot-a', 'dispatch', 'duplicate')
+        store.postedBinder('rollback', 'dispatch', 'duplicate')
       )
     ).toThrow(HandoffOutboxConflict);
     expect(rooms.listEntries('room', { limit: 10 }).map((e) => e.id)).toEqual(['good']);
   });
   it('rolls posted source and actual appended entry back on a later same-transaction failure', () => {
     claim('downstream');
-    store.markRunning('downstream', 'boot-a', 'dispatch', now);
+    store.markRunning('downstream', 'dispatch', now);
     const exact = new Error('later bind statement failed');
     let caught: unknown;
     try {
       rooms.appendEntry(entry('downstream-entry'), undefined, (tx, seq) => {
-        store.postedBinder('downstream', 'boot-a', 'dispatch', 'downstream-entry')(tx, seq);
+        store.postedBinder('downstream', 'dispatch', 'downstream-entry')(tx, seq);
         throw exact;
       });
     } catch (error) {
@@ -327,11 +328,11 @@ describe('durable public handoff outbox', () => {
     // Insert foreign room first; a lookup by id+seq alone can select this unrelated post.
     rooms.appendEntry({ ...entry('same-id'), roomId: 'other-room' });
     claim('local-source');
-    store.markRunning('local-source', 'boot-a', 'dispatch', now);
+    store.markRunning('local-source', 'dispatch', now);
     const local = rooms.appendEntry(
       entry('same-id'),
       undefined,
-      store.postedBinder('local-source', 'boot-a', 'dispatch', 'same-id')
+      store.postedBinder('local-source', 'dispatch', 'same-id')
     );
     expect(local.seq).toBe(1);
     expect(rooms.listEntries('other-room', { limit: 10 })).toHaveLength(1);
@@ -345,16 +346,16 @@ describe('durable public handoff outbox', () => {
   it('allows only one source per posted room witness and rolls back the competing transaction', () => {
     claim('first-source');
     claim('second-source');
-    store.markRunning('first-source', 'boot-a', 'dispatch', now);
-    store.markRunning('second-source', 'boot-a', 'dispatch', now);
+    store.markRunning('first-source', 'dispatch', now);
+    store.markRunning('second-source', 'dispatch', now);
     const posted = rooms.appendEntry(
       entry('one-witness'),
       undefined,
-      store.postedBinder('first-source', 'boot-a', 'dispatch', 'one-witness')
+      store.postedBinder('first-source', 'dispatch', 'one-witness')
     );
     expect(() =>
       db.transaction((tx) => {
-        store.postedBinder('second-source', 'boot-a', 'dispatch', 'one-witness')(tx, posted.seq);
+        store.postedBinder('second-source', 'dispatch', 'one-witness')(tx, posted.seq);
       })
     ).toThrow(); // Actual generated SQLite composite unique constraint owns this refusal.
     expect(store.readOwned('first-source', 'casey')).toMatchObject({
@@ -370,7 +371,7 @@ describe('durable public handoff outbox', () => {
   });
   it('notice acceptance participates in caller transaction and cannot consume twice', () => {
     claim('notice');
-    store.declineOwned('notice', 'boot-a', 'Stopped before posting.');
+    store.declineOwned('notice', 'Stopped before posting.');
     const exact = new Error('receipt insert failed');
     let caught: unknown;
     try {

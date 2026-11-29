@@ -10,6 +10,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveAgentIdentityFromHeaders } from '../../../../middleware/agent-identity.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
 const role = vi.hoisted(() => ({ value: 'agent-computer' as Role }));
@@ -223,7 +224,7 @@ describe('the session gate on an agent computer', () => {
       ['POST', '/api/workspaces'],
       ['POST', '/api/local-browser/windows'],
       ['POST', '/api/templates'],
-      ['POST', '/api/sessions/s1/approve'],
+      ['POST', '/api/sessions/s1/answers'],
     ] as const) {
       expect(await decideSessionGate(method, path, asAgent), path).toMatchObject({
         allowed: false,

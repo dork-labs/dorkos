@@ -15,6 +15,7 @@ import type {
   UpdateTodoRequest,
 } from '@dorkos/shared/todo-schemas';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 
 /**
  * Create the to-do methods bound to a base URL.
@@ -26,6 +27,8 @@ export function createTodoMethods(baseUrl: string) {
   // The document also lists each capability's 202 approval answer, which a
   // person's own call never gets; the casts keep today's types.
   return {
+    // The view comes in pages (DOR-4982); the page shows it whole, so this reads
+    // every one. The counts are the view's, the same on each page.
     async listTodos(query: ListTodosQuery = {}): Promise<ListTodosResponse> {
       // In the order the hand-written call sent them; an empty value sends nothing.
       const values = {
@@ -35,9 +38,14 @@ export function createTodoMethods(baseUrl: string) {
         due: query.due || undefined,
         showDone: query.showDone ? ('true' as const) : undefined,
         sort: query.sort || undefined,
-        limit: query.limit,
+        limit: LIST_PAGE_LIMIT,
       };
-      return (await api.call('todos.view_list', { query: values })) as ListTodosResponse;
+      const read = async (cursor?: string) =>
+        (await api.call('todos.view_list', {
+          query: { ...values, ...(cursor && { cursor }) },
+        })) as ListTodosResponse & { nextCursor: string | null };
+      const { first, rows } = await readAllPages(read, (page) => page.todos, '/todos');
+      return { todos: rows, doneCount: first.doneCount, badge: first.badge };
     },
 
     async getTodo(id: string): Promise<TodoCard> {

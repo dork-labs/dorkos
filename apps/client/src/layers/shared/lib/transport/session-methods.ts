@@ -4,7 +4,7 @@
  * @module shared/lib/transport/session-methods
  */
 import type { ChatActivityResponse } from '@dorkos/shared/chat-messages';
-import type { HistoryReadQuery } from '@dorkos/shared/schemas';
+import type { HistoryReadQuery, SessionAnswerRequest } from '@dorkos/shared/schemas';
 import type {
   Session,
   SessionListResponse,
@@ -45,6 +45,7 @@ import type { ClientContext } from '@dorkos/shared/additional-context';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import { COMMAND_INTENT_REQUEST_TIMEOUT_MS } from '@dorkos/shared/command-intents';
 import { fetchJSON, fetchNoContent, buildQueryString } from './http-client';
+import { createTransportApiClient } from './api-client';
 import {
   parsePendingInteractionsResponse,
   parseRecentSessionsResponse,
@@ -102,6 +103,13 @@ export function createSessionMethods(
   etagCache: Map<string, string>,
   messageCache: Map<string, HistoryRead>
 ) {
+  const api = createTransportApiClient(baseUrl);
+  // A stop answers fast or not at all: the person presses it again.
+  const stopping = createTransportApiClient(baseUrl, 5_000);
+  // Every answer to a prompt, by kind, through one door: it waits on a person.
+  const answers = createTransportApiClient(baseUrl, INTERACTION_TIMEOUT_MS);
+  const answer = <T>(sessionId: string, body: SessionAnswerRequest): Promise<T> =>
+    answers.call('sessions.createAnswers', { path: { sessionId }, body }) as Promise<T>;
   return {
     ...createSessionLocationMethods(baseUrl),
     // ── Session CRUD ────────────────────────────────────────────────────────
@@ -580,48 +588,32 @@ export function createSessionMethods(
       toolCallId: string,
       alwaysAllow?: boolean | AlwaysAllowBreadth
     ): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/approve`, {
-        method: 'POST',
-        body: JSON.stringify({
-          toolCallId,
-          alwaysAllow: alwaysAllow ? true : undefined,
-          // A pick from a card that offered a whole MCP server (DOR-4101).
-          ...(typeof alwaysAllow === 'string' ? { alwaysAllowBreadth: alwaysAllow } : {}),
-        }),
-        timeout: INTERACTION_TIMEOUT_MS,
+      return answer(sessionId, {
+        kind: 'approve',
+        toolCallId,
+        alwaysAllow: alwaysAllow ? true : undefined,
+        // A pick from a card that offered a whole MCP server (DOR-4101).
+        ...(typeof alwaysAllow === 'string' ? { alwaysAllowBreadth: alwaysAllow } : {}),
       });
     },
 
     denyTool(sessionId: string, toolCallId: string, reason?: string): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/deny`, {
-        method: 'POST',
-        // A blank field is not a reason, so it is left off the wire entirely
-        // rather than sent as an empty string the server has to interpret.
-        body: JSON.stringify({ toolCallId, reason: reason?.trim() || undefined }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      // A blank field is not a reason: left off the wire, never sent empty.
+      return answer(sessionId, { kind: 'deny', toolCallId, reason: reason?.trim() || undefined });
     },
 
     batchApprove(
       sessionId: string,
       toolCallIds: string[]
     ): Promise<{ results: { toolCallId: string; ok: boolean }[] }> {
-      return fetchJSON(baseUrl, `/sessions/${sessionId}/batch-approve`, {
-        method: 'POST',
-        body: JSON.stringify({ toolCallIds }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'approve-batch', toolCallIds });
     },
 
     batchDeny(
       sessionId: string,
       toolCallIds: string[]
     ): Promise<{ results: { toolCallId: string; ok: boolean }[] }> {
-      return fetchJSON(baseUrl, `/sessions/${sessionId}/batch-deny`, {
-        method: 'POST',
-        body: JSON.stringify({ toolCallIds }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'deny-batch', toolCallIds });
     },
 
     submitAnswers(
@@ -629,11 +621,7 @@ export function createSessionMethods(
       toolCallId: string,
       answers: Record<string, string>
     ): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/submit-answers`, {
-        method: 'POST',
-        body: JSON.stringify({ toolCallId, answers }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'answer', toolCallId, answers });
     },
 
     submitElicitation(
@@ -642,23 +630,15 @@ export function createSessionMethods(
       action: 'accept' | 'decline' | 'cancel',
       content?: Record<string, unknown>
     ): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/submit-elicitation`, {
-        method: 'POST',
-        body: JSON.stringify({ interactionId, action, content }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'elicitation', interactionId, action, content });
     },
 
     /** Stop a running background task. */
-    stopTask(
-      sessionId: string,
-      taskId: string
-    ): Promise<{ receipt: InterruptReceipt; taskId: string }> {
-      return fetchJSON<{ receipt: InterruptReceipt; taskId: string }>(
-        baseUrl,
-        `/sessions/${sessionId}/tasks/${taskId}/stop`,
-        { method: 'POST' }
-      );
+    stopTask(sessionId: string, taskId: string) {
+      return api.call('sessions.stop_task', { path: { sessionId, taskId } }) as Promise<{
+        receipt: InterruptReceipt;
+        taskId: string;
+      }>;
     },
 
     /**
@@ -667,17 +647,11 @@ export function createSessionMethods(
      * composer can return the words to the person, and `receipt` names which of
      * the five endings the stop reached.
      */
-    interruptSession(
-      sessionId: string
-    ): Promise<{ receipt: InterruptReceipt; cancelledQueued: QueuedMessage[] }> {
-      return fetchJSON<{ receipt: InterruptReceipt; cancelledQueued: QueuedMessage[] }>(
-        baseUrl,
-        `/sessions/${sessionId}/interrupt`,
-        {
-          method: 'POST',
-          timeout: 5_000,
-        }
-      );
+    interruptSession(sessionId: string) {
+      return stopping.call('sessions.interrupt', { path: { sessionId } }) as Promise<{
+        receipt: InterruptReceipt;
+        cancelledQueued: QueuedMessage[];
+      }>;
     },
 
     // No catch: an empty list here reads as "this session has no tasks" and

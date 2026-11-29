@@ -452,9 +452,14 @@ export class TeamRoomApi {
     );
     // Tasks can be switched off on a server, and then the app reads no
     // schedules at all — so a refused read here is "none waiting", not an error.
-    const tasksRes = await this.request.get('/api/tasks');
+    // One page of 200 (DOR-4982) holds every schedule a test install makes.
+    const tasksRes = await this.request.get('/api/tasks?limit=200');
     const tasks = tasksRes.ok()
-      ? ((await tasksRes.json()) as { status: string; enabled: boolean; origin: string | null }[])
+      ? (
+          (await tasksRes.json()) as {
+            tasks: { status: string; enabled: boolean; origin: string | null }[];
+          }
+        ).tasks
       : [];
     // The app's own rule (`isScheduleAwaitingApproval`): a shipped-off file
     // schedule parked for approval is not asking to run.

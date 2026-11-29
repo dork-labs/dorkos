@@ -16,7 +16,7 @@ import { createDb, runMigrations, type Db } from '../index.js';
 const MIGRATIONS = fileURLToPath(new URL('../../drizzle/', import.meta.url));
 
 /** The journal index of the migration that makes `program_callers`. */
-const PROGRAMS_IDX = 224;
+const PROGRAMS_IDX = 225;
 
 const directories: string[] = [];
 

@@ -34,7 +34,7 @@ describe('mayMember', () => {
     const owners: Member[] = [
       { kind: 'person', level: 'owner' },
       { kind: 'person', level: 'owner', program: { keyId: 'key-1', ceiling: 'owner' } },
-      { kind: 'agent', level: 'owner', ownerLevel: 'owner' },
+      { kind: 'agent', level: 'owner', ownerLevel: 'owner', agentId: 'agent-example' },
     ];
     for (const member of owners) {
       for (const space of [PRIVATE, TEAM]) {
@@ -63,7 +63,11 @@ describe('mayMember', () => {
   it('V4: an agent of an Owner held at Member by its owner is refused, and the refusal names the owner', () => {
     // Purpose: fails if an agent could act above its owner (M6) or the refusal hid why.
     expect(
-      mayMember({ kind: 'agent', level: 'owner', ownerLevel: 'member' }, ACTION, TEAM)
+      mayMember(
+        { kind: 'agent', level: 'owner', ownerLevel: 'member', agentId: 'agent-example' },
+        ACTION,
+        TEAM
+      )
     ).toEqual({ allowed: false, reason: 'level-refuses', level: 'member', boundedBy: 'owner' });
   });
 
@@ -81,9 +85,13 @@ describe('mayMember', () => {
       level: 'guest',
       boundedBy: 'key',
     });
-    expect(mayMember({ kind: 'agent', level: 'guest', ownerLevel: 'owner' }, ACTION, TEAM)).toEqual(
-      { allowed: false, reason: 'level-refuses', level: 'guest' }
-    );
+    expect(
+      mayMember(
+        { kind: 'agent', level: 'guest', ownerLevel: 'owner', agentId: 'agent-example' },
+        ACTION,
+        TEAM
+      )
+    ).toEqual({ allowed: false, reason: 'level-refuses', level: 'guest' });
   });
 
   it('refuses, and never throws on, a level that is not one of the four, wherever it sits', () => {
@@ -99,8 +107,8 @@ describe('mayMember', () => {
     ] as unknown as MemberLevel[];
     const members: Member[] = odd.flatMap((bad) => [
       { kind: 'person', level: bad },
-      { kind: 'agent', level: bad, ownerLevel: 'owner' },
-      { kind: 'agent', level: 'owner', ownerLevel: bad },
+      { kind: 'agent', level: bad, ownerLevel: 'owner', agentId: 'agent-example' },
+      { kind: 'agent', level: 'owner', ownerLevel: bad, agentId: 'agent-example' },
       { kind: 'person', level: 'owner', program: { keyId: 'key-1', ceiling: bad } },
     ]);
     const malformed = [

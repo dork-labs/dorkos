@@ -8,6 +8,7 @@
  * @module startup/steps/capabilities
  */
 import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
+import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -75,11 +76,7 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
-import { programDepsFor } from '../../services/core/auth/programs/program-deps.js';
-import { notify } from '../../services/notifications/notification-service.js';
-import { resolveDorkHome } from '../../lib/dork-home.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
-import { callerOwnerAccountId } from '../../routes/capability-caller.js';
+import { wirePrograms } from '../programs.js';
 import {
   connectionOwnerDepsFor,
   type ConnectionOwnerServices,
@@ -273,13 +270,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
-      ...programDepsFor(
-        db,
-        resolveDorkHome(),
-        (p) => void notify('program.carried_over', p),
-        recordAudit,
-        callerOwnerAccountId
-      ),
+      ...wirePrograms(db),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
       connectionOwnerDeps: connectionOwnerDepsFor(
@@ -497,6 +488,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         const hidden = new Set([
           ...visibility.hiddenToolNames,
           ...TASKS_AGENT_TOOL_NAMES,
+          // And the four core tools until C12a (C9b).
+          ...CORE_AGENT_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);

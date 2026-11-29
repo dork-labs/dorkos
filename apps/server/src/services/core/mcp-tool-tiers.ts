@@ -151,30 +151,8 @@ export interface McpToolTier {
  */
 export const MCP_TOOL_TIERS = {
   // ── Core ────────────────────────────────────────────────────────────────
-  ping: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Check that DorkOS is answering',
-  },
-  get_server_info: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read server information',
-  },
-  get_session_count: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: "Count an agent's chats",
-  },
-  get_agent: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: "Read an agent's setup file",
-  },
+  // The four core tools are capabilities now, gated by these same names
+  // (`core/operator/agent-tools/core-agent-capabilities.ts`, C9b).
 
   // ── Accounts ────────────────────────────────────────────────────────────
   accounts_usage: {
