@@ -109,6 +109,16 @@ const additions = [
   ['scripts/security-findings.sh', 'scripts/test-security-findings.sh'],
   // queue-reentry turns auto-merge back on with a write token (#4273), like queue-repeat-guard.
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
+  // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
+  // the release-branch proof, the CLI publish step and the required set the gate reads.
+  [
+    'packages/cli/scripts/release-gate/ship-proof.ts',
+    'packages/cli/src/__tests__/release-ship-proof.test.ts',
+  ],
+  ['packages/cli/scripts/release-branch/proof.ts', 'packages/cli/scripts/release-branchx/proof.ts'],
+  ['packages/cli/scripts/release-cli.ts', 'packages/cli/scripts/release-cli.tsx'],
+  ['scripts/test-release-gate.sh', 'scripts/test-release-gates.sh'],
+  ['ci/required-checks.json', 'ci/required-checks.md'],
   // DOR-4972: the work graph's reads decide what a reader sees of a chat, the claim
   // service writes their history, `namesPerson` in the registry is the owner rule, the
   // composition root wires the claim recorder, and the shared shapes say what a reader gets.
