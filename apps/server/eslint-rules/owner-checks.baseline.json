@@ -548,15 +548,6 @@
         }
       ]
     },
-    "routes/capability-caller.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling: a person caller's account when no session names one (spec send-to-an-agent §6.2, DOR-5313)"
-        }
-      ]
-    },
     "routes/capability-confirm-first.ts": {
       "refuseFrontDoorChange": [
         {

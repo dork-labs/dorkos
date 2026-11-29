@@ -8,7 +8,6 @@
  */
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { RequestFacts } from '../http/request-facts.js';
-import { readOwnerAccount } from '../services/core/auth/index.js';
 import { personSessionRequired } from '../services/core/auth/gate-policy.js';
 import { buildCaller, type CallerPass } from '../services/core/capabilities/context/caller.js';
 import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
@@ -28,6 +27,23 @@ function isPerson(facts: RequestFacts): boolean {
 }
 
 /**
+ * The install owner's account id, read by the reader the composition already
+ * holds and hands in ({@link setCallerOwnerReader}); none until it does.
+ */
+let ownerAccountIdOf: () => string | null = () => null;
+
+/**
+ * Hand in the owner's account id reader. Boot passes the one it builds for
+ * the desktop sign-in (`startup/steps/core-stores.ts`), so naming a person
+ * caller adds no owner read of its own.
+ *
+ * @param read - Answers the owner's account id, or `null` before one exists.
+ */
+export function setCallerOwnerReader(read: () => string | null): void {
+  ownerAccountIdOf = read;
+}
+
+/**
  * Who is calling, as the capability's handler will see it.
  *
  * @param facts - The request's facts: the asking request's, or the confirming
@@ -37,7 +53,7 @@ function isPerson(facts: RequestFacts): boolean {
 export function callerOfRequest(facts: RequestFacts): CallerPass | undefined {
   return buildCaller(facts, {
     isPerson,
-    ownerAccountId: () => readOwnerAccount()?.id ?? null,
+    ownerAccountId: () => ownerAccountIdOf(),
     agentIdAt: resolveAgentIdForPath,
   });
 }
