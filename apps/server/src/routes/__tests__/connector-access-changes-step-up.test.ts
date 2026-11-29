@@ -65,6 +65,6 @@ describe('access change undo confirmation', () => {
   it('reads the changes at once', async () => {
     const res = await owner.call('get', '/api/connectors/access-changes', 'own-tunnel');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ changes: [] });
+    expect(res.body).toEqual({ changes: [], nextCursor: null });
   });
 });

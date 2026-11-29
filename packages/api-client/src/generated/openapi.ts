@@ -107,6 +107,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connectors/accessible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List connections accessible to one owned agent
+         * @description By account name, then id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An account granted, removed or renamed while paging can repeat or be missed; drop repeats by `connectionId`.
+         */
+        get: operations["connectors.listAccessible"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/accessible/{connectionId}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List exact granted operation revisions for one connection
+         * @description By operation slug, then revision id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An operation granted or taken back while paging can repeat or be missed; drop repeats by `operationRevisionId`.
+         */
+        get: operations["connectors.listAccessibleOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connectors/spending": {
         parameters: {
             query?: never;
@@ -765,7 +805,7 @@ export interface paths {
         };
         /**
          * Access changes agents made on your apps
-         * @description Owner only. Newest first, with each agent's own one-line reason. Show the reason as plain text, attributed to the agent: it is the agent's words, not DorkOS's.
+         * @description Owner only. Newest first (`createdAt`, then id), with each agent's own one-line reason, a page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only with the filters it was given under. Show the reason as plain text, attributed to the agent: it is the agent's words, not DorkOS's.
          */
         get: operations["connectors.listAccessChanges"];
         put?: never;
@@ -2718,40 +2758,6 @@ export interface paths {
         put?: never;
         /** Apply an exact grant replacement from one preview */
         post: operations["connectors.apply_reconciliation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/accessible": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List connections accessible to one owned agent */
-        get: operations["connectors.getAccessible"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/accessible/{connectionId}/operations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List exact granted operation revisions for one connection */
-        get: operations["connectors.getAccessibleOperations"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10398,6 +10404,8 @@ export interface components {
         PermissionMode: "default" | "plan" | "acceptEdits" | "dontAsk" | "bypassPermissions" | "auto";
         ConnectorAccessChangeList: {
             changes: components["schemas"]["ConnectorAccessChange"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
         };
         ConnectorAccessChange: {
             changeId: string;
@@ -17149,6 +17157,135 @@ export interface operations {
             };
         };
     };
+    "connectors.listAccessible": {
+        parameters: {
+            query: {
+                agentId: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the agent-scoped accessible connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connections: {
+                            connectionId: string;
+                            toolkit: string;
+                            label: string;
+                            /** @enum {string} */
+                            status: "active" | "expired" | "revoked" | "pending" | "paused";
+                            /** @enum {string} */
+                            custody: "managed" | "self-host" | "external";
+                            /** @enum {string} */
+                            reconciliationStatus: "ready" | "migration_needs_reconcile";
+                        }[];
+                        unavailable?: {
+                            connectionId: string;
+                            toolkit: string;
+                            label: string;
+                            /** @enum {string} */
+                            reason: "usable" | "off_for_this_chat" | "dorkos_account_unlinked" | "dorkos_account_unavailable" | "own_key_unavailable" | "way_unreachable" | "own_key_cannot_run_actions" | "cannot_run_actions" | "paused" | "signing_in" | "signed_out" | "sign_in_unfinished" | "needs_review" | "access_update_failed" | "access_updating" | "disconnected" | "disconnect_finishing" | "disconnect_stuck" | "gone_at_service";
+                            note: string;
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The agent or page size is invalid, or the cursor is not this list’s */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A verified program credential is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.listAccessibleOperations": {
+        parameters: {
+            query: {
+                agentId: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the exact agent-scoped operation revisions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connectionId: string;
+                        operations: {
+                            operationRevisionId: string;
+                            toolkit: string;
+                            operationSlug: string;
+                            toolkitVersion: string;
+                            /** @enum {string} */
+                            capabilityClassification: "read" | "write" | "destructive";
+                            /** @enum {string} */
+                            retryPolicy: "never" | "provider_idempotency_key";
+                            inputSchema: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The agent or page size is invalid, or the cursor is not this list’s */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Connection absent, ungranted, or owned by someone else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "connectors.getSpending": {
         parameters: {
             query?: never;
@@ -19788,6 +19925,9 @@ export interface operations {
             query?: {
                 connectionId?: string;
                 agentId?: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -19796,13 +19936,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The changes */
+            /** @description One page of the changes */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectorAccessChangeList"];
+                };
+            };
+            /** @description A filter or the page size is invalid, or the cursor is not this list’s */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
@@ -32911,105 +33060,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "connectors.getAccessible": {
-        parameters: {
-            query: {
-                agentId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Agent-scoped accessible connections */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        connections: {
-                            connectionId: string;
-                            toolkit: string;
-                            label: string;
-                            /** @enum {string} */
-                            status: "active" | "expired" | "revoked" | "pending" | "paused";
-                            /** @enum {string} */
-                            custody: "managed" | "self-host" | "external";
-                            /** @enum {string} */
-                            reconciliationStatus: "ready" | "migration_needs_reconcile";
-                        }[];
-                        unavailable?: {
-                            connectionId: string;
-                            toolkit: string;
-                            label: string;
-                            /** @enum {string} */
-                            reason: "usable" | "off_for_this_chat" | "dorkos_account_unlinked" | "dorkos_account_unavailable" | "own_key_unavailable" | "way_unreachable" | "own_key_cannot_run_actions" | "cannot_run_actions" | "paused" | "signing_in" | "signed_out" | "sign_in_unfinished" | "needs_review" | "access_update_failed" | "access_updating" | "disconnected" | "disconnect_finishing" | "disconnect_stuck" | "gone_at_service";
-                            note: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description A verified program credential is required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "connectors.getAccessibleOperations": {
-        parameters: {
-            query: {
-                agentId: string;
-            };
-            header?: never;
-            path: {
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Exact agent-scoped operation revisions */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        connectionId: string;
-                        operations: {
-                            operationRevisionId: string;
-                            toolkit: string;
-                            operationSlug: string;
-                            toolkitVersion: string;
-                            /** @enum {string} */
-                            capabilityClassification: "read" | "write" | "destructive";
-                            /** @enum {string} */
-                            retryPolicy: "never" | "provider_idempotency_key";
-                            inputSchema: {
-                                [key: string]: unknown;
-                            };
-                        }[];
-                    };
-                };
-            };
-            /** @description Connection absent, ungranted, or owned by someone else */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

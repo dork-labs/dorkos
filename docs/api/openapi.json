@@ -2201,10 +2201,18 @@
             "items": {
               "$ref": "#/components/schemas/ConnectorAccessChange"
             }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
           }
         },
         "required": [
-          "changes"
+          "changes",
+          "nextCursor"
         ],
         "additionalProperties": false
       },
@@ -23604,6 +23612,379 @@
         "x-stability": "stable"
       }
     },
+    "/api/connectors/accessible": {
+      "get": {
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List connections accessible to one owned agent",
+        "description": "By account name, then id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An account granted, removed or renamed while paging can repeat or be missed; drop repeats by `connectionId`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the agent-scoped accessible connections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "expired",
+                              "revoked",
+                              "pending",
+                              "paused"
+                            ]
+                          },
+                          "custody": {
+                            "type": "string",
+                            "enum": [
+                              "managed",
+                              "self-host",
+                              "external"
+                            ]
+                          },
+                          "reconciliationStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ready",
+                              "migration_needs_reconcile"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "connectionId",
+                          "toolkit",
+                          "label",
+                          "status",
+                          "custody",
+                          "reconciliationStatus"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "usable",
+                              "off_for_this_chat",
+                              "dorkos_account_unlinked",
+                              "dorkos_account_unavailable",
+                              "own_key_unavailable",
+                              "way_unreachable",
+                              "own_key_cannot_run_actions",
+                              "cannot_run_actions",
+                              "paused",
+                              "signing_in",
+                              "signed_out",
+                              "sign_in_unfinished",
+                              "needs_review",
+                              "access_update_failed",
+                              "access_updating",
+                              "disconnected",
+                              "disconnect_finishing",
+                              "disconnect_stuck",
+                              "gone_at_service"
+                            ]
+                          },
+                          "note": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "connectionId",
+                          "toolkit",
+                          "label",
+                          "reason",
+                          "note"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "connections",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The agent or page size is invalid, or the cursor is not this list’s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A verified program credential is required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "connectors.listAccessible",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/api/connectors/accessible/{connectionId}/operations": {
+      "get": {
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List exact granted operation revisions for one connection",
+        "description": "By operation slug, then revision id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An operation granted or taken back while paging can repeat or be missed; drop repeats by `operationRevisionId`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "connectionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the exact agent-scoped operation revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connectionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "operations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "operationRevisionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operationSlug": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkitVersion": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "capabilityClassification": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "write",
+                              "destructive"
+                            ]
+                          },
+                          "retryPolicy": {
+                            "type": "string",
+                            "enum": [
+                              "never",
+                              "provider_idempotency_key"
+                            ]
+                          },
+                          "inputSchema": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "operationRevisionId",
+                          "toolkit",
+                          "operationSlug",
+                          "toolkitVersion",
+                          "capabilityClassification",
+                          "retryPolicy",
+                          "inputSchema"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "connectionId",
+                    "operations",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The agent or page size is invalid, or the cursor is not this list’s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Connection absent, ungranted, or owned by someone else",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "connectors.listAccessibleOperations",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "x-stability": "stable"
+      }
+    },
     "/api/connectors/spending": {
       "get": {
         "tags": [
@@ -29328,7 +29709,7 @@
           "Connectors"
         ],
         "summary": "Access changes agents made on your apps",
-        "description": "Owner only. Newest first, with each agent's own one-line reason. Show the reason as plain text, attributed to the agent: it is the agent's words, not DorkOS's.",
+        "description": "Owner only. Newest first (`createdAt`, then id), with each agent's own one-line reason, a page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only with the filters it was given under. Show the reason as plain text, attributed to the agent: it is the agent's words, not DorkOS's.",
         "parameters": [
           {
             "schema": {
@@ -29350,22 +29731,47 @@
           },
           {
             "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
             },
             "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
             "name": "limit",
             "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "The changes",
+            "description": "One page of the changes",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConnectorAccessChangeList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter or the page size is invalid, or the cursor is not this list’s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -69916,291 +70322,6 @@
             }
           }
         },
-        "x-stability": "stable"
-      }
-    },
-    "/api/connectors/accessible": {
-      "get": {
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "List connections accessible to one owned agent",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "agentId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Agent-scoped accessible connections",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "connections": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "connectionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "label": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "active",
-                              "expired",
-                              "revoked",
-                              "pending",
-                              "paused"
-                            ]
-                          },
-                          "custody": {
-                            "type": "string",
-                            "enum": [
-                              "managed",
-                              "self-host",
-                              "external"
-                            ]
-                          },
-                          "reconciliationStatus": {
-                            "type": "string",
-                            "enum": [
-                              "ready",
-                              "migration_needs_reconcile"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "connectionId",
-                          "toolkit",
-                          "label",
-                          "status",
-                          "custody",
-                          "reconciliationStatus"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "unavailable": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "connectionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "label": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "usable",
-                              "off_for_this_chat",
-                              "dorkos_account_unlinked",
-                              "dorkos_account_unavailable",
-                              "own_key_unavailable",
-                              "way_unreachable",
-                              "own_key_cannot_run_actions",
-                              "cannot_run_actions",
-                              "paused",
-                              "signing_in",
-                              "signed_out",
-                              "sign_in_unfinished",
-                              "needs_review",
-                              "access_update_failed",
-                              "access_updating",
-                              "disconnected",
-                              "disconnect_finishing",
-                              "disconnect_stuck",
-                              "gone_at_service"
-                            ]
-                          },
-                          "note": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "required": [
-                          "connectionId",
-                          "toolkit",
-                          "label",
-                          "reason",
-                          "note"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "connections"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "A verified program credential is required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "connectors.getAccessible",
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
-        "x-stability": "stable"
-      }
-    },
-    "/api/connectors/accessible/{connectionId}/operations": {
-      "get": {
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "List exact granted operation revisions for one connection",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "connectionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "agentId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Exact agent-scoped operation revisions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "connectionId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "operations": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "operationRevisionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "operationSlug": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkitVersion": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "capabilityClassification": {
-                            "type": "string",
-                            "enum": [
-                              "read",
-                              "write",
-                              "destructive"
-                            ]
-                          },
-                          "retryPolicy": {
-                            "type": "string",
-                            "enum": [
-                              "never",
-                              "provider_idempotency_key"
-                            ]
-                          },
-                          "inputSchema": {
-                            "type": "object",
-                            "additionalProperties": {}
-                          }
-                        },
-                        "required": [
-                          "operationRevisionId",
-                          "toolkit",
-                          "operationSlug",
-                          "toolkitVersion",
-                          "capabilityClassification",
-                          "retryPolicy",
-                          "inputSchema"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "connectionId",
-                    "operations"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Connection absent, ungranted, or owned by someone else",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "connectors.getAccessibleOperations",
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
         "x-stability": "stable"
       }
     },

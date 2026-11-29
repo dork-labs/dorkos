@@ -1315,13 +1315,12 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
       headers: apiKey,
       expect: {
         status: 200,
-        schema: z
-          .object({
-            connections: z
-              .array(z.object({ connectionId: z.literal(connectionId) }).loose())
-              .length(1),
-          })
-          .strict(),
+        schema: z.strictObject({
+          connections: z
+            .array(z.object({ connectionId: z.literal(connectionId) }).loose())
+            .length(1),
+          nextCursor: z.null(),
+        }),
       },
     });
     await check(server, {
@@ -1339,14 +1338,13 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
       headers: apiKey,
       expect: {
         status: 200,
-        schema: z
-          .object({
-            connectionId: z.literal(connectionId),
-            operations: z
-              .array(z.object({ operationRevisionId: z.literal(revisions.read) }).loose())
-              .length(1),
-          })
-          .strict(),
+        schema: z.strictObject({
+          connectionId: z.literal(connectionId),
+          operations: z
+            .array(z.object({ operationRevisionId: z.literal(revisions.read) }).loose())
+            .length(1),
+          nextCursor: z.null(),
+        }),
       },
     });
     await check(server, {

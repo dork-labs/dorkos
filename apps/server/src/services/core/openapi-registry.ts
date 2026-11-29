@@ -219,8 +219,6 @@ import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
 import { ConnectorProviderStatusSchema } from '@dorkos/shared/connector-provider';
 import {
-  ConnectorAccessibleConnectionsResponseSchema,
-  ConnectorAccessibleOperationsResponseSchema,
   ConnectorExecutionResponseSchema,
   ConnectorManagementReviewCreateRequestSchema,
   ConnectorManagementReviewDecisionResultSchema,
@@ -3786,39 +3784,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorReconciliationApplyResponseSchema } },
     },
     409: problemResponse('The preview was consumed, expired, or superseded'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/accessible',
-  tags: ['Connectors'],
-  summary: 'List connections accessible to one owned agent',
-  request: { query: z.object({ agentId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Agent-scoped accessible connections',
-      content: { 'application/json': { schema: ConnectorAccessibleConnectionsResponseSchema } },
-    },
-    401: problemResponse('A verified program credential is required'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/accessible/{connectionId}/operations',
-  tags: ['Connectors'],
-  summary: 'List exact granted operation revisions for one connection',
-  request: {
-    params: z.object({ connectionId: z.string().min(1) }),
-    query: z.object({ agentId: z.string().min(1) }),
-  },
-  responses: {
-    200: {
-      description: 'Exact agent-scoped operation revisions',
-      content: { 'application/json': { schema: ConnectorAccessibleOperationsResponseSchema } },
-    },
-    404: problemResponse('Connection absent, ungranted, or owned by someone else'),
   },
 });
 

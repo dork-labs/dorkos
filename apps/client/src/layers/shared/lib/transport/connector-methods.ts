@@ -29,8 +29,6 @@ import type {
 } from '@dorkos/shared/connector-event-schemas';
 import type {
   ConnectionId,
-  ConnectorAccessibleConnectionsResponse,
-  ConnectorAccessibleOperationsResponse,
   ConnectorAgentRequestItem,
   ConnectorExecutionResponse,
   ConnectorManagementReviewCreateRequest,
@@ -334,24 +332,6 @@ export function createConnectorMethods(baseUrl: string) {
         path: { sessionId, connectionId },
         body: update,
       })) as ConnectorSessionConnections;
-    },
-
-    async getAccessibleConnectorConnections(
-      agentId: string
-    ): Promise<ConnectorAccessibleConnectionsResponse> {
-      return (await api.call('connectors.getAccessible', {
-        query: { agentId },
-      })) as ConnectorAccessibleConnectionsResponse;
-    },
-
-    async getAccessibleConnectorOperations(
-      agentId: string,
-      connectionId: ConnectionId
-    ): Promise<ConnectorAccessibleOperationsResponse> {
-      return (await api.call('connectors.getAccessibleOperations', {
-        path: { connectionId },
-        query: { agentId },
-      })) as ConnectorAccessibleOperationsResponse;
     },
 
     async executeConnector(

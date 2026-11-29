@@ -193,6 +193,47 @@ describe('connector execution routes', () => {
     expect(listConnections).not.toHaveBeenCalled();
   });
 
+  it('pages accessible accounts and operations in their own order, each cursor bound to its list', async () => {
+    const account = (connectionId: string) => ({ connectionId, label: connectionId });
+    listConnections.mockResolvedValue({ connections: ['c1', 'c2', 'c3'].map(account) });
+    listOperations.mockResolvedValue({
+      connectionId: 'connection-a',
+      operations: ['r1', 'r2', 'r3'].map((operationRevisionId) => ({ operationRevisionId })),
+    });
+    const app = fixtureTarget.mount(buildApp({ user: PROGRAM_USER }));
+    const get = (url: string) => request(app).get(url).set('Authorization', 'Bearer verified');
+
+    const first = await get('/api/connectors/accessible?agentId=agent-a&limit=2').expect(200);
+    expect(first.body.connections).toEqual([account('c1'), account('c2')]);
+    const second = await get(
+      `/api/connectors/accessible?agentId=agent-a&limit=2&cursor=${first.body.nextCursor}`
+    ).expect(200);
+    expect(second.body).toEqual({ connections: [account('c3')], nextCursor: null });
+
+    const ops = await get(
+      '/api/connectors/accessible/connection-a/operations?agentId=agent-a&limit=2'
+    ).expect(200);
+    expect(ops.body.connectionId).toBe('connection-a');
+    expect(ops.body.operations).toEqual([
+      { operationRevisionId: 'r1' },
+      { operationRevisionId: 'r2' },
+    ]);
+    const opsNext = await get(
+      `/api/connectors/accessible/connection-a/operations?agentId=agent-a&limit=2&cursor=${ops.body.nextCursor}`
+    ).expect(200);
+    expect(opsNext.body.operations).toEqual([{ operationRevisionId: 'r3' }]);
+
+    // Another agent's cursor, and the accounts list's cursor on operations, are refused.
+    for (const url of [
+      `/api/connectors/accessible?agentId=agent-b&cursor=${first.body.nextCursor}`,
+      `/api/connectors/accessible/connection-a/operations?agentId=agent-a&cursor=${first.body.nextCursor}`,
+    ]) {
+      await get(url)
+        .expect(400)
+        .expect((res) => expect(res.body.code).toBe('invalid_request'));
+    }
+  });
+
   it('rejects program owner/session selectors and missing named agents', async () => {
     const agent = request(fixtureTarget.mount(buildApp({ user: PROGRAM_USER })))
       .post('/api/connectors/executions')
