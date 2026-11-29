@@ -15,7 +15,8 @@
  *    key, verified through the same `verifyRequestAuth` the HTTP gate and the
  *    MCP middleware use; a
  *    person at this computer that does not ask passes, as at the gate; a
- *    relayed caller is refused. None of the session
+ *    relayed caller is refused. A presented key is checked in every posture,
+ *    as at the HTTP gate (`checkPresentedKey`). None of the session
  *    gate's exemptions apply here: they cover sign-in, the health probe and the
  *    signed-token workbench routes, none of which is a durable stream.
  * 2. **The attribution.** `X-DorkOS-Agent` is resolved by the middleware's own
@@ -61,7 +62,7 @@ export type ResolveAgentIdentity = (
  * `user`, the agent-identity step's `agentIdentity`), resolved for an upgrade.
  */
 export interface StreamUpgradeLocals {
-  /** Present only when the gate asked for a credential and one verified. */
+  /** Present when a presented key verified, or the gate asked for a credential and one verified. */
   user?: PersonGateUser;
   /** Present only when a valid `X-DorkOS-Agent` token was offered. */
   agentIdentity?: AgentIdentity;
@@ -112,7 +113,7 @@ export function upgradeFacts(
  * @returns The resolved identity, or a `401` refusal for the router to write.
  */
 export async function authorizeStreamUpgrade(
-  req: Pick<IncomingMessage, 'headers' | 'socket'>,
+  req: Pick<IncomingMessage, 'headers' | 'socket' | 'rawHeaders'>,
   resolveAgentIdentity: ResolveAgentIdentity
 ): Promise<AuthorizedStreamUpgrade | Extract<UpgradeDecision, { ok: false }>> {
   const locals: StreamUpgradeLocals = {};
@@ -125,7 +126,13 @@ export async function authorizeStreamUpgrade(
   if (access === 'refused' || access === 'agent') {
     return { ok: false, status: 401, message: 'Unauthorized' };
   }
-  if (access === 'credential') {
+  // A presented key is a program in every posture, and must verify, exactly
+  // as at the HTTP gate (the person gate's `checkPresentedKey`, DOR-5313).
+  const presented = await personGate().checkPresentedKey({ ...facts, rawHeaders: req.rawHeaders });
+  if (presented.kind === 'refused') return { ok: false, status: 401, message: 'Unauthorized' };
+  if (presented.kind === 'program') {
+    locals.user = presented.user;
+  } else if (access === 'credential') {
     const user = await personGate().verifyPerson(facts);
     if (!user) return { ok: false, status: 401, message: 'Unauthorized' };
     locals.user = user;

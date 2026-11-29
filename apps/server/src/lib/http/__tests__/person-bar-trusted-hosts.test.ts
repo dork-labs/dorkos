@@ -98,7 +98,7 @@ describe('a listed host', () => {
     configManager.set('auth', { enabled: true });
     const refused = verdict(
       { origin: 'https://dorkos.example.com', authorization: 'Bearer made-up-key' },
-      { userId: 'owner', credential: 'api-key' }
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' }
     );
     expect(refused?.code).toBe('person_only');
     expect(refused?.detail).toMatch(/^Only a person signed in to DorkOS/);
@@ -141,7 +141,7 @@ describe('what a refusal logs', () => {
     configManager.set('auth', { enabled: true });
     verdict(
       { origin: 'https://dorkos.example.com', authorization: 'Bearer secret-api-key' },
-      { userId: 'owner', credential: 'api-key' }
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' }
     );
     const calls = spies.flatMap((spy) => spy.mock.calls);
     const refusals = calls.filter(([line]) => line === '[person-bar] refused');

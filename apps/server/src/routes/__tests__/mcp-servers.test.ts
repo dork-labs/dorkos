@@ -32,7 +32,7 @@ vi.mock('../../services/core/auth/install-owner.js', () => ({
 /** Whether this install has an owner account, and who the gate proved. */
 const state = vi.hoisted(() => ({
   owner: null as unknown,
-  user: undefined as { userId: string; credential: 'cookie' | 'api-key' } | undefined,
+  user: undefined as import('../../services/core/auth/session-gate.js').RequestUser | undefined,
 }));
 
 // A plain factory, not `importOriginal`: the gate policy imports this module
@@ -270,7 +270,7 @@ describe('/api/mcp-servers', () => {
     });
 
     it("refuses the owner's API key, which a program can read off disk", async () => {
-      state.user = { userId: 'owner', credential: 'api-key' };
+      state.user = { userId: 'owner', credential: 'api-key', credentialId: 'key-1' };
       const res = await request(app()).patch('/api/mcp-servers/github').send({ enabled: false });
       expect(res.status).toBe(403);
     });

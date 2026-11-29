@@ -37,7 +37,13 @@ describe('browser viewer person boundary', () => {
     expect(browserViewerPrincipal(facts(), false)).toBeNull();
     expect(browserViewerPrincipal({ ...facts(), user: undefined }, true)).toBeNull();
     expect(
-      browserViewerPrincipal({ ...facts(), user: { userId: 'owner', credential: 'api-key' } }, true)
+      browserViewerPrincipal(
+        {
+          ...facts(),
+          user: { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
+        },
+        true
+      )
     ).toBeNull();
     expect(
       browserViewerPrincipal({ ...facts(), user: { userId: 'owner', credential: 'cookie' } }, true)

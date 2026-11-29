@@ -18,8 +18,9 @@
  * - **The app's own page:** an `Origin` header that is exactly one of this
  *   server's own origins, port included, and no `Sec-Fetch-Site` but
  *   `same-origin`.
- * - **A person, not a program:** no agent identity, no approval token, no
- *   `Authorization`, `X-Api-Key` or `Proxy-Authorization` header.
+ * - **A person, not a program:** no agent identity, no approval token and no
+ *   program credential (`lib/http/program-credential.ts`). A tunnel's Basic
+ *   auth is not one.
  * - **The browser that asked:** the session that held the action.
  * - **A connection the password may cross:** this computer, or an encrypted
  *   connection from another device. Never plain `http` from another device.

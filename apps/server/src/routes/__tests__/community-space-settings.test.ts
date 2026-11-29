@@ -204,7 +204,6 @@ describe('only the person at the app', () => {
   const refusals: Array<[string, Record<string, string>]> = [
     ['an agent identity', { 'x-dorkos-agent': 'agent-token' }],
     ['an approval token', { 'x-dorkos-approval': 'approval-token' }],
-    ['an API key', { authorization: 'Bearer dork_api_key' }],
   ];
   it.each(refusals)('refuses %s before reaching the space', async (_label, headers) => {
     // Purpose: fails if any non-person caller gets a read, or the space is asked for one.
@@ -212,6 +211,18 @@ describe('only the person at the app', () => {
     expect(response.status).toBe(403);
     expect(response.headers['content-type']).toContain('application/problem+json');
     expect(response.body.code).toBe('person_only');
+    expect(remote).not.toHaveBeenCalled();
+    expect(credential).not.toHaveBeenCalled();
+  });
+
+  it('refuses a key the gate cannot verify before reaching the space', async () => {
+    // Purpose: fails if a presented key that is not one live per-user key reaches the
+    // route (DOR-5313: the gate checks every presented key, login off too).
+    const response = await request(server)
+      .get(`${base}/settings`)
+      .set({ authorization: 'Bearer dork_api_key' });
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: 'Unauthorized', code: 'AUTH_REQUIRED' });
     expect(remote).not.toHaveBeenCalled();
     expect(credential).not.toHaveBeenCalled();
   });

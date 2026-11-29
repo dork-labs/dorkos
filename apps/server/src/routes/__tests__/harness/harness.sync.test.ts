@@ -132,7 +132,11 @@ describe('POST /api/harness/syncs', () => {
     // which is why this one has to exist.
     const repo = stageSyncProject('sync-signed-in');
     harnessState.loginEnabled = true;
-    harnessState.signedInUser = { userId: 'u1', credential: 'api-key' };
+    harnessState.signedInUser = {
+      userId: 'u1',
+      credential: 'api-key',
+      credentialId: 'key-1',
+    };
 
     expect((await syncProject(repo)).status).toBe(200);
 
@@ -500,7 +504,11 @@ describe('POST /api/harness/syncs', () => {
     // terminal sends none.
     const repo = stageAdoptProject('adopt-signed-in');
     harnessState.loginEnabled = true;
-    harnessState.signedInUser = { userId: 'u1', credential: 'api-key' };
+    harnessState.signedInUser = {
+      userId: 'u1',
+      credential: 'api-key',
+      credentialId: 'key-1',
+    };
 
     expect((await adoptSkill(repo, 'release-notes')).status).toBe(200);
   });

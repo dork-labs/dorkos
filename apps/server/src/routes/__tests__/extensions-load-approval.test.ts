@@ -197,8 +197,7 @@ describe('PUT /api/extensions/:id/run-approval', () => {
     readBundle: ReturnType<typeof vi.fn>;
   };
   /** Stands in for `sessionGate`'s resolved user, when login is on. */
-  let signedInUser:
-    { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+  let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -415,7 +414,7 @@ describe('PUT /api/extensions/:id/run-approval', () => {
 
     it('is REFUSED with login on when it holds only an API key, not a cookie', async () => {
       state.authEnabled = true;
-      signedInUser = { userId: 'u1', credential: 'api-key' };
+      signedInUser = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
 
       const asked_res = await request(fixtureServer)
         .put('/api/extensions/my-ext/run-approval')

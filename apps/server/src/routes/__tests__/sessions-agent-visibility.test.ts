@@ -381,18 +381,31 @@ describe('the guard in front of every session route', () => {
   );
 
   // Stopping a chat or a task, and reading its queue, are a person's (DOR-4978): an agent
-  // and a program with an Authorization header are refused before the chat is looked up.
+  // is refused before the chat is looked up.
   it.each([
     ['post', '/interrupt', AGENT],
     ['post', '/tasks/t1/stop', AGENT],
     ['get', '/queue', AGENT],
-    ['post', '/interrupt', { Authorization: 'Bearer some-key' }],
-    ['get', '/queue', { Authorization: 'Bearer some-key' }],
   ] as const)('%s /:id%s is person_only to %o', async (verb, tail, headers) => {
     const res = await request(server)[verb](`/api/sessions/${PRIVATE}${tail}`).set(headers);
 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('person_only');
+  });
+
+  // A key that isn't one live per-user key gets the gate's one 401 before any route runs,
+  // with login off too (DOR-5313). A live key reads as a program, never the person
+  // (presented-key.integration.test.ts, with a real key).
+  it.each([
+    ['post', '/interrupt'],
+    ['get', '/queue'],
+  ] as const)('%s /:id%s refuses a key DorkOS cannot verify', async (verb, tail) => {
+    const res = await request(server)
+      [verb](`/api/sessions/${PRIVATE}${tail}`)
+      .set({ Authorization: 'Bearer some-key' });
+
+    expect(res.status).toBe(401);
+    expect(fakeRuntime.getSession).not.toHaveBeenCalled();
   });
 
   it("lets the app read a person's own chat through the moved reads", async () => {

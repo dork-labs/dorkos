@@ -12,7 +12,7 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import { honoRequestFacts } from '../http/request-facts.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
 import {
@@ -21,7 +21,6 @@ import {
   CapabilityToolError,
   type CapabilityRegistry,
 } from '../services/core/capabilities/index.js';
-import { verifyRequestAuth, type RequestUser } from '../services/core/auth/session-gate.js';
 import {
   ConnectorAccessQueryError,
   type ConnectorAccessQueryService,
@@ -73,10 +72,6 @@ export interface ConnectorExecutionRouterDeps extends ConnectorOwnerBoundaryDeps
   readonly programPrincipals: Pick<ConnectorProgramPrincipalService, 'mint'>;
   /** Program-only independent receive-grant visibility. */
   readonly eventAccess: Pick<ConnectorEventAccessQueryService, 'listSubscriptions'>;
-  /** Request verifier used when login-off middleware did not populate a user. */
-  readonly verifyUser?: (
-    req: Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>
-  ) => Promise<RequestUser | null>;
 }
 
 /** The 401 for a call that did not prove a verified API key. */
@@ -103,11 +98,9 @@ async function resolveProgramPrincipal(
       detail: 'Run this with an API key, outside an agent’s chat.',
     });
   }
-  const { headers } = c.env.incoming;
-  if (headers.authorization === undefined) return executionKeyRequired(c);
-  const verifier = deps.verifyUser ?? verifyRequestAuth;
-  const existing = requestUser(c);
-  const user = existing?.credential === 'api-key' ? existing : await verifier(honoRequestFacts(c));
+  // The session gate verified the key in every posture (DOR-5313): a request
+  // that carries one and reaches here is the program it names.
+  const user = requestUser(c);
   if (user?.credential !== 'api-key' || !user.credentialId) return executionKeyRequired(c);
   const owner = deps.resolveOwner(user);
   const principal = owner ? deps.programPrincipals.mint(user, owner) : undefined;

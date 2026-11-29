@@ -320,7 +320,7 @@ describe('/mcp on an agent computer', () => {
       body: INITIALIZE,
       ...local({ authorization: 'Bearer local-token' }),
     });
-    expect(decision).toEqual({ allowed: true, mcpLocalToken: true });
+    expect(decision).toEqual({ allowed: true, peer: 'local-token' });
   });
 });
 

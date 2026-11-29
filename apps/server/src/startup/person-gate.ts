@@ -21,7 +21,7 @@ import { fromNodeHeaders, getAuth, readAuthDb, type Auth } from '../services/cor
 import { findOwnerAccount } from '../services/core/auth/accounts.js';
 import { canExpose } from '../services/core/auth/exposure-guard.js';
 import { gateAccessFor } from '../services/core/auth/gate-policy.js';
-import { verifyRequestAuth } from '../services/core/auth/session-gate.js';
+import { checkPresentedKey, verifyRequestAuth } from '../services/core/auth/session-gate.js';
 import { registerLiveConnection } from '../services/core/auth/sessions/live-connections.js';
 import { sessionWorksOn } from '../services/core/auth/sessions/session-route.js';
 import { refuseUpgradeFromWifi } from '../services/core/auth/sessions/wifi-level.js';
@@ -53,6 +53,10 @@ export function createPersonGate(sources: PersonGateSources = processAuth): Pers
   return {
     accessFor: (facts) => gateAccessFor(facts),
     verifyPerson: (facts) => verifyRequestAuth(facts),
+    checkPresentedKey: async (facts) => {
+      const outcome = await checkPresentedKey(facts);
+      return outcome.kind === 'refused' ? { kind: 'refused' } : outcome;
+    },
     registerLiveConnection: (sessionId, userId, close, kind) =>
       registerLiveConnection(sessionId, userId, close, kind),
     refusesUpgradeFromWifi: (req, pathname) => refuseUpgradeFromWifi(req, pathname) !== undefined,

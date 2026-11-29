@@ -22,7 +22,7 @@ import {
   resetCapabilityTierGate,
 } from '../../services/core/capabilities/index.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
-import { initAuth } from '../../services/core/auth/index.js';
+import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import {
@@ -67,6 +67,8 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
   /** Every argument any log line got, from the registry's logger and the server's own. */
   let logged: unknown[][];
   let user: RequestUser | undefined;
+  /** A real per-user key, made only by the row that sends one (the gate refuses a made-up key `401`). */
+  let programKey = '';
 
   /** The real chain step, and a signed-in person when a row sets one. */
   const resolving: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -216,10 +218,22 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       ],
       [
         'a program key',
-        () => {
-          user = { userId: 'person-1', credential: 'api-key', credentialId: 'key-1' };
+        async () => {
+          const auth = getAuth()!;
+          const signUp = await auth.api.signUpEmail({
+            body: {
+              email: 'owner' + '@' + 'dork.test',
+              password: 'a-long-password-1',
+              name: 'Owner',
+            },
+          });
+          const made = await auth.api.createApiKey({
+            body: { userId: signUp.user.id, name: 'script' },
+          });
+          programKey = made.key;
+          user = { userId: signUp.user.id, credential: 'api-key', credentialId: made.id };
         },
-        (r: Pending) => r.set('Authorization', 'Bearer dork_made_up_program_key'),
+        (r: Pending) => r.set('Authorization', `Bearer ${programKey}`),
       ],
       [
         'an approval token',
@@ -228,7 +242,7 @@ describe('chat.view_received_message over HTTP: only a chat’s own turn reads',
       ],
       ['a token that is not real', () => {}, (r: Pending) => r.set('X-DorkOS-Agent', 'nope')],
     ])('refuses %s with 403 chat_token_required', async (_name, arrange, decorate) => {
-      arrange();
+      await arrange();
       const res = await decorate(read('m-yes'));
       expect(res.status).toBe(403);
       expect(res.body).toEqual(TOKEN_REQUIRED);

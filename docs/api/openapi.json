@@ -20194,31 +20194,58 @@
         ]
       },
       "AuditActor": {
-        "type": "object",
-        "properties": {
-          "accountId": {
-            "type": "string"
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "agent",
+                  "system",
+                  "external"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "accountId",
+              "kind",
+              "name"
+            ]
           },
-          "kind": {
-            "$ref": "#/components/schemas/AuditActorKind"
-          },
-          "name": {
-            "type": "string"
+          {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "program"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "programId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "accountId",
+              "kind",
+              "name",
+              "programId"
+            ]
           }
-        },
-        "required": [
-          "accountId",
-          "kind",
-          "name"
-        ]
-      },
-      "AuditActorKind": {
-        "type": "string",
-        "enum": [
-          "person",
-          "agent",
-          "system",
-          "external"
         ]
       },
       "AuditSource": {

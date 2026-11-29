@@ -20,6 +20,7 @@ import { codesThatCarry } from '../../../../routes/capability-refusals.js';
 import { initConfigManager } from '../../config-manager.js';
 import { filesDomain } from '../file-capabilities.js';
 import { filesSaveCapability } from '../file-save-capability.js';
+import { useProgramKeys } from '../../../../http/__tests__/program-keys.js';
 
 const server = listeningServer(honoGroupListener(capabilityGroup(filesDomain, testFileDeps())));
 
@@ -47,6 +48,9 @@ function writes() {
     { method: 'post', path: '/api/files/reveal', body: { cwd: root, path: 'note.md' } },
   ] as const;
 }
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'fixture-token', keyId: 'key-fixture-token', userId: 'user-program' }]);
 
 describe('the file doors', () => {
   it('refuse an agent and a bearer every write, before anything changes', async () => {

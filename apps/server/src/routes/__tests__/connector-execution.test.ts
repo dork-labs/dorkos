@@ -7,6 +7,7 @@ import { createServerPrincipal } from '../../services/connectors/principal/serve
 import { createConnectorExecutionRoutes } from '../connector-execution.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -19,6 +20,9 @@ vi.mock('../../services/core/config-manager.js', () => ({
 }));
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'verified', keyId: 'credential-a', userId: 'user-a' }]);
 const fixtureTarget = swappableServer();
 
 describe('connector execution routes', () => {
@@ -46,7 +50,6 @@ describe('connector execution routes', () => {
   function buildApp(
     options: {
       user?: RequestUser;
-      verifyUser?: RequestUser | null;
       migrationFailed?: boolean;
     } = {}
   ) {
@@ -80,7 +83,6 @@ describe('connector execution routes', () => {
           resolveOwner: () => OWNER,
           loginEnabled: () => Boolean(options.user),
           isAccountOwner: (user) => user?.userId === 'user-a',
-          verifyUser: async () => options.verifyUser ?? null,
           trustedOrigins: () => ['http://localhost:4242'],
         },
         { usage: access }
@@ -139,9 +141,9 @@ describe('connector execution routes', () => {
   });
 
   it('uses a server-owned CLI path for honest surface attribution', async () => {
-    await request(fixtureTarget.mount(buildApp({ verifyUser: PROGRAM_USER })))
+    await request(fixtureTarget.mount(buildApp()))
       .post('/api/connectors/cli/executions')
-      .set('Authorization', 'Bearer verified-with-login-off')
+      .set('Authorization', 'Bearer verified')
       .send(EXECUTION)
       .expect(200);
 
@@ -164,18 +166,11 @@ describe('connector execution routes', () => {
         });
         expect(res.body).not.toHaveProperty('error');
       });
+    // A key that does not verify never reaches the route: the gate refuses it (DOR-5313).
     await request(fixtureTarget.mount(buildApp()))
       .get('/api/connectors/accessible?agentId=agent-a')
       .set('Authorization', 'Bearer invalid')
-      .expect(401)
-      .expect((res) => {
-        expect(res.headers['content-type']).toContain('application/problem+json');
-        expect(res.body).toMatchObject({
-          code: 'unauthenticated',
-          detail: 'Use a verified API key to call this service.',
-        });
-        expect(res.body).not.toHaveProperty('error');
-      });
+      .expect(401, { error: 'Unauthorized', code: 'AUTH_REQUIRED' });
     await request(fixtureTarget.mount(buildApp({ user: PROGRAM_USER })))
       .post('/api/connectors/executions')
       .set('Authorization', 'Bearer verified')

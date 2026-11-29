@@ -15018,11 +15018,16 @@ export interface components {
         };
         AuditActor: {
             accountId: string;
-            kind: components["schemas"]["AuditActorKind"];
+            /** @enum {string} */
+            kind: "person" | "agent" | "system" | "external";
             name: string;
+        } | {
+            accountId: string;
+            /** @enum {string} */
+            kind: "program";
+            name: string;
+            programId: string;
         };
-        /** @enum {string} */
-        AuditActorKind: "person" | "agent" | "system" | "external";
         AuditSource: {
             surface: components["schemas"]["AuditSurface"];
             runtime?: string;

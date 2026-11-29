@@ -507,7 +507,7 @@
       "owner": [
         {
           "class": "e",
-          "n": 2,
+          "n": 1,
           "reason": "who is calling, or names the owner: the audit actor for the owner"
         }
       ]
