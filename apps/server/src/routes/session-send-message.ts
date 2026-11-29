@@ -31,6 +31,7 @@ import {
   sessionNotFound,
 } from './session-route-replies.js';
 import { workspaceCallerOf } from './session-workspace-caller.js';
+import { directLaunchOf, handOverChatBox, type ChatBoxMessage } from './session-chat-box.js';
 import type { SessionRouteDeps } from './sessions.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 
@@ -49,7 +50,7 @@ const RUN_ON_CREDITS = {
  */
 export function mountSessionSendMessage(
   router: Hono<ApiEnv>,
-  deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace'>,
+  deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace' | 'turns'>,
   personBirth?: SessionLocationStore
 ): void {
   // POST /api/sessions/:id/messages — Accept a message (trigger-only, ADR-0264;
@@ -138,18 +139,25 @@ export function mountSessionSendMessage(
           }),
         }
       : parsed.data;
-    const result = await dispatchSessionMessage({
-      origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
-      ...launch,
+    const message: ChatBoxMessage = {
       sessionId,
       request,
-      ...(prepared ? { personChatSource: prepared.binding } : {}),
+      origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
+      launch,
       clientId,
-      meshCore: deps.meshCore,
-      roomSessionPlace: deps.roomSessionPlace,
       // Who is asking, for a new workspace a workspaceKey names (DOR-2335).
       workspaceCaller: workspaceCallerOf(facts),
-    }).catch((error: unknown) => {
+      ...(prepared ? { personSource: prepared.binding } : {}),
+      facts,
+      meshCore: deps.meshCore,
+    };
+    // Through the turn port (T6c, `session-chat-box.ts`). A server with no run
+    // record (a bare test server) takes the launch path directly, as before.
+    const handed = deps.turns && (await handOverChatBox(c, deps.turns, message));
+    if (handed) return handed;
+    const result = await dispatchSessionMessage(
+      directLaunchOf(message, { meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace })
+    ).catch((error: unknown) => {
       if (prepared && isPersonChatWriteRefusal(error)) return null;
       throw error;
     });

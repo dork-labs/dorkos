@@ -13,7 +13,7 @@
  * **How long.** `content` is cut out at the first of: the write that records
  * the run's queue row (from then the row is the one copy, and a person may
  * edit it), or the run reaching an end status. The end cut also takes
- * `seedContext`. Levels, marks, groups and `systemPromptAppend` stay: a
+ * `seedContext` and the chat box's launch details (`chatBox`, §3.8). Levels, marks, groups and `systemPromptAppend` stay: a
  * continuation after a restart reads them (`carriedStartOf`).
  *
  * @module services/runs/effects/composer-words
@@ -30,7 +30,7 @@ const KeptWordsSchema = z.object({ content: z.string().min(1) });
 const CUT_AT_ROW = ['content'] as const;
 
 /** Cut once the run ends: nothing reads these after. */
-const CUT_AT_END = ['content', 'seedContext'] as const;
+const CUT_AT_END = ['content', 'seedContext', 'chatBox'] as const;
 
 /**
  * Whether a start keeps its words in its own payload: a composer's words that
@@ -39,8 +39,10 @@ const CUT_AT_END = ['content', 'seedContext'] as const;
  *
  * @param start - The parsed start.
  */
-export function keepsWordsInPayload(start: Pick<StartTurnInput, 'origin' | 'sourceRef'>): boolean {
-  return wordsWaitInComposer(start.origin) && start.sourceRef === undefined;
+export function keepsWordsInPayload(
+  start: Pick<StartTurnInput, 'origin' | 'sourceRef' | 'chatBox'>
+): boolean {
+  return wordsWaitInComposer(start) && start.sourceRef === undefined;
 }
 
 /**

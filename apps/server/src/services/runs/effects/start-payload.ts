@@ -42,6 +42,7 @@ export const StartPayloadSchema = z
     // A room turn's fields, saved without its context, which stays in this process (T10).
     room: RoomTurnSchema.omit({ context: true }).optional(),
     endIfBusy: StartTurnInputSchema.shape.endIfBusy,
+    chatBox: fields.chatBox,
     content: fields.content.optional(),
   })
   .transform(({ content: _content, ...payload }) => payload);

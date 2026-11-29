@@ -154,7 +154,7 @@ function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | unde
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended'>,
+  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'chatBox'>,
   deps: AdmissionDeps
 ): AdmissionVerdict {
   if (!personTyped(run.origin) && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
@@ -163,7 +163,7 @@ export function admit(
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
   const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
-  const composer = wordsWaitInComposer(run.origin);
+  const composer = wordsWaitInComposer({ origin: run.origin, chatBox: start.chatBox });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
     return { wait: 'machine_full' };

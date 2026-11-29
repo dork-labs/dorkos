@@ -277,7 +277,7 @@ export class SpaceTurnPort {
         runId: created.id,
         // The chat it orders behind: only a run whose words stay at their
         // source waits in line here; a composer's words wait as a queue row.
-        ...(wordsWaitInComposer(start.origin) ? {} : { sessionId: created.sessionId }),
+        ...(wordsWaitInComposer(start) ? {} : { sessionId: created.sessionId }),
         payload: savedStartOf(start),
         delivery: 'repeatable',
         notAfter: start.notAfter ?? null,
