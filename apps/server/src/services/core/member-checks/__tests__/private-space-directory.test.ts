@@ -270,6 +270,10 @@ describe('memberOf, ownerAccountOf and hasOwnerAccount', () => {
     expect(directory(null).dir.ownerAccountOf(PRIVATE)).toBeNull();
     expect(directory(OWNER_ID).dir.hasOwnerAccount(PRIVATE)).toBe(true);
     expect(directory(null).dir.hasOwnerAccount(PRIVATE)).toBe(false);
+    // Whether login is on, for memberMay's receipts rule: read per call, on when unreadable.
+    expect(directory(OWNER_ID, true).dir.loginOn(PRIVATE)).toBe(true);
+    expect(directory(OWNER_ID, false).dir.loginOn(PRIVATE)).toBe(false);
+    expect(directory(OWNER_ID, 'throws').dir.loginOn(PRIVATE)).toBe(true);
   });
 });
 
@@ -331,7 +335,7 @@ describe('the slot', () => {
     expect(wired.hasOwnerAccount(PRIVATE)).toBe(ownerAccountExists());
   });
 
-  it('an empty slot fails closed: not a member, refused, and an owner is said to exist', () => {
+  it('an empty slot fails closed: not a member, refused, an owner said to exist and login on', () => {
     // Purpose: fails if a server that never wired the directory let any caller in.
     setMemberDirectory(undefined);
     try {
@@ -345,7 +349,11 @@ describe('the slot', () => {
         notAMember: true,
         refusal: 'UNIDENTIFIED_CALLER',
       });
-      expect([empty.ownerAccountOf(PRIVATE), empty.hasOwnerAccount(PRIVATE)]).toEqual([null, true]);
+      expect([
+        empty.ownerAccountOf(PRIVATE),
+        empty.hasOwnerAccount(PRIVATE),
+        empty.loginOn(PRIVATE),
+      ]).toEqual([null, true, true]);
     } finally {
       setMemberDirectory(wired);
     }

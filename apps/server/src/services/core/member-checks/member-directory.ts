@@ -103,6 +103,12 @@ export interface MemberDirectory {
   /** Whether the space has an Owner with an account yet. On a Mac: whether an owner account exists. */
   hasOwnerAccount(space: SpaceInCall): boolean;
   /**
+   * Whether login is on for the space; on when it cannot be read. Only the member
+   * checks read it (the directory's own ladder, and `memberMay`'s receipts rule): it
+   * is never put on a handler's context, so no handler can branch on it.
+   */
+  loginOn(space: SpaceInCall): boolean;
+  /**
    * The caller, resolved by today's ladder for its door (§6.3), with who it acts
    * as in the rooms and the reason behind a refusal. The rooms ask this.
    */
@@ -121,6 +127,7 @@ const UNWIRED_DIRECTORY: MemberDirectory = {
   memberOf: () => ({ notAMember: true, refusal: UNWIRED.refusal }),
   ownerAccountOf: () => null,
   hasOwnerAccount: () => true,
+  loginOn: () => true,
   resolveMember: () => UNWIRED,
 };
 
@@ -139,7 +146,8 @@ export function setMemberDirectory(next: MemberDirectory | undefined): void {
 
 /**
  * The directory in the slot. An empty slot answers every caller "not a member"
- * with a refusal and says an owner exists, so nothing is let in by default.
+ * with a refusal, says an owner exists and that login is on, so nothing is let in
+ * by default.
  */
 export function memberDirectory(): MemberDirectory {
   return wired ?? UNWIRED_DIRECTORY;

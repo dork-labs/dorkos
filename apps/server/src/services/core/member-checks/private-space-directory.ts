@@ -137,5 +137,8 @@ export function createPrivateSpaceDirectory(reads: PrivateSpaceReads): MemberDir
     hasOwnerAccount() {
       return reads.ownerExists();
     },
+    loginOn() {
+      return loginIsOn(reads);
+    },
   };
 }
