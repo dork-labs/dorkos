@@ -127,15 +127,14 @@ export const TODO_DELIVERED_MAX = 500;
 export const TODO_PROMISE_LIST_MAX = 500;
 
 /**
- * Filters for listing to-dos. Every one is optional. Open promises are
- * never cut by `limit`; closed ones fill the rest, newest first.
+ * Filters for listing promises. Every one is optional. `GET /api/todo-promises`
+ * pages with `cursor` and `limit` beside them (DOR-4982).
  */
 export const ListTodoPromisesQuerySchema = z
   .object({
     agentId: z.string().min(1).optional(),
     state: TodoStateSchema.optional(),
     to: z.string().min(1).optional(),
-    limit: z.coerce.number().int().min(1).max(TODO_PROMISE_LIST_MAX).optional(),
   })
   .openapi('ListTodoPromisesQuery');
 

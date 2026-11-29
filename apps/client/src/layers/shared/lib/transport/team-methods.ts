@@ -9,16 +9,21 @@
  */
 import type { MemberRoomsResponse, TeamRosterResponse } from '@dorkos/shared/team-schemas';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 
 /** Create the team-roster methods bound to a base URL. */
 export function createTeamMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    getTeamRoster(): Promise<TeamRosterResponse> {
-      // The envelope goes back untouched, `warnings` included: a degraded read
-      // is a 200 the page renders a banner for, not an error the caller has to
+    async getTeamRoster(): Promise<TeamRosterResponse> {
+      // The roster comes in pages, in its own order (DOR-4982); the page shows it
+      // whole. `warnings` goes back as the server sent it: a degraded read is a
+      // 200 the page renders a banner for, not an error the caller has to
       // reconstruct from a missing field.
-      return api.call('team.get', {});
+      const read = (cursor?: string) =>
+        api.call('team.list', { query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) } });
+      const { first, rows } = await readAllPages(read, (page) => page.members, '/team');
+      return { members: rows, ...(first.warnings && { warnings: first.warnings }) };
     },
 
     listMemberRooms(memberId: string): Promise<MemberRoomsResponse> {

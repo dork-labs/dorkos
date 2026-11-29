@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { createMockTransport, runPage } from '@dorkos/test-utils/mock-factories';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import type { ConnectorAgentRequestItem } from '@/layers/entities/connectors';
 import { TransportProvider } from '@/layers/shared/model';
@@ -62,7 +62,7 @@ beforeEach(() => {
 
 describe('useTabSignalsSync', () => {
   it('names the one schedule running on the Schedules tab', async () => {
-    vi.mocked(transport.listTaskRuns).mockResolvedValue([run('digest', 'running')]);
+    vi.mocked(transport.listTaskRuns).mockResolvedValue(runPage([run('digest', 'running')]));
     renderHook(() => useTabSignalsSync(), { wrapper });
     await waitFor(() =>
       expect(badge('/tasks')).toEqual({ status: 'working', sentence: 'Morning digest is running' })
@@ -70,13 +70,15 @@ describe('useTabSignalsSync', () => {
   });
 
   it('counts schedules whose last run failed, and leaves them out of the title', async () => {
-    vi.mocked(transport.listTaskRuns).mockResolvedValue([
-      run('digest', 'failed'),
-      run('inbox', 'completed'),
-      run('inbox', 'failed'),
-      // A run of a schedule since deleted has nobody to fix it.
-      run('gone', 'failed'),
-    ]);
+    vi.mocked(transport.listTaskRuns).mockResolvedValue(
+      runPage([
+        run('digest', 'failed'),
+        run('inbox', 'completed'),
+        run('inbox', 'failed'),
+        // A run of a schedule since deleted has nobody to fix it.
+        run('gone', 'failed'),
+      ])
+    );
     renderHook(() => useTabSignalsSync(), { wrapper });
     await waitFor(() => expect(badge('/tasks')).toMatchObject({ status: 'failed', count: 1 }));
     // A failure shows on the Schedules tab; the title's (N) counts only waiting.
@@ -91,10 +93,9 @@ describe('useTabSignalsSync', () => {
       task('digest', 'Morning digest', overrides),
       task('inbox', 'Inbox sweep'),
     ]);
-    vi.mocked(transport.listTaskRuns).mockResolvedValue([
-      run('digest', 'failed'),
-      run('inbox', 'failed'),
-    ]);
+    vi.mocked(transport.listTaskRuns).mockResolvedValue(
+      runPage([run('digest', 'failed'), run('inbox', 'failed')])
+    );
     renderHook(() => useTabSignalsSync(), { wrapper });
     await waitFor(() => expect(badge('/tasks')).toMatchObject({ status: 'failed', count: 1 }));
   });
@@ -103,7 +104,7 @@ describe('useTabSignalsSync', () => {
     vi.mocked(transport.listTasks).mockResolvedValue([
       task('digest', 'Morning digest', { status: 'paused' }),
     ]);
-    vi.mocked(transport.listTaskRuns).mockResolvedValue([run('digest', 'running')]);
+    vi.mocked(transport.listTaskRuns).mockResolvedValue(runPage([run('digest', 'running')]));
     renderHook(() => useTabSignalsSync(), { wrapper });
     await waitFor(() => expect(transport.listTaskRuns).toHaveBeenCalled());
     await waitFor(() => expect(transport.listTasks).toHaveBeenCalled());
@@ -112,7 +113,7 @@ describe('useTabSignalsSync', () => {
 
   it('puts schedules waiting for your OK first, and counts only them in the title', async () => {
     waitingSchedules.mockReturnValue([task('new', 'Weekly report')]);
-    vi.mocked(transport.listTaskRuns).mockResolvedValue([run('digest', 'failed')]);
+    vi.mocked(transport.listTaskRuns).mockResolvedValue(runPage([run('digest', 'failed')]));
     renderHook(() => useTabSignalsSync(), { wrapper });
     await waitFor(() => expect(useTabSignalsStore.getState().schedulesWaitingCount).toBe(1));
     expect(badge('/tasks')).toMatchObject({ status: 'needs-you', count: 1 });

@@ -1519,8 +1519,10 @@ export interface paths {
         /**
          * List all slash commands
          * @description **Preview.** This operation may change in any release.
+         *
+         *     The slash commands and skills the resolved runtime offers, in its own order, a page at a time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. Send `refresh` on the first page only. A command added or removed while paging can repeat or be missed.
          */
-        get: operations["commands.get"];
+        get: operations["commands.list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1540,7 +1542,7 @@ export interface paths {
          * List scheduled tasks
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every scheduled task, with its next run and, while one waits for approval, a preview of the few after it. Agents usually use `tasks_list`.
+         *     Every scheduled task, with its next run and, while one waits for approval, a preview of the few after it, a page at a time in the list’s own order: pass `nextCursor` back as `cursor` for the next page. A task made or deleted while paging can repeat or be missed. Agents usually use `tasks_list`.
          */
         get: operations["tasks.view_list"];
         put?: never;
@@ -4772,7 +4774,7 @@ export interface paths {
          * Open what agents promised
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every agent's promises: open first (soonest due first), then kept, missed and dropped, newest first. `overdue` is worked out on read. Only the owner sees the chat each was made in.
+         *     Every agent's promises: open first (soonest due first), then kept, missed and dropped, newest first, every one of them, a page at a time: pass `nextCursor` back as `cursor`, with the same filters, for the next page; one changed while paging can repeat or be missed. `overdue` is worked out on read. Only the owner sees the chat each was made in.
          */
         get: operations["todos.view_promises"];
         put?: never;
@@ -4860,7 +4862,7 @@ export interface paths {
          * Open a to-do list
          * @description **Preview.** This operation may change in any release.
          *
-         *     To-dos for a view (assigned to the person by default), open first, with how many done ones the view hides and the rail badge.
+         *     To-dos for a view (assigned to the person by default), open first, with how many done ones the view hides and the rail badge, a page at a time: pass `nextCursor` back as `cursor`, with the same filters, for the next page. A to-do changed while paging can repeat or be missed.
          */
         get: operations["todos.view_list"];
         put?: never;
@@ -5606,7 +5608,7 @@ export interface paths {
          * List what cannot wake
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every schedule and heartbeat that cannot wake now: why, since when, and who it waits on.
+         *     Every schedule and heartbeat that cannot wake now: why, since when, and who it waits on. Longest off first, a page at a time: pass `nextCursor` back as `cursor` for the next page. One that wakes or stops while paging can repeat or be missed.
          */
         get: operations["heartbeat.wakers_off"];
         put?: never;
@@ -5672,7 +5674,7 @@ export interface paths {
          * List scheduled task runs
          * @description **Preview.** This operation may change in any release.
          *
-         *     Runs of scheduled tasks, newest first, by schedule or status. An agent reads only its own schedules’ runs and global ones’. Agents usually use `tasks_get_run_history`.
+         *     Runs of scheduled tasks, newest first, by schedule or status, a page at a time: pass `nextCursor` back as `cursor`, with the same filters, for the next page. An agent reads only its own schedules’ runs and global ones’. Agents usually use `tasks_get_run_history`.
          */
         get: operations["tasks.view_runs"];
         put?: never;
@@ -5918,7 +5920,7 @@ export interface paths {
          * List the real checkouts on disk
          * @description **Preview.** This operation may change in any release.
          *
-         *     Scan the workspace root and report every git checkout there: branch, uncommitted changes, ahead/behind and last commit. Writes to none of them. A checkout git cannot describe is reported with `readable: false` rather than left out.
+         *     Scan the workspace root and report every git checkout there: branch, uncommitted changes, ahead/behind and last commit. Writes to none of them. A checkout git cannot describe is reported with `readable: false` rather than left out. A page at a time, in the scan’s order (newest commit first within each project): pass `nextCursor` back as `cursor` for the next page. Each page scans again, so a checkout made or removed while paging can repeat or be missed; `root` and `warnings` ride every page.
          */
         get: operations["workspaces.scan"];
         put?: never;
@@ -6756,9 +6758,9 @@ export interface paths {
         };
         /**
          * List the projects this machine knows
-         * @description Every git main checkout the server has seen as a session, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null.
+         * @description Every git main checkout the server has seen as a session, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null. A page at a time: pass `nextCursor` back as `cursor` for the next page. A project seen or hidden while paging can repeat or be missed.
          */
-        get: operations["projects.get"];
+        get: operations["projects.list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8443,9 +8445,9 @@ export interface paths {
         };
         /**
          * List every identity on this install
-         * @description One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). It writes nothing and mints nothing: every id it returns already existed, which is why there is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator reading it, under their real name rather than the room-scoped `You` — and `person.email` is carried on that row and no other. `ownerId` is derived at read time: the operator on every locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` restates `healthStatus === "active"`, which the mesh defines as "seen within the last hour" — it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot say your name still lists your agents and this endpoint has no 500 path through its sources. `warnings` is omitted entirely when every source read cleanly — never sent as `[]`.
+         * @description One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). It writes nothing and mints nothing: every id it returns already existed, which is why there is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator reading it, under their real name rather than the room-scoped `You` — and `person.email` is carried on that row and no other. `ownerId` is derived at read time: the operator on every locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` restates `healthStatus === "active"`, which the mesh defines as "seen within the last hour" — it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot say your name still lists your agents and this endpoint has no 500 path through its sources. `warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` rides every page. A member added or removed while paging can repeat or be missed.
          */
-        get: operations["team.get"];
+        get: operations["team.list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9115,7 +9117,7 @@ export interface paths {
         };
         /**
          * Browse folders
-         * @description List the folders inside one folder DorkOS may use, sorted by name, with the folder above when it is still inside. Pass `path` (an absolute folder; the boundary root when left out) and `showHidden` to include folders whose name starts with a dot. Files are not listed.
+         * @description List the folders inside one folder DorkOS may use, sorted by name, with the folder above when it is still inside. Pass `path` (an absolute folder; the boundary root when left out) and `showHidden` to include folders whose name starts with a dot. Files are not listed. A page at a time: pass `nextCursor` back as `cursor`, with the same `path` and `showHidden`, for the next page; a folder made or removed while paging can repeat or be missed.
          */
         get: operations["directory.browse"];
         put?: never;
@@ -12805,10 +12807,6 @@ export interface components {
             /** @description True when this row comes from the models DorkOS credits serve on the runtime's protocol, so the menu is the credits menu rather than the runtime's own. */
             paidFromCredits?: boolean;
         };
-        CommandRegistry: {
-            commands: components["schemas"]["CommandEntry"][];
-            lastScanned: string;
-        };
         CommandEntry: {
             namespace?: string;
             command?: string;
@@ -12818,6 +12816,10 @@ export interface components {
             aliases?: string[];
             allowedTools?: string[];
             filePath?: string;
+        };
+        CommandRegistry: {
+            commands: components["schemas"]["CommandEntry"][];
+            lastScanned: string;
         };
         Task: {
             id: string;
@@ -14609,9 +14611,6 @@ export interface components {
             connectionId: string;
             exclusions: components["schemas"]["ConnectorGrantExclusion"][];
         };
-        ListTodoPromisesResponse: {
-            todoPromises: components["schemas"]["TodoPromise"][];
-        };
         TodoPromise: {
             id: string;
             agentId: string;
@@ -14637,10 +14636,8 @@ export interface components {
         };
         /** @enum {string} */
         TodoState: "open" | "kept" | "missed" | "dropped";
-        ListTodosResponse: {
-            todos: components["schemas"]["Todo"][];
-            doneCount: number;
-            badge: number;
+        ListTodoPromisesResponse: {
+            todoPromises: components["schemas"]["TodoPromise"][];
         };
         Todo: {
             id: string;
@@ -14681,6 +14678,11 @@ export interface components {
             /** @enum {string} */
             kind: "person";
             account: string;
+        };
+        ListTodosResponse: {
+            todos: components["schemas"]["Todo"][];
+            doneCount: number;
+            badge: number;
         };
         /** @enum {string} */
         TodoView: "mine" | "by-me" | "agents" | "everyone";
@@ -15168,9 +15170,6 @@ export interface components {
             target: string;
             source: string;
         };
-        WakersOff: {
-            wakers: components["schemas"]["WakerOff"][];
-        };
         WakerOff: {
             /** @enum {string} */
             kind: "schedule" | "heartbeat";
@@ -15186,11 +15185,19 @@ export interface components {
         };
         /** @enum {string} */
         WakerOffState: "off" | "waiting" | "paused";
+        WakersOff: {
+            wakers: components["schemas"]["WakerOff"][];
+        };
         TriageCreditsChoice: {
             useCredits: boolean;
         };
         ChatRunsPage: {
             runs: components["schemas"]["ChatRun"][];
+            nextCursor: string | null;
+        };
+        TaskRunPage: {
+            runs: components["schemas"]["TaskRun"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
         };
         TaskRun: {
@@ -15272,11 +15279,6 @@ export interface components {
             path: string;
             sessionId: string;
         };
-        WorktreeScanResult: {
-            root: string;
-            worktrees: components["schemas"]["WorktreeScanEntry"][];
-            warnings: components["schemas"]["WorktreeScanWarning"][];
-        };
         WorktreeScanEntry: {
             path: string;
             name: string;
@@ -15293,6 +15295,11 @@ export interface components {
         WorktreeScanWarning: {
             path: string;
             reason: string;
+        };
+        WorktreeScanResult: {
+            root: string;
+            worktrees: components["schemas"]["WorktreeScanEntry"][];
+            warnings: components["schemas"]["WorktreeScanWarning"][];
         };
         Workspace: {
             id: string;
@@ -15571,6 +15578,8 @@ export interface components {
         };
         ProjectListResponse: {
             projects: components["schemas"]["ProjectInfo"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
         };
         ProjectInfo: components["schemas"]["ProjectRef"] & {
             originRepo: string | null;
@@ -15933,10 +15942,6 @@ export interface components {
         UndoPermissionChangeBody: {
             force?: boolean;
         };
-        TeamRosterResponse: {
-            members: components["schemas"]["TeamMember"][];
-            warnings?: components["schemas"]["TeamSourceWarning"][];
-        };
         TeamMember: {
             id: string;
             kind: components["schemas"]["AuthorKind"];
@@ -15986,6 +15991,10 @@ export interface components {
         TeamSourceWarning: {
             source: string;
             message: string;
+        };
+        TeamRosterResponse: {
+            members: components["schemas"]["TeamMember"][];
+            warnings?: components["schemas"]["TeamSourceWarning"][];
         };
         MemberRoomsResponse: {
             rooms: components["schemas"]["MemberRoom"][];
@@ -16142,15 +16151,15 @@ export interface components {
             /** @enum {string} */
             error: "not_git_repo";
         };
-        BrowseDirectoryResponse: {
-            path: string;
-            entries: components["schemas"]["DirectoryEntry"][];
-            parent: string | null;
-        };
         DirectoryEntry: {
             name: string;
             path: string;
             isDirectory: boolean;
+        };
+        BrowseDirectoryResponse: {
+            path: string;
+            entries: components["schemas"]["DirectoryEntry"][];
+            parent: string | null;
         };
         ListExtensionDecisionsResponse: {
             decisions: components["schemas"]["ExtensionDecision"][];
@@ -22377,13 +22386,17 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "commands.get": {
+    "commands.list": {
         parameters: {
             query?: {
                 refresh?: "true" | "false";
                 cwd?: string;
                 sessionId?: string;
                 runtime?: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -22391,16 +22404,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Command registry */
+            /** @description One page of the command registry */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CommandRegistry"];
+                    "application/json": components["schemas"]["CommandRegistry"] & {
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
-            /** @description `invalid_request`: the query failed its checks, or names no known runtime */
+            /** @description `invalid_request`: the query failed its checks, names no known runtime, or the cursor was not given by this list */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22431,7 +22447,12 @@ export interface operations {
     };
     "tasks.view_list": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -22444,7 +22465,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"][];
+                    "application/json": {
+                        tasks: components["schemas"]["Task"][];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -44017,6 +44042,9 @@ export interface operations {
                 agentId?: string;
                 state?: components["schemas"]["TodoState"];
                 to?: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -44031,7 +44059,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListTodoPromisesResponse"];
+                    "application/json": components["schemas"]["ListTodoPromisesResponse"] & {
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -44501,6 +44532,9 @@ export interface operations {
                 /** @description Include done and declined ones. */
                 showDone?: "true" | "false";
                 sort?: "due" | "rank";
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -44515,7 +44549,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListTodosResponse"];
+                    "application/json": components["schemas"]["ListTodosResponse"] & {
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -49551,7 +49588,12 @@ export interface operations {
     };
     "heartbeat.wakers_off": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -49564,7 +49606,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WakersOff"];
+                    "application/json": components["schemas"]["WakersOff"] & {
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -49906,8 +49951,12 @@ export interface operations {
             query?: {
                 scheduleId?: string;
                 status?: components["schemas"]["TaskRunStatus"];
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
-                offset?: number | null;
+                /** @description Refused: `offset` was removed; page with `cursor`. */
+                offset?: string;
             };
             header?: never;
             path?: never;
@@ -49921,7 +49970,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskRun"][];
+                    "application/json": components["schemas"]["TaskRunPage"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -51211,7 +51260,12 @@ export interface operations {
     };
     "workspaces.scan": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -51224,7 +51278,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorktreeScanResult"];
+                    "application/json": components["schemas"]["WorktreeScanResult"] & {
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -54590,22 +54647,36 @@ export interface operations {
             };
         };
     };
-    "projects.get": {
+    "projects.list": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The known projects */
+            /** @description One page of the known projects */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectListResponse"];
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description `internal_error`: the projects could not be read */
@@ -60905,22 +60976,39 @@ export interface operations {
             };
         };
     };
-    "team.get": {
+    "team.list": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Roster envelope: the operator first, then people, then agents */
+            /** @description One page of the roster: the operator first, then people, then agents */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TeamRosterResponse"];
+                    "application/json": components["schemas"]["TeamRosterResponse"] & {
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description The roster itself could not be assembled (not a per-source failure) */
@@ -64653,6 +64741,10 @@ export interface operations {
             query?: {
                 path?: string;
                 showHidden?: boolean | null;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -64666,7 +64758,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BrowseDirectoryResponse"];
+                    "application/json": components["schemas"]["BrowseDirectoryResponse"] & {
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */

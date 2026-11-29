@@ -43,24 +43,13 @@
       "apps/server/src/services/session/resolution/session-locations-openapi.ts": 4
     },
     "list-paging": {
-      "agents": 1,
       "approvals": 2,
       "canvas": 2,
-      "commands": 1,
       "connectors": 5,
       "devices": 1,
-      "directory": 1,
-      "documents": 1,
-      "heartbeats": 1,
       "hub": 2,
       "local-browser": 1,
-      "marketplace": 1,
-      "projects": 1,
-      "tasks": 2,
-      "team": 1,
-      "todo-promises": 1,
-      "todos": 1,
-      "workspaces": 1
+      "marketplace": 1
     },
     "operation-id": {},
     "param-name": {

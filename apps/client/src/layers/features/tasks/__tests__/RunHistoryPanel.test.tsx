@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Transport } from '@dorkos/shared/transport';
 import type { ListTaskRunsQuery, TaskRun } from '@dorkos/shared/types';
-import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { createMockTransport, runPage } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { createMockRun } from '@dorkos/test-utils/mock-factories';
 import { createQueryClientConfig } from '@/layers/shared/lib';
@@ -73,6 +73,9 @@ beforeAll(() => {
   if (!proto.scrollIntoView) proto.scrollIntoView = vi.fn();
 });
 
+/** A `listTaskRuns` that answers one last page holding `rows`. */
+const runsAnswer = (...rows: TaskRun[]) => vi.fn().mockResolvedValue(runPage(rows));
+
 describe('TaskRunHistoryPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -89,7 +92,7 @@ describe('TaskRunHistoryPanel', () => {
       createMockRun({ id: 'run-3', status: 'running', trigger: 'scheduled' }),
     ];
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue(runs),
+      listTaskRuns: runsAnswer(...runs),
     });
     const Wrapper = createWrapper(transport);
 
@@ -109,7 +112,7 @@ describe('TaskRunHistoryPanel', () => {
   it('shows duration for completed runs', async () => {
     const runs = [createMockRun({ id: 'run-1', status: 'completed', durationMs: 65000 })];
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue(runs),
+      listTaskRuns: runsAnswer(...runs),
     });
     const Wrapper = createWrapper(transport);
 
@@ -131,7 +134,7 @@ describe('TaskRunHistoryPanel', () => {
       createMockRun({ id: 'run-2', status: 'completed', trigger: 'manual' }),
     ];
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue(runs),
+      listTaskRuns: runsAnswer(...runs),
     });
     const Wrapper = createWrapper(transport);
 
@@ -154,9 +157,7 @@ describe('TaskRunHistoryPanel', () => {
     /** Render one running job and press its Stop button. */
     async function pressStop(cancelTaskRun: Transport['cancelTaskRun']) {
       const transport = createMockTransport({
-        listTaskRuns: vi
-          .fn()
-          .mockResolvedValue([createMockRun({ id: 'run-1', status: 'running' })]),
+        listTaskRuns: runsAnswer(createMockRun({ id: 'run-1', status: 'running' })),
         cancelTaskRun: cancelTaskRun as never,
       });
       const Wrapper = createWrapper(transport);
@@ -209,7 +210,7 @@ describe('TaskRunHistoryPanel', () => {
   it('clicking a run navigates to its session (same cwd)', async () => {
     const runs = [createMockRun({ id: 'run-1', status: 'completed', sessionId: 'session-abc' })];
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue(runs),
+      listTaskRuns: runsAnswer(...runs),
     });
     const Wrapper = createWrapper(transport);
 
@@ -236,7 +237,7 @@ describe('TaskRunHistoryPanel', () => {
   it('clicking a run with different cwd navigates to directory first', async () => {
     const runs = [createMockRun({ id: 'run-1', status: 'completed', sessionId: 'session-xyz' })];
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue(runs),
+      listTaskRuns: runsAnswer(...runs),
     });
     const Wrapper = createWrapper(transport);
 
@@ -268,9 +269,10 @@ describe('TaskRunHistoryPanel', () => {
     function paginatedTransport(runs: TaskRun[]) {
       const store = { runs };
       const listTaskRuns = vi.fn((opts?: Partial<ListTaskRunsQuery>) => {
-        const offset = opts?.offset ?? 0;
-        const limit = opts?.limit ?? 50;
-        return Promise.resolve(store.runs.slice(offset, offset + limit));
+        const from = Number(opts?.cursor ?? 0);
+        const to = from + (opts?.limit ?? 50);
+        const next = to < store.runs.length ? String(to) : null;
+        return Promise.resolve({ runs: store.runs.slice(from, to), nextCursor: next });
       });
       return { transport: createMockTransport({ listTaskRuns }), store, listTaskRuns };
     }
@@ -371,7 +373,7 @@ describe('TaskRunHistoryPanel', () => {
     const listTaskRuns = vi
       .fn()
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue([createMockRun({ id: 'run-1', status: 'completed' })]);
+      .mockResolvedValue(runPage([createMockRun({ id: 'run-1', status: 'completed' })]));
     const transport = createMockTransport({ listTaskRuns });
     const Wrapper = createWrapper(transport);
 
@@ -393,7 +395,7 @@ describe('TaskRunHistoryPanel', () => {
     /** Render one skipped run, as the scheduler writes it. */
     async function renderSkipped() {
       const transport = createMockTransport({
-        listTaskRuns: vi.fn().mockResolvedValue([
+        listTaskRuns: runsAnswer(
           createMockRun({
             id: 'run-skipped',
             status: 'skipped',
@@ -402,8 +404,8 @@ describe('TaskRunHistoryPanel', () => {
             durationMs: 0,
             error: SKIP_REASON,
             outputSummary: null,
-          }),
-        ]),
+          })
+        ),
       });
       const Wrapper = createWrapper(transport);
       render(
@@ -440,7 +442,7 @@ describe('TaskRunHistoryPanel', () => {
 
     it('can be filtered for on its own', async () => {
       const user = userEvent.setup();
-      const listTaskRuns = vi.fn().mockResolvedValue([]);
+      const listTaskRuns = runsAnswer();
       const transport = createMockTransport({ listTaskRuns });
       const Wrapper = createWrapper(transport);
       render(
@@ -477,7 +479,7 @@ describe('TaskRunHistoryPanel', () => {
      */
     async function renderBlocked(overrides: Partial<TaskRun> = {}) {
       const transport = createMockTransport({
-        listTaskRuns: vi.fn().mockResolvedValue([
+        listTaskRuns: runsAnswer(
           createMockRun({
             id: 'run-refused',
             status: 'needs_attention',
@@ -487,8 +489,8 @@ describe('TaskRunHistoryPanel', () => {
             outputSummary: `${REFUSAL}\nI could not read the mail.`,
             refusedTools: ['Bash', 'mcp__gmail__search'],
             ...overrides,
-          }),
-        ]),
+          })
+        ),
       });
       const Wrapper = createWrapper(transport);
       render(
@@ -542,7 +544,7 @@ describe('TaskRunHistoryPanel', () => {
 
     it('can be filtered for on its own', async () => {
       const user = userEvent.setup();
-      const listTaskRuns = vi.fn().mockResolvedValue([]);
+      const listTaskRuns = runsAnswer();
       const transport = createMockTransport({ listTaskRuns });
       const Wrapper = createWrapper(transport);
       render(
@@ -586,13 +588,13 @@ describe('TaskRunHistoryPanel', () => {
   describe('what each run ran on', () => {
     it('names the resolved runtime and model', async () => {
       const transport = createMockTransport({
-        listTaskRuns: vi.fn().mockResolvedValue([
+        listTaskRuns: runsAnswer(
           createMockRun({
             id: 'run-1',
             resolvedRuntime: 'codex',
             resolvedModel: 'gpt-5.5',
-          }),
-        ]),
+          })
+        ),
       });
       const Wrapper = createWrapper(transport);
 
@@ -607,11 +609,9 @@ describe('TaskRunHistoryPanel', () => {
 
     it('degrades to the runtime alone when nothing chose a model', async () => {
       const transport = createMockTransport({
-        listTaskRuns: vi
-          .fn()
-          .mockResolvedValue([
-            createMockRun({ id: 'run-1', resolvedRuntime: 'claude-code', resolvedModel: null }),
-          ]),
+        listTaskRuns: runsAnswer(
+          createMockRun({ id: 'run-1', resolvedRuntime: 'claude-code', resolvedModel: null })
+        ),
       });
       const Wrapper = createWrapper(transport);
 
@@ -628,11 +628,9 @@ describe('TaskRunHistoryPanel', () => {
       // `null` here is "nobody wrote this down", and a row that filled it in
       // from the task's current settings would rewrite that run's own past.
       const transport = createMockTransport({
-        listTaskRuns: vi
-          .fn()
-          .mockResolvedValue([
-            createMockRun({ id: 'run-1', resolvedRuntime: null, resolvedModel: null }),
-          ]),
+        listTaskRuns: runsAnswer(
+          createMockRun({ id: 'run-1', resolvedRuntime: null, resolvedModel: null })
+        ),
       });
       const Wrapper = createWrapper(transport);
 
@@ -656,9 +654,9 @@ describe('TaskRunHistoryPanel', () => {
 
     async function renderRun(overrides: Partial<TaskRun>) {
       const transport = createMockTransport({
-        listTaskRuns: vi
-          .fn()
-          .mockResolvedValue([createMockRun({ id: 'run-late', startedAt: STARTED, ...overrides })]),
+        listTaskRuns: runsAnswer(
+          createMockRun({ id: 'run-late', startedAt: STARTED, ...overrides })
+        ),
       });
       const Wrapper = createWrapper(transport);
       render(
@@ -727,7 +725,7 @@ describe('TaskRunHistoryPanel: a run capped for a changed SKILL file (DOR-3703, 
 
   async function renderRun(run: Partial<TaskRun>) {
     const transport = createMockTransport({
-      listTaskRuns: vi.fn().mockResolvedValue([createMockRun({ id: 'run-capped', ...run })]),
+      listTaskRuns: runsAnswer(createMockRun({ id: 'run-capped', ...run })),
     });
     const Wrapper = createWrapper(transport);
     render(
