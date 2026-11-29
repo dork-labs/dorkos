@@ -62,10 +62,12 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // gate onto the registry (C9a, DOR-5482); none has a default.
         // +4 relevant/ordinary/inSession/external for the four core tools, likewise (C9b-2,
         // DOR-5483); none has a default.
-        relevant: 146,
-        ordinary: 134,
-        inSession: 133,
-        external: 101,
+        // +4 relevant/ordinary/inSession/external for the four chat-connection tools, likewise
+        // (C9b-3); none has a default.
+        relevant: 150,
+        ordinary: 138,
+        inSession: 137,
+        external: 105,
         private: 12,
         defaultNodes: 38,
         topDefaultFields: 24,

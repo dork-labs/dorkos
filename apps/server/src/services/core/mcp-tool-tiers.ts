@@ -220,29 +220,8 @@ export const MCP_TOOL_TIERS = {
   },
 
   // ── Relay: chat connections ─────────────────────────────────────────────
-  relay_list_adapters: {
-    tier: 'observe',
-    area: 'connections',
-    title: 'List chat connections',
-  },
-  relay_enable_adapter: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['id'],
-    title: 'Turn a chat connection on',
-  },
-  relay_disable_adapter: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['id'],
-    title: 'Turn a chat connection off',
-  },
-  relay_reload_adapters: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: [],
-    title: 'Reload chat connections',
-  },
+  // The four chat-connection tools are capabilities now, gated by these same
+  // names (`relay/agent-tools/relay-settings-capabilities.ts`, C9b).
 
   // ── Relay: traces and counters ──────────────────────────────────────────
   relay_get_trace: {

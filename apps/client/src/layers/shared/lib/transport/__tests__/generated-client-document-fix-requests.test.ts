@@ -47,7 +47,7 @@ const sent: Record<string, () => Promise<unknown>> = {
   'GET /api/relay/metrics': () => relay.getRelayMetrics(),
   'GET /api/relay/dead-letters?endpointHash=h': () =>
     relay.listRelayDeadLetters({ endpointHash: 'h' }),
-  'POST /api/relay/adapters/test {"type":"telegram","config":{"token":"x"}}': () =>
+  'POST /api/relay/adapters/config-tests {"type":"telegram","config":{"token":"x"}}': () =>
     relay.testRelayAdapterConnection('telegram', { token: 'x' }),
   'PATCH /api/relay/bindings/b%2F1 {"label":"x"}': () => relay.updateBinding('b/1', { label: 'x' }),
   [`POST /api/runtimes/doe/credential {"inference":${JSON.stringify(doe)},"secret":"k"}`]: () =>

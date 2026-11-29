@@ -37,7 +37,6 @@ let gatePathEntries = #"""
 ^apps/server/src/(startup|services/runtimes|services/harness|services/session/turn-port|services/diff)/agent-facts\.ts$
 ^apps/server/src/services/harness/marketplace-repo-key\.ts$
 ^apps/server/src/startup/steps/core-stores\.ts$
-^apps/server/src/startup/task-tool-reach\.ts$
 ^apps/server/src/startup/member-directory\.ts$
 ^apps/server/src/startup/agent-tool-reach/
 ^apps/server/src/services/session/turn-context/index\.ts$

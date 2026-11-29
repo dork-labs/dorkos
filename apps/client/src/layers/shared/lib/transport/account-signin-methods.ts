@@ -48,7 +48,7 @@ export function createAccountSigninMethods(baseUrl: string) {
             path: { id: input.accountId },
           });
         case 'accept':
-          return api.call('runtimes.acceptClaudeCodeSignins', {
+          return api.call('runtimes.confirm_signin', {
             path: { id: input.accountId },
           }) as Promise<{ ok: boolean }>;
       }

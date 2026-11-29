@@ -498,16 +498,16 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reconciliation/apply with no body is a validation failure',
+    name: 'POST /reconciliation/revisions with no body is a validation failure',
     method: 'POST',
-    path: '/api/connectors/reconciliation/apply',
+    path: '/api/connectors/reconciliation/revisions',
     body: {},
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reconciliation/apply from an agent is refused: grants are the owner’s',
+    name: 'POST /reconciliation/revisions from an agent is refused: grants are the owner’s',
     method: 'POST',
-    path: '/api/connectors/reconciliation/apply',
+    path: '/api/connectors/reconciliation/revisions',
     headers: AGENT,
     body: {},
     expect: { status: 403, body: OWNER_REQUIRED },
@@ -1265,14 +1265,14 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
     const grants = [{ agentId: agent.agentId, operationRevisionIds: [revisions.read] }];
     await check(server, {
       method: 'POST',
-      path: '/api/connectors/reconciliation/apply',
+      path: '/api/connectors/reconciliation/revisions',
       headers: apiKey,
       body: { previewId: preview.json.previewId, grants },
       expect: { status: 403, body: OWNER_REQUIRED },
     });
     const apply = async () =>
       confirmed(
-        await call(server, 'POST', '/api/connectors/reconciliation/apply', {
+        await call(server, 'POST', '/api/connectors/reconciliation/revisions', {
           previewId: preview.json.previewId,
           grants,
         })
@@ -1472,7 +1472,7 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
     await setup(
       server,
       'POST',
-      '/api/connectors/reconciliation/apply',
+      '/api/connectors/reconciliation/revisions',
       {
         previewId: preview.json.previewId,
         grants: [

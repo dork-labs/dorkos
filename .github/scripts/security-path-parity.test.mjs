@@ -473,8 +473,11 @@ for (const [match, miss] of [
     'apps/server/src/services/rooms/room-turn-runner.ts',
     'apps/server/src/services/rooms/room-turn-runners.ts',
   ],
-  // C9a (DOR-5482): what the tasks tools reach, wired at boot.
-  ['apps/server/src/startup/task-tool-reach.ts', 'apps/server/src/startup/task-tool-reaches.ts'],
+  // C9a (DOR-5482): what the tasks tools reach, wired at boot, in the reach folder since C9b-3.
+  [
+    'apps/server/src/startup/agent-tool-reach/task-tool-reach.ts',
+    'apps/server/src/startup/task-tool-reach.ts',
+  ],
   [
     'apps/server/src/startup/member-directory.ts',
     'apps/server/src/startup/member-directory-old.ts',

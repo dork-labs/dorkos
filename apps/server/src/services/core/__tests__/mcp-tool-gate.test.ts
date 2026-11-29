@@ -58,7 +58,7 @@ vi.mock('@dorkos/shared/manifest', async (importOriginal) => ({
   readManifest: vi.fn().mockResolvedValue(null),
 }));
 
-import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import { MOVED_TASK_TOOLS } from '../../tasks/agent-tools/__tests__/gated-task-tools.js';
 import { externalProbeTools, inSessionProbeTools } from './mcp-tool-gate.fixtures.js';
 import { createExternalMcpServer } from '../mcp-server.js';
@@ -243,11 +243,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // A count, so a composer that silently registered nothing cannot make every
       // other check in this file vacuously green. Browser, canvas and chat tools are
       // capabilities, gated in `registry.invoke`, so they are not counted here.
-      // The five tasks tools (C9a) and the four core tools (C9b) are capabilities now,
-      // gated by these same names.
-      expect(registeredByServer['in-session']).toHaveLength(30);
-      expect(registeredByServer.external).toHaveLength(28);
-      expect(declaredNames).toHaveLength(30);
+      // The five tasks tools (C9a), the four core tools and the four chat-connection
+      // tools (C9b) are capabilities now, gated by these same names.
+      expect(registeredByServer['in-session']).toHaveLength(26);
+      expect(registeredByServer.external).toHaveLength(24);
+      expect(declaredNames).toHaveLength(26);
     });
 
     it('names exactly two tools destructive', () => {

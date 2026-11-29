@@ -389,7 +389,7 @@ export function createConnectorMethods(baseUrl: string) {
     async applyConnectorReconciliation(
       input: ConnectorReconciliationApplyRequest
     ): Promise<ConnectorReconciliationApplyResponse> {
-      return (await api.call('connectors.applyReconciliation', {
+      return (await api.call('connectors.apply_reconciliation', {
         body: input,
       })) as ConnectorReconciliationApplyResponse;
     },

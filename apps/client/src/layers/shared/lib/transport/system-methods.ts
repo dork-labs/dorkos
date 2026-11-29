@@ -474,7 +474,7 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
-      return fetchJSON<OpenRouterOAuthStart>(baseUrl, '/runtimes/opencode/openrouter/oauth/start', {
+      return fetchJSON<OpenRouterOAuthStart>(baseUrl, '/runtimes/opencode/openrouter/oauth-flows', {
         method: 'POST',
       });
     },
@@ -513,11 +513,11 @@ export function createSystemMethods(baseUrl: string) {
     // ── Tunnel ────────────────────────────────────────────────────────────
 
     startTunnel(): Promise<{ url: string }> {
-      return fetchJSON<{ url: string }>(baseUrl, '/tunnel/start', { method: 'POST' });
+      return fetchJSON<{ url: string }>(baseUrl, '/tunnel', { method: 'PUT' });
     },
 
     async stopTunnel(): Promise<void> {
-      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel/stop', { method: 'POST' });
+      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel', { method: 'DELETE' });
     },
 
     // ── Admin ─────────────────────────────────────────────────────────────

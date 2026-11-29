@@ -12,7 +12,7 @@ import { leaveNoUnreadRows } from './inbox-hygiene';
  * The fixture is a plugin carrying one extension, `flow-fixture`, named "Flow",
  * that adds a right-panel tab titled "Flow". It is put where the marketplace
  * installer puts a plugin (`{dorkHome}/plugins/<name>`) and turned on the way
- * the installer turns it on (`POST /api/extensions/:id/enable`), with no
+ * the installer turns it on (`PUT /api/extensions/:id/enabled`), with no
  * network. The data directory is the leg's own throwaway home, which
  * `global-setup.ts` has already refused to run without.
  *
@@ -54,7 +54,7 @@ test.describe('An extension waiting to run asks in the inbox', () => {
     pluginDir = path.join(config.dorkHome as string, 'plugins', PLUGIN_NAME);
     cpSync(PLUGIN_FIXTURE, pluginDir, { recursive: true });
 
-    const enabled = await request.post(`/api/extensions/${EXT_ID}/enable`, { data: {} });
+    const enabled = await request.put(`/api/extensions/${EXT_ID}/enabled`, { data: {} });
     expect(enabled.ok(), await enabled.text()).toBe(true);
   });
 
@@ -62,9 +62,9 @@ test.describe('An extension waiting to run asks in the inbox', () => {
     // Nothing of this spec's may stay unread: an unread row widens the bell
     // for every spec after this one on the leg (DOR-2524).
     await leaveNoUnreadRows(request, (row) => row.kind === 'extension.approval');
-    await request.post(`/api/extensions/${EXT_ID}/disable`, { data: {} });
+    await request.delete(`/api/extensions/${EXT_ID}/enabled`);
     if (pluginDir) rmSync(pluginDir, { recursive: true, force: true });
-    await request.post('/api/extensions/reload', { data: {} });
+    await request.post('/api/extensions/rescans', { data: {} });
   });
 
   test('turning it on from the inbox adds its tab with no reload', async ({ page, rightPanel }) => {

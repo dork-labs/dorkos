@@ -29,11 +29,10 @@ const HELLO = 'hello-world';
 const BUNDLE = (url: URL) => url.pathname === `/api/extensions/${HELLO}/bundle`;
 const LIST = (url: URL) => url.pathname === '/api/extensions';
 
-/** Turn a core extension on or off through the same route Settings uses. */
+/** Turn a core extension on or off through the same route Settings uses (`PUT`/`DELETE …/enabled`). */
 async function setEnabled(request: APIRequestContext, enabled: boolean) {
-  const response = await request.post(
-    `${API_URL}/api/extensions/${HELLO}/${enabled ? 'enable' : 'disable'}`
-  );
+  const url = `${API_URL}/api/extensions/${HELLO}/enabled`;
+  const response = await (enabled ? request.put(url) : request.delete(url));
   expect(response.ok(), `${enabled ? 'enable' : 'disable'}: ${await response.text()}`).toBe(true);
 }
 

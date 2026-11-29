@@ -10008,8 +10008,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/claude-code/signins/{id}/accept": {
-      "post": {
+    "/api/runtimes/claude-code/signins/{id}/confirmation": {
+      "put": {
+        "operationId": "runtimes.confirm_signin",
         "tags": [
           "Runtimes"
         ],
@@ -10138,7 +10139,6 @@
             }
           }
         },
-        "operationId": "runtimes.acceptClaudeCodeSignins",
         "x-stability": "internal"
       }
     },
@@ -10838,8 +10838,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/claude-code/accounts/{id}/probe": {
+    "/api/runtimes/claude-code/accounts/{id}/usage-checks": {
       "post": {
+        "operationId": "runtimes.check_account_usage",
         "tags": [
           "Runtimes"
         ],
@@ -10910,7 +10911,6 @@
             }
           }
         },
-        "operationId": "runtimes.probeClaudeCodeAccounts",
         "x-stability": "internal"
       }
     },
@@ -11713,8 +11713,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/approve": {
-      "post": {
+    "/api/extensions/{id}/run-approval": {
+      "put": {
+        "operationId": "extensions.approve_run",
         "tags": [
           "Extensions"
         ],
@@ -11824,7 +11825,6 @@
             }
           }
         },
-        "operationId": "extensions.approve",
         "x-stability": "internal"
       }
     },
@@ -14694,8 +14694,8 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/remove": {
-      "post": {
+    "/api/extensions/{id}/installation": {
+      "delete": {
         "operationId": "extensions.remove",
         "tags": [
           "Extensions"
@@ -23159,8 +23159,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/enable": {
-      "post": {
+    "/api/extensions/{id}/enabled": {
+      "put": {
+        "operationId": "extensions.enable_extension",
         "tags": [
           "Access"
         ],
@@ -23227,7 +23228,6 @@
             }
           }
         },
-        "operationId": "extensions.enable",
         "x-stability": "internal"
       }
     },
@@ -23301,8 +23301,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/opencode/openrouter/oauth/start": {
+    "/api/runtimes/opencode/openrouter/oauth-flows": {
       "post": {
+        "operationId": "runtimes.start_openrouter_sign_in",
         "tags": [
           "Access"
         ],
@@ -23359,7 +23360,6 @@
             }
           }
         },
-        "operationId": "runtimes.startOpencodeOpenrouterOauth",
         "x-stability": "internal"
       }
     },

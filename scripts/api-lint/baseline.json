@@ -99,17 +99,13 @@
       "auth": 2,
       "cloud": 2,
       "computers": 3,
-      "connectors": 3,
+      "connectors": 2,
       "devices": 1,
-      "extensions": 3,
       "hub": 1,
       "marketplace": 1,
       "owner-factors": 3,
-      "relay": 4,
-      "runtimes": 3,
       "session-relay": 3,
-      "sessions": 1,
-      "tunnel": 1
+      "sessions": 1
     }
   }
 }

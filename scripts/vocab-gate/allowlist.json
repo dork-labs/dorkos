@@ -124,6 +124,11 @@
       "reason": "MCP tool titles \"List/Turn a chat connection on/off/Reload chat connections\" describe relay adapters (Telegram/Slack) — the same Connections-domain entity as RelayHealthBar, surfaced to the agent rather than the human."
     },
     {
+      "path": "apps/server/src/services/relay/agent-tools/relay-settings-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "The same MCP tool titles as the mcp-tool-tiers.ts entry (\"Turn a chat connection on/off\"), moved with the chat-connection tools onto their capabilities (C9b-3) and kept byte for byte: a chat connection is the Connections-domain entity the person set up (Telegram, Slack)."
+    },
+    {
       "path": "apps/server/src/services/mesh/mcp-capabilities.ts",
       "terms": ["connection"],
       "reason": "The `mcp_add` tool description tells an agent to read `connection.authKind` off the entry the call returns. That is a literal property path on the shipped MCP-server-entry shape (`agent-mcp-server-service.ts` reads `existing.connection.authKind`), addressed to a machine that will parse it — not the network-health sense DOR-855 retires. Rewriting the word here would make the description name a field that does not exist, so this is allowlisted rather than reworded, exactly as openapi-registry.ts is for the same reason."

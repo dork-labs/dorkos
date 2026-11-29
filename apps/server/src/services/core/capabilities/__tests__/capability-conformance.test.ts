@@ -32,7 +32,11 @@
  *
  * @vitest-environment node
  */
-import { conformanceRestDeps, conformanceSampleInputs } from './capability-conformance-samples.js';
+import {
+  conformanceOperatorDeps,
+  conformanceRestDeps,
+  conformanceSampleInputs,
+} from './capability-conformance-samples.js';
 import { DevLinkError } from '../../../marketplace/dev-links/errors.js';
 import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
@@ -131,7 +135,6 @@ const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-securit
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
 const { callerAuthor } = await import('../../../rooms/service/room-caller-author.js');
 import type { CapabilityDeps } from '../capability-definition.js';
-import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
 import { AgentRegistry } from '@dorkos/mesh';
 import { AgentMcpServerService } from '../../../mesh/agent-mcp-server-service.js';
@@ -142,13 +145,7 @@ import { DocDownstreamError } from '../../../canvas/doc-channel/downstream/servi
 const SANDBOX_CWD = path.join(os.tmpdir(), 'capability-conformance-sandbox');
 
 /** Fake operator service handles — only the methods the invoked handlers call. */
-const operatorDeps = {
-  defaultCwd: SANDBOX_CWD,
-  transcriptReader: {},
-  activityService: { list: async () => ({ items: [], nextCursor: null }) },
-  runtimeRegistry: { listRuntimes: () => [] },
-  meshCore: { listWithPaths: () => [] },
-} as unknown as AgentToolDeps;
+const operatorDeps = conformanceOperatorDeps(SANDBOX_CWD);
 
 /**
  * Set by the fake `uninstallFlow` if it is ever reached. The destructive-gate

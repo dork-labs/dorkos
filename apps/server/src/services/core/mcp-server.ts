@@ -112,11 +112,13 @@ export function createExternalMcpServer(
   registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);
   registerBindingTools(registrar, deps);
-  registerMeshTools(registrar, deps, {
+  // Who this request is from: the mesh tools and the agent resources read by it.
+  const reader = {
     ...(identity ? { identity } : {}),
     ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
     ...(userId ? { userId } : {}),
-  });
+  };
+  registerMeshTools(registrar, deps, reader);
   registerAgentAndExtensionTools(registrar, deps);
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
@@ -151,7 +153,7 @@ export function createExternalMcpServer(
   // ── Read-only resources ──────────────────────────────────────────────────
   // Same call the in-session server makes. This surface has no per-request `cwd`
   // to key on, so reads are scoped to the server's own default project.
-  registerDorkOsResources(server, deps, capabilityRegistry, deps.defaultCwd);
+  registerDorkOsResources(server, deps, capabilityRegistry, deps.defaultCwd, reader);
 
   return server;
 }

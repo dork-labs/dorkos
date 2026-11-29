@@ -98,7 +98,7 @@ function member(id: string, overrides: Partial<ApprovalSetMemberView> = {}): App
   };
 }
 
-const calls: Array<{ url: string; body?: unknown }> = [];
+const calls: Array<{ url: string; method?: string; body?: unknown }> = [];
 
 function serve(
   extensions: ExtensionRecordPublic[],
@@ -109,13 +109,17 @@ function serve(
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
-      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      calls.push({
+        url,
+        method: init?.method,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
       const json = (value: unknown) =>
         Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(value) });
       if (url.includes('/extensions/approval-sets')) return json({ sets, nextCursor: null });
       if (url.includes('/extensions/approve-set')) return json(approveSet);
       if (url.endsWith('/extensions?limit=200')) return json({ extensions, nextCursor: null });
-      if (/\/extensions\/[^/]+\/(enable|disable)$/.test(url)) return json({});
+      if (/\/extensions\/[^/]+\/enabled$/.test(url)) return json({});
       return json({ approvals: [], nextCursor: null, risks: [], sources: [] });
     })
   );
@@ -187,8 +191,12 @@ describe('a plugin group in Settings', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Review Marketing suite' }));
 
     fireEvent.click(await within(row).findByRole('switch', { name: 'Writer: on' }));
-    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/writer/disable'))).toBe(true));
-    expect(calls.some((c) => /approve/.test(c.url))).toBe(false);
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.endsWith('/writer/enabled') && c.method === 'DELETE')).toBe(
+        true
+      )
+    );
+    expect(calls.some((c) => /run-approval/.test(c.url))).toBe(false);
     expect(within(row).queryByRole('switch', { name: /Social/ })).not.toBeInTheDocument();
   });
 
@@ -200,7 +208,9 @@ describe('a plugin group in Settings', () => {
     fireEvent.click(within(row).getByRole('switch', { name: 'Marketing suite: on' }));
 
     await waitFor(() =>
-      expect(calls.filter((c) => /\/(writer|social)\/disable$/.test(c.url))).toHaveLength(2)
+      expect(
+        calls.filter((c) => /\/(writer|social)\/enabled$/.test(c.url) && c.method === 'DELETE')
+      ).toHaveLength(2)
     );
   });
 });

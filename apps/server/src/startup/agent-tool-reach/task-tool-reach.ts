@@ -6,20 +6,20 @@
  * Each helper is read from its module at call time, as the tools' own imports
  * were, so a test that spies on one still sees the tools call it.
  *
- * @module startup/task-tool-reach
+ * @module startup/agent-tool-reach/task-tool-reach
  */
-import * as auditTrail from '../services/audit/audit-trail.js';
-import * as operatorTimeZone from '../services/core/config/operator-time-zone.js';
-import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import * as turnLevels from '../services/core/turn-power/turn-levels.js';
-import * as turnMarks from '../services/core/turn-power/turn-marks.js';
-import * as declaredReaders from '../services/core/turn-power/declared-readers.js';
-import * as untrustedFence from '../services/core/untrusted-text/untrusted-fence.js';
-import * as agentPathLookup from '../services/mesh/agent-path-lookup.js';
-import * as scheduleArmed from '../services/notifications/emitters/schedule-armed.js';
-import * as schedulePark from '../services/notifications/emitters/schedule-park.js';
-import * as standingEvents from '../services/notifications/standing-events.js';
-import type { TaskToolReach } from '../services/tasks/agent-tools/task-tool-reach.js';
+import * as auditTrail from '../../services/audit/audit-trail.js';
+import * as operatorTimeZone from '../../services/core/config/operator-time-zone.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import * as turnLevels from '../../services/core/turn-power/turn-levels.js';
+import * as turnMarks from '../../services/core/turn-power/turn-marks.js';
+import * as declaredReaders from '../../services/core/turn-power/declared-readers.js';
+import * as untrustedFence from '../../services/core/untrusted-text/untrusted-fence.js';
+import * as agentPathLookup from '../../services/mesh/agent-path-lookup.js';
+import * as scheduleArmed from '../../services/notifications/emitters/schedule-armed.js';
+import * as schedulePark from '../../services/notifications/emitters/schedule-park.js';
+import * as standingEvents from '../../services/notifications/standing-events.js';
+import type { TaskToolReach } from '../../services/tasks/agent-tools/task-tool-reach.js';
 
 /** The tasks tools' reach, over this process's live services. */
 export function createTaskToolReach(): TaskToolReach {

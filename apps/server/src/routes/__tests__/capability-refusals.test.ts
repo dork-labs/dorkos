@@ -8,6 +8,11 @@ import { describe, it, expect } from 'vitest';
 import { isProblem } from '@dorkos/shared/problem';
 
 import { gateRefusalProblem, toolRefusalProblem } from '../capability-refusals.js';
+import {
+  CAPABILITY_SERVICES,
+  serviceNotRunningPayload,
+  serviceOffSentence,
+} from '../../services/core/capabilities/declarations/requires.js';
 
 describe('toolRefusalProblem', () => {
   it.each([
@@ -114,6 +119,25 @@ describe('toolRefusalProblem', () => {
       code: 'RESERVED_NAME',
     });
     expect(body.detail).toBe('That is one of DorkOS’s own names. Pick another.');
+  });
+
+  // Each service on the closed list answers with its own sentence, kept beside it; a service
+  // cannot be listed without one (`declarations/requires.ts` types the list from its words).
+  it.each(CAPABILITY_SERVICES)(
+    'answers %s being off with 503 and its own words: off, and where to turn it on (C9b)',
+    (service) => {
+      const words = serviceOffSentence(service);
+      expect(words.split(/\s+/).length).toBeLessThanOrEqual(15);
+      const body = toolRefusalProblem(serviceNotRunningPayload(service));
+      expect(isProblem(body)).toBe(true);
+      expect(body).toMatchObject({ code: 'temporarily_unavailable', status: 503, detail: words });
+    }
+  );
+
+  it('says the chat-connection manager is off in plain words', () => {
+    expect(serviceOffSentence('chat-connections')).toBe(
+      'Chat connections are off. Turn on Agent messaging in Settings, under Tools.'
+    );
   });
 
   it('answers a payload with no code, or no object at all, as invalid_request', () => {

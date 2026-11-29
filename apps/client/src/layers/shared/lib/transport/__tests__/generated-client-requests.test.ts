@@ -140,7 +140,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     signin.changeClaudeSigninPolicy({ action: 'exclude-folder', accountId: 'acc' }),
   'DELETE /api/runtimes/claude-code/signins/folders/a%2Fc': () =>
     signin.changeClaudeSigninPolicy({ action: 'allow-folder', accountId: 'a/c' }),
-  'POST /api/runtimes/claude-code/signins/a%2Fc/accept': () =>
+  'PUT /api/runtimes/claude-code/signins/a%2Fc/confirmation': () =>
     signin.changeClaudeSigninPolicy({ action: 'accept', accountId: 'a/c' }),
   // Profile.
   'PATCH /api/profile {"displayName":"Sam"}': () => profile.updateProfile('Sam'),
@@ -269,7 +269,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.getOperatorConnectorUsage({ connectionId: 'c' as never }),
   'POST /api/connectors/reconciliation/previews {"connectionId":"c"}': () =>
     conn.previewConnectorReconciliation({ connectionId: 'c' } as never),
-  'POST /api/connectors/reconciliation/apply {"previewId":"p"}': () =>
+  'POST /api/connectors/reconciliation/revisions {"previewId":"p"}': () =>
     conn.applyConnectorReconciliation({ previewId: 'p' } as never),
   'DELETE /api/connectors/connections/c%2F1/every-agent': () =>
     conn.stopSharingConnectorWithEveryAgent('c/1'),

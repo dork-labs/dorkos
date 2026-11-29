@@ -6,8 +6,9 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import type { TopologyView } from '@dorkos/shared/mesh-schemas';
+import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 
-import type { CapabilityDeps, CapabilityHandlerContext } from '../../core/capabilities/index.js';
+import type { CapabilityDeps } from '../../core/capabilities/index.js';
 import type { ActivityService } from '../../activity/activity-service.js';
 import type { seedHeartbeatFile } from '../../heartbeats/heartbeat-file.js';
 
@@ -85,7 +86,7 @@ export function meshOf(deps: CapabilityDeps): MeshCapabilityDeps {
  *
  * @param context - The call's context.
  */
-export function agentIsAsking(context: CapabilityHandlerContext): boolean {
+export function agentIsAsking(context: PageCaller): boolean {
   return context.identity !== undefined || context.agentIdentityPresented === true;
 }
 

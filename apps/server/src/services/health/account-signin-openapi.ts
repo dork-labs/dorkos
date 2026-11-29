@@ -81,16 +81,18 @@ export function registerAccountSigninOpenApi(registry: OpenAPIRegistry): void {
       body: empty,
     },
     {
-      method: 'post' as const,
-      suffix: '/{id}/accept',
+      method: 'put' as const,
+      suffix: '/{id}/confirmation',
       summary: 'Confirm a folder’s current identity',
       body: empty,
+      operationId: 'runtimes.confirm_signin',
     },
   ];
   for (const mutation of mutations)
     registry.registerPath({
       method: mutation.method,
       path: '/api/runtimes/claude-code/signins' + mutation.suffix,
+      ...(mutation.operationId ? { operationId: mutation.operationId } : {}),
       tags: ['Runtimes'],
       summary: mutation.summary,
       description:
