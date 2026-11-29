@@ -218,7 +218,15 @@ describe('a held trigger is a waiting run', () => {
     await settleUntil(() => runner.holdsFor(w.ana) === 1, 'Ana mid-turn in room A');
     w.ask(b!);
     await settleUntil(() => w.runOf(b!)?.waitReason === 'agent_busy', 'room B waiting on a place');
-    // It waited once, so its next try is a backoff away unless the free slot wakes it.
+    // Let it wait twice, so its next try is the worker's second backoff away (5 s):
+    // only the freed slot can start it sooner.
+    const retries = (): number =>
+      (w.h.record.effects.openStartOf(w.runOf(b!)!.id)?.outcome as { busyRetries?: number } | null)
+        ?.busyRetries ?? 0;
+    for (let i = 0; i < 40 && retries() < 2; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(retries()).toBeGreaterThanOrEqual(2);
     const freedAt = Date.now();
     runner.release(w.ana);
     await settleUntil(() => runner.holdsFor(w.ana) === 1, 'room B to start');
