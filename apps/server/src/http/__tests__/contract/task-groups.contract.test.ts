@@ -90,7 +90,8 @@ const VALIDATION_FAILED = z
   .loose();
 const MALFORMED_JSON = z.object({ code: z.literal('malformed_request') }).loose();
 const TASK = TaskSchema.loose();
-const TASK_LIST = z.array(TASK);
+const RUNS = z.object({ runs: z.array(TaskRunSchema.loose()), nextCursor: z.string().nullable() });
+const TASK_LIST = z.object({ tasks: z.array(TASK), nextCursor: z.string().nullable() });
 const OPERATOR_ONLY_TASK = (fields: string[]) =>
   z
     .object({
@@ -182,7 +183,7 @@ contractSuite(
     {
       name: 'GET /api/tasks/runs lists no runs',
       path: '/api/tasks/runs',
-      expect: { status: 200, headers: JSON_TYPE, schema: z.array(TaskRunSchema.loose()) },
+      expect: { status: 200, headers: JSON_TYPE, schema: RUNS },
     },
     {
       name: 'GET /api/tasks/runs refuses a limit that is not a number',
@@ -787,7 +788,7 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
     });
     await check(server, {
       path: '/api/tasks',
-      expect: { status: 200, schema: TASK_LIST.refine((tasks) => tasks.some((t) => t.id === id)) },
+      expect: { status: 200, schema: TASK_LIST.refine((l) => l.tasks.some((t) => t.id === id)) },
     });
     await check(server, {
       method: 'PATCH',
@@ -917,10 +918,7 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
     });
     await check(server, {
       path: `/api/tasks/runs?scheduleId=${id}`,
-      expect: {
-        status: 200,
-        schema: z.array(TaskRunSchema.loose()).refine((runs) => runs.some((r) => r.id === runId)),
-      },
+      expect: { status: 200, schema: RUNS.refine((p) => p.runs.some((r) => r.id === runId)) },
     });
     await check(server, {
       method: 'PATCH',

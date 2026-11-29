@@ -509,7 +509,7 @@ export function createConnectorMethods(baseUrl: string) {
     undoAccessChange(changeId: string): Promise<ConnectorAccessChangeUndo> {
       return fetchJSON<ConnectorAccessChangeUndo>(
         baseUrl,
-        `/connectors/access-changes/${encodeURIComponent(changeId)}/undo`,
+        `/connectors/access-changes/${encodeURIComponent(changeId)}/reversal`,
         { method: 'POST', body: '{}' }
       );
     },

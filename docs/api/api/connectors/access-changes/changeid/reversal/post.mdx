@@ -24,7 +24,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/connectors/access-changes/{changeId}/undo","method":"post"}]} showDescription />
+      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/connectors/access-changes/{changeId}/reversal","method":"post"}]} showDescription />
     </>
   );
 }

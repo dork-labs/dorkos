@@ -30,6 +30,5 @@ export const todoKeys = {
       query.due ?? '',
       query.showDone ? 'done' : '',
       query.sort ?? 'due',
-      query.limit ?? '',
     ] as const,
 };

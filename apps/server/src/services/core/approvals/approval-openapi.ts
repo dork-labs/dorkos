@@ -6,8 +6,7 @@ import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 import {
   PendingApprovalsResponseSchema,
   ApprovalFullDetailResponseSchema,
-  DenyApprovalBodySchema,
-  GrantApprovalBodySchema,
+  ApprovalDecisionBodySchema,
   ApprovalDecisionResponseSchema,
   DeclinedHookApprovalsResponseSchema,
 } from '@dorkos/shared/approval-schemas';
@@ -52,11 +51,13 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
 
   registry.registerPath({
     method: 'post',
-    path: '/api/approvals/{id}/grant',
+    path: '/api/approvals/{id}/decision',
+    operationId: 'approvals.answer_approval',
     tags: ['Approvals'],
-    summary: 'Allow the requested action',
+    summary: 'Allow or refuse the requested action',
     description:
-      'Grants a pending approval so the requester can spend its token once, on exactly the ' +
+      "One person's answer to a pending approval. `answer: 'once'` or `'always'` grants it so " +
+      'the requester can spend its token once, on exactly the ' +
       'capability and input the approval is bound to. Deciding is the human half of the gate, and it ' +
       'needs proof of a person rather than the absence of proof of a machine: a caller presenting an ' +
       'agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in ' +
@@ -70,15 +71,20 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
       '`always_not_offered`) when DorkOS does not know which agent asked, the action has no ' +
       'permission area, or the area is one that is never Allowed (Safety limits, Permissions, Reach ' +
       '& secrets). The pending card says so in advance as `alwaysOffered`. A refusal comes before ' +
-      'anything is granted. Away from this computer, a yes needs fresh confirmation for this request. ' +
-      'Denying does not ask for confirmation.',
+      'anything is granted. Away from this computer, a yes needs fresh confirmation for this request.\n\n' +
+      "`answer: 'deny'` refuses it, with an optional `reason` the requester sees. Who may deny is " +
+      'exactly as for a yes, and denying does not ask for confirmation. From another device on ' +
+      'the network, only a deny with no reason is taken.',
     request: {
       params: z.object({ id: z.string() }),
-      body: { content: { 'application/json': { schema: GrantApprovalBodySchema } } },
+      body: {
+        required: true,
+        content: { 'application/json': { schema: ApprovalDecisionBodySchema } },
+      },
     },
     responses: {
       200: {
-        description: 'Approval granted',
+        description: 'Approval granted or denied',
         content: { 'application/json': { schema: ApprovalDecisionResponseSchema } },
       },
       403: problemResponse(
@@ -99,7 +105,8 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
       },
       410: problemResponse('`expired`: it expired before it was decided'),
       400: problemResponse(
-        '`invalid_request`: the body failed its checks, or the permission service refused the ' +
+        '`invalid_request`: the body failed its checks (an `answer` other than `once`, `always` ' +
+          'or `deny`, or a `reason` on a yes), or the permission service refused the ' +
           "setting `answer: 'always'` would write (an unknown action, or one never Allowed)"
       ),
       412: problemResponse(
@@ -115,42 +122,13 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
 
   registry.registerPath({
     method: 'post',
-    path: '/api/approvals/{id}/deny',
-    tags: ['Approvals'],
-    summary: 'Refuse the requested action',
-    description:
-      'Denies a pending approval, with an optional reason the requester sees. Who may decide is ' +
-      'exactly as for grant: no agent identity, no approval token, and an authenticated user when ' +
-      'local login is enabled.',
-    request: {
-      params: z.object({ id: z.string() }),
-      body: { content: { 'application/json': { schema: DenyApprovalBodySchema } } },
-    },
-    responses: {
-      200: {
-        description: 'Approval denied',
-        content: { 'application/json': { schema: ApprovalDecisionResponseSchema } },
-      },
-      403: problemResponse(
-        '`person_only`: an agent cannot decide, nor can the caller holding the approval token'
-      ),
-      401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
-      400: problemResponse('`invalid_request`: the body failed its checks'),
-      404: problemResponse('`not_found`: no such approval'),
-      409: problemResponse('`already_resolved`: already decided'),
-      410: problemResponse('`expired`: it expired before it was decided'),
-    },
-  });
-
-  registry.registerPath({
-    method: 'post',
     path: '/api/approvals/{id}/dismiss-suggestion',
     tags: ['Approvals'],
     summary: 'Stop suggesting Always allow',
     description:
       '"Not now" on a card that suggests Always allow: the suggestion never comes back for this ' +
       'agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may ' +
-      'call it is exactly as for grant.',
+      'call it is exactly as for a decision.',
     request: { params: z.object({ id: z.string() }) },
     responses: {
       200: {

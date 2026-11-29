@@ -114,10 +114,7 @@ export function registerMiniAppAccessTests(harness: MiniAppAccessHarness): void 
 
     test.afterAll(async ({ request }) => {
       for (const row of await allowedForFixture(request)) {
-        await request.post(
-          `${harness.apiUrl}/api/connectors/mini-app-access/${row.approvalId}/revoke`,
-          { data: {} }
-        );
+        await request.delete(`${harness.apiUrl}/api/connectors/mini-app-access/${row.approvalId}`);
       }
       await request.delete(`${harness.apiUrl}/api/extensions/${EXT_ID}/run-approval`);
       await request.delete(`${harness.apiUrl}/api/extensions/${EXT_ID}/enabled`);
@@ -266,9 +263,8 @@ export function registerMiniAppAccessTests(harness: MiniAppAccessHarness): void 
       expect(allowed).toHaveLength(1);
 
       // The yes shows on the account's panel, where Revoke takes it back.
-      const revoked = await request.post(
-        `${harness.apiUrl}/api/connectors/mini-app-access/${allowed[0]!.approvalId}/revoke`,
-        { data: {} }
+      const revoked = await request.delete(
+        `${harness.apiUrl}/api/connectors/mini-app-access/${allowed[0]!.approvalId}`
       );
       expect(revoked.ok()).toBe(true);
       expect(await allowedForFixture(request)).toEqual([]);

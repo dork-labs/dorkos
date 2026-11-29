@@ -149,6 +149,20 @@ describe('wakers off (DOR-3641)', () => {
     expect(WakersOffSchema.parse(response.body).wakers[0]?.id).toBe('switched-off');
   });
 
+  it('pages in the list’s own order, longest off first', async () => {
+    const waker = (id: string) =>
+      ({ kind: 'schedule', id, name: id, agentId: null, state: 'off', offSince: null }) as never;
+    setWakersOffReader({ list: async () => ({ wakers: ['b', 'a', 'c'].map(waker) }) });
+    const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(heartbeatDomain)));
+    const first = await request(server).get('/api/heartbeats/wakers-off?limit=2');
+    const rest = await request(server)
+      .get('/api/heartbeats/wakers-off')
+      .query({ cursor: first.body.nextCursor });
+    const ids = [...first.body.wakers, ...rest.body.wakers].map((w: { id: string }) => w.id);
+    expect(ids).toEqual(['b', 'a', 'c']);
+    expect(rest.body.nextCursor).toBeNull();
+  });
+
   it('says heartbeats are not running before the server hands the reader over', async () => {
     const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(heartbeatDomain)));
 

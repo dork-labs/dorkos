@@ -265,7 +265,9 @@ curl http://localhost:4242/api/commands
 curl http://localhost:4242/api/commands?refresh=true
 ```
 
-The response includes a `lastScanned` timestamp and an array of `commands`, each with `namespace`, `command`, `fullCommand`, `description`, `argumentHint`, `aliases` (other names that also trigger this command, like `/cost` and `/stats` both meaning `/usage`), `allowedTools`, and `filePath`.
+The list comes a page at a time: add `limit` (up to 200, 50 by default), and pass the answer's `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. `nextCursor` is `null` on the last page. Send `refresh=true` with the first page only.
+
+Each page includes a `lastScanned` timestamp and an array of `commands`, each with `namespace`, `command`, `fullCommand`, `description`, `argumentHint`, `aliases` (other names that also trigger this command, like `/cost` and `/stats` both meaning `/usage`), `allowedTools`, and `filePath`.
 
 ## Next Steps
 

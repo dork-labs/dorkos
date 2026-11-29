@@ -8,7 +8,7 @@
  * it was still a shipped code path that turned a consent gate off. It is gone,
  * along with the provider it selected. The eval that used it now answers its
  * own approval through `GET /api/approvals/pending` and
- * `POST /api/approvals/:id/grant`, which is both honest and a stronger test.
+ * `POST /api/approvals/:id/decision`, which is both honest and a stronger test.
  *
  * ## Why a grep is the right guard here
  *
@@ -142,7 +142,7 @@ describe('the marketplace auto-approve environment variable stays retired', () =
         'package creation without asking anyone — a shipped way to switch a consent gate ' +
         'off. If automation needs an install to complete unattended, answer the approval ' +
         'the way a person does: poll GET /api/approvals/pending, then POST ' +
-        '/api/approvals/:id/grant, presenting neither the agent nor the approval header. ' +
+        '/api/approvals/:id/decision, presenting neither the agent nor the approval header. ' +
         'packages/evals/src/runner/approval-driver.ts is the worked example.'
     ).toEqual([]);
   });

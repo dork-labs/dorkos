@@ -697,14 +697,16 @@ Mounted at `/api/tasks` when the scheduler is on (`scheduler.enabled`, default `
 
 | Method | Path                     | Description                                        |
 | ------ | ------------------------ | -------------------------------------------------- |
-| GET    | `/api/tasks`             | List all task definitions                          |
+| GET    | `/api/tasks`             | List task definitions, a page at a time            |
 | POST   | `/api/tasks`             | Create a task definition                           |
 | PATCH  | `/api/tasks/:id`         | Update a task definition                           |
 | DELETE | `/api/tasks/:id`         | Delete a task definition                           |
 | POST   | `/api/tasks/:id/trigger` | Trigger a task run                                 |
-| GET    | `/api/tasks/runs`        | Get run history                                    |
+| GET    | `/api/tasks/runs`        | Run history, a page at a time                      |
 | GET    | `/api/tasks/runs/:id`    | Get a specific run                                 |
 | PATCH  | `/api/tasks/runs/:id`    | Cancel an active run (`{ "status": "cancelled" }`) |
+
+Both lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in. `GET /api/tasks` answers `{ tasks, nextCursor }` in the list's own order, with a plain cursor bound to whether the caller clears the agent bar (a person's rows carry more fields). `GET /api/tasks/runs` takes `scheduleId` and `status` beside them and answers `{ runs, nextCursor }`, newest first on `(createdAt, id)` cut in SQL; its cursor is sealed to the reader (an agent reads only its own and global schedules' runs) and bound to the filters. `offset` is refused by name (`400`); a cursor this list did not give, or one from other filters or another reader, is refused `400`, never read as page one.
 
 Schedules support an optional `agentId` field for agent-linked scheduling. When `agentId` is set, the schedule's CWD is resolved from the agent's registered project path via MeshCore.
 
@@ -886,7 +888,7 @@ Query params: `agentId` (optional), `cursor` (the last page's `nextCursor`, opti
 
 - `200` - `{ entries: PermissionHistoryEntry[], nextCursor: string | null }`
 
-### POST /api/permissions/history/:eventId/undo
+### POST /api/permissions/history/:eventId/reversal
 
 Undo one `permission.changed` event (spec `agent-permissions` D14): every key it moved goes back to its `before`, recorded as one new `permission.changed` with `surface: 'undo'` and `undoOf`. Person-only, like every write.
 

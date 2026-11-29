@@ -127,15 +127,18 @@ export const DIRECTORY_HOMES = [
 
 /**
  * Exempt by name (§11.3): the directory reads the owner there by design and `memberMay` reads
- * `member.level`; the one file that wires the owner's reader into the computer-owner check; and,
- * on the same footing (C6, DOR-5272; Security t2d), the person gate port, whose unwired default
- * answers nobody, and the one file that wires the owner's reader into it. The caller that asks
- * the gate for the owner stays counted. Exact files, never a folder, except member-checks.
- * Paths relative to `apps/server/src`; a trailing `/` is a folder.
+ * `member.level`; the one file that wires the owner's reader into the computer-owner check;
+ * the one file that hands the member directory its two owner reads (`startup/member-directory.ts`,
+ * G4), which does that wiring and nothing else; and, on the same footing (C6, DOR-5272; Security
+ * t2d), the person gate port, whose unwired default answers nobody, and the one file that wires
+ * the owner's reader into it. The caller that asks the gate for the owner stays counted. Exact
+ * files, never a folder, except member-checks. Paths relative to `apps/server/src`; a trailing
+ * `/` is a folder.
  */
 export const EXEMPT = [
   'services/core/member-checks/',
   'startup/steps/computer-owner.ts',
+  'startup/member-directory.ts',
   'services/core/person-gate/person-gate.ts',
   'startup/person-gate.ts',
 ];

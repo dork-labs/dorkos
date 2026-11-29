@@ -21,7 +21,7 @@ export interface ConnectorAccessChangeTransport {
    */
   getAccessChange(changeId: string): Promise<ConnectorAccessChange>;
   /**
-   * Put back what the change took away (`POST /api/connectors/access-changes/:id/undo`).
+   * Put back what the change took away (`POST /api/connectors/access-changes/:id/reversal`).
    * Refused with `UNDO_STALE` once access changed since.
    *
    * @param changeId - The change to undo.

@@ -45,18 +45,16 @@ export function createApprovalMethods(baseUrl: string) {
       approvalId: string,
       options?: { answer?: ApprovalAnswer }
     ): Promise<ApprovalDecisionResponse> {
-      return api.call('approvals.createGrant', {
+      return api.call('approvals.answer_approval', {
         path: { id: approvalId },
-        // Sent only for Always allow. No body is the plain one-time yes, which
-        // the route already handles.
-        ...(options?.answer === 'always' ? { body: { answer: 'always' as const } } : {}),
+        body: { answer: options?.answer ?? 'once' },
       });
     },
 
     async denyApproval(approvalId: string, reason?: string): Promise<ApprovalDecisionResponse> {
-      return api.call('approvals.deny', {
+      return api.call('approvals.answer_approval', {
         path: { id: approvalId },
-        body: reason ? { reason } : {},
+        body: reason ? { answer: 'deny', reason } : { answer: 'deny' },
       });
     },
 

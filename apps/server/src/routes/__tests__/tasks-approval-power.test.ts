@@ -100,6 +100,10 @@ import type { ActivityService } from '../../services/activity/activity-service.j
 import type { MeshCore } from '@dorkos/mesh';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
 
+/** One schedule's row in a `GET /api/tasks` page. */
+const rowOf = (res: { body: { tasks: Record<string, unknown>[] } }, id: string) =>
+  res.body.tasks.find((value) => value.id === id)!;
+
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.
 registerClaudeCodeFacts();
@@ -344,7 +348,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
     const task = await proposedByAgent();
     const person = await request(fixtureServer).get('/api/tasks');
     expect(person.status).toBe(200);
-    expect(person.body.find((value: { id: string }) => value.id === task.id).folderRules).toEqual({
+    expect(rowOf(person, task.id).folderRules).toEqual({
       status: 'none',
       applied: [],
       pending: [],
@@ -353,9 +357,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
       .get('/api/tasks')
       .set('x-dorkos-agent', 'agent-token-abc');
     expect(agent.status).toBe(200);
-    expect(agent.body.find((value: { id: string }) => value.id === task.id)).not.toHaveProperty(
-      'folderRules'
-    );
+    expect(rowOf(agent, task.id)).not.toHaveProperty('folderRules');
   });
 
   it("tells only a person where a parked schedule's runs would stand (DOR-4067)", async () => {
@@ -363,7 +365,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
     // the checkout, a folder the run's guard keeps.
     const task = await proposedByAgent();
     const person = await request(fixtureServer).get('/api/tasks');
-    expect(person.body.find((value: { id: string }) => value.id === task.id).runPlace).toEqual({
+    expect(rowOf(person, task.id).runPlace).toEqual({
       kind: 'folder',
       path: process.cwd(),
       of: 'server',
@@ -371,9 +373,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
     const agent = await request(fixtureServer)
       .get('/api/tasks')
       .set('x-dorkos-agent', 'agent-token-abc');
-    expect(agent.body.find((value: { id: string }) => value.id === task.id)).not.toHaveProperty(
-      'runPlace'
-    );
+    expect(rowOf(agent, task.id)).not.toHaveProperty('runPlace');
   });
 
   it('approves Don’t ask and records exactly that mode in the row, file and audit event (DOR-3651)', async () => {
@@ -404,7 +404,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
       .run();
     const preview = await request(fixtureServer).get('/api/tasks');
     expect(preview.status).toBe(200);
-    expect(preview.body.find((value: { id: string }) => value.id === task.id).folderRules).toEqual({
+    expect(rowOf(preview, task.id).folderRules).toEqual({
       status: 'approved',
       applied: [rule],
       pending: [],

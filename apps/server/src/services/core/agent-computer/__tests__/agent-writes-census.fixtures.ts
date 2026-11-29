@@ -64,7 +64,7 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/connectors/reconciliation/previews',
     'POST /api/connectors/reviews',
     'POST /api/connectors/reviews/:reviewRequestId/decision',
-    'POST /api/connectors/mini-app-access/:approvalId/revoke',
+    'DELETE /api/connectors/mini-app-access/:approvalId',
     'POST /api/connectors/mini-app-access/decision',
     'POST /api/connectors/webhooks/:providerInstanceId',
     'POST /api/relay/adapters',
