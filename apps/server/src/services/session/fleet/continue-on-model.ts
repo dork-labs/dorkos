@@ -7,8 +7,8 @@
  * the turn port, the same call the chat box makes: `interactive`, under the
  * window that asked (`chatBox.window`), with the ceiling its request carries.
  * A person's own message is never held for load, so it is handed over or
- * refused. A server with no run record (a bare test server) takes the launch
- * path directly, as before.
+ * refused. Only a test server, whose session routes are built with no turn
+ * port, takes the launch path directly (DOR-5523 removes that path).
  *
  * Turn code: the port is handed in by its caller, never imported.
  *

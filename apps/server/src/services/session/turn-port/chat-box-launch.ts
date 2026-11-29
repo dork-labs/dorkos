@@ -17,6 +17,9 @@
  *   without a card, only on `interactive`;
  * - `personSource` only on `interactive`. It is a claim the launch path's
  *   own write compares with the stored source, as it always was.
+ * - `clientContext` must parse, as JSON, with `ClientContextSchema`; one that
+ *   does not throws, and the hand-over cancels the run `start_failed`. It
+ *   crosses as text until it has a closed shape on the port (DOR-5524).
  *
  * Its own file so `computer-turn-port.ts` stays small.
  *

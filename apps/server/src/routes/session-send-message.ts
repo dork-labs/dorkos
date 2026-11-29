@@ -5,7 +5,7 @@ import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
-import { readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { parseSessionId } from '../lib/route-utils.js';
 import {
   dispatchSessionMessage,
@@ -31,7 +31,13 @@ import {
   sessionNotFound,
 } from './session-route-replies.js';
 import { workspaceCallerOf } from './session-workspace-caller.js';
-import { directLaunchOf, handOverChatBox, type ChatBoxMessage } from './session-chat-box.js';
+import {
+  assertChatBoxTurns,
+  directLaunchOf,
+  handOverChatBox,
+  STILL_STARTING,
+  type ChatBoxMessage,
+} from './session-chat-box.js';
 import type { SessionRouteDeps } from './sessions.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 
@@ -53,6 +59,8 @@ export function mountSessionSendMessage(
   deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace' | 'turns'>,
   personBirth?: SessionLocationStore
 ): void {
+  // A full server mounts the route with the turn port, or does not boot (T6c).
+  assertChatBoxTurns(deps.turns);
   // POST /api/sessions/:id/messages — Accept a message (trigger-only, ADR-0264;
   // accept-only, spec `persistent-session-runtime` §3.3).
   //
@@ -151,10 +159,14 @@ export function mountSessionSendMessage(
       facts,
       meshCore: deps.meshCore,
     };
-    // Through the turn port (T6c, `session-chat-box.ts`). A server with no run
-    // record (a bare test server) takes the launch path directly, as before.
-    const handed = deps.turns && (await handOverChatBox(c, deps.turns, message));
-    if (handed) return handed;
+    // Through the turn port (T6c, `session-chat-box.ts`). Only a test server,
+    // built with no port, takes the launch path directly (DOR-5523 removes it).
+    if (deps.turns) {
+      return (
+        (await handOverChatBox(c, deps.turns, message)) ??
+        problem(c, 'temporarily_unavailable', { detail: STILL_STARTING })
+      );
+    }
     const result = await dispatchSessionMessage(
       directLaunchOf(message, { meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace })
     ).catch((error: unknown) => {

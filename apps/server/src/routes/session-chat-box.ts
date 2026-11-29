@@ -34,6 +34,7 @@ import { isDorkosWindowId } from '@dorkos/shared/turn-chat-box';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
+import { env } from '../env.js';
 import type { PersonChatBinding } from '../services/core/runtime-seam/person-draft-settings.js';
 import { auditRefusedLaunch } from '../services/session/launch/launch-audit.js';
 import { launchedByOf, launchPlaceRefusal } from '../services/session/launch/launch-caller.js';
@@ -79,6 +80,38 @@ export interface ChatBoxMessage {
   meshCore: Pick<MeshCore, 'listWithPaths'> | undefined;
 }
 
+/** What a message sent before the run record is wired is told. */
+export const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
+
+/**
+ * A full server mounted the message route without the turn port. Thrown while
+ * the routes are composed, so the server does not boot (as a producer that
+ * finds no facts sink does, `computer-side-starts-alone` §5.5).
+ */
+class SessionTurnsMissingError extends Error {
+  /** Name what is missing. */
+  constructor() {
+    super('The session routes were composed without the turn port (SessionRouteDeps.turns).');
+    this.name = 'SessionTurnsMissingError';
+  }
+}
+
+/**
+ * Refuse to mount the message route without the turn port, except on a test
+ * server (`NODE_ENV=test`), which the route's own tests build bare and which
+ * alone may take the launch path directly.
+ *
+ * @param turns - The port, as composed.
+ * @param nodeEnv - The process's `NODE_ENV`; tests pass another.
+ * @throws {SessionTurnsMissingError} On any server but a test one, when the port is missing.
+ */
+export function assertChatBoxTurns(
+  turns: SessionTurns | undefined,
+  nodeEnv: string = env.NODE_ENV
+): void {
+  if (turns === undefined && nodeEnv !== 'test') throw new SessionTurnsMissingError();
+}
+
 /** What a window that presents an id DorkOS writes itself is told. */
 const RESERVED_WINDOW = 'This window id is reserved. Send the message without it.';
 
@@ -87,8 +120,8 @@ const NO_SUCH_AGENT = 'Choose a registered agent before starting this chat';
 
 /**
  * Hand a checked message over through the turn port and answer the request,
- * or `undefined` when the run record is not wired (a bare test server): the
- * caller then takes the launch path directly, as before.
+ * or `undefined` when the run record is not wired yet: the route then answers
+ * that DorkOS is still starting, and nothing is saved.
  *
  * @param c - The request.
  * @param turns - The turn port.
@@ -160,8 +193,10 @@ export async function handOverChatBox(
 
 /**
  * What the route hands the launch path when it calls it directly, as it did
- * before T6c and still does on a server with no run record. The parity tests
- * hold the port's hand-over to it, field by field.
+ * before T6c and still does on a test server built with no turn port
+ * (`assertChatBoxTurns`). The parity tests hold the port's hand-over to it,
+ * field by field. DOR-5523 moves the route's own tests onto the port and
+ * deletes this and the direct branch.
  *
  * @param message - The checked message.
  * @param place - Mesh and the room binding port, which the launch path reads.

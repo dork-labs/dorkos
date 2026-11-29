@@ -42,6 +42,8 @@ import {
 import { isPersonChatWriteRefusal } from '../session-person-birth.js';
 import { launchRefusalReply } from '../session-route-replies.js';
 import {
+  assertChatBoxTurns,
+  STILL_STARTING,
   chatBoxStart,
   directLaunchOf,
   handOverChatBox,
@@ -220,6 +222,18 @@ describe('F39: the computer face refuses a chat box it may not take', () => {
       },
     };
     await expect(record.handOver(request)).rejects.toThrow();
+    expect(launched).toEqual([]);
+    expect(record.store.listForChat(id)[0]).toMatchObject({
+      status: 'cancelled',
+      endingDetail: { cancelledBecause: 'start_failed' },
+    });
+  });
+  it('a client context that is not its schema’s JSON ends the run start_failed', async () => {
+    const id = chat();
+    const input = chatBoxStart(message(id, {}), null);
+    await expect(
+      record.handOver({ ...input, chatBox: { ...input.chatBox!, clientContext: '{not json' } })
+    ).rejects.toThrow();
     expect(launched).toEqual([]);
     expect(record.store.listForChat(id)[0]).toMatchObject({
       status: 'cancelled',
@@ -431,5 +445,47 @@ describe('continue on another model goes through the same call', () => {
     });
     expect(launched[0]!.launcher).toBeUndefined();
     await vi.waitFor(() => expect(answered).toEqual([MODEL_CONTINUE_PROMPT]));
+  });
+});
+
+describe('F47: only a test server takes the launch path directly', () => {
+  it('a full server composed without the turn port does not boot', () => {
+    // Purpose: fails if a server could serve the chat box off the port by mistake.
+    for (const nodeEnv of ['production', 'development']) {
+      expect(() => assertChatBoxTurns(undefined, nodeEnv)).toThrow(/without the turn port/u);
+    }
+    expect(() => assertChatBoxTurns(turns, 'production')).not.toThrow();
+    expect(() => assertChatBoxTurns(undefined, 'test')).not.toThrow();
+  });
+  it('a message before the run record is wired hands nothing over, and nothing is saved', async () => {
+    // The route answers this `undefined` with 503 `temporarily_unavailable` and STILL_STARTING.
+    const id = chat();
+    const unwired = { handOver: () => undefined, port: () => undefined };
+    const app = new Hono();
+    let result: Response | undefined | 'unset' = 'unset';
+    app.post('/m', async (c) => {
+      result = await handOverChatBox(c as never, unwired, message(id, {}));
+      return c.body(null, 204);
+    });
+    await app.request('/m', { method: 'POST' });
+    expect(result).toBeUndefined();
+    expect(STILL_STARTING).toBe('DorkOS is still starting. Try again in a moment.');
+    expect(launched).toEqual([]);
+    expect(record.store.listForChat(id)).toEqual([]);
+  });
+});
+
+describe('F48: a message past the port’s size limit is refused, and nothing is saved', () => {
+  it('answers 400 invalid_request with the sentence the composer shows', async () => {
+    // Purpose: fails if a pasted log past the cap is saved, or refused without a sentence.
+    const id = chat();
+    const { status, body } = await send(message(id, { content: 'x'.repeat(200_001) }));
+    expect(status).toBe(400);
+    expect(body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'Keep the message under 200,000 characters.',
+    });
+    expect(record.store.listForChat(id)).toEqual([]);
+    expect(launched).toEqual([]);
   });
 });
