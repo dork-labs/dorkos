@@ -283,3 +283,39 @@ it('a graceful stop lets a held report go: the next boot delivers it at once, no
     effect: { state: 'done', leaseOwner: BOOT_B },
   });
 });
+
+it('boot ends an open report whose effect already ended, declined as never started, told once', async () => {
+  const a = bootOf(BOOT_A, { holdsBackgroundWork: async () => true });
+  await a.back.onTurnEnd('sorter', null, WINDOW);
+  const { row } = reportOf(a.db, 'sorter');
+  expect(row.state).toBe('deferred');
+  a.db
+    .update(turnEffects)
+    .set({ state: 'done', leaseUntil: null })
+    .where(eq(turnEffects.key, `report:${row.id}`))
+    .run();
+  now += 1_000;
+  const b = bootOf(BOOT_B);
+  b.record.recovery.recoverAtBoot();
+  await b.record.worker.runOnce();
+  await b.back.recoverPending();
+  await settle();
+  expect(b.send).not.toHaveBeenCalled();
+  // It never began, so its notice never says a delivery may have started.
+  expect(reportOf(b.db, 'sorter').row).toMatchObject({
+    state: 'declined',
+    terminalReason: 'The report could not be delivered after the server restarted.',
+    noticeState: 'accepted',
+  });
+  expect(b.told).toEqual([
+    expect.objectContaining({ sessionId: 'sorter', deliveryUnknown: false }),
+  ]);
+  now += EFFECT_LEASE_MS + 1;
+  const c = bootOf(BOOT_C);
+  c.record.recovery.recoverAtBoot();
+  await c.record.worker.runOnce();
+  await c.back.recoverPending();
+  await settle();
+  expect(c.told).toEqual([]);
+  expect(c.send).not.toHaveBeenCalled();
+});

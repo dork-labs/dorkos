@@ -95,6 +95,7 @@ const KIND = 'report_to_parent';
 export const REPORT_NOT_AFTER_MS = 24 * 60 * 60_000;
 const SCOPE_GONE = 'The original report scope or deadline is no longer valid.';
 const MAY_HAVE_STARTED = 'Delivery may have started before the server stopped.';
+const NOT_CARRIED_OUT = 'The report could not be delivered after the server restarted.';
 
 /**
  * Which boot may carry a report out is the worker's lease on its effect (`outbox-leases.ts`): a
@@ -383,47 +384,36 @@ export class ReportOutboxStore {
   }
 
   /**
-   * A row whose boot is gone, by the one rule (spec `turns-survive-restarts` §7.3 step 6): a
-   * claimed delivery is `interrupted`, a waiting one past its deadline `declined`, and an open row
-   * whose effect already ended (`orphaned`: nothing will carry it out) `interrupted`, each with its
-   * notice. Whoever holds it; the worker and recovery call this as the row's effect ends, inside
-   * that write.
+   * A row whose boot is gone, by the one rule (spec `turns-survive-restarts` §7.3 step 6), each
+   * with its notice: a claimed delivery is `interrupted` (it may have started); a waiting one past
+   * its deadline is `declined`. An open row whose effect already ended (`orphaned`: nothing will
+   * carry it out) ends by its own state: `interrupted` when it was claimed, `declined` when it never
+   * started, so its notice never says a delivery that never began may have. Whoever holds it; the
+   * worker and recovery call this as the row's effect ends, inside that write.
    *
    * @param id - The row.
    * @param how - Which end.
    * @param now - Epoch ms.
    */
   endGone(id: string, how: 'interrupted' | 'expired' | 'orphaned', now: number): void {
-    const claimed = how !== 'expired';
-    const changed = this.db
-      .update(roomReportOutbox)
-      .set({
-        state: claimed ? 'interrupted' : 'declined',
-        terminalReason: claimed ? MAY_HAVE_STARTED : SCOPE_GONE,
-        settledAt: now,
-        noticeState: 'ready',
-      })
-      .where(
-        and(
-          eq(roomReportOutbox.id, id),
-          inArray(
-            roomReportOutbox.state,
-            how === 'orphaned'
-              ? [...WAITING, 'dispatching', 'running']
-              : claimed
-                ? ['dispatching', 'running']
-                : WAITING
-          )
-        )
-      )
-      .run().changes;
+    const end = (from: State[], state: 'interrupted' | 'declined', terminalReason: string) =>
+      this.db
+        .update(roomReportOutbox)
+        .set({ state, terminalReason, settledAt: now, noticeState: 'ready' })
+        .where(and(eq(roomReportOutbox.id, id), inArray(roomReportOutbox.state, from)))
+        .run().changes;
+    let changed = 0;
+    if (how !== 'expired')
+      changed += end(['dispatching', 'running'], 'interrupted', MAY_HAVE_STARTED);
+    if (how === 'expired') changed += end(WAITING, 'declined', SCOPE_GONE);
+    if (how === 'orphaned') changed += end(WAITING, 'declined', NOT_CARRIED_OUT);
     if (changed > 0) settleLease(KIND, id);
   }
 
   /**
    * Settle the rows no boot will carry out by the one rule, and hold the waiting ones that survive,
    * for this boot to deliver: rows with no effect (written before the lease, or by a unit test's
-   * host), and open rows whose effect already ended, which end `interrupted`. Once per store.
+   * host), and open rows whose effect already ended, which end by {@link endGone}. Once per store.
    */
   recover(now: number): ReportOutboxRow[] {
     if (this.recovered) return [];
