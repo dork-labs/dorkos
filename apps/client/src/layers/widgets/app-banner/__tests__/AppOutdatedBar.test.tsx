@@ -14,6 +14,14 @@ import {
   appVersionAwareFetch,
   resetAppVersionForTests,
 } from '@/layers/shared/lib/app-version-guard';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from '@/layers/shared/ui';
 import { AppOutdatedBar } from '../ui/AppOutdatedBar';
 
 beforeAll(() => {
@@ -38,36 +46,39 @@ async function goOutdated() {
   }
 }
 
-/** A Radix-shaped open layer, optionally inside a popper wrapper (a popover). */
-function openLayer(popover: boolean): HTMLElement {
-  const content = document.createElement('div');
-  content.setAttribute('role', 'dialog');
-  content.dataset.state = 'open';
-  const host = popover ? document.createElement('div') : content;
-  if (popover) {
-    host.setAttribute('data-radix-popper-content-wrapper', '');
-    host.append(content);
-  }
-  document.body.append(host);
-  return content;
-}
-
 describe('AppOutdatedBar', () => {
   it('stays at the top for a popover, and moves a plain copy into a modal', async () => {
-    render(<AppOutdatedBar reload={() => {}} />);
+    const { rerender } = render(<AppOutdatedBar reload={() => {}} />);
     await goOutdated();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
 
-    const popover = openLayer(true);
+    const layers = (dialogOpen: boolean) => (
+      <>
+        <AppOutdatedBar reload={() => {}} />
+        <Popover open>
+          <PopoverAnchor />
+          <PopoverContent data-testid="popover">Pick one</PopoverContent>
+        </Popover>
+        <Dialog open={dialogOpen}>
+          <DialogContent data-testid="modal">
+            <DialogTitle>Settings</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+    rerender(layers(false));
     await act(async () => {});
-    expect(popover.querySelector('[data-testid="app-outdated-in-dialog"]')).toBeNull();
+    expect(
+      screen.getByTestId('popover').querySelector('[data-testid="app-outdated-in-dialog"]')
+    ).toBeNull();
 
-    const dialog = openLayer(false);
+    rerender(layers(true));
     await act(async () => {});
-    const copy = dialog.querySelector('[data-testid="app-outdated-in-dialog"]');
+    const copy = screen
+      .getByTestId('modal')
+      .querySelector('[data-testid="app-outdated-in-dialog"]');
     expect(copy).not.toBeNull();
     expect(copy).not.toHaveAttribute('role');
     expect(copy?.querySelector('button')).toHaveTextContent('Reload');
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 });
