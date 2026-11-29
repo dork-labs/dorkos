@@ -247,12 +247,15 @@ describe('createInSessionContextResolver', () => {
     expect(await createInSessionContextResolver(undefined)()).toBeUndefined();
   });
 
-  it('resolves undefined when the agent holds no live token', async () => {
+  // Changed on purpose (C9b-5): an empty context reads as the person, and a session whose
+  // folder is an agent's never should. A lookup that finds nobody, or fails, presents an
+  // identity that is nobody's, as a refused anchor does.
+  it('presents nobody, never the person, when the agent holds no live token', async () => {
     initAgentIdentityService(createTestDb());
 
     expect(
       await createInSessionContextResolver(resolveAgentHome('/projects/never-minted'))()
-    ).toBeUndefined();
+    ).toEqual({ agentIdentityPresented: true });
   });
 
   it('resolves a REVOKED context after the agent is revoked, not an empty one', async () => {
@@ -270,19 +273,21 @@ describe('createInSessionContextResolver', () => {
     expect(context?.identity).toMatchObject({ agentPath: AGENT_PATH, inactive: 'revoked' });
   });
 
-  it('resolves undefined when the service was never initialized', async () => {
-    expect(await createInSessionContextResolver(resolveAgentHome(AGENT_PATH))()).toBeUndefined();
+  it('presents nobody, never the person, when the service was never initialized', async () => {
+    expect(await createInSessionContextResolver(resolveAgentHome(AGENT_PATH))()).toEqual({
+      agentIdentityPresented: true,
+    });
   });
 
-  it('resolves undefined instead of throwing when the lookup fails', async () => {
+  it('presents nobody instead of throwing when the lookup fails', async () => {
     initAgentIdentityService(createTestDb());
     vi.spyOn(AgentIdentityService.prototype, 'describeAgent').mockRejectedValueOnce(
       new Error('db down')
     );
 
-    // Attribution must never fail the agent's tool call.
-    await expect(
-      createInSessionContextResolver(resolveAgentHome(AGENT_PATH))()
-    ).resolves.toBeUndefined();
+    // Attribution must never fail the agent's tool call, nor read it as the person (C9b-5).
+    await expect(createInSessionContextResolver(resolveAgentHome(AGENT_PATH))()).resolves.toEqual({
+      agentIdentityPresented: true,
+    });
   });
 });

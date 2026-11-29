@@ -26,7 +26,6 @@ import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
 import { getBindingTools } from './binding-tools.js';
-import { getMeshTools } from './mesh/mesh-tool-definitions.js';
 import { getAgentTools } from './agent-tools.js';
 import { getExtensionTools } from './extension-tools.js';
 import {
@@ -76,16 +75,6 @@ export {
   createBindingListSessionsHandler,
 } from './binding-tools.js';
 export { createCreateAgentHandler } from './agent-tools.js';
-export {
-  createMeshDiscoverHandler,
-  createMeshRegisterHandler,
-  createMeshListHandler,
-  createMeshDenyHandler,
-  createMeshUnregisterHandler,
-  createMeshStatusHandler,
-  createMeshInspectHandler,
-  createMeshQueryTopologyHandler,
-} from './mesh-tools.js';
 export {
   createListExtensionsHandler,
   createGetExtensionErrorsHandler,
@@ -267,8 +256,6 @@ export function handRegisteredInSessionToolSet(
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
     ...getBindingTools(deps),
-    // The roster's cursor is sealed to the agent this session speaks for (DOR-5480).
-    ...getMeshTools(deps, () => readerOfHome(identity)),
     ...getAgentTools(deps),
     // The same provenance the task tools read: present in a session, so a
     // Trusted install approves an extension an agent at Full creates (ADR 261006-225605,

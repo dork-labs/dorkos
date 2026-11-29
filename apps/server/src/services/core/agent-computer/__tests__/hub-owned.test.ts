@@ -143,8 +143,8 @@ describe('the gates that run actions', () => {
     });
   });
 
-  // The tasks tools (C9a) and the chat-connection tools (C9b) moved onto the registry gated by
-  // their old names: the hub still owns every write, refused by those names before any handler
+  // The tasks tools (C9a), the chat-connection and the agent directory tools (C9b) moved onto
+  // the registry gated by their old names: the hub still owns every write, refused by those names before any handler
   // runs, and before the check that the service runs here.
   it.each([
     ['tasks.create_task', 'tasks_create', 'schedules'],
@@ -153,6 +153,9 @@ describe('the gates that run actions', () => {
     ['relay.enable_adapter', 'relay_enable_adapter', 'connections'],
     ['relay.disable_adapter', 'relay_disable_adapter', 'connections'],
     ['relay.reload_adapters', 'relay_reload_adapters', 'connections'],
+    ['mesh.register_folder', 'mesh_register', 'agents'],
+    ['mesh.deny_path', 'mesh_deny', 'agents'],
+    ['mesh.unregister_agent', 'mesh_unregister', 'agents'],
   ])('refuses %s as %s, before it runs', async (id, gateId, what) => {
     const registry = composeCapabilityRegistryForDocs();
     const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);

@@ -2583,7 +2583,7 @@
     "apps/server/src/services/core/__tests__/mcp-adapter-tools.test.ts": 11,
     "apps/server/src/services/core/__tests__/mcp-agent-tools.test.ts": 21,
     "apps/server/src/services/core/__tests__/mcp-binding-tools.test.ts": 31,
-    "apps/server/src/services/core/__tests__/mcp-mesh-tools.test.ts": 29,
+    "apps/server/src/services/mesh/agent-tools/__tests__/mesh-tools.test.ts": 29,
     "apps/server/src/services/core/__tests__/mcp-relay-notify-tools.test.ts": 22,
     "apps/server/src/services/core/__tests__/mcp-relay-tools.test.ts": 10,
     "apps/server/src/services/core/__tests__/mcp-resources.test.ts": 62,

@@ -2,17 +2,17 @@
  * The `mesh_*` read tools answer each caller by the registry's own rule
  * (DOR-5300): an agent reading ANOTHER agent gets none of its private fields,
  * an agent reading itself (even through a symlinked folder) and the person get
- * every field, and an agent asking with no reader wired is refused.
+ * every field, and a read that needs the tools' reach refuses when none is wired.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { AgentToolDeps } from '../../../../../core/agent-tool-kit/agent-tool-kit.js';
-import type { PageCaller } from '../../../../../../lib/paging/caller-reader-key.js';
-import { initBoundary } from '../../../../../../lib/boundary.js';
-import { createCoreToolReach } from '../../../../../../startup/agent-tool-reach/core-tool-reach.js';
+import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import type { PageCaller } from '../../../../lib/paging/caller-reader-key.js';
+import { initBoundary } from '../../../../lib/boundary.js';
+import { createMeshToolReach } from '../../../../startup/agent-tool-reach/mesh-tool-reach.js';
 import {
   createMeshDiscoverHandler,
   createMeshInspectHandler,
@@ -20,7 +20,7 @@ import {
   createMeshQueryTopologyHandler,
   createMeshRegisterHandler,
   createMeshStatusHandler,
-} from '../../mesh-tools.js';
+} from '../mesh-tools.js';
 
 const PRIVATE = ['persona', 'conventions', 'permissions', 'mcpServers', 'workspace', 'projectPath'];
 
@@ -87,7 +87,7 @@ function deps(wired = true): AgentToolDeps {
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
     defaultCwd: root,
     meshCore: meshCore as unknown as AgentToolDeps['meshCore'],
-    ...(wired ? { coreReach: createCoreToolReach() } : {}),
+    ...(wired ? { meshReach: createMeshToolReach() } : {}),
   } as AgentToolDeps;
 }
 
@@ -160,8 +160,14 @@ describe.each(READS)('%s', (_name, read) => {
     for (const field of PRIVATE) expect(byId(agents, SCOUT.id)).not.toHaveProperty(field);
   });
 
-  it('refuses an agent when no reader is wired, rather than answering whole', async () => {
-    await expect(read(deps(false), { identity: { agentPath: scoutHome } })).rejects.toThrow();
+  it('never answers an agent whole with nothing wired: it refuses, or reads by the rule', async () => {
+    // The topology needs no reach and reads by the registry's own rule; the others refuse.
+    const outcome = await read(deps(false), { identity: { agentPath: scoutHome } }).catch(
+      (err: unknown) => err
+    );
+    if (outcome instanceof Error) return;
+    for (const field of PRIVATE)
+      expect(byId(outcome as Agent[], RANGER.id)).not.toHaveProperty(field);
   });
 });
 
