@@ -406,6 +406,24 @@ A source name rides in the path or, from the app, in `?name=`: a name saved by a
 
 See `contributing/marketplace-installs.md` for the full install pipeline, transaction semantics, and per-kind flow details.
 
+## Programs (`/api/programs`)
+
+A program is one of the owner's API keys, with what the owner set for it: a level, **Trust its words**, and what it may read (spec `send-to-an-agent` §8, DOR-5313). Four capabilities in `apps/server/src/services/core/auth/programs/program-capabilities.ts`, each `preview`, person-only, behind the person bar (`callerBar: 'person'`) and with no MCP surface. A caller the bar lets through with a key (with login off it lets one through) is refused `403 person_only` by the handler: a key never manages keys.
+
+| Method   | Path                        | Capability       | What it does                                                                     |
+| -------- | --------------------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `POST`   | `/api/programs`             | `program.create` | Make a key with a name, level, switch and reach. Answers `201` with the key once |
+| `GET`    | `/api/programs`             | `program.list`   | The owner's programs, newest made first, a page at a time (`cursor`, `limit`)    |
+| `PATCH`  | `/api/programs/{programId}` | `program.update` | Rename, or change the level, Trust its words or the reach                        |
+| `DELETE` | `/api/programs/{programId}` | `program.revoke` | Delete the key and its settings; its next request gets `401`. Answers `204`      |
+
+- **What waits for "Confirm it's you."** `program.create`, and a `program.update` that gives the program more, take the front-door confirm-first hold (`428`, then the step-up routes). "More" is decided on the server from the stored program, never the request: a looser level, Trust its words turned on, or reach widened from `own` to `all`, each alone or in any mix. The hold binds to the exact input and to the program as the sheet showed it, so a confirmation cannot be spent on another program, a wider change, or a program that changed while the sheet was up (`412`). Revoking, and an update that only lowers, narrows or renames, run at once.
+- **The key.** Only `program.create`'s answer carries it, in `key` (`readOnly` and `x-sensitive` in the API document, a placeholder example). The door and the step-up confirm answer with `Cache-Control: no-store`. No list, update, problem detail, log line or audit row carries a key or its first characters.
+- **`programId`** is the key's record id. An unknown id and another account's id answer the same `404`.
+- **The command line's own key** (`<dork home>/api-key`, read at boot and whenever the file changes) is never raised or trusted: such an update answers `400 invalid_request`, "This is the command line’s own key. Make a separate key to do more." It may still be renamed or lowered, and `savedKey` marks it in a program's view.
+- **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level. Boot tells the owner, by name, in one Inbox notice (`program.carried_over`), until each one's reach is set.
+- The CLI's one verb is `dorkos program list`. A call carrying a key is that program, so it is told "Programs are managed in the app, in Settings."
+
 ## SSE Streaming
 
 ### POST /api/sessions/:id/messages
