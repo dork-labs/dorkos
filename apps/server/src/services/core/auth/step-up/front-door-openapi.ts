@@ -41,6 +41,9 @@ export const HELD_WRITES = new Set([
   'put /api/heartbeats/triage-credits',
   'post /api/mcp-servers',
   'put /api/mcp-servers/{name}',
+  // Making a program, and giving one more (DOR-5313).
+  'post /api/programs',
+  'patch /api/programs/{programId}',
   'post /api/tasks',
   'patch /api/tasks/{id}',
   'patch /api/mesh/agents/{id}',

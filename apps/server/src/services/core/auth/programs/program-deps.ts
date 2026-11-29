@@ -1,0 +1,54 @@
+/**
+ * The programs' deps as boot builds them (DOR-5313): the database, the
+ * command line's saved key, the install owner and keys made through Better
+ * Auth's server API. Building them runs the boot sweep.
+ *
+ * @module services/core/auth/programs/program-deps
+ */
+import type { Db } from '@dorkos/db';
+
+import { logger } from '../../../../lib/logger.js';
+import { getAuth } from '../index.js';
+import type { RecordAuditInput } from '../../../audit/audit-trail.js';
+import type { ProgramDeps } from './program-capabilities.js';
+import { noOwnerRefusal } from './program-refusals.js';
+import { deleteProgram, sweepOrphanedPrograms } from './program-store.js';
+import { createSavedKeyRef } from './saved-key.js';
+
+/**
+ * The programs' deps, as boot builds them: the database, the saved key read at
+ * once, the owner from the reader boot holds and keys made through Better
+ * Auth's server API. Building them also runs the boot sweep (rows whose key
+ * is gone).
+ *
+ * @param db - The server's database.
+ * @param dorkHome - The data folder, where the CLI saves its key.
+ * @param audit - Records an audit event in the request's scope; `recordAudit` at boot.
+ * @param ownerAccountId - The owner's account id reader boot already holds, or `null` before one exists.
+ */
+export function programDepsFor(
+  db: Db,
+  dorkHome: string,
+  audit: (input: RecordAuditInput) => void,
+  ownerAccountId: () => string | null
+): { programDeps: ProgramDeps } {
+  const savedKey = createSavedKeyRef(db, dorkHome);
+  void savedKey.refresh();
+  const swept = sweepOrphanedPrograms(db);
+  if (swept > 0) logger.info('[Programs] Removed settings left by deleted keys', { count: swept });
+  return {
+    programDeps: {
+      db,
+      savedKey,
+      ownerId: () => ownerAccountId() ?? undefined,
+      createKey: async (ownerId, name) => {
+        const auth = getAuth();
+        if (!auth) throw noOwnerRefusal();
+        const created = await auth.api.createApiKey({ body: { userId: ownerId, name } });
+        return { id: created.id, key: created.key };
+      },
+      removeKey: (keyId) => deleteProgram(db, keyId),
+      audit,
+    },
+  };
+}

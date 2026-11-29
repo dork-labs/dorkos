@@ -247,6 +247,10 @@ export function conformanceSampleInputs(
       connection: { transport: 'stdio', command: 'npx', args: ['-y', 'conformance-mcp@1.0.0'] },
     },
     'mcp.remove_global_server': { name: 'conformance-srv' },
+    // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
+    'program.create': { name: 'Conformance' },
+    'program.update': { programId: 'conformance-key', name: 'Conformance' },
+    'program.revoke': { programId: 'conformance-key' },
     // Behind the account-decision bar: refused before the handler without the mount's proof.
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },

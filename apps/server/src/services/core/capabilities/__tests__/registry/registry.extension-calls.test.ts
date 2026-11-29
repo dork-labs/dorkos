@@ -315,6 +315,8 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       ['heartbeat.choose_triage_credits', 'account-owner'],
       ['mcp.add_global_server', 'front-door'],
       ['mcp.replace_global_server', 'front-door'],
+      ['program.create', 'front-door'],
+      ['program.update', 'front-door'],
     ]);
     expect(Object.fromEntries(declaring)).toEqual(Object.fromEntries(CONFIRM_FIRST_CAPABILITY_IDS));
   });

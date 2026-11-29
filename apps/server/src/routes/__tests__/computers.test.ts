@@ -143,6 +143,18 @@ describe('computer owner routes', () => {
     expect(lost.status).toBe(409);
     expect(lost.body.code).toBe('computer_control_lost');
   });
+  it('refuses a program’s read with login off: a key is never the person (DOR-5313)', async () => {
+    const config = UserConfigSchema.parse({ version: 1 });
+    config.auth.enabled = false;
+    vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
+    const headers = { 'x-fixture-user': 'api-key', 'X-Client-Id': 'web-tab-a' };
+    const program = await request(server).get('/api/computers').set(headers);
+    expect(program.status).toBe(403);
+    expect(program.body.code).toBe('person_only');
+    expect(service.status).not.toHaveBeenCalled();
+    const app = await request(server).get('/api/computers').set({ 'X-Client-Id': 'web-tab-a' });
+    expect(app.status).toBe(200);
+  });
   it('validates closed public DTOs and never serializes an accidental credential', async () => {
     vi.mocked(service.status).mockResolvedValueOnce({
       ...status,
