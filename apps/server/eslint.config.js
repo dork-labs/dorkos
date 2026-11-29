@@ -45,6 +45,18 @@ const REGISTRY_BIND_BANS = [
   },
 ];
 
+// Only the startup step that builds the owner's account id reader may hand it to the
+// capability caller (DOR-5313; Security t2d, the same ruling as the other slot setters):
+// any other module setting it could make a person caller name another account. Tests
+// may set it. Rides `@typescript-eslint/no-restricted-imports`, so every block below
+// that sets that rule restates it.
+const CALLER_OWNER_READER_SLOT_BAN = {
+  regex: '(?:^|/)capability-caller(?:\\.js)?$',
+  importNames: ['setCallerOwnerReader'],
+  message:
+    "Only startup/steps/core-stores.ts hands the capability caller the owner's account id reader (DOR-5313).",
+};
+
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
 // so every block below that configures `no-restricted-imports` must restate
@@ -573,7 +585,7 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [MIDDLEWARE_BAN, ...REGISTRY_BIND_BANS] },
+        { patterns: [MIDDLEWARE_BAN, ...REGISTRY_BIND_BANS, CALLER_OWNER_READER_SLOT_BAN] },
       ],
     },
   },
@@ -591,7 +603,32 @@ export default defineConfig([
       'src/startup/**/*.{ts,tsx}',
       'src/services/spaces/**/*.{ts,tsx}',
     ],
-    ignores: ['src/startup/steps/capabilities.ts', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    ignores: [
+      'src/startup/steps/capabilities.ts',
+      'src/startup/steps/core-stores.ts',
+      'src/**/__tests__/**',
+      'src/**/*.test.{ts,tsx}',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [...REGISTRY_BIND_BANS, CALLER_OWNER_READER_SLOT_BAN] },
+      ],
+    },
+  },
+  // The step that binds the registry still may not set the caller's owner reader.
+  {
+    files: ['src/startup/steps/capabilities.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [CALLER_OWNER_READER_SLOT_BAN] },
+      ],
+    },
+  },
+  // The step that sets the caller's owner reader still may not bind the registry.
+  {
+    files: ['src/startup/steps/core-stores.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { patterns: REGISTRY_BIND_BANS }],
     },
