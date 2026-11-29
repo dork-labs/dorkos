@@ -28,7 +28,7 @@
  *
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

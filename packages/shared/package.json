@@ -513,6 +513,14 @@
       "types": "./src/turn-hand-over.ts",
       "default": "./dist/turn-hand-over.js"
     },
+    "./room-session-copy": {
+      "types": "./src/room-session-copy.ts",
+      "default": "./dist/room-session-copy.js"
+    },
+    "./session-activity": {
+      "types": "./src/session-activity.ts",
+      "default": "./dist/session-activity.js"
+    },
     "./bounded-json": {
       "types": "./src/bounded-json.ts",
       "default": "./dist/bounded-json.js"

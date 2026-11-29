@@ -537,9 +537,9 @@ The `config.json` file controls rate limiting, circuit breakers, and backpressur
 | `GET`    | `/api/relay/adapters/catalog`         | List available bridge types                      |
 | `GET`    | `/api/relay/adapters/:id`             | Get a single bridge's status                     |
 | `POST`   | `/api/relay/adapters/reload`          | Hot-reload bridge configuration                  |
-| `POST`   | `/api/relay/adapters/test`            | Test a bridge configuration before saving it     |
-| `POST`   | `/api/relay/adapters/:id/enable`      | Enable a bridge                                  |
-| `POST`   | `/api/relay/adapters/:id/disable`     | Disable a bridge                                 |
+| `POST`   | `/api/relay/adapters/config-tests`    | Test a bridge configuration before saving it     |
+| `PUT`    | `/api/relay/adapters/:id/enabled`     | Enable a bridge                                  |
+| `DELETE` | `/api/relay/adapters/:id/enabled`     | Disable a bridge                                 |
 | `GET`    | `/api/relay/bindings`                 | List bridge-to-agent bindings                    |
 | `POST`   | `/api/relay/bindings`                 | Create a bridge-to-agent binding                 |
 | `DELETE` | `/api/relay/bindings/:id`             | Remove a binding                                 |

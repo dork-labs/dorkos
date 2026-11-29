@@ -3,7 +3,7 @@
  * "Stop trusting" pins what is on to that exact copy (security review of
  * DOR-2527, spec `flow-multiproject` §9.2-9.3).
  *
- * The attack this pins: before, `reload()` (and so `POST /api/extensions/reload`,
+ * The attack this pins: before, `reload()` (and so `POST /api/extensions/rescans`,
  * `reload_extensions`, a working-directory change) re-picked which copy of an
  * id is the record, but never restarted its server half, so the code of a
  * replaced copy kept running under the new copy's name.

@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import path from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

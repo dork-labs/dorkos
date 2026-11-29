@@ -4,7 +4,7 @@
  * Full objects retain defaults, refinements and strict top-level validation.
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

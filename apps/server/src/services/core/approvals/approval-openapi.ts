@@ -3,13 +3,20 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../openapi/problem-openapi.js';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
+import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
-  PendingApprovalsResponseSchema,
+  PendingApprovalsPageSchema,
   ApprovalFullDetailResponseSchema,
   ApprovalDecisionBodySchema,
   ApprovalDecisionResponseSchema,
-  DeclinedHookApprovalsResponseSchema,
+  DeclinedHookApprovalsPageSchema,
 } from '@dorkos/shared/approval-schemas';
+
+/** A page query the list can't page by. */
+const PAGE_REFUSED = problemResponse(
+  '`invalid_request`: `limit` is out of range, the query has another field, or the cursor was ' +
+    'not given by this list'
+);
 
 /** Register approval reads and person-only answers. */
 export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
@@ -20,12 +27,15 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
     summary: 'List approvals waiting on a person',
     description:
       'Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests ' +
-      'are excluded, and no response here ever carries token material.',
+      'are excluded, and no response here ever carries token material. A page at a time: pass ' +
+      '`nextCursor` back as `cursor` for the next page; null on the last one.',
+    request: { query: PageQuerySchema },
     responses: {
+      400: PAGE_REFUSED,
       500: INTERNAL_ERROR_RESPONSE,
       200: {
-        description: 'Pending approvals',
-        content: { 'application/json': { schema: PendingApprovalsResponseSchema } },
+        description: 'One page of the pending approvals',
+        content: { 'application/json': { schema: PendingApprovalsPageSchema } },
       },
     },
   });
@@ -152,12 +162,17 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
     path: '/api/approvals/declined-hooks',
     tags: ['Approvals'],
     summary: 'Read individual declined hook requests',
-    description: 'Person-only history. No tokens or saved full request objects are returned.',
+    description:
+      'Person-only history, newest decision first: the latest decline of each package in each ' +
+      'folder. No tokens or saved full request objects are returned. A page at a time: pass ' +
+      '`nextCursor` back as `cursor` for the next page; null on the last one.',
+    request: { query: PageQuerySchema },
     responses: {
       200: {
-        description: 'Declined hook requests',
-        content: { 'application/json': { schema: DeclinedHookApprovalsResponseSchema } },
+        description: 'One page of the declined hook requests',
+        content: { 'application/json': { schema: DeclinedHookApprovalsPageSchema } },
       },
+      400: PAGE_REFUSED,
       401: problemResponse('`unauthenticated`: sign-in required'),
       403: problemResponse('`person_only`: a person must read this history'),
     },

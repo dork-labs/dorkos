@@ -11,6 +11,8 @@ import { NotificationStore } from '../../services/notifications/notification-sto
 import { NotificationService } from '../../services/notifications/notification-service.js';
 import { createNotificationsRoutes } from '../notifications.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -33,7 +35,11 @@ function buildApp(
   options: { user?: RequestUser; agentIdentity?: { agentId: string } } = {}
 ): RequestListener {
   return honoGroupListener(
-    { path: '/api/notifications', routes: createNotificationsRoutes(service) },
+    [
+      // The history is `notifications.list` on the capability mount (DOR-4978).
+      capabilityGroup(notificationReadDomain, { notificationReadDeps: { service } }),
+      { path: '/api/notifications', routes: createNotificationsRoutes(service) },
+    ],
     {
       before: async (c, next) => {
         if (options.user) c.set('user', options.user);

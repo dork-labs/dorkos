@@ -4,7 +4,7 @@
  * binding to route to.
  *
  * - `GET  /api/relay/unclaimed-chats?status=pending` — list (default `pending`).
- * - `POST /api/relay/unclaimed-chats/:id/claim` — create a binding onto an
+ * - `POST /api/relay/unclaimed-chats/:id/binding` — create a binding onto an
  *   agent, through the SAME uniqueness-checked `BindingStore.create()` path
  *   Part 2 uses — a race against a manually created binding 409s identically.
  *   `{ bridge: true }` is the claim card's primary action, "Answer in a
@@ -78,13 +78,13 @@ export interface UnclaimedChatsRouterDeps {
   leaveChat?: (adapterId: string, chatId: string) => Promise<void>;
 }
 
-/** Body for `POST /:id/claim` — the binding fields `claim` cannot derive from the unclaimed row. */
+/** Body for `POST /:id/binding` — the binding fields `claim` cannot derive from the unclaimed row. */
 const ClaimRequestSchema = z.object({
   agentId: z.string().min(1),
   sessionStrategy: SessionStrategySchema.optional(),
   permissionMode: PermissionModeSchema.optional(),
   label: z.string().optional(),
-  /** See {@link module:routes/unclaimed-chats}'s `POST /:id/claim` doc. */
+  /** See {@link module:routes/unclaimed-chats}'s `POST /:id/binding` doc. */
   bridge: z.boolean().optional(),
 });
 
@@ -244,7 +244,7 @@ export function createUnclaimedChatsRoutes(deps: UnclaimedChatsRouterDeps): Hono
     return c.json({ binding: bridged }, 201);
   };
   // A claim that starts the route looser than the default waits for the owner (DOR-4355).
-  router.post('/:id/claim', (c) => {
+  router.post('/:id/binding', (c) => {
     const claim = ClaimRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
     return holdBindingRaise(
       c,

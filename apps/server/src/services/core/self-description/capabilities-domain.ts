@@ -93,7 +93,7 @@ function requireRegistry(deps: CapabilityDeps): CapabilityRegistry {
  */
 export const UNREGISTERED_TOOL_FAMILIES: readonly string[] = [
   // `tasks` left with C9a: the five tasks tools are capabilities now, in the catalog.
-  'relay',
+  // `relay` left with C9b-3: the chat-connection tools (`relay_*_adapter(s)`) are in it too.
   'mesh',
   'binding',
   'trace',

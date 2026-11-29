@@ -50,6 +50,7 @@ import {
 import { projectInSessionCard } from './in-session-card.js';
 import { canRaiseApproval } from './permission-enforcement.js';
 import type { ApprovalService } from '../approvals/index.js';
+import { capabilityRuns } from './declarations/requires.js';
 
 /**
  * What the IN-SESSION MCP surface threads through a tool call that the
@@ -105,7 +106,10 @@ export function capabilitiesForMcpServer(
   registry: CapabilityRegistry,
   server: McpServerId
 ): CapabilityDefinition[] {
-  return registry.capabilities.filter((cap) => cap.surfaces.mcp?.servers.includes(server));
+  // Only what runs here: a capability whose service is off is listed on no server (C9b).
+  return registry.capabilities.filter(
+    (cap) => cap.surfaces.mcp?.servers.includes(server) && capabilityRuns(registry, cap)
+  );
 }
 
 /**

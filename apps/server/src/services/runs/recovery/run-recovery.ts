@@ -261,6 +261,18 @@ export class RunRecovery {
   }
 
   /**
+   * The first run of a run's chain (§7.3): itself, unless it continues one a
+   * restart ended. A chat message's receipt keeps its sender's limits under
+   * its first run's id, so the dispatcher reads a continuation's limits there
+   * (the launch gate's `firstRunOf`).
+   *
+   * @param runId - Any run id, or a queue row's id (which answers nothing).
+   */
+  firstRunOf(runId: string): string | undefined {
+    return this.deps.store.get(runId)?.chainId;
+  }
+
+  /**
    * Let a lost-work record go, by its wake's key. A no-op for one this boot
    * never read.
    *

@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe('turning a chat connection back on', () => {
   it('holds the owner’s enable, names the connection, and runs it once confirmed', async () => {
-    const held = await owner.call('post', '/api/relay/adapters/tg/enable', 'own-tunnel');
+    const held = await owner.call('put', '/api/relay/adapters/tg/enabled', 'own-tunnel');
     expect(held.status).toBe(428);
     expect(manager.enable).not.toHaveBeenCalled();
     const view = await owner.call('get', `/api/step-up/${held.body.heldActionId}`, 'own-tunnel');
@@ -46,7 +46,7 @@ describe('turning a chat connection back on', () => {
 
   it('refuses an agent it cannot identify, and turns nothing on', async () => {
     const res = await owner
-      .call('post', '/api/relay/adapters/tg/enable', 'own-tunnel')
+      .call('put', '/api/relay/adapters/tg/enabled', 'own-tunnel')
       .set('X-DorkOS-Agent', 'made-up-unknown-token');
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();
@@ -57,7 +57,7 @@ describe('turning a chat connection back on', () => {
   // lands just after the person turns it off can't switch it back on.
   it('answers at once for a connection that is already on, and changes nothing', async () => {
     adapter.enabled = true;
-    const res = await owner.call('post', '/api/relay/adapters/tg/enable', 'own-tunnel');
+    const res = await owner.call('put', '/api/relay/adapters/tg/enabled', 'own-tunnel');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
     expect(manager.enable).not.toHaveBeenCalled();

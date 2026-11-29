@@ -475,7 +475,7 @@ describe('an agent raising a chat route', () => {
 
   it('still refuses an agent pointing a route at another agent: no card for that yet', async () => {
     const res = await request(app())
-      .post(`/api/relay/bindings/${routeId}/move`)
+      .patch(`/api/relay/bindings/${routeId}`)
       .set(...AGENT)
       .send({ agentId: 'agent-b' });
     expect(res.status).toBe(403);

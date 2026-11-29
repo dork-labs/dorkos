@@ -8,6 +8,7 @@
 import type { CapabilityDefinition, CapabilityWifiMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
 import { assertGateActionId } from './gate-action.js';
+import { assertRequires } from './requires.js';
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -79,12 +80,13 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
 export function assertNarrowDeclarations(
   capability: Pick<
     CapabilityDefinition,
-    'id' | 'cancelWindow' | 'wifi' | 'confirmFirst' | 'surfaces' | 'gateActionId'
+    'id' | 'cancelWindow' | 'wifi' | 'confirmFirst' | 'surfaces' | 'gateActionId' | 'requires'
   >
 ): void {
   const { id } = capability;
   assertCallerBar(capability);
   assertGateActionId(capability);
+  assertRequires(capability);
   if (capability.cancelWindow && !CANCEL_WINDOW_CAPABILITY_IDS.has(id)) {
     throw new Error(`Capability registry: "${id}" may not declare a cancel window.`);
   }

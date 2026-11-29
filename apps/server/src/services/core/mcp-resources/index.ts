@@ -42,6 +42,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import type { CapabilityRegistry } from '../capabilities/index.js';
+import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 import { registerSessionResources } from './session-resources.js';
 import { registerAgentResources } from './agent-resources.js';
 import { registerSkillResources } from './skill-resources.js';
@@ -62,15 +63,18 @@ import { registerCapabilitiesResource } from './capabilities-resource.js';
  * @param projectDir - Absolute directory the session and skill reads are scoped
  *   to: the session's own working directory in-session, the server's default
  *   project on the external surface.
+ * @param caller - Who reads through this server, for what the agent resources
+ *   leave out: the session's agent in-session, the request's caller on `/mcp`.
  */
 export function registerDorkOsResources(
   server: McpServer,
   deps: AgentToolDeps,
   registry: CapabilityRegistry,
-  projectDir: string
+  projectDir: string,
+  caller: PageCaller = {}
 ): void {
   registerSessionResources(server, deps, projectDir);
-  registerAgentResources(server, deps);
+  registerAgentResources(server, deps, caller);
   registerSkillResources(server, projectDir);
   registerCapabilitiesResource(server, registry);
 

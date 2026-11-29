@@ -20,6 +20,7 @@ import type {
   anotherAgentAsks,
   withoutPrivateToTheAgent,
 } from '../../../mesh/doors/agent-current-capability.js';
+import type { forReader } from '../../../mesh/doors/mesh-read-capabilities.js';
 
 /** The helpers the core tools call in other domains. */
 export interface CoreToolReach {
@@ -34,6 +35,11 @@ export interface CoreToolReach {
   anotherAgentAsks: typeof anotherAgentAsks;
   /** An agent's file as another agent reads it, with the fields `agent.current` leaves out. */
   withoutPrivateToTheAgent: typeof withoutPrivateToTheAgent;
+  /**
+   * What a caller may read of each registered agent, as the registry's reads
+   * decide it: the `mesh_*` tools filter by the same rule (DOR-5300).
+   */
+  forReader: typeof forReader;
 }
 
 /**

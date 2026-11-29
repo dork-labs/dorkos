@@ -401,10 +401,10 @@ export function createSystemMethods(baseUrl: string) {
       inference: DoeInferenceConfig,
       secret: string
     ): Promise<{ ok: true; hasKey: boolean }> {
-      return fetchJSON(baseUrl, '/runtimes/doe/credential', {
-        method: 'POST',
-        body: JSON.stringify({ inference, secret }),
-      });
+      return api.call('runtimes.createCredential', {
+        path: { type: 'doe' },
+        body: { inference, secret },
+      }) as Promise<{ ok: true; hasKey: boolean }>;
     },
     getDoeCreditsModels(protocol: DoeInferenceConfig['protocol']): Promise<DoeCreditsCatalog> {
       return fetchJSON(
@@ -413,11 +413,10 @@ export function createSystemMethods(baseUrl: string) {
       );
     },
     storeRuntimeCredential(type: string, secret: string): Promise<StoreCredentialResult> {
-      return fetchJSON<StoreCredentialResult>(
-        baseUrl,
-        `/runtimes/${encodeURIComponent(type)}/credential`,
-        { method: 'POST', body: JSON.stringify({ secret }) }
-      );
+      return api.call('runtimes.createCredential', {
+        path: { type },
+        body: { secret },
+      }) as Promise<StoreCredentialResult>;
     },
 
     storeProviderCredential(
@@ -425,10 +424,9 @@ export function createSystemMethods(baseUrl: string) {
       secret: string,
       baseURL?: string | null
     ): Promise<StoreCredentialResult> {
-      return fetchJSON<StoreCredentialResult>(baseUrl, '/runtimes/opencode/provider/credential', {
-        method: 'POST',
-        body: JSON.stringify({ providerId, secret, baseURL: baseURL ?? null }),
-      });
+      return api.call('runtimes.createOpencodeProviderCredential', {
+        body: { providerId, secret, baseURL: baseURL ?? null },
+      }) as Promise<StoreCredentialResult>;
     },
 
     async getOpenCodeDirectSetup(): Promise<OpenCodeDirectSetup> {
@@ -472,16 +470,13 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     storeOpenRouterKey(key: string): Promise<OpenRouterKeyResult> {
-      return fetchJSON<OpenRouterKeyResult>(baseUrl, '/runtimes/opencode/openrouter/key', {
-        method: 'POST',
-        body: JSON.stringify({ key }),
-      });
+      return api.call('runtimes.createOpencodeOpenrouterKey', {
+        body: { key },
+      }) as Promise<OpenRouterKeyResult>;
     },
 
-    startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
-      return fetchJSON<OpenRouterOAuthStart>(baseUrl, '/runtimes/opencode/openrouter/oauth/start', {
-        method: 'POST',
-      });
+    async startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
+      return (await api.call('runtimes.start_openrouter_sign_in', {})) as OpenRouterOAuthStart;
     },
 
     detectOllama(): Promise<OllamaStatus> {
@@ -517,12 +512,12 @@ export function createSystemMethods(baseUrl: string) {
 
     // ── Tunnel ────────────────────────────────────────────────────────────
 
-    startTunnel(): Promise<{ url: string }> {
-      return fetchJSON<{ url: string }>(baseUrl, '/tunnel/start', { method: 'POST' });
+    async startTunnel(): Promise<{ url: string }> {
+      return (await api.call('tunnel.open_tunnel', {})) as { url: string };
     },
 
     async stopTunnel(): Promise<void> {
-      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel/stop', { method: 'POST' });
+      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel', { method: 'DELETE' });
     },
 
     // ── Admin ─────────────────────────────────────────────────────────────

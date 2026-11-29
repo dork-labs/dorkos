@@ -64,7 +64,7 @@ async function arrangeChatWithAgentAccess(
     (candidate) => candidate.capabilityClassification === 'read'
   );
   expect(read).toBeTruthy();
-  const apply = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/apply`, {
+  const apply = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/revisions`, {
     data: {
       previewId: preview.previewId,
       grants: [{ agentId, operationRevisionIds: [read!.operationRevisionId] }],

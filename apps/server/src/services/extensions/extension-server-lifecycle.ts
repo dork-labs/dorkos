@@ -286,7 +286,7 @@ export class ExtensionServerLifecycle {
    *
    * Every route, tool, and internal flow that can make DorkOS execute an
    * extension's `server.ts` arrives here — startup (`ExtensionManager.initialize`),
-   * `enable` (reached by `POST /api/extensions/:id/enable`, a marketplace install
+   * `enable` (reached by `PUT /api/extensions/:id/enabled`, a marketplace install
    * via `install-plugin.ts`, and a Shape apply via `apply-shape.ts`),
    * `initializeServer` (`POST /api/extensions/:id/init-server`), and
    * `reloadExtension` (the `reload_extensions --id` tool). That is why the approval

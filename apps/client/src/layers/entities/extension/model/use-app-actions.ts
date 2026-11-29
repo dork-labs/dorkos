@@ -137,8 +137,8 @@ export function useAppActions(): AppActions {
   const setOn = useCallback(
     async (id: string, on: boolean) => {
       const res = await fetch(
-        `${resolveApiBaseUrl()}/extensions/${encodeURIComponent(id)}/${on ? 'enable' : 'disable'}`,
-        { method: 'POST' }
+        `${resolveApiBaseUrl()}/extensions/${encodeURIComponent(id)}/enabled`,
+        { method: on ? 'PUT' : 'DELETE' }
       ).catch(() => null);
       if (res === null || !res.ok) {
         // The server's own sentence (`detail`) says who can do it when a person bar refused it.

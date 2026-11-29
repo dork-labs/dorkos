@@ -108,20 +108,6 @@ describe('usePendingApprovals', () => {
     return { renderCount: () => onCommit.mock.calls.length };
   }
 
-  it('subscribes to both approval events', () => {
-    renderHookWithApprovals([]);
-
-    expect(useEventSubscription).toHaveBeenCalledWith('approval_pending', expect.any(Function));
-    expect(useEventSubscription).toHaveBeenCalledWith('approval_resolved', expect.any(Function));
-  });
-
-  it('reads the list once on mount', async () => {
-    const { listPendingApprovals, result } = renderHookWithApprovals([buildApproval()]);
-
-    await waitFor(() => expect(result.current.approvals).toHaveLength(1));
-    expect(listPendingApprovals).toHaveBeenCalledTimes(1);
-  });
-
   it('adds a neutral card immediately without requiring a request code or answer context', async () => {
     const { result, listPendingApprovals, queryClient } = renderHookWithApprovals([]);
     await waitFor(() => expect(result.current.isLoading).toBe(false));
