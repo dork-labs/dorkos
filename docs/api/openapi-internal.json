@@ -6679,8 +6679,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/session-relay/link": {
+    "/api/session-relay/hub-link": {
       "post": {
+        "operationId": "sessionRelay.link_hub",
         "tags": [
           "Session relay"
         ],
@@ -6853,7 +6854,6 @@
             }
           }
         },
-        "operationId": "sessionRelay.link",
         "x-stability": "internal"
       },
       "delete": {
@@ -7314,8 +7314,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/session-relay/passkeys/start": {
+    "/api/session-relay/passkeys/options": {
       "post": {
+        "operationId": "sessionRelay.start_passkey_enrolment",
         "tags": [
           "Session relay"
         ],
@@ -7464,7 +7465,6 @@
             }
           }
         },
-        "operationId": "sessionRelay.startPasskeys",
         "x-stability": "internal"
       }
     },
@@ -7474,7 +7474,7 @@
           "Session relay"
         ],
         "summary": "Pin the approvals passkey just made",
-        "description": "Takes the live enrol statement whether it passes or not. Accepts only the same bytes `/start` issued, unexpired, and a registration over `SHA-256` of them from the statement's origin and relying party, with the person verified, signing with ES256, EdDSA or RS256, and not already pinned. Sent by the loopback page `GET /relay-passkey`. Needs no session even when this computer asks for a password; instead a direct loopback caller with no forwarding header, an `Origin` that is exactly the return page's, and a JSON body. The single-use statement is the credential. Open like this only on a computer: on a hub this path needs a sign-in like any other.",
+        "description": "Takes the live enrol statement whether it passes or not. Accepts only the same bytes `/passkeys/options` issued, unexpired, and a registration over `SHA-256` of them from the statement's origin and relying party, with the person verified, signing with ES256, EdDSA or RS256, and not already pinned. Sent by the loopback page `GET /relay-passkey`. Needs no session even when this computer asks for a password; instead a direct loopback caller with no forwarding header, an `Origin` that is exactly the return page's, and a JSON body. The single-use statement is the credential. Open like this only on a computer: on a hub this path needs a sign-in like any other.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8877,8 +8877,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/owner-factors/passkeys/finish": {
+    "/api/owner-factors/passkeys": {
       "post": {
+        "operationId": "ownerFactors.add_passkey",
         "tags": [
           "Auth"
         ],
@@ -8950,17 +8951,17 @@
             }
           }
         },
-        "operationId": "ownerFactors.finishPasskeys",
         "x-stability": "internal"
       }
     },
-    "/api/owner-factors/authenticator/start": {
+    "/api/owner-factors/authenticator-setups": {
       "post": {
+        "operationId": "ownerFactors.start_authenticator_setup",
         "tags": [
           "Auth"
         ],
         "summary": "Start adding an authenticator app",
-        "description": "After a passkey check when this computer has a passkey, then \"Confirm it’s you\": a new secret and the address an authenticator app scans. It counts only once one of its codes is confirmed.",
+        "description": "After a passkey check when this computer has a passkey, then \"Confirm it’s you\": a new secret and the address an authenticator app scans. It counts only once one of its codes is confirmed at `POST /api/owner-factors/authenticators`, with the `id` answered here as its `setupId`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9054,34 +9055,36 @@
             }
           }
         },
-        "operationId": "ownerFactors.startAuthenticator",
         "x-stability": "internal"
       }
     },
-    "/api/owner-factors/authenticator/confirm": {
+    "/api/owner-factors/authenticators": {
       "post": {
+        "operationId": "ownerFactors.add_authenticator",
         "tags": [
           "Auth"
         ],
         "summary": "Confirm an authenticator app",
-        "description": "One good code from the app confirms it.",
+        "description": "One good code from the app confirms the setup `setupId` names, and it becomes a sign-in check.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "id": {
-                    "type": "string"
+                  "setupId": {
+                    "type": "string",
+                    "minLength": 1
                   },
                   "code": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "id",
+                  "setupId",
                   "code"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -9106,7 +9109,7 @@
             }
           },
           "400": {
-            "description": "The code did not match (`invalid_request`)",
+            "description": "Not `{ setupId, code }`, or the code did not match (`invalid_request`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9146,7 +9149,6 @@
             }
           }
         },
-        "operationId": "ownerFactors.confirmAuthenticator",
         "x-stability": "internal"
       }
     },

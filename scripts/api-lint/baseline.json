@@ -125,11 +125,10 @@
       "hub": 1,
       "local-browser": 4,
       "marketplace": 1,
-      "owner-factors": 3,
       "permissions": 1,
       "relay": 4,
       "runtimes": 3,
-      "session-relay": 3,
+      "session-relay": 1,
       "sessions": 2,
       "tunnel": 1
     }

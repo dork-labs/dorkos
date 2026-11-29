@@ -78,7 +78,7 @@ const EXCEPTIONS: Record<string, string> = {
   'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
   'cloud-communities POST /moves/:moveId/cancel': 'Cancels a move.',
   'session-relay-passkeys POST /finish':
-    'Consumes the one-use enrol statement from confirmed /start.',
+    'Consumes the one-use enrol statement from confirmed /options.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
   'session-relay-passkeys DELETE /:credentialId': 'Existing password check removes a passkey.',
   'config PUT /agents/defaultAgent': 'Changes a preference.',
@@ -87,10 +87,10 @@ const EXCEPTIONS: Record<string, string> = {
   'devices POST /sign-in-requests/:id/decline': 'Turns a device away; grants nothing.',
   'devices PUT /sessions/:id/runs-agents':
     'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
-  'owner-factors POST /passkeys/finish':
+  'owner-factors POST /passkeys':
     'Consumes the one-use challenge from the confirmed /passkeys/options.',
-  'owner-factors POST /authenticator/confirm':
-    'Confirms the secret the confirmed /authenticator/start made; needs its code.',
+  'owner-factors POST /authenticators':
+    'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'connector-management POST /reconciliation/previews':

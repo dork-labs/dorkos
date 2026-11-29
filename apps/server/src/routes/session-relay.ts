@@ -7,7 +7,7 @@
  * web and Unlink) are capabilities the mount serves on the same paths
  * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
  *
- * - `POST /link`, `PATCH /level` and `POST /resume`: behind
+ * - `POST /hub-link`, `PATCH /level` and `POST /resume`: behind
  *   {@link requirePersonAtThisComputer}, the owner using the app at this
  *   computer or signed in on an encrypted connection (DOR-3172), so neither
  *   the relay itself nor a plain-`http` Wi-Fi sign-in can link a computer,
@@ -311,7 +311,7 @@ export function createSessionRelayRoutes(deps: SessionRelayRouteDeps = liveDeps)
     await next();
   };
 
-  router.post('/link', on, async (c) => {
+  router.post('/hub-link', on, async (c) => {
     const refusal = refusePerson(c);
     if (refusal) return refusal;
     const parsed = SessionRelayLinkBodySchema.safeParse(readJsonBody(c));

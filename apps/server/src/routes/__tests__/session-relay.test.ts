@@ -191,19 +191,19 @@ const CODE = { linkCode: LINK_CODE, password: PASSWORD };
 const WRITES: Array<
   [string, (agent: ReturnType<typeof request>) => ReturnType<ReturnType<typeof request>['get']>]
 > = [
-  ['POST /link', (a) => a.post('/api/session-relay/link').send(CODE)],
+  ['POST /hub-link', (a) => a.post('/api/session-relay/hub-link').send(CODE)],
   [
     'PATCH /level',
     (a) => a.patch('/api/session-relay/level').send({ level: 'full', password: PASSWORD }),
   ],
   ['POST /pause', (a) => a.post('/api/session-relay/pause')],
   ['POST /resume', (a) => a.post('/api/session-relay/resume').send({ password: PASSWORD })],
-  ['DELETE /link', (a) => a.delete('/api/session-relay/link')],
+  ['DELETE /hub-link', (a) => a.delete('/api/session-relay/hub-link')],
   ['POST /presence/end', (a) => a.post('/api/session-relay/presence/end')],
 ];
 
 /** The writes the capability mount serves (DOR-4978); the rest ask for a password. */
-const ON_THE_MOUNT = ['POST /pause', 'DELETE /link', 'POST /presence/end'];
+const ON_THE_MOUNT = ['POST /pause', 'DELETE /hub-link', 'POST /presence/end'];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -370,9 +370,9 @@ describe.each(WRITES)('%s, the owner at this computer only', (label, send) => {
   });
 });
 
-describe('POST /api/session-relay/link', () => {
+describe('POST /api/session-relay/hub-link', () => {
   it('links for the owner at this computer, and records it without the code', async () => {
-    const res = await complete(request(app()).post('/api/session-relay/link').send(CODE));
+    const res = await complete(request(app()).post('/api/session-relay/hub-link').send(CODE));
     expect(res.status).toBe(200);
     expect(res.body.linked).toBe(true);
     expect(deps.link).toHaveBeenCalledWith({ linkCode: LINK_CODE, computerName: 'Studio Mac' });
@@ -388,7 +388,7 @@ describe('POST /api/session-relay/link', () => {
   it('refuses with no owner account, before reaching the hub', async () => {
     state.ownerId = null;
     const res = await request(app({ bare: true }))
-      .post('/api/session-relay/link')
+      .post('/api/session-relay/hub-link')
       .send(CODE);
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('conflict');
@@ -402,7 +402,7 @@ describe('POST /api/session-relay/link', () => {
     ['already-linked', 409],
   ] as const)('answers a %s refusal with its own sentence', async (reason, status) => {
     deps.link.mockResolvedValueOnce({ ok: false, reason });
-    const res = await complete(request(app()).post('/api/session-relay/link').send(CODE));
+    const res = await complete(request(app()).post('/api/session-relay/hub-link').send(CODE));
     expect(res.status).toBe(status);
     expect(res.body.code).toBe(status === 502 ? 'temporarily_unavailable' : 'conflict');
     expect(res.body).not.toHaveProperty('reason');
@@ -411,7 +411,7 @@ describe('POST /api/session-relay/link', () => {
   });
 
   it('refuses a body that is not a code', async () => {
-    const res = await request(app()).post('/api/session-relay/link').send({ linkCode: 42 });
+    const res = await request(app()).post('/api/session-relay/hub-link').send({ linkCode: 42 });
     expect(res.status).toBe(400);
     expect(deps.link).not.toHaveBeenCalled();
   });
@@ -445,7 +445,7 @@ describe('the owner’s switches on a linked computer', () => {
 
   it('unlinks with the network off: the pin is gone and the relay closed', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    const res = await request(app()).delete('/api/session-relay/link');
+    const res = await request(app()).delete('/api/session-relay/hub-link');
     expect(res.status).toBe(200);
     expect(res.body.linked).toBe(false);
     expect(readRelayPin(home)).toBeNull();
@@ -476,10 +476,10 @@ describe('the owner’s password, for every change that opens access wider', () 
   // password is what it cannot supply.
   it.each([
     [
-      'POST /link',
+      'POST /hub-link',
       (password?: string) =>
         request(app({ bare: true }))
-          .post('/api/session-relay/link')
+          .post('/api/session-relay/hub-link')
           .send(
             password === undefined ? { linkCode: LINK_CODE } : { linkCode: LINK_CODE, password }
           ),
@@ -499,7 +499,7 @@ describe('the owner’s password, for every change that opens access wider', () 
           .send(password === undefined ? {} : { password }),
     ],
   ])('%s needs a bound browser and a separate password confirmation', async (label, send) => {
-    if (label === 'POST /link') clearRelayPin(home);
+    if (label === 'POST /hub-link') clearRelayPin(home);
     else await updateRelayPin({ paused: true }, home);
     const before = readRelayPin(home);
 
@@ -522,7 +522,7 @@ describe('the owner’s password, for every change that opens access wider', () 
   it('asks for it even with the owner’s browser session', async () => {
     state.login = true;
     const res = await request(app({ user: OWNER_COOKIE }))
-      .post('/api/session-relay/link')
+      .post('/api/session-relay/hub-link')
       .send({ linkCode: LINK_CODE });
     expect(res.status).toBe(428);
     expect(res.body.code).toBe('step_up_required');
@@ -531,10 +531,10 @@ describe('the owner’s password, for every change that opens access wider', () 
   it('answers the throttle and a missing owner password with their own sentences', async () => {
     clearRelayPin(home);
     deps.checkPassword.mockResolvedValueOnce('too-many-attempts');
-    const throttled = await complete(request(app()).post('/api/session-relay/link').send(CODE));
+    const throttled = await complete(request(app()).post('/api/session-relay/hub-link').send(CODE));
     expect(throttled.status).toBe(429);
     deps.checkPassword.mockResolvedValueOnce('no-password');
-    const none = await complete(request(app()).post('/api/session-relay/link').send(CODE));
+    const none = await complete(request(app()).post('/api/session-relay/hub-link').send(CODE));
     expect(none.status).toBe(409);
     expect(none.body.detail).toBe('Set a password for this computer’s owner first.');
     expect(deps.link).not.toHaveBeenCalled();
@@ -546,7 +546,7 @@ describe('the owner’s password, for every change that opens access wider', () 
       (await request(app()).patch('/api/session-relay/level').send({ level: 'chat' })).status
     ).toBe(200);
     expect((await request(app()).post('/api/session-relay/pause')).status).toBe(200);
-    expect((await request(app()).delete('/api/session-relay/link')).status).toBe(200);
+    expect((await request(app()).delete('/api/session-relay/hub-link')).status).toBe(200);
     expect(deps.checkPassword).not.toHaveBeenCalled();
     expect(readRelayPin(home)).toBeNull();
   });
@@ -556,7 +556,7 @@ describe('changes to the pin run one at a time', () => {
   it('a resume racing an unlink never brings the pin back', async () => {
     await writeRelayPin({ ...PIN, paused: true }, home);
     const [unlinked, resumed] = await Promise.all([
-      request(app()).delete('/api/session-relay/link'),
+      request(app()).delete('/api/session-relay/hub-link'),
       complete(request(app()).post('/api/session-relay/resume').send({})),
     ]);
     expect(unlinked.status).toBe(200);
@@ -574,8 +574,8 @@ describe('changes to the pin run one at a time', () => {
       }),
     });
     const results = await Promise.all([
-      complete(request(app()).post('/api/session-relay/link').send(CODE)),
-      complete(request(app()).post('/api/session-relay/link').send(CODE)),
+      complete(request(app()).post('/api/session-relay/hub-link').send(CODE)),
+      complete(request(app()).post('/api/session-relay/hub-link').send(CODE)),
     ]);
     expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
   });

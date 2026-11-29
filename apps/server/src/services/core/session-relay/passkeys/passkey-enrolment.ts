@@ -2,7 +2,7 @@
  * Adding an approvals passkey at this computer (spec `everything-is-a-space`
  * B4c; plan part 1 and Security's Must 2).
  *
- * `/start` writes a {@link PasskeyEnrolStatementV1} and keeps it as the one
+ * `/passkeys/options` writes a {@link PasskeyEnrolStatementV1} and keeps it as the one
  * live enrolment on this server (a new start replaces it). The approve page
  * creates the passkey over `SHA-256` of the statement's bytes and sends the
  * browser back to the statement's loopback `returnTo`, whose page posts the
@@ -22,7 +22,7 @@
  * be the one the statement was written for (same computer, same account), and
  * unlinking or linking again drops the live statement.
  *
- * `returnTo` names the loopback address the `/start` request actually arrived
+ * `returnTo` names the loopback address the `/passkeys/options` request actually arrived
  * on: `127.0.0.1` for IPv4 loopback, `[::1]` for `::1` (a default install
  * binds `localhost`, which on macOS is `::1` only). Never the name `localhost`:
  * a loopback redirect uses the IP literal (RFC 8252 §8.3), because a hosts file,
@@ -74,7 +74,7 @@ export type PasskeyAttestation = z.output<
   typeof SessionRelayPasskeyFinishBodySchema
 >['attestation'];
 
-/** Why `/start` could not begin. */
+/** Why `/passkeys/options` could not begin. */
 export type EnrolStartRefusal =
   'bad-origin' | 'other-origin' | 'hub-origin' | 'cloud-only' | 'no-account' | 'cannot-start';
 
@@ -88,7 +88,7 @@ export type EnrolFinishRefusal =
   | 'algorithm'
   | 'already-added';
 
-/** What `/start` hands back. */
+/** What `/passkeys/options` hands back. */
 export interface StartedEnrolment {
   /** The statement, base64url of its bytes. */
   statement: string;
@@ -111,7 +111,7 @@ export type FinishedEnrolment =
     }
   | { ok: false; refusal: EnrolFinishRefusal };
 
-/** What `/start` needs. */
+/** What `/passkeys/options` needs. */
 export interface StartEnrolmentInput {
   /** This computer's id as its hub knows it. */
   computerId: string;
@@ -131,7 +131,7 @@ export interface StartEnrolmentInput {
   hubOrigin: string;
   /** The issuer of the hub owner's account, when the hub named one. */
   issuer: string | undefined;
-  /** The local address the `/start` request arrived on, as its socket reports it. */
+  /** The local address the `/passkeys/options` request arrived on, as its socket reports it. */
   localAddress: string | undefined;
   /** The local port it arrived on. */
   port: number | undefined;

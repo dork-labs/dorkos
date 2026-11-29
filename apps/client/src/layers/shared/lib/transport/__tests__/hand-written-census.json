@@ -133,7 +133,7 @@
     "connector-methods.ts#resumeConnectorConnection": "connectors.resumeConnections: sends a `{}` body the document does not describe",
     "connector-methods.ts#undoAccessChange": "connectors.undoAccessChanges: sends a `{}` body the document does not describe",
     "device-methods.ts#removeOwnerFactor": "ownerFactors.delete: the API document gives this delete no body, and it sends one",
-    "device-methods.ts#startAddingAuthenticator": "ownerFactors.startAuthenticator: the API document leaves out its `passkey` field",
+    "device-methods.ts#startAddingAuthenticator": "ownerFactors.start_authenticator_setup: the API document leaves out its `passkey` field",
     "device-methods.ts#startAddingPasskey": "ownerFactors.createPasskeysOptions: the API document leaves out its `passkey` field",
     "local-browser-methods.ts#bindLocalBrowserProfile": "localBrowser.createProfilesAgents: the API document leaves out its `sessionId` query",
     "local-browser-methods.ts#unbindLocalBrowserProfile": "localBrowser.deleteProfilesAgents: the API document leaves out its `sessionId` query",

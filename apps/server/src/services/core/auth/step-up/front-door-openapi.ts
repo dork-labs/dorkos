@@ -38,10 +38,10 @@ export const HELD_WRITES = new Set([
   'post /api/tasks',
   'patch /api/tasks/{id}',
   'patch /api/mesh/agents/{id}',
-  'post /api/session-relay/link',
+  'post /api/session-relay/hub-link',
   'patch /api/session-relay/level',
   'post /api/session-relay/resume',
-  'post /api/session-relay/passkeys/start',
+  'post /api/session-relay/passkeys/options',
   'post /api/extensions/trusted-sources',
   'post /api/cloud/link/start',
   'post /api/cloud/billing/{page}',
@@ -59,7 +59,7 @@ export const HELD_WRITES = new Set([
   'post /api/devices/sign-out-all',
   // Adding or removing a sign-in check (DOR-3647).
   'post /api/owner-factors/passkeys/options',
-  'post /api/owner-factors/authenticator/start',
+  'post /api/owner-factors/authenticator-setups',
   'delete /api/owner-factors/{id}',
   // A raise, or an Undo, of what agents may do; lowering answers at once.
   'put /api/permissions/preset',
