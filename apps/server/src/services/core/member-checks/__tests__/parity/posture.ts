@@ -1,11 +1,8 @@
 /**
- * The world a parity cell lives in, built from the real stores so every old check reads
- * what it reads in production: the config's login switch (`auth.enabled`, through a real
- * config manager in a throwaway folder), the auth store's owner account (`readOwnerAccount`,
- * `hasAnyUser`), a fresh rooms subsystem for the route ladder, and the member directory
- * startup wires (`wireMemberDirectory`), which reads the same two stores per call.
- *
- * Nothing is mocked: each cell writes its posture into the real stores before it is asked.
+ * The world a parity cell lives in, built from the real stores so every old check reads what
+ * it reads in production: the login switch (a real config manager in a throwaway folder),
+ * the auth store's owner account, a fresh rooms subsystem for the route ladder, and the member
+ * directory startup wires (`wireMemberDirectory`), which reads the same stores per call.
  *
  * @module services/core/member-checks/__tests__/parity/posture
  */
@@ -23,16 +20,11 @@ import { OTHER_ACCOUNT, OWNER_ACCOUNT, type ParityCell } from './caller-matrix.j
 
 /** The open world: its folder and its auth database. */
 export interface ParityWorld {
-  /** The throwaway folder the config and auth live in. */
   readonly dir: string;
-  /** The auth database, holding the owner account when a cell has one. */
   readonly authDb: Db;
 }
 
-/**
- * Open the world once per file: a config manager and the auth store over a throwaway
- * folder, and the member directory in the slot, as boot wires it.
- */
+/** Open the world once per file: config and auth over a throwaway folder, the directory wired. */
 export function openParityWorld(): ParityWorld {
   const dir = mkdtempSync(join(tmpdir(), 'member-parity-'));
   initConfigManager(dir);
@@ -42,42 +34,24 @@ export function openParityWorld(): ParityWorld {
   return { dir, authDb };
 }
 
-/**
- * Put a cell's posture in the real stores: login on or off, the owner account there or not
- * (and the other account, for the one cell that signs in as it), and a fresh rooms
- * subsystem, so no author bound in an earlier cell carries over.
- *
- * @param world - The open world.
- * @param cell - The cell to enter.
- */
+/** Put a cell's posture in the real stores, with fresh rooms so no earlier author carries over. */
 export function enterPosture(world: ParityWorld, cell: ParityCell): void {
   configManager.set('auth', { enabled: cell.loginOn });
   world.authDb.delete(user).run();
-  if (cell.ownerExists) addAccount(world.authDb, OWNER_ACCOUNT, 1);
+  const accounts = [cell.ownerExists && OWNER_ACCOUNT];
   if (cell.credential.kind === 'session' && cell.credential.account === 'other') {
-    addAccount(world.authDb, OTHER_ACCOUNT, 2);
+    accounts.push(OTHER_ACCOUNT);
   }
+  accounts.forEach((id, at) => {
+    if (!id) return;
+    const made = new Date(at + 1); // the owner is the earliest account
+    const row = { id, name: id, email: `${id}@parity.test`, createdAt: made, updatedAt: made };
+    world.authDb.insert(user).values(row).run();
+  });
   setRoomService(createRoomSubsystem({ db: createTestDb() }).service);
 }
 
-/** One account, made at `at` (the owner is the earliest). */
-function addAccount(db: Db, id: string, at: number): void {
-  db.insert(user)
-    .values({
-      id,
-      name: id,
-      email: `${id}@parity.test`,
-      createdAt: new Date(at),
-      updatedAt: new Date(at),
-    })
-    .run();
-}
-
-/**
- * Close the world: empty the directory's slot and remove the folder.
- *
- * @param world - The world to close.
- */
+/** Close the world: empty the directory's slot and remove the folder. */
 export function closeParityWorld(world: ParityWorld): void {
   setMemberDirectory(undefined);
   configManager.set('auth', { enabled: false });

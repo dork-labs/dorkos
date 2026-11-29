@@ -1,18 +1,15 @@
 /**
- * G7's sites, each asked two ways for one parity cell (spec `member-checks` V11, V27):
- * today's owner check, called the way its site calls it, over the real stores; and
- * `memberMay` with the member the gate hands that site, from the real private-space
- * directory. The rest of each site's flow stays as the site has it: the room ladder's own
- * refusals (`resolveCaller`, held cell for cell by V7) and the agent branch of the search,
- * which is not a member decision, come first on both sides. Where `memberMay` says no, the
- * site answers with the words §8.5's table gives it (`named-actions.ts`).
- *
- * G7's nine sites are seven decisions: the work queue's check and its wiring are one
- * (`isOwner` is the wiring's `isInstallOwner`), and the search's line asks two.
+ * G7's seven decisions, each asked two ways for one cell (spec `member-checks` V11, V27):
+ * `today`, the owner check called as its site calls it; `member`, `memberMay` with the member
+ * the gate hands that site. The rest of a site's flow is its own on both sides: the room
+ * ladder's refusals (held by V7) and the search's agent branch (not a member decision) come
+ * first; where `memberMay` says no, the site answers with §8.5's words. The work queue's check
+ * and its wiring are one decision (`isOwner` is the wiring's).
  *
  * @module services/core/member-checks/__tests__/parity/g7-sites
  */
 import type { RelayReceiptReadContext } from '@dorkos/relay';
+import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { RequestFacts } from '../../../../../http/request-facts.js';
 import { routeCaller } from '../../../../../http/member-gate.js';
@@ -39,25 +36,23 @@ import {
 } from '../../../capabilities/index.js';
 import { CapabilityToolError } from '../../../capabilities/capability-definition.js';
 import { memberGate, memberMay, type MemberMayContext } from '../../member-gate.js';
-import { NAMED_ACTIONS, type NamedActionName } from '../../named-actions.js';
+import { NAMED_ACTIONS, type NamedActionName, type NamedActionRow } from '../../named-actions.js';
 import { capabilityContextOf, requestFactsOf, type ParityCell } from './caller-matrix.js';
-import type {
-  Gate,
-  PromiseSource,
-  ReceiptsSeen,
-  Refusal,
-  SessionScope,
-  Wording,
-} from './g7-answers.js';
+import type { G7SiteName, Refusal } from './g7-answers.js';
+
+/** Which way a decision is asked: today's check, or `memberMay`. */
+export type Ask = 'today' | 'member';
+type Ctx = CapabilityHandlerContext;
+
+/** Reads the receipts visible under one store read context. */
+export type ReceiptReader = (context: RelayReceiptReadContext) => unknown;
 
 /** A thrown room or capability refusal, as its code and words. */
 function refusalOf(err: unknown): Refusal {
   if (err instanceof RoomError) return { refuse: err.code, words: err.message };
-  if (err instanceof CapabilityToolError) {
-    const { code, error } = err.payload as { code: string; error: string };
-    return { refuse: code, words: error };
-  }
-  throw err;
+  if (!(err instanceof CapabilityToolError)) throw err;
+  const { code, error } = err.payload as { code: string; error: string };
+  return { refuse: code, words: error };
 }
 
 /** The words §8.5 gives a named action's refusal, for a site where `memberMay` says no. */
@@ -67,136 +62,21 @@ function tableRefusal(name: NamedActionName): Refusal {
   return { refuse: today.code, words: today.words };
 }
 
-/** The space, from the one builder; always a private space on a Mac. */
-function space() {
-  const built = spaceInCall();
-  if (!built) throw new Error('No space in the call.');
-  return built;
-}
+/** The space, from the one builder: always one on a Mac and an agent computer. */
+const space = () => spaceInCall() as SpaceInCall;
 
-/**
- * What a hand route's handler would hand `memberMay`: the member `memberGateForRoute`
- * gives (the route door's caller from the request's facts, the space from the one builder,
- * the named action's own tier and area) and the request's caller facts. On a Mac the gate
- * refuses no one, so a refusal here is a broken world; on an agent computer it does not run.
- */
+/** What a hand route hands `memberMay`: the member `memberGateForRoute` gives, and the caller facts. */
 function routeContext(facts: RequestFacts, name: NamedActionName): MemberMayContext {
-  const row = NAMED_ACTIONS.find((candidate) => candidate.name === name);
-  if (!row) throw new Error(`No named action ${name}.`);
+  const { tier, area } = NAMED_ACTIONS.find((row) => row.name === name) as NamedActionRow;
   const where = space();
-  const callerFacts = {
+  const caller = {
     ...(facts.user ? { userId: facts.user.userId } : {}),
     ...(facts.agentIdentity ? { identity: facts.agentIdentity } : {}),
   };
-  // On an agent computer the gate does not run, and there is no member to hand on.
-  if (!memberGateRuns()) return { space: where, ...callerFacts };
-  const action = { id: name, tier: row.tier, area: row.area };
-  const gate = memberGate(action, undefined, routeCaller(facts), where, () => {
-    throw new Error(`The member gate refused ${name} on a Mac.`);
-  });
+  if (!memberGateRuns()) return { space: where, ...caller };
+  const gate = memberGate({ id: name, tier, area }, undefined, routeCaller(facts), where, () => {});
   if (!gate.allowed) throw new Error(`The member gate refused ${name} on a Mac.`);
-  return { member: gate.member, space: where, ...callerFacts };
-}
-
-/** The capability deps the two G7 capabilities need: a queue that records, the real owner read. */
-function capabilityDeps(): CapabilityDeps {
-  return {
-    logger: noopLogger,
-    workQueuePersonDeps: {
-      service: { setAllStopped: () => {} } as never,
-      agentExists: () => true,
-      // As `work-queue-wiring.ts` wires it.
-      isOwner: (userId) => isInstallOwner({ userId }),
-    },
-    todoPromiseHttpDeps: {} as never,
-  };
-}
-
-/** A registry of the two G7 capability domains, gated as the composed one is. */
-export function g7Registry(): CapabilityRegistry {
-  return composeRegistry([workQueuePersonDomain, todoPromiseHttpDomain], capabilityDeps());
-}
-
-/**
- * What a capability handler would hand `memberMay`: its context, with the member and the
- * space the registry's gate (`memberGateFor`, the same gate `invoke` runs) adds.
- */
-function capabilityContext(
-  registry: CapabilityRegistry,
-  id: string,
-  input: unknown,
-  context: CapabilityHandlerContext
-): MemberMayContext {
-  const gate = registry.memberGateFor(id, input, context);
-  if (!gate?.allowed) throw new Error(`The member gate refused ${id} on a Mac.`);
-  return { ...context, member: gate.member, space: space() };
-}
-
-/** The work queue's owner-only doors, today: `assertOwner` inside the real capability. */
-export async function workQueueToday(cell: ParityCell): Promise<Gate> {
-  try {
-    await workQueueStopAllCapability.invoke(
-      capabilityDeps(),
-      { stopped: true },
-      capabilityContextOf(cell, 'PUT')
-    );
-    return 'allow';
-  } catch (err) {
-    return refusalOf(err);
-  }
-}
-
-/** The work queue's owner-only doors, asking `work_queue.owner_action`. */
-export function workQueueMember(registry: CapabilityRegistry, cell: ParityCell): Gate {
-  const context = capabilityContextOf(cell, 'PUT');
-  const ctx = capabilityContext(registry, 'work-queue.stop_all', { stopped: true }, context);
-  return memberMay(ctx, 'work_queue.owner_action')
-    ? 'allow'
-    : tableRefusal('work_queue.owner_action');
-}
-
-/** The Direct chats routes' access: a change for the open, a read for the session lookup. */
-const DIRECT_CHAT = {
-  'direct_chats.open': { method: 'POST', access: 'write' },
-  'direct_chats.read': { method: 'GET', access: 'read' },
-} as const;
-
-/** A Direct chats route, today: the ladder's viewer, then a human that `isOwnerCaller` holds. */
-export function directChatToday(cell: ParityCell, name: keyof typeof DIRECT_CHAT): Gate {
-  const { method, access } = DIRECT_CHAT[name];
-  let viewer: AuthorRecord;
-  try {
-    viewer = resolveCaller(requestFactsOf(cell, method), access);
-  } catch (err) {
-    return refusalOf(err);
-  }
-  if (viewer.kind !== 'human' || !isOwnerCaller(viewer)) {
-    return { refuse: 'OPERATOR_ONLY', words: 'Only the person who owns DorkOS has Direct chats.' };
-  }
-  return 'allow';
-}
-
-/** A Direct chats route, asking its named action after the ladder the route keeps. */
-export function directChatMember(cell: ParityCell, name: keyof typeof DIRECT_CHAT): Gate {
-  const { method, access } = DIRECT_CHAT[name];
-  const facts = requestFactsOf(cell, method);
-  try {
-    resolveCaller(facts, access);
-  } catch (err) {
-    return refusalOf(err);
-  }
-  return memberMay(routeContext(facts, name), name) ? 'allow' : tableRefusal(name);
-}
-
-/** Whether the room ladder refuses this cell on a route, before any owner check. */
-export function ladderRefuses(cell: ParityCell, method: string, access: 'read' | 'write'): boolean {
-  try {
-    resolveCaller(requestFactsOf(cell, method), access);
-    return false;
-  } catch (err) {
-    refusalOf(err);
-    return true;
-  }
+  return { member: gate.member, space: where, ...caller };
 }
 
 /** `memberMay` alone for a hand route's named action, with no ladder in front of it. */
@@ -204,8 +84,66 @@ export function routeMemberMay(cell: ParityCell, method: string, name: NamedActi
   return memberMay(routeContext(requestFactsOf(cell, method), name), name);
 }
 
-/** The search's session scope, today: the agent branch, else `isOwnerRecord` over the owner read. */
-export function searchScopeToday(cell: ParityCell): SessionScope {
+/** The capability deps G7's two capabilities need: a queue that records, the real owner read. */
+const capabilityDeps = (): CapabilityDeps => ({
+  logger: noopLogger,
+  workQueuePersonDeps: {
+    service: { setAllStopped: () => {} } as never,
+    agentExists: () => true,
+    isOwner: (userId) => isInstallOwner({ userId }), // as work-queue-wiring.ts wires it
+  },
+  todoPromiseHttpDeps: {} as never,
+});
+
+/** A registry of G7's two capability domains, gated as the composed one is. */
+export function g7Registry(): CapabilityRegistry {
+  return composeRegistry([workQueuePersonDomain, todoPromiseHttpDomain], capabilityDeps());
+}
+
+/** A capability handler's context, with the member and space the registry's gate adds. */
+function capabilityContext(r: CapabilityRegistry, id: string, input: unknown, context: Ctx) {
+  const gate = r.memberGateFor(id, input, context);
+  if (!gate?.allowed) throw new Error(`The member gate refused ${id} on a Mac.`);
+  return { ...context, member: gate.member, space: space() } satisfies MemberMayContext;
+}
+
+/** Whether a promise read with this context shows its source chat, asked either way. */
+export function promiseSource(ask: Ask, registry: CapabilityRegistry, context: Ctx): string {
+  const shows =
+    ask === 'today'
+      ? callerIsOwner({ isOwner: (request) => request.accountOwner }, context) // todo-wiring.ts
+      : memberMay(
+          capabilityContext(registry, 'todos.view_promises', {}, context),
+          'todos.see_promise_source'
+        );
+  return shows ? 'with-source' : 'no-source';
+}
+
+/** The Direct chats routes' method and the ladder access each asks. */
+const DIRECT_CHAT = {
+  'direct_chats.open': { method: 'POST', access: 'write' },
+  'direct_chats.read': { method: 'GET', access: 'read' },
+} as const;
+
+/** A Direct chats route: the ladder's viewer, then a human owner (today) or the named action. */
+function directChat(cell: ParityCell, name: keyof typeof DIRECT_CHAT, ask: Ask) {
+  const { method, access } = DIRECT_CHAT[name];
+  const facts = requestFactsOf(cell, method);
+  let viewer: AuthorRecord;
+  try {
+    viewer = resolveCaller(facts, access);
+  } catch (err) {
+    return refusalOf(err);
+  }
+  if (ask === 'member')
+    return memberMay(routeContext(facts, name), name) ? 'allow' : tableRefusal(name);
+  return viewer.kind === 'human' && isOwnerCaller(viewer)
+    ? 'allow'
+    : { refuse: 'OPERATOR_ONLY', words: 'Only the person who owns DorkOS has Direct chats.' };
+}
+
+/** The search's session scope: the agent branch, else the owner (today) or the named action. */
+function searchScope(cell: ParityCell, ask: Ask) {
   const facts = requestFactsOf(cell, 'GET');
   let caller: AuthorRecord;
   try {
@@ -214,25 +152,18 @@ export function searchScopeToday(cell: ParityCell): SessionScope {
     return refusalOf(err);
   }
   if (presentsAgentIdentity(facts)) return 'agent-sessions';
-  return isOwnerRecord(caller, readOwnerAccount()?.id ?? null) ? 'every-session' : 'no-session';
+  const every =
+    ask === 'today'
+      ? isOwnerRecord(caller, readOwnerAccount()?.id ?? null)
+      : memberMay(routeContext(facts, 'search.all_sessions'), 'search.all_sessions');
+  return every ? 'every-session' : 'no-session';
 }
 
-/** The search's session scope, asking `search.all_sessions` where the owner decision is. */
-export function searchScopeMember(cell: ParityCell): SessionScope {
-  const facts = requestFactsOf(cell, 'GET');
-  try {
-    resolveCaller(facts, 'read');
-  } catch (err) {
-    return refusalOf(err);
+/** The search's refusal wording: `isOwnerCaller` over the caller resolved, or the named action. */
+function searchWording(cell: ParityCell, ask: Ask) {
+  if (ask === 'member') {
+    return routeMemberMay(cell, 'GET', 'rooms.see_error_detail') ? 'fuller' : 'plain';
   }
-  if (presentsAgentIdentity(facts)) return 'agent-sessions';
-  return memberMay(routeContext(facts, 'search.all_sessions'), 'search.all_sessions')
-    ? 'every-session'
-    : 'no-session';
-}
-
-/** The search's refusal wording, today: `isOwnerCaller` over the caller resolved, if any. */
-export function searchWordingToday(cell: ParityCell): Wording {
   let caller: AuthorRecord | undefined;
   try {
     caller = resolveCaller(requestFactsOf(cell, 'GET'), 'read');
@@ -242,76 +173,66 @@ export function searchWordingToday(cell: ParityCell): Wording {
   return isOwnerCaller(caller) ? 'fuller' : 'plain';
 }
 
-/** The search's refusal wording, asking `rooms.see_error_detail`. */
-export function searchWordingMember(cell: ParityCell): Wording {
-  return routeMemberMay(cell, 'GET', 'rooms.see_error_detail') ? 'fuller' : 'plain';
-}
-
-/** Reads the receipts visible under one store read context. */
-export type ReceiptReader = (context: RelayReceiptReadContext) => ReceiptsSeen;
-
-/** The receipt route's own 401, before any receipt is read (`authRequiredBody`). */
-const AUTH_REQUIRED: Refusal = { refuse: 'AUTH_REQUIRED', words: 'Unauthorized' };
-
-/**
- * The delivery receipt route's read, up to the store: login on (the gate asked for a
- * credential) needs a verified account, then the store reads with `installOwnerUserId`.
- *
- * @param installOwner - What the route passes as `installOwnerUserId` for this caller.
- */
-function receiptsRead(
-  cell: ParityCell,
-  read: ReceiptReader,
-  installOwner: (facts: RequestFacts, userId: string) => string | null
-): ReceiptsSeen {
+/** The receipt route up to the store; `installOwnerUserId` is the owner's id, or the caller's if allowed. */
+function receipts(cell: ParityCell, ask: Ask, read: ReceiptReader) {
   const facts = requestFactsOf(cell, 'GET');
   const enabled = credentialGated(facts);
-  const userId = facts.user?.userId ?? null;
-  if (enabled && !userId) return AUTH_REQUIRED;
-  return read(
-    enabled && userId
-      ? { loginEnabled: true, userId, installOwnerUserId: installOwner(facts, userId) }
-      : { loginEnabled: false }
-  );
+  const userId = facts.user?.userId;
+  if (enabled && !userId) return { refuse: 'AUTH_REQUIRED', words: 'Unauthorized' };
+  if (!enabled || !userId) return read({ loginEnabled: false });
+  const name = 'relay.see_all_receipts';
+  const installOwnerUserId =
+    ask === 'today'
+      ? (readOwnerAccount()?.id ?? null)
+      : memberMay(routeContext(facts, name), name)
+        ? userId
+        : null;
+  return read({ loginEnabled: true, userId, installOwnerUserId });
 }
 
-/** The receipts a caller sees today: the owner's id passed as `installOwnerUserId`. */
-export function receiptsToday(cell: ParityCell, read: ReceiptReader): ReceiptsSeen {
-  return receiptsRead(cell, read, () => readOwnerAccount()?.id ?? null);
+/** The work queue's owner-only doors: `assertOwner` in the real capability, or the named action. */
+async function workQueue(cell: ParityCell, ask: Ask, registry: CapabilityRegistry) {
+  const context = capabilityContextOf(cell, 'PUT');
+  const input = { stopped: true };
+  if (ask === 'member') {
+    const ctx = capabilityContext(registry, 'work-queue.stop_all', input, context);
+    const name = 'work_queue.owner_action';
+    return memberMay(ctx, name) ? 'allow' : tableRefusal(name);
+  }
+  try {
+    await workQueueStopAllCapability.invoke(capabilityDeps(), input, context);
+    return 'allow';
+  } catch (err) {
+    return refusalOf(err);
+  }
 }
 
-/** The receipts a caller sees asking `relay.see_all_receipts`: its own id when allowed, else none. */
-export function receiptsMember(cell: ParityCell, read: ReceiptReader): ReceiptsSeen {
-  return receiptsRead(cell, read, (facts, userId) =>
-    memberMay(routeContext(facts, 'relay.see_all_receipts'), 'relay.see_all_receipts')
-      ? userId
-      : null
-  );
+/** What a site needs beyond the cell: the G7 registry and a receipt reader. */
+export interface SiteWorld {
+  readonly registry: CapabilityRegistry;
+  readonly read: ReceiptReader;
 }
 
-/** As `todo-wiring.ts` wires the promise read's owner check. */
-const TODO_OWNER = { isOwner: (request: { accountOwner: boolean }) => request.accountOwner };
-
-/** Whether a promise read with this context shows its source chat, today: `callerIsOwner`. */
-export function promiseSourceTodayOf(context: CapabilityHandlerContext): PromiseSource {
-  return callerIsOwner(TODO_OWNER, context) ? 'with-source' : 'no-source';
-}
-
-/** Whether a promise read with this context shows its source chat, asking `todos.see_promise_source`. */
-export function promiseSourceMemberOf(
-  registry: CapabilityRegistry,
-  context: CapabilityHandlerContext
-): PromiseSource {
-  const ctx = capabilityContext(registry, 'todos.view_promises', {}, context);
-  return memberMay(ctx, 'todos.see_promise_source') ? 'with-source' : 'no-source';
-}
-
-/** {@link promiseSourceTodayOf} for a cell. */
-export function promiseSourceToday(cell: ParityCell): PromiseSource {
-  return promiseSourceTodayOf(capabilityContextOf(cell, 'GET'));
-}
-
-/** {@link promiseSourceMemberOf} for a cell. */
-export function promiseSourceMember(registry: CapabilityRegistry, cell: ParityCell): PromiseSource {
-  return promiseSourceMemberOf(registry, capabilityContextOf(cell, 'GET'));
+/** Ask one of G7's decisions for a cell, today or through `memberMay`. */
+export async function askSite(
+  site: G7SiteName,
+  cell: ParityCell,
+  ask: Ask,
+  world: SiteWorld
+): Promise<unknown> {
+  switch (site) {
+    case 'work_queue.owner_action':
+      return workQueue(cell, ask, world.registry);
+    case 'direct_chats.open':
+    case 'direct_chats.read':
+      return directChat(cell, site, ask);
+    case 'search.all_sessions':
+      return searchScope(cell, ask);
+    case 'rooms.see_error_detail':
+      return searchWording(cell, ask);
+    case 'relay.see_all_receipts':
+      return receipts(cell, ask, world.read);
+    case 'todos.see_promise_source':
+      return promiseSource(ask, world.registry, capabilityContextOf(cell, 'GET'));
+  }
 }
