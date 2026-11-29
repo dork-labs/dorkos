@@ -398,7 +398,6 @@ export const OPERATION_ROUTES = {
   "rooms.update_file": { method: "PATCH", path: "/rooms/{id}/files" },
   "rooms.view_history": { method: "GET", path: "/rooms/{id}/history" },
   "runs.chat_runs": { method: "GET", path: "/sessions/{sessionId}/runs" },
-  "runtimes.acceptClaudeCodeSignins": { method: "POST", path: "/runtimes/claude-code/signins/{id}/accept" },
   "runtimes.account_eligibility": { method: "GET", path: "/runtimes/claude-code/account-eligibility" },
   "runtimes.account_usage": { method: "GET", path: "/runtimes/{type}/accounts/usage" },
   "runtimes.check_account_usage": { method: "POST", path: "/runtimes/claude-code/accounts/{id}/usage-checks" },
