@@ -36,7 +36,10 @@ import { reportLostChatMessage } from '../../services/session/chat-messages/chat
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
-import { setOutboxLeases } from '../../services/rooms/handoff/outbox/outbox-leases.js';
+import {
+  outboxLeases,
+  setOutboxLeases,
+} from '../../services/rooms/handoff/outbox/outbox-leases.js';
 import { createRoomOutboxLeases } from '../../services/runs/effects/room-outbox-leases.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import { KnownProjectsStore } from '../../services/projects/known-projects-store.js';
@@ -425,3 +428,20 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
 
 /** What {@link wireCoreStores} hands the steps after it. */
 export type WireCoreStoresResult = Awaited<ReturnType<typeof wireCoreStores>>;
+
+/**
+ * Refuse to go on booting without the room outbox leases. An empty slot lets every boot write
+ * every hand-off and report row (`heldHere` answers yes), which is meant for unit tests only;
+ * a server that forgot to register them would let two boots carry out one row. A boot error
+ * says why at once instead (DOR-5217).
+ *
+ * @param step - The startup step about to build rooms or report-back, for the error.
+ * @throws {Error} When no leases are registered.
+ */
+export function requireOutboxLeases(step: string): void {
+  if (!outboxLeases()) {
+    throw new Error(
+      `Startup: the room outbox leases are not registered before ${step}. wireCoreStores() registers them.`
+    );
+  }
+}
