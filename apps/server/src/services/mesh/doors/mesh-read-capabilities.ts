@@ -10,7 +10,7 @@
  * only a person reads them (`http.audience: 'person'`). The folder list, an
  * agent's reach and its health stay by hand until their paging is settled, and
  * one agent's read with them, since its `{id}` would answer `/agents/paths`
- * (`routes/mesh.ts`).
+ * (`routes/mesh.ts`); those apply this same {@link forReader}.
  *
  * @module services/mesh/doors/mesh-read-capabilities
  */
@@ -48,14 +48,16 @@ const PRIVATE_TO_THE_AGENT = [
 
 /**
  * One agent as this caller may read it: whole for a person and for the agent
- * itself, and without {@link PRIVATE_TO_THE_AGENT} for any other agent.
+ * itself, and without {@link PRIVATE_TO_THE_AGENT} for any other agent. The
+ * one rule for every registry read: the reads the mount serves here, and the
+ * ones `routes/mesh.ts` still serves by hand.
  *
  * @param mesh - The registry, for the folder each id lives in.
  * @param context - The call's context: who is reading.
  */
 export function forReader(
-  mesh: MeshCapabilityDeps,
-  context: CapabilityHandlerContext
+  mesh: Pick<MeshCapabilityDeps, 'meshCore'>,
+  context: Pick<CapabilityHandlerContext, 'identity' | 'agentIdentityPresented'>
 ): <T extends { id?: string }>(agent: T) => T {
   if (!agentIsAsking(context)) return (agent) => agent;
   const own = context.identity?.agentPath;

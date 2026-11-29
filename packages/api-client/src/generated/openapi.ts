@@ -23468,7 +23468,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Agent details */
+            /** @description Agent details; another agent reads them without its private fields */
             200: {
                 headers: {
                     [name: string]: unknown;

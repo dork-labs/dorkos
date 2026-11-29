@@ -2120,7 +2120,7 @@ registry.registerPath({
   },
   responses: {
     200: {
-      description: 'Agent details',
+      description: 'Agent details; another agent reads them without its private fields',
       content: { 'application/json': { schema: AgentManifestSchema } },
     },
     400: problemResponse('Validation error'),

@@ -85,7 +85,9 @@ export function meshOf(deps: CapabilityDeps): MeshCapabilityDeps {
  *
  * @param context - The call's context.
  */
-export function agentIsAsking(context: CapabilityHandlerContext): boolean {
+export function agentIsAsking(
+  context: Pick<CapabilityHandlerContext, 'identity' | 'agentIdentityPresented'>
+): boolean {
   return context.identity !== undefined || context.agentIdentityPresented === true;
 }
 
