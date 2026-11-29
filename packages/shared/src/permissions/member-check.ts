@@ -90,11 +90,30 @@ export type MemberVerdict =
     };
 
 /** A member's effective level, and what lowered it when something did. */
-export interface EffectiveLevel {
+interface EffectiveLevel {
   /** The level the rows are read at. */
   level: MemberLevel;
   /** The agent's owner or the program's key, when it held the level below the member's own. */
   boundedBy?: 'owner' | 'key';
+}
+
+/**
+ * Whether a value is one of the four levels. Levels come from stored data (G4), so
+ * the check never trusts the type: an unknown string, a different case, or a name
+ * an object inherits (`constructor`, `__proto__`) is not a level.
+ *
+ * @param value - The value to test.
+ */
+export function isMemberLevel(value: unknown): value is MemberLevel {
+  return typeof value === 'string' && (MEMBER_LEVELS as readonly string[]).includes(value);
+}
+
+/** Whether every level a member carries is one of the four, and its kind is known. */
+function holdsOnlyKnownLevels(member: Member): boolean {
+  if (typeof member !== 'object' || member === null || !isMemberLevel(member.level)) return false;
+  if (member.kind === 'agent') return isMemberLevel(member.ownerLevel);
+  if (member.kind !== 'person') return false;
+  return member.program === undefined || isMemberLevel(member.program.ceiling);
 }
 
 /**
@@ -123,11 +142,11 @@ function lower(a: MemberLevel, b: MemberLevel): MemberLevel {
 /**
  * A member's effective level (spec §4.2): a person's own level, held down to the key's
  * ceiling when a program acts as them; an agent's own level, held down to its owner's
- * (M6, an agent is never above its owner).
+ * (M6, an agent is never above its owner). Only called once every level is known.
  *
  * @param member - Who is asking.
  */
-export function effectiveLevel(member: Member): EffectiveLevel {
+function effectiveLevel(member: Member): EffectiveLevel {
   const bound =
     member.kind === 'agent'
       ? { level: member.ownerLevel, by: 'owner' as const }
@@ -144,7 +163,9 @@ export function effectiveLevel(member: Member): EffectiveLevel {
  *
  * A non-member is refused, except in a private space, where the check refuses no
  * one: the caller passes on as `'outside'` to its door and to today's checks of who
- * is calling. A member is answered by its effective level's row.
+ * is calling. A member is answered by its effective level's row. A member carrying
+ * anything but the four levels (as its level, its owner's, or its key's ceiling) is
+ * refused, never ranked: stored data is not trusted to match the type.
  *
  * @param member - The member, or `'not-a-member'` when the directory answers none.
  * @param action - The capability, its tier, and the area this call touches.
@@ -160,7 +181,9 @@ export function mayMember(
       ? { allowed: true, level: 'outside' }
       : { allowed: false, reason: 'not-a-member' };
   }
+  if (!holdsOnlyKnownLevels(member)) return { allowed: false, reason: 'level-refuses' };
   const { level, boundedBy } = effectiveLevel(member);
-  if (MEMBER_LEVEL_ROWS[level](action)) return { allowed: true, level };
+  const row = Object.hasOwn(MEMBER_LEVEL_ROWS, level) ? MEMBER_LEVEL_ROWS[level] : undefined;
+  if (row?.(action) === true) return { allowed: true, level };
   return { allowed: false, reason: 'level-refuses', level, ...(boundedBy ? { boundedBy } : {}) };
 }

@@ -86,6 +86,38 @@ describe('mayMember', () => {
     );
   });
 
+  it('refuses, and never throws on, a level that is not one of the four, wherever it sits', () => {
+    // Purpose: fails if stored data holding an unknown level, a different case or a name
+    // an object inherits could be allowed or ranked above Owner, or could crash the check.
+    const odd = [
+      'constructor',
+      '__proto__',
+      'toString',
+      'Owner',
+      'bogus',
+      '',
+    ] as unknown as MemberLevel[];
+    const members: Member[] = odd.flatMap((bad) => [
+      { kind: 'person', level: bad },
+      { kind: 'agent', level: bad, ownerLevel: 'owner' },
+      { kind: 'agent', level: 'owner', ownerLevel: bad },
+      { kind: 'person', level: 'owner', program: { keyId: 'key-1', ceiling: bad } },
+    ]);
+    const malformed = [
+      { kind: 'robot', level: 'owner' },
+      null,
+      { level: 'owner' },
+    ] as unknown as Member[];
+    for (const member of [...members, ...malformed]) {
+      for (const space of [PRIVATE, TEAM]) {
+        expect(mayMember(member, ACTION, space)).toEqual({
+          allowed: false,
+          reason: 'level-refuses',
+        });
+      }
+    }
+  });
+
   it('passes a non-member on as outside in a private space, and refuses it in any other', () => {
     // Purpose: fails if the gate refused someone in a private space, or let a non-member
     // into a team space.
