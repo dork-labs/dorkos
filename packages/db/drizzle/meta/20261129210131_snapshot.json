@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4c203a67-7f8c-4208-8422-a257f535210c",
-  "prevId": "3787b593-2ce9-4583-b581-2b4e89bd3e28",
+  "id": "763cb686-9849-4cb8-ac87-3867f34f5706",
+  "prevId": "feb6bc14-f254-4720-9500-c61f7fceda4e",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -809,6 +809,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "actor_program_id": {
+          "name": "actor_program_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "on_behalf_of": {
           "name": "on_behalf_of",
           "type": "text",
@@ -935,6 +942,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "member": {
+          "name": "member",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "prev_hash": {
           "name": "prev_hash",
           "type": "text",
@@ -1004,7 +1018,11 @@
       "checkConstraints": {
         "audit_events_actor_kind": {
           "name": "audit_events_actor_kind",
-          "value": "\"audit_events\".\"actor_kind\" IN ('person', 'agent', 'system', 'external')"
+          "value": "\"audit_events\".\"actor_kind\" IN ('person', 'agent', 'system', 'external', 'program')"
+        },
+        "audit_events_actor_program": {
+          "name": "audit_events_actor_program",
+          "value": "(\"audit_events\".\"actor_kind\" = 'program') = (\"audit_events\".\"actor_program_id\" IS NOT NULL)"
         },
         "audit_events_operation": {
           "name": "audit_events_operation",
@@ -5875,6 +5893,146 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "credential_marks": {
+      "name": "credential_marks",
+      "columns": {
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mark": {
+          "name": "mark",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "credential_marks_key_id_apikey_id_fk": {
+          "name": "credential_marks_key_id_apikey_id_fk",
+          "tableFrom": "credential_marks",
+          "tableTo": "apikey",
+          "columnsFrom": [
+            "key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "credential_marks_mark": {
+          "name": "credential_marks_mark",
+          "value": "\"credential_marks\".\"mark\" IN ('legacy-mcp')"
+        }
+      }
+    },
+    "program_callers": {
+      "name": "program_callers",
+      "columns": {
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level_json": {
+          "name": "level_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "words_trusted": {
+          "name": "words_trusted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "reach": {
+          "name": "reach",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'own'"
+        },
+        "carried_over": {
+          "name": "carried_over",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "program_callers_key_id_apikey_id_fk": {
+          "name": "program_callers_key_id_apikey_id_fk",
+          "tableFrom": "program_callers",
+          "tableTo": "apikey",
+          "columnsFrom": [
+            "key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "program_callers_reach": {
+          "name": "program_callers_reach",
+          "value": "\"program_callers\".\"reach\" IN ('own', 'all')"
+        },
+        "program_callers_words_trusted": {
+          "name": "program_callers_words_trusted",
+          "value": "\"program_callers\".\"words_trusted\" IN (0, 1)"
+        },
+        "program_callers_carried_over": {
+          "name": "program_callers_carried_over",
+          "value": "\"program_callers\".\"carried_over\" IN (0, 1)"
+        },
+        "program_callers_level_json": {
+          "name": "program_callers_level_json",
+          "value": "\"program_callers\".\"level_json\" IS NULL OR json_valid(\"program_callers\".\"level_json\")"
+        },
+        "program_callers_carried_over_all": {
+          "name": "program_callers_carried_over_all",
+          "value": "\"program_callers\".\"carried_over\" = 0 OR \"program_callers\".\"reach\" = 'all'"
+        }
+      }
     },
     "connected_accounts": {
       "name": "connected_accounts",
