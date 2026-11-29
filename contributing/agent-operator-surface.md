@@ -265,7 +265,7 @@ The retry field is surface-dependent (`approvalToken` as an MCP argument, `x-dor
 
 ### The external mutation gate
 
-The external `/mcp` server is reachable over HTTP, so it enforces a read-only carve-out: in login-off mode, a tool not in `READ_ONLY_MCP_TOOL_NAMES` requires the per-instance local token. That set is now **derived**, not hand-listed: a capability opts in with `surfaces.mcp.readOnlyCarveOut: true` (only valid on `observe`-tier tools), and `readOnlyCarveOutToolNames` reads that flag. `tool-security.ts` unions the derivation with a shrinking list of legacy hand-registered read-only tools from domains that have not migrated onto the registry yet (core, tasks, binding, mesh, relay). The conformance suite asserts the derived portion stays in lock-step, which removes the phase-1 failure mode where a mutating tool could be hand-added to the read-only list.
+The external `/mcp` server is reachable over HTTP, so it enforces a read-only carve-out: in login-off mode, a tool not in the tokenless read set (`readOnlyMcpToolNames()`) requires the per-instance local token. That set is **derived**, not hand-listed: a capability opts in on its own declaration with `surfaces.mcp.readOnlyCarveOut: true` (only valid on `observe`-tier tools), and `readOnlyCarveOutToolNames` reads that flag from the composed registry boot hands `tool-security.ts` (`bindReadOnlyMcpToolRegistry`); before boot binds it the set is empty, so nothing is tokenless. `tool-security.ts` imports no domain, and unions the derivation with a shrinking list of hand-registered read-only tools whose groups have not converted yet (core, binding, mesh, relay, extensions). The conformance suite asserts the derived portion stays in lock-step, which removes the phase-1 failure mode where a mutating tool could be hand-added to the read-only list.
 
 ### Trust boundaries stay in `invoke`
 
@@ -378,7 +378,7 @@ A `cli` surface declares the verb name, but the curated verb handler is still a 
 - `invoke` is reachable against the domain's deps fixtures;
 - both MCP servers register **exactly** the declared tool surfaces (no orphan in either direction);
 - the CLI verb map covers every declared `cli` surface;
-- `READ_ONLY_MCP_TOOL_NAMES`, restricted to capability tools, equals the registry's own `readOnlyCarveOut` derivation;
+- the tokenless read set (`readOnlyMcpToolNamesOf(registry)`), restricted to capability tools, equals the registry's own `readOnlyCarveOut` derivation;
 - every `readOnlyCarveOut` tool is `observe`-tier;
 - no two capabilities collide on an OpenAPI route;
 - the docs projection serves the same routes as the boot registry;

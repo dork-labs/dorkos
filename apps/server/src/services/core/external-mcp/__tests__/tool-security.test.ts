@@ -29,7 +29,12 @@ import { createMcpRoutes } from '../../../../routes/mcp.js';
 import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js';
 import { initConfigManager } from '../../config-manager.js';
 import { rotateMcpLocalToken } from '../../auth/mcp-local-token.js';
-import { GUARDED_READ_ONLY_TOOL_NAMES, READ_ONLY_MCP_TOOL_NAMES } from '../tool-security.js';
+import {
+  GUARDED_READ_ONLY_TOOL_NAMES,
+  bindReadOnlyMcpToolRegistry,
+  readOnlyMcpToolNames,
+  readOnlyMcpToolNamesOf,
+} from '../tool-security.js';
 import { readOnlyCarveOutToolNames } from '../../capabilities/index.js';
 import { operatorDomain } from '../../operator/operator-capabilities.js';
 import { marketplaceDomain } from '../../../marketplace-mcp/marketplace-capabilities.js';
@@ -77,23 +82,27 @@ function createMarketplaceDeps(): MarketplaceMcpDeps {
  * `connectorDeps` the live server would omit the connector tools while the
  * constant lists them.
  */
+const liveDeps = createMinimalDeps();
+const liveMarketplaceDeps = createMarketplaceDeps();
+const liveRegistry = composeDorkOsCapabilityRegistry({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
+  operatorDeps: liveDeps,
+  marketplaceDeps: liveMarketplaceDeps,
+  connectorDeps: {} as ConnectorCapabilityDeps,
+  mcpDeps: {} as McpCapabilityDeps,
+  // Composed in so the rooms tools are LIVE on the server this test reads
+  // `tools/list` from. They contribute nothing to the carve-out, which is
+  // exactly the claim worth guarding: without the domain here, a later
+  // `readOnlyCarveOut: true` on a room read would widen the tokenless
+  // surface and every assertion below would still pass.
+  roomDeps: {} as never,
+});
+
+/** The carve-out, read from the same registry the live server lists from (C9b). */
+const READ_ONLY_MCP_TOOL_NAMES = readOnlyMcpToolNamesOf(liveRegistry);
+
 function createLiveServer() {
-  const deps = createMinimalDeps();
-  const marketplaceDeps = createMarketplaceDeps();
-  const registry = composeDorkOsCapabilityRegistry({
-    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
-    operatorDeps: deps,
-    marketplaceDeps,
-    connectorDeps: {} as ConnectorCapabilityDeps,
-    mcpDeps: {} as McpCapabilityDeps,
-    // Composed in so the rooms tools are LIVE on the server this test reads
-    // `tools/list` from. They contribute nothing to the carve-out, which is
-    // exactly the claim worth guarding: without the domain here, a later
-    // `readOnlyCarveOut: true` on a room read would widen the tokenless
-    // surface and every assertion below would still pass.
-    roomDeps: {} as never,
-  });
-  return createExternalMcpServer(deps, marketplaceDeps, registry);
+  return createExternalMcpServer(liveDeps, liveMarketplaceDeps, liveRegistry);
 }
 
 let dorkHome: string;
@@ -289,6 +298,36 @@ describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
     for (const name of derived) {
       expect(READ_ONLY_MCP_TOOL_NAMES.has(name)).toBe(true);
     }
+  });
+});
+
+describe('tokenless reads come from the registry boot hands in (C9b)', () => {
+  afterAll(() => bindReadOnlyMcpToolRegistry(undefined));
+
+  it('are none before boot binds a registry, and that registry’s marks after', () => {
+    bindReadOnlyMcpToolRegistry(undefined);
+    expect(readOnlyMcpToolNames().size).toBe(0);
+    bindReadOnlyMcpToolRegistry(liveRegistry);
+    expect([...readOnlyMcpToolNames()].sort()).toEqual([...READ_ONLY_MCP_TOOL_NAMES].sort());
+  });
+
+  it('turns a tokenless read away until boot binds the registry', async () => {
+    const ping = () =>
+      request(requestTarget.server)
+        .post('/mcp')
+        .set('Content-Type', 'application/json')
+        .set('Accept', 'application/json, text/event-stream')
+        .send({ jsonrpc: '2.0', method: 'tools/call', id: 2, params: { name: 'ping' } });
+    bindReadOnlyMcpToolRegistry(undefined);
+    expect((await ping()).status).toBe(401);
+    bindReadOnlyMcpToolRegistry(liveRegistry);
+    expect((await ping()).status).toBe(200);
+  });
+
+  it('imports no domain and not the composition root', () => {
+    const source = fs.readFileSync(new URL('../tool-security.ts', import.meta.url), 'utf8');
+    const specifiers = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+    expect(specifiers).toEqual(['../capabilities/index.js']);
   });
 });
 
