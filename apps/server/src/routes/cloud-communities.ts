@@ -340,8 +340,8 @@ export function createCloudCommunitiesRoutes(
     }
   });
 
-  /** POST /moves/:moveId/upload — send the export again from the copy held here. */
-  router.post('/moves/:moveId/upload', async (c) => {
+  /** PUT /moves/:moveId/file — send the export file again from the copy held here. */
+  router.put('/moves/:moveId/file', async (c) => {
     const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.move);
     if (refusal) return sendProblem(c, refusal);
     if (!isCloudLinked())
@@ -430,8 +430,8 @@ export function createCloudCommunitiesRoutes(
     });
   });
 
-  /** POST /:communityId/restore — reopen a held community. */
-  router.post('/:communityId/restore', async (c) => {
+  /** POST /:communityId/restorations — reopen a held community. */
+  router.post('/:communityId/restorations', async (c) => {
     const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.keep);
     if (refusal) return sendProblem(c, refusal);
     if (!isCloudLinked())

@@ -204,7 +204,7 @@ export function createLocalBrowserRoutes(
     return c.json(state);
   });
   // Opening and resuming end a handoff and lift a Stop task, so they take a person too.
-  router.post('/open', personOnly, async (c) =>
+  router.post('/windows', personOnly, async (c) =>
     c.json(await service.handover.open(LocalBrowserOpenSchema.parse(readJsonBody(c))))
   );
   // These can move or close the page under an open card, so they take a person too.
@@ -231,14 +231,15 @@ export function createLocalBrowserRoutes(
   router.post('/pause', async (c) => c.json(await selected(c).pause()));
   router.post('/resume', personOnly, async (c) => c.json(await selected(c).resume()));
   // Signing in and answering a handoff take a person: no agent, API key or approval token.
-  router.post('/sign-in', personOnly, async (c) => {
+  router.post('/sign-in-window', personOnly, async (c) => {
     const input = LocalBrowserSignInRequestSchema.parse(readJsonBody(c));
     return c.json(
       await ('handoffId' in input ? service.handover.signIn(input) : selected(c).signIn(input))
     );
   });
-  // Done signing in answers at once; the state stream reports the saved result.
-  router.post('/sign-in/done', personOnly, async (c) => {
+  // Done signing in quits the window, which saves it. It answers at once; the
+  // state stream reports the saved result.
+  router.delete('/sign-in-window', personOnly, async (c) => {
     const { handoffId } = LocalBrowserSignInDoneSchema.parse(readJsonBody(c));
     await (handoffId
       ? service.handover.finishSignIn(handoffId)
@@ -249,7 +250,7 @@ export function createLocalBrowserRoutes(
     const { handoffId } = LocalBrowserHandoffAnswerSchema.parse(readJsonBody(c));
     return c.json(await service.handover.handBack(handoffId));
   });
-  router.post('/handoff/stop', personOnly, async (c) => {
+  router.delete('/handoff', personOnly, async (c) => {
     const { handoffId } = LocalBrowserHandoffAnswerSchema.parse(readJsonBody(c));
     return c.json(await service.handover.stop(handoffId));
   });

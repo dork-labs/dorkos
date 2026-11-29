@@ -159,19 +159,19 @@ const plain: Record<string, () => Promise<unknown>> = {
     perms.getPermissionHistory({ agentId: 'a 1', cursor: 'c', limit: 5 }),
   'POST /api/permissions/history/e%2F1/undo {}': () => perms.undoPermissionChange('e/1'),
   // Cloud. The bodyless writes send no body, as they always have.
-  'POST /api/cloud/link/start': () => cloud.startCloudLink(),
-  'GET /api/cloud/link/status': () => cloud.getCloudLinkStatus(),
+  'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
+  'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),
   'POST /api/cloud/link/cancel': () => cloud.cancelCloudLink(),
-  'POST /api/cloud/unlink': () => cloud.unlinkCloud(),
+  'DELETE /api/cloud/account-link': () => cloud.unlinkCloud(),
   'GET /api/cloud/status': () => cloud.getCloudStatus(),
-  'POST /api/cloud/link/check': () => cloud.checkCloudLink(),
+  'POST /api/cloud/account-link/checks': () => cloud.checkCloudLink(),
   'GET /api/cloud/offers': () => cloud.getCloudOffers(),
   'POST /api/cloud/seats/s%2F1/assign {"subject":{"kind":"user","id":"u1"}}': () =>
     cloud.assignCloudSeat('s/1', { kind: 'user', id: 'u1' }),
   'POST /api/cloud/billing/portal {}': () => cloud.createCloudBillingSession('portal'),
   'POST /api/cloud/billing/checkout {"skuId":"k1"}': () =>
     cloud.createCloudBillingSession('checkout', 'k1'),
-  'POST /api/cloud/account/export': () => cloud.requestCloudAccountExport(),
+  'POST /api/cloud/account/exports': () => cloud.requestCloudAccountExport(),
   'POST /api/cloud/account/deletion': () => cloud.requestCloudAccountDeletion(),
   'PUT /api/cloud/credits/default {"runtime":"codex","useCredits":true}': () =>
     cloud.setCloudCreditsDefault('codex', true),
@@ -179,9 +179,8 @@ const plain: Record<string, () => Promise<unknown>> = {
     cloud.startHostedCommunity({ idempotencyKey: 'k', name: 'Team' }),
   'POST /api/cloud/communities/c%2F1/keep {"expectedHeldCommunityIds":["c2"]}': () =>
     cloud.keepHostedCommunity('c/1', ['c2']),
-  'POST /api/cloud/communities/c%2F1/restore': () => cloud.restoreHostedCommunity('c/1'),
-  'POST /api/cloud/communities/moves/m%2F1/upload': () =>
-    cloud.retryHostedCommunityMoveUpload('m/1'),
+  'POST /api/cloud/communities/c%2F1/restorations': () => cloud.restoreHostedCommunity('c/1'),
+  'PUT /api/cloud/communities/moves/m%2F1/file': () => cloud.retryHostedCommunityMoveUpload('m/1'),
   // Connectors. A paged list asks for its first page at the full page size.
   'GET /api/connectors/providers': () => conn.getConnectorProviders(),
   'PUT /api/connectors/providers/a%2Fb/credential {"secret":"s"}': () =>

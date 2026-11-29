@@ -3065,12 +3065,13 @@ const CLOUD_UNREACHABLE_502 = {
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/link/start',
+  path: '/api/cloud/link-flows',
+  operationId: 'cloud.start_link_flow',
   tags: ['Cloud'],
   summary: 'Begin the device flow to link this instance to a DorkOS account',
   description:
     'Requests a device code from the DorkOS cloud and starts a background poll. Returns the ' +
-    'user code + verification URI for the human to approve; poll GET /api/cloud/link/status for ' +
+    'user code + verification URI for the human to approve; poll GET /api/cloud/account-link for ' +
     'the outcome. Independent of local login (config.auth.enabled).',
   responses: {
     200: {
@@ -3085,7 +3086,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/cloud/link/status',
+  path: '/api/cloud/account-link',
+  operationId: 'cloud.get_account_link',
   tags: ['Cloud'],
   summary: 'Current device-link flow state',
   responses: {
@@ -3117,8 +3119,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/unlink',
+  method: 'delete',
+  path: '/api/cloud/account-link',
+  operationId: 'cloud.unlink_account',
   tags: ['Cloud'],
   summary: 'Unlink this instance (best-effort cloud revoke, then clear local state)',
   responses: {
@@ -3148,7 +3151,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/link/check',
+  path: '/api/cloud/account-link/checks',
+  operationId: 'cloud.check_account_link',
   tags: ['Cloud'],
   summary: 'Ask the DorkOS account now whether it still accepts this instance',
   description:
@@ -3290,7 +3294,8 @@ const CloudAccountExportResponseDocSchema = z
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/account/export',
+  path: '/api/cloud/account/exports',
+  operationId: 'cloud.request_account_export',
   tags: ['Cloud'],
   summary: 'Ask for a copy of everything the DorkOS account holds',
   description:
