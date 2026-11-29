@@ -1730,8 +1730,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/local-browser/open": {
+    "/api/local-browser/windows": {
       "post": {
+        "operationId": "localBrowser.open_window",
         "tags": [
           "Local browser"
         ],
@@ -2138,7 +2139,6 @@
             }
           }
         },
-        "operationId": "localBrowser.open",
         "x-stability": "internal"
       }
     },
@@ -5248,8 +5248,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/local-browser/sign-in": {
+    "/api/local-browser/sign-in-window": {
       "post": {
+        "operationId": "localBrowser.open_sign_in_window",
         "tags": [
           "Local browser"
         ],
@@ -5675,12 +5676,10 @@
             }
           }
         },
-        "operationId": "localBrowser.signIn",
         "x-stability": "internal"
-      }
-    },
-    "/api/local-browser/sign-in/done": {
-      "post": {
+      },
+      "delete": {
+        "operationId": "localBrowser.close_sign_in_window",
         "tags": [
           "Local browser"
         ],
@@ -5780,7 +5779,6 @@
             }
           }
         },
-        "operationId": "localBrowser.createSignInDone",
         "x-stability": "internal"
       }
     },
@@ -6180,8 +6178,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/local-browser/handoff/stop": {
-      "post": {
+    "/api/local-browser/handoff": {
+      "delete": {
+        "operationId": "localBrowser.stop_handoff",
         "tags": [
           "Local browser"
         ],
@@ -6572,7 +6571,6 @@
             }
           }
         },
-        "operationId": "localBrowser.stopHandoff",
         "x-stability": "internal"
       }
     },

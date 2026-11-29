@@ -16,7 +16,7 @@ _openapi:
 
           Requests a device code from the DorkOS cloud and starts a background
           poll. Returns the user code + verification URI for the human to
-          approve; poll GET /api/cloud/link/status for the outcome. Independent
+          approve; poll GET /api/cloud/account-link for the outcome. Independent
           of local login (config.auth.enabled).
 ---
 
@@ -29,7 +29,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/cloud/link/start","method":"post"}]} showDescription />
+      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/cloud/link-flows","method":"post"}]} showDescription />
     </>
   );
 }

@@ -37178,7 +37178,7 @@
           "Marketplace"
         ],
         "summary": "Remove a marketplace source (operator only)",
-        "description": "From the app, the name goes in the `name` query parameter: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.",
+        "description": "The name goes in the `name` query parameter, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.",
         "parameters": [
           {
             "schema": {
@@ -37490,42 +37490,6 @@
           }
         },
         "x-stability": "preview"
-      }
-    },
-    "/api/marketplace/sources/{name}": {
-      "delete": {
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Remove a marketplace source (operator only)",
-        "description": "Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "name",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Source removed"
-          },
-          "403": {
-            "description": "`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "marketplace.deleteSources",
-        "x-stability": "stable"
       }
     },
     "/api/marketplace/sources/refreshes": {
@@ -42623,7 +42587,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: a body only an older CLI sends, or one that fails its checks",
+            "description": "`invalid_request`: a body that fails its checks",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -44907,13 +44871,14 @@
         "x-stability": "stable"
       }
     },
-    "/api/cloud/link/start": {
+    "/api/cloud/link-flows": {
       "post": {
+        "operationId": "cloud.start_link_flow",
         "tags": [
           "Cloud"
         ],
         "summary": "Begin the device flow to link this instance to a DorkOS account",
-        "description": "**Preview.** This operation may change in any release.\n\nRequests a device code from the DorkOS cloud and starts a background poll. Returns the user code + verification URI for the human to approve; poll GET /api/cloud/link/status for the outcome. Independent of local login (config.auth.enabled).",
+        "description": "**Preview.** This operation may change in any release.\n\nRequests a device code from the DorkOS cloud and starts a background poll. Returns the user code + verification URI for the human to approve; poll GET /api/cloud/account-link for the outcome. Independent of local login (config.auth.enabled).",
         "responses": {
           "200": {
             "description": "Device codes to display",
@@ -45000,12 +44965,12 @@
             }
           }
         },
-        "operationId": "cloud.startLink",
         "x-stability": "preview"
       }
     },
-    "/api/cloud/link/status": {
+    "/api/cloud/account-link": {
       "get": {
+        "operationId": "cloud.get_account_link",
         "tags": [
           "Cloud"
         ],
@@ -45087,7 +45052,65 @@
             "$ref": "#/components/responses/InternalErrorProblem"
           }
         },
-        "operationId": "cloud.getLinkStatus",
+        "x-stability": "preview",
+        "description": "**Preview.** This operation may change in any release."
+      },
+      "delete": {
+        "operationId": "cloud.unlink_account",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Unlink this instance (best-effort cloud revoke, then clear local state)",
+        "responses": {
+          "200": {
+            "description": "Unlinked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unlinking failed on this computer (`internal_error`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "x-stability": "preview",
         "description": "**Preview.** This operation may change in any release."
       }
@@ -45197,67 +45220,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/cloud/unlink": {
-      "post": {
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "Unlink this instance (best-effort cloud revoke, then clear local state)",
-        "responses": {
-          "200": {
-            "description": "Unlinked",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unlinking failed on this computer (`internal_error`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "cloud.unlink",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      }
-    },
     "/api/cloud/status": {
       "get": {
         "tags": [
@@ -45306,8 +45268,9 @@
         "description": "**Preview.** This operation may change in any release."
       }
     },
-    "/api/cloud/link/check": {
+    "/api/cloud/account-link/checks": {
       "post": {
+        "operationId": "cloud.check_account_link",
         "tags": [
           "Cloud"
         ],
@@ -45357,7 +45320,6 @@
             }
           }
         },
-        "operationId": "cloud.checkLink",
         "x-stability": "preview"
       }
     },
@@ -45498,8 +45460,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/cloud/account/export": {
+    "/api/cloud/account/exports": {
       "post": {
+        "operationId": "cloud.request_account_export",
         "tags": [
           "Cloud"
         ],
@@ -45548,7 +45511,6 @@
             }
           }
         },
-        "operationId": "cloud.exportAccount",
         "x-stability": "preview"
       }
     },
@@ -108529,8 +108491,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/cloud/communities/moves/{moveId}/upload": {
-      "post": {
+    "/api/cloud/communities/moves/{moveId}/file": {
+      "put": {
+        "operationId": "cloud.send_move_file",
         "tags": [
           "Access"
         ],
@@ -108607,7 +108570,6 @@
             }
           }
         },
-        "operationId": "cloud.uploadCommunitiesMoves",
         "x-stability": "preview"
       }
     },
@@ -108787,8 +108749,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/cloud/communities/{communityId}/restore": {
+    "/api/cloud/communities/{communityId}/restorations": {
       "post": {
+        "operationId": "cloud.restore_community",
         "tags": [
           "Access"
         ],
@@ -108865,7 +108828,6 @@
             }
           }
         },
-        "operationId": "cloud.restoreCommunities",
         "x-stability": "preview"
       }
     },

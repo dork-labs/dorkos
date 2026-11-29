@@ -336,13 +336,13 @@ try {
   assert.equal(caps.defaultMode, 'new-window');
   assert.equal(caps.playwrightVersion, '1.65.0-alpha-2026-10-30');
   checks.webCapabilities = caps;
-  const embedded = await http('/api/local-browser/open', { mode: 'embedded' });
+  const embedded = await http('/api/local-browser/windows', { mode: 'embedded' });
   assert.equal(embedded.status, 409);
   assert.equal(embedded.json.code, 'unsupported');
   checks.honestEmbeddedRefusal = embedded;
   checks.installedUi = await uiProof.run();
 
-  const open = await ok('/api/local-browser/open', {
+  const open = await ok('/api/local-browser/windows', {
     mode: 'new-window',
     sessionId: 'installed-fixture-chat',
     url: versionProbeUrl,
@@ -383,7 +383,7 @@ try {
     NO_PROXY: '127.0.0.1,localhost',
   });
   await startInstalled('cached');
-  await ok('/api/local-browser/open', { mode: 'new-window', url: `${fixtureUrl}/resume` });
+  await ok('/api/local-browser/windows', { mode: 'new-window', url: `${fixtureUrl}/resume` });
   await title('Persistent sign-in verified');
   assert.equal(persistedRequests, 1);
   checks.visibleWindowPersistentReopen = {
