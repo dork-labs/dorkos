@@ -11,6 +11,8 @@
  * @module http/__tests__/wifi-reach-proofs
  */
 
+import { lexWithoutComments } from '../../../../../scripts/lib/code-only.mjs';
+
 /** A Wi-Fi rule a `handler-rules` handler keeps from its hand route. */
 export type WifiHandlerRule =
   | 'no-raise'
@@ -69,11 +71,7 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @param title - The exact title the proof names.
  */
 export function definesRunnableTest(source: string, title: string): boolean {
-  const code = source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .filter((line) => !/^\s*\/\//.test(line))
-    .join('\n');
+  const { code } = lexWithoutComments(source);
   if (SKIPS.test(code)) return false;
   const call = new RegExp(
     `(?:^|[^.\\w])(?:it|test)\\s*\\(\\s*(['"\`])${escape(title)}\\1\\s*,`,
