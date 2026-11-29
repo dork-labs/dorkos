@@ -88,9 +88,11 @@ export async function handOverBuilt(
       verdict,
       built.input.room?.context
     );
-    result = computer.handOver
-      ? await computer.handOver(request)
-      : { answer: await computer.start(request) };
+    const handOver = (): Promise<HandOverResult> =>
+      computer.handOver
+        ? computer.handOver(request)
+        : computer.start(request).then((answer) => ({ answer }));
+    result = await (built.within ? built.within(handOver) : handOver());
   } catch (err) {
     letGo();
     deps.port.handed(run, undefined);

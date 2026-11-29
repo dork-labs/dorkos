@@ -181,7 +181,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     roomSlots,
     ...storeOpts
   } = opts;
-  const now = opts.now ?? Date.now;
+  // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
+  const now = opts.now ?? (() => Date.now());
   const effects = new EffectStore(db, { now });
   // A freed slot lets the runs waiting for one look again now, not at their next backoff.
   const scheduleCap = new ScheduleCap(() => effects.wakeAllStarts());

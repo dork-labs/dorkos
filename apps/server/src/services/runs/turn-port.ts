@@ -161,8 +161,15 @@ export interface WordSource {
   started?(id: string, run: TurnRun): void;
 }
 
-/** What a source that builds its turn at hand-over answers (T10b). */
-export type BuiltTurn = { kind: 'turn'; input: StartTurnInput } | { kind: 'nothing'; why: string };
+/**
+ * What a source that builds its turn at hand-over answers (T10b). `within` runs
+ * the hand-over in the async context the source built the turn in (a room's
+ * dispatch scope), so the turn it launches carries that context as it did when
+ * the room handed it over itself.
+ */
+export type BuiltTurn =
+  | { kind: 'turn'; input: StartTurnInput; within?: <T>(fn: () => T) => T }
+  | { kind: 'nothing'; why: string };
 
 /** Which runs a watcher hears. */
 export type RunWatchFilter = { runId: string } | { sessionId: string } | undefined;

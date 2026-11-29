@@ -60,7 +60,7 @@ export const RoomHoldSchema = z.strictObject({
   firstEntryId: z.string().min(1),
   /** When the first entry arrived, epoch ms: the collector's maximum wait counts from it. */
   firstAt: z.number().int().nonnegative(),
-  /** The entries that asked, oldest first; the newest `rooms.collectMaxEntries` once it waits on a slot. */
+  /** The entries that asked, oldest first: the newest `rooms.collectMaxEntries`. */
   triggers: z.array(RoomTriggerSchema).min(1),
   /** Saved or found while its slot was taken: it goes as soon as a slot frees. */
   parked: z.boolean(),

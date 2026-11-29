@@ -51,6 +51,8 @@ export interface WaitingRoomRun {
   due: boolean;
   /** Whether admission has made it wait once: it goes as soon as what it waits on frees. */
   waited: boolean;
+  /** When its start falls due (epoch ms): the moment its window closed. */
+  availableAt: number;
 }
 
 /** What a room trigger's run is saved with, as the space face's other runs are. */
@@ -101,6 +103,31 @@ export class RoomLine {
   /** A slot freed: every room run waiting on one may go now, without a backoff. */
   wake(): void {
     this.deps.effects.wakeAllStarts();
+  }
+
+  /** The one timer that tells the worker a waiting run's window closes, and when. */
+  private nudge: { timer: ReturnType<typeof setTimeout>; at: number } | undefined;
+
+  /**
+   * Tell the worker when a run's collector window closes, so its turn goes at
+   * that moment rather than on the worker's next idle tick (which is never
+   * sooner than a second). Only a signal: the run's `available_at` is the truth,
+   * and a restart that loses the timer still lets the run go on the next pass.
+   *
+   * @param at - When the window closes, epoch ms.
+   */
+  nudgeAt(at: number): void {
+    if (this.nudge && this.nudge.at <= at) return;
+    if (this.nudge) clearTimeout(this.nudge.timer);
+    const timer = setTimeout(
+      () => {
+        this.nudge = undefined;
+        this.deps.effects.announceWork();
+      },
+      Math.max(0, at - this.deps.now())
+    );
+    timer.unref?.();
+    this.nudge = { timer, at };
   }
 
   /**
@@ -180,7 +207,7 @@ export class RoomLine {
    *
    * @param runId - The waiting run.
    * @param trigger - The entry and what selection gave it.
-   * @param opts.keep - How many entries the list keeps once it waits on a slot.
+   * @param opts.keep - How many entries the list keeps: the newest `rooms.collectMaxEntries`.
    * @param opts.dueAt - When it falls due now, by the collector's rules; absent once it has waited on a slot.
    * @param opts.parked - The run's slot is taken now: it goes as soon as one frees.
    */
@@ -196,7 +223,7 @@ export class RoomLine {
       if (!waiting || waiting.hold.pick !== undefined) return false;
       const parked = waiting.hold.parked || waiting.waited || opts.parked === true;
       const triggers = [...waiting.hold.triggers, trigger];
-      const kept = parked ? triggers.slice(-Math.max(1, opts.keep)) : triggers;
+      const kept = triggers.slice(-Math.max(1, opts.keep));
       const hold: RoomHold = { ...waiting.hold, parked, triggers: kept };
       const dueAt = parked ? undefined : opts.dueAt;
       return effects.rewriteStartOf(runId, startWith(waiting.start, hold), dueAt);
@@ -229,7 +256,7 @@ export class RoomLine {
    * @param runId - The run.
    * @returns Whether it moved.
    */
-  moveToFront(runId: string): boolean {
+  answerHereFirst(runId: string): boolean {
     const { runs } = this.deps;
     return runs.transaction(() => {
       const run = runs.get(runId);
@@ -296,6 +323,7 @@ export class RoomLine {
       start: parsed.data,
       due: waited || effect.state === 'leased' || effect.availableAt <= this.deps.now(),
       waited,
+      availableAt: effect.availableAt,
     };
   }
 }
