@@ -54,9 +54,12 @@ describe('ApprovalDriver', () => {
         headers: req.headers,
       };
       seen.push(entry);
-      if (req.url === '/api/approvals/pending') {
+      if (req.url?.startsWith('/api/approvals/pending?limit=200')) {
+        // One approval a page, the cursor its index, as the real list pages.
+        const at = Number(new URL(req.url, 'http://x').searchParams.get('cursor') ?? 0);
+        const nextCursor = at + 1 < pending.length ? String(at + 1) : null;
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify({ approvals: pending }));
+        res.end(JSON.stringify({ approvals: pending.slice(at, at + 1), nextCursor }));
         return;
       }
       const decided = /^\/api\/approvals\/([^/]+)\/decision$/.exec(req.url ?? '');
@@ -195,6 +198,18 @@ describe('ApprovalDriver', () => {
         decision: 'granted',
         status: 200,
       });
+    });
+
+    it('reads every page, so a card behind older ones is still found', async () => {
+      pending = [
+        { approvalId: 'ap-0', capabilityId: 'files.write', tier: 'destructive' },
+        { approvalId: 'ap-1', capabilityId: 'marketplace.uninstall', tier: 'destructive' },
+      ];
+      const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall, pollIntervalMs: 10 });
+      driver.start();
+      await until(() => driver.log.decisions.length === 1);
+      await driver.stop();
+      expect(answered('once').map((r) => r.url)).toEqual(['/api/approvals/ap-1/decision']);
     });
 
     it('denies when the policy says deny, and never grants', async () => {

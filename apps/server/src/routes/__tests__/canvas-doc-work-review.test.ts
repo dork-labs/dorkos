@@ -77,7 +77,7 @@ let sessionId: string;
 let documentId: string;
 
 const endpoint = () => `/api/canvas/docs/${documentId}`;
-const list = () => request(server).get(`${endpoint()}/work`);
+const list = (query = '') => request(server).get(`${endpoint()}/work${query}`);
 /** Replay is its own POST; setting aside is a PATCH of the work's status. */
 const act = (batchId: string, action: 'replay' | 'clear', body?: object) => {
   const work = `${endpoint()}/work/${batchId}`;
@@ -85,12 +85,10 @@ const act = (batchId: string, action: 'replay' | 'clear', body?: object) => {
   if (action === 'replay') return request(server).post(`${work}/replay`).send(sent);
   return request(server).patch(work).send(sent);
 };
-function operator(owner = { kind: 'user' as const, userId: readOwnerAccount()!.id }) {
-  return {
-    surface: 'http' as const,
-    principal: createServerPrincipal({ kind: 'operator', owner }),
-  };
-}
+const operator = (owner = { kind: 'user' as const, userId: readOwnerAccount()!.id }) => ({
+  surface: 'http' as const,
+  principal: createServerPrincipal({ kind: 'operator', owner }),
+});
 const batchRow = (batchId: string) =>
   db.select().from(canvasDocBatches).where(eq(canvasDocBatches.batchId, batchId)).get();
 const batchCount = () =>
@@ -252,7 +250,7 @@ describe('document work review over the mounted app', () => {
     const listed = await list();
     expect(listed.status).toBe(200);
     expect(listed.headers['cache-control']).toBe('no-store');
-    expect(listed.body).toEqual({ documentId, items: [] });
+    expect(listed.body).toEqual({ documentId, items: [], nextCursor: null });
   });
 
   it('lists expired and in-doubt work, oldest first, without any event payload', async () => {
@@ -275,6 +273,10 @@ describe('document work review over the mounted app', () => {
       'route_busy',
     ]);
     expect(JSON.stringify(listed.body)).not.toMatch(/PAYLOAD_SECRET|projectPath|grantId/);
+    // A page at a time in the same order; a cursor this list never gave is refused.
+    const second = await list(`?limit=1&cursor=${(await list('?limit=1')).body.nextCursor}`);
+    expect([second.body.items[0].batchId, second.body.nextCursor]).toEqual([uncertain, null]);
+    expect((await list('?cursor=nope')).status).toBe(400);
   });
 
   it('replays expired work once, records it, and wakes delivery', async () => {
