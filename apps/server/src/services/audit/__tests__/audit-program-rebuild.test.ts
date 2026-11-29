@@ -31,7 +31,7 @@ const MIGRATIONS = fileURLToPath(
 );
 
 /** The journal index of the rebuild. */
-const REBUILD_IDX = 225;
+const REBUILD_IDX = 226;
 
 const directories: string[] = [];
 

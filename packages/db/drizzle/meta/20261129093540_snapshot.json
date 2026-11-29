@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b73f7c86-435e-44b2-a1cf-847745b8dae0",
-  "prevId": "5ce578f0-82d0-44d6-8892-0a0a78b46625",
+  "id": "bf75c7ce-75ce-4f68-a3cc-e6d35de91eb4",
+  "prevId": "3787b593-2ce9-4583-b581-2b4e89bd3e28",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -809,13 +809,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "actor_program_id": {
-          "name": "actor_program_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "on_behalf_of": {
           "name": "on_behalf_of",
           "type": "text",
@@ -1011,11 +1004,7 @@
       "checkConstraints": {
         "audit_events_actor_kind": {
           "name": "audit_events_actor_kind",
-          "value": "\"audit_events\".\"actor_kind\" IN ('person', 'agent', 'system', 'external', 'program')"
-        },
-        "audit_events_actor_program": {
-          "name": "audit_events_actor_program",
-          "value": "(\"audit_events\".\"actor_kind\" = 'program') = (\"audit_events\".\"actor_program_id\" IS NOT NULL)"
+          "value": "\"audit_events\".\"actor_kind\" IN ('person', 'agent', 'system', 'external')"
         },
         "audit_events_operation": {
           "name": "audit_events_operation",
@@ -13378,13 +13367,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "boot_owner": {
-          "name": "boot_owner",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "dispatch_id": {
           "name": "dispatch_id",
           "type": "text",
@@ -13541,13 +13523,6 @@
         "wait_deadline_at": {
           "name": "wait_deadline_at",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "boot_owner": {
-          "name": "boot_owner",
-          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

@@ -236,11 +236,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/mcp-tools/core-tools.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/mcp-tools/extension-create-tool.ts": {
       "space": 2,
       "frontDoor": 0,
