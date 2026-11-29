@@ -1,0 +1,130 @@
+/**
+ * A page older than its server sends no change (DOR-5515).
+ *
+ * A tab left open across an update keeps running the old app. If the update
+ * renamed an API path, the old page's next change goes to a path that is gone,
+ * and the button says something wrong about what happened (the hold's Cancel
+ * read a `404` as "Too late to cancel" while the action still ran).
+ *
+ * The server names its version on every `/api` answer
+ * (`@dorkos/shared/app-version`). This window's `fetch` remembers the first one
+ * it heard and, once an answer names another, holds every change (POST, PUT,
+ * PATCH, DELETE) without sending it and asks the person to reload. Reads still
+ * go: they change nothing, and they are how a quiet tab finds out. Each change
+ * also carries the remembered version, so a change that is the very first call
+ * after an update is refused by the server before any route runs, and is held
+ * the same way.
+ *
+ * A held change never settles. Rejecting it would hand every caller an error to
+ * word, and a wrong sentence is what this exists to stop; the page is reloading
+ * or asking to. The baseline is this page's own first answer, never the build's
+ * number, so a dev server (always `0.0.0`) and a desktop app (app and server
+ * update together, and the window reloads with them) never trip it.
+ *
+ * Plain module state with a `useSyncExternalStore`-compatible pair, like
+ * `./person-step-up-signal`, so the base layer stays free of React.
+ *
+ * @module shared/lib/app-version-guard
+ */
+import {
+  APP_VERSION_CHANGED_CODE,
+  APP_VERSION_HEADER,
+  EXPECTED_APP_VERSION_HEADER,
+} from '@dorkos/shared/app-version';
+
+/** Methods that change nothing; everything else is a change. */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The server version this page first heard, or `null` before any answer. */
+let baseline: string | null = null;
+let outdated = false;
+const listeners = new Set<() => void>();
+
+/** Whether this page is older than its server, so changes wait for a reload. */
+export function getAppOutdated(): boolean {
+  return outdated;
+}
+
+/** Subscribe to {@link getAppOutdated}; returns the unsubscribe. */
+export function subscribeAppOutdated(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function markOutdated(): void {
+  if (outdated) return;
+  outdated = true;
+  listeners.forEach((listener) => listener());
+}
+
+/** Forget what this page heard. Tests only. */
+export function resetAppVersionForTests(): void {
+  baseline = null;
+  outdated = false;
+}
+
+/** A promise that never settles: the held change waits for the reload. */
+function held(): Promise<Response> {
+  return new Promise<Response>(() => {});
+}
+
+/** Whether a refusal is the server's "this page is older" one, reading a copy. */
+async function refusedAsOutdated(res: Response): Promise<boolean> {
+  if (res.status !== 409) return false;
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { code?: unknown } | null;
+  return body?.code === APP_VERSION_CHANGED_CODE;
+}
+
+/**
+ * Wrap a `fetch` so a page older than its own server holds its changes.
+ *
+ * @param base - The `fetch` to wrap.
+ * @param origin - This page's origin; calls anywhere else pass through untouched.
+ */
+export function appVersionAwareFetch(base: typeof fetch, origin: string): typeof fetch {
+  return async (input, init) => {
+    let target: URL;
+    try {
+      target = new URL(input instanceof Request ? input.url : String(input), origin);
+    } catch {
+      return base(input, init);
+    }
+    if (target.origin !== origin || !target.pathname.startsWith('/api/')) return base(input, init);
+    const method = (
+      init?.method ?? (input instanceof Request ? input.method : 'GET')
+    ).toUpperCase();
+    const change = !READ_METHODS.has(method);
+    if (change && outdated) return held();
+
+    let sendInit = init;
+    if (change && baseline !== null) {
+      const headers = new Headers(input instanceof Request ? input.headers : undefined);
+      new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
+      headers.set(EXPECTED_APP_VERSION_HEADER, baseline);
+      sendInit = { ...init, headers };
+    }
+    const res = await base(input, sendInit);
+    const version = res.headers.get(APP_VERSION_HEADER);
+    if (version !== null) {
+      if (baseline === null) baseline = version;
+      else if (version !== baseline) markOutdated();
+    }
+    if (change && (await refusedAsOutdated(res))) {
+      markOutdated();
+      return held();
+    }
+    return res;
+  };
+}
+
+let installed = false;
+
+/** Wrap this window's `fetch`, once, at startup. */
+export function installAppVersionGuard(): void {
+  if (installed || typeof window === 'undefined') return;
+  installed = true;
+  window.fetch = appVersionAwareFetch(window.fetch.bind(window), window.location.origin);
+}

@@ -208,6 +208,7 @@
           "unknown_capability",
           "conflict",
           "session_locked",
+          "app_version_changed",
           "needs_approval",
           "precondition_failed",
           "already_resolved",

@@ -70,6 +70,15 @@ export const GENERAL_PROBLEM_CODES = [
   { code: 'conflict', status: 409, title: 'That clashes with a change made meanwhile.' },
   { code: 'session_locked', status: 409, title: 'This chat is busy with another reply.' },
   /**
+   * A change sent from a page older than this server (DOR-5515): it was
+   * refused before any route ran, so nothing happened. The page reloads.
+   */
+  {
+    code: 'app_version_changed',
+    status: 409,
+    title: 'DorkOS was updated. Reload this page, then try again.',
+  },
+  /**
    * Refused until a person approves. A refusal, so 403: the capability gate's
    * `approval_required` is a held request (a `202` body), never a problem.
    */

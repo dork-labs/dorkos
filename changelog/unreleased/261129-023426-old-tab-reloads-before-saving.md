@@ -1,0 +1,8 @@
+---
+covers:
+  - 'fix(client): a tab left open during an update reloads before it saves anything'
+---
+
+### Fixed
+
+- A browser tab left open while DorkOS updates no longer saves anything with its old code. It asks you to reload first, so a button can't report something that didn't happen, like "Too late to cancel".

@@ -17,6 +17,7 @@ import {
   installClientErrorHandlers,
   installBreadcrumbHandlers,
   installPersonAwareFetch,
+  installAppVersionGuard,
   openActionStepUpFromLink,
   installReducedMotion,
   isDesktopShell,
@@ -49,6 +50,7 @@ import {
 } from '@/layers/features/auth';
 import { ServerRestartingBar } from './app/ServerRestartingBar';
 import { renderCreditsOffer } from '@/layers/widgets/credits-offer';
+import { AppOutdatedBar } from '@/layers/widgets/app-banner';
 import { initSessionStreamBinding, switchAgentCwd } from '@/layers/entities/session';
 import { eraseCommunityOwnerState } from '@/layers/entities/community';
 import { applyShapeAction } from '@/layers/entities/shapes';
@@ -65,9 +67,10 @@ import { AppCrashFallback } from '@/layers/shared/ui/app-crash-fallback';
 import './index.css';
 
 registerCommunityAuthorityCleanup(() => eraseCommunityOwnerState(queryClient));
-// Before any call goes out: this window's own API calls carry the owner's
-// person proof, and ask for the password once when a change needs it (DOR-3330).
+// Before any call goes out: this window's API calls carry the owner's person
+// proof (DOR-3330), and a page older than its server holds changes (DOR-5515).
 installPersonAwareFetch();
+installAppVersionGuard();
 // A page outside the app (the mini app access page) links here to confirm one
 // held action: `/?confirm=<id>` opens its sheet, once (DOR-4355).
 openActionStepUpFromLink();
@@ -289,10 +292,10 @@ function Root() {
             {/* The owner's one password step-up at this computer (DOR-3330). */}
             <PersonStepUpHost />
             <ActionStepUpHost />
-            {/* The desktop app's "Restarting DorkOS…" bar (DOR-3229). Outside
-                the router, so it shows over any screen, the "can't reach the
-                server" one included. */}
+            {/* Outside the router, over any screen: the desktop app's
+                "Restarting DorkOS…" bar (DOR-3229), and "reload this old tab". */}
             <ServerRestartingBar />
+            <AppOutdatedBar />
           </ExtensionProvider>
         </EventStreamProvider>
       </TransportProvider>
@@ -366,15 +369,10 @@ function buildBootCache(): ReturnType<typeof createBootCache> {
 
 const bootCache = buildBootCache();
 
-// Write the memory before the page goes away. The ordinary save is throttled to
-// one a second, which is right for a boot and wrong for the last second before a
-// reload: dismiss a card or create a section and reload straight away, and the
-// next load would paint the state from BEFORE the change and then take it back
-// when the server answered. `pagehide` is the browser saying it is leaving, and
-// it fires for a reload, a navigation and a close alike.
-if (bootCache !== null) {
-  bootCache.connect(queryClient);
-}
+// Write the memory before the page goes away (`pagehide`: a reload, a navigation
+// or a close). The ordinary save is throttled to one a second, so a change made
+// just before a reload would paint stale, then be taken back by the server.
+if (bootCache !== null) bootCache.connect(queryClient);
 
 // Router at module scope — creating it inside Root() caused StrictMode to
 // remount the entire provider tree (including EventStreamProvider) on every
