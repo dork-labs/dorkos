@@ -56,8 +56,8 @@ interface ExternalMcpCardProps {
  * duplicate-tool collision warning, and a cross-link to the outbound direction (giving
  * an agent tools from other MCP servers, on that agent's own MCP servers page — plan D7).
  *
- * MCP clients authenticate with a personal API key (Better Auth `apiKey` plugin),
- * created and revoked in Settings → Login & security → API keys, or via the `MCP_API_KEY`
+ * MCP clients authenticate with a personal API key (a program, DOR-5313), made
+ * and revoked in Settings → Login & security → Programs, or via the `MCP_API_KEY`
  * environment override for headless deployments. This card no longer mints a single
  * global key — key lifecycle lives in the Login & security tab.
  */
@@ -279,7 +279,7 @@ function McpAuthRow({
  * per-instance token on demand (it never rides the config GET) and shows it in
  * a copyable field, plus a Rotate action guarded by a breaks-existing-clients
  * confirm. It also says where other devices get their key: Login & security,
- * whose API keys need login on first (QA S2).
+ * whose programs need an owner first (QA S2).
  */
 function LocalTokenAuthRow({
   authEnabled,
@@ -378,8 +378,8 @@ function LocalTokenAuthRow({
           onClick={() => setTab('security')}
         >
           {authEnabled
-            ? 'Create one in Login & security → API keys.'
-            : 'Turn on "Ask for a password" in Login & security, then create a key.'}
+            ? 'Make one in Login & security → Programs.'
+            : 'Turn on "Ask for a password" in Login & security, then make a program.'}
         </Button>
       </p>
       {revealedToken ? (

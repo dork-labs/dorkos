@@ -94,13 +94,15 @@ export interface ProgramDeps {
   readonly removeKey: (keyId: string) => void;
   /** Records one audit event in the request's scope: the person who made the change. */
   readonly audit: (input: RecordAuditInput) => void;
+  /** Called after a program changes or goes, to raise or close the owner's carried-over notice. */
+  readonly onChange?: () => void;
 }
 
 /** What the person bar's refusals say on these doors. */
 const PERSON_COPY = {
   code: 'person_only',
   subject: 'programs',
-  agent: 'Agents can’t manage programs. Only a person can.',
+  agent: 'Agents can’t manage programs. Programs are managed in the app, in Settings.',
 } as const;
 
 /** The person-only door every program capability takes. */
@@ -465,6 +467,7 @@ export const updateProgramCapability = defineCapability({
       change: auditChange(stored, change),
       summary: `Changed the program ${shownName(updated.name)}`,
     });
+    if (change.reach !== undefined) programs.onChange?.();
     return viewOf(updated, savedKeyId);
   },
 });
@@ -497,6 +500,7 @@ export const revokeProgramCapability = defineCapability({
       outcome: 'ok',
       summary: `Revoked the program ${shownName(stored.name)}`,
     });
+    programs.onChange?.();
   },
 });
 

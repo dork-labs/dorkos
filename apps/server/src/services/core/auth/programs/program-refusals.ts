@@ -16,7 +16,7 @@ export const PROGRAM_SENTENCES = {
   savedKey: 'This is the command line’s own key. Make a separate key to do more.',
   changed: 'This program changed while you were confirming. Look again, then retry.',
   noOwner: 'Make the owner account first, then make a program.',
-  personOnly: 'Only a person can manage programs, never a key.',
+  personOnly: 'Programs are managed in the app, in Settings.',
 } as const;
 
 /** One refusal: its problem code and its fixed sentence. */

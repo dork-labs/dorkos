@@ -1,8 +1,9 @@
 /**
  * What boot does for programs (DOR-5313): it learns which key is the command
- * line's own from `<dork home>/api-key` and sweeps rows whose key is gone. And
- * the store's write, which changes only what it is asked to. On a real
- * database with real migrations.
+ * line's own from `<dork home>/api-key`, sweeps rows whose key is gone, and
+ * raises or closes the owner's one carried-over notice. And the store's write,
+ * which changes only what it is asked to. On a real database with real
+ * migrations.
  */
 import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,6 +13,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { apikey, createDb, programCallers, runMigrations, type Db } from '@dorkos/db';
 import { programLevelName } from '@dorkos/shared/program-schemas';
 
+import { syncCarriedOverNotice, type CarriedOverNotice } from '../carried-over-notice.js';
 import { createSavedKeyRef } from '../saved-key.js';
 import { getProgram, sweepOrphanedPrograms, writeProgram } from '../program-store.js';
 
@@ -143,5 +145,65 @@ describe('a program’s write', () => {
       .set({ levelJson: JSON.stringify({ asks: 'never', reach: 'edit' }) })
       .run();
     expect(getProgram(db, 'owner', 'key-c')!.level).toBeNull();
+  });
+});
+
+describe('the owner’s carried-over notice', () => {
+  /** The Inbox's half, recording what was raised and closed and which one is open. */
+  function inbox(openAtStart?: string) {
+    const raised: CarriedOverNotice[] = [];
+    const resolved: CarriedOverNotice[] = [];
+    let open = openAtStart;
+    const port = {
+      raise: (notice: CarriedOverNotice) => void (raised.push(notice), (open = notice.since)),
+      resolve: (notice: CarriedOverNotice) => void (resolved.push(notice), (open = undefined)),
+      openSince: () => open,
+    };
+    return { port, raised, resolved };
+  }
+
+  it('is raised at boot with carried-over keys, by name, oldest first', async () => {
+    await key('key-1', 'one', 'Nightly report', 1);
+    await key('key-2', 'two', null, 2);
+    carried('key-1');
+    carried('key-2');
+    const { port, raised } = inbox();
+    expect(syncCarriedOverNotice(db, port)).toBe('raised');
+    expect(raised).toEqual([
+      expect.objectContaining({ names: ['Nightly report', 'Program dk_ab'], total: 2 }),
+    ]);
+  });
+
+  it('is never raised with none carried over, and never a second time while one is open', async () => {
+    await key('key-1', 'one');
+    const none = inbox();
+    expect(syncCarriedOverNotice(db, none.port)).toBe('unchanged');
+    expect(none.raised).toEqual([]);
+    carried('key-1');
+    // One a restart left open stands; a second sync raises nothing either.
+    const left = inbox('2026-11-28T00:00:00.000Z');
+    expect(syncCarriedOverNotice(db, left.port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, left.port)).toBe('unchanged');
+    expect(left.raised).toEqual([]);
+  });
+
+  it('closes once the last key’s reach is set, and stays closed', async () => {
+    await key('key-1', 'one', 'Nightly report', 1);
+    await key('key-2', 'two', 'Old sync', 2);
+    carried('key-1');
+    carried('key-2');
+    const { port, raised, resolved } = inbox();
+    syncCarriedOverNotice(db, port);
+    writeProgram(db, 'key-1', { reach: 'own' }, 'owner');
+    expect(syncCarriedOverNotice(db, port)).toBe('unchanged');
+    // A level alone is not the reach: the notice stands (§8.5, "set its reach").
+    writeProgram(db, 'key-2', { level: { asks: 'always', reach: 'edit' } }, 'owner');
+    expect(syncCarriedOverNotice(db, port)).toBe('unchanged');
+    writeProgram(db, 'key-2', { reach: 'all' }, 'owner');
+    expect(syncCarriedOverNotice(db, port)).toBe('resolved');
+    expect(resolved).toEqual([expect.objectContaining({ since: raised[0]!.since })]);
+    expect(resolved[0]!.clearedAt).toBeDefined();
+    expect(syncCarriedOverNotice(db, port)).toBe('unchanged');
+    expect(raised).toHaveLength(1);
   });
 });

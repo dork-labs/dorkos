@@ -47,7 +47,8 @@ let registry: ReturnType<typeof composeRegistry>;
 
 const owner = frontDoorStepUpHarness(() => {
   const ownerId = () => owner.db().select().from(userTable).get()?.id ?? null;
-  deps = programDepsFor(owner.db(), home, recordAudit, ownerId).programDeps;
+  const notice = { raise: () => {}, resolve: () => {}, openSince: () => undefined };
+  deps = programDepsFor(owner.db(), home, recordAudit, ownerId, notice).programDeps;
   registry = composeRegistry([programDomain], { logger: logger as never, programDeps: deps });
   return [
     {

@@ -210,3 +210,20 @@ export function sweepOrphanedPrograms(db: Db): number {
     .run();
   return result.changes;
 }
+
+/**
+ * The programs whose reach is still the one an upgrade kept, for the owner's
+ * notice (spec §8.5), oldest key first.
+ *
+ * @param db - The server's database.
+ */
+export function carriedOverPrograms(db: Db): { programId: string; name: string }[] {
+  return selectPrograms(db)
+    .where(and(eq(programCallers.carriedOver, true), isNull(credentialMarks.keyId)))
+    .all()
+    .sort(
+      (a, b) =>
+        a.createdAt.getTime() - b.createdAt.getTime() || (a.programId < b.programId ? -1 : 1)
+    )
+    .map((row) => ({ programId: row.programId, name: nameOf(row.name, row.start) }));
+}
