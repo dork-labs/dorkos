@@ -2256,26 +2256,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Settled linked/unlinked summary for Settings
-         * @description **Preview.** This operation may change in any release.
-         */
-        get: operations["cloud.getStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/cloud/account-link/checks": {
         parameters: {
             query?: never;
@@ -2292,28 +2272,6 @@ export interface paths {
          *     Sends one heartbeat and answers the settled summary. A key the account refuses (the account was deleted, or this instance was unlinked on the web) is cleared and the answer reads unlinked; an account that cannot be reached keeps the link.
          */
         post: operations["cloud.check_account_link"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cloud/offers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What the DorkOS account will sell this account right now
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Passed through exactly as the service sent it, in its order. `available: false` when this instance is not linked or the service does not serve offers; no request leaves the machine in the first case.
-         */
-        get: operations["cloud.getOffers"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5815,6 +5773,138 @@ export interface paths {
          *     The messages accepted for this chat that have not run yet, head first. The same list rides the chat’s snapshot on its event stream.
          */
         get: operations["sessions.queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether this computer is linked to a DorkOS account
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether this computer is linked to a DorkOS account, the account’s label, and when it last answered. The settled summary Settings first renders; it reaches no service.
+         */
+        get: operations["cloud.link_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the DorkOS account’s plan and credit position
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     What the DorkOS account’s plan includes and its credit position, as the service sent them. `balance` is null when the service serves no credit position. `{ "available": false }` when this computer is not linked or the service serves no plan.
+         */
+        get: operations["cloud.plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the DorkOS account’s usage
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The last 30 days of inference on the DorkOS account, grouped by `seat` (the default), `model` or `day`, with the latest settled period of each other charge. `{ "available": false }` when this computer is not linked or the service serves no usage.
+         */
+        get: operations["cloud.usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/nudge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the DorkOS account’s plan suggestion
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The comparison the service already worked out between the account’s plan and one that would suit its usage, when it has one. `{ "available": false }` otherwise, and also when the service fails: a suggestion is optional and never an error.
+         */
+        get: operations["cloud.nudge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what the DorkOS account can buy
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Everything the service will sell this account right now, exactly as it sent it and in its order. Each `skuId` goes back unchanged to `POST /api/cloud/billing/checkout`. `{ "available": false }` when this computer is not linked or the service serves no offers.
+         */
+        get: operations["cloud.offers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/communities/name-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check whether a space’s web address is free
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether a web address for a new hosted space is free right now, and why not when it is taken or reserved. Advisory: starting the space checks again. `{ "available": false }` when this computer is not linked. Off, like every hosted-space route, while spaces are off.
+         */
+        get: operations["cloud.check_community_name"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13350,31 +13440,6 @@ export interface components {
             account?: string | null;
             reportsTo?: string | null;
             readsOutsideText?: boolean;
-        };
-        CloudOffersResponse: {
-            /** @enum {boolean} */
-            available: false;
-        } | {
-            /** @enum {boolean} */
-            available: true;
-            offers: {
-                offers: ({
-                    /** @description Send back unchanged to checkout. */
-                    skuId: string;
-                    planId: string;
-                    displayName: string;
-                    interval: string;
-                    amountMicro: string;
-                    limits: {
-                        [key: string]: unknown;
-                    };
-                } & {
-                    [key: string]: unknown;
-                })[];
-                denomination?: {
-                    [key: string]: unknown;
-                };
-            };
         };
         CloudBillingSessionResponse: {
             /** @enum {boolean} */
@@ -26578,31 +26643,6 @@ export interface operations {
             };
         };
     };
-    "cloud.getStatus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Linked state, account label, and last heartbeat */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        linked: boolean;
-                        accountLabel: string | null;
-                        lastHeartbeatAt: string | null;
-                    };
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
     "cloud.check_account_link": {
         parameters: {
             query?: never;
@@ -26627,35 +26667,6 @@ export interface operations {
             };
             /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`). */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "cloud.getOffers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The offers, or nothing to show */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CloudOffersResponse"];
-                };
-            };
-            /** @description The DorkOS account could not be reached (`upstream_unavailable`) */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50918,6 +50929,1020 @@ export interface operations {
                 };
             };
             /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.link_summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read whether this computer is linked to a DorkOS account result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        linked: boolean;
+                        /** @description The linked account’s label, or null until the first heartbeat lands. */
+                        accountLabel: string | null;
+                        /** @description When the account last answered (ISO 8601), or null if it has not yet. */
+                        lastHeartbeatAt: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the DorkOS account’s plan and credit position result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        /** @description What the caller is allowed to do. A caller with no subscription gets the free entitlement, never a 404. */
+                        entitlements: {
+                            /** @description An opaque identifier for the caller`s current subscription. Never switch on this value. */
+                            planId: string;
+                            /** @description The server-supplied string to show a person. */
+                            planDisplayName: string;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            periodStart: string;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            periodEnd: string;
+                            /** @description The measurable limits of the caller`s entitlement. Interface behaviour is driven by these values, never by the plan identifier. */
+                            limits: {
+                                personSeatsIncluded: number;
+                                agentSeatsIncluded: number;
+                                /** @description An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits. */
+                                includedCreditsMicro: string;
+                                cloudHours: number;
+                                storageGb: number;
+                                /**
+                                 * @description How remote access works for the caller: their own tunnel, opened on demand, or always up.
+                                 * @enum {string}
+                                 */
+                                remoteAccess: "byo" | "on_demand" | "always_available";
+                                alwaysAvailableInstances: number;
+                                /**
+                                 * @description Whether a custom address is unavailable, available as an add-on, or already included.
+                                 * @enum {string}
+                                 */
+                                customAddress: "none" | "addon" | "included";
+                                /** @description Null means the allowance is counted per seat rather than for the organization as a whole. */
+                                managedConnectionActions: number | null;
+                                /**
+                                 * @description Which support channel the caller reaches.
+                                 * @enum {string}
+                                 */
+                                support: "community" | "priority";
+                                emailAddressPerSeat: boolean;
+                                /** @description The limits on hosted communities. Absent means the service did not say. */
+                                communities?: {
+                                    /** @description How many hosted communities the account may keep open. Null means no fixed count. */
+                                    maxCommunities: number | null;
+                                    /** @description The most active members one hosted community may have. Null means no limit. */
+                                    maxMembersPerCommunity: number | null;
+                                    /** @description The most bytes of files one hosted community may store. Null means communities draw on the account`s shared storage instead. */
+                                    maxStorageBytesPerCommunity: number | null;
+                                };
+                                /** @description Whether the account may open a linked computer`s full control (terminal, files, settings) from the web. Absent reads as no. */
+                                fullControl?: boolean;
+                                /** @description How many cloud agent computers the account may have. Null means no fixed count; absent means the service did not say. */
+                                cloudComputers?: number | null;
+                            };
+                            used: {
+                                personSeats: number;
+                                agentSeats: number;
+                                /** @description How many hosted communities count against `limits.communities.maxCommunities`. Absent means the service did not say. */
+                                communities?: number;
+                            };
+                            /** @description Seat counts for the caller`s organization. Counts only. */
+                            seats: {
+                                total: number;
+                                assigned: number;
+                                byKind: {
+                                    person: number;
+                                    agent: number;
+                                };
+                            };
+                            canCreateSeat: boolean;
+                            canInviteMember: boolean;
+                            /**
+                             * Format: date-time
+                             * @description When this snapshot should be refetched.
+                             */
+                            staleAt: string;
+                            /** @description The unit these amounts are in. Absent from an older service; a client that receives none must not guess one. */
+                            denomination?: {
+                                /** @description An ISO 4217 code. Rendered, never enumerated. */
+                                currency: string;
+                                /** @description How many micro-units of currency one credit is. Served by the service; a client never hard-codes it. */
+                                microPerCredit: string;
+                            };
+                        };
+                        /** @description The caller`s credit position. Every amount is an exact integer of micro-units carried as a string, counted as credits except the auto-reload ceiling, which is money. */
+                        balance: {
+                            allowance: {
+                                /** @description An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits. */
+                                grantedMicro: string;
+                                /** @description An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits. */
+                                remainingMicro: string;
+                                /**
+                                 * Format: date-time
+                                 * @description An ISO-8601 instant with an explicit UTC offset.
+                                 */
+                                resetsAt: string;
+                            };
+                            purchased: {
+                                /** @description An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits. */
+                                remainingMicro: string;
+                                /** @description How many first-purchase holds are in force. Absent means the server did not say; zero means none. */
+                                holds?: number;
+                            };
+                            /** @description Credit the caller has paid for that is not spendable yet, because a hold is still in force. Absent means the server did not say. */
+                            pendingMicro?: string;
+                            /** @description Reserved against turns currently running. */
+                            heldMicro: string;
+                            /** @description Debt from a turn that overran its reservation. May be "0"; when it is not, show it. */
+                            owedMicro: string;
+                            autoReload: {
+                                enabled: boolean;
+                                /** @description An exact integer count of micro-units of the response's currency: money paid, refunded, offered or capped. */
+                                ceilingMicro: string | null;
+                            };
+                            /** @description Whether the account has a saved payment method that later charges can use. Absent means the server did not say; never read absence as "no card". */
+                            paymentMethodOnFile?: boolean;
+                            /** @description The unit these amounts are in. Absent from an older service; a client that receives none must not guess one. */
+                            denomination?: {
+                                /** @description An ISO 4217 code. Rendered, never enumerated. */
+                                currency: string;
+                                /** @description How many micro-units of currency one credit is. Served by the service; a client never hard-codes it. */
+                                microPerCredit: string;
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.usage": {
+        parameters: {
+            query?: {
+                /** @description How to group: `seat`, `model` or `day`. `seat` when left out. */
+                groupBy?: string | string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the DorkOS account’s usage result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        usage: {
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            from: string;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            to: string;
+                            /**
+                             * @description How to group a usage query.
+                             * @enum {string}
+                             */
+                            groupBy: "seat" | "model" | "day";
+                            /**
+                             * @description How a credit or subscription position reads at a glance.
+                             * @enum {string}
+                             */
+                            state: "inactive" | "active" | "grace" | "exhausted" | "unknown";
+                            rows: {
+                                /** @description The grouping key: an opaque seat identifier, an opaque model identifier, or a date. */
+                                key: string;
+                                /** @description The server-supplied string to show for this row. */
+                                displayName: string;
+                                /** @description How much was used, in the unit the row is measured in. */
+                                units: number;
+                                /** @description What `units` counts, as a server-supplied string. */
+                                unit: string;
+                                /** @description The upstream list price for this row. */
+                                listPriceMicro: string;
+                                /** @description What DorkOS charged for this row. */
+                                dorkosPriceMicro: string;
+                                /**
+                                 * @description Where a usage line`s price came from: the caller`s own key, rates their organization configured, or the published DorkOS price.
+                                 * @enum {string}
+                                 */
+                                costBasis: "byo_key" | "managed" | "published_price";
+                            }[];
+                            /** @description The inference rows summed. Charges under `otherCharges` are not included. */
+                            totals: {
+                                /** @description An exact integer count of micro-units of the response's currency: money paid, refunded, offered or capped. */
+                                listPriceMicro: string;
+                                /** @description An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits. */
+                                dorkosPriceMicro: string;
+                            };
+                            /** @description Charges in the window that are not inference. Absent when the service sent none. */
+                            otherCharges?: {
+                                /** @description The billing periods that started inside the window, `from` inclusive, `to` exclusive. */
+                                rows: {
+                                    /**
+                                     * Format: date-time
+                                     * @description When this billing period started, inclusive. Midnight UTC.
+                                     */
+                                    periodStart: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description When this billing period ends, exclusive: the first instant after it, at midnight UTC. A calendar month ends at the start of the next.
+                                     */
+                                    periodEnd: string;
+                                    /** @description How much was charged for, in `unit`. The service rounds it to three decimal places. */
+                                    units: number;
+                                    /** @description What `units` counts, as a server-supplied string. */
+                                    unit: string;
+                                    /** @description The server-supplied string to show for this charge. */
+                                    displayName: string;
+                                    /** @description What DorkOS charged for this period. */
+                                    dorkosPriceMicro: string;
+                                    /**
+                                     * @description Where a usage line`s price came from: the caller`s own key, rates their organization configured, or the published DorkOS price.
+                                     * @enum {string}
+                                     */
+                                    costBasis: "byo_key" | "managed" | "published_price";
+                                }[];
+                                /** @description What DorkOS charged across these rows. */
+                                dorkosPriceMicro: string;
+                            };
+                            /** @description The unit these amounts are in. Absent from an older service; a client that receives none must not guess one. */
+                            denomination?: {
+                                /** @description An ISO 4217 code. Rendered, never enumerated. */
+                                currency: string;
+                                /** @description How many micro-units of currency one credit is. Served by the service; a client never hard-codes it. */
+                                microPerCredit: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.nudge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the DorkOS account’s plan suggestion result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        /** @description One already-computed comparison. 404 from this route means "no nudge", not an error. */
+                        nudge: {
+                            /** @description An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits. */
+                            trailing30Micro: string;
+                            /** @description An opaque identifier. Never switch on this value. */
+                            suggestedPlanId: string;
+                            suggestedPlanDisplayName: string;
+                            /** @description An exact integer count of micro-units of the response's currency: money paid, refunded, offered or capped. */
+                            suggestedPlanPriceMicro: string;
+                            /** @description The subtraction the server already did. */
+                            savingMicro: string;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            computedAt: string;
+                            /** @enum {boolean} */
+                            dismissible: true;
+                            /** @description The unit these amounts are in. Absent from an older service; a client that receives none must not guess one. */
+                            denomination?: {
+                                /** @description An ISO 4217 code. Rendered, never enumerated. */
+                                currency: string;
+                                /** @description How many micro-units of currency one credit is. Served by the service; a client never hard-codes it. */
+                                microPerCredit: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read what the DorkOS account can buy result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        offers: {
+                            offers: {
+                                /** @description The opaque identifier `POST /v1/checkout` takes back. Never constructed, parsed or enumerated by a client. */
+                                skuId: string;
+                                /** @description The opaque identifier `GET /v1/entitlements` publishes for the same subscription. Not interchangeable with `skuId`. Never switch on this value. */
+                                planId: string;
+                                /** @description The server-supplied string to show a person. */
+                                displayName: string;
+                                /** @description How often the offer recurs; `unrecognised` for one this release does not know. */
+                                interval: ("month" | "year") | "unrecognised";
+                                /** @description The price for one interval, in micro-units of money. Rendered, never computed with. */
+                                amountMicro: string;
+                                /** @description The measurable limits of the caller`s entitlement. Interface behaviour is driven by these values, never by the plan identifier. */
+                                limits: {
+                                    personSeatsIncluded: number;
+                                    agentSeatsIncluded: number;
+                                    /** @description An exact integer count of micro-units of the response's currency, counted as credits: divide by the response's denomination.microPerCredit to get credits. */
+                                    includedCreditsMicro: string;
+                                    cloudHours: number;
+                                    storageGb: number;
+                                    /**
+                                     * @description How remote access works for the caller: their own tunnel, opened on demand, or always up.
+                                     * @enum {string}
+                                     */
+                                    remoteAccess: "byo" | "on_demand" | "always_available";
+                                    alwaysAvailableInstances: number;
+                                    /**
+                                     * @description Whether a custom address is unavailable, available as an add-on, or already included.
+                                     * @enum {string}
+                                     */
+                                    customAddress: "none" | "addon" | "included";
+                                    /** @description Null means the allowance is counted per seat rather than for the organization as a whole. */
+                                    managedConnectionActions: number | null;
+                                    /**
+                                     * @description Which support channel the caller reaches.
+                                     * @enum {string}
+                                     */
+                                    support: "community" | "priority";
+                                    emailAddressPerSeat: boolean;
+                                    /** @description The limits on hosted communities. Absent means the service did not say. */
+                                    communities?: {
+                                        /** @description How many hosted communities the account may keep open. Null means no fixed count. */
+                                        maxCommunities: number | null;
+                                        /** @description The most active members one hosted community may have. Null means no limit. */
+                                        maxMembersPerCommunity: number | null;
+                                        /** @description The most bytes of files one hosted community may store. Null means communities draw on the account`s shared storage instead. */
+                                        maxStorageBytesPerCommunity: number | null;
+                                    };
+                                    /** @description Whether the account may open a linked computer`s full control (terminal, files, settings) from the web. Absent reads as no. */
+                                    fullControl?: boolean;
+                                    /** @description How many cloud agent computers the account may have. Null means no fixed count; absent means the service did not say. */
+                                    cloudComputers?: number | null;
+                                };
+                            }[];
+                            /** @description The unit these amounts are in. Absent from an older service; a client that receives none must not guess one. */
+                            denomination?: {
+                                /** @description An ISO 4217 code. Rendered, never enumerated. */
+                                currency: string;
+                                /** @description How many micro-units of currency one credit is. Served by the service; a client never hard-codes it. */
+                                microPerCredit: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.check_community_name": {
+        parameters: {
+            query?: {
+                /** @description The web address to check: lowercase letters, digits and dashes. */
+                name?: string | string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Check whether a space’s web address is free result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        /** @description Whether a short name is free right now. Advisory; starting a community checks again. */
+                        check: {
+                            /** @description A community short name: lower case, 3 to 32 characters, letters, digits and single hyphens, starting with a letter and not ending with a hyphen. */
+                            name: string;
+                            available: boolean;
+                            /**
+                             * @description Why the name cannot be used. Null exactly when it is available.
+                             * @enum {string|null}
+                             */
+                            reason: "taken" | "reserved" | null;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
             404: {
                 headers: {
                     [name: string]: unknown;
