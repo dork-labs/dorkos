@@ -343,7 +343,7 @@ export interface EvalSandbox {
  *    turn sat until the harness timed out;
  * 2. the CAPABILITY TIER GATE — the `approval_required` payload a destructive
  *    capability returns instead of running, decided at
- *    `POST /api/approvals/:id/grant|deny`. This is the governance mechanism the
+ *    `POST /api/approvals/:id/decision`. This is the governance mechanism the
  *    governance suite exists to prove.
  *
  * DELIBERATELY NOT A BLANKET "SAY YES". {@link allowTools} is an allowlist and

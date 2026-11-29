@@ -148,7 +148,9 @@ describe('person-only individual hook reviews', () => {
       inputHash: 'legacy',
       summary: 'old cut card',
     });
-    const result = await request(app(false)).post(`/api/approvals/${ticket.approvalId}/deny`);
+    const result = await request(app(false))
+      .post(`/api/approvals/${ticket.approvalId}/decision`)
+      .send({ answer: 'deny' });
     expect(result.body).toMatchObject({ outcome: 'incomplete' });
     expect(db.select().from(approvals).all()[0]).toMatchObject({
       state: 'denied',

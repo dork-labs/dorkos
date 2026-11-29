@@ -55,7 +55,7 @@
  *
  * There is exactly one predicate for "is there positive proof of a human here?"
  * in DorkOS, and it already exists: {@link resolveDecisionAuthority}, the guard on
- * `POST /api/approvals/:id/grant`. This module reuses it rather than inventing a
+ * `POST /api/approvals/:id/decision`. This module reuses it rather than inventing a
  * second notion of trust, and that reuse is the load-bearing design decision, not
  * a convenience:
  *
@@ -68,7 +68,7 @@
  * ### Under login, that same proof now means a session cookie (DOR-474)
  *
  * The invariant above is what makes this escape safe, so it has to keep holding
- * in BOTH directions, and DOR-474 broke one of them. `POST /api/approvals/:id/grant`
+ * in BOTH directions, and DOR-474 broke one of them. `POST /api/approvals/:id/decision`
  * now refuses a caller holding a per-user API key while login is on, because
  * the session gate accepts that key as the same identity a browser session proves and
  * agents legitimately hold one. If this module kept minting markers for that same

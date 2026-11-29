@@ -65,7 +65,7 @@ export const HELD_WRITES = new Set([
   'put /api/permissions/preset',
   'patch /api/permissions/defaults',
   'patch /api/agents/{agentId}/permissions',
-  'post /api/permissions/history/{eventId}/undo',
+  'post /api/permissions/history/{eventId}/reversal',
   'post /api/extensions/{id}/enable',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',
@@ -80,7 +80,7 @@ export const HELD_WRITES = new Set([
   'post /api/connectors/connections/{connectionId}/resume',
   'post /api/connectors/connections/{connectionId}/events/subscriptions',
   'put /api/connectors/connections/{connectionId}/events/source',
-  'post /api/connectors/access-changes/{changeId}/undo',
+  'post /api/connectors/access-changes/{changeId}/reversal',
   // DOR-4794: turning writes back on; turning it off answers at once.
   'put /api/connectors/connections/{connectionId}/writes-back',
   'post /api/marketplace/packages/{name}/install',
@@ -111,7 +111,7 @@ export const HELD_WRITES = new Set([
   'post /api/community-connections',
   'put /api/community-connections/{ref}/wake-agents-from',
   'put /api/community-connections/{ref}/answer-in',
-  'post /api/canvas/docs/{id}/routes/{routeId}/approve',
+  'put /api/canvas/docs/{id}/routes/{routeId}/grant',
   'put /api/extensions/{id}/secrets/{key}',
   'post /api/relay/bindings',
   'patch /api/relay/bindings/{id}',

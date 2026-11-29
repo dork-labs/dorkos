@@ -643,9 +643,9 @@ const requesterDecideProbe = async () => {
   };
 
   const decided = await request(requestTarget.server)
-    .post(`/api/approvals/${approvalId}/grant`)
+    .post(`/api/approvals/${approvalId}/decision`)
     .set(APPROVAL_TOKEN_HEADER, approvalToken)
-    .send();
+    .send({ answer: 'once' });
 
   // Read the outcome from the service rather than trusting the status code: the
   // approval must still be spendable-only-after-a-human, i.e. still pending.
