@@ -107,6 +107,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connectors/accessible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List connections accessible to one owned agent
+         * @description By account name, then id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An account granted, removed or renamed while paging can repeat or be missed; drop repeats by `connectionId`.
+         */
+        get: operations["connectors.listAccessible"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/accessible/{connectionId}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List exact granted operation revisions for one connection
+         * @description By operation slug, then revision id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An operation granted or taken back while paging can repeat or be missed; drop repeats by `operationRevisionId`.
+         */
+        get: operations["connectors.listAccessibleOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connectors/spending": {
         parameters: {
             query?: never;
@@ -765,7 +805,7 @@ export interface paths {
         };
         /**
          * Access changes agents made on your apps
-         * @description Owner only. Newest first, with each agent's own one-line reason. Show the reason as plain text, attributed to the agent: it is the agent's words, not DorkOS's.
+         * @description Owner only. Newest first (`createdAt`, then id), with each agent's own one-line reason, a page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only with the filters it was given under. Show the reason as plain text, attributed to the agent: it is the agent's words, not DorkOS's.
          */
         get: operations["connectors.listAccessChanges"];
         put?: never;
@@ -2676,40 +2716,6 @@ export interface paths {
         put?: never;
         /** Apply an exact grant replacement from one preview */
         post: operations["connectors.apply_reconciliation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/accessible": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List connections accessible to one owned agent */
-        get: operations["connectors.getAccessible"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/accessible/{connectionId}/operations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List exact granted operation revisions for one connection */
-        get: operations["connectors.getAccessibleOperations"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9202,6 +9208,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/remote-access/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where remote access stands
+         * @description Which way of reaching this computer from elsewhere is chosen (off, your own tunnel or managed), where it stands, its address while it works, and how managed setup is going. Never a key or a token. A read: it changes nothing.
+         */
+        get: operations["remote-access.report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/directory": {
         parameters: {
             query?: never;
@@ -9215,7 +9241,11 @@ export interface paths {
          */
         get: operations["directory.browse"];
         put?: never;
-        post?: never;
+        /**
+         * Make a folder
+         * @description Make one folder, named in lowercase letters, numbers and hyphens, inside a folder DorkOS may use. Refused when something with that name is already there. Only a person.
+         */
+        post: operations["directory.create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10412,6 +10442,8 @@ export interface components {
         PermissionMode: "default" | "plan" | "acceptEdits" | "dontAsk" | "bypassPermissions" | "auto";
         ConnectorAccessChangeList: {
             changes: components["schemas"]["ConnectorAccessChange"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
         };
         ConnectorAccessChange: {
             changeId: string;
@@ -15027,6 +15059,8 @@ export interface components {
             summary: string;
             visibility: components["schemas"]["AuditVisibility"];
             participants?: string[];
+            /** @enum {string} */
+            member?: "outside";
             prevHash: string;
             hash: string;
         };
@@ -16315,6 +16349,51 @@ export interface components {
             addresses: string[];
             error: string | null;
         };
+        RemoteAccessReport: {
+            /** @enum {string} */
+            mode: "off" | "byo" | "managed";
+            state: components["schemas"]["RemoteAccessState"];
+            /** Format: uri */
+            url?: string;
+            reason?: string;
+            alwaysAvailable: boolean;
+            cloudStale: boolean;
+            availability: components["schemas"]["RemoteAccessAvailability"];
+            enrolment: components["schemas"]["RemoteAccessEnrolment"];
+            drain?: {
+                /** Format: date-time */
+                until: string;
+                /** @enum {string} */
+                deadline: "cloud" | "local";
+            };
+            /** @enum {boolean} */
+            activityReportsDelayed?: true;
+        };
+        /** @enum {string} */
+        RemoteAccessState: "off" | "opening" | "open" | "draining" | "blocked" | "reconnecting" | "asleep";
+        /** @enum {string} */
+        RemoteAccessAvailability: "hidden" | "available" | "unavailable";
+        RemoteAccessEnrolment: {
+            /** @enum {string} */
+            status: "none";
+        } | {
+            /** @enum {string} */
+            status: "pending";
+            userCode: string;
+            /** Format: uri */
+            approveUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        } | {
+            /** @enum {string} */
+            status: "denied";
+        } | {
+            /** @enum {string} */
+            status: "expired";
+        } | {
+            /** @enum {string} */
+            status: "enrolled";
+        };
         DirectoryEntry: {
             name: string;
             path: string;
@@ -17159,6 +17238,135 @@ export interface operations {
             };
             /** @description Notifications are unavailable (`temporarily_unavailable`), the choice changed (`precondition_failed`) or the destination can’t take them (`destination_unavailable`). */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.listAccessible": {
+        parameters: {
+            query: {
+                agentId: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the agent-scoped accessible connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connections: {
+                            connectionId: string;
+                            toolkit: string;
+                            label: string;
+                            /** @enum {string} */
+                            status: "active" | "expired" | "revoked" | "pending" | "paused";
+                            /** @enum {string} */
+                            custody: "managed" | "self-host" | "external";
+                            /** @enum {string} */
+                            reconciliationStatus: "ready" | "migration_needs_reconcile";
+                        }[];
+                        unavailable?: {
+                            connectionId: string;
+                            toolkit: string;
+                            label: string;
+                            /** @enum {string} */
+                            reason: "usable" | "off_for_this_chat" | "dorkos_account_unlinked" | "dorkos_account_unavailable" | "own_key_unavailable" | "way_unreachable" | "own_key_cannot_run_actions" | "cannot_run_actions" | "paused" | "signing_in" | "signed_out" | "sign_in_unfinished" | "needs_review" | "access_update_failed" | "access_updating" | "disconnected" | "disconnect_finishing" | "disconnect_stuck" | "gone_at_service";
+                            note: string;
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The agent or page size is invalid, or the cursor is not this list’s */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A verified program credential is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.listAccessibleOperations": {
+        parameters: {
+            query: {
+                agentId: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the exact agent-scoped operation revisions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connectionId: string;
+                        operations: {
+                            operationRevisionId: string;
+                            toolkit: string;
+                            operationSlug: string;
+                            toolkitVersion: string;
+                            /** @enum {string} */
+                            capabilityClassification: "read" | "write" | "destructive";
+                            /** @enum {string} */
+                            retryPolicy: "never" | "provider_idempotency_key";
+                            inputSchema: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The agent or page size is invalid, or the cursor is not this list’s */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Connection absent, ungranted, or owned by someone else */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19807,6 +20015,9 @@ export interface operations {
             query?: {
                 connectionId?: string;
                 agentId?: string;
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
                 limit?: number;
             };
             header?: never;
@@ -19815,13 +20026,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The changes */
+            /** @description One page of the changes */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectorAccessChangeList"];
+                };
+            };
+            /** @description A filter or the page size is invalid, or the cursor is not this list’s */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
@@ -32558,105 +32778,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "connectors.getAccessible": {
-        parameters: {
-            query: {
-                agentId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Agent-scoped accessible connections */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        connections: {
-                            connectionId: string;
-                            toolkit: string;
-                            label: string;
-                            /** @enum {string} */
-                            status: "active" | "expired" | "revoked" | "pending" | "paused";
-                            /** @enum {string} */
-                            custody: "managed" | "self-host" | "external";
-                            /** @enum {string} */
-                            reconciliationStatus: "ready" | "migration_needs_reconcile";
-                        }[];
-                        unavailable?: {
-                            connectionId: string;
-                            toolkit: string;
-                            label: string;
-                            /** @enum {string} */
-                            reason: "usable" | "off_for_this_chat" | "dorkos_account_unlinked" | "dorkos_account_unavailable" | "own_key_unavailable" | "way_unreachable" | "own_key_cannot_run_actions" | "cannot_run_actions" | "paused" | "signing_in" | "signed_out" | "sign_in_unfinished" | "needs_review" | "access_update_failed" | "access_updating" | "disconnected" | "disconnect_finishing" | "disconnect_stuck" | "gone_at_service";
-                            note: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description A verified program credential is required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "connectors.getAccessibleOperations": {
-        parameters: {
-            query: {
-                agentId: string;
-            };
-            header?: never;
-            path: {
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Exact agent-scoped operation revisions */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        connectionId: string;
-                        operations: {
-                            operationRevisionId: string;
-                            toolkit: string;
-                            operationSlug: string;
-                            toolkitVersion: string;
-                            /** @enum {string} */
-                            capabilityClassification: "read" | "write" | "destructive";
-                            /** @enum {string} */
-                            retryPolicy: "never" | "provider_idempotency_key";
-                            inputSchema: {
-                                [key: string]: unknown;
-                            };
-                        }[];
-                    };
-                };
-            };
-            /** @description Connection absent, ungranted, or owned by someone else */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -66674,6 +66795,116 @@ export interface operations {
             };
         };
     };
+    "remote-access.report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read where remote access stands result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteAccessReport"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "directory.browse": {
         parameters: {
             query?: {
@@ -66699,6 +66930,128 @@ export interface operations {
                     "application/json": components["schemas"]["BrowseDirectoryResponse"] & {
                         /** @description Pass as `cursor` for the next page; null on the last one. */
                         nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "directory.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The folder to make it in, inside the boundary. */
+                    parentPath: string;
+                    /** @description The new folder’s name: lowercase letters, numbers and hyphens. */
+                    folderName: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Make a folder result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The folder made. */
+                        path: string;
                     };
                 };
             };

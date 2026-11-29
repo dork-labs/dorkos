@@ -16,6 +16,7 @@ import {
   ConnectorAccessChangeSchema,
   ConnectorAccessChangeUndoSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import type { ApiEnv } from '../http/api-chain.js';
 import { readQuery } from '../http/request-query.js';
 import type { AccessChangeReads } from '../services/connectors/access/access-change-ledger.js';
@@ -27,6 +28,10 @@ import {
   resolveConnectorOperator,
   type ConnectorOwnerBoundaryDeps,
 } from './connector-owner-boundary.js';
+import {
+  invalidCursor,
+  isInvalidCursor,
+} from '../services/core/capabilities/capability-definition.js';
 import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { problem, validationProblem } from '@dorkos/http-kit';
@@ -56,11 +61,17 @@ export function createConnectorAccessChangeRoutes(
     if (owner instanceof Response) return owner;
     const query = ConnectorAccessChangeListQuerySchema.safeParse(readQuery(c));
     if (!query.success) return validationProblem(c, query.error);
-    return c.json(
-      ConnectorAccessChangeListSchema.parse({
-        changes: deps.ledger.list(owner, query.data),
-      })
-    );
+    try {
+      return c.json(
+        ConnectorAccessChangeListSchema.parse(deps.ledger.page(owner, query.data, invalidCursor))
+      );
+    } catch (error) {
+      // A cursor this list did not give is refused, never read as page one.
+      if (isInvalidCursor(error)) {
+        return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
+      }
+      throw error;
+    }
   });
 
   // One change, for the Needs-you item: it reads the agent's reason here,

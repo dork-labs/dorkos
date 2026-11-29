@@ -252,7 +252,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // own (DOR-5046): the block has no room left under its token cap.
       'link.resolve',
       // Folder, workspace and file reads ride here with no words of their own (DOR-4978).
-      // The file browser's writes are person-only, so no agent can call one.
+      // The file browser's writes and making a folder are person-only, so no agent can call one.
       'directory.',
       'workspaces.',
       'files.',
@@ -262,8 +262,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'system.',
       'keep-awake.',
       'git.',
-      // Where network access stands, and the Inbox an agent reads as empty (DOR-4978).
+      // Where network access and remote access stand, and the Inbox an agent reads as empty
+      // (DOR-4978).
       'lan-access.',
+      'remote-access.',
       'notifications.',
     ],
     areas: [],

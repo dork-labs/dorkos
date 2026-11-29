@@ -40,10 +40,11 @@ import {
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 
 import type {
+  AuthorizeDecision,
   TierDeniedPayload,
   TierDeniedReason,
-  TierEnforcementDecision,
 } from '../services/core/capabilities/tier-enforcement.js';
+import { NOT_ALLOWED_IN_SPACE } from '../services/core/member-checks/member-gate.js';
 
 /** One refusal as a caller reads it: a code from the shared list and a fixed sentence. */
 interface Refusal {
@@ -145,6 +146,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     detail: 'An agent can’t lift its own pause. A person has to.',
   },
   NOT_YOURS: { code: 'forbidden', detail: 'That belongs to someone else.' },
+  // The member gate (member-checks §7.3): the one sentence, from the gate itself.
+  NOT_ALLOWED_IN_SPACE: { code: 'forbidden', detail: NOT_ALLOWED_IN_SPACE.error },
   OUTSIDER_HELD: {
     code: 'forbidden',
     detail: 'This turn read outside content, so it can’t change that. Ask a person.',
@@ -517,8 +520,9 @@ export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
 
 /**
  * Answer a request the tier gate did not allow: `202` with the approval payload
- * when a person has been asked (not an error, so not a problem), else the
- * `403` problem from {@link gateRefusalProblem}.
+ * when a person has been asked (not an error, so not a problem), the member
+ * gate's `403 forbidden` with its sentence, else the `403` problem from
+ * {@link gateRefusalProblem}.
  *
  * @param c - The request being answered.
  * @param decision - The gate's decision, any outcome but `allowed`.
@@ -526,8 +530,12 @@ export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
  */
 export function gateResponse(
   c: Context,
-  decision: Exclude<TierEnforcementDecision, { outcome: 'allowed' }>
+  decision: Exclude<AuthorizeDecision, { outcome: 'allowed' }>
 ): Response {
   if (decision.outcome === 'approval_required') return c.json(decision.payload, 202);
+  // The member gate's refusal answers as the capability's own (member-checks §7.3).
+  if (decision.outcome === 'member_refused') {
+    return sendProblem(c, toolRefusalProblem(decision.payload));
+  }
   return sendProblem(c, gateRefusalProblem(decision.payload));
 }
