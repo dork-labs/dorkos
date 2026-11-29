@@ -71,7 +71,7 @@ export class DocWorkReview {
    * changed, the lower batch id first on a tie, cut in SQL (DOR-4982); each
    * with whether it can run again now. `updatedAt` can move: work replayed or
    * set aside leaves the list, and an item updated while a reader pages can
-   * repeat or be missed, so a reader of every page drops repeats by batch id.
+   * repeat, so a reader of every page drops repeats by batch id.
    *
    * @param documentId - The document, by id.
    * @param actor - The verified operator.

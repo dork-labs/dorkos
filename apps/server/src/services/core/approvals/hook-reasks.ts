@@ -98,13 +98,15 @@ function replacedByLater(db: Db, row: ApprovalRow): boolean {
  *
  * @param db - The approvals database.
  * @param toCard - Builds a row's card.
- * @param page - The last row of the page before, if any, and the page size.
+ * @param page - The last row of the page before, if any, the page size, and (for tests) the
+ *   most rows one page reads, {@link SCAN_CAP} when left out.
  */
 export function declinedHookPage(
   db: Db,
   toCard: (row: ApprovalRow) => PendingApproval,
-  page: { after?: DeclinedHookKey; limit: number }
+  page: { after?: DeclinedHookKey; limit: number; scanCap?: number }
 ) {
+  const cap = page.scanCap ?? SCAN_CAP;
   const answered = alias(approvals, 'answered');
   // A granted follow-up is no longer an off-hooks recovery row. Its denial
   // remains in SQLite for audit; a new refusal has its own newer history row.
@@ -122,8 +124,8 @@ export function declinedHookPage(
   let after = page.after;
   let scanned = 0;
   let exhausted = false;
-  while (shown.length <= page.limit && scanned < SCAN_CAP) {
-    const want = Math.min(page.limit + 1, SCAN_CAP - scanned);
+  while (shown.length <= page.limit && scanned < cap) {
+    const want = Math.min(page.limit + 1, cap - scanned);
     const chunk = db
       .select()
       .from(approvals)
@@ -154,7 +156,7 @@ export function declinedHookPage(
   const next: DeclinedHookKey | null =
     shown.length > page.limit && last
       ? [last.decidedAt ?? '', last.id]
-      : !exhausted && scanned >= SCAN_CAP && after
+      : !exhausted && scanned >= cap && after
         ? after
         : null;
   const running = runningReviews(db);

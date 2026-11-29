@@ -199,6 +199,27 @@ describe('person-only individual hook reviews', () => {
     expect(ids).toEqual([unreadable, shapeless, valid]);
   });
 
+  it('stops a page at the scan cap with a cursor that reaches the rows past it', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const at = (minute: number) => vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+    at(0);
+    const solar = decline('solar-hooks');
+    for (const minute of [1, 2]) {
+      at(minute);
+      decline();
+    }
+    at(3);
+    const newest = decline();
+    vi.useRealTimers();
+    const ids = (page: ReturnType<typeof service.declinedHooks>) =>
+      page.approvals.map((row) => row.approval.approvalId);
+    // Two rows read: the newest lunar decline, then one it replaces. The cap ends the page short.
+    const first = service.declinedHooks({ limit: 2, scanCap: 2 });
+    expect([ids(first), first.next === null]).toEqual([[newest], false]);
+    const second = service.declinedHooks({ after: first.next!, limit: 2 });
+    expect([ids(second), second.next]).toEqual([[solar], null]);
+  });
+
   it('pages the pending approvals in the order the app always showed, oldest first', async () => {
     const now = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });
