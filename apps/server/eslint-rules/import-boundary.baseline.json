@@ -364,7 +364,7 @@
     "rooms -> connectors": 1,
     "rooms -> core": 24,
     "rooms -> core/agent-identity": 2,
-    "rooms -> core/auth": 10,
+    "rooms -> core/auth": 9,
     "rooms -> core/capabilities": 3,
     "rooms -> core/config": 2,
     "rooms -> core/openapi": 1,

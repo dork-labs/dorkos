@@ -24,6 +24,7 @@ import {
 import { LocalRoomAttachmentStore } from '../local-room-attachment-store.js';
 import { setRoomAttachmentStores } from '../attachment-stores.js';
 import type { RoomAttachmentStore } from '../room-attachment-store.js';
+import '../../../../__tests__/wire-member-directory.js';
 
 /** Ana's agent path. */
 export const ANA_PATH = '/agents/ana';

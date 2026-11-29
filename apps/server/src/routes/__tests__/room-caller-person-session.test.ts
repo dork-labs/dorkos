@@ -23,6 +23,7 @@ vi.mock('../../services/rooms/index.js', async (importOriginal) => ({
 
 import type { RequestFacts } from '../../http/request-facts.js';
 import { resolveCaller } from '../room-caller.js';
+import '../../__tests__/wire-member-directory.js';
 
 /** A caller with no agent header, and the given account. */
 function facts(
