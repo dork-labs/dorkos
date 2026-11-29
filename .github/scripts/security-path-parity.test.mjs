@@ -414,6 +414,13 @@ for (const [match, miss] of [
     'apps/server/src/services/core/mcp-tool-tier.ts',
   ],
   ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
+  // The owner-checks ratchet: its rule, its classed baseline and its checker (DOR-5331).
+  ['apps/server/eslint-rules/owner-checks.js', 'apps/server/eslint-rules/owner-checks.jsx'],
+  [
+    'apps/server/eslint-rules/owner-checks.baseline.json',
+    'apps/server/eslint-rules/owner-checks.baseline.json.bak',
+  ],
+  ['scripts/owner-checks/check-owner-checks.ts', 'scripts/owner-check/check-owner-checks.ts'],
   // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
   [
     'apps/server/src/services/core/agent-computer/agent-writes.ts',
