@@ -19,7 +19,7 @@ import {
 import type { ToolRegistrar } from '../mcp-tool-gate.js';
 import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import { meshToolDefinitions } from '../../runtimes/claude-code/mcp-tools/mesh-tools.js';
+import { meshToolDefinitions } from '../../runtimes/claude-code/mcp-tools/mesh/mesh-tool-definitions.js';
 import { ToolAnnotationPresets } from '../mcp-tool-metadata.js';
 import { registerFromDefinitions, type ExternalToolConfigs } from './register-from-definitions.js';
 
@@ -29,12 +29,14 @@ const A = ToolAnnotationPresets;
  * What `mesh_list` and `mesh_inspect` add to every agent's manifest: its
  * `dork:agent:` reference, the target of a `[Name](/r/<ref>)` link (DOR-5046).
  */
-const ListedAgentSchema = AgentManifestSchema.extend({
-  ref: z
-    .string()
-    .nullable()
-    .describe('The agent reference, e.g. dork:agent:{agentId}. Link it as [Name](/r/{ref}).'),
-});
+const ListedAgentSchema = AgentManifestSchema.partial({ mcpServers: true, workspace: true }).extend(
+  {
+    ref: z
+      .string()
+      .nullable()
+      .describe('The agent reference, e.g. dork:agent:{agentId}. Link it as [Name](/r/{ref}).'),
+  }
+);
 
 /**
  * `outputSchema` for `mesh_list`.
