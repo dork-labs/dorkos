@@ -66,7 +66,7 @@ export function useRemoveExtension() {
   return useMutation<{ removed: string }, Error, string>({
     mutationFn: async (id) =>
       answer(
-        await fetch(extensionApiUrl(`/extensions/${id}/remove`), { method: 'POST' }),
+        await fetch(extensionApiUrl(`/extensions/${id}/installation`), { method: 'DELETE' }),
         `Couldn’t remove ${id}.`
       ),
     onSettled: refresh,

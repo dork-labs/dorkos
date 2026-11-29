@@ -85,7 +85,7 @@
     "apps/server/src/http/__tests__/contract/cloud-groups.contract.test.ts": 1150,
     "apps/server/src/http/__tests__/contract/community-groups.contract.test.ts": 943,
     "apps/server/src/http/__tests__/contract/connector-groups.contract.test.ts": 1638,
-    "apps/server/src/http/__tests__/contract/extension-groups.contract.test.ts": 1421,
+    "apps/server/src/http/__tests__/contract/extension-groups.contract.test.ts": 1420,
     "apps/server/src/http/__tests__/contract/file-groups.contract.test.ts": 1290,
     "apps/server/src/http/__tests__/contract/marketplace-groups.contract.test.ts": 1149,
     "apps/server/src/http/__tests__/contract/mcp-groups.contract.test.ts": 649,

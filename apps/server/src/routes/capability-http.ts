@@ -153,10 +153,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs/:id skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   ...Object.fromEntries(
-    ['dismiss-approval', 'remove', 'forget', 'restart'].map((verb) => [
-      `POST /api/extensions/:id/${verb} skips ALL /api/extensions/media/:ticket`,
-      EXTENSION_ID_BEFORE_MEDIA,
-    ])
+    [
+      'POST /api/extensions/:id/dismiss-approval',
+      'DELETE /api/extensions/:id/installation',
+      'POST /api/extensions/:id/forget',
+      'POST /api/extensions/:id/restart',
+    ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
 });
 

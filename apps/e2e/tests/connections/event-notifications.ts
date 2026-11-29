@@ -668,7 +668,7 @@ async function reconcileConnection(
   });
   expect(previewResponse.ok(), await previewResponse.text()).toBe(true);
   const preview = (await previewResponse.json()) as { previewId: string };
-  const applied = await request.post(`${apiUrl}/api/connectors/reconciliation/apply`, {
+  const applied = await request.post(`${apiUrl}/api/connectors/reconciliation/revisions`, {
     data: { previewId: preview.previewId, grants: [] },
   });
   expect(applied.ok(), await applied.text()).toBe(true);

@@ -68,7 +68,7 @@ const EXCEPTIONS: Record<string, string> = {
   'tasks PATCH /runs/:id': 'Stops a run.',
   'remote-access POST /close': 'Only closes access.',
   'remote-access POST /withdraw': 'Withdraws access.',
-  'tunnel POST /stop': 'Only closes access.',
+  'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'cloud POST /link/cancel': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
@@ -125,7 +125,7 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
   'runtimes POST /opencode/provider/credential/check': 'Tries a key; saves nothing.',
-  'runtimes POST /claude-code/accounts/:id/probe': 'Checks an account signs in; saves nothing.',
+  'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
   'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
   'runtimes POST /:type/credential/check': 'Tries a key; saves nothing.',
   'runtimes POST /:type/login':
@@ -143,7 +143,7 @@ const EXCEPTIONS: Record<string, string> = {
   'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
   'extensions POST /:id/init-server':
     'Starts the server of an extension that is already on; turns nothing on.',
-  'extensions POST /reload': 'Reloads the extensions that are already on.',
+  'extensions POST /rescans': 'Reloads the extensions that are already on.',
   'extensions POST /cwd-changed': 'Loads the extensions of the folder the person opened.',
   'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
   'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
@@ -153,8 +153,8 @@ const EXCEPTIONS: Record<string, string> = {
   'relay-adapters POST /adapters/reload':
     'Re-reads the chat connections a person already saved; adds none.',
   'relay-adapters DELETE /adapters/:id': 'Removes a chat connection.',
-  'extensions POST /:id/disable': 'Turns an extension off.',
-  'relay-adapters POST /adapters/:id/disable': 'Turns a chat connection off.',
+  'extensions DELETE /:id/enabled': 'Turns an extension off.',
+  'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
   'relay-adapters DELETE /bindings/:id': 'Removes a chat route.',
   'relay-adapters POST /bindings/:id/test': 'Sends a test message on a saved chat route.',
   'unclaimed-chats POST /:id/ignore': 'Ignores a chat nobody answers yet.',

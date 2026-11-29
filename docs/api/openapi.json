@@ -14700,17 +14700,63 @@
           "binding"
         ]
       },
-      "MoveBindingRequest": {
+      "UpdateBindingRequest": {
         "type": "object",
         "properties": {
-          "agentId": {
+          "sessionStrategy": {
+            "$ref": "#/components/schemas/SessionStrategy"
+          },
+          "label": {
+            "type": "string"
+          },
+          "chatId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channelType": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canInitiate": {
+            "type": "boolean"
+          },
+          "canReply": {
+            "type": "boolean"
+          },
+          "canReceive": {
+            "type": "boolean"
+          },
+          "notifyOnTaskComplete": {
+            "type": "boolean"
+          },
+          "permissionMode": {
+            "$ref": "#/components/schemas/PermissionMode"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "bridge": {
             "type": "string",
-            "minLength": 1
+            "enum": [
+              "off",
+              "room"
+            ]
+          },
+          "roomId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        },
-        "required": [
-          "agentId"
-        ]
+        }
       },
       "UnclaimedChatListResponse": {
         "type": "object",
@@ -22111,64 +22157,6 @@
           "adapterId",
           "agentId"
         ]
-      },
-      "UpdateBindingRequest": {
-        "type": "object",
-        "properties": {
-          "sessionStrategy": {
-            "$ref": "#/components/schemas/SessionStrategy"
-          },
-          "label": {
-            "type": "string"
-          },
-          "chatId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "channelType": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChannelType"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "canInitiate": {
-            "type": "boolean"
-          },
-          "canReply": {
-            "type": "boolean"
-          },
-          "canReceive": {
-            "type": "boolean"
-          },
-          "notifyOnTaskComplete": {
-            "type": "boolean"
-          },
-          "permissionMode": {
-            "$ref": "#/components/schemas/PermissionMode"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "bridge": {
-            "type": "string",
-            "enum": [
-              "off",
-              "room"
-            ]
-          },
-          "roomId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
       },
       "AdapterTestRequest": {
         "type": "object",
@@ -69675,8 +69663,9 @@
         "x-stability": "stable"
       }
     },
-    "/api/connectors/reconciliation/apply": {
+    "/api/connectors/reconciliation/revisions": {
       "post": {
+        "operationId": "connectors.apply_reconciliation",
         "tags": [
           "Connectors"
         ],
@@ -69927,7 +69916,6 @@
             }
           }
         },
-        "operationId": "connectors.applyReconciliation",
         "x-stability": "stable"
       }
     },
@@ -70811,13 +70799,13 @@
         "x-stability": "stable"
       }
     },
-    "/api/relay/bindings/{id}/move": {
-      "post": {
+    "/api/relay/bindings/{id}": {
+      "patch": {
         "tags": [
           "Relay"
         ],
-        "summary": "Re-point an existing binding to a different agent",
-        "description": "**Preview.** This operation may change in any release.\n\nMoves the binding in place — same id, same chatId, new agentId — the one narrow exception to \"bindings are re-created, not re-pointed.\" Clears the binding's stale session mappings so the next inbound message starts fresh under the new agent.",
+        "summary": "Change a chat route, or point it at another agent",
+        "description": "**Preview.** This operation may change in any release.\n\nA body of `{ agentId }` alone moves the route in place: same id and chat, a new agent, and its old sessions cleared so the next message starts fresh. A move always waits for \"Confirm it’s you\". Any other body changes the route’s settings, and waits only when the change lets it do more or reach more chats.",
         "parameters": [
           {
             "schema": {
@@ -70832,14 +70820,31 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MoveBindingRequest"
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "agentId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "agentId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "$ref": "#/components/schemas/UpdateBindingRequest"
+                  }
+                ]
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The re-pointed binding",
+            "description": "The changed route",
             "content": {
               "application/json": {
                 "schema": {
@@ -70849,7 +70854,7 @@
             }
           },
           "400": {
-            "description": "Unknown agent",
+            "description": "`invalid_request`: an unknown agent, a bad change, or `agentId` sent with other fields",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -70859,7 +70864,17 @@
             }
           },
           "404": {
-            "description": "Unknown binding",
+            "description": "`not_found`: no chat route with that id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the route changed since you looked",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -70890,7 +70905,7 @@
             }
           }
         },
-        "operationId": "relay.moveBindings",
+        "operationId": "relay.updateBindings",
         "x-stability": "preview"
       }
     },
@@ -70936,8 +70951,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/relay/unclaimed-chats/{id}/claim": {
+    "/api/relay/unclaimed-chats/{id}/binding": {
       "post": {
+        "operationId": "relay.claim_chat",
         "tags": [
           "Relay"
         ],
@@ -71025,7 +71041,6 @@
             }
           }
         },
-        "operationId": "relay.claimUnclaimedChats",
         "x-stability": "preview"
       }
     },
@@ -110868,8 +110883,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/tunnel/start": {
-      "post": {
+    "/api/tunnel": {
+      "put": {
+        "operationId": "tunnel.open_tunnel",
         "tags": [
           "Access"
         ],
@@ -110926,7 +110942,6 @@
             }
           }
         },
-        "operationId": "tunnel.start",
         "x-stability": "preview"
       }
     },
@@ -112366,79 +112381,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/relay/bindings/{id}": {
-      "patch": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateBindingRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.updateBindings",
-        "x-stability": "preview"
-      }
-    },
-    "/api/relay/adapters/test": {
+    "/api/relay/adapters/config-tests": {
       "post": {
+        "operationId": "relay.test_adapter_config",
         "tags": [
           "Access"
         ],
@@ -112494,12 +112439,12 @@
             }
           }
         },
-        "operationId": "relay.testAdapters",
         "x-stability": "preview"
       }
     },
-    "/api/relay/adapters/{id}/enable": {
-      "post": {
+    "/api/relay/adapters/{id}/enabled": {
+      "put": {
+        "operationId": "relay.enable_adapter",
         "tags": [
           "Access"
         ],
@@ -112566,7 +112511,6 @@
             }
           }
         },
-        "operationId": "relay.enableAdapters",
         "x-stability": "preview"
       }
     }

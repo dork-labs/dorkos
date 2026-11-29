@@ -59,7 +59,7 @@
     "relay-methods.ts#listRelayConversations": "GET /relay/conversations",
     "relay-methods.ts#removeRelayAdapter": "DELETE /relay/adapters/*",
     "relay-methods.ts#testBinding": "POST /relay/bindings/{id}/test",
-    "relay-methods.ts#toggleRelayAdapter": "POST /relay/adapters/{id}/disable",
+    "relay-methods.ts#toggleRelayAdapter": "DELETE /relay/adapters/{id}/enabled",
     "remote-access-methods.ts#closeRemoteAccess": "POST /remote-access/close",
     "remote-access-methods.ts#getRemoteAccessReport": "GET /remote-access/report",
     "remote-access-methods.ts#withdrawRemoteAccess": "POST /remote-access/withdraw",
@@ -111,7 +111,7 @@
     "system-methods.ts#restartServer": "POST /admin/restart",
     "system-methods.ts#setDefaultAgent": "PUT /config/agents/defaultAgent",
     "system-methods.ts#setDoeInference": "PUT /runtimes/doe/inference",
-    "system-methods.ts#stopTunnel": "POST /tunnel/stop",
+    "system-methods.ts#stopTunnel": "DELETE /tunnel",
     "task-methods.ts#getTaskTemplates": "GET /tasks/templates",
     "workspace-methods.ts#resolveWorkspace": "GET /workspaces/resolve"
   },
@@ -187,7 +187,7 @@
     "terminal-methods.ts#closeTerminal": "its own fetch, outside the shared request path, and never throws"
   },
   "waits-to-move": {
-    "system-methods.ts#startOpenRouterOAuth": "runtimes.startOpencodeOpenrouterOauth",
-    "system-methods.ts#startTunnel": "tunnel.start"
+    "system-methods.ts#startOpenRouterOAuth": "runtimes.start_openrouter_sign_in",
+    "system-methods.ts#startTunnel": "tunnel.open_tunnel"
   }
 }

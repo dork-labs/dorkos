@@ -168,8 +168,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
-      return fetchJSON(baseUrl, `/relay/adapters/${id}/${enabled ? 'enable' : 'disable'}`, {
-        method: 'POST',
+      return fetchJSON(baseUrl, `/relay/adapters/${id}/enabled`, {
+        method: enabled ? 'PUT' : 'DELETE',
       });
     },
 
@@ -224,7 +224,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       type: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean; error?: string; botUsername?: string }> {
-      return (await api.call('relay.testAdapters', { body: { type, config } })) as {
+      return (await api.call('relay.test_adapter_config', { body: { type, config } })) as {
         ok: boolean;
         error?: string;
         botUsername?: string;
@@ -293,8 +293,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
+    // A move is the route's own PATCH with `{ agentId }` alone; it always waits for the owner.
     async moveBinding(id: string, agentId: string): Promise<AdapterBinding> {
-      const r = (await api.call('relay.moveBindings', { path: { id }, body: { agentId } })) as {
+      const r = (await api.call('relay.updateBindings', { path: { id }, body: { agentId } })) as {
         binding: AdapterBinding;
       };
       return r.binding;
@@ -313,7 +314,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       id: string,
       input: ClaimUnclaimedChatRequest
     ): Promise<ClaimUnclaimedChatResponse> {
-      return (await api.call('relay.claimUnclaimedChats', {
+      return (await api.call('relay.claim_chat', {
         path: { id },
         body: input,
       })) as ClaimUnclaimedChatResponse;

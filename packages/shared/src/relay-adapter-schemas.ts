@@ -757,7 +757,7 @@ export const UpdateBindingRequestSchema = z
 export type UpdateBindingRequest = z.infer<typeof UpdateBindingRequestSchema>;
 
 /**
- * Body for `POST /api/relay/bindings/:id/move` (connection-scoping spec
+ * A move: `PATCH /api/relay/bindings/:id` with `{ agentId }` alone (connection-scoping spec
  * `specs/connection-scoping/` §Part 2 Move semantics) — re-point an existing
  * binding to a different agent, the one narrow exception to
  * `UpdateBindingRequestSchema`'s "bindings are re-created, not re-pointed."
@@ -836,7 +836,7 @@ export const UnclaimedChatListResponseSchema = z
   })
   .openapi('UnclaimedChatListResponse');
 
-/** Body for `POST /api/relay/unclaimed-chats/:id/claim`. */
+/** Body for `POST /api/relay/unclaimed-chats/:id/binding`. */
 export const ClaimUnclaimedChatRequestSchema = z
   .object({
     agentId: z.string().min(1),
@@ -870,7 +870,7 @@ export const BindingResponseSchema = z
   .openapi('BindingResponse');
 
 /**
- * Response of `POST /api/relay/unclaimed-chats/:id/claim`. The claim and the
+ * Response of `POST /api/relay/unclaimed-chats/:id/binding`. The claim and the
  * binding always succeed together — `binding` is always present. When
  * "Answer in a channel" was requested and the bridge step could not complete,
  * the claim still stands (the chat is answered privately, `binding.bridge`

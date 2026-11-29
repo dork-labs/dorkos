@@ -93,7 +93,7 @@ describe('unclaimed-chats router', () => {
   it('AC3.4: claim creates a binding through the uniqueness-checked path and marks the chat claimed', async () => {
     const chat = store.recordSighting({ adapterId: 'tg-bot', chatId: '123', chatKind: 'dm' }).chat;
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a' });
 
     expect(res.status).toBe(201);
@@ -120,7 +120,7 @@ describe('unclaimed-chats router', () => {
     }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a' });
 
     expect(res.status).toBe(201);
@@ -141,7 +141,7 @@ describe('unclaimed-chats router', () => {
     }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a' });
 
     expect(res.status).toBe(201);
@@ -155,7 +155,7 @@ describe('unclaimed-chats router', () => {
     await bindingStore.create({ adapterId: 'tg-bot', agentId: 'agent-a', chatId: '123' });
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a' });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('chat_already_bound');
@@ -166,14 +166,14 @@ describe('unclaimed-chats router', () => {
   it('claim 400s for an agent the mesh does not know about', async () => {
     const chat = store.recordSighting({ adapterId: 'tg-bot', chatId: '123', chatKind: 'dm' }).chat;
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'ghost-agent' });
     expect(res.status).toBe(400);
   });
 
   it('claim 404s for an unknown chat id', async () => {
     const res = await request(app)
-      .post('/api/relay/unclaimed-chats/does-not-exist/claim')
+      .post('/api/relay/unclaimed-chats/does-not-exist/binding')
       .send({ agentId: 'agent-a' });
     expect(res.status).toBe(404);
   });
@@ -248,7 +248,7 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
     }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a', bridge: true });
 
     expect(res.status).toBe(201);
@@ -283,7 +283,7 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
     const chat = store.recordSighting({ adapterId: 'tg-bot', chatId: '123', chatKind: 'dm' }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a' });
 
     expect(res.status).toBe(201);
@@ -302,7 +302,7 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
     }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a', bridge: true });
 
     // The claim itself succeeded — the person is not left with an unclaimed
@@ -325,7 +325,7 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
     const chat = store.recordSighting({ adapterId: 'tg-bot', chatId: '123', chatKind: 'dm' }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a', bridge: true });
 
     expect(res.status).toBe(201);
@@ -346,7 +346,7 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
     }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a', bridge: true });
 
     expect(res.status).toBe(201);
@@ -373,7 +373,7 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
     }).chat;
 
     const res = await request(app)
-      .post(`/api/relay/unclaimed-chats/${chat.id}/claim`)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'agent-a', bridge: true });
 
     expect(res.status).toBe(201);

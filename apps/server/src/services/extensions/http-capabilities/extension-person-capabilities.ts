@@ -98,9 +98,14 @@ function failed(what: string, id: string, error: unknown, sentence: string): nev
 }
 
 /** The bar and audience every door declares, with that door's copy. */
-function personDoor(path: string, personCopy: HttpSurface['personCopy'], success?: 204) {
+function personDoor(
+  path: string,
+  personCopy: HttpSurface['personCopy'],
+  success?: 204,
+  method: 'post' | 'delete' = 'post'
+) {
   return {
-    method: 'post',
+    method,
     path,
     audience: 'person',
     callerBar: 'person',
@@ -165,7 +170,9 @@ export const removeExtensionCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: z.object({ id: extensionId() }),
   output: z.object({ removed: z.string().describe('The id of the extension removed.') }),
-  surfaces: { http: personDoor('/api/extensions/{id}/remove', REMOVAL_BAR) },
+  surfaces: {
+    http: personDoor('/api/extensions/{id}/installation', REMOVAL_BAR, undefined, 'delete'),
+  },
   invoke: async (deps, { id }, context) => {
     const { manager, activity, broadcastReloaded } = extensionPersonDepsOf(deps);
     try {

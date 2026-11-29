@@ -105,6 +105,7 @@ import {
   RelayFlowDirectionSchema,
   MoveBindingRequestSchema,
   BindingResponseSchema,
+  UpdateBindingRequestSchema,
   UnclaimedChatListResponseSchema,
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
@@ -1286,7 +1287,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/runtimes/claude-code/accounts/{id}/probe',
+  path: '/api/runtimes/claude-code/accounts/{id}/usage-checks',
+  operationId: 'runtimes.check_account_usage',
   tags: ['Runtimes'],
   summary: "Check a Claude account's usage without running a turn",
   description:
@@ -3769,7 +3771,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/connectors/reconciliation/apply',
+  path: '/api/connectors/reconciliation/revisions',
+  operationId: 'connectors.apply_reconciliation',
   tags: ['Connectors'],
   summary: 'Apply an exact grant replacement from one preview',
   request: {
@@ -3868,28 +3871,38 @@ registry.registerPath({
   },
 });
 
-// --- Binding move (connection-scoping spec §Part 2) ---
+// --- Changing or moving a chat route (connection-scoping spec §Part 2) ---
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/relay/bindings/{id}/move',
+  method: 'patch',
+  path: '/api/relay/bindings/{id}',
   tags: ['Relay'],
-  summary: 'Re-point an existing binding to a different agent',
+  summary: 'Change a chat route, or point it at another agent',
   description:
-    'Moves the binding in place — same id, same chatId, new agentId — the one narrow ' +
-    'exception to "bindings are re-created, not re-pointed." Clears the binding\'s stale ' +
-    'session mappings so the next inbound message starts fresh under the new agent.',
+    'A body of `{ agentId }` alone moves the route in place: same id and chat, a new agent, ' +
+    'and its old sessions cleared so the next message starts fresh. A move always waits for ' +
+    '"Confirm it’s you". Any other body changes the route’s settings, and waits only when ' +
+    'the change lets it do more or reach more chats.',
   request: {
     params: z.object({ id: z.string() }),
-    body: { content: { 'application/json': { schema: MoveBindingRequestSchema } } },
+    body: {
+      content: {
+        'application/json': {
+          schema: z.union([MoveBindingRequestSchema.strict(), UpdateBindingRequestSchema]),
+        },
+      },
+    },
   },
   responses: {
     200: {
-      description: 'The re-pointed binding',
+      description: 'The changed route',
       content: { 'application/json': { schema: BindingResponseSchema } },
     },
-    400: problemResponse('Unknown agent'),
-    404: problemResponse('Unknown binding'),
+    400: problemResponse(
+      '`invalid_request`: an unknown agent, a bad change, or `agentId` sent with other fields'
+    ),
+    404: problemResponse('`not_found`: no chat route with that id'),
+    412: problemResponse('`precondition_failed`: the route changed since you looked'),
   },
 });
 
@@ -3919,7 +3932,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/claim',
+  path: '/api/relay/unclaimed-chats/{id}/binding',
+  operationId: 'relay.claim_chat',
   tags: ['Relay'],
   summary: 'Claim an unclaimed chat onto an agent',
   description:
@@ -3979,8 +3993,9 @@ registry.registerPath({
 registerApprovalsOpenApi(registry);
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/extensions/{id}/approve',
+  method: 'put',
+  path: '/api/extensions/{id}/run-approval',
+  operationId: 'extensions.approve_run',
   tags: ['Extensions'],
   summary: 'Turn on an extension waiting to run',
   description:
