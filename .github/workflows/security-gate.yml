@@ -38,7 +38,8 @@ env:
   # implementation are themselves covered by .github/. Match both sides of renames.
   # One entry per line (a literal block): each line is a regex on its own, and the gate
   # joins them with `|` (`joinPathEntries` in .github/scripts/security-gate.mjs). Add a path
-  # as a NEW line, in the same place in all three homes, so path PRs touch different lines.
+  # as a NEW line beside the entry nearest it (same folder or area), in the same place in all
+  # three homes, so path PRs touch different lines; never at one shared spot or always at the end.
   SECURITY_PATH_PATTERN: |-
     ^\.claude/hooks/
     ^\.claude/settings\.json$
@@ -61,6 +62,9 @@ env:
     ^apps/server/src/startup/member-directory\.ts$
     ^apps/server/src/startup/agent-tool-reach/
     ^apps/server/src/services/session/turn-context/index\.ts$
+    ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
+    ^packages/shared/src/turn-port\.ts$
+    ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
     ^apps/server/src/services/core/git-status\.ts$
     ^apps/server/src/lib/(caller-authority|caller-principal|file-route-guards|person-without-session|http/account-decision-bar|http/own-origin-write|http/person-bar|http/program-credential)\.ts$
     ^apps/server/src/lib/secret-store/
@@ -71,10 +75,13 @@ env:
     ^apps/server/src/lib/process/
     ^apps/server/src/(http|routes|middleware)/
     ^apps/server/src/services/(connectors|relay|extensions|mesh|browser|session/local-browser|core/browser-registry|session/chat-rows)/
+    ^apps/server/src/services/session/browser-viewers/viewer-person\.ts$
     ^apps/server/src/services/session/catalog/session-list-space-view\.ts$
     ^apps/server/src/db/migrations/
     ^drizzle/
+    (^|/)drizzle/
     ^packages/shared/src/schemas\.ts$
+    ^packages/shared/src/(signed-in-devices|canvas-doc-routes)\.ts$
     ^packages/cli/src/lib/agent-browser/
     ^packages/cli/src/(consent-config-store|harness-consent|harness-[a-z-]+)\.ts$
     ^packages/(relay|mesh|a2a-gateway|extension-api|connector-providers|cloud-api)/
@@ -119,9 +126,11 @@ env:
     ^apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools\.ts$
     ^apps/server/src/services/core/agent-computer/
     ^apps/server/src/startup/steps/capabilities\.ts$
+    ^apps/server/src/startup/describe-approval-capability\.ts$
     ^packages/shared/src/(child-environment|project-environment)\.ts$
     ^packages/cli/src/(lib/project-env|env)\.ts$
     ^apps/server/src/services/runtimes/shared/runtime-environment(-config)?\.ts$
+    ^apps/server/src/services/runtimes/shared/awareness/
     ^apps/server/src/lib/event-stream/global-event-frames\.ts$
     ^apps/server/src/services/session/catalog/session-list-broadcaster\.ts$
     ^apps/server/src/services/core/(agent-templates/template-downloader|credential-provider)\.ts$
@@ -129,9 +138,13 @@ env:
     ^packages/cli/src/lib/__tests__/project-env-census\.test\.ts$
     ^apps/server/src/services/runtimes/shared/__tests__/runtime-launch-census\.test\.ts$
     ^apps/server/src/services/rooms/handoff/outbox/
+    ^apps/server/src/services/rooms/room-turn-runner\.ts$
+    ^apps/server/src/services/runs/
     ^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/session-turn-windows)\.ts$
+    ^apps/server/src/services/runtimes/claude-code/messaging/classifier-context\.ts$
     ^apps/server/src/services/runtimes/claude-code/sessions/frames/
     ^apps/server/src/services/session/runtime-turns/
+    ^apps/server/src/services/session/turn-port/
     ^apps/server/src/services/core/(mcp-tool-tiers|mcp-server)\.ts$
     ^apps/server/src/services/runtimes/opencode/messaging/compaction-model\.ts$
     ^apps/server/src/(services/core/self-description/dorkos-registry|startup/steps/work-graph)\.ts$

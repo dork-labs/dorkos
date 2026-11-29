@@ -1,6 +1,6 @@
 /**
- * The two routes behind "Allow all" (DOR-3583): the sets a person can be asked
- * about, and the answer. The work is in
+ * The answer behind "Allow all" (DOR-3583); the sets a person can be asked
+ * about are `extensions.list_approval_sets` on the capability mount (DOR-4978). The work is in
  * {@link module:services/extensions/groups/extension-approval-set}.
  *
  * Approving a set carries the same person bar as approving one extension, and
@@ -22,7 +22,6 @@ import type { ExtensionManager } from '../services/extensions/extension-manager.
 import {
   approveExtensionSet,
   checkExtensionSetApproval,
-  listApprovalSets,
   type ApprovalSetRefusal,
 } from '../services/extensions/groups/extension-approval-set.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -34,8 +33,6 @@ import { logger } from '../lib/logger.js';
 import { broadcastExtensionReloaded } from './extensions.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import type { PersonBarCopy } from '../lib/http/person-bar.js';
-import { answerPage } from '../lib/paging/hand-route-page.js';
-import { approvalSetKey } from '../services/extensions/listing/extension-list-pages.js';
 
 /**
  * A set refused before anything ran: `412 precondition_failed` when its
@@ -62,23 +59,8 @@ export function registerExtensionApprovalSetRoutes(
   bar: PersonBarCopy,
   activity?: Pick<ActivityService, 'emit'>
 ): void {
-  // GET /api/extensions/approval-sets -- Each plugin whose installed
-  // extensions wait to be allowed, with the hash "Allow all" echoes. A read:
-  // it names ids, versions and display text the extensions list already shows.
-  // A page at a time, by plugin (DOR-4982).
-  router.get('/approval-sets', async (c) => {
-    try {
-      return await answerPage(c, {
-        list: 'approval-sets',
-        noun: 'sets',
-        read: () => listApprovalSets(extensionManager),
-        keyOf: approvalSetKey,
-      });
-    } catch (err) {
-      logger.error('[Extensions] Failed to list extension sets waiting for approval', err);
-      return problem(c, 'internal_error', { detail: 'Couldn’t list sets waiting. Try again.' });
-    }
-  });
+  // GET /api/extensions/approval-sets is `extensions.list_approval_sets` on the capability
+  // mount (DOR-4978).
 
   // POST /api/extensions/approve-set -- "Allow all {N}": one approval per
   // waiting member, each bound to its own digest, after every check passed.

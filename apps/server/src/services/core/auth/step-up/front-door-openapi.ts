@@ -239,14 +239,6 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
   }
 }
 
-/** The refusal a page from before 0.141.0 reads (`olderPageRefusal` in `routes/step-up.ts`). */
-const OlderPageRefusalSchema = z.object({
-  error: z.string(),
-  code: z.literal('extension-risk'),
-  blockedBy: z.array(z.unknown()).max(0).optional(),
-  stale: z.enum(['stale-sign-in', 'stale-page']),
-});
-
 /** A held action this caller may not see or answer. */
 const NOT_THIS_BROWSER = problemResponse(
   'Not the app’s own page or a program (`person_only`), or another browser held it ' +
@@ -277,13 +269,6 @@ function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlyS
         },
         403: NOT_THIS_BROWSER,
         404: EXPIRED,
-        // Not a problem document on purpose: the one body a page from before
-        // 0.141.0 reads. Since 0.141, remove in 0.143 (DOR-5089).
-        409: {
-          description:
-            'A page from before 0.141.0 (no page stamp) that is too old to confirm from. The one body that page reads.',
-          content: { 'application/json': { schema: OlderPageRefusalSchema } },
-        },
       },
     });
   for (const [method, schema] of [
@@ -320,8 +305,7 @@ function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlyS
             'Can’t confirm now: a matched password too short, with `minLength` ' +
               '(`password_too_short`), no owner password (`no_password`), a mini app an agent ' +
               'can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before ' +
-              'a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before ' +
-              '0.141.0 gets `{ error, code: "extension-risk", blockedBy, stale }` instead'
+              'a change, with `stale` (`stale_sign_in`, `stale_page`)'
           ),
           412: problemResponse(
             'The stored request changed after it was held (`precondition_failed`)'

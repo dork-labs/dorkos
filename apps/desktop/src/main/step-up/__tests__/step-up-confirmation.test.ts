@@ -277,16 +277,10 @@ describe('StepUpConfirmation', () => {
     expect(calls.some((call) => call.init.method === 'DELETE')).toBe(false);
   });
 
-  it.each([
-    ['a page too old', 'stale-page', { passwordUnavailable: 'stale-page', stale: 'stale-page' }],
-    [
-      'a sign-in too old, in the shape a stamp-less page gets',
-      'stale-sign-in',
-      { passwordUnavailable: 'extension-risk', blockedBy: [], stale: 'stale-sign-in' },
-    ],
-  ])('names %s and offers no password (DOR-5086)', async (_label, unavailable, shape) => {
+  it('names a page too old and offers no password (DOR-5086)', async () => {
+    const shape = { passwordUnavailable: 'stale-page', stale: 'stale-page' };
     const { confirmation } = server({ 'GET /': [200, { ...VIEW, methods: [], ...shape }] });
-    expect(await confirmation.view()).toEqual({ ...VIEW, unavailable });
+    expect(await confirmation.view()).toEqual({ ...VIEW, unavailable: 'stale-page' });
   });
 
   it('closed while the password is being checked: waits for the answer, and never cancels an action that ran', async () => {

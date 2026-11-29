@@ -11,12 +11,15 @@
  * notice, never replayed. A row's end settles its effect in the same write.
  *
  * Rooms cannot reach the run record, so the record's answer is registered here at startup
- * ({@link setOutboxLeases}), on every host, before any room or report is written.
+ * ({@link setOutboxLeases}), on every host, before any room or report is written. Only
+ * `startup/steps/core-stores.ts` may fill the slot (`OUTBOX_LEASES_SLOT_BAN` in the server's ESLint
+ * config; tests may set it), and the steps that build rooms and report-back refuse to boot while
+ * it is empty (`requireOutboxLeases`).
  *
  * **No seat is for unit tests only.** A test that builds rooms or report-back without the run
  * record gets no effects and no fence beyond the row's own state, and boot settles every row by
- * the old rule, including rows this process is still carrying out. No production host runs that
- * way. A row with no effect (written by an earlier version) has no lease anybody can hold, so
+ * the old rule, including rows this process is still carrying out. No production host can boot
+ * that way. A row with no effect (written by an earlier version) has no lease anybody can hold, so
  * boot settles it by the old rule on a host with the seat too, and holds the waiting ones.
  *
  * @module services/rooms/handoff/outbox/outbox-leases

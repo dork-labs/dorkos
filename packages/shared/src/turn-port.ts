@@ -688,9 +688,10 @@ export const StartTurnInputSchema = z.strictObject({
   /**
    * Where the words wait until the turn starts, when the caller keeps them in
    * a store of its own (spec §4.1, `source_ref`): `<kind>:<id>`, read back by
-   * the source the kind's owner registered. Absent, the words live in this
-   * process only until the turn starts, and a restart in between cancels the
-   * run as `start_lost`. `content` still carries them, for the cap check.
+   * the source the kind's owner registered. Absent, a composer's words are
+   * kept with the run until their queue row exists (spec §3.7); any other
+   * origin's live in this process only until the turn starts, and a restart in
+   * between cancels the run as `start_lost`. `content` still carries them.
    */
   sourceRef: SourceRefSchema.optional(),
   /**

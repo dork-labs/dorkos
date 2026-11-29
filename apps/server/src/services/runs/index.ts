@@ -311,7 +311,7 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   const { store } = record;
   setTurnFactsSink(createRunFactsSink(store, record.notices, record.starts));
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
-  setLaunchGate({ holds: (chatKey, runId) => record.recovery.holds(chatKey, runId) });
+  setLaunchGate(record.recovery);
   const renew = setInterval(() => {
     try {
       store.renewLeases();

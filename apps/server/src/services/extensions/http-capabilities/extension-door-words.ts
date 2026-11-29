@@ -116,6 +116,12 @@ export const EXTENSION_DOOR_TOOL_REFUSALS = {
     code: 'upstream_unavailable',
     detail: 'Couldn’t start the app. Open Settings to check.',
   },
+  // The mini app lists (`extension-list-capabilities.ts`) kept their hand routes' sentences.
+  EXTENSION_LIST_FAILED: { code: 'internal_error', detail: 'Couldn’t list extensions. Try again.' },
+  EXTENSION_SETS_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t list sets waiting. Try again.',
+  },
   EXTENSION_DOOR_FAILED: {
     code: 'internal_error',
     detail: 'Couldn’t change the extension. Try again.',
