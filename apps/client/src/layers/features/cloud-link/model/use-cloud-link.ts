@@ -406,6 +406,9 @@ export function useCloudLink(): UseCloudLink {
       const refused = (err as { status?: unknown }).status === 403;
       setFlow({ ...before, startError: refused ? cloudErrorMessage(err) : CANCEL_FAILED });
       await queryClient.invalidateQueries({ queryKey: cloudLinkStatusKey });
+      // The flow ended anyway: nothing is left to cancel, so say nothing.
+      const now = queryClient.getQueryData<CloudLinkStatus | null>(cloudLinkStatusKey);
+      if (!refused && now && now.state !== 'pending') setFlow({ startError: null });
     }
     await queryClient.invalidateQueries({ queryKey: cloudStatusKey });
   }, [transport, queryClient, setFlow]);

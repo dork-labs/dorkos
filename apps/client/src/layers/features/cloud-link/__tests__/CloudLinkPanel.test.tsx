@@ -271,6 +271,7 @@ describe('CloudLinkPanel', () => {
     const openedUrl = new URL(openSpy.mock.calls[0][0] as string);
     expect(openedUrl.protocol).toBe('https:');
     expect(openedUrl.searchParams.get('code')).toBe('WXYZ7890');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     openSpy.mockRestore();
   });
 
@@ -501,19 +502,6 @@ describe('CloudLinkPanel', () => {
       // The code the sentence points at is still on screen, with its copy button.
       expect(screen.getByText('WXYZ7890')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /copy code/i })).toBeInTheDocument();
-      openSpy.mockRestore();
-    });
-
-    it('shows no error when the approval page opens', async () => {
-      const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
-      await startPending(900_000);
-
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /open the approval page/i }));
-      });
-
-      expect(openSpy).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       openSpy.mockRestore();
     });
   });

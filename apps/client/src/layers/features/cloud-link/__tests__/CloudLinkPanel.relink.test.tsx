@@ -216,6 +216,22 @@ describe('CloudLinkPanel — a relink that did not finish', () => {
     expect(screen.getByText('RELINK42')).toBeInTheDocument();
   });
 
+  it('says nothing when Cancel failed but the flow ended anyway', async () => {
+    const user = userEvent.setup();
+    const transport = linkedTransport();
+    vi.mocked(transport.cancelCloudLink).mockRejectedValue(
+      Object.assign(new Error('gone'), { status: 404, code: 'not_found' })
+    );
+    renderPanel(transport);
+    await user.click(await screen.findByRole('button', { name: 'Link again' }));
+    expect(await screen.findByText('RELINK42')).toBeInTheDocument();
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('kai@dork.dev')).toBeInTheDocument();
+    expect(screen.queryByText('RELINK42')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('cancels a relink while its code is showing and goes back to Signed in', async () => {
     const user = userEvent.setup();
     const transport = linkedTransport();
