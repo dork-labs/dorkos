@@ -32,6 +32,10 @@ import { FILE_TOOL_REFUSALS } from '../services/core/directory/file-refusals.js'
 import { SESSION_READ_TOOL_REFUSALS } from '../services/session/reads/session-read-refusals.js';
 import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources/owner-refusals.js';
 import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
+import {
+  CAPABILITY_SERVICES,
+  serviceOffSentence,
+} from '../services/core/capabilities/declarations/requires.js';
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 
 import type {
@@ -279,11 +283,12 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     code: 'temporarily_unavailable',
     detail: 'Scheduled tasks are not running on this server.',
   },
-  // A capability whose service is not running here (`declarations/requires.ts`, C9b). The one
-  // service on the closed list today is the chat-connection manager.
+  // A capability whose service is not running here (`declarations/requires.ts`, C9b): each
+  // service's own sentence, kept beside it on the closed list, is the detail.
   SERVICE_NOT_RUNNING: {
     code: 'temporarily_unavailable',
-    detail: 'Chat connections are off. Turn on Agent messaging in Settings, under Tools.',
+    detail: 'Something this needs is off on this server.',
+    alsoSays: CAPABILITY_SERVICES.map(serviceOffSentence),
   },
   // The to-do reads and a person's to-do writes kept the hand routes' codes and
   // sentences when they moved onto the mount (`services/todos/todo-http-capabilities.ts`,

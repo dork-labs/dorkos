@@ -20,21 +20,38 @@ import type { CapabilityRegistry } from '../registry.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
 import { computeCatalogVersion } from '../catalog/version.js';
 
-/** The services a capability may need running. Frozen: a group that needs another adds it. */
-export const CAPABILITY_SERVICES = Object.freeze([
+/**
+ * The closed list of services, each with the words a call answers when it is
+ * not running: off, and where to turn it on. One entry per service, so a
+ * service is added with its own sentence or not at all, and the same sentence
+ * answers over MCP and as the HTTP problem's detail (`routes/capability-refusals.ts`).
+ */
+const SERVICES = {
   // The chat-connection manager: Relay on, on a computer that runs agents (C9b-3).
-  'chat-connections',
-] as const);
+  'chat-connections': {
+    off: 'Chat connections are off. Turn on Agent messaging in Settings, under Tools.',
+  },
+} as const satisfies Record<string, { readonly off: string }>;
 
-/** One service on {@link CAPABILITY_SERVICES}. */
-export type CapabilityService = (typeof CAPABILITY_SERVICES)[number];
+/** One service a capability may need running. */
+export type CapabilityService = keyof typeof SERVICES;
+
+/** The services a capability may need running. Frozen: a group that needs another adds it, with its words. */
+export const CAPABILITY_SERVICES: readonly CapabilityService[] = Object.freeze(
+  Object.keys(SERVICES) as CapabilityService[]
+);
 
 const KNOWN = new Set<string>(CAPABILITY_SERVICES);
 
-/** What a call answers when a service it needs is not running, per service. */
-const NOT_RUNNING: Record<CapabilityService, string> = {
-  'chat-connections': 'Chat connections are off on this server.',
-};
+/**
+ * What a call answers when `service` is not running: that it is off, and where
+ * to turn it on.
+ *
+ * @param service - A service on {@link CAPABILITY_SERVICES}.
+ */
+export function serviceOffSentence(service: CapabilityService): string {
+  return SERVICES[service].off;
+}
 
 /** The refusal code a call to a capability whose service is not running answers with. */
 const SERVICE_NOT_RUNNING_CODE = 'SERVICE_NOT_RUNNING';
@@ -97,7 +114,7 @@ export function serviceNotRunningPayload(service: CapabilityService): {
   code: string;
   service: CapabilityService;
 } {
-  return { error: NOT_RUNNING[service], code: SERVICE_NOT_RUNNING_CODE, service };
+  return { error: serviceOffSentence(service), code: SERVICE_NOT_RUNNING_CODE, service };
 }
 
 /**
