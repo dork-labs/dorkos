@@ -44,6 +44,7 @@ import {
 import {
   AgentIdentitySnapshotPrincipalPort,
   startConnectorRuntimeMcpListener,
+  agentRuntimeCallerFacts,
   createAgentRuntimeMcpServer,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
@@ -474,9 +475,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         if (!identity) return null;
         // What a Blocked permission hides from this agent (spec
         // `agent-permissions` D15), read fresh for this turn.
-        const visibility = await resolveToolVisibilityFor(identity.agentPath, {
-          inactive: Boolean(identity.inactive),
-        });
+        // And what its level refuses (member-checks §7.4), for the facts its calls carry.
+        const visibility = await resolveToolVisibilityFor(
+          identity.agentPath,
+          { inactive: Boolean(identity.inactive) },
+          agentRuntimeCallerFacts(principal, identity)
+        );
         // A runtime that cannot summarize on request is not offered the tool
         // that asks it to (DOR-2732).
         const claims = principal.claims;

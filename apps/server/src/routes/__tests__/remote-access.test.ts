@@ -101,13 +101,8 @@ beforeEach(() => {
   loginOn(false);
 });
 
-describe('GET /api/remote-access/report', () => {
-  it('answers the report', async () => {
-    const res = await request(app()).get('/api/remote-access/report');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual(REPORT);
-  });
-});
+// `GET /api/remote-access/report` is `remote-access.report` on the capability mount (DOR-4978);
+// `http/__tests__/contract/cloud-groups.contract.test.ts` pins its answers.
 
 describe.each([
   ['POST /enrolment', '/api/remote-access/enrolment', {}],

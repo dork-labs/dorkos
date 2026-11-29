@@ -35,4 +35,5 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'program.update': 'person',
   'program.revoke': 'person',
   'chat.view_received_message': 'chat-turn',
+  'directory.create': 'person',
 };

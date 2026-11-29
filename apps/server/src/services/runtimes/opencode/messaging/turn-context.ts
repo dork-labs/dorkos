@@ -20,7 +20,7 @@ import type { AgentContextSource } from '../../shared/source/agent-context-sourc
 import { buildRoomToolsBlock } from '../../shared/room-tools-context.js';
 import {
   renderBlockedAreaLines,
-  resolveToolVisibilityFor,
+  resolveBlockedAreasFor,
 } from '../../shared/permission-tool-filter.js';
 import { OPENCODE_DORKOS_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { joinFitted, type ContextPart } from '../../../session/context-window/context-fit.js';
@@ -98,7 +98,7 @@ export async function buildOpenCodeTurnParts(
   // runtime listener hides the same area's tools from this turn's list.
   // Read at the ANCHORED agent (DOR-2091): a room worktree reads as its agent,
   // and a refused turn as nobody — never the directory's own agent.
-  const blocked = renderBlockedAreaLines((await resolveToolVisibilityFor(agentPath)).blockedAreas);
+  const blocked = renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath));
   return [
     ...neutral,
     {

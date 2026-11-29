@@ -102,6 +102,7 @@ import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
+import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
 
 /**
  * Where network access stands, read through a late import: the controller is built when
@@ -111,6 +112,15 @@ import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities
 async function readLanAccessStatus() {
   const { lanAccess } = await import('../lan-access/index.js');
   return lanAccess.status();
+}
+
+/**
+ * Where remote access stands, read through a late import for the same reason: the
+ * coordinator is built when its module loads (DOR-4978).
+ */
+async function readRemoteAccessReport() {
+  const { managedRemoteCoordinator } = await import('../remote/managed-remote-coordinator.js');
+  return managedRemoteCoordinator.report();
 }
 
 /**
@@ -268,6 +278,8 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(runtimeReadsDomain, ...computerReadsDomains);
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
+  // Where remote access stands, on every server as the hand route was (DOR-4978).
+  domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
   // A person stops a chat or one of its tasks, and reads its queue (DOR-4978); still
   // starting until the session routes wire them.
   domains.push(turnControlDomain);
@@ -378,6 +390,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     runtimeReadsDomain,
     ...computerReadsDomains,
     createLanAccessReadDomain(readLanAccessStatus),
+    createRemoteAccessReadDomain(readRemoteAccessReport),
     turnControlDomain,
     cloudReadDomain,
     directoryDomain,
