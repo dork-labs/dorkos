@@ -20,7 +20,7 @@
  *
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

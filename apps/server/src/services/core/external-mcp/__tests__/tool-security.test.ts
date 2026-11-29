@@ -45,6 +45,7 @@ import type { McpCapabilityDeps } from '../../../mesh/mcp-capability-deps.js';
 import { roomsDomain } from '../../../rooms/room-capabilities.js';
 import { capabilitiesDomain } from '../../self-description/capabilities-domain.js';
 import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
+import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
@@ -60,6 +61,8 @@ function createMinimalDeps(): AgentToolDeps {
     } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
+    // A chat-connection manager runs, so the chat-connection tools are live (C9b `requires`).
+    adapterManager: { listAdapters: () => [] } as unknown as AgentToolDeps['adapterManager'],
   };
 }
 
@@ -148,11 +151,12 @@ async function fetchLiveTools(): Promise<ToolListEntry[]> {
 describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
   it('has exactly 31 members (the audited read-only set)', () => {
     // A hard count anchors the constant against silent additions/removals.
-    // 12 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 19 registry-derived carve-outs:
+    // 11 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 20 registry-derived carve-outs:
     // 5 operator, 5 marketplace, 2 connector, `mcp_list_server` from the
     // MCP-server-management domain, `list_capabilities` from the self-description
-    // domain, the two tasks reads (C9a) and three of the core reads (C9b), which
-    // moved from the legacy list; `get_agent` needs the local token since C9b. A carve-out only counts when its tool reaches the
+    // domain, the two tasks reads (C9a), three of the core reads and
+    // `relay_list_adapters` (C9b), which moved from the legacy list; `get_agent`
+    // needs the local token since C9b. A carve-out only counts when its tool reaches the
     // `external` server, which is what `readOnlyCarveOutToolNames` checks.
     //
     // 31 -> 32 for `feedback_draft` (DOR-2056). It is tokenless on the login-off
@@ -275,6 +279,8 @@ describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
       ...capabilitiesDomain.capabilities,
       // The core reads: three tokenless by their own declaration since C9b, `get_agent` guarded.
       ...coreAgentToolsDomain.capabilities,
+      // `relay_list_adapters`, tokenless by its own declaration since C9b.
+      ...relaySettingsAgentToolsDomain.capabilities,
     ];
     const derived = readOnlyCarveOutToolNames(migratedCapabilities);
     const migratedToolNames = new Set(

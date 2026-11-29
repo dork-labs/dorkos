@@ -33,7 +33,7 @@ import type {
 } from '@dorkos/shared/mesh-schemas';
 import type { Task } from '@dorkos/shared/schemas';
 import type { DeliveryMetrics } from '@dorkos/shared/relay-schemas';
-import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 import { createExternalMcpServer } from '../mcp-server.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';

@@ -25,7 +25,6 @@ import {
 import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
-import { getAdapterTools } from './adapter-tools.js';
 import { getBindingTools } from './binding-tools.js';
 import { getTraceTools } from './trace-tools.js';
 import { getMeshTools } from './mesh-tools.js';
@@ -69,12 +68,6 @@ export type { McpToolSession } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
 export { createRelayListEndpointsHandler } from './relay-tools.js';
 export { createRelayNotifyUserHandler } from './relay-notify-tools.js';
-export {
-  createRelayListAdaptersHandler,
-  createRelayEnableAdapterHandler,
-  createRelayDisableAdapterHandler,
-  createRelayReloadAdaptersHandler,
-} from './adapter-tools.js';
 export {
   createBindingListHandler,
   createBindingCreateHandler,
@@ -273,7 +266,6 @@ export function handRegisteredInSessionToolSet(
       ...relayIdentity,
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
-    ...getAdapterTools(deps),
     ...getBindingTools(deps),
     ...getTraceTools(deps),
     // The roster's cursor is sealed to the agent this session speaks for (DOR-5480).

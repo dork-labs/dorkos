@@ -85,7 +85,6 @@ const LEGACY_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'mesh_query_topology',
   // relay
   'relay_list_endpoints',
-  'relay_list_adapters',
   'relay_get_trace',
   'relay_get_metrics',
 ];

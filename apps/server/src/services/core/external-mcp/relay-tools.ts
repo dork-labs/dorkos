@@ -1,10 +1,10 @@
 /**
- * Puts the `relay_*` tools (endpoint listing, adapters, trace and metrics) on
+ * Puts the `relay_*` tools (endpoint listing, trace and metrics) on
  * the external `/mcp` server. Agents message each other with the chat tools,
  * which are in-session only (spec `spin-off-chats` §7).
  *
  * The names, descriptions, and input schemas are NOT written here: they come from
- * `getRelayTools`, `adapterToolDefinitions`, and `traceToolDefinitions` — the same
+ * `getRelayTools` and `traceToolDefinitions` — the same
  * definitions the in-session server uses — via {@link registerFromDefinitions}.
  * Only the external-only additions live here — see that module for why (DOR-499).
  *
@@ -19,7 +19,6 @@ import type { ToolRegistrar } from '../mcp-tool-gate.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import type { SenderIdentity } from '../../runtimes/claude-code/mcp-tools/relay-helpers.js';
 import { getRelayTools } from '../../runtimes/claude-code/mcp-tools/relay-tools.js';
-import { adapterToolDefinitions } from '../../runtimes/claude-code/mcp-tools/adapter-tools.js';
 import { traceToolDefinitions } from '../../runtimes/claude-code/mcp-tools/trace-tools.js';
 import { ToolAnnotationPresets } from '../mcp-tool-metadata.js';
 import { registerFromDefinitions, type ExternalToolConfigs } from './register-from-definitions.js';
@@ -29,19 +28,13 @@ const A = ToolAnnotationPresets;
 /** The external-only additions for each `relay_*` tool (7 total). */
 const RELAY_EXTERNAL_CONFIGS: ExternalToolConfigs = {
   relay_list_endpoints: { annotations: A.readOnlyLocal },
-  relay_list_adapters: { annotations: A.readOnlyLocal },
-  // Opens a live connection to an external chat platform (Telegram, Slack, ...).
-  relay_enable_adapter: { annotations: A.mutateUpdateOpenWorld },
-  relay_disable_adapter: { annotations: A.mutateUpdateLocal },
-  // Restarts connections to every enabled external chat platform.
-  relay_reload_adapters: { annotations: A.mutateUpdateOpenWorld },
   relay_get_trace: { annotations: A.readOnlyLocal },
   relay_get_metrics: { annotations: A.readOnlyLocal, outputSchema: DeliveryMetricsSchema },
 };
 
 /**
- * Register every external `relay_*` tool (endpoint listing, adapters, trace
- * and metrics — 7 tools total) against `registrar`.
+ * Register every external `relay_*` tool (endpoint listing, trace
+ * and metrics — 3 tools) against `registrar`; the chat-connection tools are capabilities (C9b).
  *
  * @param registrar - The gated tool registrar from `mcp-server.ts`, which runs each
  *   tool's permission tier before its handler.
@@ -54,10 +47,6 @@ export function registerRelayTools(
   deps: AgentToolDeps,
   identity: SenderIdentity
 ): void {
-  const definitions = [
-    ...getRelayTools(deps, identity),
-    ...adapterToolDefinitions(deps),
-    ...traceToolDefinitions(deps),
-  ];
+  const definitions = [...getRelayTools(deps, identity), ...traceToolDefinitions(deps)];
   registerFromDefinitions(registrar, definitions, RELAY_EXTERNAL_CONFIGS);
 }

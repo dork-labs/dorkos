@@ -3,7 +3,7 @@
  * Security): the real `tasks_create` and `tasks_update`, behind the real in-session tool gate,
  * are refused before they run when a person set the calling agent's Tasks area to Blocked.
  */
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';

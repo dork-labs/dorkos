@@ -1,11 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
-import {
-  createRelayListAdaptersHandler,
-  createRelayEnableAdapterHandler,
-  createRelayDisableAdapterHandler,
-  createRelayReloadAdaptersHandler,
-} from '../../runtimes/claude-code/mcp-tools/index.js';
-import { type AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
+import { adapterToolDefinitions } from '../adapter-tools.js';
+import { type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+
+/** One chat-connection tool's handler, from the definitions its capability runs (C9b). */
+const handlerOf = (name: string) => (deps: AgentToolDeps) =>
+  adapterToolDefinitions(deps).find((t) => t.name === name)!.handler as unknown as (
+    args?: Record<string, unknown>
+  ) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+const createRelayListAdaptersHandler = handlerOf('relay_list_adapters');
+const createRelayEnableAdapterHandler = handlerOf('relay_enable_adapter');
+const createRelayDisableAdapterHandler = handlerOf('relay_disable_adapter');
+const createRelayReloadAdaptersHandler = handlerOf('relay_reload_adapters');
 
 /** Create a mock AdapterManager with default stubs. */
 function makeMockAdapterManager(overrides?: Record<string, unknown>) {
@@ -166,20 +171,6 @@ describe('Adapter MCP Tools', () => {
       const data = JSON.parse(result.content[0].text);
       expect(data.code).toBe('RELOAD_FAILED');
       expect(data.error).toContain('Config parse failed');
-    });
-  });
-
-  describe('tool registration', () => {
-    it('adapter tools are not registered when adapterManager is undefined', async () => {
-      // Import the factory to verify conditional registration
-      const { createDorkOsToolServer: _createDorkOsToolServer } =
-        await import('../../runtimes/claude-code/mcp-tools/index.js');
-
-      // The tool server with no adapterManager should not include adapter tools
-      // We verify by checking the deps flow — the handler guards will block calls
-      const handler = createRelayListAdaptersHandler(makeMockDeps());
-      const result = await handler();
-      expect(result.isError).toBe(true);
     });
   });
 });

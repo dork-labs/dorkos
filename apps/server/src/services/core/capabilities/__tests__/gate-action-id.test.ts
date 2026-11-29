@@ -31,6 +31,7 @@ import {
   tasksAgentToolsDomain,
 } from '../../../tasks/agent-tools/task-agent-capabilities.js';
 import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
+import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import {
   gatedTaskTools,
   taskToolRegistry,
@@ -59,7 +60,7 @@ function gated(gateActionId: string, toolName: string, id = 'probe.gated'): Capa
 }
 
 describe('term 1: a closed list', () => {
-  it('is the moved tools, frozen: the five tasks tools (C9a), then the four core tools (C9b)', () => {
+  it('is the moved tools, frozen: the tasks tools (C9a), then each C9b group in turn', () => {
     expect([...LEGACY_GATE_ACTION_IDS]).toEqual([
       'tasks_list',
       'tasks_create',
@@ -70,6 +71,10 @@ describe('term 1: a closed list', () => {
       'get_server_info',
       'get_session_count',
       'get_agent',
+      'relay_list_adapters',
+      'relay_enable_adapter',
+      'relay_disable_adapter',
+      'relay_reload_adapters',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
@@ -111,7 +116,11 @@ describe('term 1: a closed list', () => {
   });
 
   it('is declared by exactly the moved tools', () => {
-    const moved = [...tasksAgentToolsDomain.capabilities, ...coreAgentToolsDomain.capabilities];
+    const moved = [
+      ...tasksAgentToolsDomain.capabilities,
+      ...coreAgentToolsDomain.capabilities,
+      ...relaySettingsAgentToolsDomain.capabilities,
+    ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
       ['tasks.create_task', 'tasks_create'],
@@ -122,6 +131,10 @@ describe('term 1: a closed list', () => {
       ['operator.get_server_info', 'get_server_info'],
       ['operator.count_agent_chats', 'get_session_count'],
       ['operator.get_agent', 'get_agent'],
+      ['relay.list_adapters', 'relay_list_adapters'],
+      ['relay.enable_adapter', 'relay_enable_adapter'],
+      ['relay.disable_adapter', 'relay_disable_adapter'],
+      ['relay.reload_adapters', 'relay_reload_adapters'],
     ]);
   });
 });
