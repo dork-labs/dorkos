@@ -39,7 +39,7 @@ describe('person browser transport selection', () => {
       '/api/local-browser/state?sessionId=chat-a',
       '/api/local-browser/take-over?sessionId=chat-b',
       '/api/local-browser/pause?sessionId=chat-a',
-      '/api/local-browser/sign-in/done?sessionId=chat-a',
+      '/api/local-browser/sign-in-window?sessionId=chat-a',
     ]);
   });
 

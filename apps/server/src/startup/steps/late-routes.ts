@@ -37,6 +37,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { spendTapRefusal } from '../../services/connectors/spending/spend-gate.js';
 import { searchAnswerer } from '../../services/search/index.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
+import { describeApprovalCapability } from '../describe-approval-capability.js';
 import {
   setSpendCardLookup,
   spendCardLookupFrom,
@@ -186,9 +187,10 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
       // An "Always allow" writes through the one permission write owner, like
       // Settings does (spec `agent-permissions` D7).
       permissions: permissionService,
-      // Names the action for the answer's audit line. Read lazily: the registry
-      // is composed later in boot.
-      describeCapability: (capabilityId) => refs.capabilityRegistry?.get(capabilityId),
+      // Names the action for the answer's audit line, by the gate view so a moved
+      // tool reads its title (C9b). Read lazily: the registry is composed later in boot.
+      describeCapability: (capabilityId) =>
+        describeApprovalCapability(refs.capabilityRegistry, capabilityId),
       // A paid-run card re-checks the monthly limit at the tap (DOR-4204 PR 2).
       spending: { tapRefusal: (id) => spendTapRefusal(approvalService.serviceActionOf(id)) },
     },

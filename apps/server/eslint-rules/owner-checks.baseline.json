@@ -1,0 +1,1774 @@
+{
+  "$comment": "The owner-checks ratchet (apps/server/eslint-rules/owner-checks.js, scripts/owner-checks/check-owner-checks.ts; spec member-checks §11, DOR-5331). Every owner test in apps/server/src, per file and name, by resolved binding. `counted`: classes a (a member check, moved to memberMay) and d (this computer's own things, moved to the computer-owner check), each with the step that moves it; only falls, empty after G12. `allowed`: classes b (front door), c (place), e (who is calling) and definition; they stay, and only fall. Run `pnpm check:owner-checks -- --update` after removing owner tests; never raise or add an entry by hand. Security reads every change to this file.",
+  "counted": {
+    "routes/browser-viewers.ts": {
+      "requirePersonAtThisComputer": [
+        {
+          "class": "d",
+          "n": 3,
+          "step": "G10",
+          "reason": "this computer's own things: view the local browser"
+        }
+      ]
+    },
+    "routes/direct-chats.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G7",
+          "reason": "a member check of space data: Direct chats are the owner's"
+        }
+      ]
+    },
+    "routes/local-browser-profile-removal.ts": {
+      "requirePersonAtThisComputer": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G10",
+          "reason": "this computer's own things: remove a local browser profile"
+        }
+      ]
+    },
+    "routes/local-browser-profiles.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G10",
+          "reason": "this computer's own things: manage local browser profiles"
+        }
+      ],
+      "requirePersonAtThisComputer": [
+        {
+          "class": "d",
+          "n": 3,
+          "step": "G10",
+          "reason": "this computer's own things: manage local browser profiles"
+        }
+      ]
+    },
+    "routes/local-browser.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G10",
+          "reason": "this computer's own things: drive the local browser"
+        }
+      ],
+      "requirePersonAtThisComputer": [
+        {
+          "class": "d",
+          "n": 3,
+          "step": "G10",
+          "reason": "this computer's own things: drive the local browser"
+        }
+      ]
+    },
+    "routes/profile.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8b",
+          "reason": "a member check of space data: the owner's own profile and linked identities; the error detail the owner sees (229, 248)"
+        }
+      ]
+    },
+    "routes/read-cursors.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G8b",
+          "reason": "a member check of space data: a room read cursor: the error detail the owner sees"
+        }
+      ]
+    },
+    "routes/relay-adapter-http.ts": {
+      "problemRefusalUnlessOwner": [
+        {
+          "class": "d",
+          "n": 2,
+          "step": "G11",
+          "reason": "this computer's own things: Telegram and Slack connection setup; 109 reads a secret reference on this computer"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G11",
+          "reason": "this computer's own things: Telegram and Slack connection setup; 109 reads a secret reference on this computer"
+        }
+      ]
+    },
+    "routes/relay-adapter-setting-routes.ts": {
+      "problemRefusalUnlessOwner": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G11",
+          "reason": "this computer's own things: connection settings (need owner)"
+        }
+      ]
+    },
+    "routes/relay-delivery-receipts.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G7",
+          "reason": "a member check of space data: delivery receipts scoped to owner"
+        }
+      ]
+    },
+    "routes/room-route.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G8b",
+          "reason": "a member check of space data: every room route: the error detail the owner sees"
+        }
+      ]
+    },
+    "routes/search.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G7",
+          "reason": "a member check of space data: search scope over sessions and rooms (owner sees all)"
+        }
+      ],
+      "isOwnerRecord": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G7",
+          "reason": "a member check of space data: search scope over sessions and rooms (owner sees all)"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G7",
+          "reason": "a member check of space data: search scope over sessions and rooms (owner sees all)"
+        }
+      ]
+    },
+    "routes/session-canvas.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G8b",
+          "reason": "a member check of space data: a chat's canvas: the error detail the owner sees"
+        }
+      ]
+    },
+    "routes/your-browser.ts": {
+      "requirePersonAtThisComputer": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G10",
+          "reason": "this computer's own things: your browser"
+        }
+      ]
+    },
+    "services/browser/egress/broker/live/live-authority.ts": {
+      "findOwnerAccount": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G11",
+          "reason": "this computer's own things: egress broker owner"
+        }
+      ]
+    },
+    "services/canvas/doc-channel/doc-source-policy.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "d",
+          "n": 1,
+          "step": "G11",
+          "reason": "isDocOperatorAccount: may this signed-in account save a file to this computer's disk (files.save); this computer's own things (architect, 2026-11-28)"
+        }
+      ]
+    },
+    "services/core/browser-registry/owner/owner-scope-resolver.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "d",
+          "n": 2,
+          "step": "G11",
+          "reason": "this computer's own things: browser registry owner scope"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "d",
+          "n": 2,
+          "step": "G11",
+          "reason": "this computer's own things: browser registry owner scope"
+        }
+      ]
+    },
+    "services/rooms/handoff/seat-capabilities.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G8b",
+          "reason": "a member check of space data: seat capabilities: the error detail the owner sees"
+        }
+      ]
+    },
+    "services/rooms/manage/room-bridge-create.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G9b",
+          "reason": "a member check of space data: create a room bridge"
+        }
+      ]
+    },
+    "services/rooms/manage/room-bridge-lifecycle.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G9b",
+          "reason": "a member check of space data: bridge lifecycle"
+        }
+      ],
+      "requireOperator": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G9b",
+          "reason": "a member check of space data: bridge lifecycle"
+        }
+      ]
+    },
+    "services/rooms/manage/room-directory.ts": {
+      "seesEveryRoom": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G8a",
+          "reason": "a member check of space data: room directory (owner sees all)"
+        }
+      ]
+    },
+    "services/rooms/manage/room-lifecycle.ts": {
+      "requireOperator": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G9a",
+          "reason": "a member check of space data: which agent answers, and the rooms DorkOS depends on: the owner only"
+        }
+      ]
+    },
+    "services/rooms/manage/room-membership.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "a",
+          "n": 3,
+          "step": "G9a",
+          "reason": "a member check of space data: add/remove room members"
+        }
+      ],
+      "requireOperator": [
+        {
+          "class": "a",
+          "n": 3,
+          "step": "G9a",
+          "reason": "a member check of space data: add/remove room members"
+        }
+      ]
+    },
+    "services/rooms/manage/room-updates.ts": {
+      "requireOperator": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G9a",
+          "reason": "a member check of space data: room updates: the owner only"
+        }
+      ]
+    },
+    "services/rooms/messages/room-reads.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8b",
+          "reason": "a member check of space data: read whole room"
+        }
+      ]
+    },
+    "services/rooms/messages/room-search.ts": {
+      "seesEveryRoom": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G8a",
+          "reason": "a member check of space data: search across rooms: the owner sees every room"
+        }
+      ]
+    },
+    "services/rooms/repo/room-merge-service.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G9b",
+          "reason": "a member check of space data: merge a repo room PR"
+        }
+      ]
+    },
+    "services/rooms/repo/room-repo-service.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 3,
+          "step": "G9b",
+          "reason": "a member check of space data: repo rooms"
+        }
+      ]
+    },
+    "services/rooms/repo/room-setup-capability.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G8b",
+          "reason": "a member check of space data: room setup: the error detail the owner sees"
+        }
+      ]
+    },
+    "services/rooms/reseat/reseat-capabilities.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8b",
+          "reason": "a member check of space data: reseat capabilities: the error detail the owner sees"
+        }
+      ]
+    },
+    "services/rooms/room-capabilities.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8b",
+          "reason": "a member check of space data: room capabilities: the error detail the owner sees"
+        }
+      ]
+    },
+    "services/rooms/service/room-authority.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 4,
+          "step": "G8b",
+          "reason": "a member check of space data: room authority (view/post/seed)"
+        }
+      ],
+      "isOwnerRecord": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8b",
+          "reason": "a member check of space data: room authority (view/post/seed)"
+        }
+      ]
+    },
+    "services/rooms/service/room-projection.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8b",
+          "reason": "a member check of space data: viewerIsOperator"
+        }
+      ]
+    },
+    "services/rooms/service/room-visibility.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8a",
+          "reason": "a member check of space data: room visibility"
+        }
+      ],
+      "seesEveryRoom": [
+        {
+          "class": "a",
+          "n": 2,
+          "step": "G8a",
+          "reason": "a member check of space data: room visibility"
+        }
+      ]
+    },
+    "services/todos/todo-http-capabilities.ts": {
+      "callerIsOwner": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G7",
+          "reason": "a member check of space data: who may see a promise's source chat (275); the owner's own promise writes (305)"
+        }
+      ]
+    },
+    "services/work-queue/work-queue-person-capabilities.ts": {
+      "isOwner": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G7",
+          "reason": "a member check of space data: the owner-only work-queue actions"
+        }
+      ]
+    },
+    "services/work-queue/work-queue-wiring.ts": {
+      "isInstallOwner": [
+        {
+          "class": "a",
+          "n": 1,
+          "step": "G7",
+          "reason": "a member check of space data: isOwner"
+        }
+      ]
+    }
+  },
+  "allowed": {
+    "http/better-auth-step-up.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: password/passkey step-up that changes access"
+        }
+      ]
+    },
+    "http/sign-in/owner-passkey-sign-in.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: owner passkey sign-in"
+        }
+      ]
+    },
+    "lib/caller-authority.ts": {
+      "isInstallOwner": [
+        {
+          "class": "definition",
+          "n": 3,
+          "reason": "inside a defining file of spec member-checks §8.2: isInstallOwner's own family"
+        }
+      ],
+      "requirePersonAtThisComputer": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "inside a defining file of spec member-checks §8.2: requirePersonAtThisComputer's own family"
+        }
+      ]
+    },
+    "lib/http/account-decision-bar.ts": {
+      "isAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: connections act through this computer's DorkOS account"
+        }
+      ],
+      "isInstallOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: connections act through this computer's DorkOS account"
+        }
+      ]
+    },
+    "middleware/audit-actor.ts": {
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the audit actor for the owner"
+        }
+      ]
+    },
+    "middleware/second-factor-gate.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: second-factor requirement for the owner"
+        }
+      ]
+    },
+    "routes/account-signin.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: sign in to the linked DorkOS account"
+        }
+      ]
+    },
+    "routes/admin.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: reset DorkOS (wipes data folder, sign-ins, keys)"
+        }
+      ]
+    },
+    "routes/approval-spend-guard.ts": {
+      "isInstallOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: approve paid spend from the linked account"
+        }
+      ]
+    },
+    "routes/capability-caller.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling: a person caller's account when no session names one (spec send-to-an-agent §6.2, DOR-5313)"
+        }
+      ]
+    },
+    "routes/capability-confirm-first.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: a front-door change waits on a confirm-first hold (#4526)"
+        }
+      ]
+    },
+    "routes/capability-dispatch.ts": {
+      "problemRefusalUnlessOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: context.request facts; the confirm-first account owner bar (146)"
+        }
+      ],
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: context.request facts; the confirm-first account owner bar (146)"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: context.request facts; the confirm-first account owner bar (146)"
+        }
+      ]
+    },
+    "routes/cloud-communities.ts": {
+      "problemRefusalUnlessOwner": [
+        {
+          "class": "b",
+          "n": 6,
+          "reason": "front door: moving a space to Cloud and keeping it: the linked account"
+        }
+      ]
+    },
+    "routes/cloud-community-move-http.ts": {
+      "problemRefusalUnlessOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: move a space to Cloud (front door)"
+        }
+      ],
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: move a space to Cloud (front door)"
+        }
+      ]
+    },
+    "routes/cloud-owner-bar.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: owner bar for Cloud account actions"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "the body of refusalFor, which problemRefusalUnlessOwner calls"
+        },
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: owner bar for Cloud account actions"
+        }
+      ]
+    },
+    "routes/cloud.ts": {
+      "problemRefusalUnlessOwner": [
+        {
+          "class": "b",
+          "n": 12,
+          "reason": "front door: link/unlink the DorkOS account"
+        }
+      ],
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: link/unlink the DorkOS account"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: link/unlink the DorkOS account"
+        }
+      ]
+    },
+    "routes/community-problems.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: manage space connections: the owner in person"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: manage space connections: the owner in person"
+        }
+      ]
+    },
+    "routes/computers.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: manage linked computers"
+        }
+      ]
+    },
+    "routes/config-backups.ts": {
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: restore/export config backups"
+        }
+      ]
+    },
+    "routes/config.ts": {
+      "readOwnerEmail": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: GET/PATCH config; front-door and Cloud paths"
+        }
+      ],
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: GET/PATCH config; front-door and Cloud paths"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: GET/PATCH config; front-door and Cloud paths"
+        }
+      ]
+    },
+    "routes/connector-providers.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: connect an outside account for a connection"
+        }
+      ]
+    },
+    "routes/connector-spending.ts": {
+      "problemRefusalUnlessOwner": [
+        {
+          "class": "b",
+          "n": 3,
+          "reason": "front door: spending limits for connected apps: the linked account"
+        }
+      ]
+    },
+    "routes/debug.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: read document-channel metrics: the owner in person"
+        }
+      ]
+    },
+    "routes/devices.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: list/sign out devices"
+        }
+      ],
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: list/sign out devices"
+        }
+      ]
+    },
+    "routes/extensions-forward.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: a mini app forwards a request as the owner"
+        }
+      ]
+    },
+    "routes/extensions-trusted-sources.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: change trusted extension sources"
+        }
+      ]
+    },
+    "routes/front-door-step-up.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: step-up before a front-door change"
+        }
+      ],
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: step-up before a front-door change"
+        }
+      ]
+    },
+    "routes/lan-access.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: Wi-Fi/LAN access"
+        }
+      ]
+    },
+    "routes/mcp-servers.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: add/patch MCP servers (front door; narrow-only without owner)"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: add/patch MCP servers (front door; narrow-only without owner)"
+        }
+      ],
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: add/patch MCP servers (front door; narrow-only without owner)"
+        }
+      ]
+    },
+    "routes/mesh-agent-patch-http.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: patch an agent; which account it spends on"
+        }
+      ]
+    },
+    "routes/onboarding.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: onboarding first-run choices"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: onboarding first-run choices"
+        }
+      ]
+    },
+    "routes/owner-factors.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: owner sign-in factors"
+        }
+      ],
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: owner sign-in factors"
+        }
+      ]
+    },
+    "routes/permissions.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: change permission areas/levels"
+        }
+      ]
+    },
+    "routes/person-session.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: person session minting"
+        }
+      ]
+    },
+    "routes/profile.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: the owner's own profile and linked identities; the error detail the owner sees (229, 248)"
+        }
+      ],
+      "ownerAccount": [
+        {
+          "class": "e",
+          "n": 4,
+          "reason": "who is calling, or names the owner: the owner's own profile and linked identities; the error detail the owner sees (229, 248)"
+        }
+      ]
+    },
+    "routes/relay-adapter-http.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: Telegram and Slack connection setup; 109 reads a secret reference on this computer"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: Telegram and Slack connection setup; 109 reads a secret reference on this computer"
+        }
+      ],
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: Telegram and Slack connection setup; 109 reads a secret reference on this computer"
+        }
+      ]
+    },
+    "routes/relay-adapter-setting-routes.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 5,
+          "reason": "front door: connection settings (need owner)"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: connection settings (need owner)"
+        }
+      ]
+    },
+    "routes/relay-adapters.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: connection list/actions by person"
+        }
+      ]
+    },
+    "routes/remote-access.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: managed remote access"
+        }
+      ]
+    },
+    "routes/room-caller.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: resolve the room caller as owner"
+        }
+      ]
+    },
+    "routes/room-error-response.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "the body of isOwnerCaller, a wrapper"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "the body of isOwnerCaller, a wrapper"
+        }
+      ]
+    },
+    "routes/room-post-bound.ts": {
+      "ownerAccountExists": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: direct-chat post hold when an owner exists"
+        }
+      ],
+      "ownerExists": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: direct-chat post hold when an owner exists"
+        }
+      ]
+    },
+    "routes/runtimes-doe-setup.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: Doe model setup"
+        }
+      ],
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: Doe model setup"
+        }
+      ]
+    },
+    "routes/runtimes-http.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: runtime sign-in"
+        }
+      ]
+    },
+    "routes/session-answers.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: answer a tool ask in a chat"
+        }
+      ]
+    },
+    "routes/session-person-birth.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: who a new chat belongs to"
+        }
+      ]
+    },
+    "routes/session-relay-passkeys.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: session-relay passkeys"
+        }
+      ]
+    },
+    "routes/session-relay.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 5,
+          "reason": "front door: session relay on/level/link"
+        }
+      ],
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: session relay on/level/link"
+        }
+      ]
+    },
+    "routes/step-up-guard.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: step-up guard"
+        }
+      ]
+    },
+    "routes/step-up.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: password step-up"
+        }
+      ]
+    },
+    "routes/tasks-update-http.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: update a schedule; credits rearm"
+        }
+      ]
+    },
+    "routes/team.ts": {
+      "ownerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the team page's account line"
+        }
+      ]
+    },
+    "routes/tunnel.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: own tunnel"
+        }
+      ]
+    },
+    "services/audit/account-ids.ts": {
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: map the owner to an account id"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: map the owner to an account id"
+        }
+      ]
+    },
+    "services/audit/activity-tee.ts": {
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the audit actor for an activity with no person: the owner"
+        }
+      ]
+    },
+    "services/audit/wire-audit-trail.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the owner reader handed to the audit trail"
+        }
+      ]
+    },
+    "services/canvas/doc-channel/doc-source-policy.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "docInstallationOwner: names the install owner for a document grant"
+        }
+      ]
+    },
+    "services/core/auth/gate-policy.ts": {
+      "ownerAccountExists": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "inside a defining file of spec member-checks §8.2: ownerAccountExists's own family"
+        }
+      ],
+      "ownerExists": [
+        {
+          "class": "definition",
+          "n": 4,
+          "reason": "inside a defining file of spec member-checks §8.2: ownerExists's own family"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "inside a defining file of spec member-checks §8.2: readOwnerAccount's own family"
+        }
+      ]
+    },
+    "services/core/auth/index.ts": {
+      "findOwnerAccount": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "inside a defining file of spec member-checks §8.2: findOwnerAccount's own family"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "inside a defining file of spec member-checks §8.2: readOwnerAccount's own family"
+        }
+      ]
+    },
+    "services/core/auth/install-owner.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "inside a defining file of spec member-checks §8.2: readOwnerAccount's own family"
+        }
+      ]
+    },
+    "services/core/auth/owner-password.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: owner password"
+        }
+      ]
+    },
+    "services/core/auth/seed-legacy-mcp-key.ts": {
+      "findOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: seed legacy MCP key for owner"
+        }
+      ]
+    },
+    "services/core/auth/sessions/wifi-turn-ceiling.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "c",
+          "n": 1,
+          "reason": "a place: Wi-Fi turn ceiling"
+        }
+      ]
+    },
+    "services/core/hub/hub-assignment-runner.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: hub assignment needs owner"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: hub assignment needs owner"
+        }
+      ]
+    },
+    "services/core/hub/hub-assignment-sync.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: hub assignment sync"
+        }
+      ]
+    },
+    "services/core/operator/config-write.ts": {
+      "isInstallOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: config writes to the linked account's settings"
+        }
+      ],
+      "isOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: config writes to the linked account's settings"
+        }
+      ]
+    },
+    "services/core/session-relay/index.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: session relay wiring"
+        }
+      ]
+    },
+    "services/core/session-relay/live-deps.ts": {
+      "owner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: the session relay's account"
+        }
+      ]
+    },
+    "services/core/session-relay/relay-dialer.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: relay dial needs owner"
+        }
+      ]
+    },
+    "services/heartbeats/heartbeat-adapters.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: a heartbeat raise goes only to the owner's direct chat"
+        }
+      ]
+    },
+    "services/heartbeats/heartbeats-wiring.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 3,
+          "reason": "who is calling, or names the owner: who a raise reaches"
+        }
+      ],
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: who a raise reaches"
+        }
+      ]
+    },
+    "services/heartbeats/measures/page-capability.ts": {
+      "accountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: heartbeat settings view (owner sees credits)"
+        }
+      ]
+    },
+    "services/heartbeats/reports-to.ts": {
+      "owner": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: the end of the reports-to chain"
+        }
+      ]
+    },
+    "services/heartbeats/wakers-off/live-wakers-off.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the name a waker shows"
+        }
+      ],
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the name a waker shows"
+        }
+      ]
+    },
+    "services/identity/aggregate-team.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: which person on the team is \"you\""
+        }
+      ],
+      "isOwnerVoiceRecord": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: which person on the team is \"you\""
+        }
+      ],
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: which person on the team is \"you\""
+        }
+      ]
+    },
+    "services/mesh/pause/pause-capabilities.ts": {
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the audit actor for a pause"
+        }
+      ]
+    },
+    "services/rooms/author-registry.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "definition",
+          "n": 2,
+          "reason": "inside a defining file of spec member-checks §8.2: isOwnerRecord's own family"
+        }
+      ],
+      "isOwnerVoiceRecord": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "inside a defining file of spec member-checks §8.2: isOwnerVoiceRecord's own family"
+        }
+      ]
+    },
+    "services/rooms/handoff/seat-carry.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the owner reader handed to a seat carry"
+        }
+      ]
+    },
+    "services/rooms/index.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: wire isOwnerAuthor/isOwnerRecord/isOwnerVoice"
+        }
+      ],
+      "isOwnerRecord": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: wire isOwnerAuthor/isOwnerRecord/isOwnerVoice"
+        }
+      ],
+      "isOwnerVoice": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: wire isOwnerAuthor/isOwnerRecord/isOwnerVoice"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 4,
+          "reason": "who is calling, or names the owner: wire isOwnerAuthor/isOwnerRecord/isOwnerVoice"
+        }
+      ]
+    },
+    "services/rooms/limits/context-entries.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the owner reader handed to context limits"
+        }
+      ]
+    },
+    "services/rooms/limits/direct-chat-hold.ts": {
+      "ownerAccountExists": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: direct-chat hold"
+        }
+      ],
+      "ownerExists": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: direct-chat hold"
+        }
+      ]
+    },
+    "services/rooms/manage/room-directory.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: room directory (owner sees all)"
+        }
+      ]
+    },
+    "services/rooms/manage/room-membership.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 3,
+          "reason": "who is calling, or names the owner: add/remove room members"
+        }
+      ]
+    },
+    "services/rooms/messages/room-message-notifier.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: whose words a room notice is about"
+        }
+      ],
+      "isOwnerVoice": [
+        {
+          "class": "e",
+          "n": 3,
+          "reason": "who is calling, or names the owner: whose words a room notice is about"
+        }
+      ]
+    },
+    "services/rooms/operator-author.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the operator author"
+        }
+      ]
+    },
+    "services/rooms/reseat/room-outsiders.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: outsiders in a room"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: outsiders in a room"
+        }
+      ]
+    },
+    "services/rooms/room-context.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: room context for owner"
+        }
+      ]
+    },
+    "services/rooms/room-trigger/run-turn.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: room turn run as owner"
+        }
+      ]
+    },
+    "services/rooms/room-trigger/turn-starter.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: whether a room turn was started by the person"
+        }
+      ]
+    },
+    "services/rooms/service/room-audience.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: room audience"
+        }
+      ]
+    },
+    "services/rooms/service/room-authority.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 5,
+          "reason": "who is calling, or names the owner: room authority (view/post/seed)"
+        }
+      ]
+    },
+    "services/rooms/service/room-caller-author.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: caller author"
+        }
+      ]
+    },
+    "services/rooms/service/room-capability-answers.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "the body of isOwnerCaller, a wrapper"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "the body of isOwnerCaller, a wrapper"
+        }
+      ]
+    },
+    "services/rooms/service/room-core.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: the owner readers handed to the room services"
+        }
+      ],
+      "isOwnerRecord": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the owner readers handed to the room services"
+        }
+      ],
+      "isOwnerVoice": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the owner readers handed to the room services"
+        }
+      ]
+    },
+    "services/rooms/service/room-read-marks.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: read marks"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: read marks"
+        }
+      ]
+    },
+    "services/rooms/session-bindings/room-message-lookup.ts": {
+      "isOwnerVoiceRecord": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: message lookup owner"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: message lookup owner"
+        }
+      ]
+    },
+    "services/todos/caller.ts": {
+      "isInstallOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: whether a to-do caller is the owner in person"
+        }
+      ]
+    },
+    "services/todos/todo-http-capabilities.ts": {
+      "callerIsOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: who may see a promise's source chat (275); the owner's own promise writes (305)"
+        }
+      ],
+      "isOwner": [
+        {
+          "class": "definition",
+          "n": 1,
+          "reason": "the body of callerIsOwner, a wrapper"
+        }
+      ],
+      "ownerExists": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: who may see a promise's source chat (275); the owner's own promise writes (305)"
+        }
+      ]
+    },
+    "services/todos/todo-source.ts": {
+      "isOwnerRecord": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: todo source marks"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: todo source marks"
+        }
+      ]
+    },
+    "services/todos/todo-wiring.ts": {
+      "accountOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: to-do wiring: who is the owner, who is proven"
+        }
+      ],
+      "ownerAccountExists": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: to-do wiring: who is the owner, who is proven"
+        }
+      ]
+    },
+    "services/todos/todo-write-capabilities.ts": {
+      "callerIsOwner": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: todo writes ownerless"
+        }
+      ],
+      "ownerExists": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: todo writes ownerless"
+        }
+      ]
+    },
+    "startup/steps/core-stores.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: owner at start; the owner reader handed to the audit trail"
+        },
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: owner at start; the owner reader handed to the audit trail"
+        }
+      ]
+    },
+    "startup/steps/late-routes.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: owner account readers handed to routes"
+        }
+      ]
+    },
+    "startup/steps/rooms.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 3,
+          "reason": "who is calling, or names the owner: isOwnerAuthor wiring"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 3,
+          "reason": "who is calling, or names the owner: isOwnerAuthor wiring"
+        }
+      ]
+    }
+  }
+}

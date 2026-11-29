@@ -34,7 +34,7 @@
  *
  * Every capability here declares the in-session surface alone, so nothing it
  * adds reaches the external `/mcp` server and it contributes nothing to
- * `READ_ONLY_MCP_TOOL_NAMES` or `GUARDED_READ_ONLY_TOOL_NAMES`. A test asserts
+ * the tokenless read set or `GUARDED_READ_ONLY_TOOL_NAMES`. A test asserts
  * that directly rather than leaving it to be inferred from which table has fewer
  * entries. The reason is not policy but arithmetic: a verb that acts inside
  * somebody's preview has to know whose window is holding it, and the external
