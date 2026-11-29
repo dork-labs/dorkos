@@ -523,7 +523,6 @@
     "workspace -> audit": 4,
     "workspace -> core": 1,
     "workspace -> core/agent-templates": 1,
-    "workspace -> core/capabilities": 1,
     "workspace -> core/project-root": 1,
     "workspace -> core/turn-power": 2,
     "workspace -> harness": 2,
