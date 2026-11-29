@@ -27269,8 +27269,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/canvas/docs/{id}/routes/{routeId}/approve": {
-      "post": {
+    "/api/canvas/docs/{id}/routes/{routeId}/grant": {
+      "put": {
+        "operationId": "canvas.grant_doc_route",
         "tags": [
           "Canvas"
         ],
@@ -27727,12 +27728,10 @@
             }
           }
         },
-        "operationId": "canvas.approveDocsRoutes",
         "x-stability": "preview"
-      }
-    },
-    "/api/canvas/docs/{id}/routes/{routeId}/revoke": {
-      "post": {
+      },
+      "delete": {
+        "operationId": "canvas.revoke_doc_route",
         "tags": [
           "Canvas"
         ],
@@ -27761,7 +27760,6 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -28134,7 +28132,6 @@
             }
           }
         },
-        "operationId": "canvas.revokeDocsRoutes",
         "x-stability": "preview"
       }
     },
@@ -28286,7 +28283,7 @@
             }
           }
         },
-        "operationId": "canvas.getDocsWork",
+        "operationId": "canvas.listDocsWork",
         "x-stability": "preview"
       }
     },
@@ -28466,13 +28463,14 @@
         "x-stability": "preview"
       }
     },
-    "/api/canvas/docs/{id}/work/{batchId}/clear": {
-      "post": {
+    "/api/canvas/docs/{id}/work/{batchId}": {
+      "patch": {
+        "operationId": "canvas.set_aside_doc_work",
         "tags": [
           "Canvas"
         ],
         "summary": "Set reviewed work aside without running it",
-        "description": "**Preview.** This operation may change in any release.\n\nOperator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.",
+        "description": "**Preview.** This operation may change in any release.\n\nOperator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. The body is `{ status: \"set-aside\" }`, the one status a person may set; any other is a 400. Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.",
         "parameters": [
           {
             "schema": {
@@ -28501,7 +28499,17 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "set-aside"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
                 "additionalProperties": false
               }
             }
@@ -28621,7 +28629,6 @@
             }
           }
         },
-        "operationId": "canvas.clearDocsWork",
         "x-stability": "preview"
       }
     },
@@ -29352,8 +29359,9 @@
         "x-stability": "stable"
       }
     },
-    "/api/connectors/access-changes/{changeId}/undo": {
+    "/api/connectors/access-changes/{changeId}/reversal": {
       "post": {
+        "operationId": "connectors.reverse_access_change",
         "tags": [
           "Connectors"
         ],
@@ -29423,7 +29431,6 @@
             }
           }
         },
-        "operationId": "connectors.undoAccessChanges",
         "x-stability": "stable"
       }
     },
@@ -29592,12 +29599,13 @@
             }
           }
         },
-        "operationId": "connectors.getMiniAppAccess",
+        "operationId": "connectors.listMiniAppAccess",
         "x-stability": "stable"
       }
     },
-    "/api/connectors/mini-app-access/{approvalId}/revoke": {
-      "post": {
+    "/api/connectors/mini-app-access/{approvalId}": {
+      "delete": {
+        "operationId": "connectors.revoke_mini_app_access",
         "tags": [
           "Connectors"
         ],
@@ -29646,7 +29654,6 @@
             }
           }
         },
-        "operationId": "connectors.revokeMiniAppAccess",
         "x-stability": "stable"
       }
     },

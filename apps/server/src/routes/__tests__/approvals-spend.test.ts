@@ -115,8 +115,8 @@ describe('a paid-run card', () => {
     });
   }
 
-  const grant = (id: string, body: object = {}) =>
-    request(app).post(`/api/approvals/${id}/grant`).send(body);
+  const grant = (id: string, body: object = { answer: 'once' }) =>
+    request(app).post(`/api/approvals/${id}/decision`).send(body);
 
   it('is allowed once by the person at the app', async () => {
     const card = spendCard();
@@ -142,9 +142,9 @@ describe('a paid-run card', () => {
   it('is never answered by an agent', async () => {
     const card = spendCard();
     const res = await request(app)
-      .post(`/api/approvals/${card.approvalId}/grant`)
+      .post(`/api/approvals/${card.approvalId}/decision`)
       .set(AGENT_IDENTITY_HEADER, 'agent-token')
-      .send({});
+      .send({ answer: 'once' });
     expect(res.status).toBe(403);
   });
 
@@ -178,14 +178,14 @@ describe('a paid-run card', () => {
         )
       );
     const teammate = await request(asUser('teammate'))
-      .post(`/api/approvals/${card.approvalId}/grant`)
-      .send({});
+      .post(`/api/approvals/${card.approvalId}/decision`)
+      .send({ answer: 'once' });
     expect(teammate.status).toBe(403);
     expect(teammate.body).toMatchObject({ code: 'owner_only' });
     expect(approvals.answerScope(card.approvalId)?.state).toBe('pending');
     const owner = await request(asUser('owner'))
-      .post(`/api/approvals/${card.approvalId}/grant`)
-      .send({});
+      .post(`/api/approvals/${card.approvalId}/decision`)
+      .send({ answer: 'once' });
     expect(owner.status).toBe(200);
   });
 
@@ -226,7 +226,10 @@ describe('a paid-run card', () => {
         )
       );
     const askRemotely = (server: Server, id: string) =>
-      request(server).post(`/api/approvals/${id}/grant`).set('Origin', ORIGIN).send({});
+      request(server)
+        .post(`/api/approvals/${id}/decision`)
+        .set('Origin', ORIGIN)
+        .send({ answer: 'once' });
     const confirm = (server: Server, heldActionId: string) =>
       request(server)
         .post(`/api/step-up/${heldActionId}/password`)

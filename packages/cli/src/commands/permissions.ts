@@ -9,7 +9,7 @@
  * - `permissions set --preset <p>`     → `PUT /api/permissions/preset`
  * - `permissions set|reset <target>`   → `PATCH /api/permissions/defaults`
  * - `permissions history`              → `GET /api/permissions/history`
- * - `permissions undo <id> [--force]`  → `POST /api/permissions/history/:id/undo`
+ * - `permissions undo <id> [--force]`  → `POST /api/permissions/history/:id/reversal`
  * - `agent permissions <agent> …`      → `GET|PATCH /api/agents/:agentId/permissions`
  *
  * Nothing here writes config or an agent's manifest itself: every write carries
@@ -518,7 +518,7 @@ async function runPermissionsUndo(rawArgs: string[]): Promise<number> {
   try {
     const result = await apiCall<UndoPermissionChangeResponse>(
       'POST',
-      `/api/permissions/history/${encodeURIComponent(eventId)}/undo`,
+      `/api/permissions/history/${encodeURIComponent(eventId)}/reversal`,
       values.force ? { force: true } : {}
     );
     if (values.json) {
