@@ -159,6 +159,7 @@ export function personReadRecorder(): (
       }
     }
     recordAudit({
+      ...outsideMark(context),
       action: PERSON_READ_ACTION,
       operation: 'access',
       target: { type: 'capability', id: capability.id, name: capability.title },
@@ -199,6 +200,7 @@ function recordUnderAuditAction(
     context.sessionId,
     () =>
       recordAudit({
+        ...outsideMark(context),
         action: auditAction,
         operation: capability.tier === 'destructive' ? 'remove' : 'execute',
         target: subject ? { type: subject.kind, id: subject.id, name: subject.label } : null,
@@ -213,6 +215,17 @@ function recordUnderAuditAction(
       }),
     { inSession: context.mcpServer === 'in-session' }
   );
+}
+
+/**
+ * The audit row's member mark for a call (spec `member-checks` §7.2): `'outside'` when
+ * the member gate passed on a caller the directory made no member of, read only from
+ * the gate's server-made `context.member`, never from input; nothing for a member.
+ *
+ * @param context - The context the handler was invoked with.
+ */
+function outsideMark(context: CapabilityHandlerContext): { member?: 'outside' } {
+  return context.member === 'outside' ? { member: 'outside' } : {};
 }
 
 /**
@@ -254,6 +267,7 @@ export function createCapabilityAttributionObserver(
           ? auditTrail()?.accounts.unidentified('Unidentified caller')
           : undefined;
       recordAudit({
+        ...outsideMark(context),
         ...(actor ? { actor } : {}),
         action: ok ? 'capability.invoked' : 'capability.failed',
         operation: 'execute',
@@ -280,6 +294,7 @@ export function createCapabilityAttributionObserver(
 
     void activityService.emit({
       ...actor,
+      ...(context.member === 'outside' ? { auditMember: 'outside' as const } : {}),
       category: 'agent',
       eventType: request?.eventType ?? (ok ? 'capability.invoked' : 'capability.failed'),
       resourceType: 'capability',

@@ -26,7 +26,7 @@ import {
   APPROVAL_TOKEN_HEADER,
   authorizeCapability,
   trustedCaller,
-  type TierEnforcementDecision,
+  type AuthorizeDecision,
 } from '../../services/core/capabilities/index.js';
 import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
@@ -94,7 +94,7 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
     id: string,
     input: unknown,
     change?: string
-  ): Promise<TierEnforcementDecision> => {
+  ): Promise<AuthorizeDecision> => {
     const registry = capabilityRegistry();
     if (!registry) {
       // Fail closed: with no registry there is no tier to read and nobody to ask,
