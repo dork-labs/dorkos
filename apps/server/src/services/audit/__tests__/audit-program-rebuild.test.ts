@@ -248,10 +248,12 @@ describe('the audit log through the program-actor rebuild', () => {
     expect([marked?.member, both?.member]).toEqual(['outside', 'outside']);
     expect(log.verify()).toMatchObject({ ok: true, checked: 5, lastSeq: 5 });
 
-    const keys = (db.$client.prepare('SELECT * FROM audit_events ORDER BY seq').all() as {
-      actor_program_id: string | null;
-      member: string | null;
-    }[]).map((row) => [row.actor_program_id, row.member]);
+    const keys = (
+      db.$client.prepare('SELECT * FROM audit_events ORDER BY seq').all() as {
+        actor_program_id: string | null;
+        member: string | null;
+      }[]
+    ).map((row) => [row.actor_program_id, row.member]);
     expect(keys).toEqual([
       [null, null],
       [null, null],
