@@ -13,94 +13,31 @@
  * a pause that ends a waiting run with its line.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Db } from '@dorkos/db';
-import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { EFFECT_RETRY_BACKOFF_MS } from '../../runs/effects/worker.js';
 import { RUN_LEASE_MS } from '../../runs/index.js';
-import {
-  agentLookupFor,
-  createRoomHarness,
-  gatedRunner,
-  scriptedRunner,
-  settleUntil,
-  type RoomHarness,
-  type ScriptedTurnRunner,
-} from './room-test-harness.js';
-
-const ANA_PATH = '/agents/ana';
-const agents = agentLookupFor({
-  [ANA_PATH]: { name: 'ana', displayName: 'Ana', responseMode: 'always' },
-});
+import { gatedRunner, scriptedRunner, settleUntil } from './room-test-harness.js';
+import { boot, hops } from './room-waiting-runs.fixtures.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-interface World {
-  h: RoomHarness;
-  ana: string;
-  rooms: RoomWithRoster[];
-  ask(room: RoomWithRoster, text?: string): ReturnType<RoomHarness['service']['post']>;
-  runOf(room: RoomWithRoster): ReturnType<RoomHarness['record']['line']['latestFor']>;
-}
-
-/** A boot of the rooms subsystem on `db` (fresh when absent), with `count` channels of Ana's. */
-function boot(
-  runner: ScriptedTurnRunner,
-  opts: {
-    db?: Db;
-    count?: number;
-    rooms?: RoomWithRoster[];
-    places?: number;
-    debounceMs?: number;
-    runNow?: () => number;
-    pausedAgent?: () => { name: string } | undefined;
-  } = {}
-): World {
-  const h = createRoomHarness({
-    agents,
-    runner,
-    ...(opts.db ? { db: opts.db } : {}),
-    maxConcurrentTurnsPerAgent: opts.places ?? 1,
-    collect: { debounceMs: opts.debounceMs ?? 0, maxEntries: 20 },
-    ...(opts.runNow ? { runNow: opts.runNow } : {}),
-    ...(opts.pausedAgent ? { pausedAgent: opts.pausedAgent } : {}),
-  });
-  const ana = h.authors.resolveAgent(ANA_PATH, 'ana').id;
-  const rooms =
-    opts.rooms ??
-    Array.from({ length: opts.count ?? 2 }, (_, index) =>
-      h.service.createRoom(
-        { kind: 'channel', title: `Room ${index + 1}`, members: [], agentPaths: [ANA_PATH] },
-        h.human
-      )
-    );
-  return {
-    h,
-    ana,
-    rooms,
-    ask: (room, text = '@ana what is left here?') =>
-      h.service.post(room.id, { authorId: h.human, text }),
-    runOf: (room) => h.record.line.latestFor(room.id, ana),
-  };
-}
-
-/** Let the worker and the room settle without advancing any timer. */
-async function hops(n = 50): Promise<void> {
-  for (let i = 0; i < n; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 describe('a held trigger is a waiting run', () => {
   it('two entries before its turn make one waiting run, answered in one turn', async () => {
     const runner = scriptedRunner(() => 'both answered');
-    const w = boot(runner, { count: 1, debounceMs: 60_000 });
+    const w = boot(runner, { count: 1, debounceMs: 300 });
     const room = w.rooms[0]!;
-    w.ask(room, '@ana is the build green?');
+    const first = w.ask(room, '@ana is the build green?');
     w.ask(room, '@ana and the styles?');
     const runs = w.h.record.store.waitingPlaced();
     expect(runs).toHaveLength(1);
     expect(w.h.record.line.holdOf(runs[0]!.id)!.triggers).toHaveLength(2);
     expect(runner.turns).toHaveLength(0);
+    // The window closes, and the one turn answers both.
+    await w.h.service.triggersIdle();
+    expect(runner.turns).toHaveLength(1);
+    expect(runner.turns[0]!.prompt).toBe('@ana and the styles?');
+    expect(runner.turns[0]!.roomContext.gathered?.map((entry) => entry.id)).toEqual([first.id]);
   });
 
   it('K12: a trigger held behind another room’s run across a restart goes when that run is retired', async () => {
