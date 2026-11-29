@@ -46,6 +46,7 @@ import {
   type SdkMcpTool,
 } from '../../../core/mcp-tool-gate.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
+import { inSessionCallerFacts } from '../../agent-facts.js';
 import type {
   CapabilityApprovalHold,
   CapabilityRegistry,
@@ -415,11 +416,9 @@ export function createDorkOsToolServer(
   // to the invoking session after SDK rekey. Both tool halves share identity;
   // caller arguments never select these values.
   const resolveCapabilityContext = async (capabilityId: string, signal?: AbortSignal) => {
-    const base = await resolveContext();
-    const invokingSessionId = session?.sdkSessionId || sessionId;
+    // The same facts the launch built this session's tool list for (member-checks §7.4).
     const invocation = {
-      ...(base ?? {}),
-      ...(invokingSessionId ? { sessionId: invokingSessionId } : {}),
+      ...inSessionCallerFacts(await resolveContext(), session, sessionId),
       ...(session?.cwd ? { cwd: session.cwd } : {}),
       // Every id the chat's turn levels may be kept under, read live, for the tasks tools (C9a).
       turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
@@ -551,7 +550,9 @@ export function createDorkOsToolServer(
     capabilityRegistry,
     session?.cwd ?? deps.defaultCwd,
     // The agent resources leave out what this session's agent may not read (DOR-5300).
-    readerOfHome(identity)
+    readerOfHome(identity),
+    // The context a `list_capabilities` call here would carry (member-checks §7.4).
+    () => resolveCapabilityContext('capabilities.list')
   );
 
   return server;

@@ -49,3 +49,26 @@ export function inSessionIdentity(
     runtimeFacts().describeAgent(agentPath)
   );
 }
+
+/**
+ * The caller facts a session's in-session DorkOS tool calls carry, and the one its
+ * tool list is built for (spec `member-checks` §7.4): the anchored agent and the
+ * chat the call comes from. The Claude Code launch builds the list from this and
+ * the in-session tool server builds every call's context from it, so the two cannot
+ * be built from two different sets of facts.
+ *
+ * @param context - The session's resolved attribution (its resolver's answer).
+ * @param session - The session, for its runtime-assigned id, when there is one.
+ * @param sessionId - The trigger session id.
+ */
+export function inSessionCallerFacts<T extends InSessionContext>(
+  context: T | undefined,
+  session: { readonly sdkSessionId?: string } | undefined,
+  sessionId: string | undefined
+): Partial<T> & { sessionId?: string } {
+  const invokingSessionId = session?.sdkSessionId || sessionId;
+  // TypeScript cannot see that spreading a `T | undefined` is a `Partial<T>`.
+  const facts = { ...context } as Partial<T> & { sessionId?: string };
+  if (invokingSessionId) facts.sessionId = invokingSessionId;
+  return facts;
+}

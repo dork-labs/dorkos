@@ -20,8 +20,8 @@
  * @module services/core/self-description/capabilities-domain
  */
 import { defineCapability, type CapabilityDomain } from '../capabilities/capability-definition.js';
-import type { CapabilityDeps } from '../capabilities/index.js';
-import type { CapabilityRegistry } from '../capabilities/index.js';
+import type { CapabilityDeps, CapabilityRegistry } from '../capabilities/index.js';
+import { capabilityCaller } from '../member-checks/member-gate.js';
 import {
   listCapabilitiesInputSchema,
   listCapabilitiesResultSchema,
@@ -172,7 +172,9 @@ export const capabilitiesDomain: CapabilityDomain = {
         },
         http: { method: 'get', path: '/api/capabilities/catalog' },
       },
-      invoke: async (deps, input) => projectCatalog(requireRegistry(deps).catalog(), input),
+      // The caller's own view (member-checks §7.4), from the context itself, as the gate's caller is.
+      invoke: async (deps, input, context) =>
+        projectCatalog(requireRegistry(deps).catalogSeenBy(capabilityCaller(context)), input),
     }),
   ],
 };

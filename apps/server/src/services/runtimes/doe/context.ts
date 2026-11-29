@@ -126,8 +126,19 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
     options.source,
     true // Doe loads the home's skills itself (`resources.ts`)
   );
+  // The runtime listener builds Doe's list; this reads the same answer for the facts its
+  // calls carry (the agent, as `createAgentRuntimeMcpServer` names it), so the chat tools
+  // line matches the list (member-checks §7.4).
+  const identity =
+    options.hostConnected && options.agentPath
+      ? await runtimeFacts().describeAgent(options.agentPath)
+      : undefined;
   const visibility = options.hostConnected
-    ? await resolveToolVisibilityFor(options.agentPath)
+    ? await resolveToolVisibilityFor(
+        options.agentPath,
+        {},
+        { ...(identity ? { identity } : {}), agentIdentityPresented: true }
+      )
     : undefined;
   const blocked = visibility ? renderBlockedAreaLines(visibility.blockedAreas) : '';
   const roomTurn = options.opts?.roomTurn !== undefined;

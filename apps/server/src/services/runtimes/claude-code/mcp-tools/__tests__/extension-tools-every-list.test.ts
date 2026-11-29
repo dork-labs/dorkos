@@ -82,6 +82,9 @@ import {
   registerEveryFolderAsHome,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 
+/** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
+const SEES_ALL = { kind: 'member', sees: () => true } as const;
+
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../../extensions/__fixtures__/agent-tools-ext/extension.json'
@@ -331,7 +334,7 @@ describe('extension tools reach and leave the Codex and OpenCode list (DOR-2685)
           registry,
           verified,
           identity,
-          resolveToolVisibility(agent).hiddenToolNames
+          resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames
         ),
     });
     listeners.push(listener);
@@ -377,7 +380,7 @@ describe('an agent whose Extension tools are Blocked (DOR-2685)', () => {
     // tool-list builders.
     const contributed = registry.contribute(fixtureContribution(ran));
     if (!contributed.ok) throw new Error(contributed.reason);
-    const hidden = resolveToolVisibility(agent).hiddenToolNames;
+    const hidden = resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames;
     for (const name of FIXTURE_TOOLS) expect(hidden.has(name)).toBe(true);
 
     expect(extNames(await inSessionList(registry, hidden))).toEqual([]);

@@ -19,6 +19,10 @@ import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-too
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { createCapabilitiesCatalogRoutes } from '../capabilities-catalog.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import {
+  setMemberDirectory,
+  type MemberDirectory,
+} from '../../services/core/member-checks/member-directory.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -172,5 +176,29 @@ describe('GET /api/capabilities/catalog', () => {
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('invalid_request');
     expect(String(res.body.detail)).toContain('cursor');
+  });
+
+  it("answers the caller's own view: a Member is shown nothing its row refuses (member-checks §7.4)", async () => {
+    const full = await request(fixtureTarget.mount(buildApp())).get('/api/capabilities/catalog');
+    const member: MemberDirectory = {
+      memberOf: () => ({ kind: 'person', level: 'member' }),
+      ownerAccountOf: () => null,
+      hasOwnerAccount: () => true,
+      loginOn: () => false,
+      resolveMember: () => ({
+        notAMember: true,
+        refusal: 'UNIDENTIFIED_CALLER',
+        reason: 'named-nobody',
+      }),
+    };
+    setMemberDirectory(member);
+    try {
+      const res = await request(fixtureTarget.mount(buildApp())).get('/api/capabilities/catalog');
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(0);
+      expect(res.body.catalogVersion).not.toBe(full.body.catalogVersion);
+    } finally {
+      setMemberDirectory(undefined);
+    }
   });
 });
