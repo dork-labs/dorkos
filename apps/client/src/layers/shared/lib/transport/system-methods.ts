@@ -482,7 +482,7 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async getRuntimeKeyStatus(type: string): Promise<RuntimeKeyStatus> {
-      // The document names the two runtimes that keep a key; the route answers for any name.
+      // The API document's runtime-name list is out of date: the route answers for any runtime.
       const path = { type: type as 'claude-code' | 'codex' };
       return (await api.call('runtimes.key_status', { path })) as RuntimeKeyStatus;
     },

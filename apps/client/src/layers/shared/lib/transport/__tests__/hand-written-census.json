@@ -156,9 +156,9 @@
     "room-methods.ts#updateRoomCanvasDocument": "rooms.updateCanvas: the API document can't describe a widget's definition",
     "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.createCanvas: the API document can't describe a widget's definition",
     "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.updateCanvas: the API document can't describe a widget's definition",
-    "system-methods.ts#storeDoeCredential": "runtimes.createCredential: the API document gives its body as an empty object; it sends the `secret`",
+    "system-methods.ts#storeDoeCredential": "runtimes.createCredential: the API document gives its body as an empty object; it sends the `secret` and the `inference`",
     "system-methods.ts#storeOpenRouterKey": "runtimes.createOpencodeOpenrouterKey: the API document gives its body as an empty object; it sends the `key`",
-    "system-methods.ts#storeProviderCredential": "runtimes.createOpencodeProviderCredential: the API document gives its body as an empty object; it sends the `secret`",
+    "system-methods.ts#storeProviderCredential": "runtimes.createOpencodeProviderCredential: the API document gives its body as an empty object; it sends the `secret`, `providerId` and `baseURL`",
     "system-methods.ts#storeRuntimeCredential": "runtimes.createCredential: the API document gives its body as an empty object; it sends the `secret`",
     "task-methods.ts#createTask": "tasks.create: the generated body makes the defaulted `enabled` required, where the route lets it out",
     "task-methods.ts#undoAgentTaskMode": "tasks.undoAgentMode: the document gives `tasks.undoAgentMode` no body, but the route reads `notificationId` from one"

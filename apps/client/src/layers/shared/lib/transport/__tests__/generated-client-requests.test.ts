@@ -45,6 +45,17 @@ const conn = createConnectorMethods(base);
 const relay = createRelayMethods(base, window1);
 const mcp = createMcpMethods(base);
 const accounts = createAccountMethods(base);
+const documentSave = {
+  documentId: 'doc-1',
+  eventId: '10000000-0000-4000-8000-000000000001',
+  incarnation: {
+    v: 1 as const,
+    documentId: 'doc-1',
+    physicalOpenedAt: '2026-10-15T00:00:00.000Z',
+    channelCreatedAt: '2026-10-15T00:00:00.000Z',
+    generation: 'a'.repeat(64),
+  },
+};
 const stdio = { transport: 'stdio' as const, command: 'npx', args: [], env: {} };
 const input = {
   leaseId: 'l1',
@@ -288,6 +299,9 @@ const plain: Record<string, () => Promise<unknown>> = {
   'POST /api/workbench/port-checks {"port":5173}': () => system.probeLoopbackPort(5173),
   'PUT /api/files/content {"cwd":"/r","path":"a.md","content":"x","expectedHash":"h1"}': () =>
     system.writeFile('/r', 'a.md', 'x', { expectedHash: 'h1' }),
+  // A save that names its document sends both preconditions and `documentSave`, in this order.
+  [`PUT /api/files/content ${JSON.stringify({ cwd: '/r', path: 'a.md', content: 'x', expectedContent: 'old', documentSave })}`]:
+    () => system.writeFile('/r', 'a.md', 'x', { expectedContent: 'old', documentSave }),
   'PATCH /api/config {"a":{"b":1}}': () => system.updateConfig({ a: { b: 1 } }),
   'GET /api/models': () => system.getModels(),
   'GET /api/models?sessionId=s1&runtime=codex&account=a+1&cwd=%2Fr': () =>
