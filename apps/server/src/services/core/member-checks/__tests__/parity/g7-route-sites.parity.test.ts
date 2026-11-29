@@ -15,6 +15,7 @@ import {
   DIRECT_CHATS_READ,
   SEARCH_ALL_SESSIONS,
   SEARCH_ERROR_DETAIL,
+  memberMayAnswer,
 } from './g7-answers.js';
 import {
   directChatMember,
@@ -81,7 +82,7 @@ describe.each(SITES)('$name', (site) => {
     // Purpose: fails if asking the named action gives this cell another decision, code or
     // words than today's check gives it.
     enterPosture(world, cell);
-    expect(site.member(cell)).toEqual(site.rows[cell.id]);
+    expect(site.member(cell)).toEqual(memberMayAnswer(site.name, site.rows, cell.id));
   });
 });
 

@@ -84,9 +84,10 @@ export interface ParityCell {
  * computer, on Wi-Fi and on another device; an agent of the owner, an agent from a marked
  * turn, an agent whose token did not verify (unresolved, and revoked); a program with a key,
  * login on and off; an outside peer, login on and off; a caller with nothing, before and
- * after an owner exists; and a signed-in account that is not the owner's (which cannot occur
- * on a Mac today, since registration closes after the first account, and is held so a step
- * that moves an account check sees it).
+ * after an owner exists; and a signed-in account that is not the owner's, at this computer
+ * with login on and on Wi-Fi with login off (which cannot occur on a Mac today, since
+ * registration closes after the first account, and are held so a step that moves an account
+ * check sees them).
  */
 export const PARITY_CELLS = [
   {
@@ -230,6 +231,17 @@ export const PARITY_CELLS = [
     ownerExists: true,
     loginOn: true,
     place: 'this-computer',
+    credential: { kind: 'session', account: 'other' },
+    reachesApi: true,
+  },
+  {
+    // The gate asks Wi-Fi for a credential whatever the login setting says, so the receipt
+    // route reads "login on" (`credentialGated`) where the directory reads "login off".
+    id: 'other-account-wifi-login-off',
+    says: 'a browser session of an account that is not the owner, on Wi-Fi, login off',
+    ownerExists: true,
+    loginOn: false,
+    place: 'wifi',
     credential: { kind: 'session', account: 'other' },
     reachesApi: true,
   },

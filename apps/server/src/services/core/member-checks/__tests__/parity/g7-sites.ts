@@ -26,6 +26,7 @@ import {
   workQueuePersonDomain,
   workQueueStopAllCapability,
 } from '../../../../work-queue/work-queue-person-capabilities.js';
+import { memberGateRuns } from '../../../agent-computer/hub-owned.js';
 import { readOwnerAccount } from '../../../auth/index.js';
 import { credentialGated } from '../../../auth/gate-policy.js';
 import { isInstallOwner } from '../../../auth/install-owner.js';
@@ -77,23 +78,24 @@ function space() {
  * What a hand route's handler would hand `memberMay`: the member `memberGateForRoute`
  * gives (the route door's caller from the request's facts, the space from the one builder,
  * the named action's own tier and area) and the request's caller facts. On a Mac the gate
- * refuses no one, so a refusal here is a broken world.
+ * refuses no one, so a refusal here is a broken world; on an agent computer it does not run.
  */
 function routeContext(facts: RequestFacts, name: NamedActionName): MemberMayContext {
   const row = NAMED_ACTIONS.find((candidate) => candidate.name === name);
   if (!row) throw new Error(`No named action ${name}.`);
   const where = space();
+  const callerFacts = {
+    ...(facts.user ? { userId: facts.user.userId } : {}),
+    ...(facts.agentIdentity ? { identity: facts.agentIdentity } : {}),
+  };
+  // On an agent computer the gate does not run, and there is no member to hand on.
+  if (!memberGateRuns()) return { space: where, ...callerFacts };
   const action = { id: name, tier: row.tier, area: row.area };
   const gate = memberGate(action, undefined, routeCaller(facts), where, () => {
     throw new Error(`The member gate refused ${name} on a Mac.`);
   });
   if (!gate.allowed) throw new Error(`The member gate refused ${name} on a Mac.`);
-  return {
-    member: gate.member,
-    space: where,
-    ...(facts.user ? { userId: facts.user.userId } : {}),
-    ...(facts.agentIdentity ? { identity: facts.agentIdentity } : {}),
-  };
+  return { member: gate.member, space: where, ...callerFacts };
 }
 
 /** The capability deps the two G7 capabilities need: a queue that records, the real owner read. */

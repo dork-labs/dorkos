@@ -15,7 +15,11 @@ import {
   type ParityCell,
   type ParityCellId,
 } from './caller-matrix.js';
-import { TODOS_SEE_PROMISE_SOURCE, WORK_QUEUE_OWNER_ACTION } from './g7-answers.js';
+import {
+  memberMayAnswer,
+  TODOS_SEE_PROMISE_SOURCE,
+  WORK_QUEUE_OWNER_ACTION,
+} from './g7-answers.js';
 import {
   g7Registry,
   promiseSourceMember,
@@ -60,6 +64,9 @@ describe('the caller matrix', () => {
       expect(has((c) => c.credential.kind === 'agent' && c.credential.token === token)).toBe(true);
     }
     expect(has((c) => c.credential.kind === 'agent' && c.credential.marked === true)).toBe(true);
+    expect(
+      has((c) => c.credential.kind === 'session' && c.credential.account === 'other' && !c.loginOn)
+    ).toBe(true);
     for (const credential of ['key', 'peer'] as const) {
       expect(has((c) => kind(c) === credential && c.loginOn)).toBe(true);
       expect(has((c) => kind(c) === credential && !c.loginOn)).toBe(true);
@@ -79,7 +86,9 @@ describe('work_queue.owner_action', () => {
     // Purpose: fails if asking work_queue.owner_action gives this cell another decision,
     // code or words than today's owner check.
     enterPosture(world, cell);
-    expect(workQueueMember(registry, cell)).toEqual(WORK_QUEUE_OWNER_ACTION[cell.id]);
+    expect(workQueueMember(registry, cell)).toEqual(
+      memberMayAnswer('work_queue.owner_action', WORK_QUEUE_OWNER_ACTION, cell.id)
+    );
   });
 });
 
@@ -95,7 +104,9 @@ describe('todos.see_promise_source', () => {
     // Purpose: fails if asking todos.see_promise_source shows or hides the source chat for
     // this cell differently from today.
     enterPosture(world, cell);
-    expect(promiseSourceMember(registry, cell)).toEqual(TODOS_SEE_PROMISE_SOURCE[cell.id]);
+    expect(promiseSourceMember(registry, cell)).toEqual(
+      memberMayAnswer('todos.see_promise_source', TODOS_SEE_PROMISE_SOURCE, cell.id)
+    );
   });
 
   it('an agent token that did not verify is refused even where the request says owner', () => {

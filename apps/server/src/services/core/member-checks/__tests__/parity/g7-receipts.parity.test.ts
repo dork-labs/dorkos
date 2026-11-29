@@ -15,7 +15,13 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import { RelayCore, noopLogger, type RelayReceiptReadContext } from '@dorkos/relay';
 import { OTHER_ACCOUNT, OWNER_ACCOUNT, PARITY_CELLS } from './caller-matrix.js';
-import { RELAY_SEE_ALL_RECEIPTS, type ReceiptKind, type ReceiptsSeen } from './g7-answers.js';
+import {
+  MEMBER_MAY_EXCEPTIONS,
+  memberMayAnswer,
+  RELAY_SEE_ALL_RECEIPTS,
+  type ReceiptKind,
+  type ReceiptsSeen,
+} from './g7-answers.js';
 import { receiptsMember, receiptsToday } from './g7-sites.js';
 import { closeParityWorld, enterPosture, openParityWorld, type ParityWorld } from './posture.js';
 
@@ -69,6 +75,14 @@ describe('relay.see_all_receipts', () => {
     expect(seen({ loginEnabled: false })).toEqual({ sees: ['owner', 'other', 'ownerless'] });
   });
 
+  it.each(MEMBER_MAY_EXCEPTIONS)('the named exception is today’s row: $cell', (exception) => {
+    // Purpose: fails if a named exception records a "today" that is not the site's own
+    // literal row, or names a memberMay answer that is not a real difference.
+    expect(exception.site).toBe('relay.see_all_receipts');
+    expect(exception.today).toEqual(RELAY_SEE_ALL_RECEIPTS[exception.cell]);
+    expect(exception.memberMay).not.toEqual(exception.today);
+  });
+
   it.each(PARITY_CELLS)('today: $id', (cell) => {
     // Purpose: fails if the receipts this cell can read under today's install-owner
     // argument differ from main's.
@@ -80,6 +94,8 @@ describe('relay.see_all_receipts', () => {
     // Purpose: fails if passing the caller's own id only where memberMay allows
     // relay.see_all_receipts lets this cell read a different set of receipts than today.
     enterPosture(world, cell);
-    expect(receiptsMember(cell, seen)).toEqual(RELAY_SEE_ALL_RECEIPTS[cell.id]);
+    expect(receiptsMember(cell, seen)).toEqual(
+      memberMayAnswer('relay.see_all_receipts', RELAY_SEE_ALL_RECEIPTS, cell.id)
+    );
   });
 });
