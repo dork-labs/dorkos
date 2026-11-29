@@ -55,11 +55,6 @@ export interface MemberCaller {
     /** The key's id, when the proof was a per-user key. Route door only. */
     readonly keyId?: string;
   };
-  /**
-   * Whether login is on. Read only on the capability door, as today; absent there
-   * reads as on, so a caller that forgets it fails closed.
-   */
-  readonly loginOn?: boolean;
 }
 
 /** "Not a member", with today's refusal code where today's resolution refuses (§6.3). */

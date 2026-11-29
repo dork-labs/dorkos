@@ -7,8 +7,9 @@
  * This file does that wiring and nothing else. It hands the directory its two
  * owner reads, `readOwnerAccount` and `ownerAccountExists`, as values: they are
  * the directory's own reads (§6.3), so the owner-checks ratchet exempts this
- * file by name, beside `services/core/member-checks/`. It reads the owner
- * nowhere else (`__tests__/member-directory-wiring.test.ts` pins both). It is the
+ * file by name, beside `services/core/member-checks/`. It also hands it one
+ * login read, so no caller has to carry whether login is on. It reads the owner
+ * nowhere else (`__tests__/member-directory-wiring.test.ts` pins all three). It is the
  * only server file that may fill the slot (`MEMBER_DIRECTORY_SLOT_BAN` in the
  * server's ESLint config): a call site cannot hand in another directory.
  *
@@ -16,6 +17,7 @@
  */
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { ownerAccountExists } from '../services/core/auth/gate-policy.js';
+import { configManager } from '../services/core/config-manager.js';
 import {
   createPrivateSpaceDirectory,
   memberDirectoryWired,
@@ -33,9 +35,24 @@ export function wireMemberDirectory(): MemberDirectory {
   const directory = createPrivateSpaceDirectory({
     ownerAccountId: () => readOwnerAccount()?.id ?? null,
     ownerExists: ownerAccountExists,
+    loginOn,
   });
   setMemberDirectory(directory);
   return directory;
+}
+
+/**
+ * Whether this install requires a login, read per call: an install becomes owned
+ * partway through its life, and a value captured at boot would leave the directory
+ * believing forever that anybody may act as the operator.
+ *
+ * `=== true`, matching every other reader of this flag (`mcp-auth.ts`,
+ * `room-caller.ts`): an absent `auth` block is the default posture and means login
+ * is off. A throw the directory reads as on (`private-space-directory.ts`): an
+ * unreadable config is not evidence that anybody may act as the operator.
+ */
+function loginOn(): boolean {
+  return configManager.get('auth')?.enabled === true;
 }
 
 /**

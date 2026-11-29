@@ -38,14 +38,17 @@ const CODE_OF: Readonly<Record<Exclude<RefusalReason, 'directory-unwired'>, stri
 };
 
 /**
- * The two owner reads the directory decides by, handed in by startup
- * (`readOwnerAccount` and `ownerAccountExists`), or by a test that hands its own.
+ * What the directory decides by, handed in by startup: the two owner reads
+ * (`readOwnerAccount` and `ownerAccountExists`) and whether login is on (the
+ * `auth.enabled` setting), or by a test that hands its own.
  */
 export interface PrivateSpaceReads {
   /** The owner's account id, or `null` while no owner account exists. */
   ownerAccountId(): string | null;
   /** Whether an owner account exists; `true` when the store cannot be read (`ownerAccountExists`). */
   ownerExists(): boolean;
+  /** Whether login is on. A read that throws counts as on, so the directory fails closed. */
+  loginOn(): boolean;
 }
 
 /** The person at Owner: the only person member a private space has. */
@@ -60,6 +63,15 @@ function accountAnswer(userId: string, owner: string | null, member: Member): Re
   return userId === owner
     ? { member, actsAs: { owner } }
     : { notAMember: true, actsAs: { human: userId } };
+}
+
+/** Whether login is on; a read that throws reads as on, so a caller naming nobody is refused. */
+function loginIsOn(reads: PrivateSpaceReads): boolean {
+  try {
+    return reads.loginOn();
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -89,7 +101,7 @@ export function createPrivateSpaceDirectory(reads: PrivateSpaceReads): MemberDir
     if (caller.door === 'capability') {
       // The capability door cannot tell a key from a session: a plain person.
       if (account) return accountAnswer(account.userId, owner, OWNER);
-      return caller.loginOn !== false
+      return loginIsOn(reads)
         ? refused('named-nobody')
         : { member: OWNER, actsAs: { operator: true } };
     }
