@@ -197,7 +197,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
   it('lets the person read on the REST path, audited as the person’s rest-proof read', async () => {
     const res = await request(serve()).get('/api/todos');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(LIST);
+    expect(res.body).toEqual({ ...LIST, nextCursor: null });
     expect(personReads()).toEqual([
       expect.objectContaining({
         operation: 'access',

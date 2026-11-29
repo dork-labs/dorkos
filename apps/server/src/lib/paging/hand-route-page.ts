@@ -13,7 +13,7 @@
  */
 import type { Context } from 'hono';
 import { problem, validationProblem } from '@dorkos/http-kit';
-import { INVALID_CURSOR_DETAIL, PageQuerySchema } from '@dorkos/shared/paging';
+import { INVALID_CURSOR_DETAIL, PageQuerySchema, type PageQuery } from '@dorkos/shared/paging';
 import { readQuery } from '../../http/request-query.js';
 import { assertPageCursor, keysetPage, type PageKey } from './keyset-page.js';
 
@@ -37,6 +37,15 @@ export interface HandRoutePage<T> {
 }
 
 /**
+ * A list whose answer carries fields beside its rows (the roster's `warnings`,
+ * the scan's `root`), read in the same pass as the rows: they go on every page.
+ */
+export interface HandRoutePageWith<T> extends Omit<HandRoutePage<T>, 'read'> {
+  /** Every row the reader may see, filtered, and the answer's other fields. */
+  readonly read: () => Promise<{ rows: readonly T[]; alongside: Record<string, unknown> }>;
+}
+
+/**
  * Answer one page of a list, or the `400` for a query it can't page by.
  *
  * @param c - The Hono context, for the query and the answer.
@@ -45,11 +54,32 @@ export interface HandRoutePage<T> {
 export async function answerPage<T>(c: Context, page: HandRoutePage<T>): Promise<Response> {
   const query = PageQuerySchema.strict().safeParse(readQuery(c));
   if (!query.success) return validationProblem(c, query.error);
+  return answerQueriedPage(c, query.data, {
+    ...page,
+    read: async () => ({ rows: await page.read(), alongside: {} }),
+  });
+}
+
+/**
+ * Answer one page of a list whose route reads a query of its own beside
+ * `cursor` and `limit` (a folder, a filter): the route parses it, and names
+ * what it filters by in `list`, so a cursor from another folder is refused.
+ *
+ * @param c - The Hono context, for the answer.
+ * @param query - The page's cursor and size, already parsed.
+ * @param page - The list, its noun, its rows with their other fields, and their keys.
+ */
+export async function answerQueriedPage<T>(
+  c: Context,
+  query: PageQuery,
+  page: HandRoutePageWith<T>
+): Promise<Response> {
   try {
-    assertPageCursor(page.list, query.data.cursor, refuse);
-    const found = keysetPage(page.list, await page.read(), page.keyOf, query.data, refuse);
+    assertPageCursor(page.list, query.cursor, refuse);
+    const { rows, alongside } = await page.read();
+    const found = keysetPage(page.list, rows, page.keyOf, query, refuse);
     const items = page.show ? found.items.map(page.show) : found.items;
-    return c.json({ [page.noun]: items, nextCursor: found.nextCursor });
+    return c.json({ ...alongside, [page.noun]: items, nextCursor: found.nextCursor });
   } catch (error) {
     if (error instanceof InvalidCursorError) {
       return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });

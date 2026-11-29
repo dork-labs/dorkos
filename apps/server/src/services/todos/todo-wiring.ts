@@ -153,7 +153,13 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     httpCapabilityDeps: (todosEnabled) => {
       const carriesOutsideWords = (id: string) => rowCarriesOutsideWords(todoStore.get(id));
       return {
-        todoPromiseHttpDeps: { service, agentExists, carriesOutsideWords, ...ownerChecks },
+        todoPromiseHttpDeps: {
+          service,
+          pages: promiseStore,
+          agentExists,
+          carriesOutsideWords,
+          ...ownerChecks,
+        },
         todoPromiseWriteDeps: { service, confirm, carriesOutsideWords, ...ownerChecks },
         ...(todosEnabled
           ? {

@@ -44,7 +44,7 @@ describe('createHeartbeatMethods', () => {
     fetchMock = answer({ wakers: [] });
     await methods.listWakersOff();
     expect(sent(fetchMock)).toEqual({
-      url: '/api/heartbeats/wakers-off',
+      url: '/api/heartbeats/wakers-off?limit=200',
       method: 'GET',
       body: undefined,
     });

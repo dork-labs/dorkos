@@ -2,6 +2,7 @@
  * `GET /api/projects` and `GET /api/projects/lookup` (spec `flow-multiproject`
  * §6.1), over the real boundary check and real git repositories.
  */
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -227,5 +228,12 @@ describe('GET /api/projects', () => {
     expect(projects).toEqual([
       expect.objectContaining({ root: inside, name: 'dorkos', originRepo: null }),
     ]);
+    expect(res.body.nextCursor).toBeNull();
+  });
+
+  it('refuses a cursor this list did not give, never answering page one', async () => {
+    const res = await request(server).get('/api/projects').query({ cursor: 'bm9wZQ' });
+    expect(res.status).toBe(400);
+    expect(res.body.detail).toBe(INVALID_CURSOR_DETAIL);
   });
 });

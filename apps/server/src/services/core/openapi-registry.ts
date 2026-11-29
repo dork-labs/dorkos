@@ -1607,16 +1607,26 @@ registry.registerPath({
   path: '/api/commands',
   tags: ['Commands'],
   summary: 'List all slash commands',
+  description:
+    'The slash commands and skills the resolved runtime offers, in its own order, a page at a ' +
+    'time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, ' +
+    '`sessionId` and `runtime`. Send `refresh` on the first page only. A command added or ' +
+    'removed while paging can repeat or be missed.',
   request: {
-    query: CommandsQuerySchema,
+    query: CommandsQuerySchema.extend(PageQuerySchema.shape),
   },
   responses: {
     200: {
-      description: 'Command registry',
-      content: { 'application/json': { schema: CommandRegistrySchema } },
+      description: 'One page of the command registry',
+      content: {
+        'application/json': {
+          schema: CommandRegistrySchema.extend({ nextCursor: nextCursorOutput }),
+        },
+      },
     },
     400: problemResponse(
-      '`invalid_request`: the query failed its checks, or names no known runtime'
+      '`invalid_request`: the query failed its checks, names no known runtime, or the cursor ' +
+        'was not given by this list'
     ),
     403: problemResponse('`outside_boundary`: `cwd` is outside the folders DorkOS may use'),
     500: problemResponse('`internal_error`: the commands could not be listed'),
@@ -5933,11 +5943,22 @@ registry.registerPath({
     'just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each ' +
     'contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot ' +
     'say your name still lists your agents and this endpoint has no 500 path through its sources. ' +
-    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`.',
+    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page ' +
+    'at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` ' +
+    'rides every page. A member added or removed while paging can repeat or be missed.',
+  request: { query: PageQuerySchema },
   responses: {
+    400: problemResponse(
+      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
+        'was not given by this list'
+    ),
     200: {
-      description: 'Roster envelope: the operator first, then people, then agents',
-      content: { 'application/json': { schema: TeamRosterResponseSchema } },
+      description: 'One page of the roster: the operator first, then people, then agents',
+      content: {
+        'application/json': {
+          schema: TeamRosterResponseSchema.extend({ nextCursor: nextCursorOutput }),
+        },
+      },
     },
     500: problemResponse('The roster itself could not be assembled (not a per-source failure)'),
   },
