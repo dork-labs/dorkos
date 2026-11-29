@@ -44,7 +44,12 @@ type CallerFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
  *    `'local'` author when nobody does. **A write needs the owner's session
  *    once an owner exists** (DOR-3330): without it a write is refused, 401
  *    `PERSON_SESSION_REQUIRED`, and the person's one step-up at this computer
- *    is what answers it. Reads stay free.
+ *    is what answers it. Reads stay free, but only for a request the session
+ *    gate classifies as this computer with login off (DOR-5534): the gate
+ *    refuses a request from Wi-Fi or a tunnel with no sign-in, branch 0 refuses
+ *    an agent header that does not verify, and a valid one reads as its agent
+ *    (`__tests__/room-entries-read-this-computer-only.test.ts`; the agent
+ *    rows: V7 in `room-caller-person-session.test.ts`).
  *
  * ## Why an unverifiable token is refused rather than ignored (DOR-1361)
  *

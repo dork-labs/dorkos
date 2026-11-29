@@ -14,7 +14,8 @@ afterEach(() => vi.unstubAllGlobals());
 /** Record every request, answering each with an empty profile list. */
 function record() {
   const fetchMock = vi.fn(
-    async (_url: string, _init?: RequestInit) => new Response('{"profiles":[]}', { status: 200 })
+    async (_url: string, _init?: RequestInit) =>
+      new Response('{"profiles":[],"nextCursor":null}', { status: 200 })
   );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -54,7 +55,7 @@ describe('createLocalBrowserMethods', () => {
     expect(sent(fetchMock)).toEqual([
       { url: '/api/local-browser/handoff/state', method: 'GET', body: undefined },
       { url: '/api/local-browser/capabilities', method: 'GET', body: undefined },
-      { url: '/api/local-browser/profiles', method: 'GET', body: undefined },
+      { url: '/api/local-browser/profiles?limit=200', method: 'GET', body: undefined },
     ]);
   });
 

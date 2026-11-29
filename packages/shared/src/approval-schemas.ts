@@ -14,6 +14,7 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 import { CAPABILITY_TIERS } from './capabilities.js';
 import { PERMISSION_AREA_IDS } from './permissions/permission-ids.js';
 import { ProjectRefSchema } from './project-schemas.js';
+import { nextCursorOutput } from './paging.js';
 
 extendZodWithOpenApiOnce();
 
@@ -720,15 +721,20 @@ export const PendingApprovalSchema = z
 /** An approval waiting on a person. */
 export type PendingApproval = z.infer<typeof PendingApprovalSchema>;
 
-/** Response body of `GET /api/approvals/pending`. */
+/** Every approval waiting on a person: the rows of `GET /api/approvals/pending`, read whole. */
 export const PendingApprovalsResponseSchema = z
   .object({
     approvals: z.array(PendingApprovalSchema),
   })
   .openapi('PendingApprovalsResponse');
 
-/** Response body of `GET /api/approvals/pending`. */
+/** Every approval waiting on a person, as the app holds the whole list. */
 export type PendingApprovalsResponse = z.infer<typeof PendingApprovalsResponseSchema>;
+
+/** One page of `GET /api/approvals/pending`, oldest first (DOR-4982). */
+export const PendingApprovalsPageSchema = PendingApprovalsResponseSchema.extend({
+  nextCursor: nextCursorOutput,
+}).openapi('PendingApprovalsPage');
 
 /**
  * How a pending approval ended. `expired` is reported when a token is presented
@@ -818,6 +824,10 @@ export const DeclinedHookApprovalsResponseSchema = z.object({
   approvals: z.array(DeclinedHookApprovalSchema),
 });
 export type DeclinedHookApprovalsResponse = z.infer<typeof DeclinedHookApprovalsResponseSchema>;
+/** One page of `GET /api/approvals/declined-hooks`, newest decision first (DOR-4982). */
+export const DeclinedHookApprovalsPageSchema = DeclinedHookApprovalsResponseSchema.extend({
+  nextCursor: nextCursorOutput,
+});
 
 /** The same requester label on cards, chats and confirmation sheets. */
 export function approvalRequesterLabel(requestedBy: string): string {
