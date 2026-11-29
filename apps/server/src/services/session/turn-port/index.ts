@@ -38,7 +38,7 @@ export {
   type HandOverResult,
 } from './computer-face.js';
 export { queueKeyOf as chatKeyOf } from '../resolution/session-key-registry.js';
-export { watchRunEvents, watchRunSessionEvents } from './run-events.js';
+export { runTurnWaitsOnPerson, watchRunEvents, watchRunSessionEvents } from './run-events.js';
 export { isAgentLaunchCapFull } from '../launch/launch-cap.js';
 export { setLaunchGate, wakeChat, type LaunchGate } from './launch-gate.js';
 export { dropKeptRow, keptRowIds, restoreDraftRow, tellSenderTurnLost } from './restart-rows.js';

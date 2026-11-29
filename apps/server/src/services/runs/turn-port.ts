@@ -167,6 +167,8 @@ export interface SpaceTurnPortDeps {
    * on this computer): what a room reads its turn by (T10).
    */
   sessionEvents?: RunSessionEventsWatch;
+  /** Whether a room turn's run is parked on a person (`runTurnWaitsOnPerson` on this computer). */
+  waitsOnPerson?: (runId: string) => boolean;
 }
 
 /** How a room reads its turn: the chat's events of that run's turn, then its end. */
@@ -423,6 +425,17 @@ export class SpaceTurnPort {
     ended: (err?: Error) => void
   ): () => void {
     return this.deps.sessionEvents?.(runId, hear, ended) ?? (() => {});
+  }
+
+  /**
+   * Whether a room turn's run is parked on a person right now (an open ask, an
+   * approval, a capability hold), as its computer answers it: what a room's
+   * late ceiling waits on (DOR-3113).
+   *
+   * @param runId - The run.
+   */
+  waitsOnPerson(runId: string): boolean {
+    return this.deps.waitsOnPerson?.(runId) ?? false;
   }
 
   /**

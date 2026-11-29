@@ -6,8 +6,13 @@
  * startup registers (`session/turn-port/preparers.ts`).
  *
  * The step itself is the one placement built for the turn
- * (`repo/room-launch-step.ts`), held here for the claim's (room, member) while
- * the turn is handed over, since one claim holds one turn at a time.
+ * (`repo/room-launch-step.ts`), held here for the claim's (room, member) until
+ * the turn can no longer launch. One step per (room, member) is enough because
+ * the claim is: a trigger's turn and an aside (the welcome-back offer, a
+ * hand-off seat turn, a seat report or seat message) each take the (room,
+ * member) claim before building their step, an aside refuses when that member
+ * is busy anywhere (`busyWith`), and a trigger holds behind it. A later turn's
+ * hold replaces an earlier one's, and a release lets go only of its own.
  *
  * @module services/rooms/turn-door/room-files
  */

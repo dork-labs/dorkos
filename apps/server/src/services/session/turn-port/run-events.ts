@@ -97,8 +97,20 @@ const sessionWatchers = new Map<
   Set<{ hear: (event: SessionEvent) => void; ended: (err?: Error) => void }>
 >();
 
-/** What lets a run's chat-event forwarder go once nobody hears it, by run id. */
-const forwarders = new Map<string, () => void>();
+/** Each forwarded run's stop, and its chat's own answer to "is it parked on a person", by run id. */
+const forwarders = new Map<string, { stop: () => void; waitsOnPerson: () => boolean }>();
+
+/**
+ * Whether a room turn's run is parked on a person right now (T10): an open
+ * ask, an approval, a capability hold, each within its own expiry, as the
+ * chat's projector answers it (`hasPendingInteractions`). What a room's late
+ * ceiling waits on (DOR-3113). False once the run's turn is no longer forwarded.
+ *
+ * @param runId - The run.
+ */
+export function runTurnWaitsOnPerson(runId: string): boolean {
+  return forwarders.get(runId)?.waitsOnPerson() ?? false;
+}
 
 /**
  * Hear a room turn's chat events, from just after its own `turn_start` to its
@@ -128,7 +140,7 @@ export function watchRunSessionEvents(
     if (left?.size !== 0) return;
     sessionWatchers.delete(runId);
     // Nobody reads the turn any more (the room gave up on it): stop reading its chat.
-    forwarders.get(runId)?.();
+    forwarders.get(runId)?.stop();
   };
 }
 
@@ -153,6 +165,7 @@ export function forwardRunSessionEvents(
   chat: {
     subscribe(sinceCursor: number, signal?: AbortSignal): AsyncIterable<SessionEvent>;
     sessionId: string;
+    hasPendingInteractions(): boolean;
   },
   sinceCursor: number,
   startSeq: () => number | null,
@@ -161,7 +174,8 @@ export function forwardRunSessionEvents(
 ): () => void {
   const abort = new AbortController();
   const stop = (): void => abort.abort();
-  forwarders.set(runId, stop);
+  const entry = { stop, waitsOnPerson: () => chat.hasPendingInteractions() };
+  forwarders.set(runId, entry);
   const tell = (
     each: (watcher: { hear: (e: SessionEvent) => void; ended: (err?: Error) => void }) => void
   ) => {
@@ -194,7 +208,7 @@ export function forwardRunSessionEvents(
     } catch (err) {
       if (!abort.signal.aborted) failure = err instanceof Error ? err : new Error(String(err));
     } finally {
-      if (forwarders.get(runId) === stop) forwarders.delete(runId);
+      if (forwarders.get(runId) === entry) forwarders.delete(runId);
       await beforeEnd().catch(() => undefined);
       onEnd();
       tell((watcher) => watcher.ended(failure));

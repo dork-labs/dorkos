@@ -43,6 +43,12 @@ export interface RoomTurnDoor {
    */
   stopTurn(runId: string): Promise<InterruptReceipt | undefined>;
   /**
+   * Whether the run's turn is parked on a person (`waitsOnPerson`).
+   *
+   * @param runId - The run.
+   */
+  waitsOnPerson(runId: string): boolean;
+  /**
    * Take back a run that has not started (`withdraw`).
    *
    * @param runId - The run.

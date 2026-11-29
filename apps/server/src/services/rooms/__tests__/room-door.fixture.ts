@@ -13,7 +13,11 @@ import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { resolveTurnRuntimeType } from '../../runtimes/shared/resolve-agent-runtime-type.js';
 import { setTurnPreparer } from '../../session/turn-port/preparers.js';
 import { launchRoomTurn, type RoomLaunchDeps } from '../../session/turn-port/room-launch.js';
-import { stopRunTurn, watchRunSessionEvents } from '../../session/turn-port/run-events.js';
+import {
+  runTurnWaitsOnPerson,
+  stopRunTurn,
+  watchRunSessionEvents,
+} from '../../session/turn-port/run-events.js';
 import { createSessionRoomTurnRunner, type RoomTurnRunnerOptions } from '../room-turn-runner.js';
 import type { RoomTurnDoor } from '../turn-door/door.js';
 import { runRoomFilesStep } from '../turn-door/room-files.js';
@@ -63,6 +67,7 @@ export function directRoomTurnDoor(
     watchSessionEvents: watchRunSessionEvents,
     stopTurn: async (runId) => stopRunTurn(runId),
     withdraw: () => true,
+    waitsOnPerson: runTurnWaitsOnPerson,
   };
 }
 

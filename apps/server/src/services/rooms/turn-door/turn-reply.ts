@@ -6,11 +6,7 @@
  *
  * @module services/rooms/turn-door/turn-reply
  */
-import {
-  isBlockingInteractionEvent,
-  type SessionActivity,
-  type SessionEvent,
-} from '@dorkos/shared/session-stream';
+import type { SessionActivity, SessionEvent } from '@dorkos/shared/session-stream';
 import { deriveSessionActivity } from '@dorkos/shared/session-activity';
 import type { UiCommand } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
@@ -72,15 +68,6 @@ function turnEventsOf(
       }
     },
   };
-}
-
-/**
- * Keep the prompts a turn is stopped on, by id: what holds the late ceiling
- * while a person has an answer to give (DOR-3113).
- */
-function notePending(event: SessionEvent, pending: Set<string>): void {
-  if (isBlockingInteractionEvent(event)) pending.add(event.id);
-  if (event.type === 'interaction_resolved') pending.delete(event.id);
 }
 
 /**
@@ -272,7 +259,7 @@ export const WAITING_NOTICE_GRACE_MS = 60_000;
  *   it (DOR-1424).
  */
 export function collectReply(
-  door: Pick<RoomTurnDoor, 'watchSessionEvents'>,
+  door: Pick<RoomTurnDoor, 'watchSessionEvents' | 'waitsOnPerson'>,
   runId: string,
   bounds: {
     waitMs: number;
@@ -318,11 +305,10 @@ export function collectReply(
 ): ReplyCollector {
   const abort = new AbortController();
   const startedAt = Date.now();
-  // Waits again while the turn is parked on a person's answer (DOR-3113).
-  /** The prompts this turn is stopped on right now, by id: what holds the ceiling. */
-  const pending = new Set<string>();
+  // Waits again while the turn is parked on a person: an ask, an approval, a
+  // capability hold, as the turn's own chat answers it (DOR-3113).
   const ceiling = armLateReplyCeiling(abort, bounds.ceilingMs, {
-    hasPendingInteractions: () => pending.size > 0,
+    hasPendingInteractions: () => door.waitsOnPerson(runId),
   });
   const events = turnEventsOf(door, runId, abort.signal);
 
@@ -390,7 +376,6 @@ export function collectReply(
         // (DOR-3012). Reported after {@link WAITING_NOTICE_GRACE_MS} and only
         // if it is STILL true then — see that constant.
         noteTurnWait(event, waitingOn, bounds);
-        notePending(event, pending);
         failure = noteTurnFailure(failure, event);
         if (event.type === 'text_delta') collecting += event.text;
         else if (MESSAGE_BOUNDARY.has(event.type)) endParagraph();

@@ -50,11 +50,12 @@ import { aliasTurnLevel, noteRoomTurnWords } from '../core/turn-power/turn-level
 import { assertOwnDesk } from '../core/agent-identity/index.js';
 import { projectRoomAttachments } from './attachments/attachment-projection.js';
 import { getRoomAttachmentStore, tryGetRoomRepoService } from './index.js';
-import { roomTurnMarksOf } from './limits/teammate-turn.js';
+import { roomTurnMarksOf, turnBoundsOf } from './limits/teammate-turn.js';
 import { refusePausedRoomTurn } from './turn-guards/paused-turn.js';
 import { failedReply } from './turn-guards/turn-waits.js';
 import { roomTurnDoor, type RoomTurnDoor } from './turn-door/door.js';
 import { holdRoomFilesStep } from './turn-door/room-files.js';
+import { boundSeed, boundWords } from './turn-door/turn-bounds.js';
 import { collectReply, WAITING_NOTICE_GRACE_MS } from './turn-door/turn-reply.js';
 import { AGENT_PAUSED_CODE } from '@dorkos/shared/mesh-schemas';
 // The one VALUE this module takes from the port, so it comes straight from the
@@ -151,7 +152,9 @@ async function readRoomConventions(room: Room): Promise<string | null> {
  * asked again, once, at the first thing the turn's runtime produces. A mark on
  * the turn's own object cannot be found by the next turn on that chat, however
  * the halt addressed it (DOR-1721), and it is re-aimed once, never on a timer.
- * A stop that arrives before the run is saved is owed the same way.
+ * A stop that arrives before the run is saved is owed the same way. A booting
+ * turn's stop can be asked twice of the same run (once when pressed, once at
+ * its first output); both reach that run's own turn, so the second is harmless.
  */
 interface InFlightTurn {
   /** The turn's run, once the room has minted it. */
@@ -398,25 +401,22 @@ function turnInputOf(
   conventions: string | null
 ): Omit<StartTurnInput, 'origin'> {
   const marks = roomTurnMarksOf(request);
+  const { carriedMarks, ...bounds } = turnBoundsOf(request);
   return {
     sessionId,
     cwd: request.cwd,
-    content: request.prompt,
+    // Within the port's caps, cut and saying so (`turn-door/turn-bounds.ts`).
+    content: boundWords(request.prompt),
     tier: request.teammate ? 'teammate' : 'owner',
     endIfBusy: true,
     // Omitted, never an empty string, for a room with no files.
     ...(conventions !== null ? { systemPromptAppend: conventions } : {}),
-    // The bound on THIS turn, from who wrote the message, never stored.
-    ...(request.permissionCeiling !== undefined
-      ? { permissionCeiling: request.permissionCeiling }
-      : {}),
-    // The folders placement granted THIS turn (invariant I5).
-    ...(request.additionalDirectories.length > 0
-      ? { additionalDirectories: request.additionalDirectories }
-      : {}),
-    ...(request.carriedOutsider ? { carriedMarks: { outsider: true as const } } : {}),
+    // The bound on THIS turn from who wrote the message, never stored; the
+    // folders placement granted it (invariant I5); a mark it carries.
+    ...bounds,
+    ...(carriedMarks?.outsider ? { carriedMarks: { outsider: true as const } } : {}),
     ...(request.accountHint !== undefined ? { accountHint: request.accountHint } : {}),
-    ...(request.seedContext !== undefined ? { seedContext: request.seedContext } : {}),
+    ...(request.seedContext !== undefined ? { seedContext: boundSeed(request.seedContext) } : {}),
     ...(request.prepareLaunch
       ? {
           prepare: {

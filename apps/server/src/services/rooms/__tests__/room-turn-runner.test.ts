@@ -1082,43 +1082,6 @@ describe('createSessionRoomTurnRunner', () => {
       secondTurn.close();
       await second;
     });
-
-    it('clears a capture left by a turn that threw before its collector existed', async () => {
-      // The one residue the capture's lifetime admits to, and the line that
-      // bounds it. A `run` that throws between the capture and the collector has
-      // no cleanup to hang on, so its entry stands — and what takes it away is
-      // the delete on the first line of the next `run` for that session. Proved
-      // through a next turn that then REFUSES at the registration check, so the
-      // delete is the only thing that could have cleared it: nothing later in
-      // that run executes at all.
-      agentManifest = { runtime: 'claude-code' };
-      const runner = createSessionRoomTurnRunner({ waitMs: () => 200, ceilingMs: () => 200 });
-      getCapabilities.mockImplementationOnce(() => {
-        throw new Error('capabilities read failed');
-      });
-      await expect(runner.run(request({ sessionId: 'sess-leaked' }))).rejects.toThrow(
-        'capabilities read failed'
-      );
-      await settle();
-
-      sessionOwners.set('sess-leaked', 'opencode');
-      registeredRuntimes = ['claude-code', 'codex', 'test-mode'];
-      await expect(runner.run(request({ sessionId: 'sess-leaked' }))).rejects.toMatchObject({
-        name: 'RoomTurnRuntimeGoneError',
-      });
-      await settle();
-
-      registeredRuntimes = ['claude-code', 'codex', 'opencode', 'test-mode'];
-      sessionOwners.set('sess-leaked', 'codex');
-      await runner.interrupt({ sessionId: 'sess-leaked', agentPath: '/repo/ana' });
-
-      // Neither turn is in flight, so no stop is aimed at either (T10a).
-      expect(
-        interruptsDeliveredTo,
-        'a capture from a turn that threw was still answering halts, so a stop was aimed at a ' +
-          'turn that ended'
-      ).toEqual([]);
-    });
   });
 
   describe('the posting posture it asks about, and which path it asks with', () => {
@@ -2209,6 +2172,33 @@ describe('createSessionRoomTurnRunner', () => {
     const late = await result.late;
     expect(late?.text).toBeNull();
     expect(late?.unanswered).toBe('failed');
+  });
+
+  it('keeps listening past the ceiling while the turn is held on a capability card (DOR-3113)', async () => {
+    // The ceiling waits on the turn's own chat (`hasPendingInteractions`, read
+    // through the turn port since T10a): a capability hold parks the turn on a
+    // person as an ask does.
+    let finishTurn = (): void => undefined;
+    turnBehaviour = (opts) => {
+      openTurn(opts);
+      opts.projector.ingest({
+        type: 'capability_approval_required',
+        startedAt: Date.now(),
+        capMs: 10 * 60_000,
+        approval: { approvalId: 'approval-send', capabilityId: 'connectors.execute_write' },
+      });
+      finishTurn = () => {
+        opts.projector.ingest({ type: 'text_delta', text: 'sent' });
+        opts.projector.ingest({ type: 'turn_end' });
+      };
+      return { accepted: true, canonicalId: opts.sessionId };
+    };
+    const result = await createSessionRoomTurnRunner({ waitMs: () => 5, ceilingMs: () => 30 }).run(
+      request()
+    );
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    finishTurn();
+    expect((await result.late)?.text).toBe('sent');
   });
 
   it('writes no runtime binding for a turn that never started', async () => {

@@ -12,7 +12,7 @@
  *
  * @module services/runs/tests/room-turns-through-port
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
@@ -124,6 +124,25 @@ describe('a room’s turn through the turn port', () => {
     expect(rooms.store.get(turn.runId)).toMatchObject({ status: 'ended', ending: 'completed' });
   });
 
+  it('stays handed when passing it to the worker fails after the computer took it', async () => {
+    const sessionId = chat();
+    const runId = ulid();
+    const read = rooms.effects.openStartOf.bind(rooms.effects);
+    // The first read builds the request; the second, after the computer face
+    // took the run, is the hand-on to the worker.
+    let reads = 0;
+    const reopen = vi.spyOn(rooms.effects, 'openStartOf').mockImplementation((id) => {
+      reads += 1;
+      if (reads > 1) throw new Error('SQLITE_BUSY: database is locked');
+      return read(id);
+    });
+    const answer = await rooms.handOver(roomTurn(sessionId, '@ana is the build green?'), { runId });
+    reopen.mockRestore();
+    expect(answer).toMatchObject({ kind: 'handed', runId });
+    await settle();
+    expect(answered).toEqual(['@ana is the build green?']);
+  });
+
   it('ends at once, refused, when another caller’s run holds the chat', async () => {
     const sessionId = chat();
     expect(await rooms.handOver(spinOff(sessionId, 'From Scout: tidy the tests'))).toMatchObject({
@@ -149,6 +168,9 @@ describe('a room’s turn through the turn port', () => {
     const again = await handRoomTurn(sessionId, '@ana and the styles?');
     expect(again.answer).toMatchObject({ kind: 'handed' });
     expect(rooms.store.get(again.runId)?.status).not.toBe('cancelled');
+    await settle();
+    // It waits: the runtime has seen only the first turn's words so far.
+    expect(answered).toEqual(['@ana is the build green?']);
     releases.splice(0).forEach((release) => release());
     await settle();
     await rooms.worker.runOnce();

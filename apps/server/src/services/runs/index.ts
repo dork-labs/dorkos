@@ -29,6 +29,7 @@ import {
   wakeChatForLostWork,
   watchRunEvents,
   watchRunSessionEvents,
+  runTurnWaitsOnPerson,
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
@@ -208,6 +209,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     queueRowExists,
     events: watchRunEvents,
     sessionEvents: watchRunSessionEvents,
+    waitsOnPerson: runTurnWaitsOnPerson,
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {

@@ -32,6 +32,7 @@
  * @module services/runs/hand-over-now
  */
 import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
+import { logger } from '../../lib/logger.js';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
 import type { admit, AdmissionDeps } from './admission.js';
@@ -135,7 +136,17 @@ export async function handOverNow(
   }
   const { answer } = handed;
   if ('accepted' in answer) {
-    toWorker(deps, runId);
+    // The computer took it, so a turn may be running: nothing after this may
+    // read as a start that never happened. The worker's own pass reaches the
+    // effect later if this write fails.
+    try {
+      toWorker(deps, runId);
+    } catch (err) {
+      logger.warn('[runs] a handed-over run could not be passed to the worker', {
+        runId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return { kind: 'handed', runId, ...(handed.receipt ? { receipt: handed.receipt } : {}) };
   }
   deps.slots.release(runId);

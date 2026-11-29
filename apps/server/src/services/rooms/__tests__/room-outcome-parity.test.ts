@@ -1,19 +1,19 @@
 /**
  * The parity table for room turns through the turn port (spec
  * `turns-survive-restarts` §3.10 T10a, DOR-5221): every line a room writes
- * after an agent's turn, or in place of one, case by case. The table is the
- * authority: it landed green before rooms moved onto the port, and a move that
- * changes one line turns it red.
+ * after an agent's turn, or in place of one, case by case. It landed green
+ * before rooms moved onto the port, and stays green after.
  *
- * Each row drives the real room service and dispatcher with only the turn
- * runner scripted. Four cases are held by their own suites, which run beside
- * this one: a pause mid-turn (`room-paused-mid-turn.test.ts`), the re-seat
- * path and a continuation that counts as answered
- * (`reseat/__tests__/reseat-in-room.test.ts`), and an accepted private
- * `chat_send` (`room-private-answers.test.ts`). What the production runner
- * answers for each ending is held by `room-turn-runner.test.ts`, and the port's
- * half (a busy chat, a re-mention's own tail, the launch cap) by
- * `runs/__tests__/room-turns-through-port.test.ts`.
+ * **What these rows cover.** Each drives the real room service and dispatcher
+ * with the turn RUNNER scripted, so they hold the room's half: which line each
+ * runner answer becomes. They cannot see the port. The rows the move could
+ * change (posted, declined, failed, busy then retried, the runtime gone,
+ * paused) are driven again through the production runner over the real turn
+ * port in `room-outcome-parity-port.test.ts`, with the same lines. Four cases
+ * are held by their own suites, which run beside this one: a pause mid-turn
+ * (`room-paused-mid-turn.test.ts`), the re-seat path and a continuation that
+ * counts as answered (`reseat/__tests__/reseat-in-room.test.ts`), and an
+ * accepted private `chat_send` (`room-private-answers.test.ts`).
  *
  * @module server/services/rooms/tests/room-outcome-parity
  */

@@ -235,6 +235,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       turnPort()?.watchSessionEvents(runId, hear, ended) ?? (() => undefined),
     stopTurn: (runId) => turnPort()?.stopTurn(runId) ?? Promise.resolve(undefined),
     withdraw: (runId, why) => turnPort()?.withdraw(runId, why) ?? false,
+    waitsOnPerson: (runId) => turnPort()?.waitsOnPerson(runId) ?? false,
   });
 
   // The durable hold for staged words, on the same beat again: the server tells
