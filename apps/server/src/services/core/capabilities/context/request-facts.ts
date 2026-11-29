@@ -1,9 +1,101 @@
 /**
- * What a capability handler may learn about the HTTP request it was called on
- * (DOR-4978, ADR 261125-114705 decision 2).
+ * What a capability call may learn about where it came from, worked out by the
+ * server and never read from the caller: the request's facts (DOR-4978, ADR
+ * 261125-114705 decision 2), the space the call acts in, and who is calling
+ * (spec `member-checks` §5.2 and §6.2; spec `send-to-an-agent` §6.2).
  *
  * @module services/core/capabilities/context/request-facts
  */
+import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
+import type { SpaceInCall } from '@dorkos/shared/permissions';
+import { localSpaceId } from '../../../../lib/identity/space-id.js';
+
+/**
+ * The space a call acts in (spec `member-checks` §5.2, M8). `registry.invoke`
+ * calls this on every call and every server role, and sets `context.space`
+ * from it; a value a caller supplied is never read.
+ *
+ * On a Mac and on a person's DorkOS in the cloud, the only space is that
+ * person's private space: `{ ref, private: true }` with the space id boot
+ * loaded, or `{ private: true }` with no `ref` when there is no usable id (the
+ * file could not be read or saved, the headless harness boot that skips it,
+ * or code that never booted, §5.4). Nothing reads `ref` to decide anything.
+ *
+ * `null` means the call names a space that cannot be resolved; the registry
+ * refuses it `space_name_not_found`, never treats it as private. Nothing
+ * produces it today: item 15's routes add the input that names a team space.
+ */
+export function spaceInCall(): SpaceInCall | null {
+  const id = localSpaceId();
+  const ref = id === undefined ? null : dorkReferenceOrNull('space', id);
+  return ref === null ? { private: true } : { ref, private: true };
+}
+
+/**
+ * What `registry.invoke` refuses with when {@link spaceInCall} answers `null`:
+ * today's code for an unknown space, `404 space_name_not_found`
+ * (`packages/shared/src/problem-codes/spaces-and-computers.ts`).
+ */
+export const SPACE_NOT_FOUND = Object.freeze({
+  error: 'No space uses that address there.',
+  code: 'space_name_not_found',
+});
+
+/**
+ * Who is calling, as the server worked it out (spec `send-to-an-agent` §6.2).
+ * Never a key, a token, an address or a header: a program's key reaches no
+ * handler, only its id.
+ */
+export type CallerIdentity =
+  | { kind: 'person'; accountId: string | null } // null while no owner exists
+  | { kind: 'program'; accountId: string; keyId: string }
+  | { kind: 'agent'; agentId: string }
+  | { kind: 'peer'; credential: 'override-key' | 'local-token' | 'legacy-key' };
+
+/**
+ * What the server resolved about a call's credentials, each by the code that
+ * already decides it. Absent means the request carried none of that kind.
+ */
+export interface CallerCredentialFacts {
+  /** An agent token was presented: the live agent it resolved to, or `null` when it did not resolve. */
+  readonly agentToken?: { readonly agentId: string | null };
+  /** A per-user API key the session gate verified, other than the seeded legacy key. */
+  readonly programKey?: { readonly accountId: string; readonly keyId: string };
+  /** A peer credential: the `MCP_API_KEY` override, the local MCP token, or the legacy MCP key. */
+  readonly peer?: 'override-key' | 'local-token' | 'legacy-key';
+  /** Present when the person rule (`isPersonTurn`) holds: the owner's account, `null` while none exists. */
+  readonly person?: { readonly accountId: string | null };
+}
+
+/**
+ * Who is calling, in spec `send-to-an-agent` §6.2's order: the first that
+ * matches wins, in every posture. An agent's token, whatever else the request
+ * carries; then a per-user key, a program; then a peer credential; then the
+ * person; otherwise `null`, nobody.
+ *
+ * An agent token that did not resolve is nobody, and never falls through to
+ * another credential. This adds no refusal: until item 10's D7, today's
+ * refusal for it stays in the member directory (`member-checks` §6.2, §6.3),
+ * and D7 adds the refusals (an unresolved token, two credentials of one kind)
+ * and sets `context.caller` from this function on every door.
+ *
+ * Called by the member gate (`member-checks` G5) for HTTP calls.
+ *
+ * @param facts - What the server resolved about the call's credentials.
+ */
+export function callerIdentityOf(facts: CallerCredentialFacts): CallerIdentity | null {
+  if (facts.agentToken) {
+    const { agentId } = facts.agentToken;
+    return agentId === null ? null : { kind: 'agent', agentId };
+  }
+  if (facts.programKey) {
+    const { accountId, keyId } = facts.programKey;
+    return { kind: 'program', accountId, keyId };
+  }
+  if (facts.peer) return { kind: 'peer', credential: facts.peer };
+  if (facts.person) return { kind: 'person', accountId: facts.person.accountId };
+  return null;
+}
 
 /**
  * A few answers the server worked out from the request, never the request

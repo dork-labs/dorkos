@@ -188,7 +188,7 @@ export type {
   ElicitationPart,
   MemoryRecallPart,
   CompactBoundaryPart,
-  SubmitElicitationRequest,
+  SessionAnswerRequest,
   UiCommand,
   UiCanvasContent,
   UiState,

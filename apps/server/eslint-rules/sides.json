@@ -104,6 +104,7 @@
       "core/lifecycle",
       "core/openapi",
       "core/openapi-registry.ts",
+      "core/person-gate",
       "core/project-root",
       "core/room-conventions",
       "core/room-turn-ref",

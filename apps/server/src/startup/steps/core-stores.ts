@@ -31,11 +31,13 @@ import {
 } from '../../services/session/index.js';
 import { installTurnContextStore } from '../../services/session/turn-context/index.js';
 import { installWorkLinkStore } from '../../services/work-graph/index.js';
-import { installRunRecord } from '../../services/runs/index.js';
+import { getRunRecord, installRunRecord } from '../../services/runs/index.js';
 import { reportLostChatMessage } from '../../services/session/chat-messages/chat-message-current.js';
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
+import { setOutboxLeases } from '../../services/rooms/handoff/outbox/outbox-leases.js';
+import { createRoomOutboxLeases } from '../../services/runs/effects/room-outbox-leases.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import { KnownProjectsStore } from '../../services/projects/known-projects-store.js';
 import { accountRuleRoots } from '../../services/core/usage/account-eligibility.js';
@@ -176,7 +178,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // starts (spec `turns-survive-restarts` §6.1). Before anything can launch a turn.
   // Its outbox names a chat by the folder it runs in, when the emitter's own
   // naming did not travel with the notice.
-  installRunRecord(db, {
+  const runs = installRunRecord(db, {
     epoch: ulid(),
     // The turn port's door (spec §3.1, §3.5): Mesh and the pause service are
     // read at call time, since both start later in boot.
@@ -212,6 +214,9 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       },
     },
   });
+  // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
+  // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
+  setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
 
   // The durable hold for staged words, on the same beat again: the server tells
   // the person "Added context for the next reply" on a stream that survives a

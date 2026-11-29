@@ -23,7 +23,7 @@ export function createQueuedChatMethods(baseUrl: string, getClientId: () => stri
       messageId: string
     ): Promise<SteerQueuedChatMessageResponse> {
       const data = await api.call('sessions.createQueueSteer', {
-        path: { id: sessionId, messageId },
+        path: { sessionId, messageId },
         headers: { 'X-Client-Id': getClientId() },
       });
       return SteerQueuedChatMessageResponseSchema.parse(data);

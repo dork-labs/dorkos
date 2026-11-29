@@ -8,7 +8,7 @@ import {
 import { ViewerControls } from './viewer-controls.js';
 import { ViewerControlQueue } from './control-queue.js';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { registerLiveConnection } from '../../core/auth/sessions/live-connections.js';
+import { personGate } from '../../core/person-gate/person-gate.js';
 import {
   BrowserViewerError,
   VIEWER_LIMITS,
@@ -187,7 +187,7 @@ export class BrowserViewerRegistry {
     viewer.idle.unref?.();
     this.viewers.set(id, viewer);
     producer.viewers.add(viewer);
-    viewer.unregisterSession = registerLiveConnection(
+    viewer.unregisterSession = personGate().registerLiveConnection(
       principal.sessionId,
       principal.ownerId,
       () => {

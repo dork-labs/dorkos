@@ -44,6 +44,7 @@ import { mcpDomain } from '../../../mesh/mcp-capabilities.js';
 import type { McpCapabilityDeps } from '../../../mesh/mcp-capability-deps.js';
 import { roomsDomain } from '../../../rooms/room-capabilities.js';
 import { capabilitiesDomain } from '../../self-description/capabilities-domain.js';
+import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
@@ -145,18 +146,19 @@ async function fetchLiveTools(): Promise<ToolListEntry[]> {
 }
 
 describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
-  it('has exactly 32 members (the audited read-only set)', () => {
+  it('has exactly 31 members (the audited read-only set)', () => {
     // A hard count anchors the constant against silent additions/removals.
-    // 18 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 14 registry-derived carve-outs:
+    // 12 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 19 registry-derived carve-outs:
     // 5 operator, 5 marketplace, 2 connector, `mcp_list_server` from the
-    // MCP-server-management domain, plus `list_capabilities` from the
-    // self-description domain. A carve-out only counts when its tool reaches the
+    // MCP-server-management domain, `list_capabilities` from the self-description
+    // domain, the two tasks reads (C9a) and three of the core reads (C9b), which
+    // moved from the legacy list; `get_agent` needs the local token since C9b. A carve-out only counts when its tool reaches the
     // `external` server, which is what `readOnlyCarveOutToolNames` checks.
     //
     // 31 -> 32 for `feedback_draft` (DOR-2056). It is tokenless on the login-off
     // external server deliberately: it discloses a strict SUBSET of `config_get`,
     // which is already in this set, and it sends nothing.
-    expect(READ_ONLY_MCP_TOOL_NAMES.size).toBe(32);
+    expect(READ_ONLY_MCP_TOOL_NAMES.size).toBe(31);
   });
 
   it('every live tool with readOnlyHint === true is accounted for', async () => {
@@ -271,6 +273,8 @@ describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
       ...mcpDomain.capabilities,
       ...roomsDomain.capabilities,
       ...capabilitiesDomain.capabilities,
+      // The core reads: three tokenless by their own declaration since C9b, `get_agent` guarded.
+      ...coreAgentToolsDomain.capabilities,
     ];
     const derived = readOnlyCarveOutToolNames(migratedCapabilities);
     const migratedToolNames = new Set(
@@ -311,17 +315,25 @@ describe('tokenless reads come from the registry boot hands in (C9b)', () => {
     expect([...readOnlyMcpToolNames()].sort()).toEqual([...READ_ONLY_MCP_TOOL_NAMES].sort());
   });
 
+  /** A tokenless `tools/call` to the live `/mcp` server. */
+  const tokenless = (name: string) =>
+    request(requestTarget.server)
+      .post('/mcp')
+      .set('Content-Type', 'application/json')
+      .set('Accept', 'application/json, text/event-stream')
+      .send({ jsonrpc: '2.0', method: 'tools/call', id: 2, params: { name, arguments: {} } });
+
   it('turns a tokenless read away until boot binds the registry', async () => {
-    const ping = () =>
-      request(requestTarget.server)
-        .post('/mcp')
-        .set('Content-Type', 'application/json')
-        .set('Accept', 'application/json, text/event-stream')
-        .send({ jsonrpc: '2.0', method: 'tools/call', id: 2, params: { name: 'ping' } });
     bindReadOnlyMcpToolRegistry(undefined);
-    expect((await ping()).status).toBe(401);
+    expect((await tokenless('ping')).status).toBe(401);
     bindReadOnlyMcpToolRegistry(liveRegistry);
-    expect((await ping()).status).toBe(200);
+    expect((await tokenless('ping')).status).toBe(200);
+  });
+
+  it('asks for the local token before get_agent, which reads like agent.current (C9b)', async () => {
+    bindReadOnlyMcpToolRegistry(liveRegistry);
+    expect(GUARDED_READ_ONLY_TOOL_NAMES.has('get_agent')).toBe(true);
+    expect((await tokenless('get_agent')).status).toBe(401);
   });
 
   it('imports no domain and not the composition root', () => {

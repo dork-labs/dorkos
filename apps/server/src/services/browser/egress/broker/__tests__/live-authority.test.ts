@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createDb, runMigrations, user, workspaces } from '@dorkos/db';
 import { createAuth } from '../../../../core/auth/index.js';
+import { createPersonGate } from '../../../../../startup/person-gate.js';
 import { initConfigManager, configManager } from '../../../../core/config-manager.js';
 import {
   createLiveBrowserAuthority,
@@ -157,7 +158,7 @@ async function fixture(
   const authority = createLiveBrowserAuthority({
     scope: 'private-fixture',
     db,
-    auth,
+    person: createPersonGate({ auth: () => auth, db: () => db }),
     config: configManager,
     inventory,
     policyRevision: 1,

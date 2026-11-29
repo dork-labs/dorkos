@@ -12,9 +12,8 @@
  * and can PAUSE on it: on an operator's approval, on an answer to a question, on
  * an MCP elicitation response, or on a plain step barrier the test releases by
  * hand. The runtime's interactive methods resolve those pauses, so the real
- * product routes (`POST /:id/approve`, `/deny`, `/submit-answers`,
- * `/submit-elicitation`, `/interrupt`) drive a scripted turn end to end exactly
- * as they drive a real one.
+ * product routes (`POST /:id/answers` for every kind of answer, and `/interrupt`)
+ * drive a scripted turn end to end exactly as they drive a real one.
  *
  * **Every wait is abortable, and that is load-bearing.** `Stop` on a turn that
  * is parked on an approval nobody will ever give has to end the turn rather than

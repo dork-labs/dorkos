@@ -32,7 +32,7 @@ vi.mock('../../services/core/auth/mcp-local-token.js', () => ({
 import type { IncomingMessage } from 'node:http';
 import { honoMcpAuth, type McpAuthEnv, type McpAuthSurface } from '../mcp-auth.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
-import { marketplaceDomain } from '../../services/marketplace-mcp/marketplace-capabilities.js';
+import { coreAgentToolsDomain } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { env } from '../../env.js';
@@ -183,9 +183,9 @@ beforeEach(() => {
   // Login-off default: the local token exists and its path is known.
   vi.mocked(getMcpLocalToken).mockReturnValue(LOCAL_TOKEN);
   vi.mocked(getMcpLocalTokenPath).mockReturnValue(TOKEN_PATH);
-  // The carve-out reads the registry boot hands in (C9b): the hand tools' names plus
-  // `marketplace_search`, whose capability declares `readOnlyCarveOut`.
-  bindReadOnlyMcpToolRegistry(marketplaceDomain);
+  // The carve-out reads the registry boot hands in (C9b): the core reads (`ping`,
+  // `get_server_info`), whose capabilities declare `readOnlyCarveOut`.
+  bindReadOnlyMcpToolRegistry(coreAgentToolsDomain);
 });
 
 describe('honoMcpAuth — surface "mcp", login off', () => {
@@ -208,9 +208,9 @@ describe('honoMcpAuth — surface "mcp", login off', () => {
     expect(next).toHaveBeenCalled();
   });
 
-  // A read-only tool in the carve-out needs no token: a hand tool's name (`ping`), or a
-  // capability whose declaration says so (`marketplace_search`, read from the bound registry).
-  it.each(['ping', 'marketplace_search'])(
+  // A read-only tool in the carve-out needs no token: a capability whose declaration says
+  // so, read from the bound registry.
+  it.each(['ping', 'get_server_info'])(
     'allows a read-only tools/call (%s) tokenless',
     async (tool) => {
       mockConfig({ authEnabled: false });

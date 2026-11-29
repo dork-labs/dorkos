@@ -16,7 +16,7 @@
  *    claude-code runtime asks before running any tool outside its read-only /
  *    agent-communication allowlists (`messaging/interactive-handlers.ts`). It
  *    emits an `approval_required` SessionEvent onto the durable stream and waits
- *    ten minutes. Answered at `POST /api/sessions/:id/approve|deny`.
+ *    ten minutes. Answered at `POST /api/sessions/:id/answers` (`approve` or `deny`).
  * 2. **The capability tier gate.** A `destructive` capability records a pending
  *    approval a person decides at `POST /api/approvals/:id/grant|deny`, with a
  *    two-hour window. This is the governance mechanism itself. Since
@@ -160,7 +160,7 @@ const APPROVAL_REQUIRED: ApprovalRequiredEvent['type'] = 'approval_required';
 /** A durable `approval_required` frame's payload, as it is probed off `SseFrame.data`. */
 interface ApprovalRequiredFrameData {
   type?: string;
-  /** The prompt's id — what `POST /approve` addresses it by. */
+  /** The prompt's id — what an `approve` answer addresses it by. */
   id?: unknown;
   toolName?: unknown;
 }
@@ -321,14 +321,13 @@ export class ApprovalDriver {
   ): Promise<void> {
     const allowed = this.options.policy.allowTools.some((name) => toolNameMatches(toolName, name));
     const answer = allowed ? 'allow' : 'deny';
-    const path = allowed ? 'approve' : 'deny';
     try {
       const res = await fetch(
-        `${this.options.baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/${path}`,
+        `${this.options.baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/answers`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ toolCallId }),
+          body: JSON.stringify({ kind: allowed ? 'approve' : 'deny', toolCallId }),
         }
       );
       this.entries.toolPermissions.push({

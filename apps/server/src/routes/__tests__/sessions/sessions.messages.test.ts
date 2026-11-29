@@ -329,7 +329,7 @@ describe('session runtime ownership', () => {
   });
 });
 
-describe('POST /api/sessions/:id/approve and /deny', () => {
+describe('POST /api/sessions/:id/answers, approve and deny', () => {
   it.each([
     ['approve', true, { alwaysAllow: undefined }],
     ['deny', false, { denyReason: undefined }],
@@ -338,16 +338,16 @@ describe('POST /api/sessions/:id/approve and /deny', () => {
     async (verb, approved, extra) => {
       fakeRuntime.approveTool.mockReturnValue(true);
       const res = await request(server)
-        .post(`/api/sessions/${S1}/${verb}`)
-        .send({ toolCallId: 'tc1' });
+        .post(`/api/sessions/${S1}/answers`)
+        .send({ kind: verb, toolCallId: 'tc1' });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true });
       expect(fakeRuntime.approveTool).toHaveBeenCalledWith(S1, 'tc1', approved, extra);
 
       fakeRuntime.approveTool.mockReturnValue(false);
       const none = await request(server)
-        .post(`/api/sessions/${S1}/${verb}`)
-        .send({ toolCallId: 'tc1' });
+        .post(`/api/sessions/${S1}/answers`)
+        .send({ kind: verb, toolCallId: 'tc1' });
       expect(none.status).toBe(404);
       expect(none.body.code).toBe('not_found');
     }
