@@ -5,7 +5,6 @@ import {
   ConnectorManagementReviewCreateRequestSchema,
   ConnectorManagementReviewDecisionSchema,
   ConnectorReconciliationApplyRequestSchema,
-  ConnectorReconciliationPreviewRequestSchema,
   type ConnectorAgentApproval,
   type ConnectorAgentRequestItem,
 } from '@dorkos/shared/connector-schemas';
@@ -77,7 +76,7 @@ export interface ConnectorManagementRouterDeps extends ConnectorOwnerBoundaryDep
     'create' | 'getProgramStatus' | 'resolve'
   >;
   /** Complete-catalog exact grant reconciliation. */
-  readonly reconciliation: Pick<ConnectorReconciliationService, 'preview' | 'apply'>;
+  readonly reconciliation: Pick<ConnectorReconciliationService, 'apply'>;
   /** Agents left out of a connection's every-agent share (DOR-3961). */
   /** Owner-only review and resolution for requests raised by runtime agents. */
   readonly agentRequests?: Pick<ConnectorAgentRequestService, 'listForOwner' | 'getForOwner'>;
@@ -280,22 +279,8 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
     }
   });
 
-  router.post('/reconciliation/previews', async (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const input = ConnectorReconciliationPreviewRequestSchema.safeParse(
-      readJsonBody(c, { emptyAs: {} })
-    );
-    if (!input.success) return validationProblem(c, input.error);
-    const controller = new AbortController();
-    c.env.outgoing.once('close', () => controller.abort());
-    try {
-      return c.json(await deps.reconciliation.preview(owner, input.data, controller.signal), 201);
-    } catch (error) {
-      return managementErrorResponse(c, error);
-    }
-  });
-
+  // Previewing grants is on the mount, behind the same bar
+  // (`services/connectors/owner-accounts/`, DOR-4978).
   router.post('/reconciliation/revisions', async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;

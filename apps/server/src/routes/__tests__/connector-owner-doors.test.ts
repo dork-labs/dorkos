@@ -61,12 +61,12 @@ describe('connection management doors on the mount', () => {
   ] as const)(
     'answers a refused cloud call (%s) as the hand route does',
     async (code, status, problem) => {
-      reconciliation.preview.mockRejectedValueOnce(new ManagedConnectorCloudError(code));
+      reconciliation.apply.mockRejectedValueOnce(new ManagedConnectorCloudError(code));
       reconciliation.revokeEveryAgent.mockRejectedValueOnce(new ManagedConnectorCloudError(code));
       const served = fixtureTarget.mount(app);
       const hand = await request(served)
-        .post('/api/connectors/reconciliation/previews')
-        .send({ connectionId: 'connection-a' })
+        .post('/api/connectors/reconciliation/revisions')
+        .send({ previewId: 'preview-a', grants: [] })
         .expect(status);
       const door = await request(served)
         .delete('/api/connectors/connections/connection-a/every-agent')

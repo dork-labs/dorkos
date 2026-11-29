@@ -135,8 +135,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.answer_agent_request`, `connectors.start_agent_request_sign_in`, DOR-4978;
     // and the paged lists `connectors.list_every_agent_grants`, `connectors.list_agent_connections`,
     // `connectors.list_session_connections`, `connectors.list_reviews`,
-    // `connectors.list_exclusions`, DOR-4982), behind the account-decision bar, which refuse
-    // agents; let_agent_back_in, answer_agent_request and start_agent_request_sign_in also
+    // `connectors.list_exclusions`, DOR-4982; and `connectors.list_connections`,
+    // `connectors.get_connection`, `connectors.disconnect_connection`,
+    // `connectors.pause_connection`, `connectors.preview_reconciliation`, DOR-4978), behind
+    // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request and start_agent_request_sign_in also
     // wait for the owner to confirm it's them.
     covers: ['connector.', 'connectors.'],
     areas: ['permissions'],

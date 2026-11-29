@@ -13,11 +13,12 @@
  * the connector store's `503` first (`http.precheck: 'connector-store'`), as
  * the hand group did.
  *
- * The rest of the groups stay hand routes for now (`routes/connector-resources.ts`,
- * `routes/connector-management.ts`): the lists that page but follow the client
- * going away or need agent identity (the paged lists the mount serves are in
- * `owner-lists/`), the reads that set their own caching or follow the client going away, the writes a Wi-Fi
- * sign-in may make, and every write that waits on "Confirm it's you".
+ * The owner's list of accounts, one account, disconnecting, pausing and
+ * previewing grants are in `owner-accounts/`, the other paged
+ * lists in `owner-lists/`. The rest of the groups stay hand routes for now
+ * (`routes/connector-resources.ts`, `routes/connector-management.ts`): the
+ * reads that set their own caching, the writes a Wi-Fi sign-in may make, and
+ * every write that waits on "Confirm it's you" with more than its input bound.
  *
  * @module services/connectors/resources/owner-capabilities
  */
@@ -60,6 +61,7 @@ import {
   type ConnectionRefusalFamily,
 } from './owner-refusals.js';
 import type { ConnectionManagementDeps } from './owner-door-types.js';
+import type { SignInRefresher } from './sign-in-refresh.js';
 
 /** What the owner's connection doors read: the services the hand routes hold. */
 export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
@@ -67,13 +69,17 @@ export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
   readonly query: Pick<
     ConnectorOperatorQueryService,
     | 'disconnectImpact'
+    | 'listConnections'
+    | 'getConnection'
     | 'everyAgentGrants'
     | 'agentConnections'
     | 'sessionConnections'
     | 'createdAtOf'
   >;
   /** Local lifecycle changes. */
-  readonly lifecycle: Pick<ConnectorLifecycleService, 'rename' | 'remove'>;
+  readonly lifecycle: Pick<ConnectorLifecycleService, 'rename' | 'remove' | 'pause' | 'disconnect'>;
+  /** Asks each service whether its sign-ins still hold when the owner looks (debounced). */
+  readonly signIns: Pick<SignInRefresher, 'refreshOnDemand'>;
   /** The owner's sign-ins to an app. */
   readonly authentication: Pick<ConnectorAuthenticationFlowService, 'poll'>;
   /**
@@ -88,6 +94,7 @@ export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
 export interface ConnectionOwnerServices {
   readonly connectorOperatorQueries: ConnectionOwnerDeps['query'];
   readonly connectorLifecycle: ConnectionOwnerDeps['lifecycle'];
+  readonly connectorSignIns: ConnectionOwnerDeps['signIns'];
   readonly connectorAuthenticationFlows: ConnectionOwnerDeps['authentication'];
   readonly connectorManagementReviews: ConnectionOwnerDeps['reviews'];
   readonly connectorReconciliation: ConnectionOwnerDeps['reconciliation'];
@@ -110,6 +117,7 @@ export function connectionOwnerDepsFor(
   return {
     query: services.connectorOperatorQueries,
     lifecycle: services.connectorLifecycle,
+    signIns: services.connectorSignIns,
     authentication: services.connectorAuthenticationFlows,
     reviews: services.connectorManagementReviews,
     reconciliation: services.connectorReconciliation,

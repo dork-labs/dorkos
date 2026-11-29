@@ -136,7 +136,7 @@ export function createConnectorMethods(baseUrl: string) {
     async getConnectorConnections(): Promise<Pick<ConnectorConnectionListResource, 'connections'>> {
       const { rows } = await readAllPages(
         async (cursor) =>
-          (await api.call('connectors.listConnections', {
+          (await api.call('connectors.list_connections', {
             query: listQuery({}, cursor),
           })) as ConnectorConnectionListResource,
         (list) => list.connections,
@@ -146,7 +146,7 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async getConnectorConnection(connectionId: string): Promise<ConnectorConnectionDetail> {
-      return (await api.call('connectors.getConnections', {
+      return (await api.call('connectors.get_connection', {
         path: { connectionId },
       })) as ConnectorConnectionDetail;
     },
@@ -242,7 +242,7 @@ export function createConnectorMethods(baseUrl: string) {
 
     // Pause, resume, remove and Undo send no body: their routes read none (DOR-5473).
     async pauseConnectorConnection(connectionId: string): Promise<ConnectorLifecycleResult> {
-      return (await api.call('connectors.pauseConnections', {
+      return (await api.call('connectors.pause_connection', {
         path: { connectionId },
       })) as ConnectorLifecycleResult;
     },
@@ -270,7 +270,7 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async disconnectConnectorConnection(connectionId: string): Promise<ConnectorLifecycleResult> {
-      return (await api.call('connectors.deleteConnections', {
+      return (await api.call('connectors.disconnect_connection', {
         path: { connectionId },
       })) as ConnectorLifecycleResult;
     },
@@ -374,7 +374,7 @@ export function createConnectorMethods(baseUrl: string) {
     async previewConnectorReconciliation(
       input: ConnectorReconciliationPreviewRequest
     ): Promise<ConnectorReconciliationPreview> {
-      return (await api.call('connectors.createReconciliationPreviews', {
+      return (await api.call('connectors.preview_reconciliation', {
         body: input,
       })) as ConnectorReconciliationPreview;
     },
