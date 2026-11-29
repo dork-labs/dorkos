@@ -15,9 +15,9 @@
  * seen yields the name alone — which is exactly what the client's fallback rung
  * needs, and strictly better than a guessed argument.
  *
- * @module services/session/activity/derive-activity
+ * @module shared/session-activity
  */
-import type { SessionActivity } from '@dorkos/shared/session-stream';
+import type { SessionActivity } from './session-stream.js';
 
 /**
  * Longest target this puts on the wire. A status row is one line on a narrow

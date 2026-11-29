@@ -49,7 +49,7 @@ import { resetStagedContextStore } from '../staged-context-store.js';
 import { agents } from '@dorkos/db';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { createRoomSubsystem, setRoomService } from '../../rooms/index.js';
-import { createSessionRoomTurnRunner } from '../../rooms/room-turn-runner.js';
+import { directRoomRunner } from '../../rooms/__tests__/room-door.fixture.js';
 import type { RoomTurnRequest, RoomTurnRunner } from '../../rooms/room-trigger.js';
 
 /**
@@ -699,7 +699,8 @@ export async function driveRoomCanvasTurn(
 
   /** Every turn the room asked for, with the context it was described with. */
   const dispatched: RoomTurnRequest[] = [];
-  const real = createSessionRoomTurnRunner();
+  // The room's turns start through the turn port (T10a), here straight onto the room launch.
+  const real = directRoomRunner();
   const watched: RoomTurnRunner = {
     run: (request) => {
       dispatched.push(request);

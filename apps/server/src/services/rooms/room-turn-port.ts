@@ -75,28 +75,6 @@ export class RoomTurnRuntimeGoneError extends Error {
 }
 
 /**
- * What a room turn's dispatch says about itself: its origin, which the run
- * record keeps (spec `turns-survive-restarts` §4.1), and a moved seat's
- * one-shot launch, each field of that only when set, so an absent one is never
- * sent as `undefined`.
- *
- * @param request - The turn.
- */
-export function roomDispatchOf(
-  request: Pick<RoomTurnRequest, 'accountHint' | 'seedContext' | 'externalAuthor'>
-): {
-  origin: { kind: 'room'; externalAuthor: boolean };
-  accountHint?: string;
-  seedContext?: string;
-} {
-  return {
-    origin: { kind: 'room', externalAuthor: request.externalAuthor },
-    ...(request.accountHint !== undefined ? { accountHint: request.accountHint } : {}),
-    ...(request.seedContext !== undefined ? { seedContext: request.seedContext } : {}),
-  };
-}
-
-/**
  * The room as its conventions block names it. The block's label is the room's title, and a
  * bridged group nobody renamed is titled by a stranger's choice, so it rides under the name the
  * turn's own context already uses (`agentFacingRoomName`, DOR-4453).

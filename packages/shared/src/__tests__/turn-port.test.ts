@@ -25,11 +25,15 @@ import {
   type WireOrigin,
 } from '../turn-port.js';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '../session-relay.js';
-
-const SESSION = '3f1c2b7a-8d4e-4f6a-9b0c-1d2e3f4a5b6c';
-const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YM9J';
-const RUN = '01KJXYKJYW4N8QGQ5W4GB6YM9K';
-const EARLIER_RUN = '01KJXYKJYW4N8QGQ5W4GB6YM9M';
+import {
+  AGENT,
+  EARLIER_RUN,
+  FULL_INPUT,
+  FULL_REQUEST,
+  ROOM_TURN,
+  RUN,
+  SESSION,
+} from './turn-port-samples.fixture.js';
 
 /** Every origin, with the word it travels as on the agent-computer wire. */
 const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
@@ -54,43 +58,6 @@ const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
   [{ kind: 'test-harness' }, 'chat'],
 ];
 
-/** A start with every optional field filled. */
-const FULL_INPUT = {
-  sessionId: SESSION,
-  agentId: AGENT,
-  cwd: '/tmp/project',
-  content: 'Summarise the open pull requests.',
-  origin: { kind: 'room', externalAuthor: false },
-  originRef: 'dork:room:room-1',
-  tier: 'owner',
-  permissionCeiling: [
-    {
-      asks: 'when-risky',
-      reach: 'workspace',
-      auto: true,
-      outsider: true,
-      teammate: [{ roomId: 'room-1', authorId: 'author-1' }],
-    },
-    'runtime-default',
-  ],
-  systemPromptAppend: 'Follow the room conventions.',
-  additionalDirectories: [{ path: '/tmp/shared', access: 'read' }],
-  prepare: { kind: 'room-files', roomId: 'room-1', authorId: 'author-1' },
-  settings: { model: 'test-model', effort: 'high' },
-  seedContext: 'This chat was opened by the Demo app so it can send this agent messages.',
-} as const;
-
-/** The same start as the computer face receives it, a continuation. */
-const FULL_REQUEST = {
-  ...FULL_INPUT,
-  runId: RUN,
-  attempt: 2,
-  continuesRunId: EARLIER_RUN,
-  wireOrigin: 'room',
-  accountRef: 'account-1',
-  playbookId: 'playbook-1',
-} as const;
-
 /** The least a start can carry. */
 const MINIMAL_INPUT = {
   sessionId: SESSION,
@@ -114,12 +81,14 @@ const SAMPLES: Record<string, readonly unknown[]> = {
   TurnOriginSchema: ORIGINS.map(([origin]) => origin),
   RunIdSchema: [RUN],
   TurnPreparationSchema: [FULL_INPUT.prepare],
+  RoomTurnSchema: [ROOM_TURN],
   StartTurnInputSchema: [
     MINIMAL_INPUT,
     {
       ...FULL_INPUT,
       notAfter: 1_764_000_000_000,
       accountHint: 'account-1',
+      endIfBusy: true,
       sourceRef: 'extension-send:3f1c2b7a-8d4e-4f6a-9b0c-1d2e3f4a5b6c',
     },
   ],

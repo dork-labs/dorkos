@@ -36,7 +36,7 @@ import type {
   SessionContextUsage,
   SessionLifecycle,
 } from '@dorkos/shared/session-stream';
-import { deriveSessionActivity } from './activity/derive-activity.js';
+import { deriveSessionActivity } from '@dorkos/shared/session-activity';
 
 import type { HistoryMessage, PendingInteractionDTO, TaskItem } from '@dorkos/shared/types';
 import type { QueuedMessage, SessionLimit } from '@dorkos/shared/schemas';
