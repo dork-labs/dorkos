@@ -243,13 +243,17 @@ export function requireOperatorCookieUnderLogin(
  * @param facts - The request's facts.
  * @returns True only when a person is positively established — a session cookie
  *   wherever one can exist, or the person at this computer of an install with
- *   no owner yet — with neither
- *   an agent identity nor an approval token presented.
+ *   no owner yet — with no agent identity, no approval token and no API key.
  */
 export function clearsTheAgentBar(
   facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
 ): boolean {
   if (requireOperatorCookieUnderLogin(facts, 'this') !== undefined) return false;
+  // A key is a program, never the person, in every posture (DOR-5313, Security
+  // t2d). A write already needs the person's session wherever a key can exist
+  // (a key has an owner, so an owner exists), but with login off a read asks
+  // for none, so without this a key passed every person-only read.
+  if (facts.user?.credential === 'api-key') return false;
   return resolveDecisionAuthority(readCallerAuthority(facts)).allowed;
 }
 

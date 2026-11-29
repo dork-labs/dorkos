@@ -44,6 +44,15 @@ export function setCallerOwnerReader(read: () => string | null): void {
 }
 
 /**
+ * The owner's account id, by the reader boot handed in: for another part of
+ * the composition that names the owner (the programs, DOR-5313), so it adds no
+ * owner read of its own.
+ */
+export function callerOwnerAccountId(): string | null {
+  return ownerAccountIdOf();
+}
+
+/**
  * Who is calling, as the capability's handler will see it.
  *
  * @param facts - The request's facts: the asking request's, or the confirming

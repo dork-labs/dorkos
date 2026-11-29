@@ -17,8 +17,19 @@ export const conformancePersonDoorDeps: Pick<
   | 'agentHomeDeps'
   | 'connectionOwnerDeps'
   | 'extensionPersonDeps'
+  | 'programDeps'
   | 'notificationReadDeps'
 > = {
+  // `/api/programs`: behind the person bar, so a call with no mount pass is refused
+  // before any of these run (DOR-5313).
+  programDeps: {
+    db: {} as NonNullable<CapabilityDeps['programDeps']>['db'],
+    savedKey: { refresh: async () => undefined, id: async () => undefined, idNow: () => undefined },
+    ownerId: () => undefined,
+    createKey: async () => ({ id: 'conformance-key', key: 'conformance-key' }),
+    removeKey: () => undefined,
+    audit: () => undefined,
+  },
   // `/api/extensions`: the doors are behind the person bar, so a call with no mount pass is
   // refused before any of these run; the lists read no mini apps (DOR-4978).
   extensionPersonDeps: {
