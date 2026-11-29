@@ -76,19 +76,27 @@ describe('a waiting run at its edges', () => {
   });
 
   it('a hand-over the computer face already holds keeps the run’s slot', async () => {
-    const w = boot(gatedRunner(), { count: 1 });
-    const handOver = vi.spyOn(w.h.computer!, 'handOver').mockResolvedValueOnce({
-      answer: { refused: 'already_held' },
+    const runner = gatedRunner();
+    const w = boot(runner);
+    const [a, b] = w.rooms;
+    // The computer face is running room A's run from an earlier hand-over.
+    const running = new Set<string>();
+    const handOver = vi.spyOn(w.h.computer!, 'handOver').mockImplementationOnce(async (request) => {
+      running.add(request.runId);
+      return { answer: { refused: 'already_held' } };
     });
-    const room = w.rooms[0]!;
-    w.ask(room);
+    vi.spyOn(w.h.computer!, 'holds').mockImplementation((runId) => running.has(runId));
+    w.ask(a!);
     await settleUntil(
       () => handOver.mock.calls.length === 1,
       'the hand-over answered already_held'
     );
     await hops();
-    const run = w.runOf(room)!;
-    expect(triggersOf(w).slots.holds(run.id)).toBe(true);
+    expect(triggersOf(w).slots.holds(w.runOf(a!)!.id)).toBe(true);
+    // So Ana's one place is still taken: room B waits rather than starting a second turn.
+    w.ask(b!);
+    await settleUntil(() => w.runOf(b!)?.waitReason === 'agent_busy', 'room B waiting on a place');
+    expect(runner.turns).toHaveLength(0);
   });
 
   it('waits for the member’s last frame to drop its claim before its next turn starts', async () => {
