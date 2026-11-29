@@ -24,6 +24,7 @@ import { initAuth, isBetterAuthKeyRefusal } from '../index.js';
 import { seedLegacyMcpApiKey } from '../seed-legacy-mcp-key.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
 import { authorizeStreamUpgrade, upgradeCaller } from '../../streams/stream-upgrade-auth.js';
+import { wirePersonGate } from '../../../../startup/person-gate.js';
 import { ownerOnlyAudience, readCallerPrincipal } from '../../../../lib/caller-principal.js';
 import { logger } from '../../../../lib/logger.js';
 import { presentsProgramCredential } from '../../../../lib/http/program-credential.js';
@@ -81,6 +82,8 @@ beforeAll(async () => {
     .run();
   configManager.set('mcp', { ...configManager.get('mcp'), apiKey: LEGACY_KEY });
   await seedLegacyMcpApiKey(db);
+  // A stream upgrade asks the person gate, as the full server wires it (C6).
+  wirePersonGate();
 }, 60_000);
 
 /** Login off at this computer, or "Ask for a password on this computer too" on. */

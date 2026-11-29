@@ -249,6 +249,8 @@ for (const [match, miss, deep] of [
   // C9a's kernel homes (DOR-5482): the agent tool kit and the tool names left runtimes/.
   [`${S}/core/agent-tool-kit/agent-tool-kit.ts`, `${S}/core/agent-tool-kits/x.ts`, false],
   [`${S}/core/tool-names/tool-names.ts`, `${S}/core/tool-name/x.ts`, false],
+  // C6 (DOR-5272): the person gate, which hands core/auth's checks to the computer side.
+  [`${S}/core/person-gate/person-gate.ts`, `${S}/core/person-gates/person-gate.ts`, true],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
@@ -260,6 +262,28 @@ for (const [match, miss, deep] of [
     assert.equal(touchesSecurity([{ filename: match }], deepPattern), deep, 'deep');
     assert.equal(touchesSecurity([{ filename: miss }], reference), false, miss);
     assert.equal(touchesSecurity([{ filename: miss }], deepPattern), false, miss);
+  });
+}
+
+// C6 (DOR-5272): the startup file that composes the person gate from core/auth is on
+// both lists, by name; a look-alike stays off.
+for (const [match, miss] of [
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/person-gates.ts'],
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/steps/person-gate.ts'],
+]) {
+  test(`${match} is on the main and deep lists (not ${miss})`, () => {
+    assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
+    const deep = securityDeepPathPattern();
+    for (const pattern of [reference, deep]) {
+      assert.ok(
+        touchesSecurity([{ filename: match }], pattern),
+        pattern === deep ? 'deep' : 'main'
+      );
+      assert.ok(
+        touchesSecurity([{ filename: 'docs/moved.md', previous_filename: match }], pattern)
+      );
+      assert.equal(touchesSecurity([{ filename: miss }], pattern), false, miss);
+    }
   });
 }
 

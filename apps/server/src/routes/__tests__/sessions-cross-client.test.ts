@@ -99,7 +99,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 import request from '@dorkos/test-utils/supertest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import {
   getOrCreateProjector,
   peekProjector,
@@ -123,7 +123,7 @@ const admission = new MainRequestAdmission();
  * same, so a pooled keep-alive socket for a reclaimed port could land on the
  * wrong server. See {@link listeningServer}.
  */
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withTurnControls()));
 
 const SESSION_ID = '00000000-0000-4000-8000-0000000000aa';
 
@@ -291,9 +291,9 @@ describe('cross-client: two consumers on one session', () => {
 
     // The OTHER client approves — no lock applies to interaction resolution.
     const approve = await request(server)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
+      .post(`/api/sessions/${SESSION_ID}/answers`)
       .set('X-Client-Id', 'client-b')
-      .send({ toolCallId: 'tool-1' });
+      .send({ kind: 'approve', toolCallId: 'tool-1' });
     expect(approve.status).toBe(200);
     releaseTurn();
 

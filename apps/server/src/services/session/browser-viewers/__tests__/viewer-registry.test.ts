@@ -5,6 +5,9 @@ import {
   endSession,
   resetLiveConnectionsForTests,
 } from '../../../core/auth/sessions/live-connections.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
+import { wirePersonGate } from '../../../../startup/person-gate.js';
+import { setPersonGate } from '../../../core/person-gate/person-gate.js';
 
 const person: ViewerPrincipal = {
   ownerId: 'owner',
@@ -114,6 +117,17 @@ describe('person browser viewer custody', () => {
     f.publish(1);
     expect((await f.registry.frame(other, b.viewerId, b.nonce))?.sequence).toBe(1);
     await f.registry.close();
+  });
+
+  it('opens no viewer when no person gate could close it at sign-out (C6)', async () => {
+    const f = fixture();
+    setPersonGate(undefined);
+    try {
+      await expect(f.registry.subscribe(person, 'chat-a')).rejects.toThrow('viewer_unavailable');
+    } finally {
+      wirePersonGate();
+      await f.registry.close();
+    }
   });
 
   it('bounds each viewer to a two MiB burst and 512 KiB per second refill', async () => {

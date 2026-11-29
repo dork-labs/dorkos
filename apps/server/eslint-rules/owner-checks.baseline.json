@@ -182,7 +182,7 @@
       ]
     },
     "services/browser/egress/broker/live/live-authority.ts": {
-      "findOwnerAccount": [
+      "ownerAccount": [
         {
           "class": "d",
           "n": 1,

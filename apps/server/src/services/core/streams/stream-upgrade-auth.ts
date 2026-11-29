@@ -10,9 +10,10 @@
  * It reproduces that chain's two outcomes exactly, and nothing else:
  *
  * 1. **The gate.** The same per-request answer the HTTP gate reads
- *    (`gateAccessFor`): when the request needs a credential, a caller must
- *    present a valid session cookie or a per-user API key, verified through the
- *    same {@link verifyRequestAuth} the HTTP gate and the MCP middleware use; a
+ *    (`gateAccessFor`, through the person gate): when the request needs a
+ *    credential, a caller must present a valid session cookie or a per-user API
+ *    key, verified through the same `verifyRequestAuth` the HTTP gate and the
+ *    MCP middleware use; a
  *    person at this computer that does not ask passes, as at the gate; a
  *    relayed caller is refused. A presented key is checked in every posture,
  *    as at the HTTP gate (`checkPresentedKey`). None of the session
@@ -41,9 +42,8 @@
  * @module services/core/streams/stream-upgrade-auth
  */
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
-import { gateAccessFor } from '../auth/gate-policy.js';
 import { ingressOf } from '../remote/ingress-mark.js';
-import { checkPresentedKey, verifyRequestAuth, type RequestUser } from '../auth/session-gate.js';
+import { personGate, type PersonGateUser } from '../person-gate/person-gate.js';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import type { RequestFacts } from '../../../http/request-facts.js';
 import type { UpgradeDecision } from './upgrade-router.js';
@@ -63,7 +63,7 @@ export type ResolveAgentIdentity = (
  */
 export interface StreamUpgradeLocals {
   /** Present when a presented key verified, or the gate asked for a credential and one verified. */
-  user?: RequestUser;
+  user?: PersonGateUser;
   /** Present only when a valid `X-DorkOS-Agent` token was offered. */
   agentIdentity?: AgentIdentity;
 }
@@ -120,20 +120,20 @@ export async function authorizeStreamUpgrade(
   const { headers } = req;
 
   const facts = upgradeFacts(req);
-  const access = gateAccessFor(facts);
+  const access = personGate().accessFor(facts);
   // An agent computer's streams carry nothing an agent needs yet, and its gate
   // admits no person (DOR-2940), so `agent` is refused here like `refused`.
   if (access === 'refused' || access === 'agent') {
     return { ok: false, status: 401, message: 'Unauthorized' };
   }
   // A presented key is a program in every posture, and must verify, exactly
-  // as at the HTTP gate (`checkPresentedKey`, DOR-5313).
-  const presented = await checkPresentedKey({ ...facts, rawHeaders: req.rawHeaders });
+  // as at the HTTP gate (the person gate's `checkPresentedKey`, DOR-5313).
+  const presented = await personGate().checkPresentedKey({ ...facts, rawHeaders: req.rawHeaders });
   if (presented.kind === 'refused') return { ok: false, status: 401, message: 'Unauthorized' };
   if (presented.kind === 'program') {
     locals.user = presented.user;
   } else if (access === 'credential') {
-    const user = await verifyRequestAuth(facts);
+    const user = await personGate().verifyPerson(facts);
     if (!user) return { ok: false, status: 401, message: 'Unauthorized' };
     locals.user = user;
   }
