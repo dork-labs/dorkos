@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(client): a tab left open during an update reloads before it saves anything'
+  - 'fix(client): keep the old-tab reload bar clickable over an open dialog'
 ---
 
 ### Fixed

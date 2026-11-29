@@ -11,7 +11,8 @@ import { Banner, Button } from '@/layers/shared/ui';
  * (`shared/lib/app-version-guard`), so nothing is saved from old code. It asks
  * rather than reloading on its own, because the page can't tell whether
  * something typed and unsaved would be lost. Fixed to the top and mounted at
- * the app root, outside the router, so it shows over every screen. Not
+ * the app root, outside the router, so it shows over every screen and stays
+ * clickable over a modal. Not
  * dismissible: the held changes wait for it.
  *
  * @param reload - Load the page afresh; the browser's own reload by default.
@@ -24,7 +25,12 @@ export function AppOutdatedBar({
   const outdated = useSyncExternalStore(subscribeAppOutdated, getAppOutdated, getAppOutdated);
   if (!outdated) return null;
   return (
-    <div className="fixed inset-x-0 top-0 z-[100]" data-testid="app-outdated-bar">
+    // `pointer-events-auto`: an open modal turns pointer events off outside itself, and
+    // Reload must still work over one.
+    <div
+      className="pointer-events-auto fixed inset-x-0 top-0 z-[100]"
+      data-testid="app-outdated-bar"
+    >
       <Banner
         variant="critical"
         icon={RefreshCw}
