@@ -78,6 +78,7 @@
       "core/mcp-tool-gate.ts",
       "core/mcp-tool-metadata.ts",
       "core/mcp-tool-tiers.ts",
+      "core/member-checks",
       "core/operator",
       "core/permissions",
       "core/prompts",

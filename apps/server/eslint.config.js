@@ -57,6 +57,20 @@ const REGISTRY_BIND_BANS = [
   },
 ];
 
+// Only the startup file that makes the member directory may fill the port's slot
+// (member-checks G4, DOR-5334; Security t2d, the same ruling as the person gate's
+// slot): `startup/member-directory.ts` is on Security's list and the port's other
+// importers are not, so no call site may hand in another directory. The port's own
+// file and the member-checks barrel are both named; the barrel does not re-export
+// it. Tests may set it. Rides `@typescript-eslint/no-restricted-imports` with the
+// middleware ban, so the services block below carries both.
+const MEMBER_DIRECTORY_SLOT_BAN = {
+  regex: '(?:^|/)(?:member-directory|member-checks(?:/index)?)(?:\\.js)?$',
+  importNames: ['setMemberDirectory'],
+  message:
+    'Only startup/member-directory.ts fills the member directory (member-checks G4). Call wireMemberDirectory(), which always builds its own directory.',
+};
+
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
 // so every block below that configures `no-restricted-imports` must restate
@@ -578,20 +592,31 @@ export default defineConfig([
 
   // The middleware ban (`MIDDLEWARE_BAN`) for every service. Not `services/spaces/**`: it is
   // frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).
-  // Tests are exempt: they mount a chain step to drive a service.
+  // Tests are exempt: they mount a chain step to drive a service. The slot and bind bans ride
+  // along, since this block sets the rule.
   {
     files: ['src/services/**/*.{ts,tsx}'],
     ignores: ['src/services/spaces/**', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [MIDDLEWARE_BAN, PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS] },
+        {
+          patterns: [
+            MIDDLEWARE_BAN,
+            PERSON_GATE_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
-  // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`) and the registry bind bans
-  // (`REGISTRY_BIND_BANS`) everywhere else in the server. The two startup files that may
-  // import one of them get their own block below, keeping the other ban.
+  // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`), the registry bind bans
+  // (`REGISTRY_BIND_BANS`) and the member directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`)
+  // everywhere else in the server, `services/spaces/**` included (a lint rule over it, no
+  // change to its code). The three startup files that may import one of them get their own
+  // block below, keeping the other bans (`__tests__/member-directory-slot-lint.test.ts` pins
+  // the member directory ban's reach).
   {
     files: [
       'src/*.{ts,tsx}',
@@ -609,20 +634,35 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS] },
+        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS, MEMBER_DIRECTORY_SLOT_BAN] },
       ],
     },
   },
   {
     files: ['src/startup/person-gate.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { patterns: REGISTRY_BIND_BANS }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [...REGISTRY_BIND_BANS, MEMBER_DIRECTORY_SLOT_BAN] },
+      ],
     },
   },
   {
     files: ['src/startup/steps/capabilities.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [PERSON_GATE_SLOT_BAN] }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [PERSON_GATE_SLOT_BAN, MEMBER_DIRECTORY_SLOT_BAN] },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/member-directory.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS] },
+      ],
     },
   },
 
