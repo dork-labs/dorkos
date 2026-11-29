@@ -28,7 +28,11 @@ import { requestFactsFor } from '../../../http/__tests__/described-request.js';
 import { callerAgentId, heldWifiOwner, personProof } from '../caller.js';
 
 const OWNER_COOKIE: RequestUser = { userId: 'user_owner', credential: 'cookie' };
-const OWNER_KEY: RequestUser = { userId: 'user_owner', credential: 'api-key' };
+const OWNER_KEY: RequestUser = {
+  userId: 'user_owner',
+  credential: 'api-key',
+  credentialId: 'key-1',
+};
 const GUEST_COOKIE: RequestUser = { userId: 'user_guest', credential: 'cookie' };
 
 /** A request from this computer, which is where the open gate lets anything in with login off. */

@@ -86,9 +86,13 @@ describe('refuseRoomWrite', () => {
     expect(refuseRoomWrite(facts({ user: { userId: 'u', credential: 'cookie' } as never }))).toBe(
       undefined
     );
-    expect(refuseRoomWrite(facts({ user: { userId: 'u', credential: 'api-key' } as never }))).toBe(
-      'not-a-browser-session'
-    );
+    expect(
+      refuseRoomWrite(
+        facts({
+          user: { userId: 'u', credential: 'api-key', credentialId: 'key-1' } as never,
+        })
+      )
+    ).toBe('not-a-browser-session');
   });
 
   it('refuses a gated request that proved nobody', () => {

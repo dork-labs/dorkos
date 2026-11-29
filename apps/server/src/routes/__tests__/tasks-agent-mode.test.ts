@@ -107,7 +107,8 @@ function refusalBody(field: 'permissionMode' | 'status'): Record<string, unknown
 describe('the HTTP door and an agent’s mode or approval', () => {
   let store: TaskStore;
   let existing: Task;
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
   let agent: { agentPath: string; displayName: string } | undefined;
 
   beforeEach(() => {
@@ -168,7 +169,7 @@ describe('the HTTP door and an agent’s mode or approval', () => {
       'a per-user key, login on',
       () => {
         state.authEnabled = true;
-        signedInUser = { userId: 'user_cli', credential: 'api-key' };
+        signedInUser = { userId: 'user_cli', credential: 'api-key', credentialId: 'key-1' };
       },
       {},
     ],

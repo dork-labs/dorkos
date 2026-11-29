@@ -13,9 +13,12 @@ import { nextCursorOutput, pageCursorInput, pageLimitInput, retiredPageParam } f
 
 extendZodWithOpenApiOnce();
 
-/** What kind of account acted. */
+/**
+ * What kind of account acted. `program` is a per-user API key, recorded as the
+ * program it is, never as the person who owns it (spec `send-to-an-agent` §8.4).
+ */
 export const AuditActorKindSchema = z
-  .enum(['person', 'agent', 'system', 'external'])
+  .enum(['person', 'agent', 'system', 'external', 'program'])
   .openapi('AuditActorKind');
 
 /** An audit actor's kind. */
@@ -54,13 +57,27 @@ export const AuditSurfaceSchema = z
 /** An audit event's surface. */
 export type AuditSurface = z.infer<typeof AuditSurfaceSchema>;
 
-/** Who acted, by a stable account id and the name they had at the time. */
+/**
+ * Who acted, by a stable account id and the name they had at the time. A
+ * `program` always names its key's record id (`programId`), and nothing else
+ * carries one.
+ */
 export const AuditActorSchema = z
-  .object({
-    accountId: z.string(),
-    kind: AuditActorKindSchema,
-    name: z.string(),
-  })
+  .union([
+    z.object({
+      accountId: z.string(),
+      kind: AuditActorKindSchema.exclude(['program']),
+      name: z.string(),
+    }),
+    z.object({
+      /** The person who owns the program's key. */
+      accountId: z.string(),
+      kind: z.literal('program'),
+      name: z.string(),
+      /** The key's record id. Never the key. */
+      programId: z.string(),
+    }),
+  ])
   .openapi('AuditActor');
 
 /** An audit actor. */

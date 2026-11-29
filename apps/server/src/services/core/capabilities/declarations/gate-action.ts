@@ -49,6 +49,9 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   'relay_enable_adapter',
   'relay_disable_adapter',
   'relay_reload_adapters',
+  // C9b: the trace tools.
+  'relay_get_trace',
+  'relay_get_metrics',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */

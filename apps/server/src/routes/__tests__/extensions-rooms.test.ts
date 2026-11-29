@@ -91,8 +91,7 @@ let anaId: string;
 let roomId: string;
 let otherRoomId: string;
 let rootId: string;
-let signedInUser:
-  { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 let statusOf: Record<string, string>;
 /** Every turn a post started, with the ceiling it ran under. */
 const turns: RoomTurnRequest[] = [];
@@ -444,7 +443,7 @@ describe('replying as the person', () => {
 
   it('with a password on, refuses an API key and takes a browser session', async () => {
     state.authEnabled = true;
-    signedInUser = { userId: 'acct-1', credential: 'api-key' };
+    signedInUser = { userId: 'acct-1', credential: 'api-key', credentialId: 'key-1' };
     await expectRefused(request(server).post(`${base()}/replies`).set(APP), 'via api key');
 
     signedInUser = { userId: 'acct-1', credential: 'cookie' };

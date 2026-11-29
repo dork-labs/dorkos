@@ -195,9 +195,9 @@ describe('globalEventsRoute — the principal it registers', () => {
 
   it('registers a connection holding a per-user API key as a program', async () => {
     const principal = await principalOf({
-      locals: { user: { userId: 'user_owner', credential: 'api-key' } },
+      locals: { user: { userId: 'user_owner', credential: 'api-key', credentialId: 'key_1' } },
     });
-    expect(principal).toEqual({ kind: 'program', userId: 'user_owner' });
+    expect(principal).toEqual({ kind: 'program', userId: 'user_owner', keyId: 'key_1' });
   });
 });
 

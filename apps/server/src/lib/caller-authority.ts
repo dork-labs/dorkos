@@ -64,6 +64,7 @@ import type {
   LoginEnabledLookup,
 } from '../services/core/approvals/index.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
+import { presentsProgramCredential } from './http/program-credential.js';
 import { presentsAgentIdentity } from './http/agent-identity-header.js';
 import { isInstallOwner } from '../services/core/auth/install-owner.js';
 import {
@@ -367,29 +368,8 @@ export function isPersonTurn(
 export type PersonAtThisComputerRefusal = 'not-at-this-computer' | 'not-a-person';
 
 /**
- * Headers only a program sends: a bearer, an API key (the gate accepts
- * `x-api-key` as one), or a proxy's credential. The app sends none of them, so
- * any one of them, valid or not, means a program rather than the person.
- */
-export const PROGRAM_CREDENTIAL_HEADERS = [
-  'authorization',
-  'x-api-key',
-  'proxy-authorization',
-] as const;
-
-/**
- * Whether a request carries any {@link PROGRAM_CREDENTIAL_HEADERS}: a program,
- * never the app, valid or not. The one definition every person bar reads.
- *
- * @param facts - The request's headers.
- */
-export function presentsProgramCredential(facts: Pick<RequestFacts, 'headers'>): boolean {
-  return PROGRAM_CREDENTIAL_HEADERS.some((name) => facts.headers[name] !== undefined);
-}
-
-/**
  * Whether a program or an agent made this request: an agent token, an
- * approval token or a {@link PROGRAM_CREDENTIAL_HEADERS} key. Never the app.
+ * approval token or a program credential header (`lib/http/program-credential.ts`). Never the app.
  *
  * @param facts - The request's headers and resolved agent.
  */
@@ -425,9 +405,10 @@ export function presentsProgram(facts: Pick<RequestFacts, 'headers' | 'agentIden
  *   must be a browser session (never a per-user API key) of the install's
  *   owner. With none, the request must be at this computer, the gate must have
  *   been open (this computer does not ask for a password) AND the request must
- *   carry no `Authorization`, `X-Api-Key` or `Proxy-Authorization` header: an
- *   API key, an MCP token or a turn's bearer is a program, not the app, even
- *   where the open gate never read it.
+ *   present no program credential (`lib/http/program-credential.ts`): a bearer
+ *   key, an `X-Api-Key`, a `Proxy-Authorization` or any other `Authorization`
+ *   scheme is a program, not the app. A tunnel's Basic auth is no credential,
+ *   so it does not count against the person.
  *
  * With no owner yet, a program on this machine that sends no agent header and
  * no credential header reads as the app (DOR-505); once an owner exists it

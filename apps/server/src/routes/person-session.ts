@@ -42,6 +42,7 @@ import {
 } from '../services/core/auth/owner-password.js';
 import { personProofFor } from '../services/core/auth/person-proof.js';
 import { withRegistrationCaller } from '../services/core/auth/registration-policy.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 
 /** What `Sec-Fetch-Site` may say: the app's own page, or no page at all. */
 const OWN_PAGE_OR_NONE = new Set(['same-origin', 'none']);
@@ -105,7 +106,7 @@ function callerOrRefusal(
   const program =
     presentsAgentIdentity(facts) ||
     facts.headers[APPROVAL_TOKEN_HEADER] !== undefined ||
-    facts.headers.authorization !== undefined;
+    presentsProgramCredential(facts);
   const otherPage =
     (origin !== undefined && !deps.trustedOrigins().includes(origin)) ||
     (site !== undefined && !OWN_PAGE_OR_NONE.has(String(site)));

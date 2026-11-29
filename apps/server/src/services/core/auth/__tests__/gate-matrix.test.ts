@@ -324,9 +324,12 @@ describe('who counts as at this computer', () => {
     expect(isAtThisComputer({ ...port, user: { userId: 'owner', credential: 'cookie' } })).toBe(
       true
     );
-    expect(isAtThisComputer({ ...port, user: { userId: 'owner', credential: 'api-key' } })).toBe(
-      false
-    );
+    expect(
+      isAtThisComputer({
+        ...port,
+        user: { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
+      })
+    ).toBe(false);
     expect(isAtThisComputer(port)).toBe(false);
   });
 });

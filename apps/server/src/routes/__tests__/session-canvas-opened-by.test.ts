@@ -46,7 +46,8 @@ const PAGE = { type: 'url', url: 'https://example.test/report' } as const;
 
 /** Desk runs; Notes is installed but turned off; nothing else exists. */
 const runs = new Set(['desk']);
-let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+let signedInUser:
+  { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
 const testServer = listeningServer(
   honoGroupListener(
     {
@@ -179,7 +180,7 @@ describe('the "opened by" mark on a session canvas', () => {
   });
 
   it('needs a session cookie: an API key is not a person', async () => {
-    signedInUser = { userId: 'user_key', credential: 'api-key' };
+    signedInUser = { userId: 'user_key', credential: 'api-key', credentialId: 'key-1' };
     const byKey = await openFor('desk');
     expect(byKey.status).toBe(401);
     expect(byKey.body.code).toBe('person_session_required');

@@ -22,6 +22,7 @@ import {
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { ApiEnv } from '../../http/api-chain.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const fixtureTarget = swappableServer();
 
@@ -56,6 +57,11 @@ const probeDomain: CapabilityDomain = {
     }),
   ],
 };
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([
+  { bearer: 'authorization-secret-value', keyId: 'key-facts', userId: 'user-program' },
+]);
 
 describe('context.request', () => {
   it('hands the handler derived answers, never a cookie or an Authorization value', async () => {

@@ -80,7 +80,7 @@ import {
 } from './step-up-fixture.js';
 
 /** Who `sessionGate` resolved, as a test sets it; nobody by default (login off). */
-let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
 /** The owner's made-up password, which the step-up fixture's check accepts. */
 const OWNER_PASSWORD = 'made-up-owner-password';
@@ -538,7 +538,7 @@ describe('billing-page routes', () => {
 
       it('with login on, refuses the person`s API key without a browser session', async () => {
         config.authEnabled = true;
-        signedInUser = { userId: 'user_cli', credential: 'api-key' };
+        signedInUser = { userId: 'user_cli', credential: 'api-key', credentialId: 'key-1' };
         const seen = fakeAccount({
           '/v1/account/deletion': { status: 200, body: deletionFixture },
         });

@@ -33,7 +33,7 @@ describe('audit trail startup wiring', () => {
 
   it('enters the request audit scope after both identity gates, before any route', () => {
     const chain = readFileSync(new URL('../http/api-chain.ts', import.meta.url), 'utf8');
-    const gate = chain.indexOf('decideSessionGate(c.req.method');
+    const gate = chain.indexOf('await decideSessionGate(');
     const identity = chain.indexOf('resolveAgentIdentityFromHeaders(c.env.incoming.headers');
     const scope = chain.indexOf('app.use(enterAuditScope);');
     // Every route is mounted on the app the chain returns, after all of it.

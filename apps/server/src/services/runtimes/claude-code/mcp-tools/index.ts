@@ -26,7 +26,6 @@ import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
 import { getBindingTools } from './binding-tools.js';
-import { getTraceTools } from './trace-tools.js';
 import { getMeshTools } from './mesh/mesh-tool-definitions.js';
 import { getAgentTools } from './agent-tools.js';
 import { getExtensionTools } from './extension-tools.js';
@@ -75,7 +74,6 @@ export {
   createBindingDeleteHandler,
   createBindingListSessionsHandler,
 } from './binding-tools.js';
-export { createRelayGetTraceHandler, createRelayGetMetricsHandler } from './trace-tools.js';
 export { createCreateAgentHandler } from './agent-tools.js';
 export {
   createMeshDiscoverHandler,
@@ -268,7 +266,6 @@ export function handRegisteredInSessionToolSet(
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
     ...getBindingTools(deps),
-    ...getTraceTools(deps),
     // The roster's cursor is sealed to the agent this session speaks for (DOR-5480).
     ...getMeshTools(deps, () => readerOfHome(identity)),
     ...getAgentTools(deps),

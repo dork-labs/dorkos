@@ -13,25 +13,47 @@ import {
   connectorProviderInstances,
   desc,
   eq,
+  lt,
   or,
   type Db,
 } from '@dorkos/db';
-import type { ConnectorAccessChange } from '@dorkos/shared/connector-exclusion-schemas';
+import type {
+  ConnectorAccessChange,
+  ConnectorAccessChangeList,
+  ConnectorAccessChangeListQuery,
+} from '@dorkos/shared/connector-exclusion-schemas';
 import type { ConnectorAgentApproval } from '@dorkos/shared/connector-schemas';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
+import { encodePageCursor, openPageCursor, type PageKey } from '../../../lib/paging/keyset-page.js';
+
+/** What {@link listAccessChangesForOwner} narrows by. */
+export interface AccessChangeFilters {
+  /** One app. */
+  connectionId?: string;
+  /** One agent, as actor or target. */
+  agentId?: string;
+  /** The most rows read; 50 when left out. */
+  limit?: number;
+  /** One change. */
+  changeId?: string;
+  /** Only rows after this `[createdAt, id]`, in the list's order. */
+  after?: PageKey;
+}
 
 /**
- * The owner's access changes, newest first.
+ * The owner's access changes, newest first (`createdAt`, then id: ids are
+ * ULIDs, and the id breaks a tie so a page boundary never splits one time).
  *
  * @param db - Canonical connector database.
  * @param owner - The verified owner.
- * @param filters - An app, an agent (as actor or target), and a page size.
+ * @param filters - An app, an agent (as actor or target), a page size and where to go on from.
  */
 export function listAccessChangesForOwner(
   db: Db,
   owner: ConnectorOwnerAuthority,
-  filters: { connectionId?: string; agentId?: string; limit?: number; changeId?: string } = {}
+  filters: AccessChangeFilters = {}
 ): ConnectorAccessChange[] {
+  const after = filters.after;
   const ownerKind = owner.kind;
   const ownerId = owner.kind === 'user' ? owner.userId : owner.installationId;
   return db
@@ -55,10 +77,19 @@ export function listAccessChangesForOwner(
               eq(connectionGrantChanges.actorId, filters.agentId),
               eq(connectionGrantChanges.targetAgentId, filters.agentId)
             )
+          : undefined,
+        after
+          ? or(
+              lt(connectionGrantChanges.createdAt, after[0]),
+              and(
+                eq(connectionGrantChanges.createdAt, after[0]),
+                lt(connectionGrantChanges.id, after[1])
+              )
+            )
           : undefined
       )
     )
-    .orderBy(desc(connectionGrantChanges.createdAt))
+    .orderBy(desc(connectionGrantChanges.createdAt), desc(connectionGrantChanges.id))
     .limit(filters.limit ?? 50)
     .all()
     .map(({ change }) => ({
@@ -94,13 +125,48 @@ export function findAccessChangeForOwner(
   return listAccessChangesForOwner(db, owner, { changeId, limit: 1 })[0];
 }
 
+/**
+ * One page of the owner's access changes, newest first, cut in SQL. The cursor
+ * is plain (only the owner reads this list) and bound to the filters, so a
+ * cursor from another app's or agent's list is refused.
+ *
+ * @param db - Canonical connector database.
+ * @param owner - The verified owner.
+ * @param query - The filters, the cursor and the page size.
+ * @param refuse - The error for a cursor this list did not give.
+ */
+export function pageAccessChangesForOwner(
+  db: Db,
+  owner: ConnectorOwnerAuthority,
+  query: ConnectorAccessChangeListQuery,
+  refuse: () => Error
+): ConnectorAccessChangeList {
+  const list = JSON.stringify(['access-changes', query.connectionId ?? '', query.agentId ?? '']);
+  const rows = listAccessChangesForOwner(db, owner, {
+    ...(query.connectionId !== undefined && { connectionId: query.connectionId }),
+    ...(query.agentId !== undefined && { agentId: query.agentId }),
+    ...(query.cursor !== undefined && { after: openPageCursor(list, query.cursor, refuse) }),
+    limit: query.limit + 1,
+  });
+  const changes = rows.slice(0, query.limit);
+  const last = changes.at(-1);
+  return {
+    changes,
+    nextCursor:
+      rows.length > query.limit && last
+        ? encodePageCursor(list, [last.createdAt, last.changeId])
+        : null,
+  };
+}
+
 /** The owner's reads of the ledger, bound to one database: what the access-change routes call. */
 export interface AccessChangeReads {
-  /** {@link listAccessChangesForOwner}. */
-  list(
+  /** {@link pageAccessChangesForOwner}. */
+  page(
     owner: ConnectorOwnerAuthority,
-    filters?: Parameters<typeof listAccessChangesForOwner>[2]
-  ): ConnectorAccessChange[];
+    query: ConnectorAccessChangeListQuery,
+    refuse: () => Error
+  ): ConnectorAccessChangeList;
   /** {@link findAccessChangeForOwner}. */
   find(owner: ConnectorOwnerAuthority, changeId: string): ConnectorAccessChange | undefined;
 }
@@ -113,7 +179,7 @@ export interface AccessChangeReads {
  */
 export function accessChangeReads(db: Db): AccessChangeReads {
   return {
-    list: (owner, filters) => listAccessChangesForOwner(db, owner, filters),
+    page: (owner, query, refuse) => pageAccessChangesForOwner(db, owner, query, refuse),
     find: (owner, changeId) => findAccessChangeForOwner(db, owner, changeId),
   };
 }

@@ -257,10 +257,6 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.getSessionConnectorConnections('s/1'),
   'PUT /api/connectors/sessions/s%2F1/connections/c%2F1 {"on":false}': () =>
     conn.setSessionConnectorAccess('s/1', 'c/1', { on: false }),
-  'GET /api/connectors/accessible?agentId=a%2F1': () =>
-    conn.getAccessibleConnectorConnections('a/1'),
-  'GET /api/connectors/accessible/c%2F1/operations?agentId=a%2F1': () =>
-    conn.getAccessibleConnectorOperations('a/1', 'c/1' as never),
   'POST /api/connectors/executions {"agentId":"a"}': () =>
     conn.executeConnector({ agentId: 'a' } as never),
   'GET /api/connectors/usage/agent?agentId=a&cursor=c&limit=5': () =>

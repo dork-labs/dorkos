@@ -64,7 +64,9 @@ function response(
   credential: 'cookie' | 'api-key' | null = 'cookie',
   userId = 'account-owner'
 ): Resolved {
-  return { locals: credential ? { user: { userId, credential } } : {} };
+  if (!credential) return { locals: {} };
+  const credentialId = credential === 'api-key' ? { credentialId: 'key-1' } : {};
+  return { locals: { user: { userId, credential, ...credentialId } } };
 }
 /** The request's facts, as `honoRequestFacts` would build them. */
 function facts(req: RawRequest, res: Resolved): RequestFacts {

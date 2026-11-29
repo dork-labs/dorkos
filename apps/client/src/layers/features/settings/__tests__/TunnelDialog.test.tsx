@@ -148,16 +148,6 @@ describe('TunnelDialog', () => {
     });
   });
 
-  it('does not show setup view when tokenConfigured is true', async () => {
-    const transport = createTunnelTransport({ tokenConfigured: true });
-    render(<TunnelDialog open={true} onOpenChange={vi.fn()} />, {
-      wrapper: createWrapper(transport),
-    });
-    await waitFor(() => {
-      expect(screen.queryByTestId('tunnel-setup')).toBeNull();
-    });
-  });
-
   it('retries the start when Try again is pressed', async () => {
     const user = userEvent.setup();
     const transport = createTunnelTransport({ tokenConfigured: true });

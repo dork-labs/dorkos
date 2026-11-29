@@ -162,7 +162,7 @@ describe('the hand-written transport census', () => {
       return now ? [`${key}: ${request} is now ${now.id}`] : [];
     });
     const named = [census['document-wrong'], census['waits-to-move']].flatMap((group) =>
-      Object.entries(group).map(([key, reason]) => [key, reason.split(':')[0]!])
+      Object.entries<string>(group).map(([key, reason]) => [key, reason.split(':')[0]!])
     );
     const missing = named.filter(([, id]) => !operations.some((op) => op.id === id));
     expect([...stale, ...missing.map(([key, id]) => `${key}: no ${id}`)]).toEqual([]);

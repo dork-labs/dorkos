@@ -83,6 +83,18 @@ const MEMBER_DIRECTORY_SLOT_BAN = {
     'Only startup/member-directory.ts fills the member directory (member-checks G4). Call wireMemberDirectory(), which always builds its own directory.',
 };
 
+// Only the startup step that builds the owner's account id reader may hand it to the
+// capability caller (DOR-5313; Security t2d, the same ruling as the other slot setters):
+// any other module setting it could make a person caller name another account. Tests
+// may set it. Rides `@typescript-eslint/no-restricted-imports`, so every block below
+// that sets that rule restates it.
+const CALLER_OWNER_READER_SLOT_BAN = {
+  regex: '(?:^|/)capability-caller(?:\\.js)?$',
+  importNames: ['setCallerOwnerReader'],
+  message:
+    "Only startup/steps/core-stores.ts hands the capability caller the owner's account id reader (DOR-5313).",
+};
+
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
 // so every block below that configures `no-restricted-imports` must restate
@@ -619,18 +631,20 @@ export default defineConfig([
             OUTBOX_LEASES_SLOT_BAN,
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
           ],
         },
       ],
     },
   },
   // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`), the outbox lease slot ban
-  // (`OUTBOX_LEASES_SLOT_BAN`), the registry bind bans (`REGISTRY_BIND_BANS`) and the member
-  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`) everywhere else in the server,
+  // (`OUTBOX_LEASES_SLOT_BAN`), the registry bind bans (`REGISTRY_BIND_BANS`), the member
+  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`) and the capability caller's owner reader
+  // slot ban (`CALLER_OWNER_READER_SLOT_BAN`) everywhere else in the server,
   // `services/spaces/**` included (a lint rule over it, no change to its code). The four startup
   // files that may import one of them get their own block below, keeping the other bans
-  // (`__tests__/member-directory-slot-lint.test.ts` and `__tests__/outbox-leases-slot.test.ts`
-  // pin the reach of theirs).
+  // (`__tests__/member-directory-slot-lint.test.ts`, `__tests__/outbox-leases-slot.test.ts` and
+  // `__tests__/caller-owner-reader-lint.test.ts` pin the reach of theirs).
   {
     files: [
       'src/*.{ts,tsx}',
@@ -654,6 +668,7 @@ export default defineConfig([
             OUTBOX_LEASES_SLOT_BAN,
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
           ],
         },
       ],
@@ -664,7 +679,14 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [OUTBOX_LEASES_SLOT_BAN, ...REGISTRY_BIND_BANS, MEMBER_DIRECTORY_SLOT_BAN] },
+        {
+          patterns: [
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
@@ -673,7 +695,14 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, OUTBOX_LEASES_SLOT_BAN, MEMBER_DIRECTORY_SLOT_BAN] },
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
@@ -682,10 +711,19 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, OUTBOX_LEASES_SLOT_BAN, ...REGISTRY_BIND_BANS] },
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
+  // The step that sets the capability caller's owner reader and the outbox leases keeps the
+  // other bans (Security t2d: exempt from both, it keeps the other three).
   {
     files: ['src/startup/steps/core-stores.ts'],
     rules: {

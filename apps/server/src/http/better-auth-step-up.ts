@@ -7,7 +7,8 @@ import { honoRequestFacts, type RequestFacts } from './request-facts.js';
 import type { Auth } from '../services/core/auth/index.js';
 import { fromNodeHeaders } from '../services/core/auth/index.js';
 import { recordApiKeyCreationRoute } from '../services/core/auth/remote-mcp-audit.js';
-import { refuseFrontDoorChange, presentsProgramCredential } from '../lib/caller-authority.js';
+import { refuseFrontDoorChange } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { frontDoorProblem, runFrontDoorWrite } from '../routes/front-door-step-up.js';
 

@@ -73,7 +73,7 @@ const mockResolveCaller = vi.mocked(resolveCaller);
  * gate would have set as `c.var.user` for an authenticated request — the route
  * never reads identity from anywhere else.
  */
-function buildApp(sessionUser?: { userId: string; credential: 'cookie' | 'api-key' }) {
+function buildApp(sessionUser?: import('../../services/core/auth/session-gate.js').RequestUser) {
   return honoGroupListener(
     { path: '/api/feedback', routes: feedbackRouter },
     {

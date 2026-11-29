@@ -149,7 +149,7 @@ describe('the extension write routes, bound to the caller', () => {
 describe('the binding with login on', () => {
   /** A one-route app whose caller is set the way the session gate would. */
   function bindingApp(caller: {
-    user?: { userId: string; credential: 'cookie' | 'api-key' };
+    user?: { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string };
     agent?: boolean;
   }) {
     const routes = new Hono<RequestFactsEnv>().put('/:id', (c) => {
@@ -174,7 +174,9 @@ describe('the binding with login on', () => {
   }
 
   it('refuses a key-only caller, stamp or no stamp', async () => {
-    target.mount(bindingApp({ user: { userId: 'u', credential: 'api-key' } }));
+    target.mount(
+      bindingApp({ user: { userId: 'u', credential: 'api-key', credentialId: 'key-1' } })
+    );
     expect((await request(target.server).put('/api/bind/alpha').send({})).status).toBe(403);
     expect(
       (
@@ -200,12 +202,19 @@ describe('the binding with login on', () => {
   });
 
   it('lets an agent that identifies itself write (DOR-1801)', async () => {
-    target.mount(bindingApp({ user: { userId: 'u', credential: 'api-key' }, agent: true }));
+    target.mount(
+      bindingApp({
+        user: { userId: 'u', credential: 'api-key', credentialId: 'key-1' },
+        agent: true,
+      })
+    );
     expect((await request(target.server).put('/api/bind/alpha').send({})).status).toBe(200);
   });
 
   it('refuses a key holder who only adds an unverified agent header', async () => {
-    target.mount(bindingApp({ user: { userId: 'u', credential: 'api-key' } }));
+    target.mount(
+      bindingApp({ user: { userId: 'u', credential: 'api-key', credentialId: 'key-1' } })
+    );
     const res = await request(target.server)
       .put('/api/bind/alpha')
       .set({ 'X-DorkOS-Agent': 'made-up' })

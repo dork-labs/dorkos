@@ -51,6 +51,7 @@ import {
 import { assertCallerProofs, type PersonCaller, type TrustedCaller } from './trusted-caller.js';
 import { personReadsPastArea } from './context/person-read.js';
 import { callerBarContext } from './context/owner-authority.js';
+import { surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
 import { principalTurnOf } from './marked-turn-holds.js';
@@ -841,29 +842,10 @@ export function composeRegistry(
       if (early) throw new CapabilityGateRefusal({ outcome: 'denied', payload: early });
 
       // Always a real object, so a handler can read `context.approval` without
-      // guarding for an absent context on every call site. The invoking session
-      // id and its directory are adapter facts that ride through on either branch.
-      // `agentIdentityPresented` rides on BOTH branches, the trusted one
-      // included: a trusted marker and an agent identity are already refused as
-      // a contradiction above, so on that branch this can only be false — and
-      // forwarding it anyway is what keeps "the handler sees what the surface
-      // saw" true without a second rule about when it does not.
-      const surface = {
-        ...(supplied.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
-        ...(supplied.userId ? { userId: supplied.userId } : {}),
-        ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
-        ...(supplied.cwd ? { cwd: supplied.cwd } : {}),
-        ...(supplied.narrowedReads ? { narrowedReads: true as const } : {}),
-        ...(supplied.turnSessionIds ? { turnSessionIds: supplied.turnSessionIds } : {}),
-        ...(supplied.request ? { request: supplied.request } : {}),
-        space,
-        ...(supplied.serverPrincipal ? { serverPrincipal: supplied.serverPrincipal } : {}),
-        ...(supplied.mcpServer ? { mcpServer: supplied.mcpServer } : {}),
-        ...(supplied.signal ? { signal: supplied.signal } : {}),
-        ...(supplied.connectorAgentId ? { connectorAgentId: supplied.connectorAgentId } : {}),
-        ...(supplied.connectorSurface ? { connectorSurface: supplied.connectorSurface } : {}),
-        ...barContext,
-      };
+      // guarding for an absent context on every call site. The adapter facts
+      // and the caller ride through on either branch (`context/surface.ts`);
+      // the space the call acts in is the registry's own answer.
+      const surface = { ...surfaceContext(supplied), space, ...barContext };
       let rememberPackageReview: ReturnType<typeof packageReviews.gate>['remember'] | undefined;
       const invocationContext: CapabilityHandlerContext = supplied.trusted
         ? { trusted: supplied.trusted, ...surface }

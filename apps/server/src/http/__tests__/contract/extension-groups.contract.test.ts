@@ -49,6 +49,7 @@ import {
   confirmSetupAnswer,
 } from './harness.js';
 import { problemBody } from '@dorkos/http-kit';
+import { writeProgramKey } from '../program-keys.js';
 
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
 /** A problem document's media type (DOR-4979). */
@@ -1073,9 +1074,13 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
       body: { value: 's3cret' },
       expect: { status: 200, body: { ok: true } },
     });
+    // A live key of the caller's own rides beside the cookie and the agent header:
+    // the gate verifies a presented key in every posture (DOR-5313), so only a
+    // real one reaches the proxy, and none of the three may reach the upstream.
+    await writeProgramKey(path.join(dorkHome, 'dork.db'), 'caller-own-key');
     await check(server, {
       path: `/api/ext/${PROXIED}/proxy/things/1?page=2`,
-      headers: { cookie: 'session=mine', authorization: 'Bearer mine', ...AGENT },
+      headers: { cookie: 'session=mine', authorization: 'Bearer caller-own-key', ...AGENT },
       expect: {
         status: 200,
         headers: {
@@ -1087,10 +1092,9 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
         body: { upstream: true, url: '/v1/things/1?page=2', method: 'GET' },
       },
     });
-    expect(received?.headers['x-api-key']).toBe('s3cret');
-    expect(received?.headers.cookie).toBeUndefined();
-    expect(received?.headers.authorization).toBeUndefined();
-    expect(received?.headers['x-dorkos-agent']).toBeUndefined();
+    const { 'x-api-key': key, cookie, authorization, 'x-dorkos-agent': agent } = received!.headers;
+    // `toEqual` holds an undefined field equal to a missing one: only the stored key went up.
+    expect({ key, cookie, authorization, agent }).toEqual({ key: 's3cret' });
 
     await check(server, {
       method: 'POST',

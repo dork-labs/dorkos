@@ -81,7 +81,10 @@ function app(login: boolean, credential?: 'cookie' | 'api-key') {
       },
       {
         before: async (c, next) => {
-          if (credential) c.set('user', { userId: 'test-owner', credential });
+          if (credential) {
+            const keyId = credential === 'api-key' ? { credentialId: 'key-1' } : {};
+            c.set('user', { userId: 'test-owner', credential, ...keyId });
+          }
           await next();
         },
       }
