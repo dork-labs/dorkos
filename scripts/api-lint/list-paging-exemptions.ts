@@ -72,12 +72,12 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/relay/unclaimed-chats', 'avoid-list', RELAY),
   e('/api/connectors/connections/{connectionId}/events/definitions', 'avoid-list', EVENTS),
   e('/api/connectors/connections/{connectionId}/events/subscriptions', 'avoid-list', EVENTS),
-  e('/api/sessions/{id}/canvas', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/chat-messages', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/limit-history', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/messages', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/queue', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/tasks', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/canvas', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/chat-messages', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/limit-history', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/messages', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/queue', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/tasks', 'avoid-list', PER_CHAT),
   // No order that holds still between two pages.
   e(
     '/api/sessions/pending-interactions',

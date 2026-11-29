@@ -58,7 +58,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/runtimes/opencode/provider/credential'],
   ['front-door', 'PUT', '/api/runtimes/doe/inference'],
   ['front-door', 'POST', '/api/marketplace/sources'],
-  ['front-door', 'DELETE', '/api/marketplace/sources/community'],
+  ['front-door', 'DELETE', '/api/marketplace/sources'],
   ['front-door', 'POST', '/api/extensions/trusted-sources'],
   ['front-door', 'DELETE', '/api/extensions/trusted-sources'],
   ['front-door', 'POST', '/api/auth/change-password'],
@@ -98,8 +98,8 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['host', 'POST', '/api/mesh/agents'],
   ['host', 'DELETE', '/api/mesh/agents/a1/data'],
   ['host', 'PUT', '/api/mesh/topology/access'],
-  ['front-door', 'POST', '/api/cloud/link/start'],
-  ['front-door', 'POST', '/api/cloud/unlink'],
+  ['front-door', 'POST', '/api/cloud/link-flows'],
+  ['front-door', 'DELETE', '/api/cloud/account-link'],
   ['front-door', 'POST', '/api/relay/adapters'],
   ['front-door', 'PATCH', '/api/relay/adapters/a1/config'],
   ['front-door', 'POST', '/api/relay/bindings'],
@@ -304,6 +304,13 @@ describe('the Wi-Fi level', () => {
       'PATCH /api/agents/a/work-queue/items/i',
     ],
     ['work-queue', 'PUT /api/work-queues/stop', 'PUT /api/work-queues/stopped'],
+    // DOR-4982 batch 3: every answer to a chat goes through one door.
+    [undefined, 'POST /api/sessions/s/approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-answers', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-elicitation', 'POST /api/sessions/s/answers'],
   ])('answers Wi-Fi with %s for %s and its rename %s', (surface, before, after) => {
     const match = (line: string) => {
       const [method, path] = line.split(' ') as [string, string];

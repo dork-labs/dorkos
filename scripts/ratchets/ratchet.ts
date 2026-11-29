@@ -38,7 +38,9 @@
  * HEAVINESS. Measured 2026-11-26 on the operator Mac: the whole run takes
  * about 20 s of wall time, bound by max-lines (about 18 s alone); knip takes
  * about 6 s once the packages are built. It spawns no build or typecheck, so it
- * runs directly, not through the load gate. knip reads the built package
+ * runs directly, not through the load gate. The one exception is a ratchet that
+ * builds a TypeScript program (owner-checks, about 20 s of one core): the
+ * registry marks it `loadGate`, and only that one waits in the load gate. knip reads the built package
  * output, so it is measured only after a build (CI runs it after the
  * typecheck step for that reason); without one it reports "cannot measure",
  * which, being advisory, fails nothing.
@@ -167,11 +169,24 @@ export function summary(outcomes: Outcome[], options: Options): string {
   ].join('\n');
 }
 
+/**
+ * The command that runs one ratchet: its script under `node`, or, for one that
+ * builds a TypeScript program ({@link Ratchet.loadGate}), the same through the
+ * load gate's commit-gate mode (`scripts/heavy-run-lock.sh` with no `--job`),
+ * which waits for a slot but never refuses, and under CI runs it at once.
+ */
+export function commandFor(ratchet: Ratchet, options: Options): [string, string[]] {
+  const node: string[] = [process.execPath, ratchet.script, ...argsFor(ratchet, options)];
+  return ratchet.loadGate
+    ? ['bash', ['scripts/heavy-run-lock.sh', ...node]]
+    : [node[0]!, node.slice(1)];
+}
+
 /** Run one ratchet's own script and collect what it printed. */
 function runOne(ratchet: Ratchet, options: Options): Promise<Outcome> {
   return new Promise((done) => {
     let output = '';
-    const child = spawn(process.execPath, [ratchet.script, ...argsFor(ratchet, options)], {
+    const child = spawn(...commandFor(ratchet, options), {
       cwd: ROOT,
       stdio: ['ignore', 'pipe', 'pipe'],
     });

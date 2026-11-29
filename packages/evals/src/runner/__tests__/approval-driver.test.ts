@@ -38,7 +38,7 @@ describe('ApprovalDriver', () => {
   let baseUrl: string;
   let seen: SeenRequest[];
   let pending: FakeApproval[];
-  /** Status the session approve/deny routes answer with. */
+  /** Status the session answers door answers with. */
   let sessionStatus: number;
 
   beforeEach(async () => {
@@ -105,7 +105,7 @@ describe('ApprovalDriver', () => {
       driver.observe([prompt('tc1', 'mcp__dorkos__marketplace_uninstall')], 'sess-1');
       await driver.stop();
 
-      expect(requestsTo('/approve').map((r) => r.url)).toEqual(['/api/sessions/sess-1/approve']);
+      expect(requestsTo('/answers').map((r) => r.url)).toEqual(['/api/sessions/sess-1/answers']);
       expect(driver.log.toolPermissions).toEqual([
         expect.objectContaining({ toolCallId: 'tc1', answer: 'allow', status: 200 }),
       ]);
@@ -120,7 +120,7 @@ describe('ApprovalDriver', () => {
       driver.observe([prompt('tc9', 'Bash')], 'sess-1');
       await driver.stop();
 
-      expect(requestsTo('/api/sessions/sess-1/deny')).toHaveLength(1);
+      expect(requestsTo('/api/sessions/sess-1/answers')).toHaveLength(1);
       expect(driver.log.toolPermissions).toEqual([
         expect.objectContaining({ toolCallId: 'tc9', toolName: 'Bash', answer: 'deny' }),
       ]);
@@ -150,9 +150,9 @@ describe('ApprovalDriver', () => {
       );
       await driver.stop();
 
-      expect(requestsTo('/approve').map((r) => r.url)).toEqual([
-        '/api/sessions/before-remap/approve',
-        '/api/sessions/after-remap/approve',
+      expect(requestsTo('/answers').map((r) => r.url)).toEqual([
+        '/api/sessions/before-remap/answers',
+        '/api/sessions/after-remap/answers',
       ]);
     });
   });

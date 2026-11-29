@@ -951,7 +951,7 @@ export const SessionSettingsSchema = z.object({
 export type SessionSettings = z.infer<typeof SessionSettingsSchema>;
 
 /**
- * What `GET /api/sessions/{id}/settings` answers: the settings STORED for a
+ * What `GET /api/sessions/{sessionId}/settings` answers: the settings STORED for a
  * session id, or `null` when nothing is stored for it.
  *
  * ## Why this read exists at all (DOR-2103)
@@ -961,7 +961,7 @@ export type SessionSettings = z.infer<typeof SessionSettingsSchema>;
  * (DOR-812) — and until DOR-2103 no read on this server could see one. The
  * session endpoints all resolve a session out of its RUNTIME's store
  * (SDK JSONL, SDK threads, the sidecar — ADR-0310), so a session with a stored
- * row and no transcript is a 404 on `GET /api/sessions/{id}` and absent from
+ * row and no transcript is a 404 on `GET /api/sessions/{sessionId}` and absent from
  * `GET /api/sessions`. The person's own explicit choice was therefore invisible
  * to the screen the moment the page was reloaded, which is how the trust dial
  * came to show the operator's configured default over a level that person had
@@ -1589,44 +1589,6 @@ export const AlwaysAllowBreadthSchema = z.enum(['tool', 'server']).openapi('Alwa
 
 export type AlwaysAllowBreadth = z.infer<typeof AlwaysAllowBreadthSchema>;
 
-export const ApprovalRequestSchema = z
-  .object({
-    toolCallId: z.string(),
-    /** When true, resolves as "Always Allow" — forwards SDK permission suggestions. */
-    alwaysAllow: z.boolean().optional(),
-    /**
-     * On a card whose Always Allow could cover a whole MCP server, the person's
-     * pick (DOR-4101). Anything but `server` writes the one tool's rule.
-     */
-    alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
-    /**
-     * Why the person refused, in their own words — delivered to the agent with
-     * the denial so it can adjust instead of retrying the same call. Ignored on
-     * the approve route. Blank is the same as absent: no reason was given.
-     */
-    reason: z.string().max(DENY_REASON_MAX_LENGTH).optional(),
-  })
-  .openapi('ApprovalRequest');
-
-export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;
-
-export const BatchApprovalRequestSchema = z
-  .object({
-    toolCallIds: z.array(z.string()).min(1),
-  })
-  .openapi('BatchApprovalRequest');
-
-export type BatchApprovalRequest = z.infer<typeof BatchApprovalRequestSchema>;
-
-export const SubmitAnswersRequestSchema = z
-  .object({
-    toolCallId: z.string(),
-    answers: z.record(z.string(), z.string()),
-  })
-  .openapi('SubmitAnswersRequest');
-
-export type SubmitAnswersRequest = z.infer<typeof SubmitAnswersRequestSchema>;
-
 /** Character cap for ui-action identifier fields (`actionId`, `widgetId`). */
 export const UI_ACTION_ID_MAX_LENGTH = 200;
 /** Character cap for the forwarded widget title. */
@@ -1732,15 +1694,50 @@ export const ElicitationActionSchema = z
   .openapi('ElicitationAction');
 export type ElicitationAction = z.infer<typeof ElicitationActionSchema>;
 
-export const SubmitElicitationRequestSchema = z
-  .object({
-    interactionId: z.string(),
-    action: ElicitationActionSchema,
-    content: z.record(z.string(), z.unknown()).optional(),
-  })
-  .openapi('SubmitElicitationRequest');
+/** Several tool calls answered at once, with no reason. */
+const ToolCallIdsSchema = z.array(z.string()).min(1);
 
-export type SubmitElicitationRequest = z.infer<typeof SubmitElicitationRequestSchema>;
+/**
+ * One answer to what a chat's turn waits on (`POST /api/sessions/{sessionId}/answers`),
+ * named by `kind` as the hub's `/answers` and the session relay name theirs. One kind
+ * per body: a field only another kind carries is refused, so a body never means two things.
+ *
+ * - `approve`, `deny`: one tool call. `alwaysAllow` resolves as "Always Allow", and
+ *   `alwaysAllowBreadth` is the pick on a card that could cover a whole MCP server
+ *   (DOR-4101). `reason` is the person's own words, sent to the agent with the denial.
+ * - `approve-batch`, `deny-batch`: several tool calls at once.
+ * - `answer`: an AskUserQuestion's answers. `elicitation`: an MCP server's form.
+ */
+export const SessionAnswerRequestSchema = z
+  .discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('approve'),
+      toolCallId: z.string(),
+      alwaysAllow: z.boolean().optional(),
+      alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
+    }),
+    z.strictObject({
+      kind: z.literal('deny'),
+      toolCallId: z.string(),
+      reason: z.string().max(DENY_REASON_MAX_LENGTH).optional(),
+    }),
+    z.strictObject({ kind: z.literal('approve-batch'), toolCallIds: ToolCallIdsSchema }),
+    z.strictObject({ kind: z.literal('deny-batch'), toolCallIds: ToolCallIdsSchema }),
+    z.strictObject({
+      kind: z.literal('answer'),
+      toolCallId: z.string(),
+      answers: z.record(z.string(), z.string()),
+    }),
+    z.strictObject({
+      kind: z.literal('elicitation'),
+      interactionId: z.string(),
+      action: ElicitationActionSchema,
+      content: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ])
+  .openapi('SessionAnswerRequest');
+
+export type SessionAnswerRequest = z.infer<typeof SessionAnswerRequestSchema>;
 
 export const ListSessionsQuerySchema = PageQuerySchema.extend({
   cwd: z.string().optional(),

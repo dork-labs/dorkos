@@ -138,8 +138,8 @@ beforeEach(async () => {
     }),
     verbatim: false,
   });
-  outbox.claimQueued('source', envelopeJson, 'boot-a', 1000, () => {});
-  outbox.declineOwned('source', 'boot-a', 'No post.');
+  outbox.claimQueued('source', envelopeJson, 1000, () => {});
+  outbox.declineOwned('source', 'No post.');
   adapter = new HandoffTerminalSource(db, outbox);
   coordinator = new PrivateSessionMessageAcceptanceService(
     db,

@@ -77,7 +77,7 @@ Every operation in the document has an `operationId`. It is the name a generated
 
 - **A capability-projected path** uses its capability id (`audit.get`). The REST path and `POST /api/capabilities/:id/invoke` are two documented doors onto one capability definition, so they share its name. Capability ids keep their own style: snake_case words, and sometimes a group other than the path's (`audit.running_chats` on `GET /api/sessions/running`).
 - **A hand-set id wins.** Pass `operationId` to `registerPath` and the generator keeps it.
-- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/devices/sign-out-all` is `devices.signOutAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{id}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
+- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/devices/sign-out-all` is `devices.signOutAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{sessionId}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
 
 **Every id is pinned.** `services/core/openapi/__tests__/operation-ids.snapshot.json` maps every `METHOD path` to its id, and `operation-ids-snapshot.test.ts` beside it fails with a line diff when any id changes, appears or goes. A new route changes it too, so commit the snapshot with the route. To accept a change on purpose:
 
@@ -317,7 +317,7 @@ The counts are per rule and group, not per finding: a PR that fixes one finding 
 
 ### The rules
 
-Every rule is counted per **route group**, the first path segment under `/api` (`sessions` for `/api/sessions/{id}/messages`), so two PRs in different groups never touch the same baseline entry. `hand-registered-path` is counted per file. `param-name` is counted per (group, resource) by decision: one resource named two ways across groups (`/agents/{id}` beside `/mesh/agents/{agentId}`) is DOR-4982's job, not this rule's.
+Every rule is counted per **route group**, the first path segment under `/api` (`sessions` for `/api/sessions/{sessionId}/messages`), so two PRs in different groups never touch the same baseline entry. `hand-registered-path` is counted per file. `param-name` is counted per (group, resource) by decision: one resource named two ways across groups (`/agents/{id}` beside `/mesh/agents/{agentId}`) is DOR-4982's job, not this rule's.
 
 Every rule blocks except `hand-registered-path`, which is **advisory** (`blocking: false` in `RULES`, `rules.ts`). It is still measured, written to the baseline and lowered by `--update`, but it prints as an advisory line and never fails the check. A call that documents a route on the hand-route allowlist is not counted. It flips to blocking in the PR that empties the pending list (`hand-routes/pending.json`): until then hand routes still wait to move, and blocking would freeze them.
 
@@ -371,7 +371,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 | -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/marketplace/sources`                      | List configured marketplace sources                                                                 |
 | `POST`   | `/api/marketplace/sources`                      | Add a new source (`{ name, source, enabled? }`)                                                     |
-| `DELETE` | `/api/marketplace/sources/:name`                | Remove a source (also `DELETE /sources?name=`, see below)                                           |
+| `DELETE` | `/api/marketplace/sources?name=<name>`          | Remove a source (the name rides in the query, see below)                                            |
 | `POST`   | `/api/marketplace/sources/refreshes`            | Force-refetch a source's `marketplace.json` (`{ name }`)                                            |
 | `GET`    | `/api/marketplace/installed`                    | List installed packages from `~/.dork/plugins/` and `~/.dork/agents/`                               |
 | `GET`    | `/api/marketplace/installed/:name`              | Get a single installed package by name                                                              |
@@ -398,7 +398,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 
 The five lists (`GET /sources`, `/installed`, `/packages`, `/held-back`, `/dev-links`) come a page at a time (DOR-4982): `cursor` and `limit` in, `nextCursor` back, each in its own order (the sources file's, source by source as each listing names its packages, scan order). The installed and held-back lists seal their cursor to the reader, because an agent reads them without a person's folders (`services/marketplace/doors/marketplace-list-page.ts`). The `marketplace_list_marketplaces` and `marketplace_list_installed` tools page the same way. `GET /updates` is one check per installation in view and is not paged.
 
-A source name rides in the path or, from the app, in `?name=`: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path (DOR-4212). Both forms run the same handler.
+A source name rides in `?name=`, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path (DOR-4212). The path form `DELETE /sources/:name` was removed.
 
 **Who may call them** (DOR-4978): the capability mount serves the reads (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`, `/updates`, `/held-back`, `/dev-links`; `services/marketplace/doors/marketplace-read-capabilities.ts`). They are open to agents, as the `marketplace_*` tools are; an agent reads `/installed`, `/installed/:name` and `/held-back` without the working folder a dev-linked package runs from (`linkedPath`, `devLink.path`, the folder in `note` and a `bindsTo` that spells it). The exception is `GET /dev-links`: it names a person's working folders, so an agent, an approval token, an API key or any `Authorization` header gets `403 person_only`. `GET /packages/:name` and every write stay by hand.
 
@@ -533,124 +533,57 @@ Fetch the current task list (task state, built from `TaskCreate`/`TaskUpdate` to
 - `304` - Not Modified (when `If-None-Match` matches current `ETag`)
 - `404` - Session not found
 
-### POST /api/sessions/:id/tasks/:taskId/stop
+### POST /api/sessions/:sessionId/tasks/:taskId/stop
 
-Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask` implementation.
-
-**Path params:**
-
-- `id` - Session ID
-- `taskId` - Background task ID
-
-**Headers:**
-
-- `X-Client-Id` (optional) - Client identifier for session locking
+Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask`. A capability the mount serves (`sessions.stop_task`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
 
 **Responses:**
 
-- `200` - `{ ok: true }` — task stop signal sent
-- `404` - Session or task not found
-- `500` - Runtime error stopping task
+- `200` - `{ receipt: InterruptReceipt, taskId }`. `unconfirmed` and `failed` receipts are still answers about a real task.
+- `400` - Invalid session ID.
+- `404` - `session_not_found`.
+- `409` - `task_not_running`: that task already stopped.
+- `500` - The runtime threw.
 
-### POST /api/sessions/:id/interrupt
+### POST /api/sessions/:sessionId/interrupt
 
-Stop the active turn and clear the session's waiting-message queue before asking the runtime to interrupt. Cleared messages are returned so the client can put the person's words back in the composer, including when the interrupt fails.
-
-**Path params:**
-
-- `id` - Session ID
+Stop the active turn and clear the session's waiting-message queue before asking the runtime to interrupt. Cleared messages are returned so the client can put the person's words back in the composer, including when the interrupt fails. A capability the mount serves (`sessions.interrupt`), person-only, and allowed from a sign-in on your network.
 
 **Responses:**
 
 - `200` - `{ receipt: InterruptReceipt, cancelledQueued: QueuedMessage[] }`. The receipt carries `runtime`, `outcome` (`acked`, `closed`, `not-running`, `unconfirmed` or `failed`) and an optional `reason`.
 - `400` - Invalid session ID.
+- `403` - `person_only`.
 
-An unexpected exception from the runtime becomes a `failed` receipt with `reason: 'delivery-failed'`; it does not discard `cancelledQueued` in a `500` response. Use `turnEnded(receipt)` and `worthRetrying(receipt)` from `@dorkos/shared/schemas` rather than treating every `200` as a confirmed stop. The old `{ ok: boolean }` response is retired.
+An unexpected exception from the runtime becomes a `failed` receipt with `reason: 'delivery-failed'`; it does not discard `cancelledQueued` in a `500` response. Use `turnEnded(receipt)` and `worthRetrying(receipt)` from `@dorkos/shared/schemas` rather than treating every `200` as a confirmed stop.
 
-### POST /api/sessions/:id/approve
+### POST /api/sessions/:id/answers
 
-Approve a pending tool call. Resolves the server-side deferred promise so the SDK can proceed.
+Answer what a chat's turn is waiting on. One door for every kind of answer: the body names its `kind`, and a body that carries another kind's fields is a `400`. Only a person answers (`403 person_only` for an agent or a program key).
 
-**Request body:** `ApprovalRequest`
+**Request body:** `SessionAnswerRequest`, one of:
 
 ```json
-{
-  "toolCallId": "tc-abc123",
-  "alwaysAllow": false
-}
+{ "kind": "approve", "toolCallId": "tc-abc123", "alwaysAllow": false }
+{ "kind": "deny", "toolCallId": "tc-abc123", "reason": "Use pnpm prune instead" }
+{ "kind": "approve-batch", "toolCallIds": ["tc-abc123", "tc-def456"] }
+{ "kind": "deny-batch", "toolCallIds": ["tc-abc123", "tc-def456"] }
+{ "kind": "answer", "toolCallId": "tc-abc123", "answers": { "0": "Option A" } }
+{ "kind": "elicitation", "interactionId": "el-1", "action": "accept", "content": { "apiKey": "…" } }
 ```
 
-- `toolCallId` (string, required) - The tool call to approve
-- `alwaysAllow` (boolean, optional) - When `true`, forwards SDK permission suggestions as `updatedPermissions` so the tool pattern is permanently allowed without future prompts
+- `alwaysAllow` forwards the SDK's permission suggestions so the tool pattern is allowed from then on; `alwaysAllowBreadth` (`tool` or `server`) is the pick on a card that could cover a whole MCP server.
+- `reason` (max 1000 chars) is delivered to the agent with the denial and recorded on the durable stream (`interaction_resolved.reasonGiven`). A blank string counts as no reason. Runtimes with no free-text refusal channel (OpenCode) drop it.
+- Away from this computer an `approve` waits for "Confirm it's you" (`428`), bound to the pending request, and an `approve-batch` of more than one is refused (`403 forbidden`).
 
 **Responses:**
 
-- `200` - `{ ok: true }`
+- `200` - `{ ok: true }`, or `{ results: [{ toolCallId, ok }] }` for a batch
 - `400` - Invalid request
-- `404` - No pending interaction for this tool call
-- `409` - Interaction already resolved (`already_resolved`)
-
-### POST /api/sessions/:id/deny
-
-Deny a pending tool call, optionally saying why.
-
-**Request body:** `ApprovalRequest`
-
-```json
-{
-  "toolCallId": "tc-abc123",
-  "reason": "Use pnpm prune instead — that folder is symlinked"
-}
-```
-
-- `toolCallId` (string, required) - The tool call to deny
-- `reason` (string, optional, max 1000 chars) - Why the person refused. Delivered to
-  the agent as the denial message so it can adjust instead of retrying, and recorded on
-  the durable stream (`interaction_resolved.reasonGiven`) so the transcript receipt can
-  say the agent was told why. A blank string counts as no reason. Runtimes whose
-  backend has no free-text refusal channel (OpenCode) drop it and therefore never claim
-  a reason was given.
-
-**Responses:**
-
-- `200` - `{ ok: true }`
-- `400` - Invalid request
-- `404` - No pending interaction for this tool call
-- `409` - Interaction already resolved (`already_resolved`)
-
-### POST /api/sessions/:id/batch-approve
-
-Approve multiple pending tool calls in a single request.
-
-**Request body:** `BatchApprovalRequest`
-
-```json
-{
-  "toolCallIds": ["tc-abc123", "tc-def456", "tc-ghi789"]
-}
-```
-
-**Responses:**
-
-- `200` - `{ results: [{ toolCallId: string, ok: boolean }] }`
-- `400` - Invalid request (empty array or validation error)
-
-### POST /api/sessions/:id/batch-deny
-
-Deny multiple pending tool calls in a single request.
-
-**Request body:** `BatchApprovalRequest`
-
-```json
-{
-  "toolCallIds": ["tc-abc123", "tc-def456"]
-}
-```
-
-**Responses:**
-
-- `200` - `{ results: [{ toolCallId: string, ok: boolean }] }`
-- `400` - Invalid request (empty array or validation error)
+- `403` - `person_only`, `not_from_wifi` or `forbidden`
+- `404` - Nothing of that kind is waiting
+- `409` - Already answered (`already_resolved`)
+- `428` - Confirm it's you first
 
 ### PATCH /api/sessions/:id
 
@@ -2013,7 +1946,7 @@ A card carrying that requirement does not claim the card endpoint is closed. A2A
 
 ### GET /.well-known/agent-card.json
 
-Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` path is kept as a legacy alias during the transition.
+Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` address was removed; it serves no card.
 
 **Responses:**
 

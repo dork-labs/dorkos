@@ -11,6 +11,15 @@ const lists = {
   deepPattern: '^apps/server/src/services/tasks/',
   botUserId: '0',
 };
+// With no App set the queue takes pr-gates' sign-off (DOR-5119): stand-ins for a real one
+// and for none, so no test runs the real script.
+const SIGNED = async () => ({ passed: true, reason: 'SIGNOFF pass: test' });
+const NO_SIGNOFF = async () => ({
+  passed: false,
+  reason: 'no signed review and no passing cloud verdict',
+});
+const signed = { ...lists, signoff: SIGNED };
+const unsigned = { ...lists, signoff: NO_SIGNOFF };
 const SENSITIVE = 'apps/server/src/http/gate.ts';
 const DEEP = 'apps/server/src/services/tasks/create-task.ts';
 const SHA = 'head1';
@@ -324,27 +333,53 @@ describe('a PR that edits the job that judges it (Security, 2026-11-02)', () => 
 });
 
 describe('the base-copy verdict on the merge queue', () => {
-  test('a labelled queue posts success on the group SHA', async () => {
+  test('a signed-off queue posts success on the group SHA', async () => {
     const gh = fakeGitHub();
-    await verdictForMergeGroup(gh.api, group, lists);
+    await verdictForMergeGroup(gh.api, group, signed);
     assert.deepEqual(verdictOf(gh.written), {
       sha: 'group1',
       state: 'success',
-      description: 'Security label covers every queued PR',
+      description: 'Security sign-off covers every queued PR',
     });
   });
 
-  test('an unlabelled queued PR posts failure on the group SHA', async () => {
-    const gh = fakeGitHub({ labels: [], timeline: [] });
-    await verdictForMergeGroup(gh.api, group, lists);
+  test('labels alone post failure on the group SHA', async () => {
+    const gh = fakeGitHub();
+    await verdictForMergeGroup(gh.api, group, unsigned);
     assert.equal(verdictOf(gh.written).sha, 'group1');
     assert.equal(verdictOf(gh.written).state, 'failure');
+    assert.match(verdictOf(gh.written).description, /^PR #1: no Security sign-off at head1/);
   });
 
-  test('a queued PR that edits a workflow without the deep label fails', async () => {
-    const gh = fakeGitHub({ files: ['.github/workflows/forge.yml'] });
-    await verdictForMergeGroup(gh.api, group, lists);
+  test('an unlabelled queued PR with the sign-off posts success', async () => {
+    const gh = fakeGitHub({ labels: [], timeline: [] });
+    await verdictForMergeGroup(gh.api, group, signed);
+    assert.equal(verdictOf(gh.written).state, 'success');
+  });
+
+  test('a queued workflow edit passes only on the sign-off', async () => {
+    const files = ['.github/workflows/forge.yml'];
+    const without = fakeGitHub({ files });
+    await verdictForMergeGroup(without.api, group, unsigned);
+    assert.equal(verdictOf(without.written).state, 'failure');
+    const withIt = fakeGitHub({ files, labels: [], timeline: [] });
+    await verdictForMergeGroup(withIt.api, group, signed);
+    assert.equal(verdictOf(withIt.written).state, 'success');
+  });
+
+  test('hold on a queued PR posts failure even with the sign-off', async () => {
+    const gh = fakeGitHub({ labels: ['security-reviewed', 'hold'] });
+    await verdictForMergeGroup(gh.api, group, signed);
     assert.equal(verdictOf(gh.written).state, 'failure');
+    assert.match(verdictOf(gh.written).description, /hold label is on/);
+  });
+
+  test('App mode keeps the label-era leg and never asks for the sign-off', async () => {
+    let asked = 0;
+    const app = { ...lists, botUserId: '424242', signoff: async () => (asked++, { passed: true }) };
+    const gh = fakeGitHub({ files: ['docs/a.mdx'] });
+    await verdictForMergeGroup(gh.api, group, app);
+    assert.equal(asked, 0);
   });
 });
 
@@ -535,47 +570,43 @@ describe('waiting posts pending, wrong posts failure (DOR-4459)', () => {
   }
 });
 
-describe('the merge queue is unchanged by pending (DOR-4459)', () => {
-  for (const [what, { why, ...fixture }] of Object.entries(WAITING)) {
-    test(`waiting, ${what}: the group SHA still gets failure`, async () => {
-      const head = fakeGitHub(fixture);
-      await verdictForPullRequest(head.api, event, lists);
+describe("the merge queue reads the sign-off, not the head's label verdict (DOR-4459, DOR-5119)", () => {
+  for (const [what, entry] of Object.entries(WAITING)) {
+    // The PR leg's reason (`why`) is not the queue's: the queue reads the sign-off.
+    const fixture = Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'why'));
+    const held = (fixture.labels ?? []).includes('hold');
+    test(`waiting, ${what}: with no sign-off both queue legs refuse`, async () => {
       const gh = fakeGitHub(fixture);
-      await verdictForMergeGroup(gh.api, group, lists);
+      await verdictForMergeGroup(gh.api, group, unsigned);
       assert.equal(verdictOf(gh.written).sha, 'group1');
       assert.equal(verdictOf(gh.written).state, 'failure');
-      // The reason the PR head shows as pending is the reason the group fails.
-      assert.match(verdictOf(head.written).description, why);
-      const reason = verdictOf(head.written).description.split('; ')[0];
-      assert.match(verdictOf(gh.written).description, /^PR #1: /);
-      assert.ok(verdictOf(gh.written).description.includes(reason), reason);
-    });
-
-    test(`waiting, ${what}: security-gate's queue leg still refuses the pending head`, async () => {
-      for (const requiredChecks of [true, false]) {
-        const gh = fakeGitHub(fixture);
-        // The head carries the pending verdict this change now writes.
-        await verdictForPullRequest(gh.api, event, lists);
-        assert.equal(verdictOf(gh.written).state, 'pending');
+      assert.match(verdictOf(gh.written).description, /^PR #1: no Security sign-off at head1/);
+      for (const requiredChecks of [true, false])
         await assert.rejects(
           checkMergeGroup(gh.api, group, lists.pattern, lists.botUserId, lists.deepPattern, {
             requiredChecks,
+            signoff: NO_SIGNOFF,
           }),
-          /no security-review success/
+          /no Security sign-off/
         );
-      }
+    });
+
+    test(`waiting, ${what}: with the sign-off both queue legs ${held ? 'still refuse (hold)' : 'pass'}`, async () => {
+      const gh = fakeGitHub(fixture);
+      await verdictForMergeGroup(gh.api, group, signed);
+      assert.equal(verdictOf(gh.written).state, held ? 'failure' : 'success');
+      const leg = checkMergeGroup(
+        gh.api,
+        group,
+        lists.pattern,
+        lists.botUserId,
+        lists.deepPattern,
+        {
+          signoff: SIGNED,
+        }
+      );
+      if (held) await assert.rejects(leg, /hold label is on/);
+      else assert.match(await leg, /PR #1: Security sign-off verified/);
     });
   }
-
-  test('control: the same fake queue passes a fully labelled PR in both legs', async () => {
-    const gh = fakeGitHub();
-    await verdictForPullRequest(gh.api, event, lists);
-    assert.equal(verdictOf(gh.written).state, 'success');
-    assert.match(
-      await checkMergeGroup(gh.api, group, lists.pattern, lists.botUserId, lists.deepPattern),
-      /PR #1: Security status verified/
-    );
-    await verdictForMergeGroup(gh.api, group, lists);
-    assert.equal(verdictOf(gh.written).state, 'success');
-  });
 });

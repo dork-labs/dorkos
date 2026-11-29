@@ -64,7 +64,7 @@ import { externalProbeTools, inSessionProbeTools } from './mcp-tool-gate.fixture
 import { createExternalMcpServer } from '../mcp-server.js';
 import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
 import { MCP_TOOL_TIERS, gatedActionForMcpTool, type McpToolTier } from '../mcp-tool-tiers.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../external-mcp/tool-security.js';
+import { readOnlyMcpToolNamesOf } from '../external-mcp/tool-security.js';
 import { UI_COMMAND_REACH, UiCommandSchema } from '@dorkos/shared/schemas';
 import {
   DORKOS_AGENT_TOOLS,
@@ -243,10 +243,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // A count, so a composer that silently registered nothing cannot make every
       // other check in this file vacuously green. Browser, canvas and chat tools are
       // capabilities, gated in `registry.invoke`, so they are not counted here.
-      // The five tasks tools are capabilities now (C9a), gated by these same names.
-      expect(registeredByServer['in-session']).toHaveLength(34);
-      expect(registeredByServer.external).toHaveLength(32);
-      expect(declaredNames).toHaveLength(34);
+      // The five tasks tools (C9a) and the four core tools (C9b) are capabilities now,
+      // gated by these same names.
+      expect(registeredByServer['in-session']).toHaveLength(30);
+      expect(registeredByServer.external).toHaveLength(28);
+      expect(declaredNames).toHaveLength(30);
     });
 
     it('names exactly two tools destructive', () => {
@@ -336,7 +337,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
     });
 
     it('never lets a tokenless tool be anything but observe', () => {
-      // `READ_ONLY_MCP_TOOL_NAMES` is the carve-out that reaches the login-off
+      // The tokenless read set is the carve-out that reaches the login-off
       // `/mcp` surface WITHOUT a token, and its hand-listed half is now a second
       // source of truth for "this tool only reads" alongside the tier table. All
       // 18 agree today and nothing pinned that.
@@ -344,18 +345,13 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // The second assertion is the one that matters: promoting a tool on that
       // list to `destructive` without also removing it from the list would make an
       // irreversible action reachable with no credential at all.
-      const readOnlyHandTools = [...READ_ONLY_MCP_TOOL_NAMES].filter((name) =>
-        declaredNames.includes(name)
+      const tokenless = readOnlyMcpToolNamesOf(composeCapabilityRegistryForDocs());
+      const notObserve = declaredNames.filter(
+        (name) => tokenless.has(name) && MCP_TOOL_TIERS[name].tier !== 'observe'
       );
-      const notObserve = readOnlyHandTools.filter(
-        (name) => MCP_TOOL_TIERS[name].tier !== 'observe'
-      );
+      expect(notObserve, 'reachable without a token but not observe-tier').toEqual([]);
       expect(
-        notObserve,
-        'these tools are reachable without a token but are not observe-tier'
-      ).toEqual([]);
-      expect(
-        DESTRUCTIVE.filter((name) => READ_ONLY_MCP_TOOL_NAMES.has(name)),
+        DESTRUCTIVE.filter((name) => tokenless.has(name)),
         'a destructive tool is in the tokenless read-only carve-out'
       ).toEqual([]);
     });
@@ -772,10 +768,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       });
 
       it(`${server}: an observe call is not touched`, async () => {
-        // `ping` answers `{ status: 'pong' }`, so this asserts the VALUE rather
-        // than the absence of the key — a gate result would say
-        // `approval_required` or `denied` in the same field.
-        expect(payloadOf(await toolsFor(AGENT).get('ping')!.call({})).status).toBe('pong');
+        // `get_extension_api` answers the API reference as plain text, so this asserts
+        // the VALUE: a gate result is JSON. (`ping` is a capability since C9b; its rows
+        // are in `core-tools-d4.test.ts`.)
+        const api = await toolsFor(AGENT).get('get_extension_api')!.call({});
+        expect((api.content[0] as { text: string }).text).toMatch(/^[^{]/);
       });
 
       it(`${server}: an act call is not touched`, async () => {

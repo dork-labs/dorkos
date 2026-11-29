@@ -8,6 +8,7 @@
  */
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import { capabilityByActionId } from '../services/core/capabilities/declarations/gate-action.js';
+import { titleForMcpTool } from '../services/core/mcp-tool-tiers.js';
 import { describeAgentRaiseCapability } from '../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { describeComputerAskCapability } from '../services/core/approvals/computer-asks/index.js';
 import { describeGlobalActivationCapability } from '../services/marketplace/consent/ask-withheld-global-plugins.js';
@@ -44,5 +45,20 @@ export function describeApprovalCapability(
     describeTemplateCreationCapability(capabilityId) ??
     describeWorkspaceCreationCapability(capabilityId) ??
     describeAgentRaiseCapability(capabilityId)
+  );
+}
+
+/**
+ * The human title of an action a person reads in a list or a history line:
+ * the capability's (by its own id, or the old tool name it is gated by), else
+ * the hand tool table's, else the id itself. A reader that held a gate id and
+ * asked `registry.get` alone named a moved tool by its raw name (C9a; C9b).
+ *
+ * @param registry - The composed registry, or `undefined` before it exists.
+ * @param actionId - A capability id, a moved tool's old name, or a hand tool's name.
+ */
+export function actionTitleFor(registry: CapabilityRegistry | undefined, actionId: string): string {
+  return (
+    describeApprovalCapability(registry, actionId)?.title ?? titleForMcpTool(actionId) ?? actionId
   );
 }

@@ -13,7 +13,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { searchHintFrom } from '../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../../../core/external-mcp/tool-security.js';
+import { readOnlyMcpToolNamesOf } from '../../../core/external-mcp/tool-security.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
 import { TASKS_AGENT_TOOL_NAMES, tasksAgentToolsDomain } from '../task-agent-capabilities.js';
@@ -110,7 +110,7 @@ describe.each(TASKS_AGENT_TOOL_NAMES)('%s (D4)', (name) => {
       destructiveHint,
       idempotentHint,
     });
-    expect(READ_ONLY_MCP_TOOL_NAMES.has(name)).toBe(row.tier === 'observe');
+    expect(readOnlyMcpToolNamesOf(tasksAgentToolsDomain).has(name)).toBe(row.tier === 'observe');
   });
 });
 

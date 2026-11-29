@@ -1,6 +1,7 @@
 /* global console, fetch, process, setTimeout, URL */
+import { execFile } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   HOLD_LABEL,
   REVIEW_LABEL,
@@ -302,7 +303,8 @@ function labelAfterMerge(pr, timeline) {
  * With `waitForReview`, an open PR that is only waiting for its labels passes as
  * `{ passed: true, waiting }`, and one into main whose labels cover it waits for
  * main's fresh verdict (`wait`, see {@link VERDICT_POLL}). A PR into any other base
- * gets no verdict to wait for and keeps the old lines; the merge queue never sets it.
+ * gets no verdict to wait for and keeps the old lines; the merge queue never sets it,
+ * and with no App set the queue does not call this at all (`queuedSignoff`).
  */
 async function verifyApproval(
   api,
@@ -333,8 +335,9 @@ async function verifyApproval(
   if (lastRequired && !lastRequired.passed) return lastRequired;
   if (waitForReview && pr.base?.ref === VERDICT_BASE)
     return judgeFreshReview(api, sha, input, deep, wait, lastRequired);
-  // The merge queue, and a PR into another base, judge the status they read,
-  // unchanged by DOR-3710.
+  // A PR into another base (and the queue in App mode) judges the status it reads,
+  // unchanged by DOR-3710. The queue with no App set never gets here: it takes
+  // pr-gates' sign-off instead (`queuedSignoff`, DOR-5119).
   // The initializer's pending is every sensitive head's start; a refusal still refuses.
   if (review && review.state !== 'pending' && review.state !== 'success')
     return { passed: false, reason: `security-review is ${review.state}` };
@@ -344,6 +347,62 @@ async function verifyApproval(
     return labelNewerThanHead({ ...input, name: DEEP_LABEL });
   }
   return labelsAfterRequired(input, deep, lastRequired);
+}
+
+/** pr-gates' own decision script, from the same (base) checkout as this file. */
+const PR_GATES_CHECK = fileURLToPath(new URL('../../scripts/pr-gates-check.sh', import.meta.url));
+
+/**
+ * Security's sign-off for one queued PR at its exact head, by the rule `pr-gates`
+ * applies when the PR enters the queue (DOR-5119): Security's signed review marker for
+ * that head, verified against main's key, or the cloud Security lens's passing verdict
+ * on it (a signed review only, for an outside contribution to workflows or scripts).
+ * One decision, `scripts/pr-gates-check.sh signoff`, so the queue never asks for more
+ * or less than the queue's door did. Exit 0 is a pass, 1 a refusal with its reason;
+ * anything else, or a malformed argument, throws, so the queue fails closed.
+ *
+ * @param {number} number - The queued PR.
+ * @param {string} sha - Its head as the queue entry pinned it.
+ * @param {typeof execFile} [run] - Replaced in tests.
+ * @returns {Promise<{ passed: boolean, reason: string }>}
+ */
+export function prGatesSignoff(number, sha, run = execFile) {
+  if (!Number.isSafeInteger(number) || number < 1) throw new Error(`Bad PR number ${number}`);
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Bad head ${sha}`);
+  return new Promise((resolve, reject) => {
+    run(
+      'bash',
+      [PR_GATES_CHECK, 'signoff', String(number), sha],
+      { env: process.env, timeout: 60_000, maxBuffer: 1 << 20 },
+      (error, stdout, stderr) => {
+        const said = `${stdout ?? ''}\n${stderr ?? ''}`
+          .split('\n')
+          .filter((line) => line.startsWith('SIGNOFF '))
+          .at(-1);
+        console.log(`pr-gates-check signoff #${number} ${sha}: ${said ?? '(no verdict line)'}`);
+        if (!error && said?.startsWith('SIGNOFF pass:')) resolve({ passed: true, reason: said });
+        else if (error?.code === 1 && said?.startsWith('SIGNOFF none:'))
+          resolve({ passed: false, reason: said.slice('SIGNOFF none: '.length) });
+        else
+          reject(
+            new Error(
+              `PR #${number}: could not decide Security's sign-off at ${sha} (${error?.code ?? 'no verdict'}): ${`${stderr ?? ''}`.trim().split('\n').at(-1) ?? ''}`
+            )
+          );
+      }
+    );
+  });
+}
+
+/**
+ * A queued PR on a security path while no App is set: `hold` still refuses (it only
+ * ever refuses more), then the sign-off `pr-gates` checks at entry decides. The
+ * `security-reviewed` label is not read here; a label proves nothing about who put it on.
+ */
+async function queuedSignoff(pr, number, sha, signoff) {
+  if ((pr.labels ?? []).some((label) => label?.name === HOLD_LABEL))
+    return { passed: false, reason: `the ${HOLD_LABEL} label is on` };
+  return signoff(number, sha);
 }
 
 /** Whether a diff touches a P0 identity path. No list refuses, never reads as none. */
@@ -635,24 +694,34 @@ export async function checkMergeGroup(api, event, pattern, botUserId, deepPatter
     const statuses = await api.statuses(sha);
     const review = latestReview(statuses);
     const computed = !review && !sensitive;
+    // No App set: the queue asks what `pr-gates` asked at entry (DOR-5119), per PR, at
+    // that PR's own pinned head, so a batch never borrows another entry's sign-off.
+    const signedOff = sensitive && approvalMode(botUserId) === 'label-at-head';
+    // A missing P0 list still refuses here, as it always has: config that cannot be read
+    // never reads as none, even where the queue no longer needs the list to decide.
+    const deep = sensitive && touchesDeep(files, deepPattern);
     const verdict = computed
       ? { passed: true }
-      : await verifyApproval(
-          api,
-          number,
-          sha,
-          review,
-          sensitive,
-          botUserId,
-          sensitive && touchesDeep(files, deepPattern),
-          false,
-          undefined,
-          statuses,
-          options.requiredChecks !== false
-        );
+      : signedOff
+        ? await queuedSignoff(pr, number, sha, options.signoff ?? prGatesSignoff)
+        : await verifyApproval(
+            api,
+            number,
+            sha,
+            review,
+            sensitive,
+            botUserId,
+            deep,
+            false,
+            undefined,
+            statuses,
+            options.requiredChecks !== false
+          );
     if (!verdict.passed)
       throw new Error(
-        `PR #${number}: no security-review success on ${sha}; pending Security approval (${verdict.reason})`
+        signedOff
+          ? `PR #${number}: no Security sign-off at ${sha} (${verdict.reason})`
+          : `PR #${number}: no security-review success on ${sha}; pending Security approval (${verdict.reason})`
       );
     const current = await api.pr(number);
     if (pr.head.sha !== sha || current.head.sha !== sha)
@@ -660,7 +729,7 @@ export async function checkMergeGroup(api, event, pattern, botUserId, deepPatter
     if (current.base.ref !== pr.base.ref || current.base.sha !== pr.base.sha)
       throw new Error(`PR #${number} base moved`);
     results.push(
-      `PR #${number}: ${computed ? 'no security paths (computed)' : 'Security status verified'}`
+      `PR #${number}: ${computed ? 'no security paths (computed)' : signedOff ? `Security sign-off verified (${verdict.reason})` : 'Security status verified'}`
     );
   }
   // The merge-queue run re-judges every queued PR, so a required check re-run

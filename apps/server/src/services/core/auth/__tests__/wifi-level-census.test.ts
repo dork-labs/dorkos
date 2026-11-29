@@ -22,7 +22,6 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
     'POST /api/sessions/:id/stream-health',
-    'POST /api/sessions/:id/interrupt',
     'POST /api/sessions/:id/wait',
     'POST /api/sessions/:id/fork',
     'DELETE /api/sessions/:id/continue',
@@ -33,9 +32,6 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/sessions/:id/process/switch',
     'POST /api/sessions/:id/queue/:messageId/steer',
     'POST /api/sessions/:id/reload-plugins',
-    'POST /api/sessions/:id/submit-answers',
-    'POST /api/sessions/:id/submit-elicitation',
-    'POST /api/sessions/:id/tasks/:taskId/stop',
     'POST /api/sessions/:id/mcp-app/resource',
     'POST /api/sessions/:id/devtools/action',
     'POST /api/sessions/:id/devtools/ingest',
@@ -102,10 +98,10 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/cloud/communities',
     'POST /api/cloud/communities/:communityId/claim-link',
     'POST /api/cloud/communities/:communityId/keep',
-    'POST /api/cloud/communities/:communityId/restore',
+    'POST /api/cloud/communities/:communityId/restorations',
     'POST /api/cloud/communities/moves',
     'POST /api/cloud/communities/moves/:moveId/cancel',
-    'POST /api/cloud/communities/moves/:moveId/upload',
+    'PUT /api/cloud/communities/moves/:moveId/file',
   ],
   'Answers: approvals and agent questions; a destructive yes and act/destructive calls are refused in the route':
     [
@@ -114,10 +110,8 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       // Starts one person-only review; grants nothing and keeps the prior refusal.
       'POST /api/approvals/:id/ask-again',
       'POST /api/approvals/:id/dismiss-suggestion',
-      'POST /api/sessions/:id/approve',
-      'POST /api/sessions/:id/deny',
-      'POST /api/sessions/:id/batch-approve',
-      'POST /api/sessions/:id/batch-deny',
+      // Every kind of answer, one door (DOR-4982); a yes and typed words are refused in the route.
+      'POST /api/sessions/:id/answers',
       'POST /api/capabilities/:id/invoke',
       'POST /api/connectors/reviews',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
@@ -158,7 +152,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/extensions/:id/media-tickets',
     'POST /api/cloud/credits/notices/dismiss',
     'POST /api/cloud/link/cancel',
-    'POST /api/cloud/link/check',
+    'POST /api/cloud/account-link/checks',
     'POST /api/sign-in-landings/:id/retry',
     'POST /api/errors',
     'POST /api/feedback',
@@ -187,10 +181,13 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   // capability dispatcher, which refuses every act and destructive capability
   // from Wi-Fi before it runs, unless it declares a network mode (ADR
   // 261125-114705): pausing lowers power (`lowers-power`), and a person's own
-  // to-do writes are held to the Wi-Fi hold (`person-held`, DOR-5070).
+  // to-do writes are held to the Wi-Fi hold (`person-held`, DOR-5070); so does
+  // stopping a chat or one of its tasks (`lowers-power`, DOR-4978).
   'Capability paths: the dispatcher refuses act and destructive tiers; pausing and a person’s to-do writes declare a network mode':
     [
       'POST /api/agents/:agentId/pause',
+      'POST /api/sessions/:sessionId/interrupt',
+      'POST /api/sessions/:sessionId/tasks/:taskId/stop',
       'POST /api/todos',
       'PATCH /api/todos/:id',
       'PATCH /api/todo-promises/:id',
@@ -248,7 +245,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/cloud/credits/undo-filled',
     'PUT /api/heartbeats/triage-credits',
     'POST /api/cloud/billing/:page',
-    'POST /api/cloud/account/export',
+    'POST /api/cloud/account/exports',
     'POST /api/cloud/account/deletion',
     'POST /api/cloud/seats/:seatId/assign',
     'POST /api/cloud/seats/:seatId/release',
@@ -306,7 +303,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/person-session',
     'POST /api/onboarding/first-run',
     'POST /api/onboarding/welcome',
-    'POST /api/local-browser/open',
+    'POST /api/local-browser/windows',
     'POST /api/local-browser/navigate',
     'POST /api/local-browser/take-over',
     'POST /api/local-browser/history',
@@ -319,10 +316,10 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/local-browser/profiles/:id/forget-sign-ins',
     'POST /api/local-browser/profiles/:id/agents',
     'DELETE /api/local-browser/profiles/:id/agents/:agentId',
-    'POST /api/local-browser/sign-in',
-    'POST /api/local-browser/sign-in/done',
+    'POST /api/local-browser/sign-in-window',
+    'DELETE /api/local-browser/sign-in-window',
     'POST /api/local-browser/handoff/hand-back',
-    'POST /api/local-browser/handoff/stop',
+    'DELETE /api/local-browser/handoff',
     // Settings → Backups: the route's own person bar refuses plain-http Wi-Fi (DOR-4253).
     'DELETE /api/config/backups/:name',
     'PATCH /api/config/backups/:name',

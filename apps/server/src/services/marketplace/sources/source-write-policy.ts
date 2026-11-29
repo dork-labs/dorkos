@@ -1,6 +1,6 @@
 /**
  * The refusal behind `POST /api/marketplace/sources` and
- * `DELETE /api/marketplace/sources/:name`: an agent may not change WHICH package
+ * `DELETE /api/marketplace/sources?name=`: an agent may not change WHICH package
  * feeds this install reads from. Only the operator may (DOR-502).
  *
  * ## Why this effect needed a guard at all

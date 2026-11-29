@@ -41,7 +41,6 @@ import {
   errorResponse,
   InstallRequestBodySchema,
   mapErrorToProblem,
-  outdatedClientResponse,
   validationFailed,
 } from './shared.js';
 
@@ -449,8 +448,6 @@ export function mountPackageActionRoutes(
   // that a caller mistakes for an update.
   app.post('/packages/:name/update-checks', async (c) => {
     const name = c.req.param('name');
-    const body = readJsonBody(c) as { apply?: unknown } | undefined;
-    if (body?.apply === true) return outdatedClientResponse(c);
     const parsed = UpdateRequestBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
     if (!parsed.success) return validationFailed(c, parsed.error);
 
