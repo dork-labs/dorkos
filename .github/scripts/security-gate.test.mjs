@@ -14,6 +14,9 @@ import {
   touchesSecurity,
   latestReview,
   githubApi,
+  joinPathEntries,
+  pathPatternFromWorkflow,
+  pathPatternOf,
   prGatesSignoff,
 } from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
@@ -169,6 +172,42 @@ function labelFixture({ deep = false, reviewAt = LABELLED, deepAt = LABELLED } =
     },
   });
 }
+
+test('the path list joins one entry per line, each line a pattern alone', () => {
+  assert.equal(joinPathEntries(' a/ \n\n^b\\.ts$\n(^|/)c/ '), 'a/|^b\\.ts$|(^|/)c/');
+  for (const [list, why] of [
+    ['a/|b/', /two entries/],
+    ['a/\na/', /repeats/],
+    ['(a', /not a pattern/],
+    ['', /missing/],
+    [undefined, /missing/],
+  ])
+    assert.throws(() => joinPathEntries(list), why);
+  // A bar inside a group, a class or escaped belongs to one entry.
+  assert.equal(joinPathEntries('x/(a|b)/\n[|]\n\\|'), 'x/(a|b)/|[|]|\\|');
+});
+
+test('the gate reads its list in either spelling while the switch to lines lands', () => {
+  // The env: one line is the old pattern as it is; more than one line is a list.
+  assert.equal(pathPatternOf(pattern), pattern);
+  assert.equal(pathPatternOf('^a/\n^b/\n'), '^a/|^b/');
+  assert.throws(() => pathPatternOf('^a/\n^a/'), /repeats/);
+  assert.throws(() => pathPatternOf('^a/|^b/\n^c/'), /two entries/);
+  for (const value of [undefined, '', '  \n '])
+    assert.throws(() => pathPatternOf(value), /missing/);
+  // The workflow: a literal block of lines, or the single quoted line.
+  const quoted = "env:\n  SECURITY_PATH_PATTERN: '^a/|^b/'\n  OTHER: 'x'\n";
+  const block = "env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n  OTHER: 'x'\n";
+  assert.equal(pathPatternFromWorkflow(quoted), '^a/|^b/');
+  assert.equal(pathPatternFromWorkflow(block), '^a/|^b/');
+  assert.throws(() => pathPatternFromWorkflow('env:\n  OTHER: x\n'), /missing/);
+  // Either spelling matches the same paths.
+  for (const path of ['a/x', 'b/y', 'c/z'])
+    assert.equal(
+      touchesSecurity([{ filename: path }], pathPatternFromWorkflow(quoted)),
+      touchesSecurity([{ filename: path }], pathPatternFromWorkflow(block))
+    );
+});
 
 test('label-at-head finds the required ruleset by exact name', async () => {
   const f = labelFixture();
