@@ -85,10 +85,15 @@ describe('document work review over HTTP', () => {
 
   it('reads one document’s work and refuses a list for another document', async () => {
     const transport: Transport = new HttpTransport('/api');
-    const page = (documentId: string) => json({ documentId, items: [], nextCursor: null });
-    vi.mocked(fetch).mockResolvedValueOnce(page('doc 1'));
-    expect((await transport.getCanvasDocWork('doc 1')).items).toEqual([]);
-    expect(String(call()[0])).toContain('/api/canvas/docs/doc%201/work?limit=50');
+    const item = { batchId: 'b1', routeId: 'r', status: 'expired', eventCount: 1, replay: 'ready' };
+    const page = (documentId: string, nextCursor: string | null = null) =>
+      json({ documentId, items: [{ ...item, since: '2026-10-18T15:00:00Z' }], nextCursor });
+    // An item updated while paging comes again on the next page: it is shown once.
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(page('doc 1', 'c1'))
+      .mockResolvedValueOnce(page('doc 1'));
+    expect((await transport.getCanvasDocWork('doc 1')).items.map((i) => i.batchId)).toEqual(['b1']);
+    expect(String(call(0)[0])).toContain('/api/canvas/docs/doc%201/work?limit=50');
     vi.mocked(fetch).mockResolvedValueOnce(page('other'));
     await expect(transport.getCanvasDocWork('doc 1')).rejects.toThrow('another document');
   });

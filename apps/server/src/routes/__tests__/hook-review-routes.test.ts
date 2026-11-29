@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { approvals } from '@dorkos/db';
+import { approvals, eq } from '@dorkos/db';
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -170,6 +170,35 @@ describe('person-only individual hook reviews', () => {
     expect(refused.body.detail).toBe(INVALID_CURSOR_DETAIL);
   });
 
+  it('keys a row whose stored request fails the shape check on its own: it shows, and hides nothing', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 1)));
+    const valid = decline();
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 2)));
+    const shapeless = decline();
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 3)));
+    const unreadable = decline();
+    vi.useRealTimers();
+    // Same folder and package as `valid`, but no hooks list: the shape check refuses it.
+    const stored = {
+      kind: 'hooks',
+      request: { projectPath: full.projectPath, packageName: full.packageName },
+    };
+    db.update(approvals)
+      .set({ packageRequest: JSON.stringify(stored) })
+      .where(eq(approvals.id, shapeless))
+      .run();
+    db.update(approvals)
+      .set({ packageRequest: 'not json' })
+      .where(eq(approvals.id, unreadable))
+      .run();
+    const history = await request(app(true, 'cookie')).get('/api/approvals/declined-hooks');
+    const ids = history.body.approvals.map(
+      (row: { approval: { approvalId: string } }) => row.approval.approvalId
+    );
+    expect(ids).toEqual([unreadable, shapeless, valid]);
+  });
+
   it('pages the pending approvals in the order the app always showed, oldest first', async () => {
     const now = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -189,6 +218,26 @@ describe('person-only individual hook reviews', () => {
     expect(ids).toEqual(service.listPending().map((card) => card.approvalId));
     expect(ids).toHaveLength(3);
     expect((await request(server).get('/api/approvals/pending?cursor=nope')).status).toBe(400);
+  });
+
+  it('keeps approvals asked in one millisecond in the order they were asked, across pages', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() - 1000);
+    const asked = [1, 2, 3, 4, 5, 6].map(
+      (n) =>
+        service.request({ capabilityId: 'files.write', inputHash: `same-${n}`, summary: 'Save' })
+          .approvalId
+    );
+    vi.useRealTimers();
+    const server = app(false);
+    const ids: string[] = [];
+    let cursor = '';
+    do {
+      const page = await request(server).get(`/api/approvals/pending?limit=2${cursor}`);
+      ids.push(...page.body.approvals.map((card: { approvalId: string }) => card.approvalId));
+      cursor = page.body.nextCursor ? `&cursor=${page.body.nextCursor}` : '';
+    } while (cursor);
+    expect(ids).toEqual(asked);
   });
 
   it('has no bulk re-ask route', async () => {

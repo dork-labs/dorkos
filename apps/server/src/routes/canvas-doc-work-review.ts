@@ -185,8 +185,9 @@ export function createCanvasDocWorkReviewRoutes(
     });
   }
 
-  // A page at a time, oldest first, cut in SQL (DOR-4982). Only the operator
-  // reads it, so the cursor is plain, bound to its document.
+  // A page at a time, oldest first by when each item last changed (a key that
+  // can move, so an item can repeat across pages), cut in SQL (DOR-4982). Only
+  // the operator reads it, so the cursor is plain, bound to its document.
   router.get('/:id/work', async (c) => {
     c.header('Cache-Control', 'no-store');
     try {

@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(api): waiting approvals, declined hooks, browser profiles and a document's work come a page at a time"
+  - 'fix(api): readers of the waiting approvals follow every page, and a malformed declined row keeps its own place'
 ---
 
 ### Changed

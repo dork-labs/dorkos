@@ -133,8 +133,9 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
       'Operator only. Work that expired unadmitted after 24 hours, or reached the agent with ' +
       'its result unknown, oldest first. Nothing here replays on its own. Event payloads are ' +
       'never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for ' +
-      'the next page; null on the last one. A cursor from another document, or one this list ' +
-      'did not give, is refused `invalid_request`.',
+      'the next page; null on the last one. Items go by when they last changed, so one updated ' +
+      'while you page can repeat or be missed: drop repeats by `batchId`. A cursor from another ' +
+      'document, or one this list did not give, is refused `invalid_request`.',
     request: {
       params: z.object({ id }),
       query: z.object({

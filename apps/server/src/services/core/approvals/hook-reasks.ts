@@ -38,23 +38,63 @@ export type DeclinedHookKey = readonly [decidedAt: string, id: string];
 
 const HOOKS = 'harness.project_hooks';
 
+/** The most declined rows one page reads before it stops, short, with a cursor (DOR-4982). */
+const SCAN_CAP = 2_000;
+
 /** One field of a stored hook request, or NULL for a row whose request can't be read. */
-function hookField(
-  table: { packageRequest: SQLWrapper },
-  field: 'projectPath' | 'packageName'
-): SQL {
-  const stored = table.packageRequest;
+function hookField(stored: SQLWrapper, field: 'projectPath' | 'packageName'): SQL {
   return sql`CASE WHEN json_valid(${stored}) AND json_extract(${stored}, '$.kind') = 'hooks'
     THEN json_extract(${stored}, ${`$.request.${field}`}) END`;
 }
 
+/** Newest decision first, the higher id first on a tie: the rows after `key`. */
+function declinedAfter(key: DeclinedHookKey | undefined): SQL | undefined {
+  if (!key) return undefined;
+  const [at, id] = key;
+  return or(lt(approvals.decidedAt, at), and(eq(approvals.decidedAt, at), lt(approvals.id, id)));
+}
+
+/**
+ * Whether a later decline of the same package in the same folder replaces
+ * this one. Both rows are keyed through `storedHookRequest`, the shape check:
+ * a row whose stored request fails it is its own key, so it always shows and
+ * never hides another. SQL narrows the candidates by the raw fields first.
+ */
+function replacedByLater(db: Db, row: ApprovalRow): boolean {
+  const request = storedHookRequest(row.packageRequest);
+  if (!request) return false;
+  const later = db
+    .select({ packageRequest: approvals.packageRequest })
+    .from(approvals)
+    .where(
+      and(
+        eq(approvals.capabilityId, HOOKS),
+        eq(approvals.state, 'denied'),
+        sql`${hookField(approvals.packageRequest, 'projectPath')} = ${request.projectPath}`,
+        sql`${hookField(approvals.packageRequest, 'packageName')} = ${request.packageName}`,
+        or(
+          gt(approvals.decidedAt, row.decidedAt ?? ''),
+          and(eq(approvals.decidedAt, row.decidedAt ?? ''), gt(approvals.id, row.id))
+        )
+      )
+    )
+    .all();
+  return later.some((other) => {
+    const stored = storedHookRequest(other.packageRequest);
+    return (
+      stored?.projectPath === request.projectPath && stored.packageName === request.packageName
+    );
+  });
+}
+
 /**
  * One page of the declined hook history, newest decision first, the higher id
- * first on a tie, cut in SQL (DOR-4982). Each package in each folder shows its
- * latest decline only, and none whose ask-again was granted: both are read in
- * the query, so a page is never short because of them and an older decline of
- * a package on an earlier page never comes back. Never returns token or
- * full-request fields.
+ * first on a tie (DOR-4982). Each package in each folder shows its latest
+ * decline only, and none whose ask-again was granted; the rows are read in
+ * that order from the cursor and filtered before the page is cut, so an older
+ * decline of a package on an earlier page never comes back. At most
+ * {@link SCAN_CAP} rows are read for one page: past that the page may be short,
+ * with a cursor to go on. Never returns token or full-request fields.
  *
  * @param db - The approvals database.
  * @param toCard - Builds a row's card.
@@ -65,61 +105,62 @@ export function declinedHookPage(
   toCard: (row: ApprovalRow) => PendingApproval,
   page: { after?: DeclinedHookKey; limit: number }
 ) {
-  const newer = alias(approvals, 'newer');
   const answered = alias(approvals, 'answered');
-  const declined = (table: { capabilityId: SQLWrapper; state: SQLWrapper }) =>
-    and(eq(table.capabilityId, HOOKS), eq(table.state, 'denied'));
-  const [at, id] = page.after ?? [];
-  const rows = db
-    .select()
-    .from(approvals)
+  // A granted follow-up is no longer an off-hooks recovery row. Its denial
+  // remains in SQLite for audit; a new refusal has its own newer history row.
+  const notAnswered = sql`NOT EXISTS ${db
+    .select({ id: answered.id })
+    .from(answered)
     .where(
       and(
-        declined(approvals),
-        at === undefined
-          ? undefined
-          : or(
-              lt(approvals.decidedAt, at),
-              and(eq(approvals.decidedAt, at), lt(approvals.id, id!))
-            ),
-        // A later decline of the same package in the same folder replaces this one.
-        sql`NOT EXISTS ${db
-          .select({ id: newer.id })
-          .from(newer)
-          .where(
-            and(
-              declined(newer),
-              sql`${hookField(newer, 'projectPath')} = ${hookField(approvals, 'projectPath')}`,
-              sql`${hookField(newer, 'packageName')} = ${hookField(approvals, 'packageName')}`,
-              or(
-                gt(newer.decidedAt, approvals.decidedAt),
-                and(eq(newer.decidedAt, approvals.decidedAt), gt(newer.id, approvals.id))
-              )
-            )
-          )}`,
-        // A granted follow-up is no longer an off-hooks recovery row. Its denial
-        // remains in SQLite for audit; a new refusal has its own newer history row.
-        sql`NOT EXISTS ${db
-          .select({ id: answered.id })
-          .from(answered)
-          .where(
-            and(
-              eq(answered.capabilityId, HOOKS),
-              eq(answered.state, 'granted'),
-              eq(answered.retryOf, approvals.id)
-            )
-          )}`
+        eq(answered.capabilityId, HOOKS),
+        eq(answered.state, 'granted'),
+        eq(answered.retryOf, approvals.id)
       )
-    )
-    .orderBy(desc(approvals.decidedAt), desc(approvals.id))
-    .limit(page.limit + 1)
-    .all();
-  const shown = rows.slice(0, page.limit);
-  const last = shown.at(-1);
+    )}`;
+  const shown: ApprovalRow[] = [];
+  let after = page.after;
+  let scanned = 0;
+  let exhausted = false;
+  while (shown.length <= page.limit && scanned < SCAN_CAP) {
+    const want = Math.min(page.limit + 1, SCAN_CAP - scanned);
+    const chunk = db
+      .select()
+      .from(approvals)
+      .where(
+        and(
+          eq(approvals.capabilityId, HOOKS),
+          eq(approvals.state, 'denied'),
+          declinedAfter(after),
+          notAnswered
+        )
+      )
+      .orderBy(desc(approvals.decidedAt), desc(approvals.id))
+      .limit(want)
+      .all();
+    for (const row of chunk) {
+      scanned++;
+      after = [row.decidedAt ?? '', row.id];
+      if (!replacedByLater(db, row)) shown.push(row);
+      if (shown.length > page.limit) break;
+    }
+    if (chunk.length < want) {
+      exhausted = true;
+      break;
+    }
+  }
+  const rows = shown.slice(0, page.limit);
+  const last = rows.at(-1);
+  const next: DeclinedHookKey | null =
+    shown.length > page.limit && last
+      ? [last.decidedAt ?? '', last.id]
+      : !exhausted && scanned >= SCAN_CAP && after
+        ? after
+        : null;
   const running = runningReviews(db);
   return {
-    approvals: shown.map((row) => declinedHookCard(db, toCard, running, row)),
-    next: rows.length > page.limit && last ? ([last.decidedAt ?? '', last.id] as const) : null,
+    approvals: rows.map((row) => declinedHookCard(db, toCard, running, row)),
+    next,
   };
 }
 

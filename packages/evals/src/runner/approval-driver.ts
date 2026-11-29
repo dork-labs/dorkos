@@ -371,16 +371,24 @@ export class ApprovalDriver {
   private async pollPendingApprovals(): Promise<void> {
     const target = this.options.policy.capability;
     if (!target || !this.running) return;
-    let pending: PendingApprovalShape[];
+    const pending: PendingApprovalShape[] = [];
     try {
-      // One page of 200 (DOR-4982) holds every approval one eval run raises.
-      const res = await fetch(`${this.options.baseUrl}/api/approvals/pending?limit=200`);
-      if (!res.ok) {
-        this.entries.errors.push(`GET /api/approvals/pending returned ${res.status}`);
-        return;
-      }
-      const body = (await res.json()) as { approvals?: unknown };
-      pending = Array.isArray(body.approvals) ? (body.approvals as PendingApprovalShape[]) : [];
+      // The list comes a page at a time, oldest first (DOR-4982): read every
+      // page, or the newest card (the one this case waits on) is the one missed.
+      let cursor: string | null = null;
+      do {
+        const query = `limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+        const res = await fetch(`${this.options.baseUrl}/api/approvals/pending?${query}`);
+        if (!res.ok) {
+          this.entries.errors.push(`GET /api/approvals/pending returned ${res.status}`);
+          return;
+        }
+        const body = (await res.json()) as { approvals?: unknown; nextCursor?: unknown };
+        if (Array.isArray(body.approvals))
+          pending.push(...(body.approvals as PendingApprovalShape[]));
+        const next = typeof body.nextCursor === 'string' ? body.nextCursor : null;
+        cursor = next !== cursor ? next : null;
+      } while (cursor);
     } catch (err) {
       this.entries.errors.push(`GET /api/approvals/pending failed: ${message(err)}`);
       return;

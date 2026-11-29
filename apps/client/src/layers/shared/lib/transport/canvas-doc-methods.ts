@@ -122,7 +122,10 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
         return page;
       };
       const { rows } = await readAllPages(read, (page) => page.items, '/canvas/docs/work');
-      return { documentId, items: rows };
+      // Items go by when they last changed, so one updated mid-read can repeat: keep the first.
+      const seen = new Set<string>();
+      const items = rows.filter((item) => !seen.has(item.batchId) && !!seen.add(item.batchId));
+      return { documentId, items };
     },
     async replayCanvasDocWork(
       documentId: string,
