@@ -119,10 +119,17 @@ describe('a held trigger is a waiting run', () => {
     before.h.record.worker.stop();
     const second = gatedRunner();
     const after = boot(second, { db: before.h.db, rooms: [a!, b!], runNow: clock });
+    // Past room B's backoff but inside A's lease: B is asked about again, and
+    // the dead boot's run still holds the agent's one place (rebuilt at boot).
+    skew += 2_000;
+    await after.h.record.worker.runOnce();
     await hops();
-    // The dead boot's run holds its slot until recovery retires it.
     expect(second.turns).toHaveLength(0);
-    expect(after.runOf(b!)).toMatchObject({ status: 'queued' });
+    expect(after.runOf(b!)).toMatchObject({ status: 'queued', waitReason: 'agent_busy' });
+    expect(
+      (after.h.record.effects.openStartOf(after.runOf(b!)!.id)?.outcome as { busyRetries?: number })
+        ?.busyRetries
+    ).toBeGreaterThanOrEqual(2);
 
     skew += RUN_LEASE_MS + 1_000;
     await after.h.record.worker.runOnce();

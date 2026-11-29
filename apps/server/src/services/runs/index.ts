@@ -334,7 +334,12 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       const slotted = seat();
       if (!slotted) return;
       const holders = store.liveRunsOfOrigin('room').flatMap((run) => {
-        const room = StartPayloadSchema.safeParse(effects.openStartOf(run.id)?.payload);
+        // Its start is done once it started: read the saved one in whatever state.
+        const start = effects
+          .listForRun(run.id)
+          .filter((effect) => effect.kind === 'start_turn')
+          .at(-1);
+        const room = StartPayloadSchema.safeParse(start?.payload);
         const of = room.success ? (room.data.roomTrigger ?? room.data.room) : undefined;
         return of
           ? [{ runId: run.id, roomId: of.roomId, authorId: of.authorId, agentPath: of.agentPath }]

@@ -183,6 +183,9 @@ describe('the slots rebuilt at boot', () => {
     const live = save('room-a');
     const waiting = save('room-b');
     record.store.move(record.store.get(live.id)!, 'starting', record.store.lease());
+    // Started, so its start_turn is done: the rebuild reads the saved start anyway.
+    record.store.move(record.store.get(live.id)!, 'started', { startedAt: record.store.stamp() });
+    expect(record.effects.openStartOf(live.id)).toBeUndefined();
     record.rebuildRoomSlots();
     expect(taken).toEqual([{ runId: live.id, roomId: 'room-a', authorId: 'ana', agentPath: ANA }]);
     expect(taken.map((h) => h.runId)).not.toContain(waiting.id);

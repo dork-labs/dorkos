@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(rooms): a busy agent's room message waits its turn as a saved run (DOR-5532)"
+  - "fix(runs): the room's slots are rebuilt at boot for a run that had already started (DOR-5532)"
 ---
 
 ### Changed
