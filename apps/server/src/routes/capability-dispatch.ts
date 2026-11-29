@@ -65,11 +65,11 @@ import {
   clearsTheAgentBar,
   frontDoorRefusal,
   presentsProgram,
-  presentsProgramCredential,
   readCallerAuthority,
   refuseFrontDoorChange,
   refuseUnlessAccountOwner,
 } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldWifiOwner, personProof } from '../services/todos/caller.js';
 import type { RequestFacts } from '../http/request-facts.js';
@@ -92,6 +92,7 @@ import {
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
 import { assessPerson } from '../lib/http/person-bar.js';
+import { callerOfRequest } from './capability-caller.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -414,7 +415,7 @@ async function invokeAs(
       ? personCaller(
           {
             ...readCallerAuthority(facts),
-            authorizationPresented: facts.headers.authorization !== undefined,
+            authorizationPresented: presentsProgramCredential(facts),
           },
           restRead && !presentsProgramCredential(facts)
             ? { readGroup: readGroupOf(facts) }
@@ -422,6 +423,7 @@ async function invokeAs(
         )
       : undefined;
 
+  const callerPass = callerOfRequest(facts);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -430,6 +432,7 @@ async function invokeAs(
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
       ...(user ? { userId: user.userId } : {}),
+      ...(callerPass ? { callerPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),

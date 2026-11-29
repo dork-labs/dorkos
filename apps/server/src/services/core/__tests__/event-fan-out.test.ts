@@ -226,7 +226,11 @@ describe('EventFanOut', () => {
   describe('addressed broadcasts', () => {
     /** An audience only the person at the app passes. */
     const operatorOnly = (principal: CallerPrincipal) => principal.kind === 'operator';
-    const program = (userId: string): PersonPrincipal => ({ kind: 'program', userId });
+    const program = (userId: string): PersonPrincipal => ({
+      kind: 'program',
+      userId,
+      keyId: 'key-1',
+    });
 
     it('sends an UNaddressed broadcast to every client, whatever their principal', () => {
       // All but one event on this bus mean "everyone", and that has to keep
@@ -367,7 +371,7 @@ describe('EventFanOut', () => {
       // reach it.
       const seen: string[] = [];
       const unsub = eventFanOut.subscribe((name) => seen.push(name));
-      addTrackedClient(createMockClient(), { kind: 'program', userId: 'u1' });
+      addTrackedClient(createMockClient(), { kind: 'program', userId: 'u1', keyId: 'key-1' });
       try {
         eventFanOut.broadcast('config_changed', { sections: ['ui'] }, () => false);
         expect(seen).toEqual(['config_changed']);

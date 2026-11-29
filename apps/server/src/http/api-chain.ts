@@ -40,6 +40,7 @@
  *
  * @module http/api-chain
  */
+import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
 import type { HttpBindings } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
@@ -94,10 +95,11 @@ export interface ApiVariables extends RequestFactsVariables {
   /** The request's audit scope, entered by the audit-actor step. */
   auditScope?: AuditActorContext;
   /**
-   * Set by the `/mcp` authorizer when the caller presented the per-install
-   * local token. The audit actor reads it lazily, after that authorizer ran.
+   * Set by the `/mcp` authorizer when a peer credential admitted the call (the
+   * override key, the legacy key, the local token). The audit actor reads it
+   * lazily, after that authorizer ran.
    */
-  mcpLocalToken?: boolean;
+  mcpPeer?: PeerCredential;
 }
 
 /** The Hono environment of every route behind this chain. */
@@ -241,7 +243,12 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
       isOAuthCallbackArrival(c.req.method, c.req.path) && requestClass.kind === 'this-computer'
         ? 'open'
         : decideGateAccess(requestClass, readGatePosture());
-    const decision = await decideSessionGate(c.req.method, c.req.path, facts, access);
+    const decision = await decideSessionGate(
+      c.req.method,
+      c.req.path,
+      { ...facts, rawHeaders: c.env.incoming.rawHeaders },
+      access
+    );
     if (!decision.allowed) {
       // An agent computer's hub-owned write is `403 forbidden`. The 401 keeps the
       // login gate's own `AUTH_REQUIRED` body, which every sign-in surface reads.
@@ -349,8 +356,8 @@ const enterAuditScope: MiddlewareHandler<ApiEnv> = async (c, next) => {
     get agentIdentity() {
       return c.get('agentIdentity');
     },
-    get mcpLocalToken() {
-      return c.get('mcpLocalToken');
+    get mcpPeer() {
+      return c.get('mcpPeer');
     },
   });
   if (!scope) return next();

@@ -63,11 +63,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // +4 relevant/ordinary/inSession/external for the four core tools, likewise (C9b-2,
         // DOR-5483); none has a default.
         // +4 relevant/ordinary/inSession/external for the four chat-connection tools, likewise
-        // (C9b-3); none has a default.
-        relevant: 150,
-        ordinary: 138,
-        inSession: 137,
-        external: 105,
+        // (C9b-3), and +2 for the two trace tools (C9b-4); none has a default.
+        relevant: 152,
+        ordinary: 140,
+        inSession: 139,
+        external: 107,
         private: 12,
         defaultNodes: 38,
         topDefaultFields: 24,

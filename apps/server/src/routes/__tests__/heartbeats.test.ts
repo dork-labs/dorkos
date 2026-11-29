@@ -38,6 +38,7 @@ import { heartbeatStatus } from '../../services/heartbeats/heartbeat-status.js';
 import { RaiseStore } from '../../services/heartbeats/raises/raise-store.js';
 import { measureAgent } from '../../services/heartbeats/measures/measures.js';
 import type { Db } from '@dorkos/db';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const target = swappableServer();
 let root: string;
@@ -99,6 +100,9 @@ afterEach(async () => {
   vi.useRealTimers();
   await rm(root, { recursive: true, force: true });
 });
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
 
 describe('GET /api/agents/:agentId/heartbeat', () => {
   it('answers how the agent wakes, its next beat, its last beats and what is held for people', async () => {

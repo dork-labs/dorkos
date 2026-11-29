@@ -17,11 +17,8 @@ import { logger } from '../lib/logger.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { holdForStepUp } from './step-up-guard.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
-import {
-  presentsProgramCredential,
-  refuseUnlessAccountOwner,
-  requirePersonAtThisComputer,
-} from '../lib/caller-authority.js';
+import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { AdapterError, type AdapterManager } from '../services/relay/adapter-manager.js';
 import type { AdapterErrorCode } from '../services/relay/adapter-error.js';

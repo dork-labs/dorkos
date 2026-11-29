@@ -138,7 +138,7 @@ describe('config_changed', () => {
 
   it('reaches a person and a program', () => {
     const operator = connect({ kind: 'operator' });
-    const program = connect({ kind: 'program', userId: 'user-1' });
+    const program = connect({ kind: 'program', userId: 'user-1', keyId: 'key-1' });
 
     manager.setDot('runtimes.default', 'codex');
 

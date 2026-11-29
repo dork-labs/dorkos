@@ -15,6 +15,7 @@ import { ConnectorOperatorQueryError } from '../../services/connectors/resources
 import { ConnectorSessionAccessError } from '../../services/connectors/resources/session-access-service.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 import { logger } from '../../lib/logger.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install. The routes' own
@@ -29,6 +30,9 @@ const fixtureTarget = swappableServer();
 /** The hand group and its account doors on the mount (DOR-4978), in the app's order. */
 type Deps = ConnectorResourcesRouterDeps & ConnectionOwnerDeps;
 const groups = (deps: Deps) => withOwnerDoors(createConnectorResourcesRoutes, deps);
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'program-key', keyId: 'key-program-key', userId: 'user-program' }]);
 
 describe('connector resource routes', () => {
   let deps: Deps;

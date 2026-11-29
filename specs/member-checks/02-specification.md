@@ -325,7 +325,7 @@ The type lives in `packages/shared/src/permissions/member-check.ts` beside the p
 
 ### 5.2 The one builder, and who calls it
 
-Item 10's spec (§6.2) puts one builder beside the request facts in `services/core/capabilities/context/request-facts.ts`, which derives `context.caller` and the context's other request-derived fields from the same facts. **The same module holds the space builder**, `spaceInCall()`. Whichever of this spec's G3 and item 10's D7 lands first creates the module; the other adds its part.
+Item 10's spec (§6.2) puts one builder beside the request facts in `services/core/capabilities/context/request-facts.ts`, which derives `context.caller` and the context's other request-derived fields from the same facts. **The same module holds the space builder**, `spaceInCall()`. Whichever of this spec's G3 and item 10's D7 lands first creates the module; the other adds its part. **Item 10's D1 (DOR-5313) landed first:** the caller builder is `buildCaller` in `services/core/capabilities/context/caller.ts`, beside the request facts, and G3 adds `spaceInCall()` beside it. Before D7, D1's builder already reads the order of §6.2 item 4 for HTTP calls, so G3 does not build that reading again.
 
 **`registry.invoke` calls the space builder itself, on every call and on every role, before step 1 of §1.5, and sets `context.space` from it. A value a caller put on the context is ignored.** (On an agent computer the gate then does not read it, §5.3.) So every caller of `invoke` gets the space without passing one, and none can choose it. The callers, and what each gets:
 

@@ -298,7 +298,7 @@ describe('who the Ask actually reaches on the wire', () => {
   /** The two kinds of reader the stream admits: the app, and a program with a key. */
   const PEOPLE: readonly PersonPrincipal[] = [
     { kind: 'operator' },
-    { kind: 'program', userId: 'user_owner' },
+    { kind: 'program', userId: 'user_owner', keyId: 'key-1' },
   ];
 
   it('tells every person about their own chat: its status, its Ask and its title', async () => {

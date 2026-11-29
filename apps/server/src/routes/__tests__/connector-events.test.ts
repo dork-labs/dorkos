@@ -12,6 +12,7 @@ import { ConnectorSubscriptionStore } from '../../services/connectors/events/sub
 import { ConnectorSubscriptionService } from '../../services/connectors/events/subscription-service.js';
 import { ConnectorEventGrantService } from '../../services/connectors/events/grant-service.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install. The routes' own
@@ -167,6 +168,10 @@ async function creation() {
     requestId: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
   };
 }
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'synthetic', keyId: 'key-synthetic', userId: 'user-program' }]);
+
 describe('owner notification HTTP boundary', () => {
   it('finishes a pending owner-created subscription after provider recovery and service restart', async () => {
     const f = fixture();

@@ -690,6 +690,11 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'apps/server/src/routes/a.ts',
     'apps/server/src/middleware/mcp-auth.ts',
     'apps/server/src/middleware/host-guard.ts',
+    // Who a caller is (DOR-5313): the principal, the program-credential headers
+    // the session gate checks, and the audit actor's shape.
+    'apps/server/src/lib/caller-principal.ts',
+    'apps/server/src/lib/http/program-credential.ts',
+    'packages/shared/src/audit-schemas.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
@@ -724,6 +729,10 @@ test('workflow path list covers Security’s complete list and both sides of ren
     );
   }
   assert.equal(touchesSecurity([{ filename: 'packages/shared/src/schemas.tsx' }], pattern), false);
+  assert.equal(
+    touchesSecurity([{ filename: 'apps/server/src/lib/caller-principals.ts' }], pattern),
+    false
+  );
 });
 
 test('workflow path list covers who a turn or a schedule runs as (DOR-3640)', () => {

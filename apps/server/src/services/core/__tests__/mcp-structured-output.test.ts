@@ -173,6 +173,7 @@ describe('external MCP structured-output tools (real tools/call pipeline)', () =
       } as unknown as AgentToolDeps['taskStore'],
       tasksReach: createTaskToolReach(),
       coreReach: createCoreToolReach(),
+      relayCore: {} as unknown as AgentToolDeps['relayCore'],
       traceStore: {
         getMetrics: () => METRICS,
       } as unknown as AgentToolDeps['traceStore'],

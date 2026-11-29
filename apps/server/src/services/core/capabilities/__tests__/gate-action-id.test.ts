@@ -32,6 +32,7 @@ import {
 } from '../../../tasks/agent-tools/task-agent-capabilities.js';
 import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
+import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import {
   gatedTaskTools,
   taskToolRegistry,
@@ -75,6 +76,8 @@ describe('term 1: a closed list', () => {
       'relay_enable_adapter',
       'relay_disable_adapter',
       'relay_reload_adapters',
+      'relay_get_trace',
+      'relay_get_metrics',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
@@ -120,6 +123,7 @@ describe('term 1: a closed list', () => {
       ...tasksAgentToolsDomain.capabilities,
       ...coreAgentToolsDomain.capabilities,
       ...relaySettingsAgentToolsDomain.capabilities,
+      ...relayTraceAgentToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
@@ -135,6 +139,8 @@ describe('term 1: a closed list', () => {
       ['relay.enable_adapter', 'relay_enable_adapter'],
       ['relay.disable_adapter', 'relay_disable_adapter'],
       ['relay.reload_adapters', 'relay_reload_adapters'],
+      ['relay.get_trace', 'relay_get_trace'],
+      ['relay.get_metrics', 'relay_get_metrics'],
     ]);
   });
 });

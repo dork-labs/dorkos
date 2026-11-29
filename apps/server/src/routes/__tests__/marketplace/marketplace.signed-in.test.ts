@@ -28,7 +28,11 @@ import {
 
 const h = useMarketplaceRoutes();
 
-const API_KEY = { userId: 'user_program', credential: 'api-key' } as const;
+const API_KEY = {
+  userId: 'user_program',
+  credential: 'api-key',
+  credentialId: 'key-1',
+} as const;
 const COOKIE = { userId: 'user_owner', credential: 'cookie' } as const;
 
 beforeEach(() => {

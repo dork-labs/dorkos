@@ -338,7 +338,13 @@ describe('GET /api/notifications', () => {
     await seed(1);
     const res = await request(
       fixtureTarget.mount(
-        buildApp({ user: { userId: 'user_program', credential: 'api-key' } as RequestUser })
+        buildApp({
+          user: {
+            userId: 'user_program',
+            credential: 'api-key',
+            credentialId: 'key-program',
+          } as RequestUser,
+        })
       )
     ).get('/api/notifications');
 
@@ -449,7 +455,11 @@ describe('marking notifications read', () => {
   it('refuses a program holding an API key: seeing is not the same as having seen', async () => {
     const ids = await seed(1);
     const app = buildApp({
-      user: { userId: 'user_program', credential: 'api-key' } as RequestUser,
+      user: {
+        userId: 'user_program',
+        credential: 'api-key',
+        credentialId: 'key-program',
+      } as RequestUser,
     });
 
     const res = await request(fixtureTarget.mount(app)).patch(`/api/notifications/${ids[0]}`);

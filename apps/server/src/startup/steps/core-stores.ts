@@ -109,6 +109,7 @@ import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ServerRefs } from '../server-refs.js';
 import { wireScheduledChatMoves } from '../space-views.js';
+import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -375,8 +376,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   }
   // The desktop window signs in by itself (F3): its shell mints a code here
   // over the process channel (`services/core/auth/desktop-sign-in.ts`).
+  // The owner's account id, read once here and handed on: the desktop sign-in,
+  // and the capability caller's person (`routes/capability-caller.ts`, DOR-5313).
+  const ownerAccountId = () => readOwnerAccount()?.id ?? null;
+  setCallerOwnerReader(ownerAccountId);
   exposeDesktopSignInMint({
-    ownerId: () => readOwnerAccount()?.id ?? null,
+    ownerId: ownerAccountId,
     asksOnThisComputer: () => readGatePosture().askOnThisComputer,
   });
   setRemoteCommunityDb(db);

@@ -45,6 +45,19 @@ export type PersonRequestFacts = Pick<RequestFacts, 'headers' | 'peerAddress' | 
 /** Who a credential proved, and which credential proved it (the session gate's `user`). */
 export type PersonGateUser = NonNullable<RequestFacts['user']>;
 
+/**
+ * What the key a request presents proves (DOR-5313): no DorkOS credential, one
+ * live per-user key and the program it names, or a refusal (`401`), the same
+ * for every way a key fails.
+ */
+export type PresentedKeyAnswer =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'program'; readonly user: PersonGateUser }
+  | { readonly kind: 'refused' };
+
+/** A request's facts as the presented-key check reads them, raw headers included. */
+export type PresentedKeyFacts = PersonRequestFacts & { readonly rawHeaders?: readonly string[] };
+
 /** A `stream` a client reopens when it drops, or a `terminal` holding a shell. */
 export type LiveConnectionKind = 'stream' | 'terminal';
 
@@ -98,6 +111,13 @@ export interface PersonGate {
    * @param facts - The request's facts.
    */
   verifyPerson(facts: PersonRequestFacts): Promise<PersonGateUser | null>;
+  /**
+   * The key a request presents, checked in every posture exactly as at the
+   * HTTP gate (DOR-5313). Never throws. Unwired: refused.
+   *
+   * @param facts - The request's facts, raw headers included.
+   */
+  checkPresentedKey(facts: PresentedKeyFacts): Promise<PresentedKeyAnswer>;
   /**
    * Register one live thing a cookie session holds open, so ending the
    * sign-in closes it. Unwired: `close` runs at once.
@@ -155,6 +175,7 @@ export interface PersonGate {
 export const UNWIRED_PERSON_GATE: PersonGate = Object.freeze({
   accessFor: () => 'refused' as const,
   verifyPerson: async () => null,
+  checkPresentedKey: async () => ({ kind: 'refused' as const }),
   registerLiveConnection: (_sessionId: string, _userId: string, close: () => void) => {
     try {
       close();

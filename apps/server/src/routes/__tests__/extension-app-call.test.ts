@@ -14,6 +14,7 @@ import { Router } from 'express';
 import type { ExtensionManifest } from '@dorkos/extension-api';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { createTestDb } from '@dorkos/test-utils/db';
 import { AccountIds } from '../../services/audit/account-ids.js';
 
 /** What the real audit trail handed its log, one entry per recorded event. */
@@ -26,9 +27,9 @@ beforeAll(() => {
   initConfigManager(configDir);
   initAuditTrail({
     log: { record: recordAudit } as never,
-    // These calls name a person or an app, never an agent's home, so no database is read.
+    // A program's name is read from its key's row (DOR-5313), so the store is real.
     accounts: new AccountIds({
-      db: {} as never,
+      db: createTestDb(),
       installId: 'inst-1',
       readOwnerAccount: () => null,
     }),
@@ -94,7 +95,9 @@ const fixtureTarget = swappableServer();
 const server = fixtureTarget.server;
 
 /** The person the session gate proved, per request: a cookie session by default. */
-let user: { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let user:
+  | { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string; sessionId?: string }
+  | undefined;
 
 beforeEach(() => {
   seen.length = 0;
@@ -334,7 +337,7 @@ describe('who the calling app is (Security 2026-11-10)', () => {
 
   it('refuses an API key that mints, or sends a token or the header', async () => {
     const token = await mint('reports');
-    user = { userId: 'u1', credential: 'api-key' };
+    user = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
     const minted = await mintRequest('reports');
     expect(minted.status).toBe(403);
     const withToken = await request(server)

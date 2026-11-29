@@ -136,7 +136,8 @@ describe('who may turn an extension on or off', () => {
     updateCwd: ReturnType<typeof vi.fn>;
   };
   /** Stands in for `sessionGate`'s resolved user, when login is on. */
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
   /** Every Activity event the router emitted during one case. */
   let emitted: Array<{ actorType: string; actorLabel: string }>;
 
@@ -322,7 +323,7 @@ describe('who may turn an extension on or off', () => {
 
     it('is REFUSED with login on when it holds only an API key', async () => {
       state.authEnabled = true;
-      signedInUser = { userId: 'u1', credential: 'api-key' };
+      signedInUser = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
 
       const res = await request(fixtureServer).put('/api/extensions/my-ext/enabled').send({});
 

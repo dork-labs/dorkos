@@ -275,11 +275,13 @@ describe.each(ROWS)('the %s bar with the front-door hold, through %s', (bar, doo
       expect(admitsConfirm(heldId, confirming(heldId, { 'x-api-key': 'dork_made_up' }))).toBe(
         false
       );
+      // Beside the owner's session, the key never reaches the step-up: the gate
+      // refuses two callers in one request (DOR-5313).
       const res = await owner
         .call('post', `/api/step-up/${heldId}/password`)
         .set('Authorization', 'Bearer dork_made_up')
         .send({ password: 'made-up-correct-horse-battery' });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(401);
     }
     expect(ran).toHaveLength(0);
     const done = await owner.confirm(heldId);

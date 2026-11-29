@@ -10,6 +10,8 @@ vi.mock('../../auth/index.js', () => ({
 }));
 vi.mock('../../auth/session-gate.js', () => ({
   verifyRequestAuth: vi.fn(),
+  // A presented key's own rows are `presented-key.integration.test.ts`, on real keys.
+  checkPresentedKey: vi.fn(async () => ({ kind: 'none' })),
 }));
 
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
@@ -114,7 +116,11 @@ describe('authorizeStreamUpgrade', () => {
 
   it('accepts a per-user API key exactly as the HTTP gate does', async () => {
     configGet.mockReturnValue({ enabled: true });
-    verifyRequestAuth.mockResolvedValue({ userId: 'user-1', credential: 'api-key' });
+    verifyRequestAuth.mockResolvedValue({
+      userId: 'user-1',
+      credential: 'api-key',
+      credentialId: 'key-1',
+    });
 
     const result = await authorizeStreamUpgrade(
       upgrade({ authorization: 'Bearer key' }),

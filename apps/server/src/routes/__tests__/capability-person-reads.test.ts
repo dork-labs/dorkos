@@ -171,6 +171,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
         c.set('user', {
           userId: 'owner',
           credential: caller.credential,
+          ...(caller.credential === 'api-key' && { credentialId: 'key-1' }),
           sessionId: c.req.header('X-Test-Sign-In') ?? caller.sessionId ?? 's',
           route: 'wifi',
         });
@@ -190,6 +191,15 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('forbidden');
     expect(res.body.detail).toMatch(/block/i);
+  };
+
+  /**
+   * The session gate's `401`: a program credential header that is not one live
+   * per-user key is refused before any route, login off too (DOR-5313).
+   */
+  const expectGateRefused = (res: { status: number; body: { code?: string } }) => {
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('AUTH_REQUIRED');
   };
 
   const personReads = () => audited.filter((event) => event.action === PERSON_READ_ACTION);
@@ -223,19 +233,24 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
   });
 
   it('refuses a caller with an API key header', async () => {
-    expectBlocked(await request(serve()).get('/api/todos').set('X-API-Key', 'a-key'));
+    expectGateRefused(await request(serve()).get('/api/todos').set('X-API-Key', 'a-key'));
   });
 
   it('refuses a per-user API key where login is on', async () => {
     expectBlocked(await request(serve(gated({ credential: 'api-key' }))).get('/api/todos'));
   });
 
-  it('refuses any Authorization header', async () => {
-    expectBlocked(await request(serve()).get('/api/todos').set('Authorization', 'Basic eDp5'));
+  it('refuses an Authorization header that is no Bearer key', async () => {
+    expectGateRefused(await request(serve()).get('/api/todos').set('Authorization', 'Token eDp5'));
+  });
+
+  it('ignores a tunnel’s Basic auth: it is no DorkOS credential, so the person reads', async () => {
+    const res = await request(serve()).get('/api/todos').set('Authorization', 'Basic eDp5');
+    expect(res.status).toBe(200);
   });
 
   it('refuses a Proxy-Authorization header', async () => {
-    expectBlocked(
+    expectGateRefused(
       await request(serve()).get('/api/todos').set('Proxy-Authorization', 'Basic eDp5')
     );
   });

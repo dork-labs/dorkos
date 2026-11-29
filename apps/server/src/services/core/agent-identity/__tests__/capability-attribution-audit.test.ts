@@ -183,8 +183,18 @@ describe('capability calls in the audit log', () => {
       actor: { accountId: 'install:inst-1', kind: 'person' as const, name: 'Owner' },
       surface: 'app' as const,
     };
-    // With login off a key-only caller passes the bar; it acted, not the owner.
-    await runWithAuditActor(owner, () =>
+    // With login off a key-only caller passes the bar; it acted, not the owner. The
+    // gate verified its key (DOR-5313), so the request's scope is that program.
+    const program = {
+      actor: {
+        accountId: 'install:inst-1',
+        kind: 'program' as const,
+        name: 'Nightly report',
+        programId: 'key-nightly',
+      },
+      surface: 'http' as const,
+    };
+    await runWithAuditActor(program, () =>
       registry.invoke('demo.barred', {}, { personBar: personBarPassed('program') })
     );
     await flush();
@@ -200,8 +210,8 @@ describe('capability calls in the audit log', () => {
       .from(auditEvents)
       .all()
       .filter((row) => row.action === 'capability.invoked');
-    expect(invoked.map((row) => [row.actorKind, row.actorName])).toEqual([
-      ['system', PROGRAM_ACTOR_LABEL],
+    expect(invoked.map((row) => [row.actorKind, row.actorName, row.actorProgramId])).toEqual([
+      ['program', 'Nightly report', 'key-nightly'],
     ]);
 
     // The person in the app is named as the hand route named them: You, the owner.

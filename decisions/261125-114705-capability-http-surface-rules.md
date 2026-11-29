@@ -42,6 +42,12 @@ Each was decided with Security (t1j) on DOR-4978 and is enforced by code and a p
 7. **Capability inputs are describable as JSON Schema**, with no transforms. The catalog and the API document render them, so a value is converted inside the handler.
 8. **A new folder of capability definitions** (`services/core/*-doors/`) joins Security's path pattern in the same pull request that creates it. The release lead confirms its side of the computer wall.
 
+## Amendment (2026-11-28, DOR-5313): `context.caller`
+
+Added to decision 2, as spec `send-to-an-agent` §18.10 wrote it, and taking effect with that spec's step D1, which built it (the spec said D7; D1 landed first). Security (t1j) and the architect (t1m) ruled on it on DOR-5313.
+
+One more server-made value sits beside the request facts: `context.caller`. It is a server-set typed union: person, agent, program, peer, each with its id. It never holds a key, a token, an address or a raw header, and a program's key never reaches a handler. It is filled only by the HTTP dispatcher, the outside MCP projection and the A2A routes, each from what its own gate verified, and never from a header, an input field or a tool argument. One builder derives it (`services/core/capabilities/context/caller.ts`) and mints it as a frozen pass that `registry.invoke` alone opens, so a caller built anywhere else is dropped. Unlike the yes/no facts it is also set on the outside MCP server and on A2A, which have their own gate. It is absent on in-session and in-process calls, and for an agent token that does not resolve, where a handler that needs it answers `caller_unidentified`. A handler that needs to know who is calling reads it. Spec `send-to-an-agent` §6.2 defines it and its order of kinds. D1 wires the HTTP dispatcher; the outside MCP projection and A2A set theirs in their own steps (D11, D12).
+
 ## Amendments (2026-11-29, a moved route keeps its Wi-Fi reach)
 
 Decided with Security (t2d) and the architect (t1m) on DOR-4978, before the Wi-Fi batches move.
