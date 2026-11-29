@@ -40,6 +40,7 @@ export const OPERATION_ROUTES = {
   "capabilities.get": { method: "GET", path: "/capabilities" },
   "capabilities.invoke": { method: "POST", path: "/capabilities/{id}/invoke" },
   "capabilities.list": { method: "GET", path: "/capabilities/catalog" },
+  "chat.view_received_message": { method: "GET", path: "/chat-messages/{messageId}" },
   "cloud.cancelLink": { method: "POST", path: "/cloud/link/cancel" },
   "cloud.check_account_link": { method: "POST", path: "/cloud/account-link/checks" },
   "cloud.createAccountDeletion": { method: "POST", path: "/cloud/account/deletion" },

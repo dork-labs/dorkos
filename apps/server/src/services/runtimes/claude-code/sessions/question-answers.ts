@@ -22,25 +22,6 @@
 import type { QuestionItem } from '@dorkos/shared/types';
 
 /**
- * Normalize a single canonical answer value to a comma-separated display string.
- *
- * New clients already send multi-select answers comma-joined. This also tolerates
- * the legacy `JSON.stringify(array)` encoding that older clients produced, so a
- * version-skewed client never surfaces raw JSON to the agent.
- */
-function normalizeAnswerValue(value: string): string {
-  if (value.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(value);
-      if (Array.isArray(parsed)) return parsed.join(', ');
-    } catch {
-      // Not JSON — fall through and use the value verbatim.
-    }
-  }
-  return value;
-}
-
-/**
  * Translate DorkOS canonical answers into the SDK's question-text-keyed format
  * for injection into an `AskUserQuestion` tool's `updatedInput`.
  *
@@ -59,10 +40,8 @@ export function toSdkQuestionAnswers(
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(answers)) {
     const question = /^\d+$/.test(key) ? questions[Number(key)] : undefined;
-    // Only multi-select values can carry the legacy JSON-array encoding. Never
-    // reinterpret a single-select freeform answer that merely looks like JSON.
-    const normalized = question?.multiSelect ? normalizeAnswerValue(value) : value;
-    out[question ? question.question : key] = normalized;
+    // Values pass through as typed: a multi-select answer arrives comma-joined.
+    out[question ? question.question : key] = value;
   }
   return out;
 }

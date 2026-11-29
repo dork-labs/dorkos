@@ -225,8 +225,8 @@ prints its digest of the shared queue first and again right above the prompt; Do
 unless it and the PR numbers equal Security's post, so a line slipped in by anyone else is
 visible. For every PR it shows title, full head SHA and the changed files,
 flagging `!` never-batch paths and `*` paths the gate pattern marks sensitive (the helper carries a
-verbatim copy, pinned to `.github/scripts/fixtures/security-path-pattern.regex` by tests on both
-sides). Everything shown is built from GitHub with terminal control and bidi characters stripped.
+verbatim copy of the list's entries, one per line, joined with `|` as the gate joins them, pinned
+to `.github/scripts/fixtures/security-path-pattern.regex` by tests on both sides). Everything shown is built from GitHub with terminal control and bidi characters stripped.
 The file list comes from immutable SHAs: `git/ref/heads/main` gives B, then `compare/B...<sha>`
 (base commit must equal B); a force-push during the run cannot change it. It drops any PR that is
 closed, not based on `main`, moved off the queued head, without a review hint, or already carrying

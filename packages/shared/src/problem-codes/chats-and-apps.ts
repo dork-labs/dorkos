@@ -178,4 +178,17 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
   { code: 'file_too_large', status: 409, title: 'A file is bigger than this room allows.' },
   { code: 'repo_cap_exceeded', status: 409, title: 'This room’s files are full.' },
   { code: 'merge_in_flight', status: 429, title: 'Another merge is running here. Try again soon.' },
+  // Reading a message sent to the calling chat (`chat.view_received_message`, DOR-3040).
+  /** Only a chat's own live turn, by its agent token, may read: no other caller, no lookup. */
+  {
+    code: 'chat_token_required',
+    status: 403,
+    title: 'Only a DorkOS chat’s own turn can read its messages.',
+  },
+  /** Every id that is not a message sent to the calling chat: one answer, whatever the reason. */
+  {
+    code: 'chat_message_not_found',
+    status: 404,
+    title: 'No message with that id was sent to this chat.',
+  },
 ] as const satisfies readonly ProblemCodeDefinition[];
