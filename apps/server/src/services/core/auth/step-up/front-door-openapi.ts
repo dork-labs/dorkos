@@ -46,18 +46,18 @@ export const HELD_WRITES = new Set([
   'post /api/session-relay/resume',
   'post /api/session-relay/passkeys/start',
   'post /api/extensions/trusted-sources',
-  'post /api/cloud/link/start',
+  'post /api/cloud/link-flows',
   'post /api/cloud/billing/{page}',
-  'post /api/cloud/account/export',
+  'post /api/cloud/account/exports',
   'post /api/cloud/account/deletion',
   'post /api/cloud/seats/{seatId}/assign',
   'put /api/cloud/credits/default',
   'post /api/cloud/communities',
   'post /api/cloud/communities/moves',
-  'post /api/cloud/communities/moves/{moveId}/upload',
+  'put /api/cloud/communities/moves/{moveId}/file',
   'post /api/cloud/communities/{communityId}/claim-link',
   'post /api/cloud/communities/{communityId}/keep',
-  'post /api/cloud/communities/{communityId}/restore',
+  'post /api/cloud/communities/{communityId}/restorations',
   'delete /api/devices/sessions/{id}',
   'post /api/devices/sign-out-all',
   // Adding or removing a sign-in check (DOR-3647).
@@ -127,6 +127,12 @@ export const HELD_WRITES = new Set([
   'put /api/connectors/spending/prices/{toolkit}',
 ]);
 
+/** The names a generated client calls the held writes documented only here by. */
+const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
+  'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
+  'post /api/cloud/communities/{communityId}/restorations': 'cloud.restore_community',
+};
+
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */
 function nativeBody(path: string): z.ZodType {
   if (path === '/api/remote-access/mode')
@@ -169,9 +175,11 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
     const [method, path] = key.split(' ') as [RouteConfig['method'], string];
     const params = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => [match[1]!, z.string()]);
     const binary = path === '/api/cloud/communities/moves';
+    const operationId = HELD_OPERATION_IDS[key];
     registry.registerPath({
       method,
       path,
+      ...(operationId ? { operationId } : {}),
       tags: [path.startsWith('/api/auth/') ? 'Auth' : 'Access'],
       summary: 'Confirm a lasting access or account change',
       description:

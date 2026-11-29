@@ -9,7 +9,7 @@
 import type { Db } from '@dorkos/db';
 
 import { logger } from '../../../../lib/logger.js';
-import { getAuth, readOwnerAccount } from '../index.js';
+import { getAuth } from '../index.js';
 import type { RecordAuditInput } from '../../../audit/audit-trail.js';
 import type { ProgramCarriedOverPayloads } from '../../../notifications/emitters/program-carried-over.js';
 import { sayCarriedOverPrograms } from './carried-over-notice.js';
@@ -29,12 +29,14 @@ import { createSavedKeyRef } from './saved-key.js';
  * @param dorkHome - The data folder, where the CLI saves its key.
  * @param say - Raises the carried-over notice; the notification service at boot.
  * @param audit - Records an audit event in the request's scope; `recordAudit` at boot.
+ * @param ownerAccountId - The owner's account id reader boot already holds, or `null` before one exists.
  */
 export function programDepsFor(
   db: Db,
   dorkHome: string,
   say: (payload: ProgramCarriedOverPayloads['program.carried_over']) => void,
-  audit: (input: RecordAuditInput) => void
+  audit: (input: RecordAuditInput) => void,
+  ownerAccountId: () => string | null
 ): { programDeps: ProgramDeps } {
   const savedKey = createSavedKeyRef(db, dorkHome);
   void savedKey.refresh();
@@ -54,7 +56,7 @@ export function programDepsFor(
     programDeps: {
       db,
       savedKey,
-      ownerId: () => readOwnerAccount()?.id,
+      ownerId: () => ownerAccountId() ?? undefined,
       createKey: async (ownerId, name) => {
         const auth = getAuth();
         if (!auth) throw noOwnerRefusal();

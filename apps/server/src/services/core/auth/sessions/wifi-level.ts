@@ -275,7 +275,7 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     // Linking mints, and unlinking clears, the account key this computer holds.
     surface: 'front-door',
     methods: 'writes',
-    pattern: /^\/api\/cloud\/(?:link\/start|unlink)$/,
+    pattern: /^\/api\/cloud\/(?:link-flows|account-link)$/,
     reason: `Change sign-ins and keys ${ON_THE_COMPUTER}`,
   },
   {

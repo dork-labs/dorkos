@@ -11,7 +11,7 @@ import { verifyRequestAuth } from '../services/core/auth/index.js';
 import { requestSessionRoute } from '../services/core/auth/sessions/session-route.js';
 import { getMcpLocalToken, getMcpLocalTokenPath } from '../services/core/auth/mcp-local-token.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../services/core/external-mcp/tool-security.js';
+import { readOnlyMcpToolNames } from '../services/core/external-mcp/tool-security.js';
 import { readJsonBody, type RequestBodyEnv } from '@dorkos/http-kit';
 
 /**
@@ -92,7 +92,7 @@ export interface McpAuthRequest {
  *     local token (acceptor 4) still works there, but nothing is tokenless.
  *   - **At this computer, `'mcp'`:** the capability carve-out on the parsed JSON-RPC
  *     body — discovery/handshake methods and read-only `tools/call`s
- *     ({@link READ_ONLY_MCP_TOOL_NAMES}) pass tokenless; everything else
+ *     ({@link readOnlyMcpToolNames}, empty until boot binds the registry) pass tokenless; everything else
  *     (mutating tools, `resources/read`, unknown methods, a batch with any
  *     guarded element, an unparseable body) is 401. **Fail-closed.**
  *   - **At this computer, `'a2a'`:** `GET` (agent-card discovery) passes; `POST`
@@ -267,7 +267,7 @@ function classifyMcpMessage(msg: unknown): boolean {
       typeof params === 'object' && params !== null
         ? (params as { name?: unknown }).name
         : undefined;
-    return typeof name === 'string' && READ_ONLY_MCP_TOOL_NAMES.has(name);
+    return typeof name === 'string' && readOnlyMcpToolNames().has(name);
   }
   return false;
 }

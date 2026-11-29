@@ -169,12 +169,12 @@ const hubLinkWriteBar: MiddlewareHandler<ApiEnv> = async (c, next) => {
     return problem(c, 'hub_linked_by_cloud', { detail: HUB_LINKED_BY_CLOUD });
   await next();
 };
-router.post('/link/start', hubLinkWriteBar);
+router.post('/link-flows', hubLinkWriteBar);
 router.post('/link/cancel', hubLinkWriteBar);
-router.post('/unlink', hubLinkWriteBar);
+router.delete('/account-link', hubLinkWriteBar);
 
-/** POST /api/cloud/link/start — begin the device flow; returns codes to display. */
-router.post('/link/start', async (c) => {
+/** POST /api/cloud/link-flows — begin the device flow; returns codes to display. */
+router.post('/link-flows', async (c) => {
   const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkStart);
   if (refusal) return sendProblem(c, refusal);
   // Linking mints, and unlinking clears, the account key this computer holds:
@@ -201,13 +201,13 @@ router.post('/link/start', async (c) => {
 });
 
 /**
- * GET /api/cloud/link/status — the live link-flow state machine.
+ * GET /api/cloud/account-link — the live link-flow state machine.
  *
  * Open to every caller, like the other reads, except for the code itself: a
  * code waiting for approval links this computer to whichever account approves
  * it, so only the person who may start a link (the owner bar) is shown it.
  */
-router.get('/link/status', (c) => {
+router.get('/account-link', (c) => {
   const { pending, ...status } = getCloudLinkManager().getStatus();
   const mayLink = refuseUnlessAccountOwner(honoRequestFacts(c)) === undefined;
   return c.json(pending && mayLink ? { ...status, pending } : status);
@@ -225,8 +225,8 @@ router.post('/link/cancel', async (c) => {
   return c.json(await getCloudLinkManager().cancelLink());
 });
 
-/** POST /api/cloud/unlink — withdraw locally before best-effort server-side revoke. */
-router.post('/unlink', async (c) => {
+/** DELETE /api/cloud/account-link — withdraw locally before best-effort server-side revoke. */
+router.delete('/account-link', async (c) => {
   const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.unlink);
   if (refusal) return sendProblem(c, refusal);
   // Linking mints, and unlinking clears, the account key this computer holds:
@@ -246,12 +246,12 @@ router.post('/unlink', async (c) => {
 router.get('/status', (c) => c.json(getCloudLinkManager().getSummary()));
 
 /**
- * POST /api/cloud/link/check — ask the DorkOS account, now, whether it still
+ * POST /api/cloud/account-link/checks — ask the DorkOS account, now, whether it still
  * accepts this computer, and answer the settled summary that results. A
  * computer whose account was deleted comes back unlinked with its key cleared;
  * a service that cannot be reached keeps the link. Never an error.
  */
-router.post('/link/check', async (c) => {
+router.post('/account-link/checks', async (c) => {
   // Owner-only, like the deletion it follows: it reaches the service on this
   // computer's key, and nothing an agent does needs it.
   const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkCheck);
@@ -478,11 +478,11 @@ router.post('/billing/:page', async (c) => {
 });
 
 /**
- * POST /api/cloud/account/export — ask for a copy of everything the account
+ * POST /api/cloud/account/exports — ask for a copy of everything the account
  * holds. When the answer already carries a download link, it is here; until
  * then, asking again is how to get it. Sent `no-store`.
  */
-router.post('/account/export', async (c) => {
+router.post('/account/exports', async (c) => {
   c.header('Cache-Control', 'no-store');
   const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.export);
   if (refusal) return sendProblem(c, refusal);
@@ -519,7 +519,7 @@ router.post('/account/export', async (c) => {
  * POST /api/cloud/account/deletion — ask for the DorkOS account to be
  * deleted. Nothing is deleted here: the service emails the account a
  * confirmation link, and the account goes only when the person follows it.
- * Once it has, `POST /api/cloud/link/check` finds this computer unlinked.
+ * Once it has, `POST /api/cloud/account-link/checks` finds this computer unlinked.
  * A refusal answers 200, for the reason {@link cloudWriteFailed} gives.
  */
 router.post('/account/deletion', async (c) => {

@@ -15,6 +15,7 @@
  * | 4 | CORS, `hono/cors` over `http/cors-policy.ts`                             |
  * | 5 | `X-Content-Type-Options: nosniff`, also carried onto the raw response    |
  * | 6 | the `Host` allowlist on `/api` (`host-guard.ts`), then the Wi-Fi level   |
+ * | 6b| the server's version on `/api`, and an old page's change refused (`app-version.ts`) |
  * | 7 | Better Auth, signed webhook ingress ({@link ApiChainOptions.beforeBodyParsing}) |
  * | 8 | body parsing (`http/request-body.ts`)                                    |
  * | 9 | the request log line                                                     |
@@ -84,6 +85,8 @@ import { wifiLevelMiddleware } from '../services/core/auth/sessions/wifi-level.j
 import { personSessionRefusal } from './person-session-refusal.js';
 import { buildMcpAuthThrottle } from '../middleware/mcp-auth-throttle.js';
 import { refuseWhileRemoteAccessOff } from '../middleware/remote-access-switch.js';
+import { appVersionStep } from '../middleware/app-version.js';
+import { SERVER_VERSION } from '../lib/version.js';
 
 /** What the chain puts on `c.var` for the routes behind it. */
 export interface ApiVariables extends RequestFactsVariables {
@@ -219,6 +222,8 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
   // The Wi-Fi level (`services/core/auth/sessions/wifi-level.ts`), ahead of Better Auth
   // so its API key and sign-out endpoints are covered too.
   app.use(wifiLevelMiddleware());
+  // A change from a page older than this server is refused before any route runs (DOR-5515).
+  app.use(appVersionStep(SERVER_VERSION));
 
   options.beforeBodyParsing?.(app);
 

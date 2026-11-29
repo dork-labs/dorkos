@@ -9,11 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   BASELINE_PATH,
+  checkRoots,
   compare,
   countFile,
   lowered,
   measure,
   raisedAgainst,
+  rootReExports,
   summary,
   valueSpecifiers,
   type Edges,
@@ -114,6 +116,36 @@ describe('the baseline only goes down', () => {
         { 'a -> b': 3, 'b -> c': 2, 'gone -> x': 1 }
       )
     ).toEqual({ 'a -> b': 1, 'b -> c': 2 });
+  });
+});
+
+describe('a composition root re-exports no domain', () => {
+  const ROOT_FILE = join(SERVICES, 'core/self-description/dorkos-registry.ts');
+
+  it('names an imported binding exported again, an export-from and an export *, and nothing it built or only typed', () => {
+    const text = [
+      "import { tasksDomain } from '../../tasks/agent-tools/task-agent-capabilities.js';",
+      "import { capabilitiesDomain as own } from './capabilities-domain.js';",
+      "import type { CapabilityDomain } from '../capabilities/index.js';",
+      "import { type Shape } from '../../shapes/shape.js';",
+      "import { noopLogger } from '@dorkos/shared/logger';",
+      'export { tasksDomain, own as capabilitiesDomain, noopLogger };',
+      "export { meshDomain } from '../../mesh/doors/mesh-capabilities.js';",
+      "export * from '../../rooms/room-capabilities.js';",
+      "export type { RoomDomain } from '../../rooms/room-capabilities.js';",
+      'export type { CapabilityDomain, Shape };',
+      'export const built: CapabilityDomain = { name: "built", capabilities: [] };',
+    ].join('\n');
+    expect(rootReExports(ROOT_FILE, text)).toEqual([
+      'tasksDomain (from ../../tasks/agent-tools/task-agent-capabilities.js)',
+      'capabilitiesDomain (from ./capabilities-domain.js)',
+      'meshDomain (from ../../mesh/doors/mesh-capabilities.js)',
+      '* (from ../../rooms/room-capabilities.js)',
+    ]);
+  });
+
+  it('holds for every composition root in the repo', () => {
+    expect(checkRoots(ROOT)).toEqual([]);
   });
 });
 

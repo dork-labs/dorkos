@@ -118,7 +118,7 @@ export interface McpSurface {
   /** Which MCP servers advertise this tool. */
   servers: McpServerId[];
   /**
-   * When `true`, this tool is derived into `READ_ONLY_MCP_TOOL_NAMES` — the set
+   * When `true`, this tool is derived into the server's tokenless read set — the set
    * reachable without the local token in login-off mode. Only ever set on
    * `observe`-tier tools; mutating tools must omit it.
    */

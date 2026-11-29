@@ -118,7 +118,7 @@ describe('createLocalBrowserMethods', () => {
     ]);
     expect(sent(fetchMock)).toEqual([
       {
-        url: '/api/local-browser/open',
+        url: '/api/local-browser/windows',
         method: 'POST',
         body: '{"mode":"embedded","sessionId":"chat-a"}',
       },
@@ -147,24 +147,24 @@ describe('createLocalBrowserMethods', () => {
       { url: '/api/local-browser/resume', method: 'POST', body: undefined },
       { url: '/api/local-browser/disconnect?sessionId=chat-a', method: 'POST', body: undefined },
       {
-        url: '/api/local-browser/sign-in?sessionId=chat-a',
+        url: '/api/local-browser/sign-in-window?sessionId=chat-a',
         method: 'POST',
         body: '{"url":"https://example.test/"}',
       },
       {
-        url: '/api/local-browser/sign-in/done?sessionId=chat-a',
-        method: 'POST',
+        url: '/api/local-browser/sign-in-window?sessionId=chat-a',
+        method: 'DELETE',
         body: '{"handoffId":"handoff-1"}',
       },
-      { url: '/api/local-browser/sign-in/done', method: 'POST', body: '{}' },
+      { url: '/api/local-browser/sign-in-window', method: 'DELETE', body: '{}' },
       {
         url: '/api/local-browser/handoff/hand-back',
         method: 'POST',
         body: '{"handoffId":"handoff-1"}',
       },
       {
-        url: '/api/local-browser/handoff/stop',
-        method: 'POST',
+        url: '/api/local-browser/handoff',
+        method: 'DELETE',
         body: '{"handoffId":"handoff-1"}',
       },
     ]);
