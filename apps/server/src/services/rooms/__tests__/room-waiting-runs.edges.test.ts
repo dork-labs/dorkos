@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EFFECT_MAX_ATTEMPTS, EFFECT_RETRY_BACKOFF_MS } from '../../runs/effects/worker.js';
 import { agentKey, type ActiveClaim } from '../room-claims.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
+import { heardRun } from '../room-trigger/waiting-runs.js';
 import { gatedRunner, scriptedRunner, settleUntil } from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
 
@@ -69,6 +70,8 @@ describe('a waiting run at its edges', () => {
     expect(w.runOf(room)!.endingDetail.cancelledBecause).toBe('start_failed');
     await settleUntil(() => noticesAboutAna(w, room.id).length > 0, 'the failed line');
     await w.h.service.triggersIdle();
+    // The frame's close and the run watch can both hear it: one line, whichever is second.
+    heardRun(triggersOf(w), w.runOf(room)!);
     await hops(20);
     expect(noticesAboutAna(w, room.id)).toEqual(['turn_failed']);
   });
