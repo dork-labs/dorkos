@@ -1948,29 +1948,9 @@ export interface paths {
         post: operations["marketplace.createSources"];
         /**
          * Remove a marketplace source (operator only)
-         * @description From the app, the name goes in the `name` query parameter: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.
+         * @description The name goes in the `name` query parameter, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.
          */
         delete: operations["marketplace.deleteSourcesByQuery"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/sources/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove a marketplace source (operator only)
-         * @description Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.
-         */
-        delete: operations["marketplace.deleteSources"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2296,7 +2276,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/link/start": {
+    "/api/cloud/link-flows": {
         parameters: {
             query?: never;
             header?: never;
@@ -2309,16 +2289,16 @@ export interface paths {
          * Begin the device flow to link this instance to a DorkOS account
          * @description **Preview.** This operation may change in any release.
          *
-         *     Requests a device code from the DorkOS cloud and starts a background poll. Returns the user code + verification URI for the human to approve; poll GET /api/cloud/link/status for the outcome. Independent of local login (config.auth.enabled).
+         *     Requests a device code from the DorkOS cloud and starts a background poll. Returns the user code + verification URI for the human to approve; poll GET /api/cloud/account-link for the outcome. Independent of local login (config.auth.enabled).
          */
-        post: operations["cloud.startLink"];
+        post: operations["cloud.start_link_flow"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/link/status": {
+    "/api/cloud/account-link": {
         parameters: {
             query?: never;
             header?: never;
@@ -2329,10 +2309,14 @@ export interface paths {
          * Current device-link flow state
          * @description **Preview.** This operation may change in any release.
          */
-        get: operations["cloud.getLinkStatus"];
+        get: operations["cloud.get_account_link"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Unlink this instance (best-effort cloud revoke, then clear local state)
+         * @description **Preview.** This operation may change in any release.
+         */
+        delete: operations["cloud.unlink_account"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2360,26 +2344,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/unlink": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Unlink this instance (best-effort cloud revoke, then clear local state)
-         * @description **Preview.** This operation may change in any release.
-         */
-        post: operations["cloud.unlink"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/cloud/status": {
         parameters: {
             query?: never;
@@ -2400,7 +2364,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/link/check": {
+    "/api/cloud/account-link/checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -2415,7 +2379,7 @@ export interface paths {
          *
          *     Sends one heartbeat and answers the settled summary. A key the account refuses (the account was deleted, or this instance was unlinked on the web) is cleared and the answer reads unlinked; an account that cannot be reached keeps the link.
          */
-        post: operations["cloud.checkLink"];
+        post: operations["cloud.check_account_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2466,7 +2430,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/account/export": {
+    "/api/cloud/account/exports": {
         parameters: {
             query?: never;
             header?: never;
@@ -2481,7 +2445,7 @@ export interface paths {
          *
          *     The answer carries the download link once the export is ready; until then, ask again. A refusal answers 200 with the service`s own problem envelope, or one plain sentence. Sent `no-store`.
          */
-        post: operations["cloud.exportAccount"];
+        post: operations["cloud.request_account_export"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6407,7 +6371,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/communities/moves/{moveId}/upload": {
+    "/api/cloud/communities/moves/{moveId}/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -6415,14 +6379,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Confirm a lasting access or account change
          * @description **Preview.** This operation may change in any release.
          *
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["cloud.uploadCommunitiesMoves"];
+        put: operations["cloud.send_move_file"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6473,7 +6437,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/communities/{communityId}/restore": {
+    "/api/cloud/communities/{communityId}/restorations": {
         parameters: {
             query?: never;
             header?: never;
@@ -6488,7 +6452,7 @@ export interface paths {
          *
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["cloud.restoreCommunities"];
+        post: operations["cloud.restore_community"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7031,7 +6995,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/local-browser/open": {
+    "/api/local-browser/windows": {
         parameters: {
             query?: never;
             header?: never;
@@ -7044,7 +7008,7 @@ export interface paths {
          * Open a browser
          * @description Only the owner on this computer can call this route. Choose the embedded DorkOS browser or a separate visible browser window. A sessionId shares the chosen page with that chat; leaving it out keeps human controls only.
          */
-        post: operations["localBrowser.open"];
+        post: operations["localBrowser.open_window"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7275,7 +7239,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/local-browser/sign-in": {
+    "/api/local-browser/sign-in-window": {
         parameters: {
             query?: never;
             header?: never;
@@ -7288,28 +7252,12 @@ export interface paths {
          * Open the plain sign-in window
          * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Opens installed Chrome, or managed Chromium, without a debugging channel on the chosen profile. An embedded handoff keeps its native view detached; a separate window uses the handoff’s saved page. Otherwise takes a page the person typed. A handoffId selects its own chat and ignores the sessionId query. Accepts https, or http on this computer only. Password saving is off in that window.
          */
-        post: operations["localBrowser.signIn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/sign-in/done": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
+        post: operations["localBrowser.open_sign_in_window"];
         /**
          * Finish the open sign-in window
          * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Quits the sign-in window DorkOS opened, so its sign-in saves. Names the handoff it answers, or none for a window no handoff waits on. Answers at once; the state says when it saved or failed, and a saved one is handed back to the handoff named. A handoffId selects its own chat and ignores the sessionId query. Without one, the query selects the chat’s sign-in window, or Your browser when omitted.
          */
-        post: operations["localBrowser.createSignInDone"];
-        delete?: never;
+        delete: operations["localBrowser.close_sign_in_window"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7335,7 +7283,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/local-browser/handoff/stop": {
+    "/api/local-browser/handoff": {
         parameters: {
             query?: never;
             header?: never;
@@ -7344,12 +7292,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
          * Stop the task that asked for a person
          * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Ends the handoff and keeps the browser paused. That chat can’t read or use the browser until a person opens or resumes it again. The app stops the chat itself.
          */
-        post: operations["localBrowser.stopHandoff"];
-        delete?: never;
+        delete: operations["localBrowser.stop_handoff"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9938,7 +9886,7 @@ export interface components {
          * @description The machine-readable failure code. Permanent once published.
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_wifi" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed";
+        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_wifi" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "app_version_changed" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed";
         StepUpRequired: {
             error: string;
             /** @enum {string} */
@@ -24123,35 +24071,6 @@ export interface operations {
             };
         };
     };
-    "marketplace.deleteSources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Source removed */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "marketplace.create_source_refresh": {
         parameters: {
             query?: never;
@@ -25975,7 +25894,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `invalid_request`: a body only an older CLI sends, or one that fails its checks */
+            /** @description `invalid_request`: a body that fails its checks */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -26601,7 +26520,7 @@ export interface operations {
             };
         };
     };
-    "cloud.startLink": {
+    "cloud.start_link_flow": {
         parameters: {
             query?: never;
             header?: never;
@@ -26668,7 +26587,7 @@ export interface operations {
             };
         };
     };
-    "cloud.getLinkStatus": {
+    "cloud.get_account_link": {
         parameters: {
             query?: never;
             header?: never;
@@ -26710,6 +26629,55 @@ export interface operations {
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "cloud.unlink_account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unlinking failed on this computer (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     "cloud.cancelLink": {
@@ -26773,55 +26741,6 @@ export interface operations {
             };
         };
     };
-    "cloud.unlink": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unlinked */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                    };
-                };
-            };
-            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unlinking failed on this computer (`internal_error`) */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "cloud.getStatus": {
         parameters: {
             query?: never;
@@ -26847,7 +26766,7 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "cloud.checkLink": {
+    "cloud.check_account_link": {
         parameters: {
             query?: never;
             header?: never;
@@ -26975,7 +26894,7 @@ export interface operations {
             };
         };
     };
-    "cloud.exportAccount": {
+    "cloud.request_account_export": {
         parameters: {
             query?: never;
             header?: never;
@@ -53546,7 +53465,7 @@ export interface operations {
             };
         };
     };
-    "cloud.uploadCommunitiesMoves": {
+    "cloud.send_move_file": {
         parameters: {
             query?: never;
             header?: never;
@@ -53713,7 +53632,7 @@ export interface operations {
             };
         };
     };
-    "cloud.restoreCommunities": {
+    "cloud.restore_community": {
         parameters: {
             query?: never;
             header?: never;
@@ -55316,7 +55235,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.open": {
+    "localBrowser.open_window": {
         parameters: {
             query?: never;
             header?: never;
@@ -56572,7 +56491,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.signIn": {
+    "localBrowser.open_sign_in_window": {
         parameters: {
             query?: {
                 /** @description Select this chat’s browser page. Omit it for Your browser. */
@@ -56711,7 +56630,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.createSignInDone": {
+    "localBrowser.close_sign_in_window": {
         parameters: {
             query?: {
                 /** @description Select this chat’s browser page. Omit it for Your browser. */
@@ -56911,7 +56830,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.stopHandoff": {
+    "localBrowser.stop_handoff": {
         parameters: {
             query?: never;
             header?: never;

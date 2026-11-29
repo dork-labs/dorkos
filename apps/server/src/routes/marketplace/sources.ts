@@ -132,20 +132,19 @@ export function mountSourceRoutes(
     });
   });
 
-  // A removed source's name rides in the path or, from the app, in `?name=`. The
-  // query form exists because a name saved by an older DorkOS may hold a `/`, and
-  // Remote Access refuses an encoded `/` in a URL path (DOR-4212). Both forms run
-  // the same handler; the path form stays for the CLI and every name made today.
+  // A removed source's name rides in `?name=`, never the path: a name saved by an
+  // older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL
+  // path (DOR-4212).
   const sourceNameFromQuery = (c: MarketplaceContext): string | null => {
     const name = readQuery(c).name;
     return typeof name === 'string' && name !== '' ? name : null;
   };
 
-  // DELETE /sources/:name, DELETE /sources?name= -- remove a marketplace source
-  // (operator-only, DOR-502)
-  const removeSource = async (c: MarketplaceContext, name: string | null) => {
+  // DELETE /sources?name= -- remove a marketplace source (operator-only, DOR-502)
+  app.delete('/sources', async (c) => {
     const refused = refuseUntrustedSourceWrite(c, 'remove');
     if (refused) return refused;
+    const name = sourceNameFromQuery(c);
     if (name === null)
       return problem(c, 'invalid_request', { detail: 'Name the source to remove.' });
 
@@ -174,9 +173,7 @@ export function mountSourceRoutes(
       logger.warn(`[Marketplace] Removed source ${name} but kept its listing`, err);
     }
     return c.body(null, 204);
-  };
-  app.delete('/sources', (c) => removeSource(c, sourceNameFromQuery(c)));
-  app.delete('/sources/:name', (c) => removeSource(c, c.req.param('name')));
+  });
 
   // POST /sources/refreshes { name } -- force refetch of a source's
   // marketplace.json. The name rides in the body, so a name saved by an older

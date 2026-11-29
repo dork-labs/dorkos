@@ -47,7 +47,7 @@ import {
   recordEndedStandingGrants,
 } from '../../services/core/permissions/index.js';
 import { SERVER_VERSION } from '../../lib/version.js';
-import { titleForMcpTool } from '../../services/core/mcp-tool-tiers.js';
+import { actionTitleFor } from '../describe-approval-capability.js';
 import {
   loadOfficialSpace,
   getRemoteConnectionStore,
@@ -383,7 +383,8 @@ export async function startSearchRelayAndMesh(
       await recordEndedStandingGrants({
         dorkHome,
         agents: () => permissionAgentRefs(mesh),
-        actionTitle: (id) => refs.capabilityRegistry?.get(id)?.title ?? titleForMcpTool(id) ?? id,
+        // By the gate view, so a moved tool's line reads its title, not its old name (C9b).
+        actionTitle: (id) => actionTitleFor(refs.capabilityRegistry, id),
         activity: activityService,
         logger,
       });

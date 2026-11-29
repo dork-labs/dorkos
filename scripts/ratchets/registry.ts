@@ -53,6 +53,13 @@ export interface Ratchet {
    * Without a build such a ratchet cannot measure; CI runs it after one.
    */
   needsBuild?: string;
+  /**
+   * Why it runs through the load gate (`scripts/heavy-run-lock.sh`, commit-gate
+   * mode, which waits for a slot and never refuses). Absent: it runs directly.
+   * Only a ratchet that does the work of a type check (it builds a TypeScript
+   * program) sets it.
+   */
+  loadGate?: string;
   /** Whether pre-push runs it (`pnpm ratchet --pre-push`). */
   prePush: boolean;
   /** Whether it takes `--queue`, which `pnpm ratchet --queue` passes on in the merge queue. */
@@ -148,6 +155,18 @@ export const RATCHETS: readonly Ratchet[] = [
     // The seam steps C2 to C23 of spec computer-side-starts-alone, under its epic.
     owner: 'architecture',
     takenDownBy: 'DOR-5152',
+    prePush: true,
+  },
+  {
+    name: 'owner-checks',
+    script: 'scripts/owner-checks/check-owner-checks.ts',
+    baselines: ['apps/server/eslint-rules/owner-checks.baseline.json'],
+    // The member-checks steps G7 to G12 (spec member-checks §17) empty `counted`;
+    // `allowed` stays until equal accounts (§11.5).
+    owner: 'architecture',
+    takenDownBy: 'DOR-5150',
+    loadGate:
+      'it builds one TypeScript program over the server source to count by resolved binding, about 20 s of one core',
     prePush: true,
   },
   {

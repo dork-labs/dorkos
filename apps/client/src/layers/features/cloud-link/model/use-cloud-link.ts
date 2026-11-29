@@ -4,7 +4,7 @@
  * `dorkos-account-by-default` §3). Reads the settled summary
  * (`GET /api/cloud/status`) for the initial render, drives `start`/`unlink`
  * through the transport, and polls the live flow state
- * (`GET /api/cloud/link/status`) from `pending` to a terminal state, stopping on
+ * (`GET /api/cloud/account-link`) from `pending` to a terminal state, stopping on
  * every terminal state and once nothing on screen reads it.
  *
  * **One flow, however many surfaces show it.** The codes, the flow state and

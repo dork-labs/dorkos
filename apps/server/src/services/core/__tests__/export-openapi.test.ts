@@ -31,8 +31,8 @@ describe('export-openapi', () => {
       ['pause', 'post'],
       ['resume', 'post'],
       ['disconnect', 'post'],
-      ['sign-in', 'post'],
-      ['sign-in/done', 'post'],
+      ['sign-in-window', 'post'],
+      ['sign-in-window', 'delete'],
     ] as const) {
       const operation = paths[`/api/local-browser/${path}`]?.[method];
       expect(operation?.parameters, path).toEqual(

@@ -52,6 +52,12 @@
  *    a tier from a second source, which is the drift this module is built to
  *    avoid — so the honest coverage is "tools with a declared tier", not "DorkOS
  *    tools".
+ *
+ *    The hand tools that moved onto the registry (C9a, C9b) keep their notes:
+ *    boot hands in {@link bindMovedToolTiers}, which answers for a capability
+ *    gated by its old tool name (`gateActionId`, which stands for "was a hand
+ *    tool") with that capability's own tier. The set of tools that get a note
+ *    is unchanged, and `__tests__/classifier-context.test.ts` lists it.
  * 3. **The operator's power level is never named.** What permission mode a
  *    session runs in, and how much the operator trusts this agent, are DorkOS's
  *    business. The classifier is told what the tool is, not who is running it.
@@ -197,11 +203,31 @@ export function isClassifierContextEnabled(raw: string | undefined): boolean {
  * @returns The registered tool name, or `undefined` when this is not a gated
  *   DorkOS tool.
  */
-function dorkosToolFor(toolName: string): { bare: string; declared: McpToolTier } | undefined {
+function dorkosToolFor(
+  toolName: string
+): { bare: string; declared: Pick<McpToolTier, 'tier'> } | undefined {
   if (!toolName.startsWith(IN_SESSION_TOOL_PREFIX)) return undefined;
   const bare = toolName.slice(IN_SESSION_TOOL_PREFIX.length);
   const declared = (MCP_TOOL_TIERS as Record<string, McpToolTier | undefined>)[bare];
-  return declared ? { bare, declared } : undefined;
+  if (declared) return { bare, declared };
+  const moved = movedToolTier(bare);
+  return moved ? { bare, declared: { tier: moved } } : undefined;
+}
+
+/** A moved hand tool's tier by its old name; nothing until boot hands in the registry's. */
+let movedToolTier: (bareName: string) => CapabilityTier | undefined = () => undefined;
+
+/**
+ * Hand in how to read a moved hand tool's tier (C9a, C9b): the capability
+ * gated by that old tool name, read from the registry boot composed. Only a
+ * capability that was a hand tool answers (`gateActionId`), so the set of
+ * tools that get a note stays the hand tools'. Until boot calls this, a moved
+ * tool gets no note, which says less, never more.
+ *
+ * @param lookup - The tier of the capability gated by a bare tool name, or `undefined`.
+ */
+export function bindMovedToolTiers(lookup: (bareName: string) => CapabilityTier | undefined): void {
+  movedToolTier = lookup;
 }
 
 /** What {@link classifierContextFor} concluded about one finished tool call. */
