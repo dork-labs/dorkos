@@ -47,6 +47,28 @@ const anyFromPackage =
   };
 
 /**
+ * Whether any mini app under `key` came inside a plugin: what `list_extensions` marks as
+ * `fromPackage`, read off the records the mount's list answers (`sourcePlugin`).
+ */
+const anyExtensionFromPlugin =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const list = (returned as Record<string, unknown> | null)?.[key];
+    return (
+      Array.isArray(list) &&
+      list.some((entry) => typeof (entry as { sourcePlugin?: unknown })?.sourcePlugin === 'string')
+    );
+  };
+
+/** Whether a page holds any row under `key`: each one a plugin's own display text. */
+const anyRow =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const list = (returned as Record<string, unknown> | null)?.[key];
+    return Array.isArray(list) && list.length > 0;
+  };
+
+/**
  * Whether any source's last fetch carries a `reason`: git's or the remote's own words when a
  * fetch failed.
  */
@@ -136,6 +158,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
   'chat.read': 'self',
+  'chat.view_received_message': 'self',
   // A listed chat that holds outside words, whose title may quote them.
   'audit.running_chats': 'self',
   // The same for an agent's chats, ended ones too (DOR-4970).
@@ -175,6 +198,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // `mesh_list` does.
   'mesh.list_agents': anyFromPackage('agents'),
   list_extensions: anyFromPackage('extensions'),
+  // The mini app lists on `/api/extensions` (DOR-4978): one a plugin brought marks, as
+  // `list_extensions` does, and every waiting set is a plugin's.
+  'extensions.list': anyExtensionFromPlugin('extensions'),
+  'extensions.list_approval_sets': anyRow('sets'),
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
   'operator.activity_list': 'local',
   'operator.config_get': 'local',
@@ -230,6 +257,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.remove': 'local',
   'extensions.forget_approval': 'local',
   'extensions.restart': 'local',
+  // Where network access stands (DOR-4978): this computer's own setting and addresses.
+  'lan-access.status': 'local',
+  // The Inbox (DOR-4978): an agent reads it empty.
+  'notifications.list': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',

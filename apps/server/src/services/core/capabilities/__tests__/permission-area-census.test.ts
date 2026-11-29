@@ -126,6 +126,7 @@ const EXPECTED_MEMBERS: Record<string, readonly string[]> = {
     'chat.read',
     'chat.send',
     'chat.stop',
+    'chat.view_received_message',
     'relay_get_metrics',
     'relay_get_trace',
     'relay_list_endpoints',

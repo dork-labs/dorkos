@@ -258,6 +258,8 @@ export interface DeadRunInput {
   /** Where the words wait when not in a row. */
   sourceRef?: string;
   chatKey?: string;
+  /** Who asked, as a `dork:` reference: a chat message names the chat that sent it. */
+  askedByRef?: string;
 }
 
 /**
@@ -285,6 +287,7 @@ export function startedRun(store: RunStore, input: DeadRunInput = {}): TurnRun {
     agentId: AGENT.id,
     ...(queueMessageId !== undefined ? { queueMessageId } : {}),
     ...(input.sourceRef !== undefined ? { sourceRef: input.sourceRef } : {}),
+    ...(input.askedByRef !== undefined ? { askedByRef: input.askedByRef } : {}),
   });
   run = store.move(run, 'starting', store.lease());
   run = store.move(run, 'started', {

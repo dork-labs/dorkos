@@ -23,7 +23,9 @@ import { createTransportApiClient } from './api-client';
 export function createNotificationMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    listNotifications(query?: Partial<ListNotificationsQuery>): Promise<ListNotificationsResponse> {
+    async listNotifications(
+      query?: Partial<ListNotificationsQuery>
+    ): Promise<ListNotificationsResponse> {
       const values = {
         limit: query?.limit,
         cursor: query?.cursor,
@@ -39,7 +41,8 @@ export function createNotificationMethods(baseUrl: string) {
         // would put a meaningless parameter in every URL.
         unread: query?.unread === true ? ('true' as const) : undefined,
       };
-      return api.call('notifications.list', { query: values });
+      // A read on the capability mount (DOR-4978), which never waits on an approval.
+      return (await api.call('notifications.list', { query: values })) as ListNotificationsResponse;
     },
 
     markNotificationRead(id: string): Promise<MarkNotificationsReadResponse> {

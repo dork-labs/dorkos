@@ -91,7 +91,7 @@ import {
   setDeclaredReaders,
 } from '../../services/core/turn-power/declared-readers.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
-import type { WireCoreStoresResult } from './core-stores.js';
+import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 
@@ -110,6 +110,8 @@ export interface WireSessionServicesInput {
  */
 export async function wireSessionServices(refs: ServerRefs, built: WireSessionServicesInput) {
   const { db, activityService, dorkHome } = built;
+  // Report-back carries out outbox rows: only under the run record's leases (DOR-5217).
+  requireOutboxLeases('report-back');
   // Who started a chat that no person typed into, and the seam that starts
   // one for an extension (`api.startWork`, `ctx.sessions.start`, spec
   // `flow-multiproject` §7.7). Before extensions start, so a `register()` that

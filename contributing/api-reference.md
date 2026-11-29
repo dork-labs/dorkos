@@ -53,6 +53,8 @@ A `get` or `delete` reads every other field from the query string; a `post`, `pu
 
 **A route only a person may call** (a person-only route) is still a capability: set `audience: 'person'` on its `http` surface. `registry.invoke` refuses it (`PERSON_ONLY`, a `403 person_only` over HTTP) before the gate or the handler runs, unless the call carries proof of a person, whatever door it came through: its own path, the invoke endpoint, or `request_permission`, which also never names a person-only action. Only the HTTP dispatcher mints that proof (`personCaller`), with the same bar as the hand person-only routes: no `X-DorkOS-Agent`, no approval token, no `Authorization` header, and a browser session wherever a person must prove one. Such a capability may not declare an `mcp` surface (every MCP caller is an agent, so composing the registry throws), and the catalog shows `audience: 'person'` on its entry.
 
+**A route only a chat's own turn may call** sets `callerBar: 'chat-turn'` on its `http` surface (`chat.view_received_message`, DOR-3040). `registry.invoke` resolves the calling chat from the verified `X-DorkOS-Agent` token with `callerChatOf` (`services/core/capabilities/context/caller-chat.ts`, the same check `work-graph.record-pr` runs: an active token that names a chat, run by the token's agent, mid-turn), before the input is parsed, and hands it to the handler as `context.chatTurn`. Every other caller gets `403 chat_token_required`, decided before any lookup. The chat never comes from the input. Composing the registry throws if the capability also declares an `audience`, another bar's words, an `mcp` surface, a network mode or a confirm-first hold.
+
 Guards keep the mount honest. The mount is registered before every hand route group, and registers its own routes static before param (`GET /api/sessions/running` before any `/:id`). Building the app throws (`assertNoCapabilityRouteCollisions`) when a hand route claims a capability's method and path, when a hand route registered earlier would answer any of its requests, when a capability would answer requests a more specific hand route is meant for, when hand middleware registered after the mount covers a capability path (it would never run: fold its check into the capability, or, when it could never act on that path, list it with the reason in `SKIPPABLE_MIDDLEWARE`), or when two capabilities declare the same path. And `HAND_SERVED_CAPABILITIES` in `capability-http.ts` lists the capabilities whose path an older hand route still serves: it only shrinks, as each hand route is deleted.
 
 ### Moving a hand route onto a capability
@@ -200,7 +202,6 @@ if (!parsed.success) return validationProblem(c, parsed.error); // 400 invalid_r
 - Refusals written to a raw socket (managed and own-tunnel ingress), the credits relay's model-API error format, and the `linear-issues` core extension's own routes.
 - The video proxy (`/api/extensions/media/{ticket}`) answers `415`, `416` and `502` with no body: a `<video>` element reads nothing from it.
 - An SSE stream's in-band `event: error` (discovery), which is a stream event, not a response.
-- Until 0.143 (DOR-5089), the `409` `{ error, code: 'extension-risk', stale }` a step-up page from before 0.141.0 reads.
 - Internal values that never reach a client: the approvals commit's `409 different-request`, and the `{ error, code }` refusal objects services hand their route, which turns them into problems.
 
 ### Codes that changed: Relay and connected apps
@@ -238,7 +239,7 @@ The routes for confirming it's you, signed-in devices, sign-in checks, network a
   - `not_found` (404): `DEVICE_NOT_FOUND`, `REQUEST_ENDED`, `NOT_FOUND`. `expired` (404): `SIGNIN_LANDING_GONE`.
   - `upstream_unavailable` (502): `MANAGED_REMOTE_SETUP_FAILED`, `SIGNIN_RETRY_FAILED`. `internal_error` (500): `STEP_UP_COMMIT_FAILED`, `SIGN_OUT_FAILED`.
   - `precondition_failed` (412, was 409): `different-request`, `BINDING_CHANGED`.
-- **Kept as they were:** the `428` `StepUpRequired` and `PasskeyCheckRequired` bodies, and, until 0.143 (DOR-5089), the old `{ error, code: 'extension-risk', stale }` refusal a page from before 0.141.0 reads.
+- **Kept as they were:** the `428` `StepUpRequired` and `PasskeyCheckRequired` bodies. The old `{ error, code: 'extension-risk', stale }` refusal a step-up page from before 0.141.0 read is gone (DOR-5089): every caller gets the `stale_sign_in` or `stale_page` problem.
 
 ### Codes that changed: spaces, the DorkOS account, the tunnel, hubs and the agent computer
 

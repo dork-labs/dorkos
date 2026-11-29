@@ -57,7 +57,7 @@ import { getExtensionConnectionServices } from '../../services/connectors/extens
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
 import { env } from '../../env.js';
-import { workGraphCapabilityDeps } from './work-graph.js';
+import { chatTurnCapabilityDeps } from './work-graph.js';
 import { createDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-probe.js';
 import { configureDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-scenario.js';
 import type {
@@ -231,6 +231,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       permissionService,
       // The Activity feed is on every server, whatever runtimes started.
       activityDeps: { activityService },
+      // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
+      ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
@@ -339,7 +341,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,
-      workGraphDeps: workGraphCapabilityDeps(() => refs.meshCore),
+      ...chatTurnCapabilityDeps(() => refs.meshCore),
       sessionCompactionDeps: {
         compaction: new AgentCompactionService({
           resolveRuntime: (sessionId: string) => runtimeRegistry.resolveForSession(sessionId),

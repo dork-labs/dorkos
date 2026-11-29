@@ -211,8 +211,6 @@ import {
   TrustedSourcesResponseSchema,
 } from '@dorkos/shared/extension-approval-schemas';
 import {
-  ListNotificationsQuerySchema,
-  ListNotificationsResponseSchema,
   MarkNotificationsReadRequestSchema,
   MarkNotificationsReadResponseSchema,
 } from '@dorkos/shared/notification-schemas';
@@ -6335,26 +6333,7 @@ registry.registerPath({
 // (spec `capability-registry`, task 2.5). Runs once at module load; the
 // --- Notifications (spec `notification-system`) ---
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/notifications',
-  tags: ['Notifications'],
-  summary: 'List notification history',
-  description:
-    'Newest first (by id, which never changes), a page at a time: pass `nextCursor` back as ' +
-    '`cursor` for the next page; it is null on the last one, and a cursor this list did not ' +
-    'give is refused. Filters are lenses, not a search. A caller that is not ' +
-    'entitled to the operator view reads an empty list rather than a refusal, so a response ' +
-    'never says that notifications exist.',
-  request: { query: ListNotificationsQuerySchema },
-  responses: {
-    200: {
-      description: 'One page of history, with the unfiltered unread count',
-      content: { 'application/json': { schema: ListNotificationsResponseSchema } },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `GET /api/notifications` is `notifications.list`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'patch',

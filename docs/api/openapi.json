@@ -291,6 +291,8 @@
           "file_too_large",
           "repo_cap_exceeded",
           "merge_in_flight",
+          "chat_token_required",
+          "chat_message_not_found",
           "reports_to_cycle",
           "terminal_limit",
           "too_large",
@@ -18307,6 +18309,325 @@
           "message"
         ]
       },
+      "MarkNotificationsReadResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "marked": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "ok",
+          "marked",
+          "unreadCount"
+        ]
+      },
+      "MarkNotificationsReadRequest": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "read"
+        ],
+        "additionalProperties": false
+      },
+      "CapabilityApprovalRequired": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approval_required"
+            ]
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "The approval a person decides."
+          },
+          "approvalToken": {
+            "type": "string",
+            "description": "Send it back in the `X-DorkOS-Approval` header once a person allows the call."
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "capabilityId",
+          "approvalId",
+          "approvalToken",
+          "expiresAt",
+          "message"
+        ],
+        "additionalProperties": {}
+      },
+      "ActorType": {
+        "type": "string",
+        "enum": [
+          "user",
+          "agent",
+          "system",
+          "tasks"
+        ]
+      },
+      "ManagedMcpServerView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ManagedMcpServer"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "authStatus": {
+                "type": "string",
+                "enum": [
+                  "connected",
+                  "needs-auth"
+                ]
+              },
+              "authClientOrigin": {
+                "type": "string",
+                "enum": [
+                  "dcr",
+                  "manual"
+                ]
+              },
+              "leftOut": {
+                "type": "string",
+                "enum": [
+                  "own-browser-only"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ConnectorGrantExclusionChange": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "excluded": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connectionId",
+          "agentId",
+          "excluded",
+          "changed"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectorGrantExclusionPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConnectorGrantExclusionList"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "nextCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass as `cursor` for the next page; null on the last one."
+              }
+            },
+            "required": [
+              "nextCursor"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ConnectorGrantExclusion": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "agentId",
+          "displayName",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectorGrantExclusionList": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorGrantExclusion"
+            }
+          }
+        },
+        "required": [
+          "connectionId",
+          "exclusions"
+        ],
+        "additionalProperties": false
+      },
+      "ExtensionListPage": {
+        "type": "object",
+        "properties": {
+          "extensions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionListItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "extensions",
+          "nextCursor"
+        ]
+      },
+      "ExtensionListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The mini app’s id."
+          },
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version"
+            ],
+            "additionalProperties": {},
+            "description": "Its `extension.json`, as read."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "discovered",
+              "incompatible",
+              "invalid",
+              "disabled",
+              "enabled",
+              "compiled",
+              "compile_error",
+              "active",
+              "activate_error"
+            ],
+            "description": "Where it stands, from found to running."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "global",
+              "local"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "core",
+              "user"
+            ],
+            "description": "Whether it ships with DorkOS or was installed."
+          },
+          "approvedToRun": {
+            "type": "boolean",
+            "description": "Whether a person allowed it to run code in DorkOS."
+          },
+          "bundleReady": {
+            "type": "boolean"
+          },
+          "shadowedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The path of the newer copy that runs instead of this one; null for one that runs."
+          }
+        },
+        "required": [
+          "id",
+          "manifest",
+          "status",
+          "scope",
+          "origin",
+          "approvedToRun",
+          "bundleReady",
+          "shadowedBy"
+        ],
+        "additionalProperties": {}
+      },
       "ListNotificationsResponse": {
         "type": "object",
         "properties": {
@@ -18592,218 +18913,6 @@
           "rule",
           "extension"
         ]
-      },
-      "MarkNotificationsReadResponse": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "marked": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "unreadCount": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "ok",
-          "marked",
-          "unreadCount"
-        ]
-      },
-      "MarkNotificationsReadRequest": {
-        "type": "object",
-        "properties": {
-          "read": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "required": [
-          "read"
-        ],
-        "additionalProperties": false
-      },
-      "CapabilityApprovalRequired": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "approval_required"
-            ]
-          },
-          "capabilityId": {
-            "type": "string"
-          },
-          "approvalId": {
-            "type": "string",
-            "description": "The approval a person decides."
-          },
-          "approvalToken": {
-            "type": "string",
-            "description": "Send it back in the `X-DorkOS-Approval` header once a person allows the call."
-          },
-          "expiresAt": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "status",
-          "capabilityId",
-          "approvalId",
-          "approvalToken",
-          "expiresAt",
-          "message"
-        ],
-        "additionalProperties": {}
-      },
-      "ActorType": {
-        "type": "string",
-        "enum": [
-          "user",
-          "agent",
-          "system",
-          "tasks"
-        ]
-      },
-      "ManagedMcpServerView": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ManagedMcpServer"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "authStatus": {
-                "type": "string",
-                "enum": [
-                  "connected",
-                  "needs-auth"
-                ]
-              },
-              "authClientOrigin": {
-                "type": "string",
-                "enum": [
-                  "dcr",
-                  "manual"
-                ]
-              },
-              "leftOut": {
-                "type": "string",
-                "enum": [
-                  "own-browser-only"
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "ConnectorGrantExclusionChange": {
-        "type": "object",
-        "properties": {
-          "connectionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "agentId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "excluded": {
-            "type": "boolean"
-          },
-          "changed": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "connectionId",
-          "agentId",
-          "excluded",
-          "changed"
-        ],
-        "additionalProperties": false
-      },
-      "ConnectorGrantExclusionPage": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ConnectorGrantExclusionList"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "nextCursor": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Pass as `cursor` for the next page; null on the last one."
-              }
-            },
-            "required": [
-              "nextCursor"
-            ],
-            "additionalProperties": false
-          }
-        ]
-      },
-      "ConnectorGrantExclusion": {
-        "type": "object",
-        "properties": {
-          "agentId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "displayName": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "agentId",
-          "displayName",
-          "createdAt"
-        ],
-        "additionalProperties": false
-      },
-      "ConnectorGrantExclusionList": {
-        "type": "object",
-        "properties": {
-          "connectionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "exclusions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ConnectorGrantExclusion"
-            }
-          }
-        },
-        "required": [
-          "connectionId",
-          "exclusions"
-        ],
-        "additionalProperties": false
       },
       "TodoPromise": {
         "type": "object",
@@ -21861,113 +21970,6 @@
           "cwd",
           "path"
         ]
-      },
-      "ExtensionListPage": {
-        "type": "object",
-        "properties": {
-          "extensions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtensionListItem"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; null on the last one."
-          }
-        },
-        "required": [
-          "extensions",
-          "nextCursor"
-        ]
-      },
-      "ExtensionListItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The mini app’s id."
-          },
-          "manifest": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "version": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "version"
-            ],
-            "additionalProperties": {},
-            "description": "Its `extension.json`, as read."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "discovered",
-              "incompatible",
-              "invalid",
-              "disabled",
-              "enabled",
-              "compiled",
-              "compile_error",
-              "active",
-              "activate_error"
-            ],
-            "description": "Where it stands, from found to running."
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "global",
-              "local"
-            ]
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "core",
-              "user"
-            ],
-            "description": "Whether it ships with DorkOS or was installed."
-          },
-          "approvedToRun": {
-            "type": "boolean",
-            "description": "Whether a person allowed it to run code in DorkOS."
-          },
-          "bundleReady": {
-            "type": "boolean"
-          },
-          "shadowedBy": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The path of the newer copy that runs instead of this one; null for one that runs."
-          }
-        },
-        "required": [
-          "id",
-          "manifest",
-          "status",
-          "scope",
-          "origin",
-          "approvedToRun",
-          "bundleReady",
-          "shadowedBy"
-        ],
-        "additionalProperties": {}
       },
       "BackupList": {
         "type": "object",
@@ -77732,162 +77734,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/notifications": {
-      "get": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "List notification history",
-        "description": "**Preview.** This operation may change in any release.\n\nNewest first (by id, which never changes), a page at a time: pass `nextCursor` back as `cursor` for the next page; it is null on the last one, and a cursor this list did not give is refused. Filters are lenses, not a search. A caller that is not entitled to the operator view reads an empty list rather than a refusal, so a response never says that notifications exist.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Refused: `before` was removed; page with `cursor`."
-            },
-            "required": false,
-            "description": "Refused: `before` was removed; page with `cursor`.",
-            "name": "before",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "agentId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "sessionId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "kind",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "required": false,
-            "name": "unread",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of history, with the unfiltered unread count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListNotificationsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "notifications.list",
-        "x-stability": "preview"
-      },
-      "patch": {
-        "operationId": "notifications.mark_all_read",
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Mark every unread notification read",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MarkNotificationsReadRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "How many rows moved, and the unread count after",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not `{ \"read\": true }`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only the operator may move read state",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      }
-    },
     "/api/notifications/{id}": {
       "patch": {
         "operationId": "notifications.mark_read",
@@ -77948,6 +77794,256 @@
         },
         "x-stability": "preview",
         "description": "**Preview.** This operation may change in any release."
+      }
+    },
+    "/api/notifications": {
+      "patch": {
+        "operationId": "notifications.mark_all_read",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark every unread notification read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkNotificationsReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many rows moved, and the unread count after",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not `{ \"read\": true }`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the operator may move read state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview",
+        "description": "**Preview.** This operation may change in any release."
+      },
+      "get": {
+        "operationId": "notifications.list",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Read the Inbox",
+        "description": "**Preview.** This operation may change in any release.\n\nThe person’s notification history, newest first (by id, which never changes), with how many are unread ignoring the filters. A page at a time: pass `nextCursor` back as `cursor` for the next page; it is null on the last one, and a cursor this list did not give is refused. Filters are lenses, not a search. An agent reads an empty list rather than a refusal, so a response never says that notifications exist.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Refused: `before` was removed; page with `cursor`."
+            },
+            "required": false,
+            "description": "Refused: `before` was removed; page with `cursor`.",
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "sessionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only these kinds, comma-separated, e.g. `run.completed,agent.note`."
+            },
+            "required": false,
+            "description": "Only these kinds, comma-separated, e.g. `run.completed,agent.note`.",
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "`true` for unread ones only."
+            },
+            "required": false,
+            "description": "`true` for unread ones only.",
+            "name": "unread",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the Inbox result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListNotificationsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
       }
     },
     "/api/activity": {
@@ -93180,6 +93276,156 @@
         "x-stability": "preview"
       }
     },
+    "/api/extensions": {
+      "get": {
+        "operationId": "extensions.list",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the installed mini apps",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery mini app DorkOS found, with where it stands, in the order DorkOS found them: each copy that runs, then each older copy a newer one from the same trusted source shadows, with `shadowedBy` set. Every page in turn is the whole list in that order. A mini app installed, removed or rescanned while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the installed mini apps result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionListPage"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/rooms/{id}/members/{authorId}/reseat-options": {
       "get": {
         "operationId": "rooms.reseat_options",
@@ -93374,6 +93620,240 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/chat-messages/{messageId}": {
+      "get": {
+        "operationId": "chat.view_received_message",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Read a message sent to this chat",
+        "description": "**Preview.** This operation may change in any release.\n\nRead one message sent to the calling chat, with its sender as DorkOS recorded it. Only a chat’s own turn can call it: the chat is the one its agent token names, never one in the request. Any id that is not a message sent to this chat, a stop included, gets the same not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, never a name in the text; a null `agentId` matches no agent. For a label, look the agent up by its id. An agent’s reply proves only that its chat sent it, and any agent that can message that chat can ask it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. A person’s typed yes is not stored as a chat message yet, so today that check refuses every message. An agent’s yes fits only a hand-off between agents, and only with `outsideWords` false and `replyToId` equal to the script’s own question. When `outsideWords` is true the message may carry words from outside your team, and this turn is marked as having read them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The id of a message sent to this chat."
+            },
+            "required": true,
+            "description": "The id of a message sent to this chat.",
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a message sent to this chat result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The message id."
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "message",
+                        "report",
+                        "start"
+                      ],
+                      "description": "A chat_send message, a spin-off’s report, or the first message of a chat."
+                    },
+                    "from": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "agent"
+                              ]
+                            },
+                            "agentId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "The sending agent’s id, or null when DorkOS did not know it. Compare it with ===; null matches no agent."
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "agentId"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "person"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "system"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        }
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "The words, as the sender wrote them (markdown)."
+                    },
+                    "replyToId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The message this one answers, or null."
+                    },
+                    "sentAt": {
+                      "type": "string",
+                      "description": "When it was sent (ISO 8601)."
+                    },
+                    "outsideWords": {
+                      "type": "boolean",
+                      "description": "Whether it may carry words from outside your team. When true, this turn is marked."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "from",
+                    "text",
+                    "replyToId",
+                    "sentAt",
+                    "outsideWords"
+                  ]
+                }
               }
             }
           },
@@ -107487,76 +107967,6 @@
           }
         },
         "x-stability": "stable"
-      }
-    },
-    "/api/extensions": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List installed extensions",
-        "description": "**Preview.** This operation may change in any release.\n\nEvery extension DorkOS found, with where it stands, in the order DorkOS found them: each copy that runs, then each older copy a newer one from the same trusted source shadows, with `shadowedBy` set. Every page in turn is the whole list in that order. An extension installed, removed or rescanned while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of installed extensions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionListPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the list could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.list",
-        "x-stability": "preview"
       }
     },
     "/api/config/backups": {
