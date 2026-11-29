@@ -48,6 +48,17 @@ const mcp = createMcpMethods(base);
 const accounts = createAccountMethods(base);
 const chats = createSessionMethods(base, window1, new Map(), new Map());
 const A = 'POST /api/sessions/s1/answers';
+const documentSave = {
+  documentId: 'doc-1',
+  eventId: '10000000-0000-4000-8000-000000000001',
+  incarnation: {
+    v: 1 as const,
+    documentId: 'doc-1',
+    physicalOpenedAt: '2026-10-15T00:00:00.000Z',
+    channelCreatedAt: '2026-10-15T00:00:00.000Z',
+    generation: 'a'.repeat(64),
+  },
+};
 const stdio = { transport: 'stdio' as const, command: 'npx', args: [], env: {} };
 const input = {
   leaseId: 'l1',
@@ -296,6 +307,39 @@ const plain: Record<string, () => Promise<unknown>> = {
   'GET /api/templates': () => system.getTemplates(),
   'POST /api/config/mcp/rotate-token': () => system.rotateMcpLocalToken(),
   'POST /api/config/mcp/reveal-token': () => system.revealMcpLocalToken(),
+  // Workbench, capabilities, runtime setup and activity. A flag or filter goes out only when set.
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r","path":"a b.html"}': () =>
+    system.createServeUrl('/r', 'a b.html'),
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r"}': () => system.createServeUrl('/r'),
+  'POST /api/workbench/sign {"kind":"proxy","port":5173}': () => system.createProxyUrl(5173),
+  'POST /api/workbench/port-checks {"port":5173}': () => system.probeLoopbackPort(5173),
+  'PUT /api/files/content {"cwd":"/r","path":"a.md","content":"x","expectedHash":"h1"}': () =>
+    system.writeFile('/r', 'a.md', 'x', { expectedHash: 'h1' }),
+  // A save that names its document sends both preconditions and `documentSave`, in this order.
+  [`PUT /api/files/content ${JSON.stringify({ cwd: '/r', path: 'a.md', content: 'x', expectedContent: 'old', documentSave })}`]:
+    () => system.writeFile('/r', 'a.md', 'x', { expectedContent: 'old', documentSave }),
+  'PATCH /api/config {"a":{"b":1}}': () => system.updateConfig({ a: { b: 1 } }),
+  'GET /api/models': () => system.getModels(),
+  'GET /api/models?sessionId=s1&runtime=codex&account=a+1&cwd=%2Fr': () =>
+    system.getModels({ sessionId: 's1', runtime: 'codex', account: 'a 1', cwd: '/r' }),
+  'GET /api/capabilities': () => system.getCapabilities(),
+  'GET /api/capabilities/catalog?detail=full&limit=200': () => system.getCapabilityCatalog(),
+  'GET /api/capabilities/catalog?detail=full&limit=200&area=rooms': () =>
+    system.getCapabilityCatalog({ area: 'rooms' }),
+  'GET /api/runtimes/doe/inference': () => system.getDoeInference(),
+  'GET /api/runtimes/opencode/provider': () => system.getOpenCodeDirectSetup(),
+  'GET /api/runtimes/a%2Fb/credential': () => system.getRuntimeKeyStatus('a/b'),
+  'GET /api/activity': () => system.listActivityEvents(),
+  'GET /api/activity?limit=5&before=2026-01-02T00%3A00%3A00Z&categories=a%2Cb&actorType=agent&actorId=a+1&since=2026-01-01T00%3A00%3A00Z':
+    () =>
+      system.listActivityEvents({
+        limit: 5,
+        before: '2026-01-02T00:00:00Z',
+        categories: 'a,b',
+        actorType: 'agent',
+        actorId: 'a 1',
+        since: '2026-01-01T00:00:00Z',
+      }),
   // Relay connections. A paged list asks for its first page at the full page size.
   'GET /api/relay/adapters?limit=200': () => relay.listRelayAdapters(),
   'GET /api/relay/adapters/catalog?limit=200': () => relay.getAdapterCatalog(),

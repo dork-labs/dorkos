@@ -270,8 +270,8 @@ export interface ComposedGroupDeps {
    */
   testControl?: TestControlDeps;
   /**
-   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`, its
-   * legacy alias, `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
+   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`,
+   * `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
    * `/a2a`. Not under `/api`, but behind the same chain. Only handed over when
    * A2A is on, Relay and the mesh started, and the exposure guard allowed it.
    */

@@ -39,7 +39,7 @@ test.describe('Marketplace — connector badge and filter', () => {
   });
 
   test.afterAll(async ({ request }) => {
-    await request.delete(`${API_URL}/api/marketplace/sources/${SOURCE_NAME}`);
+    await request.delete(`${API_URL}/api/marketplace/sources?name=${SOURCE_NAME}`);
   });
 
   test('shows the CONNECTOR badge and narrows the grid with the Connectors facet', async ({

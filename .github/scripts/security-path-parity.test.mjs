@@ -109,6 +109,16 @@ const additions = [
   ['scripts/security-findings.sh', 'scripts/test-security-findings.sh'],
   // queue-reentry turns auto-merge back on with a write token (#4273), like queue-repeat-guard.
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
+  // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
+  // the release-branch proof, the CLI publish step and the required set the gate reads.
+  [
+    'packages/cli/scripts/release-gate/ship-proof.ts',
+    'packages/cli/src/__tests__/release-ship-proof.test.ts',
+  ],
+  ['packages/cli/scripts/release-branch/proof.ts', 'packages/cli/scripts/release-branchx/proof.ts'],
+  ['packages/cli/scripts/release-cli.ts', 'packages/cli/scripts/release-cli.tsx'],
+  ['scripts/test-release-gate.sh', 'scripts/test-release-gates.sh'],
+  ['ci/required-checks.json', 'ci/required-checks.md'],
   // DOR-4972: the work graph's reads decide what a reader sees of a chat, the claim
   // service writes their history, `namesPerson` in the registry is the owner rule, the
   // composition root wires the claim recorder, and the shared shapes say what a reader gets.
@@ -369,6 +379,8 @@ for (const [match, miss] of [
   ],
   ['apps/server/src/lib/http/own-origin-write.ts', 'apps/server/src/lib/http/own-origin-writes.ts'],
   ['apps/server/src/lib/http/person-bar.ts', 'apps/server/src/lib/http/person-bars.ts'],
+  // C9a (DOR-5482): what the tasks tools reach, wired at boot.
+  ['apps/server/src/startup/task-tool-reach.ts', 'apps/server/src/startup/task-tool-reaches.ts'],
   // Owner-scoped session locations and person draft settings, moved out of routes/ (DOR-4923).
   [
     'apps/server/src/services/core/runtime-seam/session-location-store.ts',
@@ -412,6 +424,44 @@ for (const [match, miss] of [
     'apps/server/src/services/core/mcp-tool-tier.ts',
   ],
   ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
+  // The owner-checks ratchet: its rule, its classed baseline and its checker (DOR-5331).
+  ['apps/server/eslint-rules/owner-checks.js', 'apps/server/eslint-rules/owner-checks.jsx'],
+  [
+    'apps/server/eslint-rules/owner-checks.baseline.json',
+    'apps/server/eslint-rules/owner-checks.baseline.json.bak',
+  ],
+  ['scripts/owner-checks/check-owner-checks.ts', 'scripts/owner-check/check-owner-checks.ts'],
+  // The ratchet registry and runner: dropping the entry turns the ratchet off (DOR-5331).
+  ['scripts/ratchets/registry.ts', 'scripts/ratchets/registry.tsx'],
+  ['scripts/ratchets/ratchet.ts', 'scripts/ratchets/ratchets.ts'],
+  // Who the owner is for rooms, and the room turn labelled as the person's (DOR-5331).
+  [
+    'apps/server/src/services/rooms/author-registry.ts',
+    'apps/server/src/services/rooms/author-registry.tsx',
+  ],
+  [
+    'apps/server/src/services/rooms/operator-author.ts',
+    'apps/server/src/services/rooms/operator-authors.ts',
+  ],
+  [
+    'apps/server/src/services/rooms/room-trigger/turn-starter.ts',
+    'apps/server/src/services/rooms/room-trigger/turn-starters.ts',
+  ],
+  // The room caller functions, which map the member directory's answer back (G4, DOR-5334).
+  [
+    'apps/server/src/services/rooms/service/room-caller-author.ts',
+    'apps/server/src/services/rooms/service/room-caller-authors.ts',
+  ],
+  // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
+  [
+    'apps/server/src/services/core/agent-computer/agent-writes.ts',
+    'apps/server/src/services/core/agent-computers/agent-writes.ts',
+  ],
+  [
+    'apps/server/src/services/core/agent-computer/hub-owned.ts',
+    'apps/server/src/services/core/agent-computers/hub-owned.ts',
+  ],
+  ['apps/server/src/startup/steps/capabilities.ts', 'apps/server/src/startup/steps/capability.ts'],
   // Child environments, the project dotenv allow list, per-frame event rights and their censuses (DOR-5481, DOR-4986).
   ['packages/shared/src/child-environment.ts', 'packages/shared/src/child-environments.ts'],
   ['packages/shared/src/project-environment.ts', 'packages/shared/src/project-environments.ts'],

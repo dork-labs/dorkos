@@ -58,7 +58,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/runtimes/opencode/provider/credential'],
   ['front-door', 'PUT', '/api/runtimes/doe/inference'],
   ['front-door', 'POST', '/api/marketplace/sources'],
-  ['front-door', 'DELETE', '/api/marketplace/sources/community'],
+  ['front-door', 'DELETE', '/api/marketplace/sources'],
   ['front-door', 'POST', '/api/extensions/trusted-sources'],
   ['front-door', 'DELETE', '/api/extensions/trusted-sources'],
   ['front-door', 'POST', '/api/auth/change-password'],

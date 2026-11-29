@@ -83,6 +83,7 @@ export {
   type TierEnforcementRequest,
 } from './tier-enforcement.js';
 export { readOnlyCarveOutToolNames } from './mcp-projection.js';
+export { movedToolOf } from './declarations/gate-action.js';
 // The in-session hold seam. On the barrel because BOTH halves of the tool
 // surface now compose it — the registry projection here, and the hand-registered
 // gate next door (DOR-1930) — so it is no longer private to this directory.

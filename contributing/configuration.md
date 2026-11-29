@@ -2020,10 +2020,10 @@ pnpm smoke:docker        # CLI install smoke test only
 Publish the CLI to npm:
 
 ```bash
-DORKOS_QA_GO_LEDGER=<QA's GO-LEDGER.md> pnpm publish:cli
+pnpm publish:cli
 ```
 
-It refuses unless QA's ledger holds a GO for the release tag's exact tree (DOR-5050), then builds the CLI bundle and publishes it. The full procedure, tag first, is `/system:release` 6.9 and 6.10.
+It refuses unless the ship gate (`scripts/release-gate.sh`) answers `SHIP` for the release tag's exact commit: on main, its full runs green, and its required checks green in the merge queue. Then it builds the CLI bundle and publishes it. The full procedure, tag first, is `/system:release` 6.9 and 6.10.
 
 ### Shared browser experiment
 

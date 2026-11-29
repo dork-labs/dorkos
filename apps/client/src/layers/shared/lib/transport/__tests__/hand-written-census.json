@@ -1,5 +1,5 @@
 {
-  "waits-to-move-count": 75,
+  "waits-to-move-count": 59,
   "no-operation": {
     "browser-viewer-methods.ts#closeBrowserViewer": "DELETE /browser-viewers/*",
     "browser-viewer-methods.ts#subscribeBrowserViewer": "POST /browser-viewers",
@@ -152,6 +152,10 @@
     "room-methods.ts#updateRoomCanvasDocument": "rooms.updateCanvas: the API document can't describe a widget's definition",
     "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.createCanvas: the API document can't describe a widget's definition",
     "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.updateCanvas: the API document can't describe a widget's definition",
+    "system-methods.ts#storeDoeCredential": "runtimes.createCredential: the API document gives its body as an empty object; it sends the `secret` and the `inference`",
+    "system-methods.ts#storeOpenRouterKey": "runtimes.createOpencodeOpenrouterKey: the API document gives its body as an empty object; it sends the `key`",
+    "system-methods.ts#storeProviderCredential": "runtimes.createOpencodeProviderCredential: the API document gives its body as an empty object; it sends the `secret`, `providerId` and `baseURL`",
+    "system-methods.ts#storeRuntimeCredential": "runtimes.createCredential: the API document gives its body as an empty object; it sends the `secret`",
     "task-methods.ts#createTask": "tasks.create: the generated body makes the defaulted `enabled` required, where the route lets it out",
     "task-methods.ts#undoAgentTaskMode": "tasks.undoAgentMode: the document gives `tasks.undoAgentMode` no body, but the route reads `notificationId` from one"
   },
@@ -260,23 +264,7 @@
     "session-methods.ts#removeQueuedMessage": "sessions.deleteQueue",
     "session-methods.ts#updateQueuedMessage": "sessions.updateQueue",
     "session-methods.ts#updateSession": "sessions.update",
-    "system-methods.ts#createProxyUrl": "workbench.sign",
-    "system-methods.ts#createServeUrl": "workbench.sign",
-    "system-methods.ts#getCapabilities": "capabilities.get",
-    "system-methods.ts#getCapabilityCatalog": "capabilities.list",
-    "system-methods.ts#getDoeInference": "runtimes.doe_model_setup",
-    "system-methods.ts#getModels": "models.get",
-    "system-methods.ts#getOpenCodeDirectSetup": "runtimes.opencode_key_setup",
-    "system-methods.ts#getRuntimeKeyStatus": "runtimes.key_status",
-    "system-methods.ts#listActivityEvents": "operator.activity_list",
-    "system-methods.ts#probeLoopbackPort": "workbench.check_port",
     "system-methods.ts#startOpenRouterOAuth": "runtimes.startOpencodeOpenrouterOauth",
-    "system-methods.ts#startTunnel": "tunnel.start",
-    "system-methods.ts#storeDoeCredential": "runtimes.createCredential",
-    "system-methods.ts#storeOpenRouterKey": "runtimes.createOpencodeOpenrouterKey",
-    "system-methods.ts#storeProviderCredential": "runtimes.createOpencodeProviderCredential",
-    "system-methods.ts#storeRuntimeCredential": "runtimes.createCredential",
-    "system-methods.ts#updateConfig": "config.update",
-    "system-methods.ts#writeFile": "files.save"
+    "system-methods.ts#startTunnel": "tunnel.start"
   }
 }

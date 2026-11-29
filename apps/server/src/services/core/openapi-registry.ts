@@ -2225,35 +2225,12 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/marketplace/sources/{name}',
-  tags: ['Marketplace'],
-  summary: 'Remove a marketplace source (operator only)',
-  description:
-    'Only the person running DorkOS may remove a package source. Any caller that could not ' +
-    'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
-    'one presenting an approval token, and (with local login on) one with no signed-in ' +
-    "identity. There is no approval that unlocks it. The source's cached listing is removed " +
-    'with it, so a later source given the same name starts clean.',
-  request: {
-    params: z.object({ name: z.string() }),
-  },
-  responses: {
-    204: { description: 'Source removed' },
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
   path: '/api/marketplace/sources',
-  // The query form of `DELETE /sources/{name}`, which keeps the derived id.
   operationId: 'marketplace.deleteSourcesByQuery',
   tags: ['Marketplace'],
   summary: 'Remove a marketplace source (operator only)',
   description:
-    'From the app, the name goes in the `name` query parameter: a name saved by an older ' +
+    'The name goes in the `name` query parameter, never the path: a name saved by an older ' +
     'DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. ' +
     'Only the person running DorkOS may remove a package source. Any caller that could not ' +
     'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
@@ -2696,9 +2673,7 @@ registry.registerPath({
         },
       },
     },
-    400: problemResponse(
-      '`invalid_request`: a body only an older CLI sends, or one that fails its checks'
-    ),
+    400: problemResponse('`invalid_request`: a body that fails its checks'),
     403: problemResponse(
       '`needs_approval` (a batch that would need a card per package), `declined` (a person said no), `outside_boundary`, or the permission check’s refusal'
     ),

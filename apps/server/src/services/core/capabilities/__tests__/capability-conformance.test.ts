@@ -127,7 +127,7 @@ const { createCapabilityMcpClient } =
   await import('../../../runtimes/claude-code/mcp-tools/__tests__/capability-mcp-client.js');
 const { registerCapabilitiesAsMcpTools } =
   await import('../../external-mcp/capability-mcp-tools.js');
-const { READ_ONLY_MCP_TOOL_NAMES } = await import('../../external-mcp/tool-security.js');
+const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-security.js');
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
 const { callerAuthor } = await import('../../../rooms/service/room-caller-author.js');
 import type { CapabilityDeps } from '../capability-definition.js';
@@ -668,7 +668,7 @@ capabilityConformance(registry, {
     external: externalToolNames,
   },
   cliVerbs: CLI_VERBS,
-  readOnlyToolNames: READ_ONLY_MCP_TOOL_NAMES,
+  readOnlyToolNames: readOnlyMcpToolNamesOf(registry),
   docsRegistry: composeCapabilityRegistryForDocs(),
   expectedInvokeRefusal: {
     'ui.configure_doc_channel': (error) =>
