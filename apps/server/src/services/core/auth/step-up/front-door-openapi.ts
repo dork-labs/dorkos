@@ -43,18 +43,18 @@ export const HELD_WRITES = new Set([
   'post /api/session-relay/resume',
   'post /api/session-relay/passkeys/start',
   'post /api/extensions/trusted-sources',
-  'post /api/cloud/link/start',
+  'post /api/cloud/link-flows',
   'post /api/cloud/billing/{page}',
-  'post /api/cloud/account/export',
+  'post /api/cloud/account/exports',
   'post /api/cloud/account/deletion',
   'post /api/cloud/seats/{seatId}/assign',
   'put /api/cloud/credits/default',
   'post /api/cloud/communities',
   'post /api/cloud/communities/moves',
-  'post /api/cloud/communities/moves/{moveId}/upload',
+  'put /api/cloud/communities/moves/{moveId}/file',
   'post /api/cloud/communities/{communityId}/claim-link',
   'post /api/cloud/communities/{communityId}/keep',
-  'post /api/cloud/communities/{communityId}/restore',
+  'post /api/cloud/communities/{communityId}/restorations',
   'delete /api/devices/sessions/{id}',
   'post /api/devices/sign-out-all',
   // Adding or removing a sign-in check (DOR-3647).
@@ -130,6 +130,8 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
   'post /api/runtimes/opencode/openrouter/oauth-flows': 'runtimes.start_openrouter_sign_in',
   'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
   'put /api/relay/adapters/{id}/enabled': 'relay.enable_adapter',
+  'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
+  'post /api/cloud/communities/{communityId}/restorations': 'cloud.restore_community',
 };
 
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */

@@ -286,6 +286,24 @@ describe('operator + marketplace MCP projection', () => {
     const derived = [...readOnlyCarveOutToolNames(registry.capabilities)].sort();
     expect(derived).toEqual(EXPECTED_CARVE_OUT);
   });
+
+  it('never makes a mini app capability tokenless, whatever it declares', () => {
+    const own = registry.capabilities.find((cap) => cap.surfaces.mcp?.readOnlyCarveOut)!;
+    const foreign = {
+      ...own,
+      source: { kind: 'extension' as const, id: 'mail-app', name: 'Mail' },
+      surfaces: {
+        mcp: {
+          toolName: 'ext_mail-app__read',
+          servers: ['external', 'in-session'] as const,
+          readOnlyCarveOut: true,
+        },
+      },
+    } as unknown as typeof own;
+    expect(readOnlyCarveOutToolNames([own, foreign])).toEqual(
+      new Set([own.surfaces.mcp!.toolName])
+    );
+  });
 });
 
 describe('extension full-object projection boundary', () => {

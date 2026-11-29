@@ -22,8 +22,6 @@ import type { MarketplaceRouteContext } from './context.js';
 import { runFrontDoorWrite } from '../front-door-step-up.js';
 import {
   errorResponse,
-  fromOutdatedClient,
-  outdatedClientResponse,
   updateRefusalResponse,
   validationFailed,
   type UpdateRefusal,
@@ -87,9 +85,7 @@ export function mountUpdateRoutes(
   // reinstall stays in the scope its installation was found in; a failed one is
   // reported on that installation and the rest carry on.
   app.post('/updates', async (c) => {
-    const body = readJsonBody(c);
-    if (fromOutdatedClient(body)) return outdatedClientResponse(c);
-    const parsed = ApplyUpdatesBodySchema.safeParse(body);
+    const parsed = ApplyUpdatesBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) return validationFailed(c, parsed.error);
     const { targets, confirmationToken } = parsed.data;
 

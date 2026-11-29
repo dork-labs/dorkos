@@ -27,6 +27,7 @@
  *
  * @module services/core/capabilities/declarations/gate-action
  */
+import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../capability-definition.js';
 import type { CapabilityRegistry } from '../registry.js';
 
@@ -131,4 +132,34 @@ export function capabilityByActionId(
   actionId: string
 ): CapabilityDefinition | undefined {
   return registry.get(actionId) ?? registry.capabilities.find((c) => c.gateActionId === actionId);
+}
+
+/**
+ * The capability a hand tool became, by that tool's old name: the one gated by
+ * it (`gateActionId`, which stands for "was a hand tool"). `undefined` for any
+ * other name, a capability's own id included, so a reader that keeps to the
+ * hand tools' set stays on it (C9b).
+ *
+ * @param registry - The composed registry.
+ * @param toolName - A bare tool name.
+ */
+export function movedToolOf(
+  registry: Pick<CapabilityRegistry, 'capabilities'>,
+  toolName: string
+): CapabilityDefinition | undefined {
+  return registry.capabilities.find((c) => c.gateActionId === toolName);
+}
+
+/**
+ * The tier of the capability a hand tool became ({@link movedToolOf}), for the
+ * Auto-mode classifier notes, which cover the hand tools and nothing else.
+ *
+ * @param registry - The composed registry.
+ * @param toolName - A bare tool name.
+ */
+export function movedToolTierOf(
+  registry: Pick<CapabilityRegistry, 'capabilities'>,
+  toolName: string
+): CapabilityTier | undefined {
+  return movedToolOf(registry, toolName)?.tier;
 }

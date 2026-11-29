@@ -371,7 +371,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 | -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/marketplace/sources`                      | List configured marketplace sources                                                                 |
 | `POST`   | `/api/marketplace/sources`                      | Add a new source (`{ name, source, enabled? }`)                                                     |
-| `DELETE` | `/api/marketplace/sources/:name`                | Remove a source (also `DELETE /sources?name=`, see below)                                           |
+| `DELETE` | `/api/marketplace/sources?name=<name>`          | Remove a source (the name rides in the query, see below)                                            |
 | `POST`   | `/api/marketplace/sources/refreshes`            | Force-refetch a source's `marketplace.json` (`{ name }`)                                            |
 | `GET`    | `/api/marketplace/installed`                    | List installed packages from `~/.dork/plugins/` and `~/.dork/agents/`                               |
 | `GET`    | `/api/marketplace/installed/:name`              | Get a single installed package by name                                                              |
@@ -398,7 +398,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 
 The five lists (`GET /sources`, `/installed`, `/packages`, `/held-back`, `/dev-links`) come a page at a time (DOR-4982): `cursor` and `limit` in, `nextCursor` back, each in its own order (the sources file's, source by source as each listing names its packages, scan order). The installed and held-back lists seal their cursor to the reader, because an agent reads them without a person's folders (`services/marketplace/doors/marketplace-list-page.ts`). The `marketplace_list_marketplaces` and `marketplace_list_installed` tools page the same way. `GET /updates` is one check per installation in view and is not paged.
 
-A source name rides in the path or, from the app, in `?name=`: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path (DOR-4212). Both forms run the same handler.
+A source name rides in `?name=`, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path (DOR-4212). The path form `DELETE /sources/:name` was removed.
 
 **Who may call them** (DOR-4978): the capability mount serves the reads (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`, `/updates`, `/held-back`, `/dev-links`; `services/marketplace/doors/marketplace-read-capabilities.ts`). They are open to agents, as the `marketplace_*` tools are; an agent reads `/installed`, `/installed/:name` and `/held-back` without the working folder a dev-linked package runs from (`linkedPath`, `devLink.path`, the folder in `note` and a `bindsTo` that spells it). The exception is `GET /dev-links`: it names a person's working folders, so an agent, an approval token, an API key or any `Authorization` header gets `403 person_only`. `GET /packages/:name` and every write stay by hand.
 
@@ -2011,7 +2011,7 @@ A card carrying that requirement does not claim the card endpoint is closed. A2A
 
 ### GET /.well-known/agent-card.json
 
-Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` path is kept as a legacy alias during the transition.
+Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` address was removed; it serves no card.
 
 **Responses:**
 

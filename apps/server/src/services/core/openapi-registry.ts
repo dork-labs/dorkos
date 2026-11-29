@@ -2294,35 +2294,12 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/marketplace/sources/{name}',
-  tags: ['Marketplace'],
-  summary: 'Remove a marketplace source (operator only)',
-  description:
-    'Only the person running DorkOS may remove a package source. Any caller that could not ' +
-    'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
-    'one presenting an approval token, and (with local login on) one with no signed-in ' +
-    "identity. There is no approval that unlocks it. The source's cached listing is removed " +
-    'with it, so a later source given the same name starts clean.',
-  request: {
-    params: z.object({ name: z.string() }),
-  },
-  responses: {
-    204: { description: 'Source removed' },
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
   path: '/api/marketplace/sources',
-  // The query form of `DELETE /sources/{name}`, which keeps the derived id.
   operationId: 'marketplace.deleteSourcesByQuery',
   tags: ['Marketplace'],
   summary: 'Remove a marketplace source (operator only)',
   description:
-    'From the app, the name goes in the `name` query parameter: a name saved by an older ' +
+    'The name goes in the `name` query parameter, never the path: a name saved by an older ' +
     'DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. ' +
     'Only the person running DorkOS may remove a package source. Any caller that could not ' +
     'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
@@ -2765,9 +2742,7 @@ registry.registerPath({
         },
       },
     },
-    400: problemResponse(
-      '`invalid_request`: a body only an older CLI sends, or one that fails its checks'
-    ),
+    400: problemResponse('`invalid_request`: a body that fails its checks'),
     403: problemResponse(
       '`needs_approval` (a batch that would need a card per package), `declined` (a person said no), `outside_boundary`, or the permission check’s refusal'
     ),
@@ -3067,12 +3042,13 @@ const CLOUD_UNREACHABLE_502 = {
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/link/start',
+  path: '/api/cloud/link-flows',
+  operationId: 'cloud.start_link_flow',
   tags: ['Cloud'],
   summary: 'Begin the device flow to link this instance to a DorkOS account',
   description:
     'Requests a device code from the DorkOS cloud and starts a background poll. Returns the ' +
-    'user code + verification URI for the human to approve; poll GET /api/cloud/link/status for ' +
+    'user code + verification URI for the human to approve; poll GET /api/cloud/account-link for ' +
     'the outcome. Independent of local login (config.auth.enabled).',
   responses: {
     200: {
@@ -3087,7 +3063,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/cloud/link/status',
+  path: '/api/cloud/account-link',
+  operationId: 'cloud.get_account_link',
   tags: ['Cloud'],
   summary: 'Current device-link flow state',
   responses: {
@@ -3119,8 +3096,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/unlink',
+  method: 'delete',
+  path: '/api/cloud/account-link',
+  operationId: 'cloud.unlink_account',
   tags: ['Cloud'],
   summary: 'Unlink this instance (best-effort cloud revoke, then clear local state)',
   responses: {
@@ -3150,7 +3128,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/link/check',
+  path: '/api/cloud/account-link/checks',
+  operationId: 'cloud.check_account_link',
   tags: ['Cloud'],
   summary: 'Ask the DorkOS account now whether it still accepts this instance',
   description:
@@ -3292,7 +3271,8 @@ const CloudAccountExportResponseDocSchema = z
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/account/export',
+  path: '/api/cloud/account/exports',
+  operationId: 'cloud.request_account_export',
   tags: ['Cloud'],
   summary: 'Ask for a copy of everything the DorkOS account holds',
   description:

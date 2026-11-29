@@ -64,7 +64,7 @@ import { externalProbeTools, inSessionProbeTools } from './mcp-tool-gate.fixture
 import { createExternalMcpServer } from '../mcp-server.js';
 import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
 import { MCP_TOOL_TIERS, gatedActionForMcpTool, type McpToolTier } from '../mcp-tool-tiers.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../external-mcp/tool-security.js';
+import { readOnlyMcpToolNamesOf } from '../external-mcp/tool-security.js';
 import { UI_COMMAND_REACH, UiCommandSchema } from '@dorkos/shared/schemas';
 import {
   DORKOS_AGENT_TOOLS,
@@ -336,7 +336,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
     });
 
     it('never lets a tokenless tool be anything but observe', () => {
-      // `READ_ONLY_MCP_TOOL_NAMES` is the carve-out that reaches the login-off
+      // The tokenless read set is the carve-out that reaches the login-off
       // `/mcp` surface WITHOUT a token, and its hand-listed half is now a second
       // source of truth for "this tool only reads" alongside the tier table. All
       // 18 agree today and nothing pinned that.
@@ -344,18 +344,16 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // The second assertion is the one that matters: promoting a tool on that
       // list to `destructive` without also removing it from the list would make an
       // irreversible action reachable with no credential at all.
-      const readOnlyHandTools = [...READ_ONLY_MCP_TOOL_NAMES].filter((name) =>
-        declaredNames.includes(name)
-      );
-      const notObserve = readOnlyHandTools.filter(
-        (name) => MCP_TOOL_TIERS[name].tier !== 'observe'
+      const tokenless = readOnlyMcpToolNamesOf(composeCapabilityRegistryForDocs());
+      const notObserve = declaredNames.filter(
+        (name) => tokenless.has(name) && MCP_TOOL_TIERS[name].tier !== 'observe'
       );
       expect(
         notObserve,
         'these tools are reachable without a token but are not observe-tier'
       ).toEqual([]);
       expect(
-        DESTRUCTIVE.filter((name) => READ_ONLY_MCP_TOOL_NAMES.has(name)),
+        DESTRUCTIVE.filter((name) => tokenless.has(name)),
         'a destructive tool is in the tokenless read-only carve-out'
       ).toEqual([]);
     });

@@ -132,20 +132,20 @@ contractSuite(
       expect: { status: 200, headers: JSON_TYPE, body: '' },
     },
     {
-      name: 'GET /api/cloud/link/status answers idle',
-      path: '/api/cloud/link/status',
+      name: 'GET /api/cloud/account-link answers idle',
+      path: '/api/cloud/account-link',
       expect: { status: 200, headers: JSON_TYPE, schema: LINK_IDLE },
     },
     {
-      name: 'GET /api/cloud/link/status answers an agent the same',
-      path: '/api/cloud/link/status',
+      name: 'GET /api/cloud/account-link answers an agent the same',
+      path: '/api/cloud/account-link',
       headers: AGENT,
       expect: { status: 200, schema: LINK_IDLE },
     },
     {
-      name: 'POST /api/cloud/link/start refuses an agent',
+      name: 'POST /api/cloud/link-flows refuses an agent',
       method: 'POST',
-      path: '/api/cloud/link/start',
+      path: '/api/cloud/link-flows',
       headers: AGENT,
       expect: {
         status: 403,
@@ -174,9 +174,9 @@ contractSuite(
       expect: { status: 200, schema: LINK_IDLE },
     },
     {
-      name: 'POST /api/cloud/unlink refuses an agent',
-      method: 'POST',
-      path: '/api/cloud/unlink',
+      name: 'DELETE /api/cloud/account-link refuses an agent',
+      method: 'DELETE',
+      path: '/api/cloud/account-link',
       headers: AGENT,
       expect: {
         status: 403,
@@ -186,9 +186,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/link/check refuses an agent with an envelope',
+      name: 'POST /api/cloud/account-link/checks refuses an agent with an envelope',
       method: 'POST',
-      path: '/api/cloud/link/check',
+      path: '/api/cloud/account-link/checks',
       headers: AGENT,
       expect: {
         status: 403,
@@ -198,9 +198,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/link/check answers the unlinked summary',
+      name: 'POST /api/cloud/account-link/checks answers the unlinked summary',
       method: 'POST',
-      path: '/api/cloud/link/check',
+      path: '/api/cloud/account-link/checks',
       expect: { status: 200, schema: UNLINKED_SUMMARY },
     },
     // cloud: the account reads, unlinked
@@ -311,9 +311,9 @@ contractSuite(
       expect: { status: 200, headers: NO_STORE, body: NOT_LINKED },
     },
     {
-      name: 'POST /api/cloud/account/export refuses an agent, never cached',
+      name: 'POST /api/cloud/account/exports refuses an agent, never cached',
       method: 'POST',
-      path: '/api/cloud/account/export',
+      path: '/api/cloud/account/exports',
       headers: AGENT,
       expect: {
         status: 403,
@@ -324,9 +324,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/account/export answers not linked',
+      name: 'POST /api/cloud/account/exports answers not linked',
       method: 'POST',
-      path: '/api/cloud/account/export',
+      path: '/api/cloud/account/exports',
       expect: { status: 200, headers: NO_STORE, body: NOT_LINKED },
     },
     {
@@ -442,9 +442,9 @@ contractSuite(
       expect: { status: 403, headers: { 'content-type': /^application\/problem\+json\b/ } },
     },
     {
-      name: 'POST /api/cloud/link/start answers a foreign Origin with the CORS 403',
+      name: 'POST /api/cloud/link-flows answers a foreign Origin with the CORS 403',
       method: 'POST',
-      path: '/api/cloud/link/start',
+      path: '/api/cloud/link-flows',
       headers: { origin: 'https://evil.example.com' },
       expect: {
         status: 403,
@@ -721,11 +721,11 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
   });
 
   it('links the account through the approval page, reads it, and unlinks', async () => {
-    const started = await setup(server, 'POST', '/api/cloud/link/start');
+    const started = await setup(server, 'POST', '/api/cloud/link-flows');
     expect(started.json).toMatchObject({ userCode: expect.any(String) });
     const userCode = started.json.userCode as string;
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       expect: {
         status: 200,
         schema: z.object({ state: z.literal('pending'), pending: z.object({}).loose() }).loose(),
@@ -733,7 +733,7 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
     });
     // An agent sees the flow, never the code a person approves.
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       headers: AGENT,
       expect: {
         status: 200,
@@ -805,7 +805,7 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
     });
     await check(server, {
       method: 'POST',
-      path: '/api/cloud/link/check',
+      path: '/api/cloud/account-link/checks',
       expect: { status: 200, schema: z.object({ linked: z.literal(true) }).loose() },
     });
     // With spaces off, the official space's sign-in is read from the account,
@@ -821,8 +821,8 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
       },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/cloud/unlink',
+      method: 'DELETE',
+      path: '/api/cloud/account-link',
       expect: { status: 200, body: { ok: true } },
     });
     await check(server, {
@@ -891,13 +891,13 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
       body: 'not really a zip',
       expect: { status: 200, body: SPACE_NOT_LINKED },
     });
-    for (const url of [
-      '/api/cloud/communities/moves/move-1/cancel',
-      '/api/cloud/communities/moves/move-1/upload',
-      '/api/cloud/communities/space-1/restore',
-    ]) {
+    for (const [method, url] of [
+      ['POST', '/api/cloud/communities/moves/move-1/cancel'],
+      ['PUT', '/api/cloud/communities/moves/move-1/file'],
+      ['POST', '/api/cloud/communities/space-1/restorations'],
+    ] as const) {
       await check(server, {
-        method: 'POST',
+        method,
         path: url,
         expect: { status: 200, body: SPACE_NOT_LINKED },
       });
@@ -1081,7 +1081,7 @@ describe('contract: the same groups with login on', () => {
   it('refuses a caller with no credential at the session gate', async () => {
     for (const [method, url] of [
       ['GET', '/api/cloud/status'],
-      ['POST', '/api/cloud/link/start'],
+      ['POST', '/api/cloud/link-flows'],
       ['GET', '/api/cloud/communities/sign-in'],
       ['GET', '/api/tunnel/status'],
       ['DELETE', '/api/tunnel'],
@@ -1178,7 +1178,7 @@ describe('contract: the same groups with login on', () => {
   it('keeps the account writes to the owner’s cookie, and the link code from an API key', async () => {
     await check(server, {
       method: 'POST',
-      path: '/api/cloud/link/start',
+      path: '/api/cloud/link-flows',
       headers: apiKey,
       expect: {
         status: 403,
@@ -1207,7 +1207,7 @@ describe('contract: the same groups with login on', () => {
     await setup(
       server,
       'POST',
-      '/api/cloud/link/start',
+      '/api/cloud/link-flows',
       undefined,
       {
         ...cookie,
@@ -1216,7 +1216,7 @@ describe('contract: the same groups with login on', () => {
       OWNER.password
     );
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       headers: cookie,
       expect: {
         status: 200,
@@ -1224,7 +1224,7 @@ describe('contract: the same groups with login on', () => {
       },
     });
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       headers: apiKey,
       expect: {
         status: 200,

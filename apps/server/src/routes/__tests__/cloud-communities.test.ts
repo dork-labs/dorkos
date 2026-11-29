@@ -671,16 +671,16 @@ describe('starting a community and claiming it', () => {
 
 describe('keep and restore', () => {
   it('echoes the confirmed preview to the service and relays the answer', async () => {
-    const id = listFixture.items[2]!.communityId;
+    const space = `/api/cloud/communities/${listFixture.items[2]!.communityId}`;
     const res = await request(server)
-      .post(`/api/cloud/communities/${id}/keep`)
+      .post(`${space}/keep`)
       .send({ expectedHeldCommunityIds: ['4f1c2b7e-8a3d-4e5f-9b6a-1c2d3e4f5a6b'] })
       .expect(200);
     expect(res.body).toMatchObject({ ok: true, heldCommunityIds: keepFixture.heldCommunityIds });
     expect(JSON.parse(serviceRequests()[0]!.body.toString())).toEqual({
       expectedHeldCommunityIds: ['4f1c2b7e-8a3d-4e5f-9b6a-1c2d3e4f5a6b'],
     });
-    const restored = await request(server).post(`/api/cloud/communities/${id}/restore`).expect(200);
+    const restored = await request(server).post(`${space}/restorations`).expect(200);
     expect(restored.body).toMatchObject({
       ok: true,
       community: { communityId: restoreFixture.communityId },
@@ -813,7 +813,7 @@ describe('moving a community in', () => {
     });
     expect(stagedCopies()).toHaveLength(1);
     const retry = await request(server)
-      .post('/api/cloud/communities/moves/move_0001/upload')
+      .put('/api/cloud/communities/moves/move_0001/file')
       .expect(200);
     expect(retry.body.ok).toBe(true);
     expect(await uploadSettled('move_0001')).toMatchObject({ state: 'sent' });
@@ -833,7 +833,7 @@ describe('moving a community in', () => {
       failure: 'rejected',
     });
     const retry = await request(server)
-      .post('/api/cloud/communities/moves/move_0001/upload')
+      .put('/api/cloud/communities/moves/move_0001/file')
       .expect(200);
     expect(retry.body.ok).toBe(false);
     expect(received.filter((r) => r.method === 'PUT')).toHaveLength(1);
@@ -847,7 +847,7 @@ describe('moving a community in', () => {
     await startMoveRequest().expect(200);
     expect(await uploadSettled('move_0001')).toMatchObject({ state: 'failed', failure: 'expired' });
     const retry = await request(server)
-      .post('/api/cloud/communities/moves/move_0001/upload')
+      .put('/api/cloud/communities/moves/move_0001/file')
       .expect(200);
     expect(retry.body).toMatchObject({ ok: false, message: expect.stringMatching(/start again/) });
     expect(received.filter((r) => r.method === 'PUT')).toHaveLength(1);

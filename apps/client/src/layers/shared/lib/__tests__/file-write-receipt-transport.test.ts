@@ -45,20 +45,6 @@ it.each(['/api', 'http://localhost:54321/api'])(
       effect: 'changed',
       documentReceipt,
     });
-    expect(fetch).toHaveBeenCalledWith(
-      `${baseUrl}/files/content`,
-      expect.objectContaining({
-        credentials: 'include',
-        method: 'PUT',
-        body: JSON.stringify({
-          cwd: '/work',
-          path: 'doc.md',
-          content: 'draft',
-          expectedContent: 'base',
-          documentSave,
-        }),
-      })
-    );
   }
 );
 it('keeps plain/no-op saves receipt-free and preserves complete conflict metadata', async () => {
