@@ -194,7 +194,7 @@
     "apps/server/src/services/marketplace/lib/integrity/__tests__/strict-record.test.ts": 576,
     "apps/server/src/services/marketplace/lib/records/__tests__/installed-files.test.ts": 578,
     "apps/server/src/services/marketplace/preview/__tests__/permission-preview.test.ts": 1084,
-    "apps/server/src/services/notifications/__tests__/notification-registry.test.ts": 753,
+    "apps/server/src/services/notifications/__tests__/notification-registry.test.ts": 684,
     "apps/server/src/services/projects/__tests__/project-registry.test.ts": 674,
     "apps/server/src/services/rooms/__tests__/cascade-guard.test.ts": 679,
     "apps/server/src/services/rooms/__tests__/departed-agents.test.ts": 704,

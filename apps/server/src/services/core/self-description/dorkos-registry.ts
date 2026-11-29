@@ -51,6 +51,7 @@ import { workQueueDomain } from '../../work-queue/work-queue-capabilities.js';
 import { workQueuePersonDomain } from '../../work-queue/work-queue-person-capabilities.js';
 import { meshDomain } from '../../mesh/doors/mesh-capabilities.js';
 import { globalMcpPersonDomain } from '../../mesh/global-mcp/global-mcp-person-capabilities.js';
+import { programDomain } from '../auth/programs/program-capabilities.js';
 import { connectionOwnerDomain } from '../../connectors/resources/owner-capabilities.js';
 import { connectionManagementDomain } from '../../connectors/resources/owner-management-capabilities.js';
 import { connectionListDomain } from '../../connectors/owner-lists/owner-list-capabilities.js';
@@ -157,6 +158,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);
+  // The owner's programs, on `/api/programs` (DOR-5313).
+  if (deps.programDeps) domains.push(programDomain);
   // The owner's connection doors, on `/api/connectors` behind the account-decision bar (DOR-4978).
   if (deps.connectionOwnerDeps) {
     domains.push(connectionOwnerDomain, connectionManagementDomain, connectionListDomain);
@@ -282,6 +285,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectorHoldDomain,
     mcpDomain,
     globalMcpPersonDomain,
+    programDomain,
     connectionOwnerDomain,
     connectionManagementDomain,
     connectionListDomain,
@@ -333,6 +337,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectorExecutionDeps: {} as CapabilityDeps['connectorExecutionDeps'],
     mcpDeps: {} as CapabilityDeps['mcpDeps'],
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
+    programDeps: {} as CapabilityDeps['programDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
