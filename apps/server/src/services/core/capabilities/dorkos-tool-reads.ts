@@ -441,6 +441,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'system.shell_check': 'local',
   'keep-awake.status': 'local',
   'git.status': 'local',
+  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
+  'cloud.link_summary': 'local',
+  'cloud.plan': 'local',
+  'cloud.usage': 'local',
+  'cloud.nudge': 'local',
+  'cloud.offers': 'local',
+  'cloud.check_community_name': 'local',
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',

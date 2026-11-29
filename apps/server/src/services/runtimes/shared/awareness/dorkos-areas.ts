@@ -298,6 +298,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // Chat from the web (`session-relay.*`, DOR-4978) rides here with no words of its own:
       // an agent reads only its status; the rest is person-only.
       'session-relay.',
+      // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
+      // words of their own: no MCP tool, reached through `dorkos call`.
+      'cloud.',
     ],
     areas: ['settings', 'permissions'],
   },
