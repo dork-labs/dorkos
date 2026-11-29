@@ -60,6 +60,7 @@ const knownCommands = new Set([
   'task',
   'room',
   'activity',
+  'program',
   'permissions',
   'connections',
   'capabilities',
@@ -370,7 +371,7 @@ if (process.argv[2] === 'telemetry') {
   process.exit(await runTelemetryDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
 }
 
-// Operator verbs (`agent`, `task`, `activity`, `connections`, `version`). Each has its own flag
+// Operator verbs (`agent`, `task`, `activity`, `program`, `connections`, `version`). Each has its own flag
 // namespace (`--json` plus per-verb fields), so intercept before the top-level
 // parseArgs call. They call the running server's HTTP API via the shared
 // api-client (server-discovery + local port resolution) — the CLI is the only
@@ -378,20 +379,18 @@ if (process.argv[2] === 'telemetry') {
 // DorkOS through these. `version --check` degrades to the local update-check
 // cache when no server is running. Setting DORK_HOME lets the api-client resolve
 // the configured port and the version cache read the right data directory.
-if (
-  process.argv[2] === 'agent' ||
-  process.argv[2] === 'task' ||
-  process.argv[2] === 'room' ||
-  process.argv[2] === 'activity' ||
-  process.argv[2] === 'permissions' ||
-  process.argv[2] === 'connections' ||
-  process.argv[2] === 'capabilities' ||
-  process.argv[2] === 'call' ||
-  process.argv[2] === 'debug' ||
-  process.argv[2] === 'version'
-) {
+const operatorVerbs = new Set(
+  'agent task room activity program permissions connections capabilities call debug version'.split(
+    ' '
+  )
+);
+if (operatorVerbs.has(process.argv[2] ?? '')) {
   process.env.DORK_HOME = DORK_HOME;
   const subArgs = process.argv.slice(3);
+  if (process.argv[2] === 'program') {
+    const { runProgramDispatcher } = await import('./commands/program.js');
+    process.exit(await runProgramDispatcher(subArgs));
+  }
   if (process.argv[2] === 'agent') {
     const { runAgentDispatcher } = await import('./commands/agent.js');
     process.exit(await runAgentDispatcher(subArgs));
