@@ -21,9 +21,8 @@ import { fetchJSON } from './http-client';
 export function createRemoteAccessMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    // Stays hand-written: `GET /api/remote-access/report` has no operationId (DOR-5473).
-    getRemoteAccessReport(): Promise<RemoteAccessReport> {
-      return fetchJSON<RemoteAccessReport>(baseUrl, '/remote-access/report');
+    async getRemoteAccessReport(): Promise<RemoteAccessReport> {
+      return (await api.call('remote-access.report', {})) as RemoteAccessReport;
     },
 
     async startRemoteEnrolment(): Promise<RemoteAccessReport> {

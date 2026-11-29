@@ -65,6 +65,8 @@ const REFUSED: readonly [string, Method, string][] = [
   ['package sources', 'post', '/api/marketplace/sources'],
   ['trusted sources', 'post', '/api/extensions/trusted-sources'],
   ['a restart', 'post', '/api/admin/restart'],
+  // Refused in the chain, before the mount's `directory.create` as before the hand route (DOR-4978).
+  ['a new folder', 'post', '/api/directory'],
   ['a package install', 'post', '/api/marketplace/packages/p1/install'],
   ['revealing the MCP token', 'post', '/api/config/mcp/reveal-token'],
   ['signing out everywhere', 'post', '/api/devices/sign-out-all'],

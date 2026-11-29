@@ -147,6 +147,8 @@ export function conformanceSampleInputs(
     'todos.confirm_promise': { id: 'conformance-no-such-promise', answer: 'yes' },
     // A folder that is not there, so the handler answers its own `FOLDER_MISSING`.
     'directory.browse': { path: '/conformance-no-such-folder' },
+    // Valid input; the person bar refuses the anonymous call before it runs.
+    'directory.create': { parentPath: '/conformance-no-such-folder', folderName: 'conformance' },
     // Paths outside the boundary, so each answers its own path refusal.
     'diff.baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
     'diff.advance_baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
