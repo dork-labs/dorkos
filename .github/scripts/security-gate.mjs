@@ -48,8 +48,10 @@ export function joinPathEntries(text) {
       throw new Error(`Security path list line holds two entries: ${entry}`);
     try {
       new RegExp(entry);
-    } catch {
-      throw new Error(`Security path list line is not a pattern on its own: ${entry}`);
+    } catch (error) {
+      throw new Error(`Security path list line is not a pattern on its own: ${entry}`, {
+        cause: error,
+      });
     }
   }
   return entries.join('|');
