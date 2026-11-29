@@ -619,6 +619,20 @@ for (const [match, miss] of [
     'apps/server/src/services/runtimes/shared/__tests__/runtime-launch-census.test.ts',
     'apps/server/src/services/runtimes/shared/__tests__/runtime-launch-censuses.test.ts',
   ],
+  // A continuation's carried start and identity, and the turn port's start contract (Security on #4653).
+  [
+    'apps/server/src/services/runs/recovery/continue-after-restart.ts',
+    'apps/server/src/services/runs/recovery/continue-after-restarts.ts',
+  ],
+  [
+    'apps/server/src/services/runs/effects/start-payload.ts',
+    'apps/server/src/services/runs/effects/start-payloads.ts',
+  ],
+  ['packages/shared/src/turn-port.ts', 'packages/shared/src/turn-ports.ts'],
+  [
+    'apps/server/src/services/session/turn-port/computer-turn-port.ts',
+    'apps/server/src/services/session/turn-port/computer-turn-ports.ts',
+  ],
   [
     'apps/server/src/services/runtimes/opencode/messaging/compaction-model.ts',
     'apps/server/src/services/runtimes/opencode/messaging/compaction-models.ts',

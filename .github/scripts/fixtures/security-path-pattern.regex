@@ -19,6 +19,9 @@
 ^apps/server/src/startup/member-directory\.ts$
 ^apps/server/src/startup/agent-tool-reach/
 ^apps/server/src/services/session/turn-context/index\.ts$
+^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
+^packages/shared/src/turn-port\.ts$
+^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
 ^apps/server/src/services/core/git-status\.ts$
 ^apps/server/src/lib/(caller-authority|caller-principal|file-route-guards|person-without-session|http/account-decision-bar|http/own-origin-write|http/person-bar|http/program-credential)\.ts$
 ^apps/server/src/lib/secret-store/
