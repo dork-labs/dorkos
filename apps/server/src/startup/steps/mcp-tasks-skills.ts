@@ -54,7 +54,7 @@ import { configManager } from '../../services/core/config-manager.js';
 import type { McpServerFactory } from '../../routes/mcp.js';
 import { broadcastExtensionReloaded } from '../../routes/extensions.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { createExternalMcpServer } from '../../services/core/mcp-server.js';
+import { createExternalMcpServer, externalMcpCallerFacts } from '../../services/core/mcp-server.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import { startTasks } from '../tasks.js';
 import {
@@ -413,9 +413,12 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     // What a Blocked permission hides from this caller (spec
     // `agent-permissions` D15): its own settings when it identified itself,
     // the install's defaults when it did not.
-    const visibility = await resolveToolVisibilityFor(caller.identity?.agentPath, {
-      inactive: Boolean(caller.identity?.inactive),
-    });
+    // And what this caller's level refuses (member-checks §7.4), for the facts its calls carry.
+    const visibility = await resolveToolVisibilityFor(
+      caller.identity?.agentPath,
+      { inactive: Boolean(caller.identity?.inactive) },
+      externalMcpCallerFacts(caller)
+    );
     return createExternalMcpServer(
       refs.mcpToolDeps,
       refs.marketplaceMcpDeps,

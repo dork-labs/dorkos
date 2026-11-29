@@ -13,7 +13,9 @@ export {
   type CapabilityWifiMode,
 } from './capability-definition.js';
 export {
+  capabilityListFilter,
   composeRegistry,
+  memberListFilter,
   serializeCapability,
   computeCatalogVersion,
   type CapabilityRegistry,
@@ -29,6 +31,12 @@ export {
   SPACE_NOT_FOUND,
   type CapabilityRequestFacts,
 } from './context/request-facts.js';
+export {
+  listShows,
+  viewOfCatalog,
+  type CapabilityCallerFacts,
+  type MemberListFilter,
+} from './context/member-list-filter.js';
 export {
   ConfirmFirstRequired,
   personConfirmed,
