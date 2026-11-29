@@ -1,30 +1,31 @@
 {
  "schema": 1,
- "date": "2026-11-27",
- "collected_at": "2026-11-28T14:00:50.620Z",
- "snapshot": "snapshots/2026-11-27.json",
+ "date": "2026-11-28",
+ "collected_at": "2026-11-29T14:03:31.144Z",
+ "snapshot": "snapshots/2026-11-28.json",
  "report_ref": "reports/2026-W47.md",
  "healthy": false,
  "failures": [
   "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.",
-  "The local export from clone clone-71ebf1f648 is 11 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
-  "The local export from clone clone-f76554a380 is 11 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
+  "The local export from clone clone-71ebf1f648 is 12 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
+  "The local export from clone clone-f76554a380 is 12 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
  ],
  "warnings": [
   "Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&page=1\ngh: Resource not accessible by integration (HTTP 403)\n. Org rule and bypass-list read access is required; no extra credential is requested or installed by CI.",
-  "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own."
+  "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
+  "The request budget ran out while sampling test reports; flaky-test-runs has a smaller sample today."
  ],
- "api_calls": 700,
+ "api_calls": 709,
  "slos": [
   {
    "id": "headroom",
    "kind": "tripwire",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 63713,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 70690,
    "min_n": 10,
    "stats": {
-    "p95_over_timeout": 0.922
+    "p95_over_timeout": 0.931
    },
    "status": "breach",
    "excess_hours": null,
@@ -33,12 +34,12 @@
   {
    "id": "queue-green",
    "kind": "quality",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 642,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 666,
    "min_n": 30,
    "stats": {
-    "share": 0.7508
+    "share": 0.7628
    },
    "status": "ok",
    "excess_hours": null
@@ -46,42 +47,42 @@
   {
    "id": "wasted-queue-builds",
    "kind": "quality",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 642,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 666,
    "min_n": 30,
    "stats": {
-    "share": 0.0514
+    "share": 0.0495
    },
    "status": "ok",
-   "excess_hours": 49.69
+   "excess_hours": 51.48
   },
   {
    "id": "flaky-test-runs",
    "kind": "quality",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 4504480,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 4171237,
    "min_n": 1000,
    "stats": {
     "share": 0,
-    "failed_jobs": 110,
-    "unreported_failed_jobs": 22
+    "failed_jobs": 89,
+    "unreported_failed_jobs": 20
    },
    "status": "unmeasured",
    "excess_hours": null,
-   "note": "coverage unknown: 22 of 110 failed queue test jobs wrote no retry-aware report (wf.credential-free-build.credential-free-build 11, wf.test.community-pg 9, wf.test.community-packaged 2); share 0 is over the reported suites only"
+   "note": "coverage unknown: 20 of 89 failed queue test jobs wrote no retry-aware report (wf.credential-free-build.credential-free-build 9, wf.test.community-pg 9, wf.test.community-packaged 2); share 0 is over the reported suites only"
   },
   {
    "id": "main-green",
    "kind": "quality",
-   "from": "2026-10-31",
-   "to": "2026-11-27",
-   "n": 1061,
+   "from": "2026-11-01",
+   "to": "2026-11-28",
+   "n": 1085,
    "min_n": 1,
    "stats": {
-    "red_episodes": 41,
-    "restore_p90": 225.7
+    "red_episodes": 42,
+    "restore_p90": 253.9
    },
    "status": "breach",
    "excess_hours": null,
@@ -90,12 +91,12 @@
   {
    "id": "review-completes",
    "kind": "quality",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 769,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 880,
    "min_n": 30,
    "stats": {
-    "share": 0.9571
+    "share": 0.9466
    },
    "status": "ok",
    "excess_hours": null
@@ -103,12 +104,12 @@
   {
    "id": "review-recovery",
    "kind": "quality",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 5,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 7,
    "min_n": 5,
    "stats": {
-    "p90": 330.1
+    "p90": 329
    },
    "status": "breach",
    "excess_hours": null
@@ -116,50 +117,50 @@
   {
    "id": "pr-feedback",
    "kind": "speed",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 85,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 49,
    "min_n": 30,
    "stats": {
-    "p50": 24.7,
-    "p90": 26.4
+    "p50": 23.2,
+    "p90": 26.5
    },
    "status": "breach",
-   "excess_hours": 15.86
+   "excess_hours": 8.35
   },
   {
    "id": "queue-build",
    "kind": "speed",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 146,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 178,
    "min_n": 20,
    "stats": {
-    "p50": 24.9,
-    "p90": 28.7
+    "p50": 21.5,
+    "p90": 28.4
    },
    "status": "ok",
-   "excess_hours": 16.55
+   "excess_hours": 15.86
   },
   {
    "id": "lead-time",
    "kind": "speed",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
-   "n": 222,
+   "from": "2026-11-22",
+   "to": "2026-11-28",
+   "n": 253,
    "min_n": 30,
    "stats": {
-    "p50": 68.9,
-    "p90": 772.7
+    "p50": 59.6,
+    "p90": 379.9
    },
    "status": "breach",
-   "excess_hours": 973.17
+   "excess_hours": 601.03
   },
   {
    "id": "local-commit",
    "kind": "speed",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
+   "from": "2026-11-22",
+   "to": "2026-11-28",
    "n": 0,
    "min_n": 20,
    "stats": {},
@@ -170,8 +171,8 @@
   {
    "id": "local-push",
    "kind": "speed",
-   "from": "2026-11-21",
-   "to": "2026-11-27",
+   "from": "2026-11-22",
+   "to": "2026-11-28",
    "n": 0,
    "min_n": 20,
    "stats": {},
@@ -197,6 +198,6 @@
  "triggers": {
   "red": 13,
   "amber": 90,
-  "top": "Collector unhealthy 3 of 3 days (2026-11-25, 2026-11-26, 2026-11-27): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  "top": "Collector unhealthy 3 of 3 days (2026-11-26, 2026-11-27, 2026-11-28): The local export from clone clone-71ebf1f648 is 10 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
  }
 }

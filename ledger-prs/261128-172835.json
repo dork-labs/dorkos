@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261128-172835",
+ "file": "ci/ledger/261128-172835-api-lint-list-paging-exemptions.md",
+ "pr": 4638,
+ "merged_at": "2026-11-28T18:58:34Z",
+ "sha": "6a50c369c6498cd620ff1ed33a0faca59ce1557b",
+ "resolved_at": "2026-11-29T14:03:31.144Z"
+}

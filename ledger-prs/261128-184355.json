@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261128-184355",
+ "file": "ci/ledger/261128-184355-owner-checks-ratchet.md",
+ "pr": 4677,
+ "merged_at": "2026-11-29T06:59:07Z",
+ "sha": "f39d276948215eb2b11b367f913ee4c22da8ae9f",
+ "resolved_at": "2026-11-29T14:03:31.144Z"
+}

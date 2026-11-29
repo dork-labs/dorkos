@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261129-002040",
+ "file": "ci/ledger/261129-002040-import-boundary-root-reexports.md",
+ "pr": 4678,
+ "merged_at": "2026-11-29T06:53:20Z",
+ "sha": "d51b7d75ef7079ee0db95df6466c4226df6cea23",
+ "resolved_at": "2026-11-29T14:03:31.144Z"
+}

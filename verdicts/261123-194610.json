@@ -3,7 +3,7 @@
  "id": "261123-194610",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-07T22:29:09Z; the verdict is computed on 2026-12-08.",
- "computed_at": "2026-11-28T14:00:50.620Z",
+ "computed_at": "2026-11-29T14:03:31.144Z",
  "hypothesis_hash": "78c62b41530e9eac",
  "metric": "gate.wf.test.test-shard.duration_p50@merge_group",
  "anchor": "2026-11-23T22:29:09Z",
@@ -25,7 +25,7 @@
  "after": {
   "from": "2026-11-23T22:29:09Z",
   "to": "2026-12-07T22:29:09Z",
-  "n": 3798,
+  "n": 4534,
   "value": 15
  },
  "confounders": [
@@ -52,7 +52,7 @@
   "id": "queue-build",
   "stat": "p50",
   "before": 26.8,
-  "after": 20.7,
+  "after": 20.6,
   "movement": "better"
  }
 }
