@@ -1,8 +1,9 @@
 /**
  * The sample input each capability gets in the conformance suite
  * (`capability-conformance.test.ts`): one per id whose input `{}` would not
- * parse, chosen so the call reaches its gate or its handler. Kept beside the
- * suite so the suite file stays under its line budget.
+ * parse, chosen so the call reaches its gate or its handler, and the deps of
+ * the domains its boot registry carries only for their REST paths. Kept beside
+ * the suite so the suite file stays under its line budget.
  *
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
@@ -24,6 +25,41 @@ export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
     meshCore: { listWithPaths: () => [] },
     adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
   } as unknown as AgentToolDeps;
+}
+
+import type { CapabilityDeps } from '../capability-definition.js';
+
+/**
+ * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
+ * parity check sees them. Kept here so the suite file stays under its line budget.
+ *
+ * @returns The chat, audit and pause domains' deps, each answering on its own.
+ */
+export function conformanceRestDeps(): Pick<
+  CapabilityDeps,
+  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps'
+> {
+  return {
+    // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
+    chatMessageDeps: { service: {} as never, read: {} as never },
+    // `GET /api/audit/integrity` (spec `audit-trail`).
+    auditDeps: {
+      log: {
+        verify: () => ({ ok: true, checked: 0, lastSeq: 0, lastHash: '0'.repeat(64) }),
+        query: () => ({ events: [], more: false }),
+        getWithLinks: () => undefined,
+        timeline: () => ({ events: [], more: false }),
+      },
+    },
+    // `/api/agents/{agentId}/pause|resume` and `/api/agents/pauses` (spec `audit-trail` PR5).
+    agentPauseDeps: {
+      pauses: {
+        pause: async () => ({ agentId: 'a', paused: true, changed: true }),
+        resume: () => ({ agentId: 'a', paused: false, changed: true }),
+        list: () => [],
+      },
+    },
+  };
 }
 
 /** What the samples need from the suite's own world. */
@@ -235,6 +271,11 @@ export function conformanceSampleInputs(
     'runs.chat_runs': { id: '00000000-0000-4000-8000-0000000c0a55' },
     // An agent or chat is required. No agent is registered and no work graph is
     // installed here, so each answers its own `WORK_GRAPH_AGENT_NOT_FOUND` or `NOT_READY`.
+    // The chat domain (DOR-3040): no calling chat here, so each one refuses.
+    'chat.send': { to: 'conformance-chat', message: 'A probe.' },
+    'chat.read': { chat: 'conformance-chat' },
+    'chat.stop': { chat: 'conformance-chat' },
+    'chat.view_received_message': { messageId: 'conformance-message' },
     'work-graph.agent_chats': { agentId: '01JCONFORMANCEAGENT0000000' },
     'work-graph.agent_work': { agentId: '01JCONFORMANCEAGENT0000000' },
     'work-graph.chat_tree': { chatId: 'conformance-chat' },
