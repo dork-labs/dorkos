@@ -78,8 +78,13 @@ let documentId: string;
 
 const endpoint = () => `/api/canvas/docs/${documentId}`;
 const list = () => request(server).get(`${endpoint()}/work`);
-const act = (batchId: string, action: 'replay' | 'clear', body: object = {}) =>
-  request(server).post(`${endpoint()}/work/${batchId}/${action}`).send(body);
+/** Replay is its own POST; setting aside is a PATCH of the work's status. */
+const act = (batchId: string, action: 'replay' | 'clear', body?: object) => {
+  const work = `${endpoint()}/work/${batchId}`;
+  const sent = body ?? (action === 'replay' ? {} : { status: 'set-aside' });
+  if (action === 'replay') return request(server).post(`${work}/replay`).send(sent);
+  return request(server).patch(work).send(sent);
+};
 function operator(owner = { kind: 'user' as const, userId: readOwnerAccount()!.id }) {
   return {
     surface: 'http' as const,
@@ -358,6 +363,10 @@ describe('document work review over the mounted app', () => {
       .send({});
     expect(elsewhere.status).toBe(404);
     expect((await act(batchId, 'replay', { grantId: 'mine' })).status).toBe(400);
+    // Setting aside takes exactly one status; any other, or none, changes nothing.
+    for (const body of [{ status: 'cleared' }, {}, { status: 'set-aside', grantId: 'x' }]) {
+      expect((await act(batchId, 'clear', body)).status).toBe(400);
+    }
     expect(
       (await request(server).post(`${endpoint()}/work/${batchId}/replay?force=1`).send({})).status
     ).toBe(400);
@@ -372,16 +381,10 @@ describe('document work review over the mounted app', () => {
       displayName: 'Scout',
     });
     for (const action of ['replay', 'clear'] as const) {
-      const refused = await request(server)
-        .post(`${endpoint()}/work/${batchId}/${action}`)
-        .set('X-DorkOS-Agent', token)
-        .send({});
+      const refused = await act(batchId, action).set('X-DorkOS-Agent', token);
       expect(refused.status).toBe(403);
       expect(refused.body.code).toBe('person_only');
-      const unverified = await request(server)
-        .post(`${endpoint()}/work/${batchId}/${action}`)
-        .set('X-DorkOS-Agent', 'not-a-token')
-        .send({});
+      const unverified = await act(batchId, action).set('X-DorkOS-Agent', 'not-a-token');
       expect(unverified.status).toBe(403);
     }
     const requester = await request(server)
@@ -411,7 +414,7 @@ describe('document work review over the mounted app', () => {
       review.replay(documentId, batchId, {}, stranger, minted.decision)
     ).rejects.toBeInstanceOf(DocChannelNotFoundError);
     await expect(
-      review.clear(documentId, batchId, {}, stranger, minted.decision)
+      review.clear(documentId, batchId, { status: 'set-aside' }, stranger, minted.decision)
     ).rejects.toBeInstanceOf(DocChannelNotFoundError);
     await expect(review.list(documentId, stranger)).rejects.toBeInstanceOf(DocChannelNotFoundError);
     // A decision the person bars did not mint is refused too.

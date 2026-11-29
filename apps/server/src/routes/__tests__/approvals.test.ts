@@ -62,6 +62,9 @@ describe('approvals routes', () => {
   let approvals: ApprovalService;
   let world: ReturnType<typeof createPermissionWorld>;
   let app: Server;
+  /** One answer to a card, sent the way the app sends it. */
+  const decide = (id: string, body: object) =>
+    request(app).post(`/api/approvals/${id}/decision`).send(body);
   let emitted: {
     eventType: string;
     summary?: string;
@@ -237,11 +240,11 @@ describe('approvals routes', () => {
     });
   });
 
-  describe('POST /:id/grant', () => {
+  describe('POST /:id/decision, a yes', () => {
     it('grants a pending approval so its token can be spent once', async () => {
       const ticket = requestOne();
 
-      const res = await request(app).post(`/api/approvals/${ticket.approvalId}/grant`).send({});
+      const res = await decide(ticket.approvalId, { answer: 'once' });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         ok: true,
@@ -253,16 +256,16 @@ describe('approvals routes', () => {
     });
 
     it('404s an approval that does not exist', async () => {
-      const res = await request(app).post('/api/approvals/01JZZZZZZZZZZZZZZZZZZZZZZZ/grant').send();
+      const res = await decide('01JZZZZZZZZZZZZZZZZZZZZZZZ', { answer: 'once' });
       expect(res.status).toBe(404);
       expect(res.body.code).toBe('not_found');
     });
 
     it('409s a second decision', async () => {
       const ticket = requestOne();
-      await request(app).post(`/api/approvals/${ticket.approvalId}/grant`).send();
+      await decide(ticket.approvalId, { answer: 'once' });
 
-      const res = await request(app).post(`/api/approvals/${ticket.approvalId}/grant`).send();
+      const res = await decide(ticket.approvalId, { answer: 'once' });
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('already_resolved');
     });
@@ -273,19 +276,17 @@ describe('approvals routes', () => {
       const ticket = requestOne();
       vi.setSystemTime(new Date(Date.now() + APPROVAL_TTL_MS + 1));
 
-      const res = await request(app).post(`/api/approvals/${ticket.approvalId}/grant`).send();
+      const res = await decide(ticket.approvalId, { answer: 'once' });
       expect(res.status).toBe(410);
       expect(res.body.code).toBe('expired');
     });
   });
 
-  describe('POST /:id/deny', () => {
+  describe('POST /:id/decision, a no', () => {
     it('denies with a reason the requester sees', async () => {
       const ticket = requestOne();
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/deny`)
-        .send({ reason: 'not today' });
+      const res = await decide(ticket.approvalId, { answer: 'deny', reason: 'not today' });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true, approvalId: ticket.approvalId, outcome: 'denied' });
       expect(approvals.consume(ticket.token, BINDING)).toEqual({
@@ -295,27 +296,43 @@ describe('approvals routes', () => {
       });
     });
 
-    it('accepts a bare denial with no body at all (Express 5 leaves it undefined)', async () => {
+    it('accepts a bare denial with no reason', async () => {
       const ticket = requestOne();
 
-      const res = await request(app).post(`/api/approvals/${ticket.approvalId}/deny`);
+      const res = await decide(ticket.approvalId, { answer: 'deny' });
       expect(res.status).toBe(200);
       expect(res.body.outcome).toBe('denied');
+    });
+
+    // One door, one answer per call: no body, a reason on a yes, or any other answer
+    // is refused before anything is decided.
+    it.each([
+      ['no body', undefined],
+      ['no answer', { reason: 'x' }],
+      ['a reason on a yes', { answer: 'once', reason: 'x' }],
+      ['an unknown answer', { answer: 'grant' }],
+    ])('400s %s and decides nothing', async (_label, body) => {
+      const ticket = requestOne();
+
+      const res = await request(app)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
+        .send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('invalid_request');
+      expect(approvals.answerScope(ticket.approvalId)?.state).toBe('pending');
     });
 
     it('400s a reason that is not a string', async () => {
       const ticket = requestOne();
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/deny`)
-        .send({ reason: 42 });
+      const res = await decide(ticket.approvalId, { answer: 'deny', reason: 42 });
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('invalid_request');
       expect(res.body.issues).toBeTruthy();
     });
 
     it('404s an approval that does not exist', async () => {
-      const res = await request(app).post('/api/approvals/01JZZZZZZZZZZZZZZZZZZZZZZZ/deny').send();
+      const res = await decide('01JZZZZZZZZZZZZZZZZZZZZZZZ', { answer: 'deny' });
       expect(res.status).toBe(404);
       expect(res.body.code).toBe('not_found');
     });
@@ -326,8 +343,8 @@ describe('approvals routes', () => {
       const ticket = requestOne();
 
       const res = await request(buildApp({ agentIdentity: true }))
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send();
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -339,8 +356,8 @@ describe('approvals routes', () => {
       const ticket = requestOne();
 
       const res = await request(buildApp({ agentIdentity: true }))
-        .post(`/api/approvals/${ticket.approvalId}/deny`)
-        .send();
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
+        .send({ answer: 'deny' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -350,9 +367,9 @@ describe('approvals routes', () => {
       const ticket = requestOne();
 
       const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .set(AGENT_IDENTITY_HEADER, 'a-revoked-or-bogus-token')
-        .send();
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -363,9 +380,9 @@ describe('approvals routes', () => {
       const ticket = requestOne();
 
       const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .set(APPROVAL_TOKEN_HEADER, ticket.token)
-        .send();
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -388,15 +405,15 @@ describe('approvals routes', () => {
       });
 
       const asAgent = await request(buildApp({ agentIdentity: true }))
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send();
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
+        .send({ answer: 'once' });
       expect(asAgent.status).toBe(403);
       expect(asAgent.body.code).toBe('person_only');
 
       const asRequester = await request(buildApp())
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .set(APPROVAL_TOKEN_HEADER, ticket.token)
-        .send();
+        .send({ answer: 'once' });
       expect(asRequester.status).toBe(403);
       expect(asRequester.body.code).toBe('person_only');
 
@@ -407,9 +424,9 @@ describe('approvals routes', () => {
       const ticket = requestOne();
 
       const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/deny`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .set(APPROVAL_TOKEN_HEADER, ticket.token)
-        .send();
+        .send({ answer: 'deny' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -429,8 +446,8 @@ describe('approvals routes', () => {
         const ticket = requestOne();
 
         const res = await request(buildApp({ loginEnabled: true }))
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send();
+          .post(`/api/approvals/${ticket.approvalId}/decision`)
+          .send({ answer: 'once' });
 
         expect(res.status).toBe(401);
         expect(res.body.code).toBe('unauthenticated');
@@ -443,8 +460,8 @@ describe('approvals routes', () => {
         const res = await request(
           buildApp({ loginEnabled: true, user: { userId: 'user_123', credential: 'cookie' } })
         )
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send();
+          .post(`/api/approvals/${ticket.approvalId}/decision`)
+          .send({ answer: 'once' });
 
         expect(res.status).toBe(200);
         // Kept with the yes, so a change only the owner of this DorkOS may make
@@ -472,8 +489,8 @@ describe('approvals routes', () => {
             agentIdentity: true,
           })
         )
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send();
+          .post(`/api/approvals/${ticket.approvalId}/decision`)
+          .send({ answer: 'once' });
 
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('person_only');
@@ -488,8 +505,8 @@ describe('approvals routes', () => {
         const res = await request(
           buildApp({ loginEnabled: true, user: { userId: 'user_program', credential: 'api-key' } })
         )
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send();
+          .post(`/api/approvals/${ticket.approvalId}/decision`)
+          .send({ answer: 'once' });
 
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('person_only');
@@ -503,8 +520,8 @@ describe('approvals routes', () => {
         const res = await request(
           buildApp({ loginEnabled: true, user: { userId: 'user_program', credential: 'api-key' } })
         )
-          .post(`/api/approvals/${ticket.approvalId}/deny`)
-          .send({ reason: 'nothing to see here' });
+          .post(`/api/approvals/${ticket.approvalId}/decision`)
+          .send({ answer: 'deny', reason: 'nothing to see here' });
 
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('person_only');
@@ -534,19 +551,15 @@ describe('approvals routes', () => {
         const yes = requestOne();
         const no = requestOne();
 
-        expect(
-          (await request(app).post(`/api/approvals/${yes.approvalId}/grant`).send()).status
-        ).toBe(200);
-        expect(
-          (await request(app).post(`/api/approvals/${no.approvalId}/deny`).send()).status
-        ).toBe(200);
+        expect((await decide(yes.approvalId, { answer: 'once' })).status).toBe(200);
+        expect((await decide(no.approvalId, { answer: 'deny' })).status).toBe(200);
         expect(approvals.consume(yes.token, BINDING).outcome).toBe('granted');
       });
 
       it('records the decision as local-trust, so an unverifiable yes is still visible', async () => {
         const ticket = requestOne();
 
-        await request(app).post(`/api/approvals/${ticket.approvalId}/grant`).send();
+        await decide(ticket.approvalId, { answer: 'once' });
 
         expect(emitted).toEqual([
           {
@@ -569,7 +582,7 @@ describe('approvals routes', () => {
       it('records a refusal too, as exactly one answer', async () => {
         const ticket = requestOne();
 
-        await request(app).post(`/api/approvals/${ticket.approvalId}/deny`).send();
+        await decide(ticket.approvalId, { answer: 'deny' });
 
         expect(emitted.map((e) => e.eventType)).toEqual(['permission.answered']);
         expect(emitted[0]!.metadata).toMatchObject({ answer: 'deny' });
@@ -582,8 +595,8 @@ describe('approvals routes', () => {
         const ticket = requestOne();
 
         await request(buildApp({ agentIdentity: true }))
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send();
+          .post(`/api/approvals/${ticket.approvalId}/decision`)
+          .send({ answer: 'once' });
 
         expect(emitted).toEqual([]);
       });
@@ -623,9 +636,7 @@ describe('approvals routes', () => {
     it('grants and writes the action override, with one answer and one change', async () => {
       const ticket = requestRoom();
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send({ answer: 'always' });
+      const res = await decide(ticket.approvalId, { answer: 'always' });
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
@@ -676,9 +687,7 @@ describe('approvals routes', () => {
         if (name === 'approval_resolved') order.push('verdict');
       });
 
-      await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send({ answer: 'always' });
+      await decide(ticket.approvalId, { answer: 'always' });
 
       expect(order).toEqual(['setting', 'verdict']);
     });
@@ -690,9 +699,7 @@ describe('approvals routes', () => {
     ])('409s on %s, and grants nothing', async (_name, make) => {
       const ticket = make();
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send({ answer: 'always' });
+      const res = await decide(ticket.approvalId, { answer: 'always' });
 
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('always_not_offered');
@@ -710,9 +717,7 @@ describe('approvals routes', () => {
         new PermissionError('ALWAYS_ASKS', '"Open a room" always shows you what it would change.')
       );
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send({ answer: 'always' });
+      const res = await decide(ticket.approvalId, { answer: 'always' });
 
       expect(res.status).toBe(400);
       expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
@@ -740,9 +745,7 @@ describe('approvals routes', () => {
         const ticket = requestRoom();
         denyDuringWrite(ticket.approvalId);
 
-        const res = await request(app)
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send({ answer: 'always' });
+        const res = await decide(ticket.approvalId, { answer: 'always' });
 
         expect(res.status).toBe(409);
         expect(world.agents.get('agent-dorkbot')?.permissions?.actions?.['rooms.create']).toBe(
@@ -766,9 +769,7 @@ describe('approvals routes', () => {
         const ticket = requestRoom();
         denyDuringWrite(ticket.approvalId);
 
-        await request(app)
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send({ answer: 'always' });
+        await decide(ticket.approvalId, { answer: 'always' });
 
         expect(world.agents.get('agent-dorkbot')?.permissions).toEqual({
           actions: { 'rooms.create': 'ask' },
@@ -779,9 +780,7 @@ describe('approvals routes', () => {
         const ticket = requestRoom();
         denyDuringWrite(ticket.approvalId, true);
 
-        const res = await request(app)
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
-          .send({ answer: 'always' });
+        const res = await decide(ticket.approvalId, { answer: 'always' });
 
         expect(res.status).toBe(500);
         expect(res.body.code).toBe('internal_error');
@@ -807,9 +806,7 @@ describe('approvals routes', () => {
         return changes;
       });
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send({ answer: 'always' });
+      const res = await decide(ticket.approvalId, { answer: 'always' });
 
       expect(res.status).toBe(409);
       expect(world.agents.get('agent-dorkbot')?.permissions?.actions?.['rooms.create']).toBe('ask');
@@ -837,8 +834,7 @@ describe('approvals routes', () => {
         return setAgent(...args);
       });
 
-      const answer = () =>
-        request(app).post(`/api/approvals/${ticket.approvalId}/grant`).send({ answer: 'always' });
+      const answer = () => decide(ticket.approvalId, { answer: 'always' });
       const results = await Promise.all([answer(), answer()]);
 
       expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
@@ -856,9 +852,7 @@ describe('approvals routes', () => {
       const ticket = requestRoom();
       approvals.deny(ticket.approvalId);
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send({ answer: 'always' });
+      const res = await decide(ticket.approvalId, { answer: 'always' });
 
       expect(res.status).toBe(409);
       expect(world.agents.get('agent-dorkbot')?.permissions).toBeUndefined();
@@ -868,7 +862,7 @@ describe('approvals routes', () => {
       const ticket = requestRoom();
 
       const res = await request(buildApp({ agentIdentity: true }))
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .send({ answer: 'always' });
 
       expect(res.status).toBe(403);
@@ -882,7 +876,7 @@ describe('approvals routes', () => {
       const res = await request(
         buildApp({ loginEnabled: true, user: { userId: 'user_program', credential: 'api-key' } })
       )
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .send({ answer: 'always' });
 
       expect(res.status).toBe(403);
@@ -892,9 +886,7 @@ describe('approvals routes', () => {
     it('rejects an answer it does not know rather than guessing', async () => {
       const ticket = requestRoom();
 
-      const res = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
-        .send({ answer: 'forever' });
+      const res = await decide(ticket.approvalId, { answer: 'forever' });
 
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('invalid_request');
@@ -904,7 +896,7 @@ describe('approvals routes', () => {
     it('treats an absent answer as once, and writes no setting', async () => {
       const ticket = requestRoom();
 
-      const res = await request(app).post(`/api/approvals/${ticket.approvalId}/grant`).send();
+      const res = await decide(ticket.approvalId, { answer: 'once' });
 
       expect(res.body.answer).toBe('once');
       expect(world.agents.get('agent-dorkbot')?.permissions).toBeUndefined();
@@ -914,7 +906,7 @@ describe('approvals routes', () => {
 
   it('removes an approval from the pending list once it is decided', async () => {
     const ticket = requestOne();
-    await request(app).post(`/api/approvals/${ticket.approvalId}/deny`).send();
+    await decide(ticket.approvalId, { answer: 'deny' });
 
     const res = await request(app).get('/api/approvals/pending');
     expect(res.body.approvals).toEqual([]);

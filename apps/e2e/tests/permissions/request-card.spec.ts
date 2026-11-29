@@ -354,7 +354,7 @@ test.describe('The request card @permissions', () => {
     const { approvalId } = (await seeded.json()) as { approvalId: string };
 
     // Always allow is refused at the server, whatever a client sends.
-    const always = await request.post(`/api/approvals/${approvalId}/grant`, {
+    const always = await request.post(`/api/approvals/${approvalId}/decision`, {
       data: { answer: 'always' },
     });
     expect(always.status()).toBe(409);
@@ -386,7 +386,7 @@ test.describe('The request card @permissions', () => {
     expect(seeded.ok()).toBe(true);
     const { approvalId } = await seeded.json();
     for (const answer of ['once', 'always']) {
-      const granted = await request.post(`/api/approvals/${approvalId}/grant`, {
+      const granted = await request.post(`/api/approvals/${approvalId}/decision`, {
         data: { answer },
       });
       expect(granted.status()).toBe(409);

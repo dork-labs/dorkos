@@ -770,34 +770,26 @@ export const APPROVAL_ANSWERS = ['once', 'always'] as const;
 /** One of {@link APPROVAL_ANSWERS}. */
 export type ApprovalAnswer = (typeof APPROVAL_ANSWERS)[number];
 
-/** Request body of `POST /api/approvals/:id/grant`. */
-export const GrantApprovalBodySchema = z
-  .object({
-    /**
-     * `once` (the default) allows this one call. `always` also sets this action
-     * to Allowed for the agent that asked. Refused with 409 `always_not_offered`
-     * when DorkOS does not know which agent asked, the action has no area, or its
-     * area is never Allowed; the card's `alwaysOffered` says so in advance.
-     */
-    answer: z.enum(APPROVAL_ANSWERS).default('once'),
-  })
-  .openapi('GrantApprovalBody');
+/**
+ * Request body of `POST /api/approvals/:id/decision`: a yes or a no.
+ *
+ * - `once` allows this one call. `always` also sets this action to Allowed for
+ *   the agent that asked; refused with 409 `always_not_offered` when DorkOS does
+ *   not know which agent asked, the action has no area, or its area is never
+ *   Allowed. The card's `alwaysOffered` says so in advance.
+ * - `deny` refuses it, with an optional `reason` the requester sees.
+ */
+export const ApprovalDecisionBodySchema = z
+  .discriminatedUnion('answer', [
+    z.object({ answer: z.enum(APPROVAL_ANSWERS) }).strict(),
+    z.object({ answer: z.literal('deny'), reason: z.string().max(1024).optional() }).strict(),
+  ])
+  .openapi('ApprovalDecisionBody');
 
-/** Request body of `POST /api/approvals/:id/grant`. */
-export type GrantApprovalBody = z.infer<typeof GrantApprovalBodySchema>;
+/** Request body of `POST /api/approvals/:id/decision`. */
+export type ApprovalDecisionBody = z.infer<typeof ApprovalDecisionBodySchema>;
 
-/** Request body of `POST /api/approvals/:id/deny`. */
-export const DenyApprovalBodySchema = z
-  .object({
-    /** Optional note the requester sees instead of a bare refusal. */
-    reason: z.string().max(1024).optional(),
-  })
-  .openapi('DenyApprovalBody');
-
-/** Request body of `POST /api/approvals/:id/deny`. */
-export type DenyApprovalBody = z.infer<typeof DenyApprovalBodySchema>;
-
-/** Response body of the grant and deny endpoints. */
+/** Response body of `POST /api/approvals/:id/decision`. */
 export const ApprovalDecisionResponseSchema = z
   .object({
     ok: z.literal(true),
@@ -810,7 +802,7 @@ export const ApprovalDecisionResponseSchema = z
   })
   .openapi('ApprovalDecisionResponse');
 
-/** Response body of the grant and deny endpoints. */
+/** Response body of `POST /api/approvals/:id/decision`. */
 export type ApprovalDecisionResponse = z.infer<typeof ApprovalDecisionResponseSchema>;
 
 /** One declined hook row, retained for individual person-requested reviews. */
