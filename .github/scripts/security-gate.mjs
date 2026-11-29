@@ -40,6 +40,8 @@ export function joinPathEntries(text) {
   if (entries.length === 0) throw new Error('Security path list missing');
   const seen = new Set();
   for (const entry of entries) {
+    // A comment is content inside a YAML literal block: refused, never matched as text.
+    if (entry.startsWith('#')) throw new Error(`Security path list line is a comment: ${entry}`);
     if (seen.has(entry)) throw new Error(`Security path list repeats an entry: ${entry}`);
     seen.add(entry);
     if (hasTopLevelBar(entry))
@@ -87,8 +89,16 @@ function literalBlock(text, name) {
   const start = lines.indexOf(`  ${name}: |-`);
   if (start === -1) return undefined;
   const body = [];
+  let blank = false;
   for (const line of lines.slice(start + 1)) {
+    if (line.trim() === '') {
+      blank = true;
+      continue;
+    }
     if (!line.startsWith('    ')) break;
+    // YAML keeps reading a literal block past a blank line; a reader that stopped
+    // there would see a shorter list than the env does. One is never allowed.
+    if (blank) throw new Error('Security path list has a blank line inside it');
     body.push(line.slice(4));
   }
   return body.join('\n');

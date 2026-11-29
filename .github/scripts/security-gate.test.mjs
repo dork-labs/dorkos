@@ -201,6 +201,14 @@ test('the gate reads its list in either spelling while the switch to lines lands
   assert.equal(pathPatternFromWorkflow(quoted), '^a/|^b/');
   assert.equal(pathPatternFromWorkflow(block), '^a/|^b/');
   assert.throws(() => pathPatternFromWorkflow('env:\n  OTHER: x\n'), /missing/);
+  // A blank line inside the block is refused, so no file reader sees a shorter
+  // list than the env; blank lines after it, before the next key, end it.
+  const gap = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n\n    ^b/\n  OTHER: x\n';
+  assert.throws(() => pathPatternFromWorkflow(gap), /blank line/);
+  const after = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n\n  # next\n  OTHER: x\n';
+  assert.equal(pathPatternFromWorkflow(after), '^a/|^b/');
+  // A comment-looking line is content to YAML: refused, never matched as text.
+  assert.throws(() => pathPatternOf('^a/\n# note\n^b/'), /comment/);
   // Either spelling matches the same paths.
   for (const path of ['a/x', 'b/y', 'c/z'])
     assert.equal(
