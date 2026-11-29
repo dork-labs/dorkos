@@ -222,7 +222,7 @@ describe('the session gate on an agent computer', () => {
       ['POST', '/api/directory'],
       ['POST', '/api/communities/c1/dms'],
       ['POST', '/api/workspaces'],
-      ['POST', '/api/local-browser/open'],
+      ['POST', '/api/local-browser/windows'],
       ['POST', '/api/templates'],
       ['POST', '/api/sessions/s1/approve'],
     ] as const) {

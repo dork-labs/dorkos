@@ -81,7 +81,9 @@ export function createLocalBrowserMethods(
       api.call('localBrowser.createProfilesForgetSignIns', { path: { id: id ?? 'default' } }),
     deleteLocalBrowserProfile: (id) => api.call('localBrowser.deleteProfiles', { path: { id } }),
     openLocalBrowser: async (input) =>
-      LocalBrowserPersonStateSchema.parse(await api.call('localBrowser.open', { body: input })),
+      LocalBrowserPersonStateSchema.parse(
+        await api.call('localBrowser.open_window', { body: input })
+      ),
     selectLocalBrowserTab: async (id, sessionId) =>
       LocalBrowserStateSchema.parse(
         await api.call('localBrowser.createTabsSelect', { path: { id }, query: chat(sessionId) })
@@ -118,10 +120,10 @@ export function createLocalBrowserMethods(
       ),
     signInLocalBrowser: async (input, sessionId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.signIn', { query: chat(sessionId), body: input })
+        await api.call('localBrowser.open_sign_in_window', { query: chat(sessionId), body: input })
       ),
     finishLocalBrowserSignIn: async (handoffId, sessionId) => {
-      await api.call('localBrowser.createSignInDone', {
+      await api.call('localBrowser.close_sign_in_window', {
         query: chat(sessionId),
         body: handoffId ? { handoffId } : {},
       });
@@ -132,7 +134,7 @@ export function createLocalBrowserMethods(
       ),
     stopLocalBrowserHandoff: async (handoffId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.stopHandoff', { body: { handoffId } })
+        await api.call('localBrowser.stop_handoff', { body: { handoffId } })
       ),
   };
 }
