@@ -226,6 +226,7 @@ check 'it reads main required checks at the head it compared' yes "$(grep -qF "c
 check 'it compares P to that same head' yes "$(grep -qF "compare/$P...$H" "$GH_LOG" && echo yes || echo no)"
 check 'it reads only GitHub Actions check runs' yes "$(grep -qF "check-runs?app_id=15368" "$GH_LOG" && echo yes || echo no)"
 check 'it looks for P own auto-revert branch' yes "$(grep -qF "head=made-up:auto-revert/${P:0:12}" "$GH_LOG" && echo yes || echo no)"
+check 'every read names github.com, never a GH_HOST from the shell' 0 "$(grep -cv -- '--hostname github.com ' "$GH_LOG" | tr -d ' ')"
 check 'facts makes no write call' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
 
 # A red full unit run on P refuses, like a red browser run (the default list has both).
