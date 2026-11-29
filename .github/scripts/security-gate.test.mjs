@@ -693,6 +693,8 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'packages/shared/src/audit-schemas.ts',
     // A program's wire shapes, with its one-time key (DOR-5313 PR2).
     'packages/shared/src/program-schemas.ts',
+    // The programs' composition root: whose programs, the audit and the owner reader (DOR-5313 PR2).
+    'apps/server/src/startup/programs.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
