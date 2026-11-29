@@ -20169,6 +20169,12 @@
               "type": "string"
             }
           },
+          "member": {
+            "type": "string",
+            "enum": [
+              "outside"
+            ]
+          },
           "prevHash": {
             "type": "string"
           },
