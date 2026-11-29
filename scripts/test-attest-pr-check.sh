@@ -38,6 +38,7 @@ filter=.
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}; done
 case "$*" in
+  *"/compare/"*) f=compare ;;
   *"/check-runs"*) f=runs ;;
   *"/pulls/"*) f=pull ;;
   *) exit 1 ;;
@@ -113,6 +114,57 @@ check 'a bad context does not attest' attested=false "$out"
 run
 check 'no arguments does not attest' attested=false "$out"
 check 'and exits 0, so the real check runs' 0 "$rc"
+
+# DOR-5535: with a queue base and a scope mode, a PR head's pass is reused only
+# when main changed no file in that scope since the head's merge base.
+B=cccccccccccccccccccccccccccccccccccccccc
+since() { # the files main changed since the PR head's merge base
+  local files="" f
+  for f in "$@"; do files="$files${files:+,}{\"filename\":\"$f\"}"; done
+  printf '{"files":[%s]}' "$files" >"$tmp/fx/compare"
+}
+pull; runs "$(cr 15368 completed '"success"' 2026-11-24T01:00:00Z)"
+since apps/client/src/app.tsx docs/guide.md
+run fixtures "$REF" "$B" fixtures
+check 'main changed nothing in scope: the pass is reused' attested=true "$out"
+check 'it compares the PR head with the queue base' yes "$(grep -qF "compare/$H...$B" "$GH_LOG" && echo yes || echo no)"
+since
+run fixtures "$REF" "$B" fixtures
+check 'main changed nothing at all: the pass is reused' attested=true "$out"
+for f in .github/workflows/security-gate.yml .github/scripts/fixtures/security-path-pattern.regex \
+  tools/security-approve/Policy.swift .github/scripts/security-path-parity.test.mjs \
+  scripts/open-pr.sh ci/required-checks.json contributing/INDEX.md packages/shared/src/schemas.ts; do
+  since apps/client/src/app.tsx "$f"
+  run fixtures "$REF" "$B" fixtures
+  check "main changed $f since the head: fixtures runs" attested=false "$out"
+done
+since .github/workflows/security-gate.yml
+run harness "$REF" "$B" harness
+check 'harness keeps its own scope: a gate-workflow change does not reach it' attested=true "$out"
+since scripts/open-pr.sh
+run harness "$REF" "$B" harness
+check 'a scripts/ change reaches harness: harness runs' attested=false "$out"
+since apps/client/src/app.tsx
+FAIL_ON=/compare/ run fixtures "$REF" "$B" fixtures
+check 'a comparison that fails does not attest' attested=false "$out"
+check 'and exits 0' 0 "$rc"
+big=$(for i in $(seq 1 3000); do printf 'apps/client/src/f%s.ts\n' "$i"; done)
+# shellcheck disable=SC2086 # one word per file, no spaces
+since $big
+run fixtures "$REF" "$B" fixtures
+check 'a comparison that may be cut short (3,000 files) does not attest' attested=false "$out"
+since apps/client/src/app.tsx
+run fixtures "$REF" "$B" bogus
+check 'a scope mode with no verdict does not attest' attested=false "$out"
+run fixtures "$REF" "$B" ''
+check 'a base without a scope mode does not attest' attested=false "$out"
+run fixtures "$REF" not-a-sha fixtures
+check 'a base that is not a SHA does not attest' attested=false "$out"
+check 'and reads nothing' 0 "$(grep -c . "$GH_LOG")"
+since .github/workflows/security-gate.yml
+runs "$(cr 15368 completed '"failure"' 2026-11-24T01:00:00Z)"
+run fixtures "$REF" "$B" fixtures
+check 'a failed PR-head run still does not attest' attested=false "$out"
 
 echo "attest-pr-check fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
