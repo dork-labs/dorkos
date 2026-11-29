@@ -89,9 +89,10 @@ function createMinimalDeps(): AgentToolDeps {
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
     coreReach: createCoreToolReach(),
-    // A chat-connection manager runs, as on a computer that runs agents, so the four
-    // chat-connection tools are listed (C9b `requires`).
+    // Relay and a chat-connection manager run, as on a computer that runs agents, so the
+    // trace and chat-connection tools are listed (C9b `requires`).
     adapterManager: {} as unknown as AgentToolDeps['adapterManager'],
+    traceStore: {} as unknown as AgentToolDeps['traceStore'],
   };
 }
 

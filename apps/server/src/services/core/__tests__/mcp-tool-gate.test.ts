@@ -243,11 +243,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // A count, so a composer that silently registered nothing cannot make every
       // other check in this file vacuously green. Browser, canvas and chat tools are
       // capabilities, gated in `registry.invoke`, so they are not counted here.
-      // The five tasks tools (C9a), the four core tools and the four chat-connection
-      // tools (C9b) are capabilities now, gated by these same names.
-      expect(registeredByServer['in-session']).toHaveLength(26);
-      expect(registeredByServer.external).toHaveLength(24);
-      expect(declaredNames).toHaveLength(26);
+      // The five tasks tools (C9a), the four core tools, the four chat-connection
+      // tools and the two trace tools (C9b) are capabilities now, gated by these same names.
+      expect(registeredByServer['in-session']).toHaveLength(24);
+      expect(registeredByServer.external).toHaveLength(22);
+      expect(declaredNames).toHaveLength(24);
     });
 
     it('names exactly two tools destructive', () => {

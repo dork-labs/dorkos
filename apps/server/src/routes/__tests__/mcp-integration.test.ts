@@ -79,6 +79,8 @@ function createMinimalDeps(): AgentToolDeps {
     } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
+    // Relay runs, so the trace tools are listed (C9b `requires`).
+    traceStore: {} as unknown as AgentToolDeps['traceStore'],
   };
 }
 
