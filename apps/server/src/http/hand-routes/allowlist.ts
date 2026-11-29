@@ -220,8 +220,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "A service logo's bytes.",
   },
   {
-    method: 'POST',
-    path: '/api/cloud/communities/moves/:moveId/upload',
+    method: 'PUT',
+    path: '/api/cloud/communities/moves/:moveId/file',
     category: 'bytes',
     reason: "A space move's export upload.",
   },

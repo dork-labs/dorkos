@@ -75,9 +75,9 @@ const server = listeningServer(
 );
 
 const WRITES = [
-  ['/api/cloud/link/start', manager.startLink],
-  ['/api/cloud/link/cancel', manager.cancelLink],
-  ['/api/cloud/unlink', manager.unlink],
+  ['post', '/api/cloud/link-flows', manager.startLink],
+  ['post', '/api/cloud/link/cancel', manager.cancelLink],
+  ['delete', '/api/cloud/account-link', manager.unlink],
 ] as const;
 
 beforeEach(() => {
@@ -86,30 +86,35 @@ beforeEach(() => {
 });
 
 describe('linking on a hub', () => {
-  it.each(WRITES)('refuses %s before it reaches the link manager', async (path, effect) => {
-    const res = await request(server).post(path).set('Host', 'localhost:4242');
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe('hub_linked_by_cloud');
-    expect(effect).not.toHaveBeenCalled();
-  });
+  it.each(WRITES)(
+    'refuses %s %s before it reaches the link manager',
+    async (method, path, effect) => {
+      const res = await request(server)[method](path).set('Host', 'localhost:4242');
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('hub_linked_by_cloud');
+      expect(effect).not.toHaveBeenCalled();
+    }
+  );
 
   it('keeps the reads and the link check open', async () => {
-    for (const path of ['/api/cloud/link/status', '/api/cloud/status']) {
+    for (const path of ['/api/cloud/account-link', '/api/cloud/status']) {
       const res = await request(server).get(path).set('Host', 'localhost:4242');
       expect(res.status, path).toBe(200);
     }
-    const check = await request(server).post('/api/cloud/link/check').set('Host', 'localhost:4242');
+    const check = await request(server)
+      .post('/api/cloud/account-link/checks')
+      .set('Host', 'localhost:4242');
     expect(check.status).toBe(200);
     expect(manager.checkLink).toHaveBeenCalledTimes(1);
   });
 
   it.each(WRITES)(
-    'still reaches the link manager for %s on a person`s own computer',
-    async (path, effect) => {
+    'still reaches the link manager for %s %s on a person`s own computer',
+    async (method, path, effect) => {
       role.value = 'computer';
       // Linking is held for the owner to confirm; the confirmed write reaches it.
       await confirmFixtureRequest(
-        request(server).post(path).set('Host', 'localhost:4242'),
+        request(server)[method](path).set('Host', 'localhost:4242'),
         server,
         OWNER_PASSWORD
       );

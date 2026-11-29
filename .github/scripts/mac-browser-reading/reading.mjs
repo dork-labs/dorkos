@@ -182,7 +182,7 @@ async function readHost(session, name) {
   await sleep(1000);
 
   let from = hits().length;
-  const opened = await api('POST', '/api/local-browser/open', {
+  const opened = await api('POST', '/api/local-browser/windows', {
     mode: 'new-window',
     sessionId: session,
     url: `http://${host}/first`,
@@ -197,7 +197,7 @@ async function readHost(session, name) {
 
   await api('POST', '/api/local-browser/disconnect');
   await sleep(1000);
-  const start = await api('POST', '/api/local-browser/open', {
+  const start = await api('POST', '/api/local-browser/windows', {
     mode: 'new-window',
     sessionId: session,
     url: START_PAGE,
@@ -215,7 +215,7 @@ async function readHost(session, name) {
 async function readFlags(session, playwrightList) {
   await api('POST', '/api/local-browser/disconnect');
   await sleep(1000);
-  const opened = await api('POST', '/api/local-browser/open', {
+  const opened = await api('POST', '/api/local-browser/windows', {
     mode: 'new-window',
     sessionId: session,
     url: START_PAGE,
@@ -234,7 +234,7 @@ async function readFlags(session, playwrightList) {
 
   await api('POST', '/api/local-browser/disconnect');
   await sleep(1500);
-  const signIn = await api('POST', '/api/local-browser/sign-in', { url: START_PAGE });
+  const signIn = await api('POST', '/api/local-browser/sign-in-window', { url: START_PAGE });
   if (signIn.status !== 200)
     throw new Error(`Couldn't open the plain window: ${signIn.text.slice(0, 200)}`);
   await sleep(3000);

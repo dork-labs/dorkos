@@ -30,8 +30,8 @@
  * - **verb**, in this order:
  *   1. the last segment is a command word ({@link COMMAND_WORDS}, or any word
  *      ending in `-all`): that word in camelCase, and it leaves the Resource
- *      (`/pause` → `pause`, `/sign-out-all` → `signOutAll`, `/handoff/stop` →
- *      `stopHandoff`);
+ *      (`/pause` → `pause`, `/sign-out-all` → `signOutAll`, `/link/cancel` →
+ *      `cancelLink`);
  *   2. on any method but `GET`, the last segment is hyphenated and its first
  *      word is a command word: the whole segment in camelCase, and it leaves
  *      the Resource (`/revoke-session` → `revokeSession`, `/start-work` →
@@ -57,7 +57,7 @@
  * | `POST`   | `/api/sessions`                                         | `sessions.create`                                 |
  * | `POST`   | `/api/sessions/{id}/messages`                           | `sessions.createMessages`                         |
  * | `POST`   | `/api/connectors/connections/{id}/events/subscriptions` | `connectors.createConnectionsEventsSubscriptions` |
- * | `POST`   | `/api/local-browser/handoff/stop`                       | `localBrowser.stopHandoff`                        |
+ * | `POST`   | `/api/cloud/link/cancel`                                | `cloud.cancelLink`                                |
  * | `POST`   | `/api/agents/{agentId}/pause`                           | `agents.pause`                                    |
  * | `POST`   | `/api/devices/sign-out-all`                             | `devices.signOutAll`                              |
  * | `POST`   | `/api/auth/revoke-session`                              | `auth.revokeSession`                              |

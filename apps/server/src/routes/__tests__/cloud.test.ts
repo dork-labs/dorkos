@@ -115,14 +115,14 @@ describe('cloud routes', () => {
     ]);
   });
 
-  describe('POST /api/cloud/link/start', () => {
+  describe('POST /api/cloud/link-flows', () => {
     it('returns the device codes from the manager', async () => {
       manager.startLink.mockResolvedValue({
         userCode: 'ABCD1234',
         verificationUri: 'https://dorkos.ai/activate',
         expiresAt: '2026-07-03T00:30:00Z',
       });
-      const res = await request(server).post('/api/cloud/link/start').expect(200);
+      const res = await request(server).post('/api/cloud/link-flows').expect(200);
       expect(res.body).toEqual({
         userCode: 'ABCD1234',
         verificationUri: 'https://dorkos.ai/activate',
@@ -133,7 +133,7 @@ describe('cloud routes', () => {
 
     it('returns 502 when the cloud is unreachable', async () => {
       manager.startLink.mockRejectedValue(new Error('fetch failed'));
-      const res = await request(server).post('/api/cloud/link/start').expect(502);
+      const res = await request(server).post('/api/cloud/link-flows').expect(502);
       expect(res.body).toMatchObject({
         code: 'upstream_unavailable',
         detail: 'Couldn’t reach DorkOS to start linking. Try again shortly.',
@@ -142,19 +142,19 @@ describe('cloud routes', () => {
     });
   });
 
-  describe('GET /api/cloud/link/status', () => {
+  describe('GET /api/cloud/account-link', () => {
     it('returns the link-flow state machine', async () => {
       manager.getStatus.mockReturnValue({
         state: 'pending',
         lastHeartbeatAt: undefined,
       });
-      const res = await request(server).get('/api/cloud/link/status').expect(200);
+      const res = await request(server).get('/api/cloud/account-link').expect(200);
       expect(res.body.state).toBe('pending');
     });
 
     it('surfaces the unlinked state', async () => {
       manager.getStatus.mockReturnValue({ state: 'unlinked' });
-      const res = await request(server).get('/api/cloud/link/status').expect(200);
+      const res = await request(server).get('/api/cloud/account-link').expect(200);
       expect(res.body).toEqual({ state: 'unlinked' });
     });
   });
@@ -168,17 +168,17 @@ describe('cloud routes', () => {
     });
   });
 
-  describe('POST /api/cloud/unlink', () => {
+  describe('DELETE /api/cloud/account-link', () => {
     it('unlinks and returns ok', async () => {
       manager.unlink.mockResolvedValue(undefined);
-      const res = await request(server).post('/api/cloud/unlink').expect(200);
+      const res = await request(server).delete('/api/cloud/account-link').expect(200);
       expect(res.body).toEqual({ ok: true });
       expect(manager.unlink).toHaveBeenCalledOnce();
     });
 
     it('returns 500 when unlink throws', async () => {
       manager.unlink.mockRejectedValue(new Error('boom'));
-      await request(server).post('/api/cloud/unlink').expect(500);
+      await request(server).delete('/api/cloud/account-link').expect(500);
     });
   });
 
@@ -208,14 +208,14 @@ describe('cloud routes', () => {
     });
   });
 
-  describe('POST /api/cloud/link/check', () => {
+  describe('POST /api/cloud/account-link/checks', () => {
     it('asks the account now and answers the summary that results', async () => {
       manager.checkLink.mockResolvedValue({
         linked: false,
         accountLabel: null,
         lastHeartbeatAt: null,
       });
-      const res = await request(server).post('/api/cloud/link/check').expect(200);
+      const res = await request(server).post('/api/cloud/account-link/checks').expect(200);
       expect(res.body).toEqual({ linked: false, accountLabel: null, lastHeartbeatAt: null });
       expect(manager.checkLink).toHaveBeenCalledTimes(1);
     });
@@ -223,17 +223,17 @@ describe('cloud routes', () => {
     it('refuses an agent, which never needs it, and checks nothing', async () => {
       manager.checkLink.mockClear();
       await request(server)
-        .post('/api/cloud/link/check')
+        .post('/api/cloud/account-link/checks')
         .set('x-dorkos-agent', 'agent-token-abc')
         .expect(403);
       await request(server)
-        .post('/api/cloud/link/check')
+        .post('/api/cloud/account-link/checks')
         .set('x-dorkos-approval', 'approval-token-abc')
         .expect(403);
       posture.authEnabled = true;
       try {
         // Login on and no browser session: an API key, or nothing at all.
-        const res = await request(server).post('/api/cloud/link/check').expect(403);
+        const res = await request(server).post('/api/cloud/account-link/checks').expect(403);
         expect(res.body.code).toBe('person_only');
       } finally {
         posture.authEnabled = false;

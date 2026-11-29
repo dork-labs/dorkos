@@ -2276,7 +2276,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/link/start": {
+    "/api/cloud/link-flows": {
         parameters: {
             query?: never;
             header?: never;
@@ -2289,16 +2289,16 @@ export interface paths {
          * Begin the device flow to link this instance to a DorkOS account
          * @description **Preview.** This operation may change in any release.
          *
-         *     Requests a device code from the DorkOS cloud and starts a background poll. Returns the user code + verification URI for the human to approve; poll GET /api/cloud/link/status for the outcome. Independent of local login (config.auth.enabled).
+         *     Requests a device code from the DorkOS cloud and starts a background poll. Returns the user code + verification URI for the human to approve; poll GET /api/cloud/account-link for the outcome. Independent of local login (config.auth.enabled).
          */
-        post: operations["cloud.startLink"];
+        post: operations["cloud.start_link_flow"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/link/status": {
+    "/api/cloud/account-link": {
         parameters: {
             query?: never;
             header?: never;
@@ -2309,10 +2309,14 @@ export interface paths {
          * Current device-link flow state
          * @description **Preview.** This operation may change in any release.
          */
-        get: operations["cloud.getLinkStatus"];
+        get: operations["cloud.get_account_link"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Unlink this instance (best-effort cloud revoke, then clear local state)
+         * @description **Preview.** This operation may change in any release.
+         */
+        delete: operations["cloud.unlink_account"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2340,26 +2344,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/unlink": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Unlink this instance (best-effort cloud revoke, then clear local state)
-         * @description **Preview.** This operation may change in any release.
-         */
-        post: operations["cloud.unlink"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/cloud/status": {
         parameters: {
             query?: never;
@@ -2380,7 +2364,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/link/check": {
+    "/api/cloud/account-link/checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -2395,7 +2379,7 @@ export interface paths {
          *
          *     Sends one heartbeat and answers the settled summary. A key the account refuses (the account was deleted, or this instance was unlinked on the web) is cleared and the answer reads unlinked; an account that cannot be reached keeps the link.
          */
-        post: operations["cloud.checkLink"];
+        post: operations["cloud.check_account_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2446,7 +2430,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/account/export": {
+    "/api/cloud/account/exports": {
         parameters: {
             query?: never;
             header?: never;
@@ -2461,7 +2445,7 @@ export interface paths {
          *
          *     The answer carries the download link once the export is ready; until then, ask again. A refusal answers 200 with the service`s own problem envelope, or one plain sentence. Sent `no-store`.
          */
-        post: operations["cloud.exportAccount"];
+        post: operations["cloud.request_account_export"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6387,7 +6371,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/communities/moves/{moveId}/upload": {
+    "/api/cloud/communities/moves/{moveId}/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -6395,14 +6379,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Confirm a lasting access or account change
          * @description **Preview.** This operation may change in any release.
          *
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["cloud.uploadCommunitiesMoves"];
+        put: operations["cloud.send_move_file"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6453,7 +6437,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/communities/{communityId}/restore": {
+    "/api/cloud/communities/{communityId}/restorations": {
         parameters: {
             query?: never;
             header?: never;
@@ -6468,7 +6452,7 @@ export interface paths {
          *
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
-        post: operations["cloud.restoreCommunities"];
+        post: operations["cloud.restore_community"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7011,7 +6995,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/local-browser/open": {
+    "/api/local-browser/windows": {
         parameters: {
             query?: never;
             header?: never;
@@ -7024,7 +7008,7 @@ export interface paths {
          * Open a browser
          * @description Only the owner on this computer can call this route. Choose the embedded DorkOS browser or a separate visible browser window. A sessionId shares the chosen page with that chat; leaving it out keeps human controls only.
          */
-        post: operations["localBrowser.open"];
+        post: operations["localBrowser.open_window"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7255,7 +7239,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/local-browser/sign-in": {
+    "/api/local-browser/sign-in-window": {
         parameters: {
             query?: never;
             header?: never;
@@ -7268,28 +7252,12 @@ export interface paths {
          * Open the plain sign-in window
          * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Opens installed Chrome, or managed Chromium, without a debugging channel on the chosen profile. An embedded handoff keeps its native view detached; a separate window uses the handoff’s saved page. Otherwise takes a page the person typed. A handoffId selects its own chat and ignores the sessionId query. Accepts https, or http on this computer only. Password saving is off in that window.
          */
-        post: operations["localBrowser.signIn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/sign-in/done": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
+        post: operations["localBrowser.open_sign_in_window"];
         /**
          * Finish the open sign-in window
          * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Quits the sign-in window DorkOS opened, so its sign-in saves. Names the handoff it answers, or none for a window no handoff waits on. Answers at once; the state says when it saved or failed, and a saved one is handed back to the handoff named. A handoffId selects its own chat and ignores the sessionId query. Without one, the query selects the chat’s sign-in window, or Your browser when omitted.
          */
-        post: operations["localBrowser.createSignInDone"];
-        delete?: never;
+        delete: operations["localBrowser.close_sign_in_window"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7315,7 +7283,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/local-browser/handoff/stop": {
+    "/api/local-browser/handoff": {
         parameters: {
             query?: never;
             header?: never;
@@ -7324,12 +7292,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
          * Stop the task that asked for a person
          * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Ends the handoff and keeps the browser paused. That chat can’t read or use the browser until a person opens or resumes it again. The app stops the chat itself.
          */
-        post: operations["localBrowser.stopHandoff"];
-        delete?: never;
+        delete: operations["localBrowser.stop_handoff"];
         options?: never;
         head?: never;
         patch?: never;
@@ -26552,7 +26520,7 @@ export interface operations {
             };
         };
     };
-    "cloud.startLink": {
+    "cloud.start_link_flow": {
         parameters: {
             query?: never;
             header?: never;
@@ -26619,7 +26587,7 @@ export interface operations {
             };
         };
     };
-    "cloud.getLinkStatus": {
+    "cloud.get_account_link": {
         parameters: {
             query?: never;
             header?: never;
@@ -26661,6 +26629,55 @@ export interface operations {
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "cloud.unlink_account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unlinking failed on this computer (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     "cloud.cancelLink": {
@@ -26724,55 +26741,6 @@ export interface operations {
             };
         };
     };
-    "cloud.unlink": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unlinked */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                    };
-                };
-            };
-            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unlinking failed on this computer (`internal_error`) */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "cloud.getStatus": {
         parameters: {
             query?: never;
@@ -26798,7 +26766,7 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "cloud.checkLink": {
+    "cloud.check_account_link": {
         parameters: {
             query?: never;
             header?: never;
@@ -26926,7 +26894,7 @@ export interface operations {
             };
         };
     };
-    "cloud.exportAccount": {
+    "cloud.request_account_export": {
         parameters: {
             query?: never;
             header?: never;
@@ -53497,7 +53465,7 @@ export interface operations {
             };
         };
     };
-    "cloud.uploadCommunitiesMoves": {
+    "cloud.send_move_file": {
         parameters: {
             query?: never;
             header?: never;
@@ -53664,7 +53632,7 @@ export interface operations {
             };
         };
     };
-    "cloud.restoreCommunities": {
+    "cloud.restore_community": {
         parameters: {
             query?: never;
             header?: never;
@@ -55267,7 +55235,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.open": {
+    "localBrowser.open_window": {
         parameters: {
             query?: never;
             header?: never;
@@ -56523,7 +56491,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.signIn": {
+    "localBrowser.open_sign_in_window": {
         parameters: {
             query?: {
                 /** @description Select this chat’s browser page. Omit it for Your browser. */
@@ -56662,7 +56630,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.createSignInDone": {
+    "localBrowser.close_sign_in_window": {
         parameters: {
             query?: {
                 /** @description Select this chat’s browser page. Omit it for Your browser. */
@@ -56862,7 +56830,7 @@ export interface operations {
             };
         };
     };
-    "localBrowser.stopHandoff": {
+    "localBrowser.stop_handoff": {
         parameters: {
             query?: never;
             header?: never;

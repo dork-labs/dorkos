@@ -137,7 +137,7 @@ export type CloudLinkState = 'idle' | 'pending' | 'linked' | 'expired' | 'denied
 /** How a relink that did not replace the held key ended; the computer stayed linked. */
 export type CloudRelinkOutcome = 'denied' | 'expired' | 'failed';
 
-/** The `GET /api/cloud/link/status` shape. */
+/** The `GET /api/cloud/account-link` shape. */
 export interface CloudLinkStatus {
   state: CloudLinkState;
   accountLabel?: string;
@@ -164,7 +164,7 @@ export interface CloudLinkSummary {
   lastHeartbeatAt: string | null;
 }
 
-/** The `POST /api/cloud/link/start` shape (codes for the human to enter). */
+/** The `POST /api/cloud/link-flows` shape (codes for the human to enter). */
 export type { StartLinkResult };
 
 /** Config read/write seam over the `cloud.*` section, injectable for tests. */
@@ -597,7 +597,7 @@ export class CloudLinkManager {
     this.setState('idle');
   }
 
-  /** The link-flow state for `GET /api/cloud/link/status`. */
+  /** The link-flow state for `GET /api/cloud/account-link`. */
   getStatus(): CloudLinkStatus {
     const accountLabel = this.config.getAccountLabel();
     return {
