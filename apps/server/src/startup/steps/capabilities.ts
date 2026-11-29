@@ -231,6 +231,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       permissionService,
       // The Activity feed is on every server, whatever runtimes started.
       activityDeps: { activityService },
+      // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
+      ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),

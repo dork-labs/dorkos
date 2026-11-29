@@ -7,6 +7,7 @@ import {
 } from '@dorkos/shared/local-browser';
 import { YourBrowserScanSchema } from '@dorkos/shared/your-browser';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { fetchJSON } from './http-client';
 import { createBrowserViewerMethods } from './browser-viewer-methods';
 import { resolveStableClientId } from './client-id';
@@ -53,11 +54,14 @@ export function createLocalBrowserMethods(
       LocalBrowserPersonStateSchema.parse(await api.call('localBrowser.getHandoffState', {})),
     getLocalBrowserCapabilities: async () =>
       LocalBrowserCapabilitiesSchema.parse(await api.call('localBrowser.getCapabilities', {})),
+    // The list comes in pages (DOR-4982); the browser panel shows it whole.
     listLocalBrowserProfiles: async () => {
-      const result = await api.call('localBrowser.listProfiles', {});
-      return {
-        profiles: result.profiles.map((profile) => LocalBrowserProfileSchema.parse(profile)),
-      };
+      const read = (cursor?: string) =>
+        api.call('localBrowser.listProfiles', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        });
+      const { rows } = await readAllPages(read, (page) => page.profiles, '/local-browser/profiles');
+      return { profiles: rows.map((profile) => LocalBrowserProfileSchema.parse(profile)) };
     },
     bindLocalBrowserProfile: async (id, agentId, sessionId) =>
       LocalBrowserProfileSchema.parse(

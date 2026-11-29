@@ -95,8 +95,7 @@ export function createLanAccessRoutes(
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
-  /** GET /api/lan-access — whether network access is on, and the addresses to use. */
-  router.get('/', (c) => c.json(deps.lanAccess.status()));
+  // GET /api/lan-access is `lan-access.status` on the capability mount (DOR-4978).
 
   /** POST /api/lan-access — `{ enabled }`. Answers with the status once applied. */
   router.post('/', async (c) => {

@@ -14,6 +14,7 @@ import {
   LocalBrowserStateSchema,
 } from '@dorkos/shared/local-browser';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
 const authority = 'Only the owner on this computer can call this route. ';
@@ -366,16 +367,27 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
     path: '/api/local-browser/profiles',
     tags: ['Local browser'],
     summary: 'List named browser profiles',
-    description: authority + 'Lists each profile and the agents a person let use it.',
+    description:
+      authority +
+      'Lists each profile and the agents a person let use it, oldest first. A page at a time: ' +
+      'pass `nextCursor` back as `cursor` for the next page; null on the last one.',
+    request: { query: PageQuerySchema },
     responses: {
       200: {
-        description: 'The named profiles',
+        description: 'One page of the named profiles',
         content: {
           'application/json': {
-            schema: z.object({ profiles: z.array(LocalBrowserProfileSchema) }),
+            schema: z.object({
+              profiles: z.array(LocalBrowserProfileSchema),
+              nextCursor: nextCursorOutput,
+            }),
           },
         },
       },
+      400: refusal(
+        '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
+          'was not given by this list'
+      ),
       403: stateResponses[403],
       500: stateResponses[500],
     },

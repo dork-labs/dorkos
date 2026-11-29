@@ -277,7 +277,7 @@ contractSuite('notification, push, approval, extension-decision, permission and 
   {
     name: 'GET /api/approvals/pending lists nothing waiting',
     path: '/api/approvals/pending',
-    expect: { status: 200, headers: JSON_TYPE, body: { approvals: [] } },
+    expect: { status: 200, headers: JSON_TYPE, body: { approvals: [], nextCursor: null } },
   },
   {
     name: 'GET /api/approvals/pending is readable by an agent',

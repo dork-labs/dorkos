@@ -97,6 +97,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     'small-fixed',
     "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
   ),
+  e(
+    '/api/canvas/docs/{id}/file-saves',
+    'small-fixed',
+    "One document file's latest 25 saves: a fixed window, read under the file's lock."
+  ),
   e('/api/canvas/docs/{id}/routes', 'small-fixed', "One document's declared event routes."),
   e('/api/config/backups', 'small-fixed', 'The few database backups kept on this computer.'),
   e('/api/connectors/providers', 'small-fixed', 'One setup state per provider: a fixed set.'),
@@ -123,6 +128,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     '/api/mesh/topology',
     'read-whole',
     'A graph needs every node and edge to draw; bounded by the agents on this computer.'
+  ),
+  e(
+    '/api/marketplace/updates',
+    'read-whole',
+    'One update check across every installation in view, asked of each source per read.'
   ),
   e(
     '/api/documents/index',

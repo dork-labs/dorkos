@@ -100,6 +100,53 @@ describe('a busy machine makes work wait, with its place shown', () => {
   });
 });
 
+describe('a web message’s words leave its start once something else holds them (§3.7)', () => {
+  /** A run's first `start_turn` payload, as stored. */
+  const payloadOf = (runId: string) => record.effects.byKey(`start:${runId}:1`)?.payload;
+
+  it('its queue row is recorded: the start keeps no words; it ends: none, and no seed context', async () => {
+    // Purpose: fails if a composer's words stay in the outbox once their row or the run's end exists.
+    const id = chat();
+    expect(await record.handOver(fromTheWeb(id, 'first'))).toMatchObject({ kind: 'handed' });
+    await vi.waitFor(() => expect(answered).toEqual(['first']));
+    const second = await record.handOver({
+      ...fromTheWeb(id, 'second'),
+      origin: { kind: 'session-relay' },
+    });
+    expect(record.store.get(second.runId)).toMatchObject({
+      status: 'queued',
+      queueMessageId: second.runId,
+    });
+    expect(payloadOf(second.runId)).not.toHaveProperty('content');
+    expect(payloadOf(second.runId)).toMatchObject({ tier: 'owner', cwd: AGENT.home });
+
+    releases.shift()!();
+    await vi.waitFor(() => expect(answered).toEqual(['first', 'second']));
+    releases.shift()!();
+    await vi.waitFor(() =>
+      expect(record.store.get(second.runId)?.status).toMatch(/ended|settled/u)
+    );
+    expect(payloadOf(second.runId)).not.toHaveProperty('content');
+  });
+  it('a spin-off that ended keeps its level and launcher, but not its seed context', async () => {
+    const child = chat();
+    const answer = await record.handOver(
+      spinOff(child, 'From Scout: one thing', { seedContext: 'Started by Scout.' })
+    );
+    expect(payloadOf(answer.runId)).toMatchObject({ seedContext: 'Started by Scout.' });
+    await vi.waitFor(() => expect(answered).toHaveLength(1));
+    releases.shift()!();
+    await vi.waitFor(() =>
+      expect(record.store.get(answer.runId)?.status).toMatch(/ended|settled/u)
+    );
+    expect(payloadOf(answer.runId)).not.toHaveProperty('seedContext');
+    expect(payloadOf(answer.runId)).toMatchObject({
+      tier: 'owner',
+      launcher: { kind: 'agent', agentPath: AGENT.home },
+    });
+  });
+});
+
 describe('trust parity: the port hands the launch path what the direct call did', () => {
   it('a spin-off keeps its launcher, ceiling, marks, account and asker, and counts toward the cap', async () => {
     // Purpose: fails if the port drops a ceiling, a mark or the launcher, or runs it unattended.
