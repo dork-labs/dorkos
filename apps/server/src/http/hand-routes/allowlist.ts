@@ -319,6 +319,26 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'sign-in-handshake',
     reason: "The owner's password step-up, which sets its cookie.",
   },
+  // "Confirm it's you" before one held action (Security t2d, DOR-4978): these
+  // stay hand routes; a password is never a capability input.
+  {
+    method: 'POST',
+    path: '/api/step-up/:heldActionId/password',
+    category: 'sign-in-handshake',
+    reason: 'The password that confirms one held action; never a capability input.',
+  },
+  {
+    method: 'POST',
+    path: '/api/step-up/:heldActionId/change-password',
+    category: 'sign-in-handshake',
+    reason: 'A new password set while confirming one held action; never a capability input.',
+  },
+  {
+    method: 'DELETE',
+    path: '/api/step-up/:heldActionId',
+    category: 'sign-in-handshake',
+    reason: 'Drops one held action, part of the same confirm handshake.',
+  },
 
   // HTML pages and the files they load.
   {

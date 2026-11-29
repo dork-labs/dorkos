@@ -1,0 +1,274 @@
+/**
+ * A route keeps its Wi-Fi reach when it moves onto the capability mount
+ * (DOR-4978, ADR 261125-114705 decision 3; Security t2d, architect t1m).
+ *
+ * `../hand-routes/wifi-reach.baseline.json` pins, per method and path, what a
+ * Wi-Fi caller met on each pending hand route: the central list (`list`), a
+ * refusal (`refused`, which the mount answers `not_from_wifi`), a read
+ * (`observe`), or the handler's own rules (`handler-rules`, with the rules it
+ * keeps). This census works out each moved route's reach with the functions
+ * the server runs (`matchWifiRefusedRoute`, `mountRefusesWifi`), so a move that
+ * opens a refused route, or shuts a reachable one, fails here; and so does an
+ * edit to the central list that would change a row's answer.
+ *
+ * A moved `refused` row declares no caller bar and no front-door confirm-first
+ * hold. Every rule a moved `handler-rules` handler keeps names a runnable test
+ * on the REST path and one on `/invoke` (`wifi-reach-proofs.ts`), and no
+ * `handler-rules` capability has an MCP surface.
+ *
+ * @vitest-environment node
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+import baseline from '../hand-routes/wifi-reach.baseline.json' with { type: 'json' };
+import pendingFile from '../hand-routes/pending.json' with { type: 'json' };
+import { HAND_ROUTE_ALLOWLIST } from '../hand-routes/allowlist.js';
+import { honoPath, mountedCapabilities, routeKey } from '../../routes/capability-http.js';
+import { mountRefusesWifi } from '../../routes/capability-wifi.js';
+import { matchWifiRefusedRoute } from '../../services/core/auth/sessions/wifi-level.js';
+import { WIFI_MODE_CAPABILITY_IDS } from '../../services/core/capabilities/declarations/narrow-declarations.js';
+import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
+import type { CapabilityDefinition } from '../../services/core/capabilities/capability-definition.js';
+import {
+  definesRunnableTest,
+  requiredProofs,
+  WIFI_REACH_PROOFS,
+  type WifiHandlerRule,
+} from './wifi-reach-proofs.js';
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+type Reach = 'list' | 'refused' | 'observe' | 'handler-rules';
+
+interface Row {
+  readonly reach: Reach;
+  readonly rules?: readonly (WifiHandlerRule | 'none')[];
+  readonly bar?: 'person' | 'account-decision';
+  readonly movesWith?: string;
+  readonly reason: string;
+}
+
+const rows = Object.entries(baseline.routes as Record<string, Row>);
+const pending = new Set(pendingFile.routes);
+const RULES: ReadonlySet<string> = new Set<WifiHandlerRule>([
+  'no-raise',
+  'no-yes',
+  'no-standing-yes',
+  'turn-limit',
+  'no-reason-on-held-deny',
+  'own-sign-out-only',
+]);
+
+/** A route with every parameter filled in, as a request would name it. */
+function samplePath(route: string): string {
+  return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
+}
+
+/** Whether the central Wi-Fi list refuses `METHOD /path` before routing. */
+function listRefuses(entry: string): boolean {
+  const [method, route] = entry.split(' ') as [string, string];
+  return matchWifiRefusedRoute(method, [samplePath(route)], false) !== undefined;
+}
+
+/** A capability's route as the baseline keys it, shape only. */
+function shapeOf(capability: CapabilityDefinition): string {
+  const http = capability.surfaces.http!;
+  return routeKey(http.method, honoPath(http.path));
+}
+
+/** What a Wi-Fi caller meets on a moved route, worked out as the server does. */
+function reachOf(entry: string, capability: CapabilityDefinition): Reach {
+  if (listRefuses(entry)) return 'list';
+  if (mountRefusesWifi(capability)) return 'refused';
+  return capability.tier === 'observe' ? 'observe' : 'handler-rules';
+}
+
+const mounted = new Map(
+  mountedCapabilities().map((capability) => [shapeOf(capability), capability])
+);
+/** The capability now serving a baseline row, if it moved. */
+const movedTo = (entry: string): CapabilityDefinition | undefined => {
+  const [method, route] = entry.split(' ') as [string, string];
+  return mounted.get(routeKey(method, route));
+};
+const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
+
+describe('the Wi-Fi reach baseline', () => {
+  it('holds the rows Security signed: 122, by reach', () => {
+    const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
+    expect({
+      all: rows.length,
+      list: count('list'),
+      refused: count('refused'),
+      observe: count('observe'),
+      handlerRules: count('handler-rules'),
+      barred: rows.filter(([, row]) => row.bar).length,
+      movesWith: rows.filter(([, row]) => row.movesWith).length,
+    }).toEqual({
+      all: 122,
+      list: 7,
+      refused: 39,
+      observe: 12,
+      handlerRules: 64,
+      barred: 9,
+      movesWith: 2,
+    });
+  });
+
+  it.each(rows)('%s is well formed', (entry, row) => {
+    expect(row.reason.trim()).not.toBe('');
+    // A row is pending or moved, never gone: a deleted route takes its row with it.
+    expect(pending.has(entry) || movedTo(entry) !== undefined, 'still served').toBe(true);
+    if (row.reach !== 'handler-rules') {
+      expect([row.rules, row.bar, row.movesWith]).toEqual([undefined, undefined, undefined]);
+      return;
+    }
+    const rules = row.rules ?? [];
+    // `none` stands alone; every other entry is a rule the handler keeps, once.
+    if (rules.includes('none')) expect(rules).toEqual(['none']);
+    else expect(rules.length > 0 && rules.every((rule) => RULES.has(rule))).toBe(true);
+    expect(rules).toEqual([...new Set(rules)]);
+  });
+
+  it('agrees with the central list on every row, moved or pending', () => {
+    // A `list` row is refused before routing, and no other row is.
+    const disagree = rows.filter(([entry, row]) => listRefuses(entry) !== (row.reach === 'list'));
+    expect(disagree.map(([entry]) => entry)).toEqual([]);
+  });
+
+  it('keeps the step-up routes hand routes, off the baseline (Security t2d term 5)', () => {
+    const stepUp = HAND_ROUTE_ALLOWLIST.filter((entry) => entry.path.startsWith('/api/step-up/'));
+    expect(stepUp.map((entry) => `${entry.method} ${entry.path}`).sort()).toEqual([
+      'DELETE /api/step-up/:heldActionId',
+      'POST /api/step-up/:heldActionId/change-password',
+      'POST /api/step-up/:heldActionId/password',
+    ]);
+    expect(stepUp.every((entry) => entry.category === 'sign-in-handshake')).toBe(true);
+    expect(rows.filter(([entry]) => entry.includes(' /api/step-up/'))).toEqual([]);
+    expect([...mounted.keys()].filter((shape) => shape.includes(' /api/step-up/'))).toEqual([]);
+  });
+});
+
+describe('a moved route keeps its Wi-Fi reach', () => {
+  it.each(moved)('%s', (entry, row) => {
+    const capability = movedTo(entry)!;
+    expect(reachOf(entry, capability)).toBe(row.reach);
+    // The pass-through is declared, never inferred: a reachable act route says so.
+    if (row.reach === 'handler-rules') expect(capability.wifi).toBe('handler-rules');
+    else if (row.reach !== 'observe') expect(capability.wifi).toBeUndefined();
+    // Nothing may answer before the Wi-Fi line on a refused row: it must say not_from_wifi.
+    if (row.reach === 'refused') {
+      expect(capability.surfaces.http?.callerBar, 'caller bar').toBeUndefined();
+      expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
+    }
+    // Security t2d term 4: a bar keeps its route's reach only where the row says so.
+    expect(capability.surfaces.http?.callerBar === row.bar || row.reach !== 'handler-rules').toBe(
+      true
+    );
+  });
+
+  it('proves every rule a moved handler keeps, on the REST path and on /invoke (term 2)', () => {
+    const missing: string[] = [];
+    for (const [entry, row] of moved) {
+      for (const rule of requiredProofs(row.rules ?? [])) {
+        const proof = WIFI_REACH_PROOFS[entry]?.[rule];
+        const file = proof && path.join(SRC, proof.file);
+        const text = file && existsSync(file) ? readFileSync(file, 'utf8') : '';
+        const runs = (title: string) => definesRunnableTest(text, title);
+        if (!proof || proof.rest === proof.invoke || !runs(proof.rest) || !runs(proof.invoke)) {
+          missing.push(`${entry} ${rule}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('asks a no-yes row to prove a no from Wi-Fi still runs', () => {
+    expect(requiredProofs(['no-yes', 'no-reason-on-held-deny'])).toEqual([
+      'no-yes',
+      'no-reason-on-held-deny',
+      'deny-runs',
+    ]);
+    expect(requiredProofs(['none'])).toEqual([]);
+    const noYes = rows.filter(([, row]) => row.rules?.includes('no-yes')).map(([entry]) => entry);
+    expect(noYes.sort()).toEqual([
+      'POST /api/approvals/:id/decision',
+      'POST /api/connectors/reviews/:reviewRequestId/decision',
+      'POST /api/sessions/:id/answers',
+    ]);
+  });
+
+  it('names a proof only for a rule its row has', () => {
+    const stray = Object.entries(WIFI_REACH_PROOFS).flatMap(([entry, proofs]) => {
+      const row = (baseline.routes as Record<string, Row>)[entry];
+      return Object.keys(proofs)
+        .filter((rule) => !requiredProofs(row?.rules ?? []).includes(rule as WifiHandlerRule))
+        .map((rule) => `${entry} ${rule}`);
+    });
+    expect(stray).toEqual([]);
+  });
+});
+
+describe('network modes', () => {
+  const declaring = composeCapabilityRegistryForDocs().capabilities.filter(
+    (capability) => capability.wifi !== undefined
+  );
+
+  it('pins the declared modes to WIFI_MODE_CAPABILITY_IDS exactly', () => {
+    const declared = new Map(declaring.map((capability) => [capability.id, capability.wifi]));
+    expect(declared).toEqual(new Map(WIFI_MODE_CAPABILITY_IDS));
+  });
+
+  it('never declares a mode the central list makes dead', () => {
+    const dead = declaring.filter((capability) => {
+      const http = capability.surfaces.http;
+      return (
+        http !== undefined && listRefuses(`${http.method.toUpperCase()} ${honoPath(http.path)}`)
+      );
+    });
+    expect(dead.map((capability) => capability.id)).toEqual([]);
+  });
+
+  it('gives no handler-rules capability an MCP surface', () => {
+    const overMcp = declaring.filter(
+      (capability) => capability.wifi === 'handler-rules' && capability.surfaces.mcp !== undefined
+    );
+    expect(overMcp.map((capability) => capability.id)).toEqual([]);
+  });
+
+  it('declares handler-rules only on a handler-rules row, with that row’s bar', () => {
+    const rowOf = new Map(rows.map(([entry, row]) => [routeKey(...splitEntry(entry)), row]));
+    const strays = declaring
+      .filter((capability) => capability.wifi === 'handler-rules')
+      .filter((capability) => {
+        const row = capability.surfaces.http ? rowOf.get(shapeOf(capability)) : undefined;
+        return row?.reach !== 'handler-rules' || capability.surfaces.http?.callerBar !== row.bar;
+      });
+    expect(strays.map((capability) => capability.id)).toEqual([]);
+  });
+});
+
+/** `METHOD /path` as its two parts. */
+function splitEntry(entry: string): [string, string] {
+  return entry.split(' ') as [string, string];
+}
+
+describe('a proof resolves to a runnable test', () => {
+  const title = 'refuses a raise from Wi-Fi on the REST path';
+  it.each([
+    ['a plain it', `it('${title}', async () => {});`, true],
+    ['a plain test', `test("${title}", () => {});`, true],
+    ['only a comment', `// it('${title}', () => {});\nit('other', () => {});`, false],
+    ['a block comment', `/* it('${title}', () => {}); */`, false],
+    ['a skipped test', `it.skip('${title}', () => {});`, false],
+    ['a todo', `it.todo('${title}');`, false],
+    ['a skipped suite', `describe.skip('x', () => { it('${title}', () => {}); });`, false],
+    ['a string elsewhere', `const note = '${title}';`, false],
+    ['two with the title', `it('${title}', () => {});\nit('${title}', () => {});`, false],
+  ])('%s: %s', (_name, source, runs) => {
+    expect(definesRunnableTest(source, title)).toBe(runs);
+  });
+});
