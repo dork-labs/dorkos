@@ -474,5 +474,17 @@ describe('to-do routes', () => {
     const withDone = await request(fixtureServer).get('/api/todos?showDone=true');
     expect(withDone.body.todos).toHaveLength(3);
     expect(a.status).toBe(201);
+    // A page at a time in the same order, the counts on every page; a cursor of
+    // another view is refused.
+    const one = await request(fixtureServer).get('/api/todos?showDone=true&limit=2');
+    const two = await request(fixtureServer)
+      .get('/api/todos?showDone=true')
+      .query({ cursor: one.body.nextCursor });
+    expect([...one.body.todos, ...two.body.todos]).toEqual(withDone.body.todos);
+    expect(two.body).toMatchObject({ doneCount: 1, nextCursor: null });
+    const other = await request(fixtureServer)
+      .get('/api/todos')
+      .query({ cursor: one.body.nextCursor });
+    expect(other.status).toBe(400);
   });
 });

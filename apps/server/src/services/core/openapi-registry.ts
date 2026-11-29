@@ -1609,16 +1609,26 @@ registry.registerPath({
   path: '/api/commands',
   tags: ['Commands'],
   summary: 'List all slash commands',
+  description:
+    'The slash commands and skills the resolved runtime offers, in its own order, a page at a ' +
+    'time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, ' +
+    '`sessionId` and `runtime`. Send `refresh` on the first page only. A command added or ' +
+    'removed while paging can repeat or be missed.',
   request: {
-    query: CommandsQuerySchema,
+    query: CommandsQuerySchema.extend(PageQuerySchema.shape),
   },
   responses: {
     200: {
-      description: 'Command registry',
-      content: { 'application/json': { schema: CommandRegistrySchema } },
+      description: 'One page of the command registry',
+      content: {
+        'application/json': {
+          schema: CommandRegistrySchema.extend({ nextCursor: nextCursorOutput }),
+        },
+      },
     },
     400: problemResponse(
-      '`invalid_request`: the query failed its checks, or names no known runtime'
+      '`invalid_request`: the query failed its checks, names no known runtime, or the cursor ' +
+        'was not given by this list'
     ),
     403: problemResponse('`outside_boundary`: `cwd` is outside the folders DorkOS may use'),
     500: problemResponse('`internal_error`: the commands could not be listed'),
@@ -4286,18 +4296,18 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/permissions/history/{eventId}/undo',
+  path: '/api/permissions/history/{eventId}/reversal',
+  operationId: 'permissions.reverse_history_event',
   tags: ['Permissions'],
   summary: 'Undo one permission change',
   description:
-    'Sets every key a recorded `permission.changed` event moved back to its value before, as ' +
-    "one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed " +
-    'since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each ' +
-    'conflict) and writes nothing, while a change that reached several targets sets back the ' +
-    'ones that still match and reports the rest in `skipped`. `force` sets every key back. A ' +
-    'preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a ' +
-    '"Not now" on the Always allow suggestion lets the suggestion come back ' +
-    '(`suggestionRestored`). A key already back where the change found it is nothing to do.',
+    'Sets every key a recorded `permission.changed` event moved back to its value before, as one ' +
+    "new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is " +
+    'a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) ' +
+    'and writes nothing, while a change that reached several targets sets back the ones that ' +
+    'still match and reports the rest in `skipped`. `force` sets every key back. A preset switch ' +
+    'goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" ' +
+    'on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.',
   request: {
     params: z.object({ eventId: z.string() }),
     body: { content: { 'application/json': { schema: UndoPermissionChangeBodySchema } } },
@@ -5935,11 +5945,22 @@ registry.registerPath({
     'just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each ' +
     'contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot ' +
     'say your name still lists your agents and this endpoint has no 500 path through its sources. ' +
-    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`.',
+    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page ' +
+    'at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` ' +
+    'rides every page. A member added or removed while paging can repeat or be missed.',
+  request: { query: PageQuerySchema },
   responses: {
+    400: problemResponse(
+      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
+        'was not given by this list'
+    ),
     200: {
-      description: 'Roster envelope: the operator first, then people, then agents',
-      content: { 'application/json': { schema: TeamRosterResponseSchema } },
+      description: 'One page of the roster: the operator first, then people, then agents',
+      content: {
+        'application/json': {
+          schema: TeamRosterResponseSchema.extend({ nextCursor: nextCursorOutput }),
+        },
+      },
     },
     500: problemResponse('The roster itself could not be assembled (not a per-source failure)'),
   },

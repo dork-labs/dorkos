@@ -3,7 +3,7 @@
  *
  * - `GET  /:id/work` — work that expired or ended in doubt, waiting on a person
  * - `POST /:id/work/:batchId/replay` — run it again as new work (`confirmRepeat` for in-doubt)
- * - `POST /:id/work/:batchId/clear` — set it aside without running it
+ * - `PATCH /:id/work/:batchId` `{ status: 'set-aside' }` — set it aside without running it
  *
  * The same bars as the route controls beside it (`canvas-doc-route-controls.ts`):
  * the operator principal for every route, and for the writes the person bars an
@@ -185,32 +185,33 @@ export function createCanvasDocWorkReviewRoutes(
     }
   });
 
-  for (const action of ['replay', 'clear'] as const) {
-    router.post(`/:id/work/:batchId/${action}`, async (c) => {
-      c.header('Cache-Control', 'no-store');
-      // A held device never proves the person, and a replay asks an agent to run (Security, t1j).
-      if (action === 'replay' && heldWifiOwner(honoRequestFacts(c))) {
-        return problem(c, 'person_only', { detail: HELD_DEVICE_REPLAY });
-      }
-      const person = personOrRefuse(c);
-      if (person instanceof Response) return person;
-      try {
-        const { id, batchId } = params(c);
-        const { review: service, actor } = review();
-        const change = await service[action](
-          id,
-          batchId,
-          readJsonBody(c, { emptyAs: {} }),
-          actor(honoRequestFacts(c)),
-          person
-        );
-        audit(person, id, change);
-        return c.json(change);
-      } catch (error) {
-        return failure(c, error);
-      }
-    });
-  }
+  const reviewWork = (action: 'replay' | 'clear') => async (c: Context<ApiEnv>) => {
+    c.header('Cache-Control', 'no-store');
+    // A held device never proves the person, and a replay asks an agent to run (Security, t1j).
+    if (action === 'replay' && heldWifiOwner(honoRequestFacts(c))) {
+      return problem(c, 'person_only', { detail: HELD_DEVICE_REPLAY });
+    }
+    const person = personOrRefuse(c);
+    if (person instanceof Response) return person;
+    try {
+      const { id, batchId } = params(c);
+      const { review: service, actor } = review();
+      const change = await service[action](
+        id,
+        batchId,
+        readJsonBody(c, { emptyAs: {} }),
+        actor(honoRequestFacts(c)),
+        person
+      );
+      audit(person, id, change);
+      return c.json(change);
+    } catch (error) {
+      return failure(c, error);
+    }
+  };
+  // Replay asks for a new run; setting aside changes the work's own status.
+  router.post('/:id/work/:batchId/replay', reviewWork('replay'));
+  router.patch('/:id/work/:batchId', reviewWork('clear'));
 
   return router;
 }

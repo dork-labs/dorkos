@@ -16,8 +16,12 @@
  */
 import { parseArgs } from 'node:util';
 import { apiCall } from '../lib/api-client.js';
+import { readAllRows } from '../lib/read-all-pages.js';
 import { printError, printJson, renderTable } from '../lib/operator-output.js';
 import { rethrowUnknownOption } from '../lib/parse-args-error.js';
+
+/** The most runs one page holds. */
+const RUN_PAGE_MAX = 200;
 
 /** Help text for `dorkos task` (no subcommand or `--help`). */
 const TASK_USAGE = `Usage: dorkos task <subcommand> [options]
@@ -212,7 +216,8 @@ export function parseTaskRunsArgs(rawArgs: string[]): TaskRunsArgs {
  */
 export async function runTaskList(json: boolean): Promise<number> {
   try {
-    const schedules = await apiCall<TaskSchedule[]>('GET', '/api/tasks');
+    // The list comes in pages (DOR-4982); the command shows it whole.
+    const schedules = await readAllRows<TaskSchedule>('/api/tasks', 'tasks');
     if (json) {
       printJson(schedules);
       return 0;
@@ -302,14 +307,27 @@ export async function runTaskTrigger(id: string, json: boolean): Promise<number>
  */
 export async function runTaskRuns(args: TaskRunsArgs): Promise<number> {
   try {
-    const params = new URLSearchParams();
-    if (args.scheduleId) params.set('scheduleId', args.scheduleId);
-    if (args.status) params.set('status', args.status);
-    if (args.limit !== undefined) params.set('limit', String(args.limit));
-    const qs = params.toString();
-    const runs = await apiCall<
-      Array<{ id: string; scheduleId: string; status: string; startedAt?: string | null }>
-    >('GET', `/api/tasks/runs${qs ? `?${qs}` : ''}`);
+    // Runs come a page at a time, newest first (DOR-4982): `--limit` above one
+    // page's 200 follows `nextCursor` until it has that many.
+    type Run = { id: string; scheduleId: string; status: string; startedAt?: string | null };
+    const runs: Run[] = [];
+    let cursor: string | null | undefined;
+    do {
+      const params = new URLSearchParams();
+      if (args.scheduleId) params.set('scheduleId', args.scheduleId);
+      if (args.status) params.set('status', args.status);
+      if (args.limit !== undefined) {
+        params.set('limit', String(Math.min(args.limit - runs.length, RUN_PAGE_MAX)));
+      }
+      if (cursor) params.set('cursor', cursor);
+      const qs = params.toString();
+      const page = await apiCall<{ runs: Run[]; nextCursor: string | null }>(
+        'GET',
+        `/api/tasks/runs${qs ? `?${qs}` : ''}`
+      );
+      runs.push(...page.runs);
+      cursor = page.nextCursor;
+    } while (cursor && args.limit !== undefined && runs.length < args.limit);
     if (args.json) {
       printJson(runs);
       return 0;

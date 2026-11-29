@@ -26,12 +26,14 @@
 import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
 import { personProofMatches } from '../services/core/auth/person-proof.js';
 import { Hono, type Context } from 'hono';
-import type {
-  SignedInDeviceList,
-  SignOutEverywhereElseResult,
+import {
+  WifiSignInDecisionSchema,
+  type SignedInDeviceList,
+  type SignOutEverywhereElseResult,
+  type WifiSignInRequestList,
 } from '@dorkos/shared/signed-in-devices';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
@@ -59,7 +61,6 @@ import { passkeyChecked } from '../http/sign-in/passkey-check.js';
 import { classifyRequest } from '../lib/request-classifier.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { recordSignInTrustChange } from '../services/core/auth/auth-audit.js';
-import type { WifiSignInRequestList } from '@dorkos/shared/signed-in-devices';
 import { isOwnOriginJsonWrite } from '../lib/http/own-origin-write.js';
 
 /** Who is asking, once they are known to be a person. */
@@ -229,30 +230,32 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     return c.json({ requests: listWifiSignInRequests() } satisfies WifiSignInRequestList);
   });
 
-  router.post('/sign-in-requests/:id/approve', async (c) => {
+  // One door for the owner's answer. Approve needs a fresh passkey check bound to
+  // this request; decline only takes a chance away, so it never reads or spends one.
+  router.post('/sign-in-requests/:id/decision', async (c) => {
     const owner = await ownerAtTheMac(c, true);
     if (owner instanceof Response) return owner;
     const viewId = c.req.param('id');
+    // Strict: a decline carrying a passkey, or any extra key, is refused before anything happens.
+    const parsed = WifiSignInDecisionSchema.safeParse(readJsonBody(c) ?? null);
+    if (!parsed.success) return validationProblem(c, parsed.error);
+    const body = parsed.data;
+    if (body.answer === 'decline') {
+      declineWifiSignIn(viewId);
+      return c.body(null, 204);
+    }
     const gone = (): Response =>
       problem(c, 'not_found', { detail: 'That request has ended. Ask the device to try again.' });
     if (!listWifiSignInRequests().some((request) => request.id === viewId && !request.approved)) {
       return gone();
     }
-    const body = (readJsonBody(c) ?? null) as { passkey?: unknown } | null;
-    const checked = await passkeyChecked(c, owner, `wifi-sign-in-approve:${viewId}`, body?.passkey);
+    const checked = await passkeyChecked(c, owner, `wifi-sign-in-approve:${viewId}`, body.passkey);
     if (checked !== true) return checked;
     const approved = approveWifiSignIn(viewId, owner.userId);
     if (!approved) return gone();
     recordSignInTrustChange(owner.userId, 'wifi-sign-in-approved');
     c.header('Cache-Control', 'no-store');
     return c.json(approved);
-  });
-
-  router.post('/sign-in-requests/:id/decline', async (c) => {
-    const owner = await ownerAtTheMac(c, true);
-    if (owner instanceof Response) return owner;
-    declineWifiSignIn(c.req.param('id'));
-    return c.body(null, 204);
   });
 
   router.post('/sign-out-all', async (c) => {

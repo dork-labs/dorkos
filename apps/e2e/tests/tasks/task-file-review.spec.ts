@@ -23,17 +23,24 @@ test.describe('Tasks — reviewing a task’s file with no cap standing', () => 
       previous: null,
       current: 'Triage the inbox.\nReply to anything urgent.',
     };
-    await page.route('**/api/tasks', async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      const tasks = (await response.json()) as Array<{ id: string }>;
-      await route.fulfill({
-        response,
-        json: tasks.map((t) =>
-          t.id === task.id ? { ...t, fileCapNext: true, fileReview: review } : t
-        ),
-      });
-    });
+    // The list pages (DOR-4982), so it is matched by pathname, query and all.
+    await page.route(
+      (url) => url.pathname === '/api/tasks',
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        const page = (await response.json()) as { tasks: Array<{ id: string }> };
+        await route.fulfill({
+          response,
+          json: {
+            ...page,
+            tasks: page.tasks.map((t) =>
+              t.id === task.id ? { ...t, fileCapNext: true, fileReview: review } : t
+            ),
+          },
+        });
+      }
+    );
     let sent: unknown = null;
     await page.route(`**/api/tasks/${task.id}/approve-file`, async (route) => {
       sent = route.request().postDataJSON();

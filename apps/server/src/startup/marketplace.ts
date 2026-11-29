@@ -442,7 +442,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
 
     // Build the confirmation provider that gates marketplace mutations. There is
     // exactly one, and no way to switch it off: it records an approval the
-    // operator decides from the approval card (`POST /api/approvals/:id/grant|deny`).
+    // operator decides from the approval card (`POST /api/approvals/:id/decision`).
     // Automation answers that approval through the same routes a person uses
     // rather than skipping it (DOR-501). Shared by the MCP tools and the HTTP
     // update route, so an agent's update raises the same card on both (DOR-2306).

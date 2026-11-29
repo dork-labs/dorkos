@@ -63,7 +63,8 @@ export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): v
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/connectors/access-changes/{changeId}/undo',
+    path: '/api/connectors/access-changes/{changeId}/reversal',
+    operationId: 'connectors.reverse_access_change',
     tags: ['Connectors'],
     summary: "Undo an agent's change to an agent's access",
     description:
