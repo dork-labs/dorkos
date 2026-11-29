@@ -546,7 +546,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/canvas/docs/{id}/routes/{routeId}/approve": {
+    "/api/canvas/docs/{id}/routes/{routeId}/grant": {
         parameters: {
             query?: never;
             header?: never;
@@ -554,37 +554,21 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Allow a reviewed route
          * @description **Preview.** This operation may change in any release.
          *
          *     Operator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. Records a person's approval through the approval service and grants it only while the current binding still matches reviewHash; otherwise 412 precondition_failed.
          */
-        post: operations["canvas.approveDocsRoutes"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/canvas/docs/{id}/routes/{routeId}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
+        put: operations["canvas.grant_doc_route"];
+        post?: never;
         /**
          * Turn a route’s grant off
          * @description **Preview.** This operation may change in any release.
          *
          *     Operator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. New events stop starting work. Work already started keeps its recorded source.
          */
-        post: operations["canvas.revokeDocsRoutes"];
-        delete?: never;
+        delete: operations["canvas.revoke_doc_route"];
         options?: never;
         head?: never;
         patch?: never;
@@ -603,7 +587,7 @@ export interface paths {
          *
          *     Operator only. Work that expired unadmitted after 24 hours, or reached the agent with its result unknown, oldest first. Nothing here replays on its own. Event payloads are never returned.
          */
-        get: operations["canvas.getDocsWork"];
+        get: operations["canvas.listDocsWork"];
         put?: never;
         post?: never;
         delete?: never;
@@ -634,7 +618,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/canvas/docs/{id}/work/{batchId}/clear": {
+    "/api/canvas/docs/{id}/work/{batchId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -643,17 +627,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         /**
          * Set reviewed work aside without running it
          * @description **Preview.** This operation may change in any release.
          *
-         *     Operator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.
+         *     Operator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. The body is `{ status: "set-aside" }`, the one status a person may set; any other is a 400. Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.
          */
-        post: operations["canvas.clearDocsWork"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        patch: operations["canvas.set_aside_doc_work"];
         trace?: never;
     };
     "/api/connectors/holds/{holdId}/cancel": {
@@ -812,7 +796,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/access-changes/{changeId}/undo": {
+    "/api/connectors/access-changes/{changeId}/reversal": {
         parameters: {
             query?: never;
             header?: never;
@@ -825,7 +809,7 @@ export interface paths {
          * Undo an agent's change to an agent's access
          * @description Owner only. Puts back the access the change took away, including letting an agent back into a share. Refused when access changed since, so a later choice is never overwritten.
          */
-        post: operations["connectors.undoAccessChanges"];
+        post: operations["connectors.reverse_access_change"];
         delete?: never;
         options?: never;
         head?: never;
@@ -867,7 +851,7 @@ export interface paths {
          * What mini apps wait to read, and what each may read now
          * @description Each connected app a mini app declares and may not read yet (new, files changed or reads changed), and each yes a person gave, with the account. Only the owner at the app. A yes is given on its own page outside the app, never through the API.
          */
-        get: operations["connectors.getMiniAppAccess"];
+        get: operations["connectors.listMiniAppAccess"];
         put?: never;
         post?: never;
         delete?: never;
@@ -876,7 +860,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/mini-app-access/{approvalId}/revoke": {
+    "/api/connectors/mini-app-access/{approvalId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -885,12 +869,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
          * Take back a mini app's access to a connected app
          * @description Revokes one yes and its grants, unless another live yes of the same mini app still covers that account. The mini app's next read is refused. Only the owner at the app.
          */
-        post: operations["connectors.revokeMiniAppAccess"];
-        delete?: never;
+        delete: operations["connectors.revoke_mini_app_access"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4819,6 +4803,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat-messages/{messageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a message sent to this chat
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Read one message sent to the calling chat, with its sender as DorkOS recorded it. Only a chat’s own turn can call it: the chat is the one its agent token names, never one in the request. Any id that is not a message sent to this chat, a stop included, gets the same not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, never a name in the text; a null `agentId` matches no agent. For a label, look the agent up by its id. An agent’s reply proves only that its chat sent it, and any agent that can message that chat can ask it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. A person’s typed yes is not stored as a chat message yet, so today that check refuses every message. An agent’s yes fits only a hand-off between agents, and only with `outsideWords` false and `replyToId` equal to the script’s own question. When `outsideWords` is true the message may carry words from outside your team, and this turn is marked as having read them.
+         */
+        get: operations["chat.view_received_message"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/todo-promises": {
         parameters: {
             query?: never;
@@ -7621,7 +7627,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/devices/sign-in-requests/{id}/approve": {
+    "/api/devices/sign-in-requests/{id}/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -7631,30 +7637,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve a network sign-in
-         * @description Approves one waiting device and answers a one-time code to type on it. The first call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the second sends `{ passkey }`, the browser’s response to it. Each check approves one request once. With no passkey on this computer it answers `409` (`passkey_needed`). Only for the owner at the computer DorkOS runs on, from the app’s own page.
+         * Approve or decline a network sign-in
+         * @description `{ answer: "approve" }` approves one waiting device and answers a one-time code to type on it. The first call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the second sends `{ answer: "approve", passkey }`, the browser’s response to it. Each check approves one request once. With no passkey on this computer it answers `409` (`passkey_needed`). `{ answer: "decline" }` turns the device away and answers `204`; it never asks for a passkey, and a decline that carries one is refused. Only for the owner at the computer DorkOS runs on, from the app’s own page.
          */
-        post: operations["devices.approveSignInRequests"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/devices/sign-in-requests/{id}/decline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Decline a network sign-in
-         * @description Turns one waiting device away. Only for the owner at the computer DorkOS runs on.
-         */
-        post: operations["devices.declineSignInRequests"];
+        post: operations["devices.answer_sign_in_request"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8262,7 +8248,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/approvals/{id}/grant": {
+    "/api/approvals/{id}/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -8272,32 +8258,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Allow the requested action
-         * @description Grants a pending approval so the requester can spend its token once, on exactly the capability and input the approval is bound to. Deciding is the human half of the gate, and it needs proof of a person rather than the absence of proof of a machine: a caller presenting an agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in every posture, and when local login is enabled an authenticated user is required. With login disabled DorkOS cannot tell the app apart from a local script, so every decision is recorded in the Activity feed with the posture it was made under.
+         * Allow or refuse the requested action
+         * @description One person's answer to a pending approval. `answer: 'once'` or `'always'` grants it so the requester can spend its token once, on exactly the capability and input the approval is bound to. Deciding is the human half of the gate, and it needs proof of a person rather than the absence of proof of a machine: a caller presenting an agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in every posture, and when local login is enabled an authenticated user is required. With login disabled DorkOS cannot tell the app apart from a local script, so every decision is recorded in the Activity feed with the posture it was made under.
          *
-         *     `answer: 'always'` also sets this action to Allowed for the agent that asked, written through the same permission service Settings uses, before the agent is told the answer, so the resumed call and the new setting agree. It records its own `permission.changed` event beside the `permission.answered` event every answer records. It is refused (409 `always_not_offered`) when DorkOS does not know which agent asked, the action has no permission area, or the area is one that is never Allowed (Safety limits, Permissions, Reach & secrets). The pending card says so in advance as `alwaysOffered`. A refusal comes before anything is granted. Away from this computer, a yes needs fresh confirmation for this request. Denying does not ask for confirmation.
+         *     `answer: 'always'` also sets this action to Allowed for the agent that asked, written through the same permission service Settings uses, before the agent is told the answer, so the resumed call and the new setting agree. It records its own `permission.changed` event beside the `permission.answered` event every answer records. It is refused (409 `always_not_offered`) when DorkOS does not know which agent asked, the action has no permission area, or the area is one that is never Allowed (Safety limits, Permissions, Reach & secrets). The pending card says so in advance as `alwaysOffered`. A refusal comes before anything is granted. Away from this computer, a yes needs fresh confirmation for this request.
+         *
+         *     `answer: 'deny'` refuses it, with an optional `reason` the requester sees. Who may deny is exactly as for a yes, and denying does not ask for confirmation. From another device on the network, only a deny with no reason is taken.
          */
-        post: operations["approvals.createGrant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/approvals/{id}/deny": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Refuse the requested action
-         * @description Denies a pending approval, with an optional reason the requester sees. Who may decide is exactly as for grant: no agent identity, no approval token, and an authenticated user when local login is enabled.
-         */
-        post: operations["approvals.deny"];
+        post: operations["approvals.answer_approval"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8315,7 +8283,7 @@ export interface paths {
         put?: never;
         /**
          * Stop suggesting Always allow
-         * @description "Not now" on a card that suggests Always allow: the suggestion never comes back for this agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may call it is exactly as for grant.
+         * @description "Not now" on a card that suggests Always allow: the suggestion never comes back for this agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may call it is exactly as for a decision.
          */
         post: operations["approvals.createDismissSuggestion"];
         delete?: never;
@@ -8472,7 +8440,7 @@ export interface paths {
         patch: operations["permissions.updateDefaults"];
         trace?: never;
     };
-    "/api/permissions/history/{eventId}/undo": {
+    "/api/permissions/history/{eventId}/reversal": {
         parameters: {
             query?: never;
             header?: never;
@@ -8483,9 +8451,9 @@ export interface paths {
         put?: never;
         /**
          * Undo one permission change
-         * @description Sets every key a recorded `permission.changed` event moved back to its value before, as one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) and writes nothing, while a change that reached several targets sets back the ones that still match and reports the rest in `skipped`. `force` sets every key back. A preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" on the Always allow suggestion lets the suggestion come back (`suggestionRestored`). A key already back where the change found it is nothing to do.
+         * @description Sets every key a recorded `permission.changed` event moved back to its value before, as one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) and writes nothing, while a change that reached several targets sets back the ones that still match and reports the rest in `skipped`. `force` sets every key back. A preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.
          */
-        post: operations["permissions.undoHistory"];
+        post: operations["permissions.reverse_history_event"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9936,7 +9904,7 @@ export interface components {
          * @description The machine-readable failure code. Permanent once published.
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_wifi" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "app_version_changed" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed";
+        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_wifi" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "app_version_changed" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "chat_token_required" | "chat_message_not_found" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed";
         StepUpRequired: {
             error: string;
             /** @enum {string} */
@@ -15798,14 +15766,12 @@ export interface components {
             /** @enum {string} */
             answer?: "once" | "always";
         };
-        GrantApprovalBody: {
-            /**
-             * @default once
-             * @enum {string}
-             */
+        ApprovalDecisionBody: {
+            /** @enum {string} */
             answer: "once" | "always";
-        };
-        DenyApprovalBody: {
+        } | {
+            /** @enum {string} */
+            answer: "deny";
             reason?: string;
         };
         ExtensionTrustOffer: {
@@ -18842,7 +18808,7 @@ export interface operations {
             };
         };
     };
-    "canvas.approveDocsRoutes": {
+    "canvas.grant_doc_route": {
         parameters: {
             query?: never;
             header?: never;
@@ -18999,7 +18965,7 @@ export interface operations {
             };
         };
     };
-    "canvas.revokeDocsRoutes": {
+    "canvas.revoke_doc_route": {
         parameters: {
             query?: never;
             header?: never;
@@ -19009,7 +18975,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": Record<string, never>;
             };
@@ -19123,7 +19089,7 @@ export interface operations {
             };
         };
     };
-    "canvas.getDocsWork": {
+    "canvas.listDocsWork": {
         parameters: {
             query?: never;
             header?: never;
@@ -19304,7 +19270,7 @@ export interface operations {
             };
         };
     };
-    "canvas.clearDocsWork": {
+    "canvas.set_aside_doc_work": {
         parameters: {
             query?: never;
             header?: never;
@@ -19316,7 +19282,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    /** @enum {string} */
+                    status: "set-aside";
+                };
             };
         };
         responses: {
@@ -19816,7 +19785,7 @@ export interface operations {
             };
         };
     };
-    "connectors.undoAccessChanges": {
+    "connectors.reverse_access_change": {
         parameters: {
             query?: never;
             header?: never;
@@ -19962,7 +19931,7 @@ export interface operations {
             };
         };
     };
-    "connectors.getMiniAppAccess": {
+    "connectors.listMiniAppAccess": {
         parameters: {
             query?: never;
             header?: never;
@@ -19991,7 +19960,7 @@ export interface operations {
             };
         };
     };
-    "connectors.revokeMiniAppAccess": {
+    "connectors.revoke_mini_app_access": {
         parameters: {
             query?: never;
             header?: never;
@@ -44781,6 +44750,147 @@ export interface operations {
             };
         };
     };
+    "chat.view_received_message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a message sent to this chat. */
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a message sent to this chat result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The message id. */
+                        id: string;
+                        /**
+                         * @description A chat_send message, a spin-off’s report, or the first message of a chat.
+                         * @enum {string}
+                         */
+                        kind: "message" | "report" | "start";
+                        from: {
+                            /** @enum {string} */
+                            kind: "agent";
+                            /** @description The sending agent’s id, or null when DorkOS did not know it. Compare it with ===; null matches no agent. */
+                            agentId: string | null;
+                        } | {
+                            /** @enum {string} */
+                            kind: "person";
+                        } | {
+                            /** @enum {string} */
+                            kind: "system";
+                        };
+                        /** @description The words, as the sender wrote them (markdown). */
+                        text: string;
+                        /** @description The message this one answers, or null. */
+                        replyToId: string | null;
+                        /** @description When it was sent (ISO 8601). */
+                        sentAt: string;
+                        /** @description Whether it may carry words from outside your team. When true, this turn is marked. */
+                        outsideWords: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "todos.view_promises": {
         parameters: {
             query?: {
@@ -59125,7 +59235,7 @@ export interface operations {
             };
         };
     };
-    "devices.approveSignInRequests": {
+    "devices.answer_sign_in_request": {
         parameters: {
             query?: never;
             header?: never;
@@ -59134,10 +59244,15 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    answer: "approve";
                     passkey?: unknown;
+                } | {
+                    /** @enum {string} */
+                    answer: "decline";
                 };
             };
         };
@@ -59154,7 +59269,23 @@ export interface operations {
                     };
                 };
             };
-            /** @description The passkey check did not pass (`passkey_refused`) */
+            /** @description Declined */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not exactly `{ answer: "approve", passkey? }` or `{ answer: "decline" }` (`invalid_request`); nothing is approved, declined or spent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (`unauthenticated`), or the passkey check did not pass (`passkey_refused`) */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -59197,44 +59328,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasskeyCheckRequired"];
-                };
-            };
-        };
-    };
-    "devices.declineSignInRequests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Declined */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not signed in (`unauthenticated`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description An agent, a per-user API key or the relay (`person_only`); for a write, not from the app’s own page (`origin_not_allowed`), or not the owner at the computer DorkOS runs on or signed in over https (`operator_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -60853,7 +60946,7 @@ export interface operations {
             };
         };
     };
-    "approvals.createGrant": {
+    "approvals.answer_approval": {
         parameters: {
             query?: never;
             header?: never;
@@ -60862,13 +60955,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["GrantApprovalBody"];
+                "application/json": components["schemas"]["ApprovalDecisionBody"];
             };
         };
         responses: {
-            /** @description Approval granted */
+            /** @description Approval granted or denied */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -60877,7 +60970,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovalDecisionResponse"];
                 };
             };
-            /** @description `invalid_request`: the body failed its checks, or the permission service refused the setting `answer: 'always'` would write (an unknown action, or one never Allowed) */
+            /** @description `invalid_request`: the body failed its checks (an `answer` other than `once`, `always` or `deny`, or a `reason` on a yes), or the permission service refused the setting `answer: 'always'` would write (an unknown action, or one never Allowed) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -60951,86 +61044,6 @@ export interface operations {
             };
             /** @description `internal_error`: Always allow couldn't be saved, so nothing was allowed; or another answer won and the saved Always allow couldn't be taken back */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "approvals.deny": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DenyApprovalBody"];
-            };
-        };
-        responses: {
-            /** @description Approval denied */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApprovalDecisionResponse"];
-                };
-            };
-            /** @description `invalid_request`: the body failed its checks */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: an agent cannot decide, nor can the caller holding the approval token */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such approval */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `already_resolved`: already decided */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `expired`: it expired before it was decided */
-            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61630,7 +61643,7 @@ export interface operations {
             };
         };
     };
-    "permissions.undoHistory": {
+    "permissions.reverse_history_event": {
         parameters: {
             query?: never;
             header?: never;

@@ -85,7 +85,7 @@ describe('personAwareFetch', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true })));
     const stop = answerWhenAsked(true);
 
-    const res = await personAwareFetch(base, ORIGIN)('/api/approvals/a/grant', {
+    const res = await personAwareFetch(base, ORIGIN)('/api/approvals/a/decision', {
       method: 'POST',
       body: '{"answer":"once"}',
     });
@@ -101,7 +101,7 @@ describe('personAwareFetch', () => {
     const base = vi.fn().mockResolvedValueOnce(needsStepUp());
     const stop = answerWhenAsked(false);
 
-    const res = await personAwareFetch(base, ORIGIN)('/api/approvals/a/grant', {
+    const res = await personAwareFetch(base, ORIGIN)('/api/approvals/a/decision', {
       method: 'POST',
       body: '{}',
     });
@@ -136,7 +136,7 @@ describe('personAwareFetch', () => {
   });
 
   it.each([
-    ['a person-only action', '/api/approvals/a/grant', true],
+    ['a person-only action', '/api/approvals/a/decision', true],
     ['the first chat', '/api/sessions/s1/messages', false],
   ])(
     'asks before %s with Cancel only where there is something to go back to',

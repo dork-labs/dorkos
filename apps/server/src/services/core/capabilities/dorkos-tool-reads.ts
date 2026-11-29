@@ -136,6 +136,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
   'chat.read': 'self',
+  'chat.view_received_message': 'self',
   // A listed chat that holds outside words, whose title may quote them.
   'audit.running_chats': 'self',
   // The same for an agent's chats, ended ones too (DOR-4970).

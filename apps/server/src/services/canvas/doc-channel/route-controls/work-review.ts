@@ -14,7 +14,7 @@
 import { and, asc, eq, inArray, or, canvasDocBatches, type Db } from '@dorkos/db';
 import { CanvasChannelDeclarationSchema } from '@dorkos/shared/canvas-channel-schemas';
 import {
-  CanvasDocWorkClearRequestSchema,
+  CanvasDocWorkSetAsideRequestSchema,
   CanvasDocWorkReplayRequestSchema,
   type CanvasDocWork,
   type CanvasDocWorkChange,
@@ -192,7 +192,7 @@ export class DocWorkReview {
    *
    * @param documentId - The document, by id.
    * @param batchId - The expired or in-doubt work.
-   * @param body - Empty; the work is the whole subject.
+   * @param body - `{ status: 'set-aside' }`, the one status a person may set.
    * @param actor - The verified operator.
    * @param decision - The person bars' proof, from `decideAsPerson`.
    */
@@ -205,7 +205,7 @@ export class DocWorkReview {
   ): Promise<CanvasDocWorkChange> {
     requireOperatorActor(actor);
     requirePersonDecision(decision);
-    CanvasDocWorkClearRequestSchema.parse(body);
+    CanvasDocWorkSetAsideRequestSchema.parse(body);
     await this.requireOwner(documentId, actor);
     const reviewed = clearDocBatch(this.deps.channels, this.deps.authorization, {
       documentId,

@@ -64,6 +64,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'session-relay.pause',
   'session-relay.end_presence',
   'session-relay.unlink',
+  'chat.view_received_message',
   'todos.view_promises',
   'todos.add_promise_for_agent',
   'todos.change_promise',

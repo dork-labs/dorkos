@@ -524,10 +524,9 @@ export interface CapabilityDomain {
 }
 
 /**
- * A capability handler outcome that must surface to the MCP client as an
- * `isError` result. Carries the plain payload the handler produced (already the
- * structured `{ error, code, ... }` shape) so the transport adapter re-wraps it
- * verbatim.
+ * A capability handler outcome that must surface to the MCP client as an `isError` result. Carries
+ * the plain payload the handler produced (already the structured `{ error, code, ... }` shape) so
+ * the transport adapter re-wraps it verbatim.
  *
  * A capability's `invoke` throws this (via {@link unwrapMcpEnvelope}) instead of
  * returning it, so the registry's plain-data contract holds while the exact
@@ -599,3 +598,5 @@ export function isInvalidCursor(error: unknown): boolean {
 
 /** Seal server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`), for a handler to compare. */
 export { sealHeldState } from './declarations/held-state.js';
+/** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
+export { callerChatOf } from './context/caller-chat.js';

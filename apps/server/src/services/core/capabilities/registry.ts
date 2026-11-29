@@ -805,8 +805,8 @@ export function composeRegistry(
       // identity, and a person's proof for a person-only capability
       // (ADR 261123-170830), here inside the one gate so no door goes around it.
       assertCallerProofs(id, capability, supplied);
-      // Behind a caller bar only with the mount's proof it passed (DOR-4978).
-      const barContext = callerBarContext(capability, supplied);
+      // Behind a caller bar only with the mount's proof, or as the token's own chat (DOR-3040).
+      const barContext = await callerBarContext(capability, supplied, deps);
 
       if (supplied.serverPrincipal !== undefined && !isServerPrincipal(supplied.serverPrincipal)) {
         throw new Error(

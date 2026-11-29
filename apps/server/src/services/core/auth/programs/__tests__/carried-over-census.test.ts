@@ -13,8 +13,9 @@
  * - no HTTP surface: a key has no door to it;
  * - `audience: 'person'` without the person bar: the registry wants a person
  *   proof, and `personCaller` mints none for a request that presents a key;
- * - the account-decision bar: its pass is the owner's alone, so the
- *   registry's `callerBarContext` refuses a call without it;
+ * - the account-decision bar: its pass is the owner's alone, and the
+ *   `chat-turn` bar wants a chat's own live turn (an agent token), so the
+ *   registry's `callerBarContext` refuses a key at either;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the
@@ -96,12 +97,20 @@ const SAMPLES = conformanceSampleInputs({ sandboxCwd: '/x', roomId: 'r', roomSlu
 /** Whether an error is a refusal of the caller: never a crash in a stand-in. */
 function refusesTheCaller(error: unknown): boolean {
   const code = (error as { payload?: { code?: unknown } }).payload?.code;
-  return typeof code === 'string' && code.endsWith('PERSON_ONLY');
+  if (typeof code !== 'string') return false;
+  return code.endsWith('PERSON_ONLY') || code === 'CHAT_TOKEN_REQUIRED';
 }
 
 /** Where a key stops on its way to a capability, or `reached`. */
 type Verdict =
-  'no-door' | 'person-proof' | 'account-decision' | 'held' | 'person-bar' | 'handler' | 'reached';
+  | 'no-door'
+  | 'person-proof'
+  | 'account-decision'
+  | 'chat-turn'
+  | 'held'
+  | 'person-bar'
+  | 'handler'
+  | 'reached';
 
 /**
  * Where a key stops on its way to this capability's handler.
@@ -122,11 +131,11 @@ async function verdictOf(
     if (refusesTheCaller(error)) return 'person-proof';
     throw error;
   }
-  if (http.callerBar === 'account-decision') {
+  if (http.callerBar === 'account-decision' || http.callerBar === 'chat-turn') {
     try {
-      callerBarContext(capability, {});
+      await callerBarContext(capability, {}, {});
     } catch (error) {
-      if (refusesTheCaller(error)) return 'account-decision';
+      if (refusesTheCaller(error)) return http.callerBar;
       throw error;
     }
   }

@@ -75,7 +75,7 @@ export function createConnectorAccessChangeRoutes(
     return c.json(ConnectorAccessChangeSchema.parse(change));
   });
 
-  router.post('/access-changes/:changeId/undo', async (c) => {
+  router.post('/access-changes/:changeId/reversal', async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
     const changeId = c.req.param('changeId');

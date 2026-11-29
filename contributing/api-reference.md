@@ -53,6 +53,8 @@ A `get` or `delete` reads every other field from the query string; a `post`, `pu
 
 **A route only a person may call** (a person-only route) is still a capability: set `audience: 'person'` on its `http` surface. `registry.invoke` refuses it (`PERSON_ONLY`, a `403 person_only` over HTTP) before the gate or the handler runs, unless the call carries proof of a person, whatever door it came through: its own path, the invoke endpoint, or `request_permission`, which also never names a person-only action. Only the HTTP dispatcher mints that proof (`personCaller`), with the same bar as the hand person-only routes: no `X-DorkOS-Agent`, no approval token, no `Authorization` header, and a browser session wherever a person must prove one. Such a capability may not declare an `mcp` surface (every MCP caller is an agent, so composing the registry throws), and the catalog shows `audience: 'person'` on its entry.
 
+**A route only a chat's own turn may call** sets `callerBar: 'chat-turn'` on its `http` surface (`chat.view_received_message`, DOR-3040). `registry.invoke` resolves the calling chat from the verified `X-DorkOS-Agent` token with `callerChatOf` (`services/core/capabilities/context/caller-chat.ts`, the same check `work-graph.record-pr` runs: an active token that names a chat, run by the token's agent, mid-turn), before the input is parsed, and hands it to the handler as `context.chatTurn`. Every other caller gets `403 chat_token_required`, decided before any lookup. The chat never comes from the input. Composing the registry throws if the capability also declares an `audience`, another bar's words, an `mcp` surface, a network mode or a confirm-first hold.
+
 Guards keep the mount honest. The mount is registered before every hand route group, and registers its own routes static before param (`GET /api/sessions/running` before any `/:id`). Building the app throws (`assertNoCapabilityRouteCollisions`) when a hand route claims a capability's method and path, when a hand route registered earlier would answer any of its requests, when a capability would answer requests a more specific hand route is meant for, when hand middleware registered after the mount covers a capability path (it would never run: fold its check into the capability, or, when it could never act on that path, list it with the reason in `SKIPPABLE_MIDDLEWARE`), or when two capabilities declare the same path. And `HAND_SERVED_CAPABILITIES` in `capability-http.ts` lists the capabilities whose path an older hand route still serves: it only shrinks, as each hand route is deleted.
 
 ### Moving a hand route onto a capability
@@ -909,7 +911,7 @@ Query params: `agentId` (optional), `cursor` (the last page's `nextCursor`, opti
 
 - `200` - `{ entries: PermissionHistoryEntry[], nextCursor: string | null }`
 
-### POST /api/permissions/history/:eventId/undo
+### POST /api/permissions/history/:eventId/reversal
 
 Undo one `permission.changed` event (spec `agent-permissions` D14): every key it moved goes back to its `before`, recorded as one new `permission.changed` with `surface: 'undo'` and `undoOf`. Person-only, like every write.
 
