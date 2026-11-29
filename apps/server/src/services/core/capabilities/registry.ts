@@ -19,10 +19,14 @@
  */
 import { assertNarrowDeclarations } from './declarations/narrow-declarations.js';
 import { requireConfirmation } from './declarations/confirm-first.js';
-import type { CapabilityRequestFacts } from './context/request-facts.js';
+import {
+  SPACE_NOT_FOUND,
+  spaceInCall,
+  type CapabilityRequestFacts,
+} from './context/request-facts.js';
+import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { assertHttpSurface } from './input-projection.js';
 import { runAsAgent } from '../../audit/audit-trail.js';
-import { z } from 'zod';
 import {
   EXTENSION_TOOL_UNAVAILABLE_CODE,
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,
@@ -76,6 +80,8 @@ import { markAfterDorkosTool } from './dorkos-tool-reads.js';
 import { createPackageReviewContinuations } from './package-review/continuation.js';
 import { computeCatalogVersion } from './catalog/version.js';
 export { computeCatalogVersion } from './catalog/version.js';
+import { serializeCapability } from './catalog/serialize.js';
+export { serializeCapability } from './catalog/serialize.js';
 
 /**
  * What a transport adapter supplies to {@link CapabilityRegistry.invoke}.
@@ -222,6 +228,13 @@ export interface CapabilityInvocationContext {
    * fails closed. Never logged or returned; the gate never reads it.
    */
   request?: CapabilityRequestFacts;
+  /**
+   * The space this call acts in (spec `member-checks` §5, M8). Set by
+   * `registry.invoke` itself on every call, from the one builder
+   * (`spaceInCall`); a value a caller puts here is dropped before anything
+   * reads the context, preflight included.
+   */
+  space?: SpaceInCall;
   /**
    * A person's confirmation of a confirm-first call (`confirmFirst`), minted
    * only by the HTTP mount once their step-up passed (`personConfirmed`), for
@@ -404,6 +417,8 @@ export interface CapabilityHandlerContext {
   narrowedReads?: true;
   /** See {@link CapabilityInvocationContext.request}. */
   request?: CapabilityRequestFacts;
+  /** See {@link CapabilityInvocationContext.space}. Always set by `registry.invoke`. */
+  space?: SpaceInCall;
   /** Process-authenticated caller resolved by the server boundary. */
   /** See {@link CapabilityInvocationContext.mcpServer}. */
   mcpServer?: McpServerId;
@@ -550,38 +565,6 @@ export interface CapabilityRegistry {
 }
 
 /**
- * Convert one capability to its serializable catalog entry: drop `invoke` and
- * render both Zod schemas as JSON Schema via Zod v4's native conversion.
- *
- * `area` is always present (`null` for an area-less capability), because the
- * declaration on the definition is meant to have exactly one answer everywhere:
- * the gate resolves it, the permissions pages read each area's actions off the
- * live catalog instead of a static list that would drift, and the docs
- * projection reports the same field.
- *
- * `source` is present only for an extension's capability, naming the
- * extension, so every reader of the catalog can say where a tool came from.
- *
- * @param capability - The runtime capability definition.
- * @returns The serialized, wire-safe entry.
- */
-export function serializeCapability(capability: CapabilityDefinition): SerializedCapability {
-  return {
-    id: capability.id,
-    title: capability.title,
-    description: capability.description,
-    tier: capability.tier,
-    inputSchema: z.toJSONSchema(capability.input),
-    outputSchema: z.toJSONSchema(capability.output),
-    surfaces: capability.surfaces,
-    area: capability.area,
-    // Only a definition the host built for a running extension has a source;
-    // a core capability's entry stays exactly as it was (DOR-2685).
-    ...(capability.source ? { source: { ...capability.source } } : {}),
-  };
-}
-
-/**
  * Compose one immutable {@link CapabilityRegistry} from the given domains,
  * capturing `deps` for invocation.
  *
@@ -600,6 +583,9 @@ export function serializeCapability(capability: CapabilityDefinition): Serialize
  * @param deps - The boot-time service-dependency bag captured by the registry.
  * @param onInvocation - Optional observer called after every invocation, for
  *   attribution and audit. Omitted in tests and in the docs-only composer.
+ * @param spaceOf - The space builder `invoke` calls on every call
+ *   ({@link spaceInCall}). Item 15's routes add the input that names a team
+ *   space; a test hands one that cannot resolve a space.
  * @returns The frozen, ready-to-serve registry. Its core never changes; only
  *   the extension layer does, through `contribute`.
  * @throws If any of the structural conflicts above is detected.
@@ -607,7 +593,8 @@ export function serializeCapability(capability: CapabilityDefinition): Serialize
 export function composeRegistry(
   domains: readonly CapabilityDomain[],
   deps: CapabilityDeps,
-  onInvocation?: CapabilityInvocationObserver
+  onInvocation?: CapabilityInvocationObserver,
+  spaceOf: () => SpaceInCall | null = spaceInCall
 ): CapabilityRegistry {
   const packageReviews = createPackageReviewContinuations();
   const byId = new Map<string, CapabilityDefinition>();
@@ -789,6 +776,10 @@ export function composeRegistry(
       };
     },
     async invoke(id, input, context) {
+      // The space, from the one builder on every call; never the caller's (member-checks §5.2).
+      // A named space that cannot be resolved is refused, never answered as private.
+      const space = spaceOf();
+      if (!space) throw new CapabilityToolError(SPACE_NOT_FOUND);
       // Gated by its old tool name when it declares one, for every consumer below (C9a).
       const capability = gateViewOf(lookup(id));
       if (!capability) {
@@ -808,7 +799,7 @@ export function composeRegistry(
       // (`agent-computer/hub-owned.ts`).
       const sealed = agentComputerActionRefusal(capability);
       if (sealed) throw new CapabilityGateRefusal({ outcome: 'denied', payload: sealed });
-      const supplied = context ?? {};
+      const supplied: CapabilityInvocationContext = { ...context, space };
 
       // The caller's proofs: a genuine trusted marker, never beside an agent
       // identity, and a person's proof for a person-only capability
@@ -841,8 +832,9 @@ export function composeRegistry(
 
       // Always a real object, so a handler can read `context.approval` without
       // guarding for an absent context on every call site. The adapter facts
-      // and the caller ride through on either branch (`context/surface.ts`).
-      const surface = { ...surfaceContext(supplied), ...barContext };
+      // and the caller ride through on either branch (`context/surface.ts`);
+      // the space the call acts in is the registry's own answer.
+      const surface = { ...surfaceContext(supplied), space, ...barContext };
       let rememberPackageReview: ReturnType<typeof packageReviews.gate>['remember'] | undefined;
       const invocationContext: CapabilityHandlerContext = supplied.trusted
         ? { trusted: supplied.trusted, ...surface }
