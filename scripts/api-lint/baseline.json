@@ -42,13 +42,9 @@
       "apps/server/src/services/session/resolution/session-locations-openapi.ts": 4
     },
     "list-paging": {
-      "approvals": 2,
-      "canvas": 2,
       "connectors": 5,
       "devices": 1,
-      "hub": 2,
-      "local-browser": 1,
-      "marketplace": 1
+      "hub": 2
     },
     "operation-id": {},
     "param-name": {
