@@ -379,9 +379,7 @@ describe('sign-in checks change only at this computer', () => {
   );
 
   it('with a passkey on this computer, adding an authenticator app needs a passkey check first', async () => {
-    const res = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
-      label: 'Phone',
-    });
+    const res = await askSetup();
     expect(res.status).toBe(428);
     expect(res.body.code).toBe('PASSKEY_CHECK_REQUIRED');
     expect(res.body.secret).toBeUndefined();
@@ -513,9 +511,7 @@ describe('sign-in checks change only at this computer', () => {
       rpId: 'localhost',
     });
     removeOwnerFactor(owner, oldId);
-    const asked = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
-      label: 'Phone',
-    });
+    const asked = await askSetup();
     expect(asked.status).toBe(428);
     const proof = old.assert({ challenge: asked.body.options.challenge });
     const res = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
@@ -536,11 +532,14 @@ describe('sign-in checks change only at this computer', () => {
     expect(res.body.code).toBe('passkey_refused');
   });
 
+  /** Ask to start an authenticator app, with no passkey check yet. */
+  function askSetup(label = 'Phone') {
+    return post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({ label });
+  }
+
   /** Start an authenticator app up to its first code: a passkey check, then the password. */
   async function startAuthenticator(label: string): Promise<{ id: string; secret: string }> {
-    const asked = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
-      label,
-    });
+    const asked = await askSetup(label);
     expect(asked.status).toBe(428);
     const held = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
       label,
@@ -698,9 +697,7 @@ describe('sign-in checks change only at this computer', () => {
     const keys = confirmedFactors(owner, 'passkey');
     for (const row of keys) removeOwnerFactor(owner, row.id);
     try {
-      const res = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
-        label: 'Phone',
-      });
+      const res = await askSetup();
       expect(res.status).toBe(428);
       expect(res.body.code).toBe('step_up_required');
     } finally {
