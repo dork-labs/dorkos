@@ -66313,22 +66313,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A page from before 0.141.0 (no page stamp) that is too old to confirm from. The one body that page reads. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: string;
-                        /** @enum {string} */
-                        code: "extension-risk";
-                        blockedBy?: unknown[];
-                        /** @enum {string} */
-                        stale: "stale-sign-in" | "stale-page";
-                    };
-                };
-            };
         };
     };
     "stepUp.delete": {
@@ -66427,7 +66411,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before 0.141.0 gets `{ error, code: "extension-risk", blockedBy, stale }` instead */
+            /** @description Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -66524,7 +66508,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before 0.141.0 gets `{ error, code: "extension-risk", blockedBy, stale }` instead */
+            /** @description Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`) */
             409: {
                 headers: {
                     [name: string]: unknown;
