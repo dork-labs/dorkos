@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apikey, eq, user as userTable } from '@dorkos/db';
+import type { ProgramLevel } from '@dorkos/shared/program-schemas';
 
 import type { AccountIds } from '../../../../audit/account-ids.js';
 import type { AuditLog } from '../../../../audit/audit-log.js';
@@ -71,7 +72,7 @@ async function make(body: Record<string, unknown>) {
 }
 
 /** A program made straight through the deps, set as given: for rows about updates. */
-async function seed(name: string, level: unknown = null, reach: 'own' | 'all' = 'own') {
+async function seed(name: string, level: ProgramLevel | null = null, reach: 'own' | 'all' = 'own') {
   const ownerId = deps.ownerId()!;
   const made = await deps.createKey(ownerId, name);
   const { writeProgram, getProgram } = await import('../program-store.js');
