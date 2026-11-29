@@ -1,9 +1,9 @@
 /**
  * What a carried-over program can reach through the capability doors
  * (DOR-5313, Security t2d condition a): PR2 adds no power a carried-over key
- * can reach, with a carried-over key at the lowest level, untrusted, reaching
- * all chats, and login off (the posture in which the person bar lets a key
- * through, DOR-505).
+ * can reach. The posture is the real one for such a key: login off, an owner
+ * account present (every key has one), the request from this computer with
+ * the key and no agent identity.
  *
  * Every capability boot can compose (`composeCapabilityRegistryForDocs`, which
  * `dorkos-registry.test.ts` pins to boot with every domain on) is taken
@@ -17,22 +17,35 @@
  *   registry's `callerBarContext` refuses a call without it;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
- * - the person bar: with login off it lets a key through as a `program`, so
- *   each such capability is invoked through the real registry with that pass,
- *   and a handler that refuses a program (`PERSON_ONLY`) keeps it out.
+ * - the person bar, run as the mount runs it (`assessPerson`, on the
+ *   capability's own method): with login off and an owner present it lets a
+ *   key through on a read (GET or HEAD) only, and asks a write for the owner's
+ *   signed-in session, which a key is not;
+ * - past the person bar, the handler: each such capability is invoked through
+ *   the real registry with a program's pass, and a handler that refuses a
+ *   program (`PERSON_ONLY`) keeps it out.
  *
- * What is left is what the key clears, pinned in
- * `carried-over-reach.snapshot.json`. Joining it is a reviewed edit there. The
- * same rules over the registry without the program domain give the same set,
- * so the program doors add nothing; PR2 changes no other capability's
- * declaration, so that set is PR1's. The hand-route reads PR2 takes away
- * (`clearsTheAgentBar`) are outside this set and have their rows in
- * `routes/__tests__/program-guarded-reads.test.ts`.
+ * What is left is what the key reaches, pinned in
+ * `carried-over-reach.snapshot.json`; joining it is a reviewed edit there.
+ * PR2 changes no other capability's declaration, so the set without the
+ * `program.*` rows, which are never in it, is PR1's. What a listed door
+ * answers is out of scope: the hand-route reads PR2 takes away
+ * (`clearsTheAgentBar`) have their rows in
+ * `routes/__tests__/program-guarded-reads.test.ts`, and the read answers in
+ * `routes/__tests__/capability-request-facts.test.ts`.
  */
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { user as userTable } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
+import type { RequestFacts } from '../../../../../http/request-facts.js';
+import { assessPerson } from '../../../../../lib/http/person-bar.js';
+import { configManager, initConfigManager } from '../../../config-manager.js';
+import { initAuth } from '../../index.js';
 import {
   composeRegistry,
   personCaller,
@@ -54,6 +67,7 @@ import { programDomain } from '../program-capabilities.js';
 const BARRED_DOMAINS = [programDomain, extensionPersonDomain];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);
+const OWNER = 'user-owner';
 
 /** A request that presents a key, with login off and no agent identity. */
 const KEY_REQUEST = {
@@ -63,6 +77,20 @@ const KEY_REQUEST = {
   authorizationPresented: true,
 };
 
+/** The same request as the person bar reads it: from this computer, with the owner's key. */
+function keyFacts(method: string): RequestFacts {
+  return {
+    headers: { host: 'localhost', authorization: 'Bearer made-up-carried-key' },
+    peerAddress: '127.0.0.1',
+    forwardedAddress: '127.0.0.1',
+    connectionEncrypted: false,
+    method: method.toUpperCase(),
+    ingress: 'direct',
+    user: { userId: OWNER, credential: 'api-key' },
+    agentIdentity: undefined,
+  };
+}
+
 const SAMPLES = conformanceSampleInputs({ sandboxCwd: '/x', roomId: 'r', roomSlug: 'r' });
 
 /** Whether an error is a refusal of the caller: never a crash in a stand-in. */
@@ -71,65 +99,113 @@ function refusesTheCaller(error: unknown): boolean {
   return typeof code === 'string' && code.endsWith('PERSON_ONLY');
 }
 
+/** Where a key stops on its way to a capability, or `reached`. */
+type Verdict =
+  'no-door' | 'person-proof' | 'account-decision' | 'held' | 'person-bar' | 'handler' | 'reached';
+
 /**
- * Whether a key gets past every door rule to this capability's handler.
+ * Where a key stops on its way to this capability's handler.
  *
  * @param capability - One capability.
  * @param barred - The registry the person-barred ones are invoked through.
  */
-async function keyClears(
+async function verdictOf(
   capability: CapabilityDefinition,
   barred: CapabilityRegistry
-): Promise<boolean> {
+): Promise<Verdict> {
   const http = capability.surfaces.http;
-  if (!http) return false;
+  if (!http) return 'no-door';
   const person = personCaller(KEY_REQUEST);
   try {
     assertCallerProofs(capability.id, capability, person ? { person } : {});
-    if (http.callerBar === 'account-decision') callerBarContext(capability, {});
   } catch (error) {
-    if (refusesTheCaller(error)) return false;
+    if (refusesTheCaller(error)) return 'person-proof';
     throw error;
   }
-  if (capability.confirmFirst && capability.confirmFirst.when === undefined) return false;
-  if (http.callerBar !== 'person') return true;
+  if (http.callerBar === 'account-decision') {
+    try {
+      callerBarContext(capability, {});
+    } catch (error) {
+      if (refusesTheCaller(error)) return 'account-decision';
+      throw error;
+    }
+  }
+  if (capability.confirmFirst && capability.confirmFirst.when === undefined) return 'held';
+  if (http.callerBar !== 'person') return 'reached';
+  if (assessPerson(keyFacts(http.method), http.personCopy!) !== null) return 'person-bar';
   try {
     await barred.invoke(capability.id, SAMPLES[capability.id] ?? {}, {
       personBar: personBarPassed('program'),
     });
   } catch (error) {
-    return !refusesTheCaller(error);
+    return refusesTheCaller(error) ? 'handler' : 'reached';
   }
-  return true;
+  return 'reached';
 }
 
 /**
- * The doors a carried-over key clears, as `id METHOD path (tier)`, sorted.
+ * Each capability's verdict, by id.
  *
  * @param capabilities - The capabilities to take through the rules.
  */
-async function reachOf(capabilities: readonly CapabilityDefinition[]): Promise<string[]> {
+async function verdicts(
+  capabilities: readonly CapabilityDefinition[]
+): Promise<Map<CapabilityDefinition['id'], Verdict>> {
   const barred = composeRegistry(BARRED_DOMAINS, {
     logger: noopLogger,
     ...conformancePersonDoorDeps,
   } as never);
-  const rows: string[] = [];
-  for (const capability of capabilities) {
-    if (!(await keyClears(capability, barred))) continue;
-    const { method, path } = capability.surfaces.http!;
-    rows.push(`${capability.id} ${method.toUpperCase()} ${path} (${capability.tier})`);
-  }
-  return rows.sort();
+  const out = new Map<CapabilityDefinition['id'], Verdict>();
+  for (const capability of capabilities)
+    out.set(capability.id, await verdictOf(capability, barred));
+  return out;
 }
+
+let home: string;
+beforeAll(() => {
+  home = mkdtempSync(path.join(tmpdir(), 'dorkos-carried-over-census-'));
+  initConfigManager(home);
+  configManager.set('auth', { enabled: false });
+  const db = createTestDb();
+  initAuth(db, home);
+  const now = new Date();
+  db.insert(userTable)
+    .values({
+      id: OWNER,
+      name: 'Owner',
+      email: 'owner@made-up.test',
+      createdAt: now,
+      updatedAt: now,
+    })
+    .run();
+});
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 describe('what a carried-over program can reach (Security t2d, condition a)', () => {
   const all = composeCapabilityRegistryForDocs().capabilities;
+  const byId = new Map(all.map((capability) => [capability.id, capability]));
 
-  it('is the pinned set, which no program door joins and the program domain leaves unchanged', async () => {
-    const reach = await reachOf(all);
+  it('is the pinned set, which no program door joins', async () => {
+    const found = await verdicts(all);
+    const reach = [...found]
+      .filter(([, verdict]) => verdict === 'reached')
+      .map(([id]) => {
+        const capability = byId.get(id)!;
+        const { method, path: route } = capability.surfaces.http!;
+        return `${id} ${method.toUpperCase()} ${route} (${capability.tier})`;
+      })
+      .sort();
     expect(reach).toEqual(JSON.parse(readFileSync(SNAPSHOT, 'utf8')));
-    expect(reach.filter((row) => row.startsWith('program.'))).toEqual([]);
-    expect(await reachOf(all.filter((c) => !c.id.startsWith('program.')))).toEqual(reach);
+    // Each program door stops a key at the check meant for it: the hold for a
+    // make, the person bar for a write, the handler for the one read.
+    expect(
+      Object.fromEntries([...found].filter(([id]) => id.startsWith('program.')).sort())
+    ).toEqual({
+      'program.create': 'held',
+      'program.list': 'handler',
+      'program.revoke': 'person-bar',
+      'program.update': 'person-bar',
+    });
   });
 
   it('invokes every person-barred capability boot composes, so a new one is counted', () => {
