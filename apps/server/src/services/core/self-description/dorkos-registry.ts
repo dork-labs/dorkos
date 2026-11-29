@@ -67,6 +67,9 @@ import { auditTrail } from '../../audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
+import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
+import { getCloudLinkManager } from '../auth/cloud-link.js';
+import { spacesEnabled } from '../../communities/spaces-config.js';
 import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
@@ -89,6 +92,16 @@ import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
+
+/**
+ * The DorkOS account's reads (DOR-4978): this folder's own, plus the link summary
+ * and the hosted-space switch, which live in other domains.
+ */
+const cloudReadDomain = createCloudReadDomain({
+  ...CLOUD_FOLDER_READS,
+  linkSummary: () => getCloudLinkManager().getSummary(),
+  spacesEnabled,
+});
 
 /**
  * The work graph's reads (DOR-4970), handed what they take from other domains
@@ -226,6 +239,8 @@ export function composeDorkOsCapabilityRegistry(
   // A person stops a chat or one of its tasks, and reads its queue (DOR-4978); still
   // starting until the session routes wire them.
   domains.push(turnControlDomain);
+  // The DorkOS account's reads, on every server as the hand routes were (DOR-4978).
+  domains.push(cloudReadDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -322,6 +337,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     runtimeReadsDomain,
     ...computerReadsDomains,
     turnControlDomain,
+    cloudReadDomain,
     directoryDomain,
     diffDomain,
     workspacesDomain,
