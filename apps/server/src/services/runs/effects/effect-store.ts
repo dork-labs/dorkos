@@ -539,6 +539,20 @@ export class EffectStore {
   }
 
   /**
+   * Set a run's open `start_turn` deadline (`not_after`), or clear it.
+   *
+   * @param runId - The run.
+   * @param notAfter - Epoch ms, or `null`.
+   */
+  setStartDeadline(runId: string, notAfter: number | null): void {
+    this.db
+      .update(turnEffects)
+      .set({ notAfter })
+      .where(and(this.startsOf(runId), inArray(turnEffects.state, OPEN_STATES)))
+      .run();
+  }
+
+  /**
    * Move a run's open `start_turn` to another chat, so it orders behind that
    * chat's runs (a re-seat moving a room's waiting run, T10b).
    *

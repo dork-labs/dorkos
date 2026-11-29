@@ -137,7 +137,10 @@ export function holdTrigger(
       triggers: [trigger],
       parked: busy !== null,
     },
-    notAfter: arrivedAt + self.deps.holdCeilingMs(),
+    // Bounded only while it waits on another room's turn or another holder, as
+    // the in-memory hold was: behind the member's own turn here it waits as long
+    // as that turn runs (`waitedOn`).
+    ...(busy?.where === 'elsewhere' ? { notAfter: arrivedAt + self.deps.holdCeilingMs() } : {}),
     availableAt,
   });
   line.nudgeAt(availableAt);
@@ -210,6 +213,10 @@ export async function letGo(
     if (room) self.reportLeft(room, collectionOf(self, room, hold));
     return { kind: 'nothing', why: 'left' };
   }
+  // The member's last turn here can free its slot (its run ended) a moment
+  // before its frame has finished and dropped its claim: wait for that claim,
+  // so two frames never share one member's claim (its marks, root and depth).
+  if (self.claimed.has(holdKey(hold))) return { kind: 'busy' };
   const collection = collectionOf(self, room, hold);
   const seat = store.getRoomSession(room.id, hold.authorId);
   if (seat && seat !== run.sessionId) self.line?.moveToChat(run.id, seat);
@@ -242,7 +249,15 @@ export async function letGo(
   void frame.then((outcome) => {
     self.frames.delete(run.id);
     self.letGos.delete(run.id);
-    if (outcome !== 'busy') self.settleRun(run.id);
+    if (outcome !== 'busy') {
+      self.settleRun(run.id);
+      return;
+    }
+    // Back in line, unless the run ended while its frame was open (its start
+    // failed for good, or it expired while it was built): then nothing else
+    // will hear that ending, so hear it now, with its line.
+    const now = self.line?.get(run.id);
+    if (now && now.status !== 'queued') heardRun(self, now);
   });
   const first = await Promise.race([words.promise, frame.then(() => null)]);
   return first
@@ -302,7 +317,8 @@ export function markStarted(self: RoomTriggerDispatcher, run: TurnRun): void {
 /**
  * A room trigger's run moved. One that ended while it waited, with no frame
  * here, writes today's line for how it ended (its wait ran out: `busy`; the
- * agent was paused: `agent_paused`) and is settled; a halt or a leave wrote its
+ * agent was paused: `agent_paused`; its start failed for good: `turn_failed`)
+ * and is settled; a halt or a leave wrote its
  * own line when it took the run back.
  *
  * @param self - The dispatcher.
@@ -319,7 +335,10 @@ export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
     return;
   }
   const why = run.endingDetail.cancelledBecause;
-  if (run.status === 'cancelled' && (why === 'expired' || why === 'paused')) {
+  if (
+    run.status === 'cancelled' &&
+    (why === 'expired' || why === 'paused' || why === 'start_failed')
+  ) {
     endedWaiting(self, hold, why);
   }
   self.endHold(hold, why === 'expired' ? 'expired' : why === 'left' ? 'left' : 'refused');
@@ -399,11 +418,38 @@ export function answerAgain(
     self.receipts.mark(roomId, entry, target.authorId);
 }
 
+/**
+ * A waiting run was made to wait: set how long it may (§3.10, `notAfter`). Behind
+ * its own member's turn here it has no deadline: it waits as long as that turn
+ * runs, as the in-memory hold did. Waiting on anything else (another room's
+ * turn, a chat another holder has) it is bounded by `rooms.lateReplyCeilingMinutes`
+ * from when that wait began, and past it the room writes its `busy` line.
+ *
+ * @param self - The dispatcher.
+ * @param run - The run, as admission read it.
+ * @param hold - What it holds.
+ * @param reason - Why it waits.
+ */
+export function waitedOn(
+  self: RoomTriggerDispatcher,
+  run: TurnRun,
+  hold: RoomHold,
+  reason: 'chat_busy' | 'agent_busy'
+): void {
+  const ownTurn =
+    reason === 'chat_busy' && self.slots.holdTaken(hold.roomId, hold.authorId, run.id);
+  if (ownTurn) {
+    if (run.notAfter !== null) self.line?.setDeadline(run.id, null);
+    return;
+  }
+  if (run.notAfter === null) self.line?.setDeadline(run.id, Date.now() + self.deps.holdCeilingMs());
+}
+
 /** The line a run that ended while it waited writes, as the in-memory hold wrote it. */
 function endedWaiting(
   self: RoomTriggerDispatcher,
   hold: RoomHold,
-  why: 'expired' | 'paused'
+  why: 'expired' | 'paused' | 'start_failed'
 ): void {
   const room = self.deps.store.getRoom(hold.roomId);
   if (!room || room.archived) return;
@@ -415,6 +461,12 @@ function endedWaiting(
   };
   if (why === 'expired') {
     self.notices.reportSilence(room, newest, agent, 'busy', null, { busyWith: 'held-too-long' });
+    return;
+  }
+  // Its start kept failing until the worker gave up: the turn never started,
+  // which a room has always said as a failed turn.
+  if (why === 'start_failed') {
+    self.notices.reportSilence(room, newest, agent, 'failed', null);
     return;
   }
   const refused = pausedRefusal(hold);

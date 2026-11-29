@@ -37,8 +37,12 @@ export interface RoomTriggerSave {
   agentId?: string;
   /** What it holds: the room, the member and the first entry. */
   hold: RoomHold;
-  /** Past this the run is cancelled `expired` (the first trigger plus the late-reply ceiling). */
-  notAfter: number;
+  /**
+   * Past this the run is cancelled `expired`: set when it is saved behind another
+   * room's turn (the first trigger plus the late-reply ceiling), else when it is
+   * first made to wait on something other than its member's own turn.
+   */
+  notAfter?: number;
   /** When its turn may be let go first: the collector's wait (epoch ms). */
   availableAt: number;
 }
@@ -98,6 +102,22 @@ export class RoomLine {
    */
   withdraw(runId: string, why: string): boolean {
     return this.deps.port().withdraw(runId, why);
+  }
+
+  /**
+   * Set how long a waiting run may wait: the run's `not_after` and its open
+   * start's, in one write. `null` waits as long as what it waits on.
+   *
+   * @param runId - The run, `queued`.
+   * @param notAfter - Epoch ms, or `null`.
+   */
+  setDeadline(runId: string, notAfter: number | null): void {
+    const { runs, effects } = this.deps;
+    runs.transaction(() => {
+      if (runs.get(runId)?.status !== 'queued') return;
+      runs.annotate(runId, { notAfter });
+      effects.setStartDeadline(runId, notAfter);
+    });
   }
 
   /** A slot freed: every room run waiting on one may go now, without a backoff. */
@@ -161,15 +181,15 @@ export class RoomLine {
   save(save: RoomTriggerSave): TurnRun {
     const { runs, effects } = this.deps;
     return runs.transaction(() => {
-      const placed = runs.waitingPlaced();
       const run = runs.create({
         chatKey: save.sessionId,
         status: 'queued',
         openedBy: 'caller',
         origin: ROOM_ORIGIN,
         sourceRef: roomTriggerRef(save.hold.roomId, save.hold.authorId),
-        notAfter: save.notAfter,
-        agentPlace: (placed.at(-1)?.agentPlace ?? 0) + 1,
+        ...(save.notAfter !== undefined ? { notAfter: save.notAfter } : {}),
+        // Above every place ever given, so a run back in line keeps its turn.
+        agentPlace: runs.highestAgentPlace() + 1,
         ...(save.agentId !== undefined ? { agentId: save.agentId } : {}),
       });
       effects.insert({
@@ -179,7 +199,7 @@ export class RoomLine {
         sessionId: run.sessionId,
         payload: payloadOf(save.hold),
         delivery: 'repeatable',
-        notAfter: save.notAfter,
+        notAfter: save.notAfter ?? null,
         availableAt: save.availableAt,
       });
       return run;

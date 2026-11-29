@@ -424,6 +424,15 @@ export class RunStore {
       .map(toRun);
   }
 
+  /** The highest `agent_place` any run has had, or 0: a new place goes above it. */
+  highestAgentPlace(): number {
+    const highest = this.db
+      .select({ value: max(turnRuns.agentPlace) })
+      .from(turnRuns)
+      .get();
+    return highest?.value ?? 0;
+  }
+
   /**
    * The live runs of an origin, for a domain that rebuilds what it holds for
    * them after a restart (a room's slots, T10b): `starting`, `started` or
@@ -432,17 +441,9 @@ export class RunStore {
    * @param kind - The origin's kind.
    */
   liveRunsOfOrigin(kind: string): TurnRun[] {
-    return this.db
-      .select()
-      .from(turnRuns)
-      .where(
-        and(
-          inArray(turnRuns.status, ['starting', 'started', 'running']),
-          sql`json_extract(${turnRuns.originJson}, '$.kind') = ${kind}`
-        )
-      )
-      .all()
-      .map(toRun);
+    const live = inArray(turnRuns.status, ['starting', 'started', 'running']);
+    const ofKind = sql`json_extract(${turnRuns.originJson}, '$.kind') = ${kind}`;
+    return this.db.select().from(turnRuns).where(and(live, ofKind)).all().map(toRun);
   }
 
   /**

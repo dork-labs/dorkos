@@ -165,11 +165,13 @@ export interface WordSource {
  * What a source that builds its turn at hand-over answers (T10b). `within` runs
  * the hand-over in the async context the source built the turn in (a room's
  * dispatch scope), so the turn it launches carries that context as it did when
- * the room handed it over itself.
+ * the room handed it over itself. `busy` puts the run back in line: what it
+ * waits on is still the source's (a room's last turn is still being wound up).
  */
 export type BuiltTurn =
   | { kind: 'turn'; input: StartTurnInput; within?: <T>(fn: () => T) => T }
-  | { kind: 'nothing'; why: string };
+  | { kind: 'nothing'; why: string }
+  | { kind: 'busy' };
 
 /** Which runs a watcher hears. */
 export type RunWatchFilter = { runId: string } | { sessionId: string } | undefined;

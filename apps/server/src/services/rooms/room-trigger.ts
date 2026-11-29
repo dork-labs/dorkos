@@ -424,6 +424,7 @@ export class RoomTriggerDispatcher {
       waiting: (run, hold, reason) => {
         // A run made to wait is not about to work: its context line goes.
         this.comingUp.delete(run.id);
+        waitingRuns.waitedOn(this, run, hold, reason);
         this.runWaits(hold, reason);
       },
     });

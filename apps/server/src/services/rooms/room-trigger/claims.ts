@@ -140,6 +140,10 @@ export function releaseClaim(
     );
   const before = self.workingCount(claim.roomId);
   self.claimed.delete(key);
+  // A waiting run of this member let go while this claim was still held went
+  // back in line (`waiting-runs.ts`): it may go now. Not for a turn that was
+  // itself sent back in line, which would only hand it straight back.
+  if (outcome !== 'busy') self.line?.wake();
   // Before the `done`, in the same block that stops the republish timer: an
   // armed trailing publish for a claim nobody holds is a `working` frame
   // landing AFTER the `done` that retired it, which is a lane that never

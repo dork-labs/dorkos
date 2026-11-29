@@ -70,6 +70,10 @@ export async function handOverBuilt(
     deps.starts.cancel(run.id, built.why);
     return { kind: 'done' };
   }
+  if (built.kind === 'busy') {
+    letGo();
+    return endOrWait(deps, run, effect, ctx, { wait: 'chat_busy' }, start);
+  }
   const now = deps.runs.get(run.id);
   if (now?.status !== 'queued') {
     letGo();
@@ -105,11 +109,13 @@ export async function handOverBuilt(
     deps.port.handed(run, result);
     return { kind: 'await' };
   }
-  letGo();
+  // The computer face is already running this run from an earlier hand-over:
+  // its slot stays, or a second turn could start over the same checkout.
   if (answer.refused === 'already_held') {
     deps.port.handed(run, undefined);
     return { kind: 'await' };
   }
+  letGo();
   if (answer.refused === 'chat_busy' || result.capFull) {
     deps.port.handed(run, undefined);
     return endOrWait(deps, run, effect, ctx, { wait: 'chat_busy' }, start);

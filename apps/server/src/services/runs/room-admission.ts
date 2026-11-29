@@ -116,6 +116,7 @@ export function roomTriggerVerdict(
     .find(
       (other) =>
         other.run.id !== run.id &&
+        !seat.holds(other.run.id) &&
         other.hold.agentPath === hold.agentPath &&
         (other.run.agentPlace ?? 0) < (run.agentPlace ?? 0) &&
         other.due &&

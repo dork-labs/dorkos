@@ -201,6 +201,7 @@ export type RunPatch = Partial<
     | 'lostBackgroundJson'
     | 'recoveryDecidedAt'
     | 'agentPlace'
+    | 'notAfter'
   >
 > & { endingDetail?: RunEndingDetail };
 
