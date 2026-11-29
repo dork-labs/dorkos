@@ -86,7 +86,7 @@ export async function launchRoomTurn(
       answer: { refused: 'unknown_runtime' },
       refusal: {
         code: 'UNKNOWN_RUNTIME',
-        message: `Session '${boundId ?? 'unbound'}' is bound to runtime '${runtimeType}', which is not registered on this server.`,
+        message: `Chat '${boundId ?? 'unbound'}' is bound to runtime '${runtimeType}', which is not registered on this server.`,
         runtime: runtimeType,
       },
     };
@@ -104,7 +104,7 @@ export async function launchRoomTurn(
       answer: { refused: 'room_session_moved' },
       refusal: {
         code: 'ROOM_SESSION_MOVED',
-        message: 'This conversation stands in the room’s files; a fresh one starts at home.',
+        message: 'This chat stands in the room’s files; a fresh one starts at home.',
       },
     };
   }
