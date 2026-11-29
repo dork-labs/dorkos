@@ -72,3 +72,91 @@ describe('resolveCaller with nobody owning this install yet', () => {
     expect(resolveCaller(facts(), 'write').id).toBe('owner-author');
   });
 });
+
+/** What `resolveCaller` answers: the author it acts as, or the refusal it throws. */
+function answer(
+  f: Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>,
+  access: 'read' | 'write'
+) {
+  try {
+    return resolveCaller(f, access).id;
+  } catch (err) {
+    const { code, message } = err as { code: string; message: string };
+    return `${code}: ${message}`;
+  }
+}
+
+const LIVE = {
+  agentPath: '/agents/example',
+  displayName: 'Example',
+  createdAt: '2026-01-01T00:00:00Z',
+};
+const UNVERIFIED =
+  'AGENT_IDENTITY_UNVERIFIED: That agent identity could not be verified. Its token may have been revoked, or it may have expired.';
+const KEY_WRITE = 'PERSON_SESSION_REQUIRED: Post as yourself from the DorkOS app.';
+const NO_SESSION_WRITE = 'PERSON_SESSION_REQUIRED: Confirm it’s you with your password to do this.';
+const COOKIE = (userId: string) => ({ userId, credential: 'cookie' as const });
+const KEY = (userId: string) => ({ userId, credential: 'api-key' as const, credentialId: 'key-1' });
+
+describe('V7: every route cell of member-checks §6.3, before and after G4', () => {
+  // Purpose: fails if moving the ladder into the member directory changed any answer on the
+  // route door, author or refusal code and words, in any posture.
+  it.each<
+    [string, Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>, boolean, string, string]
+  >([
+    [
+      'a verified agent',
+      { headers: {}, agentIdentity: LIVE, user: undefined },
+      true,
+      'agent-author',
+      'agent-author',
+    ],
+    [
+      'a verified agent, no owner yet',
+      { headers: {}, agentIdentity: LIVE, user: undefined },
+      false,
+      'agent-author',
+      'agent-author',
+    ],
+    [
+      'an agent token that cannot be verified',
+      { headers: { 'x-dorkos-agent': 'bad' }, agentIdentity: undefined, user: undefined },
+      true,
+      UNVERIFIED,
+      UNVERIFIED,
+    ],
+    [
+      'an inactive (revoked) agent',
+      {
+        headers: { 'x-dorkos-agent': 'old' },
+        agentIdentity: { ...LIVE, inactive: 'revoked' },
+        user: undefined,
+      },
+      false,
+      UNVERIFIED,
+      UNVERIFIED,
+    ],
+    [
+      'the owner’s browser session',
+      facts(COOKIE('user_owner')),
+      true,
+      'owner-author',
+      'owner-author',
+    ],
+    ['the owner’s key', facts(KEY('user_owner')), true, 'owner-author', KEY_WRITE],
+    ['another account’s session', facts(COOKIE('user_other')), true, 'someone', 'someone'],
+    [
+      'no agent token and no session, an owner exists',
+      facts(),
+      true,
+      'owner-author',
+      NO_SESSION_WRITE,
+    ],
+    ['no agent token and no session, no owner yet', facts(), false, 'owner-author', 'owner-author'],
+  ])('%s', (_name, f, ownerExists, read, write) => {
+    state.owner = ownerExists ? { id: 'user_owner' } : null;
+    expect([answer(f, 'read'), answer(f, 'write')]).toEqual([read, write]);
+    // The same call twice answers the same: the ladder reads, and keeps nothing.
+    expect([answer(f, 'read'), answer(f, 'write')]).toEqual([read, write]);
+  });
+});
