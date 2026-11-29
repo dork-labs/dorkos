@@ -25,6 +25,18 @@ const MIDDLEWARE_BAN = {
     "A service never imports middleware (DOR-4922). Declare the function type it needs and have its composition root pass the step's function in, or move a pure helper to lib/.",
 };
 
+// Only the startup step that composes the person gate may fill its slot (C6, DOR-5272;
+// Security t2d): `startup/person-gate.ts` is on Security's deep list, its call sites are
+// not, so a call site must not be able to hand in another gate. Tests may set it.
+// Rides `@typescript-eslint/no-restricted-imports` with the middleware ban, so the
+// services block below carries both.
+const PERSON_GATE_SLOT_BAN = {
+  regex: 'person-gate/person-gate(?:\\.js)?$',
+  importNames: ['setPersonGate'],
+  message:
+    'Only startup/person-gate.ts fills the person gate (C6). Call wirePersonGate(), which always builds its own gate.',
+};
+
 // Only the startup step that composes the capability registry may bind it into the
 // tokenless `/mcp` set and the classifier's moved-tool tiers (C9b-1, DOR-5483; Security
 // t2d): any other module rebinding them could widen what answers on `/mcp` without a
@@ -573,11 +585,13 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [MIDDLEWARE_BAN, ...REGISTRY_BIND_BANS] },
+        { patterns: [MIDDLEWARE_BAN, PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS] },
       ],
     },
   },
-  // The registry bind bans (`REGISTRY_BIND_BANS`) everywhere else in the server.
+  // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`) and the registry bind bans
+  // (`REGISTRY_BIND_BANS`) everywhere else in the server. The two startup files that may
+  // import one of them get their own block below, keeping the other ban.
   {
     files: [
       'src/*.{ts,tsx}',
@@ -591,9 +605,24 @@ export default defineConfig([
       'src/startup/**/*.{ts,tsx}',
       'src/services/spaces/**/*.{ts,tsx}',
     ],
-    ignores: ['src/startup/steps/capabilities.ts', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS] },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/person-gate.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { patterns: REGISTRY_BIND_BANS }],
+    },
+  },
+  {
+    files: ['src/startup/steps/capabilities.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [PERSON_GATE_SLOT_BAN] }],
     },
   },
 

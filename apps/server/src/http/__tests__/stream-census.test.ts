@@ -187,9 +187,22 @@ function publicDocsPages(dir: string): string[] {
   return pages;
 }
 
-/** `GET /api/rooms/:id/events` as the document writes it: `GET /api/rooms/{id}/events`. */
+/** A path with its parameter names left out, so `:id` and `{sessionId}` compare equal. */
+const shapeOf = (routePath: string) => routePath.replace(/:\w+|\{\w+\}/g, '{}');
+
+/**
+ * `GET /api/rooms/:id/events` as the document writes it: `GET /api/rooms/{id}/events`, or
+ * the document's own parameter names where they differ from the hand route's
+ * (`GET /api/sessions/{sessionId}/events`, DOR-4982).
+ */
+/** The document's paths, built once: building the document is slow, and every route asks. */
+let documentedPaths: string[] | undefined;
+
 function documentKey(route: string): string {
-  return route.replace(/:(\w+)/g, '{$1}');
+  const [method = '', routePath = ''] = route.split(' ');
+  documentedPaths ??= Object.keys(generateOpenAPISpec().paths ?? {});
+  const named = documentedPaths.find((documented) => shapeOf(documented) === shapeOf(routePath));
+  return `${method} ${named ?? routePath.replace(/:(\w+)/g, '{$1}')}`;
 }
 
 /** A pattern that finds a route's path in prose, whatever its parameters are called. */

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { captureAdmissionRecipient } from './admission-recipient.js';
 import { OUTBOX_RETENTION_MS } from './outbox-retention.js';
 import { ReportOutboxStore } from './report-outbox-store.js';
+import { expireHandoff, interruptHandoff, recoverUnleasedHandoffs } from './handoff-outbox-boot.js';
+import { heldHere, outboxLeases, settleLease } from './outbox-leases.js';
 import {
   and,
   asc,
@@ -67,6 +69,11 @@ export function decodeSavedHandoffScope(
 }
 const requireChanged = (changes: number) => {
   if (changes !== 1) throw new HandoffOutboxConflict();
+};
+const KIND = 'deliver_room_handoff';
+/** Writes only while this boot holds the row's effect (`outbox-leases.ts`). */
+const requireHeld = (id: string) => {
+  if (!heldHere(KIND, id)) throw new HandoffOutboxConflict();
 };
 /** Queued work and unacknowledged terminal witnesses survive delivery cleanup. */
 export class HandoffOutboxStore {
@@ -145,6 +152,7 @@ export class HandoffOutboxStore {
         );
         if (!recipient || recipient.digest !== envelope.recipient.digest)
           throw new HandoffOutboxConflict();
+        outboxLeases()?.hold(KIND, envelope.source.id, envelope.waitDeadlineAt);
         return tx
           .insert(roomHandoffOutbox)
           .values({
@@ -167,55 +175,18 @@ export class HandoffOutboxStore {
       { behavior: 'immediate' }
     );
   }
-  /** Boot settles ambiguous, corrupt and expired rows; replay reads what stays queued (`queuedRows`). */
+  /** Boot settles the rows no boot can hold (`handoff-outbox-boot.ts`); the rest are the worker's. */
   recoverQueued(now: number): void {
-    if (!Number.isSafeInteger(now) || now < 0) throw new Error('Invalid recovery clock');
-    this.db.transaction(
-      (tx) => {
-        tx.update(roomHandoffOutbox)
-          .set({
-            state: 'interrupted',
-            settledAt: now,
-            noticeState: 'ready',
-            terminalReason: 'the server restarted before it could post.',
-          })
-          .where(inArray(roomHandoffOutbox.state, ['preparing', 'running']))
-          .run();
-        const rows = tx
-          .select()
-          .from(roomHandoffOutbox)
-          .where(eq(roomHandoffOutbox.state, 'queued'))
-          .orderBy(asc(roomHandoffOutbox.enqueuedAt), asc(roomHandoffOutbox.id))
-          .all();
-        for (const row of rows) {
-          try {
-            decodeSavedHandoffScope(row);
-          } catch {
-            tx.update(roomHandoffOutbox)
-              .set({
-                state: 'quarantined',
-                settledAt: now,
-                noticeState: 'ready',
-                terminalReason: 'its saved details couldn’t be checked.',
-              })
-              .where(eq(roomHandoffOutbox.id, row.id))
-              .run();
-            continue;
-          }
-          if (now >= row.waitDeadlineAt) {
-            tx.update(roomHandoffOutbox)
-              .set({
-                state: 'expired',
-                settledAt: now,
-                noticeState: 'ready',
-                terminalReason: 'it waited too long to start.',
-              })
-              .where(eq(roomHandoffOutbox.id, row.id))
-              .run();
-          }
-        }
-      },
-      { behavior: 'immediate' }
+    recoverUnleasedHandoffs(this.db, now, decodeSavedHandoffScope);
+  }
+  /** A row whose boot died holding its claim, or a waiting one past its deadline (the worker's hooks). */
+  endGone(id: string, how: 'interrupted' | 'expired', now: number): void {
+    (how === 'interrupted' ? interruptHandoff : expireHandoff)(this.db, id, now);
+  }
+  /** One row, whoever it belongs to: the worker hands rows back by id. */
+  read(id: string): Row | null {
+    return (
+      this.db.select().from(roomHandoffOutbox).where(eq(roomHandoffOutbox.id, id)).get() ?? null
     );
   }
   readReady(id: string): Row | null {
@@ -283,29 +254,31 @@ export class HandoffOutboxStore {
   }
   /** A queued no-effect refusal is terminal; process shutdown intentionally does not call this. */
   declineQueued(id: string, reason: string, noticeText?: string): void {
-    requireChanged(
-      this.db
-        .update(roomHandoffOutbox)
-        .set({
-          state: 'declined',
-          settledAt: Date.now(),
-          noticeState: 'ready',
-          terminalReason: reason,
-          noticeText: noticeText ?? null,
-        })
-        .where(and(eq(roomHandoffOutbox.id, id), eq(roomHandoffOutbox.state, 'queued')))
-        .run().changes
-    );
+    this.db.transaction(() => {
+      requireChanged(
+        this.db
+          .update(roomHandoffOutbox)
+          .set({
+            state: 'declined',
+            settledAt: Date.now(),
+            noticeState: 'ready',
+            terminalReason: reason,
+            noticeText: noticeText ?? null,
+          })
+          .where(and(eq(roomHandoffOutbox.id, id), eq(roomHandoffOutbox.state, 'queued')))
+          .run().changes
+      );
+      settleLease(KIND, id);
+    });
   }
   /** Final synchronous same-transaction source/seat validation before preparing; never extends clock. */
   claimQueued(
     id: string,
     expectedEnvelope: string,
-    bootOwner: string,
     now: number,
     revalidate: (tx: DbTransaction, envelope: HandoffEnvelope) => void
   ): Row {
-    if (!bootOwner || !Number.isSafeInteger(now) || now < 0) throw new HandoffOutboxConflict();
+    if (!Number.isSafeInteger(now) || now < 0) throw new HandoffOutboxConflict();
     return this.db.transaction(
       (tx) => {
         const row = tx.select().from(roomHandoffOutbox).where(eq(roomHandoffOutbox.id, id)).get();
@@ -338,10 +311,13 @@ export class HandoffOutboxStore {
         if (!recipient || recipient.digest !== envelope.recipient.digest)
           throw new HandoffOutboxConflict();
         requireSynchronous(revalidate(tx, envelope));
+        // Claimed: from here its effect runs at most once (§6.2). Only the boot that holds it.
+        const leases = outboxLeases();
+        if (leases && !leases.claim(KIND, id)) throw new HandoffOutboxConflict();
         return (
           tx
             .update(roomHandoffOutbox)
-            .set({ state: 'preparing', bootOwner })
+            .set({ state: 'preparing' })
             .where(
               and(
                 eq(roomHandoffOutbox.id, id),
@@ -360,13 +336,14 @@ export class HandoffOutboxStore {
     );
   }
   /** Called only at the final owned before-run boundary, not at claim acquisition. */
-  markRunning(id: string, bootOwner: string, dispatchId: string, now: number): void {
+  markRunning(id: string, dispatchId: string, now: number): void {
     if (!dispatchId || !Number.isSafeInteger(now) || now < 0) throw new HandoffOutboxConflict();
     this.db.transaction(
       (tx) => {
         const row = tx.select().from(roomHandoffOutbox).where(eq(roomHandoffOutbox.id, id)).get();
-        if (!row || row.bootOwner !== bootOwner || !['preparing', 'running'].includes(row.state))
+        if (!row || !['preparing', 'running'].includes(row.state))
           throw new HandoffOutboxConflict();
+        requireHeld(id);
         const envelope = decodeSavedHandoffScope(row).envelope;
         const recipient = captureAdmissionRecipient(
           tx,
@@ -385,7 +362,6 @@ export class HandoffOutboxStore {
               and(
                 eq(roomHandoffOutbox.id, id),
                 inArray(roomHandoffOutbox.state, ['preparing', 'running']),
-                eq(roomHandoffOutbox.bootOwner, bootOwner),
                 gt(roomHandoffOutbox.waitDeadlineAt, now)
               )
             )
@@ -396,38 +372,36 @@ export class HandoffOutboxStore {
     );
   }
   /** Truthful terminal refusal for an owned attempt, never makes ambiguous work retryable. */
-  declineOwned(id: string, bootOwner: string, reason: string, noticeText?: string): void {
-    requireChanged(
-      this.db
-        .update(roomHandoffOutbox)
-        .set({
-          state: 'declined',
-          settledAt: Date.now(),
-          noticeState: 'ready',
-          terminalReason: reason,
-          noticeText: noticeText ?? null,
-        })
-        .where(
-          and(
-            eq(roomHandoffOutbox.id, id),
-            eq(roomHandoffOutbox.bootOwner, bootOwner),
-            inArray(roomHandoffOutbox.state, ['preparing', 'running'])
+  declineOwned(id: string, reason: string, noticeText?: string): void {
+    this.db.transaction(() => {
+      requireHeld(id);
+      requireChanged(
+        this.db
+          .update(roomHandoffOutbox)
+          .set({
+            state: 'declined',
+            settledAt: Date.now(),
+            noticeState: 'ready',
+            terminalReason: reason,
+            noticeText: noticeText ?? null,
+          })
+          .where(
+            and(
+              eq(roomHandoffOutbox.id, id),
+              inArray(roomHandoffOutbox.state, ['preparing', 'running'])
+            )
           )
-        )
-        .run().changes
-    );
+          .run().changes
+      );
+      settleLease(KIND, id);
+    });
   }
   /** Supply directly as RoomStore.appendEntry's bind(tx,seq). Throwing rolls back that append. */
-  postedBinder(
-    id: string,
-    bootOwner: string,
-    dispatchId: string,
-    entryId: string,
-    noticeText?: string
-  ) {
+  postedBinder(id: string, dispatchId: string, entryId: string, noticeText?: string) {
     return (tx: DbTransaction, seq: number): void => {
       const row = tx.select().from(roomHandoffOutbox).where(eq(roomHandoffOutbox.id, id)).get();
       if (!row) throw new HandoffOutboxConflict();
+      requireHeld(id);
       const entry = tx
         .select()
         .from(roomEntries)
@@ -463,12 +437,12 @@ export class HandoffOutboxStore {
             and(
               eq(roomHandoffOutbox.id, id),
               eq(roomHandoffOutbox.state, 'running'),
-              eq(roomHandoffOutbox.bootOwner, bootOwner),
               eq(roomHandoffOutbox.dispatchId, dispatchId)
             )
           )
           .run().changes
       );
+      settleLease(KIND, id);
     };
   }
   /** Source adapter consume must use THIS tx; accepted receipt and this CAS commit together. */

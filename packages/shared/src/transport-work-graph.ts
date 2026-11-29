@@ -31,7 +31,7 @@ export interface ChatWorkQuery extends WorkQuery {
 export interface WorkGraphTransport {
   /**
    * A chat's ancestors and one page of the chats below it, depth first
-   * (`GET /api/sessions/{id}/tree`). The ancestors repeat on every page.
+   * (`GET /api/sessions/{sessionId}/tree`). The ancestors repeat on every page.
    *
    * @param chatId - The chat's id.
    * @param query - Which page.
@@ -47,7 +47,7 @@ export interface WorkGraphTransport {
   getAgentWork(agentId: string, query?: WorkQuery): Promise<WorkPage>;
   /**
    * One page of the pull requests and tickets a chat, and by default the chats
-   * below it, are linked to (`GET /api/sessions/{id}/work`), newest first.
+   * below it, are linked to (`GET /api/sessions/{sessionId}/work`), newest first.
    *
    * @param chatId - The chat's id.
    * @param query - Which kind, whether to include its children, and which page.

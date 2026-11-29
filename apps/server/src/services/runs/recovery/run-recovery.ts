@@ -51,7 +51,7 @@
 import type { RuntimeCapabilities, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { personTyped } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
-import type { EffectStore } from '../effects/effect-store.js';
+import type { EffectStore, TurnEffect } from '../effects/effect-store.js';
 import { restartNotice, type RestartNoticeCase } from '../effects/restart-notices.js';
 import { workNotStartedNotice } from '../effects/work-not-started.js';
 import {
@@ -122,6 +122,11 @@ export interface RunRecoveryDeps {
    * since that path is the space side's.
    */
   reportLost?: (chatKey: string, queueMessageId: string) => void;
+  /**
+   * A `once` effect a dead boot held ended `unknown` here (step 3): its kind records that in the
+   * same write, as on the worker's pass (a room outbox row is marked `interrupted`, step 6).
+   */
+  onUnknown?: (effect: TurnEffect) => void;
 }
 
 /** What the boot found beside the record (§7.3, step 2). */
@@ -179,7 +184,7 @@ export class RunRecovery {
     this.adopt(facts);
     try {
       // Step 3: a dead boot's leases. Repeatable back to pending, once to unknown.
-      effects.reclaimLapsed(store.epoch);
+      effects.reclaimLapsed(store.epoch, this.deps.onUnknown);
     } catch (err) {
       logger.error('[runs] recovery could not take back a dead boot’s effects', errorOf(err));
     }

@@ -1,7 +1,7 @@
 /**
  * The frames of the chat and room event streams, as the API document
  * describes them. One definition, read by every operation that serves those
- * frames: `GET /api/sessions/{id}/events`, the hub's relay of a linked
+ * frames: `GET /api/sessions/{sessionId}/events`, the hub's relay of a linked
  * computer's chat, and `GET /api/rooms/{id}/events`.
  *
  * @module services/core/openapi/stream-frames-openapi

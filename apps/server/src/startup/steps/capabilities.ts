@@ -8,6 +8,7 @@
  * @module startup/steps/capabilities
  */
 import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
+import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -486,6 +487,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         const hidden = new Set([
           ...visibility.hiddenToolNames,
           ...TASKS_AGENT_TOOL_NAMES,
+          // And the four core tools until C12a (C9b).
+          ...CORE_AGENT_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);

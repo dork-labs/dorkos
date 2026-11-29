@@ -12,7 +12,6 @@ import { toolExposure, alwaysLoadedToolsFor, loadsAgentToAgentTools } from './to
 import { DORKOS_MCP_SERVER_NAME } from '../../../core/tool-names/tool-names.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
 import { recordToolSurface } from './tool-surface.js';
-import { getCoreTools } from './core-tools.js';
 import { getAccountTools } from './account-tools.js';
 import { getSessionTools } from './session-tools.js';
 import { runningPermissionMode } from './session-start-permission.js';
@@ -68,13 +67,6 @@ import { readsCallerConnections } from '../../../connectors/runtime-capability-s
 // `createDorkOsToolServer`, from `apps/server/src/index.ts`.
 export type { McpToolSession } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
-export {
-  handlePing,
-  handleGetServerInfo,
-  createGetSessionCountHandler,
-  createGetAgentHandler,
-  resolveAgentCwd,
-} from './core-tools.js';
 export { createRelayListEndpointsHandler } from './relay-tools.js';
 export { createRelayNotifyUserHandler } from './relay-notify-tools.js';
 export {
@@ -246,7 +238,6 @@ export function handRegisteredInSessionToolSet(
   );
 
   const raw: SdkMcpTool[] = [
-    ...getCoreTools(deps),
     ...getAccountTools(deps, resolveTaskProvenance),
     // The caller is the session's identity anchor, so the Activity entry names
     // the agent that started the session, even from its room worktree. The

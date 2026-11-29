@@ -26,6 +26,7 @@ import { setAccountUsageStore } from '../../services/core/usage/current-usage-st
 import { keepAwakeService } from '../../services/core/keep-awake/index.js';
 import { wireComputerAsks } from '../computer-asks.js';
 import { wireAgentFacts } from '../agent-facts.js';
+import { wirePersonGate } from '../person-gate.js';
 import path from 'path';
 import { initObservability, isOtlpExporting } from '../../services/observability/index.js';
 import { env } from '../../env.js';
@@ -71,6 +72,10 @@ export async function openConfigAndDatabase(
   // it reads (§5.3).
   wireComputerAsks();
   wireAgentFacts();
+  // The computer side's checks about a person (the socket gate, the Wi-Fi
+  // level, sign-out closing what a sign-in held open) are the front door's,
+  // handed in before anything is served (§7.5).
+  wirePersonGate();
   // The Claude sign-ins this computer already uses are kept, once, before any
   // turn can launch, so an upgrade pauses nothing (DOR-3245).
   seedAccountSigninPolicy();
