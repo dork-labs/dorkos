@@ -1,5 +1,5 @@
 {
-  "waits-to-move-count": 2,
+  "waits-to-move-count": 0,
   "no-operation": {
     "browser-viewer-methods.ts#closeBrowserViewer": "DELETE /browser-viewers/*",
     "browser-viewer-methods.ts#subscribeBrowserViewer": "POST /browser-viewers",
@@ -119,10 +119,6 @@
     "community-methods.ts#setCommunityWakeAgentsFrom": "communityConnections.updateWakeAgentsFrom: the API document leaves out its body",
     "community-methods.ts#startCommunityConnection": "communityConnections.create: the API document leaves out its body",
     "connector-methods.ts#cancelHeldConnectorAction": "connectors.cancelHolds: sends a `{}` body the document does not describe",
-    "connector-methods.ts#pauseConnectorConnection": "connectors.pauseConnections: sends a `{}` body the document does not describe",
-    "connector-methods.ts#removeConnectorConnection": "connectors.remove_connection: sends a `{}` body the document does not describe",
-    "connector-methods.ts#resumeConnectorConnection": "connectors.resumeConnections: sends a `{}` body the document does not describe",
-    "connector-methods.ts#undoAccessChange": "connectors.reverse_access_change: sends a `{}` body the document does not describe",
     "device-methods.ts#removeOwnerFactor": "ownerFactors.delete: the API document gives this delete no body, and it sends one",
     "device-methods.ts#startAddingAuthenticator": "ownerFactors.startAuthenticator: the API document leaves out its `passkey` field",
     "device-methods.ts#startAddingPasskey": "ownerFactors.createPasskeysOptions: the API document leaves out its `passkey` field",
@@ -186,8 +182,5 @@
     "system-methods.ts#reportError": "its own fetch, outside the shared request path, and never throws",
     "terminal-methods.ts#closeTerminal": "its own fetch, outside the shared request path, and never throws"
   },
-  "waits-to-move": {
-    "system-methods.ts#startOpenRouterOAuth": "runtimes.start_openrouter_sign_in",
-    "system-methods.ts#startTunnel": "tunnel.open_tunnel"
-  }
+  "waits-to-move": {}
 }

@@ -5,6 +5,7 @@
  * the wrong side, the change is noted on the pin.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createConnectorMethods } from '../connector-methods';
 import { createLocalBrowserMethods } from '../local-browser-methods';
 import { createRelayMethods } from '../relay-methods';
 import { createSessionMethods } from '../session-methods';
@@ -14,6 +15,7 @@ import { answer } from './request-stub';
 
 afterEach(() => vi.unstubAllGlobals());
 
+const conn = createConnectorMethods('/api');
 const browser = createLocalBrowserMethods('/api', () => 'window-1');
 const relay = createRelayMethods('/api', () => 'window-1');
 const chats = createSessionMethods('/api', () => 'window-1', new Map(), new Map());
@@ -59,6 +61,13 @@ const sent: Record<string, () => Promise<unknown>> = {
   'POST /api/runtimes/opencode/openrouter/key {"key":"k"}': () => system.storeOpenRouterKey('k'),
   'POST /api/tasks/t%201/undo-agent-mode {"notificationId":"n1"}': () =>
     tasks.undoAgentTaskMode('t 1', 'n1'),
+  'POST /api/runtimes/opencode/openrouter/oauth-flows': () => system.startOpenRouterOAuth(),
+  'PUT /api/tunnel': () => system.startTunnel(),
+  // The routes read no body, so these no longer send a `{}` one.
+  'POST /api/connectors/connections/c%2F1/pause': () => conn.pauseConnectorConnection('c/1'),
+  'POST /api/connectors/connections/c%2F1/resume': () => conn.resumeConnectorConnection('c/1'),
+  'POST /api/connectors/connections/c%2F1/remove': () => conn.removeConnectorConnection('c/1'),
+  'POST /api/connectors/access-changes/x%2F1/reversal': () => conn.undoAccessChange('x/1'),
 };
 
 describe('calls the API document now describes', () => {
