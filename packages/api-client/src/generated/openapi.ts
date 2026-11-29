@@ -25975,7 +25975,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `invalid_request`: a body only an older CLI sends, or one that fails its checks */
+            /** @description `invalid_request`: a body that fails its checks */
             400: {
                 headers: {
                     [name: string]: unknown;
