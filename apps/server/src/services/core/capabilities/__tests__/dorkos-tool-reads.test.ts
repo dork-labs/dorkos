@@ -382,3 +382,13 @@ describe('the marketplace source lists (DOR-4978)', () => {
     }
   });
 });
+
+describe('the kinds of chat connection (DOR-4978)', () => {
+  it('mark only when a kind came with a plugin, whose setup words its author wrote', () => {
+    const check = dorkosToolReadOf('relay.list_connection_kinds');
+    if (typeof check !== 'function') throw new Error('relay.list_connection_kinds is checked');
+    const kind = (builtin: boolean) => ({ manifest: { type: 'k', builtin }, instances: [] });
+    expect(check({ entries: [kind(true)], nextCursor: null })).toBe(false);
+    expect(check({ entries: [kind(true), kind(false)], nextCursor: null })).toBe(true);
+  });
+});

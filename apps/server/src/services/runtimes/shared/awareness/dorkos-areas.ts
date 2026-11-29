@@ -172,7 +172,14 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // Telegram and Slack, and reaching the person through them, on one line.
     name: 'Chat apps',
     can: "switch Telegram and Slack, pick each chat's agent, reach the person.",
+    // The setup reads on `/api/relay` ride here too (DOR-4978): no MCP tool, reached through
+    // `dorkos call`.
     covers: [
+      // A prefix on purpose: it covers `relay.list_connections` and `relay.list_connection_kinds`.
+      'relay.list_connection',
+      'relay.get_connection',
+      'relay.list_chat_routes',
+      'relay.get_chat_route',
       'relay_list_adapters',
       'relay_enable_adapter',
       'relay_disable_adapter',
