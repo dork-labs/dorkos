@@ -113,7 +113,9 @@ function holdsOnlyKnownLevels(member: Member): boolean {
   if (typeof member !== 'object' || member === null || !isMemberLevel(member.level)) return false;
   if (member.kind === 'agent') return isMemberLevel(member.ownerLevel);
   if (member.kind !== 'person') return false;
-  return member.program === undefined || isMemberLevel(member.program.ceiling);
+  const { program } = member;
+  if (program === undefined) return true;
+  return typeof program === 'object' && program !== null && isMemberLevel(program.ceiling);
 }
 
 /**

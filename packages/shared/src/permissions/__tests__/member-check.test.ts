@@ -107,6 +107,8 @@ describe('mayMember', () => {
       { kind: 'robot', level: 'owner' },
       null,
       { level: 'owner' },
+      { kind: 'person', level: 'owner', program: null },
+      { kind: 'person', level: 'owner', program: 'key-1' },
     ] as unknown as Member[];
     for (const member of [...members, ...malformed]) {
       for (const space of [PRIVATE, TEAM]) {
