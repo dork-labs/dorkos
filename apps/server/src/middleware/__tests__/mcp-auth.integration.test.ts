@@ -46,6 +46,8 @@ import { configManager, initConfigManager } from '../../services/core/config-man
 import { logger } from '../../lib/logger.js';
 import { env } from '../../env.js';
 import { createConfigGetHandler } from '../../services/core/operator/operator-tool-handlers.js';
+import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
+import { operatorDomain } from '../../services/core/operator/operator-capabilities.js';
 
 const DOMAIN = 'dork.test';
 const OWNER_EMAIL = 'owner' + '@' + DOMAIN;
@@ -128,6 +130,8 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
     runMigrations(db);
     const auth = initAuth(db, tmpDir);
     target.mount(buildApp());
+    // The carve-out reads the registry boot hands in (C9b): `ping` and `config_get` stay tokenless.
+    bindReadOnlyMcpToolRegistry(operatorDomain);
 
     const signUp = await request(server)
       .post('/api/auth/sign-up/email')
@@ -155,6 +159,7 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
   });
 
   afterAll(() => {
+    bindReadOnlyMcpToolRegistry(undefined);
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 

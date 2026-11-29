@@ -179,7 +179,7 @@ export function deriveMcpAnnotations(capability: CapabilityDefinition): ToolAnno
 /**
  * The set of MCP tool names in the read-only carve-out — capabilities flagged
  * `surfaces.mcp.readOnlyCarveOut` that the external server advertises. This is
- * the registry-derived portion of `READ_ONLY_MCP_TOOL_NAMES`, the tokenless
+ * the registry-derived portion of `readOnlyMcpToolNames()`, the tokenless
  * carve-out for the login-off `/mcp` surface.
  *
  * @param capabilities - The capabilities to scan (typically a registry's or a

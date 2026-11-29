@@ -20,6 +20,11 @@
  *   is a leaf: a value import from it into another domain is refused outright. Only imports FROM a
  *   composition root are uncounted (it must import every domain); a domain importing the root still
  *   counts. Adding an entry is an edit to this file, with a ledger entry, read by the architect.
+ * - **A composition root re-exports no domain.** It exports what it composes, never a binding it
+ *   imported from a domain module (`export { x }` of an import, `export … from`, `export *`), so
+ *   no file reaches a domain through the root and the root's uncounted imports cannot carry
+ *   another domain's pair. `scripts/import-boundary/check-import-boundary.ts` refuses one
+ *   (`rootReExports`); spec `computer-side-starts-alone` §5.1 (C9b).
  * - The rule refuses a statement whose pair (`from -> to`) is not in
  *   `import-boundary.baseline.json`. The count beside each pair is for
  *   `scripts/import-boundary/check-import-boundary.ts`, which measures with this file's
