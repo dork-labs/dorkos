@@ -123,6 +123,16 @@ export interface SealableAction {
 }
 
 /**
+ * Whether the member gate runs on this server (spec `member-checks` §5.3): on
+ * `computer` and `hub`, never on an agent computer, where the hub-owned refusal
+ * above already answers for the space and no space data lives. Read per call,
+ * beside {@link agentComputerActionRefusal}, by every caller of the gate.
+ */
+export function memberGateRuns(): boolean {
+  return !isAgentComputer();
+}
+
+/**
  * The refusal for an action on an agent computer, or `null` when it may go
  * on. Refused: every hub-owned action, and every `destructive` one, since
  * nobody there can approve it. Never approvable, so an agent does not ask

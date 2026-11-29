@@ -245,8 +245,6 @@ import type {
 } from './connector-agent-request-schemas.js';
 import type {
   ConnectionId,
-  ConnectorAccessibleConnectionsResponse,
-  ConnectorAccessibleOperationsResponse,
   ConnectorAgentRequestItem,
   ConnectorExecutionResponse,
   ConnectorManagementReviewCreateRequest,
@@ -3299,17 +3297,6 @@ export interface Transport extends TransportSlices {
     connectionId: string,
     update: ConnectorSessionAccessUpdate
   ): Promise<ConnectorSessionConnections>;
-
-  /** List the exact connections currently usable by one owned agent. */
-  getAccessibleConnectorConnections(
-    agentId: string
-  ): Promise<ConnectorAccessibleConnectionsResponse>;
-
-  /** List exact granted operation revisions for one owned agent and connection. */
-  getAccessibleConnectorOperations(
-    agentId: string,
-    connectionId: ConnectionId
-  ): Promise<ConnectorAccessibleOperationsResponse>;
 
   /** Execute one exact connection revision as a program acting for an owned agent. */
   executeConnector(input: ConnectorProgramExecutionRequest): Promise<ConnectorExecutionResponse>;

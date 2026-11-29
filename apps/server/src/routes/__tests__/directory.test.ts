@@ -406,6 +406,19 @@ describe('Directory Routes', () => {
       expect(res.body.code).toBe('outside_boundary');
     });
 
+    it('refuses an agent on its own path and on /invoke, before anything is made (DOR-4978)', async () => {
+      const body = { parentPath: `${BOUNDARY}/projects`, folderName: 'from-an-agent' };
+      for (const path of ['/api/directory', '/api/capabilities/directory.create/invoke']) {
+        const res = await request(testServer)
+          .post(path)
+          .set('x-dorkos-agent', 'agent-token')
+          .send(body);
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('person_only');
+      }
+      expect(mockMkdir).not.toHaveBeenCalled();
+    });
+
     it('returns 400 when parentPath is missing', async () => {
       const res = await request(testServer).post('/api/directory').send({ folderName: 'my-agent' });
 

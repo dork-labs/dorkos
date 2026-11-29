@@ -151,6 +151,8 @@ describe('the audit log through the program-actor rebuild', () => {
     expect(after.map(({ actor_program_id: programId, ...rest }) => [programId, rest])).toEqual(
       before.map((row) => [null, row])
     );
+    // The log reads the table as this code knows it, so the later migrations run first.
+    runMigrations(db);
     expect(new AuditLog(db).verify()).toMatchObject({ ok: true, checked: 6, lastSeq: 6 });
   });
 
@@ -159,6 +161,7 @@ describe('the audit log through the program-actor rebuild', () => {
     migrateThrough(db, REBUILD_IDX - 1);
     writeOldRows(db, 2);
     migrateThrough(db, REBUILD_IDX);
+    runMigrations(db);
     const log = new AuditLog(db);
 
     const event = log.record({
@@ -210,11 +213,54 @@ describe('the audit log through the program-actor rebuild', () => {
       summary: 'Changed a setting',
       visibility: 'space',
       participants: null,
+      member: null,
       prevHash: stored.prev_hash,
     } as Parameters<typeof computeAuditHash>[0];
     expect(hashInput(asStored)).toHaveProperty('actor_program_id', 'key-1');
     expect(computeAuditHash(asStored)).toBe(stored.hash);
     expect(computeAuditHash({ ...asStored, actorProgramId: 'key-2' })).not.toBe(stored.hash);
+  });
+
+  it('a program row and a marked row both verify after all three migrations', () => {
+    // Purpose: fails if the member column (spec `member-checks` §7.2, the migration after
+    // this rebuild) broke a row written before it, or keyed either late column when unset.
+    const db = createDb(':memory:');
+    migrateThrough(db, REBUILD_IDX - 1);
+    writeOldRows(db, 2);
+    migrateThrough(db, REBUILD_IDX);
+    runMigrations(db);
+    const log = new AuditLog(db);
+    const program = {
+      actor: { accountId: 'owner-1', kind: 'program', name: 'Nightly report', programId: 'key-1' },
+      source: { surface: 'http' },
+      action: 'config.changed',
+      operation: 'modify',
+      outcome: 'ok',
+      summary: 'Changed a setting',
+    } as const;
+    expect(log.record(program)?.actor).toMatchObject({ programId: 'key-1' });
+    const marked = log.record({
+      ...program,
+      actor: { accountId: 'owner-1', kind: 'person', name: 'Owner' },
+      member: 'outside',
+    });
+    const both = log.record({ ...program, member: 'outside' });
+    expect([marked?.member, both?.member]).toEqual(['outside', 'outside']);
+    expect(log.verify()).toMatchObject({ ok: true, checked: 5, lastSeq: 5 });
+
+    const keys = (
+      db.$client.prepare('SELECT * FROM audit_events ORDER BY seq').all() as {
+        actor_program_id: string | null;
+        member: string | null;
+      }[]
+    ).map((row) => [row.actor_program_id, row.member]);
+    expect(keys).toEqual([
+      [null, null],
+      [null, null],
+      ['key-1', null],
+      [null, 'outside'],
+      ['key-1', 'outside'],
+    ]);
   });
 
   it('refuses a program row with no key id, and a key id on any other actor', () => {

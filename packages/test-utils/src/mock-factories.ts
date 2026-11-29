@@ -1383,12 +1383,6 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     getEveryAgentConnectorGrants: vi.fn().mockResolvedValue({ connections: [] }),
     getSessionConnectorConnections: vi.fn(),
     setSessionConnectorAccess: vi.fn(),
-    getAccessibleConnectorConnections: vi.fn().mockResolvedValue({ connections: [] }),
-    getAccessibleConnectorOperations: vi
-      .fn()
-      .mockImplementation((_agentId: string, connectionId: string) =>
-        Promise.resolve({ connectionId, operations: [] })
-      ),
     executeConnector: vi.fn(),
     getAgentConnectorUsage: vi.fn().mockResolvedValue({ items: [] }),
     getOperatorConnectorUsage: vi.fn().mockResolvedValue({ items: [] }),

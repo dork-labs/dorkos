@@ -259,6 +259,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.restart': 'local',
   // Where network access stands (DOR-4978): this computer's own setting and addresses.
   'lan-access.status': 'local',
+  // Where remote access stands (DOR-4978): this computer's own setting and address.
+  'remote-access.report': 'local',
   // The Inbox (DOR-4978): an agent reads it empty.
   'notifications.list': 'local',
   'mcp.list': 'local',
@@ -393,6 +395,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // computer, written by the team.
   'directory.browse': 'local',
   'directory.default': 'local',
+  'directory.create': 'local',
   // Any file's text inside a folder the caller names, a cloned repo's included.
   'diff.baseline': 'outside',
   'diff.advance_baseline': 'local',

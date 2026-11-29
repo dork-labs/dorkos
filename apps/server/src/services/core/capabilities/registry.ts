@@ -19,20 +19,15 @@
  */
 import { assertNarrowDeclarations } from './declarations/narrow-declarations.js';
 import { requireConfirmation } from './declarations/confirm-first.js';
-import {
-  SPACE_NOT_FOUND,
-  spaceInCall,
-  type CapabilityRequestFacts,
-} from './context/request-facts.js';
+import { SPACE_NOT_FOUND, spaceInCall } from './context/request-facts.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { assertHttpSurface } from './input-projection.js';
-import { runAsAgent } from '../../audit/audit-trail.js';
+import { recordAudit, runAsAgent } from '../../audit/audit-trail.js';
 import {
   EXTENSION_TOOL_UNAVAILABLE_CODE,
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,
   isExtensionCapabilityId,
   type CapabilityCatalog,
-  type McpServerId,
   type SerializedCapability,
 } from '@dorkos/shared/capabilities';
 
@@ -41,32 +36,23 @@ import type {
   CapabilityDeps,
   CapabilityDomain,
 } from './capability-definition.js';
-import type { ApprovalServiceAction, ApprovalSubject } from '@dorkos/shared/approval-schemas';
-import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
-import {
-  CapabilityGateRefusal,
-  type ApprovalRetryChannel,
-  type GrantedApproval,
-} from './tier-enforcement.js';
-import { assertCallerProofs, type PersonCaller, type TrustedCaller } from './trusted-caller.js';
+import { CapabilityGateRefusal } from './tier-enforcement.js';
+import { assertCallerProofs } from './trusted-caller.js';
 import { personReadsPastArea } from './context/person-read.js';
 import { callerBarContext } from './context/owner-authority.js';
 import { surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
 import { principalTurnOf } from './marked-turn-holds.js';
-import { refuseSpend, spendPermission, type SpendPreflight } from './spend-permission.js';
-import { agentComputerActionRefusal } from '../agent-computer/hub-owned.js';
+import { refuseSpend, spendPermission } from './spend-permission.js';
+import { agentComputerActionRefusal, memberGateRuns } from '../agent-computer/hub-owned.js';
+import { capabilityCaller, memberGate, type GateMember } from '../member-checks/member-gate.js';
 import { preGateRefusal } from './pre-gate-refusals.js';
 import { resolveApprovalSubject } from '../approvals/approval-subject.js';
 import { escalateCall } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
-import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
-import {
-  isCapabilityAuthorityBinding,
-  type CapabilityAuthorityBindingProof,
-} from '../../connectors/principal/capability-authority-binding.js';
+import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
 import { CapabilityToolError } from './mcp-envelope.js';
 import { withOutsideWordsReason } from './marked-turn-holds.js';
 import {
@@ -84,357 +70,16 @@ export { computeCatalogVersion } from './catalog/version.js';
 import { serializeCapability } from './catalog/serialize.js';
 export { serializeCapability } from './catalog/serialize.js';
 
-/**
- * What a transport adapter supplies to {@link CapabilityRegistry.invoke}.
- *
- * Threaded from whichever surface received the call (the invoke route, an MCP
- * server, an app route) down to the registry, which is the single choke point
- * every surface funnels through — so the tier gate runs once, here, and
- * attribution is recorded once, here, rather than duplicated into every adapter.
- *
- * Note what this interface does NOT carry: a granted approval. That is the
- * registry's OWN conclusion, produced by the gate it runs, and a caller supplying
- * it would be handing the handler a person's consent nobody gave. Handlers read
- * it off {@link CapabilityHandlerContext} instead.
- */
-export interface CapabilityInvocationContext {
-  /**
-   * The agent behind this call, when one presented a resolved identity token.
-   * `undefined` means the human operator or an unattributed client, which is
-   * the normal case and does not change whether the gate runs — the capability's
-   * TIER decides that (see `tier-enforcement.ts`).
-   */
-  identity?: AgentIdentity;
-  /**
-   * Whether the caller claimed to be a machine AT ALL — resolved or not.
-   *
-   * The wider question than {@link identity}, and a different one: that field
-   * answers "WHICH agent is this", which needs a token that verified; this
-   * answers "is a machine calling", which a token that did NOT verify still
-   * says. It is the same fact `lib/http/agent-identity-header.ts` exposes as
-   * `presentsAgentIdentity`, threaded here so the two HTTP surfaces
-   * (`routes/capabilities-invoke.ts`, `routes/mcp.ts`) can state it — an
-   * in-process surface resolves its caller structurally and leaves it absent.
-   *
-   * **It exists because absent {@link identity} was doing double duty.** A
-   * revoked or expired agent presents a token that resolves to nothing, so it
-   * arrived as "nobody this surface could name" — indistinguishable from the
-   * person at the keyboard, whom `room-capabilities.ts` answers with the install
-   * owner when login is off. That made `post_to_room` write as the operator and
-   * `read_room_history` read the operator's rooms (DOR-1361). It changes no tier
-   * decision: the gate deliberately never keys on whether a caller identified
-   * itself, and an unidentified caller already gets the anonymous ceiling.
-   */
-  agentIdentityPresented?: boolean;
-  /**
-   * Proof that this caller may decide approvals, and may therefore act without
-   * one — the single, unforgeable way past the gate. Only `trusted-caller.ts` can
-   * mint it, and only from the same check that guards the decide endpoint.
-   *
-   * Supplying this together with {@link identity} is a contradiction and is
-   * refused; see the module TSDoc of `trusted-caller.ts`.
-   */
-  trusted?: TrustedCaller;
-  /**
-   * Proof that the caller is a person, minted only by `personCaller` from the
-   * request's facts. A person-only capability (`surfaces.http.audience:
-   * 'person'`) refuses any call without it or {@link trusted}, whatever surface
-   * it came through: the generic HTTP doors, MCP, a `request_permission`
-   * re-invocation. Opens no other door; the gate still runs.
-   */
-  person?: PersonCaller;
-  /**
-   * The approval token the caller presented on a retry, when it presented one.
-   *
-   * It travels beside the input rather than inside it, because the approval binds
-   * to a hash of the input and a token carried as an input field would change the
-   * very hash it is checked against.
-   */
-  approvalToken?: string;
-  /**
-   * Which channel a retry should carry its approval token on, so the gate's
-   * instructions name the right field for the surface the call arrived on.
-   *
-   * Defaults to `http-header`, correct for every HTTP surface. An MCP adapter
-   * MUST pass `mcp-argument`, or it will tell a model to set a header it has no
-   * way to set.
-   */
-  retryChannel?: ApprovalRetryChannel;
-  /**
-   * Set only by the `request_permission` handler, on its own re-invocation of the
-   * action the agent asked for: the agent is deliberately asking past a Blocked
-   * permission, with this reason (spec `agent-permissions` D8). Forwarded to the
-   * gate and nowhere else. No surface reads it off the wire; each builds this
-   * context field by field.
-   */
-  blockedRequest?: { reason: string };
-  /**
-   * The signed-in PERSON behind this call, when login is on and the surface
-   * verified one — a session cookie or a per-user API key.
-   *
-   * It exists because "no agent identity" is not the same fact as "the owner".
-   * A capability that acts on somebody's own data (the rooms domain reads and
-   * writes rooms scoped to one member) has to know WHICH person is asking, and
-   * the honest answers are three, not two: an agent, a named person, or nobody
-   * this surface could name. Resolving the third case to the owner is how an
-   * invited user's API key came to read the owner's direct messages.
-   *
-   * Absent when login is off — where there is genuinely nothing to tell a local
-   * program from the person at the keyboard (the documented DOR-505 residual) —
-   * and absent on any surface that verifies no person. Informational, never an
-   * authorization: it says who the caller is, not what they may do.
-   */
-  userId?: string;
-  /**
-   * The session the call was made FROM, when the surface has one — the
-   * in-session `dorkos` server sets it from the live session (connector
-   * capabilities default their session-scoped actions to it). The external
-   * `/mcp` and HTTP surfaces have no invoking session and leave it absent, so a
-   * handler that needs one must then be told explicitly. An adapter fact like
-   * {@link identity}: informational, never an authorization.
-   */
-  sessionId?: string;
-  /**
-   * The working directory that session runs in, when the surface has one.
-   *
-   * Set beside {@link sessionId} and by the same surface, for handlers that must
-   * record WHERE a session lives rather than merely which one it is — a sign-in
-   * that outlives the process has to be resumable in the right directory after a
-   * restart has taken the live session with it (DOR-981). Informational, never an
-   * authorization: it says where the caller is, not what it may do.
-   */
-  cwd?: string;
-  /**
-   * Every id the invoking chat's turn levels may be kept under: its canonical
-   * id and the one it started with, which differ until the first turn's rekey.
-   * Set only by the in-session server, for the tasks tools' marks and levels
-   * (C9a). Informational, never an authorization.
-   */
-  turnSessionIds?: readonly string[];
-  /**
-   * The invoking session's turn runs right now at a level where the status reads run unasked
-   * (Never ask, Ask first, Accept edits: DOR-3971, DOR-4601), set only by the in-session server
-   * from the live session. It only narrows what a read returns, never what may run, so a handler
-   * that hands back words a stranger may have chosen leaves them out.
-   */
-  narrowedReads?: true;
-  /**
-   * What the server worked out about the HTTP request this call arrived on
-   * (`capabilityRequestFacts` in `routes/capability-dispatch.ts`): whether the caller clears the owner bar,
-   * proves the owner in person, and is at this computer with no program key.
-   * Never a header, so no cookie or key reaches a handler. Set by the HTTP
-   * dispatcher (`routes/capability-dispatch.ts`), so on a capability's own
-   * REST path, `POST /api/capabilities/{id}/invoke` and `dorkos call`; absent
-   * on MCP, in-session and in-process calls, where a handler that needs it
-   * fails closed. Never logged or returned; the gate never reads it.
-   */
-  request?: CapabilityRequestFacts;
-  /**
-   * The space this call acts in (spec `member-checks` §5, M8). Set by
-   * `registry.invoke` itself on every call, from the one builder
-   * (`spaceInCall`); a value a caller puts here is dropped before anything
-   * reads the context, preflight included.
-   */
-  space?: SpaceInCall;
-  /**
-   * A person's confirmation of a confirm-first call (`confirmFirst`), minted
-   * only by the HTTP mount once their step-up passed (`personConfirmed`), for
-   * one capability and one input, spent on use. Opaque; no surface reads it
-   * off the wire.
-   */
-  confirmed?: unknown;
-  /** Process-authenticated caller resolved by a server-owned boundary. */
-  /**
-   * Which MCP server's tool list this call arrived through, set by the MCP
-   * projections; absent on HTTP and the CLI. Informational: it decides no
-   * tier. The request tool uses it to reach only actions this same surface
-   * lists (spec `agent-permissions` D8).
-   */
-  mcpServer?: McpServerId;
-  serverPrincipal?: ServerPrincipalProof;
-  /** Abort only this capability call; never reused as a turn-lifetime signal. */
-  signal?: AbortSignal;
-  /**
-   * Stable agent deliberately selected by a verified program connector route.
-   *
-   * This is server-derived adapter context, never part of a public capability
-   * input and never forwarded by an MCP projection. Runtime principals already
-   * carry their canonical agent and therefore cannot set it.
-   */
-  connectorAgentId?: string;
-  /** Server-known connector entry surface used only for immutable usage attribution. */
-  connectorSurface?: 'mcp' | 'rest' | 'cli';
-  /**
-   * The hand-registered tools the calling MCP server built, handed on only to a
-   * `forwardsApproval` capability (the request tool). See {@link HandToolReach}.
-   */
-  handTools?: HandToolReach;
-}
-
-/** Live domain authorization resolved between parsing and tier approval. */
-export interface CapabilityPreflightResult {
-  /** Process-authenticated binding over authority, target, and parsed input. */
-  readonly authorityBinding: CapabilityAuthorityBindingProof;
-  /**
-   * What a connected-app action would do, for its approval card (DOR-2504).
-   * Built by the preflight from the stored records it just checked, so the
-   * card's app, account and action are the server's, never the caller's.
-   */
-  readonly approvalServiceAction?: ApprovalServiceAction;
-  /**
-   * Whether this connected-app action reaches people outside the team or cannot be undone
-   * (DOR-3683): a send, an event change or a new event with invitees, any destructive action. Read by the preflight
-   * from the stored operation and the validated arguments. A turn that read an outsider's words
-   * asks a person before one even at Full; absent counts as yes.
-   */
-  readonly outward?: boolean;
-  /**
-   * Set when the call is a paid app action an agent runs (DOR-4204 PR 2): the
-   * monthly limit's answer. `refuse` is refused with no card, `ask` raises a
-   * card at every level, `run` changes nothing.
-   */
-  readonly spend?: SpendPreflight;
-}
-
-/**
- * The hand-registered MCP tools one MCP server built, reachable by the request
- * tool (`permissions.request_access`) even when a Blocked permission left them
- * out of the list the agent sees (spec `agent-permissions` D8).
- *
- * Built by the two servers that register hand tools (claude-code's in-session
- * server and the external `/mcp` server) and handed only to the request tool.
- * `request` runs the tool through the same tier gate a direct call does, marked
- * as a deliberate request past Blocked, so the person is asked about exactly
- * this tool and these arguments.
- */
-export interface HandToolReach {
-  /** Whether this server built a hand-registered tool by this bare name. */
-  has(name: string): boolean;
-  /**
-   * Run one hand-registered tool as a request past Blocked.
-   *
-   * @param name - The bare tool name.
-   * @param args - The exact arguments the agent would call it with.
-   * @param options - Who is asking, why, and the token a retry presents.
-   * @returns The tool's own result.
-   * @throws {CapabilityGateRefusal} When the gate did not let it run (a card was
-   *   raised, or it was refused), so the in-session hold can wait on it.
-   */
-  request(
-    name: string,
-    args: Record<string, unknown>,
-    options: { identity: AgentIdentity; reason: string; approvalToken?: string }
-  ): Promise<unknown>;
-}
-
-/**
- * What a capability's handler receives — who is calling, and what the gate
- * already concluded about this exact call.
- *
- * Deliberately a different type from {@link CapabilityInvocationContext}: the
- * fields a caller may SUPPLY and the fields a handler may TRUST are not the same
- * set, and collapsing them is how a shared, memoized adapter context once
- * forwarded an `approval` the gate never granted.
- */
-export interface CapabilityHandlerContext {
-  /** The agent behind this call, when one presented a resolved identity token. */
-  identity?: AgentIdentity;
-  /**
-   * Whether a machine claimed this call at all, resolved or not. See
-   * {@link CapabilityInvocationContext.agentIdentityPresented} — a handler that
-   * resolves the caller to a domain principal must refuse when this holds and
-   * {@link identity} does not, rather than reading the pair as "no agent".
-   */
-  agentIdentityPresented?: boolean;
-  /**
-   * The signed-in person behind this call, when the surface verified one. See
-   * {@link CapabilityInvocationContext.userId} for why its ABSENCE is a distinct
-   * fact from "the owner" and must be treated as one.
-   */
-  userId?: string;
-  /**
-   * The approval the tier gate spent to let this call through, when the call was
-   * gated (`destructive` tier) and a person granted it.
-   *
-   * Set by the registry, never by a caller. A capability whose handler runs its
-   * own confirmation flow treats this as consent already given for this exact
-   * invocation, so the operator answers one card instead of two.
-   */
-  approval?: GrantedApproval;
-  /**
-   * For a capability with `describeApprovalChange`: the description the gate
-   * computed and let through, which is exactly the text the person approved
-   * when an approval was spent (DOR-2696). Set by the registry, never by a
-   * caller. A handler that acts on what the card showed acts on THIS text
-   * rather than reading the state again, which could have moved since.
-   */
-  approvedChange?: string;
-  /**
-   * What this call acts on, as the gate named it for the card (DOR-1929). Set
-   * by the registry, never by a caller; the audit row for a capability with an
-   * `auditAction` names it, as the hand-registered gate's rows did.
-   */
-  subject?: ApprovalSubject;
-  /**
-   * The approval token the caller presented, handed to the handler only for a
-   * capability that declares `forwardsApproval` (the request tool), which passes
-   * it on to the action it asked for. Every other handler never sees a token.
-   */
-  approvalToken?: string;
-  /**
-   * The retry channel the surface asked for, handed on with
-   * {@link approvalToken} and only to a `forwardsApproval` capability, so the
-   * action it re-invokes tells the caller to retry the way it can.
-   */
-  retryChannel?: ApprovalRetryChannel;
-  /**
-   * Present when the caller proved it may decide approvals. A handler running its
-   * own confirmation flow treats this exactly like {@link approval}: the person
-   * whose consent that flow would go and fetch is the one already calling.
-   */
-  trusted?: TrustedCaller;
-  /**
-   * The invoking session, when the call arrived through a surface that has one
-   * (the in-session `dorkos` server). Resumable flows may bind to this verified
-   * session; it is absent on external `/mcp` and ordinary HTTP surfaces.
-   */
-  sessionId?: string;
-  /**
-   * Set by the registry, never by a caller: this `observe` call ran past an
-   * area a person Blocked for agents on the person's own REST-path proof
-   * (DOR-4978), so the audit records it as that person's read.
-   */
-  personRead?: 'rest-proof';
-  /**
-   * That session's working directory, when the surface carries one — for a
-   * handler that must record WHERE the caller is, not merely which session it
-   * is. The managed-MCP sign-in stores it on its flow so a token that lands after
-   * a restart still resumes the agent in the right place (DOR-981).
-   */
-  cwd?: string;
-  /** See {@link CapabilityInvocationContext.turnSessionIds}. */
-  turnSessionIds?: readonly string[];
-  /** See {@link CapabilityInvocationContext.narrowedReads}. */
-  narrowedReads?: true;
-  /** See {@link CapabilityInvocationContext.request}. */
-  request?: CapabilityRequestFacts;
-  /** See {@link CapabilityInvocationContext.space}. Always set by `registry.invoke`. */
-  space?: SpaceInCall;
-  /** Process-authenticated caller resolved by the server boundary. */
-  /** See {@link CapabilityInvocationContext.mcpServer}. */
-  mcpServer?: McpServerId;
-  serverPrincipal?: ServerPrincipalProof;
-  /** Abort only this capability call. */
-  signal?: AbortSignal;
-  /** Authenticated live authority established before approval and invocation. */
-  preflight?: CapabilityPreflightResult;
-  /** Verified program-selected agent; absent for runtime and public MCP callers. */
-  connectorAgentId?: string;
-  /** Server-known connector entry surface used only for immutable usage attribution. */
-  connectorSurface?: 'mcp' | 'rest' | 'cli';
-  /** The calling server's hand-registered tools; only the request tool receives it. */
-  handTools?: HandToolReach;
-}
+import type {
+  CapabilityHandlerContext,
+  CapabilityInvocationContext,
+} from './context/invocation-context.js';
+export type {
+  CapabilityHandlerContext,
+  CapabilityInvocationContext,
+  CapabilityPreflightResult,
+  HandToolReach,
+} from './context/invocation-context.js';
 
 /**
  * Observer invoked after each capability invocation, for attribution and audit.
@@ -539,6 +184,22 @@ export interface CapabilityRegistry {
    */
   invoke(id: string, input: unknown, context?: CapabilityInvocationContext): Promise<unknown>;
   /**
+   * The member gate (spec `member-checks` §7.1) for a capability a route performs
+   * itself (`authorizeCapability`), the same gate `invoke` runs: the space from the
+   * one builder, the capability door's caller, every area the input names. `null`
+   * where the gate does not run (an agent computer); otherwise allowed with the
+   * member, or refused with what to tell the caller.
+   *
+   * @param id - The capability the caller is about to perform.
+   * @param input - Raw input; its areas are read from the parsed value when it parses.
+   * @param context - Who is calling.
+   */
+  memberGateFor(
+    id: string,
+    input: unknown,
+    context: CapabilityInvocationContext
+  ): MemberGateVerdict | null;
+  /**
    * Produce the serializable catalog: every capability with its Zod schemas
    * converted to JSON Schema, a fresh `generatedAt`, and a stable
    * `catalogVersion` content hash.
@@ -570,6 +231,14 @@ export interface CapabilityRegistry {
    */
   onChange(listener: (version: number) => void): () => void;
 }
+
+/** What the member gate answered for one call, as the registry hands it on. */
+export type MemberGateVerdict =
+  | { readonly allowed: true; readonly member: GateMember }
+  | {
+      readonly allowed: false;
+      readonly refusal: { readonly error: string; readonly code: string };
+    };
 
 /**
  * Compose one immutable {@link CapabilityRegistry} from the given domains,
@@ -604,6 +273,24 @@ export function composeRegistry(
   spaceOf: () => SpaceInCall | null = spaceInCall
 ): CapabilityRegistry {
   const packageReviews = createPackageReviewContinuations();
+  /**
+   * The member gate for one call, on every path that runs it (`invoke` and
+   * `memberGateFor`), so both ask it the same way. Not on an agent computer (§5.3).
+   * Its refusal line is written as the caller, the way the handler's writes are.
+   */
+  const gateMember = (
+    capability: CapabilityDefinition,
+    parsed: unknown,
+    supplied: CapabilityInvocationContext,
+    space: SpaceInCall
+  ): MemberGateVerdict | null =>
+    memberGateRuns()
+      ? memberGate(capability, parsed, capabilityCaller(supplied), space, (line) =>
+          runAsAgent(supplied.identity, supplied.sessionId, () => recordAudit(line), {
+            inSession: supplied.mcpServer === 'in-session',
+          })
+        )
+      : null;
   const byId = new Map<string, CapabilityDefinition>();
   const mcpToolNames = new Map<string, string>();
   const cliVerbs = new Map<string, string>();
@@ -783,6 +470,21 @@ export function composeRegistry(
         listeners.delete(listener);
       };
     },
+    memberGateFor(id, input, context) {
+      const capability = gateViewOf(lookup(id));
+      if (!capability) {
+        throw new Error(`Capability registry: no capability registered for id "${id}".`);
+      }
+      const space = spaceOf();
+      if (!space) return { allowed: false, refusal: SPACE_NOT_FOUND };
+      const parsed = capability.input.safeParse(input);
+      return gateMember(
+        capability,
+        parsed.success ? parsed.data : input,
+        { ...context, space },
+        space
+      );
+    },
     async invoke(id, input, context) {
       // The space, from the one builder on every call; never the caller's (member-checks §5.2).
       // A named space that cannot be resolved is refused, never answered as private.
@@ -830,6 +532,11 @@ export function composeRegistry(
       // value, so hashing anything else (the raw body, or a re-parse) would make
       // the binding cover something other than what runs.
       const parsed = capability.input.parse(input);
+      // The member gate (member-checks §7.1): once, for every caller, trusted callers
+      // included, on every area this call touches, before anything a refused caller
+      // could learn from (`gateMember`).
+      const gate = gateMember(capability, parsed, supplied, space);
+      if (gate && !gate.allowed) throw new CapabilityToolError(gate.refusal);
       // Before the gate, so no level, card or saved "Always allow" reaches it
       // (DOR-4060). A trusted caller is the person at the app, never an agent.
       const early = supplied.trusted
@@ -844,8 +551,14 @@ export function composeRegistry(
       // Always a real object, so a handler can read `context.approval` without
       // guarding for an absent context on every call site. The adapter facts
       // and the caller ride through on either branch (`context/surface.ts`);
-      // the space the call acts in is the registry's own answer.
-      const surface = { ...surfaceContext(supplied), space, ...barContext };
+      // the space the call acts in is the registry's own answer, and the member
+      // rides only on a call the member gate allowed.
+      const surface = {
+        ...surfaceContext(supplied),
+        space,
+        ...(gate?.allowed ? { member: gate.member } : {}),
+        ...barContext,
+      };
       let rememberPackageReview: ReturnType<typeof packageReviews.gate>['remember'] | undefined;
       const invocationContext: CapabilityHandlerContext = supplied.trusted
         ? { trusted: supplied.trusted, ...surface }

@@ -171,6 +171,11 @@ export const AuditEventSchema = z
     summary: z.string(),
     visibility: AuditVisibilitySchema,
     participants: z.array(z.string()).optional(),
+    /**
+     * `'outside'` on an allowed call by a caller the member directory made no member of
+     * (spec `member-checks` §7.2); absent for a member and on every older row.
+     */
+    member: z.literal('outside').optional(),
     prevHash: z.string(),
     hash: z.string(),
   })
