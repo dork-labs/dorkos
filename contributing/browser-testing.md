@@ -460,7 +460,7 @@ To drive it by hand, start a throwaway server on a free port and link from the a
 DORK_HOME=$(mktemp -d) NODE_ENV=development DORKOS_PORT=7342 DORKOS_HOST=127.0.0.1 \
   DORKOS_BOUNDARY=$PWD DORKOS_TEST_RUNTIME=true DORKOS_TEST_RUNTIME_DOE=true \
   node apps/server/node_modules/tsx/dist/cli.mjs apps/server/src/index.ts
-curl -X POST localhost:7342/api/cloud/link/start -H 'content-type: application/json' -d '{}'
+curl -X POST localhost:7342/api/cloud/link-flows -H 'content-type: application/json' -d '{}'
 open 'http://127.0.0.1:7342/api/test/fake-cloud/approve?code=DORK-2F7Q'
 curl localhost:7342/api/cloud/credits   # "ready": true, doe "wired"
 ```

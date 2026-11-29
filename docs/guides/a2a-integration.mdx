@@ -58,7 +58,7 @@ A2A clients start by fetching an **Agent Card**: a JSON document describing what
 
 ### Fleet card
 
-`GET /.well-known/agent-card.json` returns a single card that represents your whole DorkOS fleet. This is the spec-standard discovery path (`AGENT_CARD_PATH`). The pre-spec `/.well-known/agent.json` path is kept as a legacy alias during the transition.
+`GET /.well-known/agent-card.json` returns a single card that represents your whole DorkOS fleet. This is the spec-standard discovery path (`AGENT_CARD_PATH`). The older `/.well-known/agent.json` address no longer answers, so point any A2A client at `/.well-known/agent-card.json`.
 
 </Step>
 <Step>

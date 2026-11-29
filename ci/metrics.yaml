@@ -89,6 +89,15 @@ tracked:
       main, read by `pnpm check:computer-wall` (DOR-5158). It only goes down; each
       seam step lowers it and `--update` locks the drop in. Read by hand from the
       baseline; not computed by the daily collector.
+  - id: tracked.owner-checks-counted
+    unit: count
+    definition: >-
+      The owner tests still to move: the sum of the `counted` entries (classes a
+      and d) in apps/server/eslint-rules/owner-checks.baseline.json on main, read
+      by `pnpm check:owner-checks` (DOR-5331, spec member-checks §11). It only goes
+      down; each moving step of DOR-5150 lowers it and `--update` locks the drop
+      in, until it is empty. Read by hand from the baseline; not computed by the
+      daily collector.
   - id: tracked.import-boundary-allowance
     unit: count
     definition: >-

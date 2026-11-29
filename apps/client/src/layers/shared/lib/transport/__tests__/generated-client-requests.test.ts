@@ -45,6 +45,17 @@ const conn = createConnectorMethods(base);
 const relay = createRelayMethods(base, window1);
 const mcp = createMcpMethods(base);
 const accounts = createAccountMethods(base);
+const documentSave = {
+  documentId: 'doc-1',
+  eventId: '10000000-0000-4000-8000-000000000001',
+  incarnation: {
+    v: 1 as const,
+    documentId: 'doc-1',
+    physicalOpenedAt: '2026-10-15T00:00:00.000Z',
+    channelCreatedAt: '2026-10-15T00:00:00.000Z',
+    generation: 'a'.repeat(64),
+  },
+};
 const stdio = { transport: 'stdio' as const, command: 'npx', args: [], env: {} };
 const input = {
   leaseId: 'l1',
@@ -159,19 +170,19 @@ const plain: Record<string, () => Promise<unknown>> = {
     perms.getPermissionHistory({ agentId: 'a 1', cursor: 'c', limit: 5 }),
   'POST /api/permissions/history/e%2F1/reversal {}': () => perms.undoPermissionChange('e/1'),
   // Cloud. The bodyless writes send no body, as they always have.
-  'POST /api/cloud/link/start': () => cloud.startCloudLink(),
-  'GET /api/cloud/link/status': () => cloud.getCloudLinkStatus(),
+  'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
+  'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),
   'POST /api/cloud/link/cancel': () => cloud.cancelCloudLink(),
-  'POST /api/cloud/unlink': () => cloud.unlinkCloud(),
+  'DELETE /api/cloud/account-link': () => cloud.unlinkCloud(),
   'GET /api/cloud/status': () => cloud.getCloudStatus(),
-  'POST /api/cloud/link/check': () => cloud.checkCloudLink(),
+  'POST /api/cloud/account-link/checks': () => cloud.checkCloudLink(),
   'GET /api/cloud/offers': () => cloud.getCloudOffers(),
   'POST /api/cloud/seats/s%2F1/assign {"subject":{"kind":"user","id":"u1"}}': () =>
     cloud.assignCloudSeat('s/1', { kind: 'user', id: 'u1' }),
   'POST /api/cloud/billing/portal {}': () => cloud.createCloudBillingSession('portal'),
   'POST /api/cloud/billing/checkout {"skuId":"k1"}': () =>
     cloud.createCloudBillingSession('checkout', 'k1'),
-  'POST /api/cloud/account/export': () => cloud.requestCloudAccountExport(),
+  'POST /api/cloud/account/exports': () => cloud.requestCloudAccountExport(),
   'POST /api/cloud/account/deletion': () => cloud.requestCloudAccountDeletion(),
   'PUT /api/cloud/credits/default {"runtime":"codex","useCredits":true}': () =>
     cloud.setCloudCreditsDefault('codex', true),
@@ -179,9 +190,8 @@ const plain: Record<string, () => Promise<unknown>> = {
     cloud.startHostedCommunity({ idempotencyKey: 'k', name: 'Team' }),
   'POST /api/cloud/communities/c%2F1/keep {"expectedHeldCommunityIds":["c2"]}': () =>
     cloud.keepHostedCommunity('c/1', ['c2']),
-  'POST /api/cloud/communities/c%2F1/restore': () => cloud.restoreHostedCommunity('c/1'),
-  'POST /api/cloud/communities/moves/m%2F1/upload': () =>
-    cloud.retryHostedCommunityMoveUpload('m/1'),
+  'POST /api/cloud/communities/c%2F1/restorations': () => cloud.restoreHostedCommunity('c/1'),
+  'PUT /api/cloud/communities/moves/m%2F1/file': () => cloud.retryHostedCommunityMoveUpload('m/1'),
   // Connectors. A paged list asks for its first page at the full page size.
   'GET /api/connectors/providers': () => conn.getConnectorProviders(),
   'PUT /api/connectors/providers/a%2Fb/credential {"secret":"s"}': () =>
@@ -280,6 +290,39 @@ const plain: Record<string, () => Promise<unknown>> = {
   'GET /api/templates': () => system.getTemplates(),
   'POST /api/config/mcp/rotate-token': () => system.rotateMcpLocalToken(),
   'POST /api/config/mcp/reveal-token': () => system.revealMcpLocalToken(),
+  // Workbench, capabilities, runtime setup and activity. A flag or filter goes out only when set.
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r","path":"a b.html"}': () =>
+    system.createServeUrl('/r', 'a b.html'),
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r"}': () => system.createServeUrl('/r'),
+  'POST /api/workbench/sign {"kind":"proxy","port":5173}': () => system.createProxyUrl(5173),
+  'POST /api/workbench/port-checks {"port":5173}': () => system.probeLoopbackPort(5173),
+  'PUT /api/files/content {"cwd":"/r","path":"a.md","content":"x","expectedHash":"h1"}': () =>
+    system.writeFile('/r', 'a.md', 'x', { expectedHash: 'h1' }),
+  // A save that names its document sends both preconditions and `documentSave`, in this order.
+  [`PUT /api/files/content ${JSON.stringify({ cwd: '/r', path: 'a.md', content: 'x', expectedContent: 'old', documentSave })}`]:
+    () => system.writeFile('/r', 'a.md', 'x', { expectedContent: 'old', documentSave }),
+  'PATCH /api/config {"a":{"b":1}}': () => system.updateConfig({ a: { b: 1 } }),
+  'GET /api/models': () => system.getModels(),
+  'GET /api/models?sessionId=s1&runtime=codex&account=a+1&cwd=%2Fr': () =>
+    system.getModels({ sessionId: 's1', runtime: 'codex', account: 'a 1', cwd: '/r' }),
+  'GET /api/capabilities': () => system.getCapabilities(),
+  'GET /api/capabilities/catalog?detail=full&limit=200': () => system.getCapabilityCatalog(),
+  'GET /api/capabilities/catalog?detail=full&limit=200&area=rooms': () =>
+    system.getCapabilityCatalog({ area: 'rooms' }),
+  'GET /api/runtimes/doe/inference': () => system.getDoeInference(),
+  'GET /api/runtimes/opencode/provider': () => system.getOpenCodeDirectSetup(),
+  'GET /api/runtimes/a%2Fb/credential': () => system.getRuntimeKeyStatus('a/b'),
+  'GET /api/activity': () => system.listActivityEvents(),
+  'GET /api/activity?limit=5&before=2026-01-02T00%3A00%3A00Z&categories=a%2Cb&actorType=agent&actorId=a+1&since=2026-01-01T00%3A00%3A00Z':
+    () =>
+      system.listActivityEvents({
+        limit: 5,
+        before: '2026-01-02T00:00:00Z',
+        categories: 'a,b',
+        actorType: 'agent',
+        actorId: 'a 1',
+        since: '2026-01-01T00:00:00Z',
+      }),
   // Relay connections. A paged list asks for its first page at the full page size.
   'GET /api/relay/adapters?limit=200': () => relay.listRelayAdapters(),
   'GET /api/relay/adapters/catalog?limit=200': () => relay.getAdapterCatalog(),

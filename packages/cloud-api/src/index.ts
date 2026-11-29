@@ -40,5 +40,6 @@ export * from './community-seats.js';
 export * from './hub-wake.js';
 export * from './hub-last-wake.js';
 export * from './wake-pass.js';
+export * from './front-door.js';
 export * from './directory.js';
 export * from './step-up.js';

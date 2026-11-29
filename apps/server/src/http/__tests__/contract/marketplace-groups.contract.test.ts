@@ -281,9 +281,9 @@ contractSuite('marketplace groups', [
     },
   },
   {
-    name: 'DELETE /api/marketplace/sources/:name refuses an agent',
+    name: 'DELETE /api/marketplace/sources?name= refuses an agent',
     method: 'DELETE',
-    path: '/api/marketplace/sources/personal',
+    path: '/api/marketplace/sources?name=personal',
     headers: AGENT,
     expect: { status: 403, body: SOURCE_REFUSAL('remove') },
   },
@@ -760,7 +760,7 @@ async function keepOnlyLocalSources(
     await setup(
       server,
       'DELETE',
-      `/api/marketplace/sources/${encodeURIComponent(source.name)}`,
+      `/api/marketplace/sources?name=${encodeURIComponent(source.name)}`,
       undefined,
       headers
     );
@@ -849,7 +849,7 @@ describe('contract: the marketplace groups, driven by hand (login off)', () => {
 
       await check(server, {
         method: 'DELETE',
-        path: '/api/marketplace/sources/scratch-never-added',
+        path: '/api/marketplace/sources?name=scratch-never-added',
         expect: { status: 204, body: '' },
       });
     },
@@ -1210,14 +1210,14 @@ describe('contract: the marketplace groups with login on', () => {
       expect(added.status).toBe(201);
       await check(server, {
         method: 'DELETE',
-        path: '/api/marketplace/sources/contract',
+        path: '/api/marketplace/sources?name=contract',
         headers: { ...apiKey, ...AGENT },
         expect: { status: 403, body: SOURCE_REFUSAL('remove') },
       });
       const removed = await call(
         server,
         'DELETE',
-        '/api/marketplace/sources/contract',
+        '/api/marketplace/sources?name=contract',
         undefined,
         cookie
       );

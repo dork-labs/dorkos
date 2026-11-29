@@ -86,11 +86,11 @@ export function createCloudMethods(baseUrl: string) {
   return {
     // The bodyless writes send no body, as they always have; their routes read none.
     startCloudLink(): Promise<StartLinkResult> {
-      return api.call('cloud.startLink', {});
+      return api.call('cloud.start_link_flow', {});
     },
 
     getCloudLinkStatus(): Promise<CloudLinkStatus> {
-      return api.call('cloud.getLinkStatus', {});
+      return api.call('cloud.get_account_link', {});
     },
 
     cancelCloudLink(): Promise<CloudLinkStatus> {
@@ -98,7 +98,7 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     unlinkCloud(): Promise<{ ok: boolean }> {
-      return api.call('cloud.unlink', {});
+      return api.call('cloud.unlink_account', {});
     },
 
     getCloudStatus(): Promise<CloudLinkSummary> {
@@ -106,7 +106,7 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     checkCloudLink(): Promise<CloudLinkSummary> {
-      return api.call('cloud.checkLink', {});
+      return api.call('cloud.check_account_link', {});
     },
 
     getCloudPlan(): Promise<CloudPlanResponse> {
@@ -181,7 +181,8 @@ export function createCloudMethods(baseUrl: string) {
 
     requestCloudAccountExport(): Promise<CloudAccountExportResponse> {
       return refusalOrAnswer(
-        async () => (await api.call('cloud.exportAccount', {})) as CloudAccountExportResponse
+        async () =>
+          (await api.call('cloud.request_account_export', {})) as CloudAccountExportResponse
       );
     },
 
@@ -274,7 +275,7 @@ export function createCloudMethods(baseUrl: string) {
       const path = { communityId };
       return refusalOrAnswer(
         async () =>
-          (await api.call('cloud.restoreCommunities', { path })) as CloudCommunityRestoreResponse
+          (await api.call('cloud.restore_community', { path })) as CloudCommunityRestoreResponse
       );
     },
 
@@ -318,8 +319,7 @@ export function createCloudMethods(baseUrl: string) {
     retryHostedCommunityMoveUpload(moveId: string): Promise<CloudCommunityMoveResponse> {
       const path = { moveId };
       return refusalOrAnswer(
-        async () =>
-          (await api.call('cloud.uploadCommunitiesMoves', { path })) as CloudCommunityMoveResponse
+        async () => (await api.call('cloud.send_move_file', { path })) as CloudCommunityMoveResponse
       );
     },
   };
