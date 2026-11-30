@@ -149,6 +149,7 @@
     "DELETE /api/connectors/mini-app-access/:approvalId": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "account-decision",
       "reason": "An answer to what waits on a person, on the hand route's own terms."
     },
     "DELETE /api/connectors/providers/:provider/credential": {
@@ -158,11 +159,13 @@
     "POST /api/connectors/reviews/:reviewRequestId/decision": {
       "reach": "handler-rules",
       "rules": ["no-yes"],
+      "bar": "account-decision",
       "reason": "An answer to an agent’s request: a no from Wi-Fi runs; a yes is refused there. Its batch proves deny-runs."
     },
     "PUT /api/connectors/sessions/:sessionId/connections/:connectionId": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "account-decision",
       "reason": "An answer to what waits on a person, on the hand route's own terms."
     },
     "DELETE /api/devices/sessions/:id": {
