@@ -20,34 +20,26 @@ import type { RoomTriggerDispatcher } from '../room-trigger.js';
 /**
  * Tier 1's verdict on one collection, or `null` to let it through.
  *
- * Weighed once, when the waiting run is let go (`waiting-runs.ts`), so the loop reads as
- * "decide, then account for the decision" — the accounting is three calls that
- * must all happen together, and burying them under four early returns is how
- * one of them gets missed.
+ * Weighed once per waiting run (`waiting-runs.ts`): when it is let go, or when
+ * a run due in the same moment picks for it, which judges it first.
  *
  * @param collection - The burst being weighed.
- * @param agentsIn - Per-room agent rosters memoised for this sweep.
  */
 export function routeCollection(
   self: RoomTriggerDispatcher,
-  collection: RoomCollection,
-  agentsIn: Map<string, ReadonlySet<string>>
+  collection: RoomCollection
 ): NonNullable<RoutingVerdict> | null {
   const { room, authorId } = collection;
   if (!collection.entries.every((held) => held.reason === 'window')) return null;
   if (room.archived || self.deps.store.getMember(room.id, authorId) === null) return null;
 
-  let agentMembers = agentsIn.get(room.id);
-  if (!agentMembers) {
-    const members = self.deps.store.listMembers(room.id);
-    const records = self.deps.authors.getMany(members.map((member) => member.authorId));
-    agentMembers = new Set(
-      members
-        .map((member) => member.authorId)
-        .filter((memberId) => records.get(memberId)?.kind === 'agent')
-    );
-    agentsIn.set(room.id, agentMembers);
-  }
+  const members = self.deps.store.listMembers(room.id);
+  const records = self.deps.authors.getMany(members.map((member) => member.authorId));
+  const agentMembers = new Set(
+    members
+      .map((member) => member.authorId)
+      .filter((memberId) => records.get(memberId)?.kind === 'agent')
+  );
 
   // ONE registry read for the whole burst. Every message's author, not the
   // roster's: a burst can carry a post by somebody who has since left, and a

@@ -21,16 +21,16 @@
  *    long as the chatter lasted, which is the opposite of "collect, do not drop",
  *    so the slide stops at {@link ROOM_BURST_MAX_WAIT_MS} after the first message.
  *
- * 2. **A held collection is not a queue, and the difference is the claim.** An
- *    agent already mid-turn — in this room, or in another one that shares its
- *    checkout — keeps its collection parked until that turn's claim releases;
- *    nothing schedules it, nothing orders it against another agent, and no
- *    second turn is ever started beside the first. This domain has declined a
- *    scheduler twice (ADR 260726-170125) and still does: what is stored is what
- *    the agent has not read yet, which is a fact about the room rather than a
- *    plan about the future. One agent's own waiting rooms ARE ordered against
- *    each other — oldest first, promotable by the person — and that is ordering
- *    somebody's own unanswered messages, not arbitration between agents.
+ * 2. **A waiting collection is a run, and nothing else schedules it.** An
+ *    agent already mid-turn, in this room or in another one that shares its
+ *    checkout, keeps its collection waiting as a saved run until admission
+ *    lets it go (its slot frees); nothing orders it against another agent,
+ *    and no second turn is ever started beside the first. What is stored is
+ *    what the agent has not read yet, which is a fact about the room rather
+ *    than a plan about the future. One agent's own waiting rooms ARE ordered
+ *    against each other (their place, promotable by the person), and that is
+ *    ordering somebody's own unanswered messages, not arbitration between
+ *    agents.
  *
  * 3. **A collection is keyed `(room, agent)` and NOT by thread**, so a burst can
  *    mix a thread reply with a channel post. The turn takes the scope of the
@@ -48,29 +48,20 @@
  *    would split one person's half-second of typing into two turns, and the
  *    disclosure DOR-1207 built is exactly what makes the cheaper answer honest.
  *
- * 4. **A message survives losing its collection; a PENDING TURN does not.** The
- *    two halves of that are worth separating, because only the first is a
- *    guarantee.
+ * 4. **A message survives losing its collection, and so does its turn.**
  *
  *    The MESSAGE is safe. A collection is a marker of what the next turn is FOR
  *    — the messages themselves are committed room entries, and they stay behind
  *    the agent's read cursor until a turn is actually shown them, so the ambient
  *    window (spec §8.3) delivers them whenever the next turn runs. That is why
- *    dropping the oldest entry when a parked collection overflows costs only its
+ *    dropping the oldest entry when a waiting collection overflows costs only its
  *    MARKS — `arrivedDuringPrevTurn`, and the `gathered` heading that says the
  *    turn owes it an answer — rather than the line itself, and why a halt can
  *    drop every collection outright. The dropped line arrives as ambient
  *    background instead of as a question, which is the honest cost of a cap
  *    somebody set: it is still read, and it is no longer counted.
  *
- *    The pending TURN is process memory, and a restart loses it. Nothing here is
- *    persisted: a server that goes down holding a parked collection comes back
- *    with an unread message and no turn owed for it, so it is answered when the
- *    next post triggers that agent rather than on its own. That is the same
- *    exposure the claim map has (`room-trigger.ts`) and it is recorded in
- *    `.claude/rules/room-conduct.md`'s known gaps rather than worked around
- *    here — durability for this would be the scheduler this domain has declined
- *    twice, and it should be argued as one.
+ *    The pending turn is the saved run, so a restart keeps it too.
  *
  *    The third way a collection ends is neither: a message the guard refuses
  *    when the batch runs is DISCARDED on purpose, and visibly — see
@@ -81,10 +72,9 @@
  * once, and each later one joins it (`RoomLine.addTrigger`), so a restart inside
  * the window loses nothing. What this module keeps is the rule for when that
  * run's turn may be let go ({@link collectDueAt}), which is exactly the window
- * above; the sweep that used to run collections is the turn port's worker, and
- * a collection held behind a busy agent is a run waiting on a slot.
+ * above; the turn port's worker lets it go, and a collection held behind a
+ * busy agent is a run waiting on a slot.
  *
-
  * @module server/services/rooms/room-collect
  */
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';

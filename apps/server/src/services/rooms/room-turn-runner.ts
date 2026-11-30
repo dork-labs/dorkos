@@ -25,9 +25,10 @@
  * - **`content` is the message, and nothing else.** Where the turn is happening
  *   rides the room block's `context` (`room_context`, ADR-0273).
  *
- * - **A busy chat ends the run at once** (`endIfBusy`): it comes back `busy`, and
- *   the room frees its claim, rewinds its cursor and tries again on its own
- *   backoff, as it always has. Its own last turn's tail is waited out (DOR-1230).
+ * - **A busy chat ends an aside's or a hand-off seat turn's run at once**
+ *   (`endIfBusy`): it comes back `busy`. A room trigger's waiting run, handed
+ *   over by the turn port that let it go, waits in line instead (T10b). Its own
+ *   last turn's tail is waited out (DOR-1230).
  *
  * - **Every way a turn can produce no answer is reported, not logged** (DOR-621,
  *   ADR 260726-170127): a busy chat, a failed turn and a turn that outruns the

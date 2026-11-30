@@ -31,9 +31,9 @@ import type { RoomTurnHandOver } from './room-turn-port.js';
  * the only live record that an agent is working, so three readers depend on it
  * today, and holding it for the whole turn changed what each of them sees:
  *
- * 1. {@link claimBusyWith} — whether this agent is at a ceiling, and where. A
- *    late turn is still running, so a fresh trigger for it is held until this
- *    claim releases rather than started beside it on the same session.
+ * 1. A waiting run let go for this member (`room-trigger/waiting-runs.ts`). A
+ *    late turn is still running, so its next run goes back in line until this
+ *    claim releases rather than starting beside it on the same session.
  * 2. {@link RoomTriggerDispatcher.workingIn} — `room_context.working`. A late
  *    turn is still reported there, because it is still work.
  * 3. {@link RoomTriggerDispatcher.activeTurnFor} — the provenance an agent's own
@@ -570,8 +570,8 @@ export function claimsWorkingIn(
  * on any timestamp the sweep can see.
  *
  * Deduplicated, and NOT room-scoped. An agent holds at most
- * `rooms.maxConcurrentTurnsPerAgent` claims at once (`claimBusyWith`'s second
- * ceiling, eight at the most), so the set is small; and answering
+ * `rooms.maxConcurrentTurnsPerAgent` turns at once (the slots' agent ceiling,
+ * `limits/room-slots.ts`, eight at the most), so the set is small; and answering
  * install-wide is the conservative direction, which is the one to be wrong in
  * when the cost of the other is a deleted working directory.
  *

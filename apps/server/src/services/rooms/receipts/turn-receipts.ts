@@ -85,8 +85,7 @@ export class TurnReceipts {
   }
 
   /**
-   * Take one message's receipt off for one agent. Its retry count stays: only
-   * {@link forgetRetry} ends that, so a release racing a retry never resets it.
+   * Take one message's receipt off for one agent.
    *
    * @param roomId - The room.
    * @param authorId - The agent.
@@ -103,9 +102,8 @@ export class TurnReceipts {
   }
 
   /**
-   * Take one agent's receipts off, up to and including `upToSeq`. A message the
-   * room is still waiting on a busy agent for keeps its receipt, unless the
-   * agent has read it since, which answers it and cancels the retry.
+   * Take one agent's receipts off, up to and including `upToSeq`. A message
+   * after it, which a newer waiting run still owes, keeps its receipt.
    *
    * @param key - The `(room, agent)` key.
    * @param upToSeq - The newest message whose receipt comes off.

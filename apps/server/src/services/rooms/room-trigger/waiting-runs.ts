@@ -353,7 +353,16 @@ export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
   ) {
     endedWaiting(self, hold, why);
   }
-  self.endHold(hold, why === 'expired' ? 'expired' : why === 'left' ? 'left' : 'refused');
+  // Answered (settled or superseded) is a hold that started; a cancel says why.
+  const end =
+    run.status !== 'cancelled'
+      ? 'started'
+      : why === 'expired'
+        ? 'expired'
+        : why === 'left'
+          ? 'left'
+          : 'refused';
+  self.endHold(hold, end);
   self.settleRun(run.id);
 }
 
@@ -516,7 +525,7 @@ function gatedOut(self: RoomTriggerDispatcher, collection: RoomCollection): bool
   if (self.deps.responseGate() === 'off') return false;
   let verdict: ReturnType<RoomTriggerDispatcher['routeCollection']> = null;
   try {
-    verdict = self.routeCollection(collection, new Map());
+    verdict = self.routeCollection(collection);
   } catch (err) {
     logger.warn('[rooms] the response gate could not judge a message, so the turn ran', {
       roomId: collection.room.id,

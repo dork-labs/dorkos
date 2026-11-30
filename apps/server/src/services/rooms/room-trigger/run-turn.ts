@@ -75,9 +75,9 @@ export async function runOneInDispatch(
       cwd,
       entry,
       working: self.workingFor(room.id),
-      // The cursor as it stood before the claim moved it. The stored row has
-      // already advanced past this entry, so reading it here would describe
-      // an empty window every time (room-participation spec §8.3).
+      // The cursor as it stood when the turn was claimed. The run moves the
+      // stored row past this entry at `started`, so reading it later would
+      // describe an empty window (room-participation spec §8.3).
       lastReadSeq: target.lastReadSeq,
       // Both halves of what is left to spend, resolved together so they can
       // never disagree about whether anything is counting.
@@ -199,13 +199,9 @@ export async function runOneInDispatch(
       },
     });
 
-    // A REFUSAL IS NOT A READING. The claim moved this agent's cursor to the
-    // triggering entry on the assumption that the turn would be SHOWN what sits
-    // behind it — but `busy` is the runner declining before any model ran, so
-    // nothing was shown and nothing was read. Left forward, the whole backlog
-    // is permanently invisible, and the notice this outcome writes ("send it
-    // again when Ana is free") invites a message that would land ABOVE the
-    // advanced cursor and arrive with no context at all.
+    // A REFUSAL IS NOT A READING. `busy` is the runner declining before any
+    // model ran, so nothing was shown and nothing was read: a cursor that moved
+    // anyway goes back, or the whole backlog behind it would be invisible.
     if (result.unanswered === 'busy') self.rewindClaimCursor(room, entry, target);
     // Anything but a busy refusal launched on this session, so a moved seat's
     // one-shot launch is spent.

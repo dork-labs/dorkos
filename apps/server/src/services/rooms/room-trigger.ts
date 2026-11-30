@@ -94,22 +94,19 @@
  *    §10.4). Between a post and a turn sits `room-collect.ts`: messages for one
  *    `(room, agent)` pair gather for `rooms.collectDebounceMs` and become ONE
  *    turn, and a message that lands while the agent is already working here is
- *    held rather than refused — the claim's release runs a turn for it, framed
- *    as having arrived while the agent was working. Three people talking at once
+ *    held rather than refused — it waits as a saved run and goes when the
+ *    turn's slot frees, framed as having arrived while the agent was working. Three people talking at once
  *    get one considered answer instead of three rushed ones, and the running
  *    turn is never cancelled or re-prompted.
  *
  *    **The other ceiling holds too, and no longer refuses** (ADR 260818-234541,
  *    which amends 260726-170125 on exactly this point). An agent working in
  *    another room is working in another checkout, so no second turn starts —
- *    but the message is kept, the blocking claim's release re-arms every room
- *    waiting on that working directory, and the turn runs in the room that
- *    ASKED. Neither hold is a queue: what is stored is what the agent has not
- *    read yet, rather than a plan for a turn that is already scheduled. What a
- *    cross-room hold adds is a promise to a person, and it is made only on the
- *    room's ephemeral lane — which dies with the process that could keep it, so
- *    a restart cannot leave a durable line saying an answer is coming when none
- *    is.
+ *    but the message is kept as a waiting run, the blocking turn's freed slot
+ *    wakes every run waiting on that agent, and the turn runs in the room that
+ *    ASKED (T10b). What a cross-room hold adds is a promise to a person, made
+ *    on the room's ephemeral lane: the run survives a restart, and its held
+ *    indicator is restated from the slots when they are rebuilt.
  *
  * 7. **Stopping is a control action, and it is the one thing here that is not
  *    a reaction to a message.** {@link RoomTriggerDispatcher.halt} interrupts
@@ -267,11 +264,10 @@ export class RoomTriggerDispatcher {
    * and the peek already has a row for it. A second indicator under the same
    * author would draw one agent twice.
    *
-   * Process memory, like the claim it waits behind. A restart forgets it, the
-   * message stays behind the agent's read cursor and reaches it on the next turn
-   * as ambient context, and nothing durable was ever written that a restart could
-   * make untrue — see `.claude/rules/room-conduct.md` on why a room trigger is
-   * never a durable queue row.
+   * Process memory, a view of a waiting run (T10b), which is what survives a
+   * restart; nothing durable is written here that a restart could make untrue —
+   * see `.claude/rules/room-conduct.md` on why a room trigger is never a
+   * durable queue row.
    */
   readonly held = new Map<string, HeldRecord>();
 
@@ -537,7 +533,7 @@ export class RoomTriggerDispatcher {
     // ONE clock reading for the whole message, threaded to every agent it
     // reached. See {@link CollectInput.arrivedAt}: two readings a microsecond
     // apart can straddle a millisecond boundary, and a message that addressed
-    // two agents would then be answered by them in two different sweeps — the
+    // two agents would then be answered by them in two different moments — the
     // second triggered by the first's reply rather than by the message itself.
     // The run record's clock when there is one, which reads its deadlines.
     const arrivedAt = this.line?.now() ?? Date.now();
@@ -643,11 +639,8 @@ export class RoomTriggerDispatcher {
     return candidates.headroomFor(this, roomId, depth);
   }
 
-  routeCollection(
-    collection: RoomCollection,
-    agentsIn: Map<string, ReadonlySet<string>>
-  ): NonNullable<RoutingVerdict> | null {
-    return batchRouting.routeCollection(this, collection, agentsIn);
+  routeCollection(collection: RoomCollection): NonNullable<RoutingVerdict> | null {
+    return batchRouting.routeCollection(this, collection);
   }
 
   routedEntry(
@@ -886,8 +879,8 @@ export class RoomTriggerDispatcher {
    * every test green. It was measured.
    *
    * The clear is here for what changes underneath it. A claim already outlives
-   * its own turn (a late answer holds it while the collector parks the next
-   * message behind it, RP8), and the day something delivers twice under one claim
+   * its own turn (a late answer holds it while the member's next waiting run goes
+   * back in line behind it, RP8), and the day something delivers twice under one claim
    * a standing mark would swallow an answer nobody had spoken for — silently, in
    * somebody else's room. Binding the mark to one delivery makes that impossible
    * structurally, instead of by an argument about claim lifetimes that the next
@@ -1332,6 +1325,24 @@ export class RoomTriggerDispatcher {
   }
 
   /**
+   * Who a turn's context says is working here: the claims, and the members whose
+   * run came due in the same moment and is about to claim ({@link comingUp}).
+   *
+   * @param roomId - The room being described.
+   */
+  workingFor(roomId: string): RoomWorkingClaim[] {
+    const working = this.workingIn(roomId);
+    const named = new Set(working.map((claim) => claim.authorId));
+    for (const [runId, soon] of this.comingUp) {
+      const hold = this.line?.holdOf(runId);
+      if (hold?.roomId !== roomId || named.has(soon.authorId)) continue;
+      working.push(soon);
+      named.add(soon.authorId);
+    }
+    return working;
+  }
+
+  /**
    * Who is mid-turn in one room right now, whatever cascade they are answering.
    *
    * Presence, and only presence. An agent that can see a colleague is already on
@@ -1364,24 +1375,6 @@ export class RoomTriggerDispatcher {
    * @returns One row per agent mid-turn there, oldest claim first. Empty when the
    *   room is idle.
    */
-  /**
-   * Who a turn's context says is working here: the claims, and the members whose
-   * run came due in the same moment and is about to claim ({@link comingUp}).
-   *
-   * @param roomId - The room being described.
-   */
-  workingFor(roomId: string): RoomWorkingClaim[] {
-    const working = this.workingIn(roomId);
-    const named = new Set(working.map((claim) => claim.authorId));
-    for (const [runId, soon] of this.comingUp) {
-      const hold = this.line?.holdOf(runId);
-      if (hold?.roomId !== roomId || named.has(soon.authorId)) continue;
-      working.push(soon);
-      named.add(soon.authorId);
-    }
-    return working;
-  }
-
   workingIn(roomId: string): RoomWorkingClaim[] {
     return claimsWorkingIn(this.claimed, roomId);
   }
@@ -1568,19 +1561,10 @@ export class RoomTriggerDispatcher {
    * 2. **The notice is written before the claim is released.** Releasing
    *    publishes `done`, and an indicator that vanishes ahead of the entry
    *    explaining it is a room going quiet for no visible reason.
-   * 3. **The collection is dropped before the claim is released.** Be exact
-   *    about this one, because the tempting version of the comment overstates
-   *    it: releasing a claim resumes a held collection by arming a
-   *    `setTimeout(0)`, and nothing in THIS method awaits after the release — so
-   *    a drop moved below it would still delete the collection before any sweep
-   *    could run, and every test here stays green. It was measured. The order is
-   *    defence in depth for what changes underneath it: `halt` already awaits an
-   *    interrupt per claim between its own release calls, which is where the
-   *    same mistake really does answer the messages the person pressed Stop
-   *    over, and the day anything is awaited below the release here this method
-   *    inherits that. `room-per-agent-stop.test.ts` pins the drop as happening
-   *    while the claim is still held, so a future `await` cannot silently
-   *    reorder it.
+   * 3. **The waiting run is taken back before the claim is released**, so the
+   *    claim's release, which wakes the line, can never let it go and answer
+   *    the messages the person pressed Stop over. `room-per-agent-stop.test.ts`
+   *    pins the order.
    *
    * Nothing here reads any other key. The other agents' claims and collections
    * are never enumerated, which is what makes "the others keep working" a
@@ -1588,10 +1572,10 @@ export class RoomTriggerDispatcher {
    *
    * **A HELD agent can be stopped too**, and it is the same act at a smaller
    * scope: nothing is running here to interrupt, so what the person stops is
-   * this conversation waiting. The dropped collection goes through
-   * {@link RoomTriggerDispatcher.settleCollection}, so its held indicator is
-   * released rather than standing until the next republish tick, and the room
-   * writes the `unstarted` line. The turn in the room that was in the way is
+   * this conversation waiting. Its waiting run is taken back
+   * ({@link RoomTriggerDispatcher.endHold}), so its held indicator is released
+   * rather than standing until the next republish tick, and the room writes
+   * the `unstarted` line. The turn in the room that was in the way is
    * NOT touched — that is the refusal `specs/room-hold-when-busy` was right to
    * make, and `Open where it's working` is still the one-click path to it.
    *
