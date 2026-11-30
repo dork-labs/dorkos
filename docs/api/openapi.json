@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.144.0",
+    "version": "0.144.1",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device needs one, with one exception for now: a browser reaching a Docker container through its published port, while the container runs with `DORKOS_ALLOW_INSECURE_BIND` and has no owner account yet. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
