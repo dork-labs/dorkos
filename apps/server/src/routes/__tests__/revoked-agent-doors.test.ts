@@ -8,15 +8,13 @@
  *
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-
-// The `/api` chain's host guard and session gate read the login setting: off.
-vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined), set: vi.fn() },
-}));
-
+import { initConfigManager } from '../../services/core/config-manager.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
@@ -57,6 +55,15 @@ const server = listeningServer(
 );
 
 describe('a revoked agent on the moved doors', () => {
+  // The real config store in a throwaway home: the `/api` chain's host guard and
+  // session gate read the login setting, which is off on a fresh install.
+  let home: string;
+  beforeAll(() => {
+    home = mkdtempSync(join(tmpdir(), 'dorkos-revoked-doors-'));
+    initConfigManager(home);
+  });
+  afterAll(() => rmSync(home, { recursive: true, force: true }));
+
   it.each([
     ['patch', '/api/notifications/n-1', { read: true }],
     ['post', '/api/push/subscriptions', { endpoint: 'https://push.example/1', keys: {} }],
