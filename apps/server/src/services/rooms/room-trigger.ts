@@ -1171,18 +1171,33 @@ export class RoomTriggerDispatcher {
     this.claimed.set(key, claim);
     this.publishPresence(claim, 'working');
     this.publishWorkingCount(claim.roomId, before);
-    if (this.republishing === null) {
-      this.republishing = setInterval(
-        outsideAuditScope(() => this.republishPresence()),
-        PRESENCE_REPUBLISH_MS
-      );
-      // A heartbeat is not a reason for the process to stay alive: an unref'd
-      // interval lets a CLI that has finished exit while a room still holds a
-      // claim, instead of hanging for ten seconds at a time on a timer whose
-      // only job is to repaint a screen nobody is watching. Optional-called like
-      // its sibling in `room-turn-runner.ts`, which does not assume a Node timer.
-      this.republishing.unref?.();
-    }
+    this.keepBeating();
+  }
+
+  /**
+   * Run the presence beat while anything is shown: a live claim, or a message
+   * held for a busy agent. A hold restored from its saved run after a restart
+   * has no claim here, and the client lets a sign it is not told again fade.
+   */
+  keepBeating(): void {
+    if (this.republishing !== null) return;
+    this.republishing = setInterval(
+      outsideAuditScope(() => this.republishPresence()),
+      PRESENCE_REPUBLISH_MS
+    );
+    // A heartbeat is not a reason for the process to stay alive: an unref'd
+    // interval lets a CLI that has finished exit while a room still holds a
+    // claim, instead of hanging for ten seconds at a time on a timer whose
+    // only job is to repaint a screen nobody is watching. Optional-called like
+    // its sibling in `room-turn-runner.ts`, which does not assume a Node timer.
+    this.republishing.unref?.();
+  }
+
+  /** Stop the presence beat once nothing is shown: no claim and no hold. */
+  stopBeatingIfIdle(): void {
+    if (this.republishing === null || this.claimed.size > 0 || this.held.size > 0) return;
+    clearInterval(this.republishing);
+    this.republishing = null;
   }
 
   releaseOwnClaim(key: string, dispatchId: string, outcome: ClaimOutcome): void {

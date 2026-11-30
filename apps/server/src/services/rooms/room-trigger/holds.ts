@@ -58,6 +58,8 @@ export function noteHold(
       : { ...open, behindRoomId: busy.blocking.roomId };
   self.held.set(key, record);
   self.publishHold(record, 'held');
+  // Restated on the beat for as long as it waits, claim or none (T10b-2).
+  self.keepBeating();
   // A NEW wait changes what every other waiting room can say: `othersWaiting`
   // is the only thing that decides whether "Answer here first" is offered, and
   // it has just become true for all of them. Restated now rather than left to
@@ -118,6 +120,7 @@ export function releaseHold(
   const record = self.held.get(key);
   if (record === undefined) return;
   self.held.delete(key);
+  self.stopBeatingIfIdle();
   logger.info('[rooms] a message that was waiting on a busy agent stopped waiting', {
     roomId: record.roomId,
     authorId: record.authorId,

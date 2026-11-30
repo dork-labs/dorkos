@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(rooms): a room turn cut by a restart carries on, built by its room (DOR-5537)'
+  - 'fix(rooms): a waiting message keeps its held sign after a restart, from its saved run'
 ---
 
 ### Changed
