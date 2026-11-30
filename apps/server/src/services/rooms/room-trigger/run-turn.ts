@@ -235,6 +235,12 @@ export async function runOneInDispatch(
       // the room's patience would otherwise hold a room dispatch open for up
       // to `rooms.lateReplyCeilingMinutes` to post nothing at the end of it.
       outcome = 'halted';
+      // Stop landed while this turn was being launched, and the chat turned out busy: its
+      // run went back in line, where the halt no longer looks. Take it back, so the room
+      // starts no later turn from what was asked before Stop (DOR-5555).
+      if (result.unanswered === 'busy' && target.port) {
+        self.line?.withdraw(target.port.runId, 'halted');
+      }
       // The runner's contract is resolve-or-reject, so a promise nobody reads
       // is still a rejection somebody must catch — the room simply is not
       // listening to this one any more. The turn itself keeps streaming into
