@@ -1,20 +1,16 @@
 /**
  * The `create_extension` tool's handler (DOR-3068): where an agent's new mini
  * app is created, whether its approval records the agent as its author, and
- * the Activity entry a Trusted approval leaves. Split from `extension-tools.ts`,
- * which defines the tool and re-exports these names.
+ * the Activity entry a Trusted approval leaves. The capability in
+ * `./builder-tool-capabilities.ts` runs it (C9b). The deny helpers, the
+ * proposer's name and the turn's marks come through
+ * `AgentToolDeps.extensionsReach` (`./builder-tool-reach.ts`); with nothing
+ * wired it refuses and creates nothing (Security S4).
  *
- * @module services/runtimes/claude-code/mcp-tools/extension-create-tool
+ * @module services/extensions/builder-tools/create-extension-tool
  */
-import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { jsonContent } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { resolveProposerName } from '../../../tasks/task-provenance.js';
-import { turnReadOutsideWords } from '../../../core/turn-power/outsider-turn.js';
-import {
-  ownExtensionsDeniable,
-  ownExtensionsHeldByMark,
-  ownExtensionsReadOnlyMessage,
-} from '../folder-settings/agent-extensions-deny.js';
+import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 
 /**
  * Which session is creating an extension, read at CALL time (the SDK rekeys a
@@ -33,6 +29,10 @@ export type ExtensionCreatorResolver = () => {
   ceilinged?: boolean;
   /** Whether the calling chat is set to Full autonomy. */
   chosenFull?: boolean;
+  /** Set when neither the calling session nor a verified agent is known: an outsider's turn. */
+  outsider?: boolean;
+  /** Set when an agent identity was presented but DorkOS could not verify it. */
+  unverified?: boolean;
 };
 
 /**
@@ -70,6 +70,18 @@ export function createCreateExtensionHandler(
     if (!manager) {
       return jsonContent({ error: 'Extension system is not available' }, true);
     }
+    // Unwired, the deny helpers cannot say whether the agent's own folder may be written:
+    // refuse rather than create past them (Security S4).
+    const reach = deps.extensionsReach;
+    if (!reach) {
+      return jsonContent(
+        {
+          error: 'Creating a mini app has nothing wired to check where it may go.',
+          code: 'CREATE_EXTENSION_UNWIRED',
+        },
+        true
+      );
+    }
 
     const template = (args.template ?? 'dashboard-card') as
       'dashboard-card' | 'right-panel-tab' | 'command' | 'settings-panel' | 'data-provider';
@@ -79,28 +91,43 @@ export function createCreateExtensionHandler(
       // The creating agent's folder: its extension is created there, and keeps
       // path trust only while it runs separately inside it (DOR-3068).
       const creator = resolveCreator?.();
+      // An agent DorkOS could not verify has no folder it may be trusted with, and the scope
+      // argument must not stand in for one: nothing is created and nothing approves (C9b-7).
+      if (creator?.unverified === true) {
+        return jsonContent({
+          status: 'not_created',
+          reason: 'agent_unverified',
+          message:
+            "DorkOS couldn't confirm which agent is asking, so it created nothing. Try again.",
+        });
+      }
       const agentPath = creator?.agentPath;
       // A turn whose file tools may not write the agent's own folder (DOR-4851) gets the rule and
       // the route that works instead: a copy made there now could never be changed this turn,
       // and its id would stand in the way of the same app published to the personal marketplace.
       if (
         agentPath &&
-        ownExtensionsDeniable(agentPath) &&
-        (creator?.ceilinged === true || ownExtensionsHeldByMark(creator?.sessionId, agentPath))
+        reach.ownExtensionsDeniable(agentPath) &&
+        (creator?.ceilinged === true ||
+          reach.ownExtensionsHeldByMark(creator?.sessionId, agentPath))
       ) {
         return jsonContent({
           status: 'not_created',
           reason: 'own_folder_read_only',
-          message: ownExtensionsReadOnlyMessage(),
+          message: reach.ownExtensionsReadOnlyMessage(),
         });
       }
       // New code follows the agent's level (DOR-3440): at Full it approves itself with one
       // Activity line. Below Full, under a ceiling or holding a Wi-Fi mark (a raise, which a mark
       // still holds back), it waits for a person and is pinned to its files, so an edit waits again.
+      // A turn that carries the outsider mark, or read outside words, or that nobody can name,
+      // never approves its own mini app, at Full or not: it waits for a yes from someone other
+      // than the asker (C9b-7). The mark is read by the session, or wide by the agent without one.
       const approves =
         creator?.chosenFull === true &&
         creator.ceilinged !== true &&
-        !turnReadOutsideWords(creator.sessionId, agentPath);
+        creator.outsider !== true &&
+        !reach.turnReadOutsideWords(creator.sessionId, agentPath);
       const result = await manager.createExtension({
         name: args.name,
         description: args.description,
@@ -110,7 +137,7 @@ export function createCreateExtensionHandler(
         ...(agentPath ? { agentHome: agentPath, recordAuthor: approves } : {}),
       });
       if (result.autoApproved) {
-        const name = (await resolveProposerName(agentPath)) ?? 'An agent';
+        const name = (await reach.resolveProposerName(agentPath)) ?? 'An agent';
         await deps.activityService?.emit({
           actorType: 'agent',
           actorLabel: name,

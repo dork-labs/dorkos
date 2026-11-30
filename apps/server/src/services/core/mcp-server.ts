@@ -5,7 +5,6 @@ import { resolveSenderIdentity } from '../runtimes/claude-code/mcp-tools/relay-h
 import { registerSessionTools } from './external-mcp/session-tools.js';
 import { registerRelayTools } from './external-mcp/relay-tools.js';
 import { registerBindingTools } from './external-mcp/binding-tools.js';
-import { registerExtensionTools } from './external-mcp/agent-extension-tools.js';
 import { registerDorkOsResources } from './mcp-resources/index.js';
 import type { MarketplaceMcpDeps } from '../marketplace-mcp/marketplace-mcp-tools.js';
 import { registerCapabilitiesAsMcpTools } from './external-mcp/capability-mcp-tools.js';
@@ -140,7 +139,6 @@ export function createExternalMcpServer(
   registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);
   registerBindingTools(registrar, deps);
-  registerExtensionTools(registrar, deps);
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
   const capabilityRegistry =

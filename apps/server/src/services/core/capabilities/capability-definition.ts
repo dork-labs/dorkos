@@ -565,6 +565,21 @@ export class CapabilityToolError extends Error {
 }
 
 /**
+ * A capability result that is plain text, not JSON: the MCP adapters emit it as
+ * the one text block, word for word, as a hand tool that answered with text did
+ * (`get_extension_api`'s reference, C9b). A class, as {@link CapabilityToolError}
+ * is one, so no wire payload can claim to be one.
+ */
+export class CapabilityTextResult {
+  /**
+   * Wrap the text a capability answers with.
+   *
+   * @param text - The text, emitted as it is.
+   */
+  constructor(readonly text: string) {}
+}
+
+/**
  * The MCP text-content envelope a hand-written tool handler returns: one or
  * more text blocks carrying the JSON-encoded payload, flagged on failure.
  */

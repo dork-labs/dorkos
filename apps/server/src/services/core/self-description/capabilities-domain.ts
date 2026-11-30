@@ -96,8 +96,8 @@ export const UNREGISTERED_TOOL_FAMILIES: readonly string[] = [
   // `relay` left with C9b-3: the chat-connection tools (`relay_*_adapter(s)`) are in it too.
   // `trace` left with C9b-4: `relay_get_trace` and `relay_get_metrics` are in it.
   // `mesh` left with C9b-5: the eight `mesh_*` tools are in it.
+  // `extension` left with C9b-7: the six mini app builder tools are in it.
   'binding',
-  'extension',
 ];
 
 /**

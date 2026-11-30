@@ -34,6 +34,7 @@ import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capa
 import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
+import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -94,6 +95,12 @@ describe('term 1: a closed list', () => {
       'accounts_usage',
       'accounts_probe',
       'create_agent',
+      'get_extension_api',
+      'list_extensions',
+      'get_extension_errors',
+      'create_extension',
+      'reload_extensions',
+      'test_extension',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
@@ -143,6 +150,7 @@ describe('term 1: a closed list', () => {
       ...meshAgentToolsDomain.capabilities,
       ...runtimesAccountToolsDomain.capabilities,
       ...agentsCreateAgentToolsDomain.capabilities,
+      ...extensionBuilderToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
@@ -171,6 +179,12 @@ describe('term 1: a closed list', () => {
       ['runtimes.read_account_usage', 'accounts_usage'],
       ['runtimes.probe_account_usage', 'accounts_probe'],
       ['agents.create_agent', 'create_agent'],
+      ['extensions.get_extension_api', 'get_extension_api'],
+      ['extensions.list_extensions', 'list_extensions'],
+      ['extensions.get_extension_errors', 'get_extension_errors'],
+      ['extensions.create_extension', 'create_extension'],
+      ['extensions.reload_extensions', 'reload_extensions'],
+      ['extensions.test_extension', 'test_extension'],
     ]);
   });
 });

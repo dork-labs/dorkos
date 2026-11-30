@@ -1,9 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
-import {
-  createListExtensionsHandler,
-  createCreateExtensionHandler,
-} from '../../runtimes/claude-code/mcp-tools/extension-tools.js';
+import { createListExtensionsHandler } from '../builder-tools/builder-tools.js';
+import { createCreateExtensionHandler } from '../builder-tools/create-extension-tool.js';
+import { createBuilderToolReach } from '../../../startup/agent-tool-reach/builder-tool-reach.js';
 import type { ExtensionRecordPublic, ExtensionManifest } from '@dorkos/extension-api';
 import type { ExtensionManager } from '../extension-manager.js';
 import type { ActivityService } from '../../activity/activity-service.js';
@@ -69,6 +68,7 @@ function createDeps(extensionManager?: ExtensionManager): AgentToolDeps {
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
     defaultCwd: '/test',
     extensionManager,
+    extensionsReach: createBuilderToolReach(),
   };
 }
 
