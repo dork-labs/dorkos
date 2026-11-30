@@ -82,6 +82,7 @@
 ^apps/server/src/services/(workspace|audit|heartbeats|session/fleet|work-graph|session/claims)/
 ^apps/server/src/services/core/agent-computer/
 ^apps/server/src/startup/steps/capabilities\.ts$
+^apps/server/src/startup/steps/capability-wiring/
 ^apps/server/src/startup/describe-approval-capability\.ts$
 ^packages/shared/src/(child-environment|project-environment)\.ts$
 ^packages/cli/src/(lib/project-env|env)\.ts$
