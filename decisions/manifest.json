@@ -8309,6 +8309,18 @@
         "apps/server/src/services/rooms/reseat/**",
         "apps/client/src/layers/features/status/**"
       ]
+    },
+    {
+      "id": "261130-185525",
+      "slug": "agent-email-on-its-own-domain-and-supplier",
+      "title": "Agent email runs on its own domain and its own supplier, apart from the app's own mail, with a second supplier kept ready",
+      "status": "proposed",
+      "created": "2026-11-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": [],
+      "affects": ["packages/cloud-api/**"]
     }
   ]
 }

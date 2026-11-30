@@ -25,7 +25,7 @@ Security read the trust rules on 2026-11-25 and agreed them, with edits that are
 
 What is the architect's design for those answers, not yet confirmed by him rule by rule: rules 2, 6, 8, 10 and 11; where a published mini app's server half runs and the sealed box (the rest of rule 7); and the three stages under "How it is built".
 
-**Amends**, each of which stays Accepted:
+**Amends**, each of which stays Accepted. (The three cases below were withdrawn on 2026-11-30; see the amendment of that date. They are kept here as the record of what was decided on 2026-11-25.)
 
 - [261015-042933](261015-042933-everything-is-a-space-hubs-space-servers-and-agent-computers.md): its rule 3 says a person's DorkOS in the cloud runs no agents. That stands. It gains one job: it holds the pages that person published, and it runs a published mini app's server half in a sealed box of its own.
 - [261124-194115](261124-194115-your-mac-is-the-home-of-your-private-space.md): its consequence that the cloud holds "the agents such a person chooses to run in the cloud, and nothing else" gains one more case. The cloud may also hold the pages that person published.
@@ -69,11 +69,44 @@ In three stages, each useful by itself:
 2. **Mini apps with a server half, in the sealed box.** A leaderboard, a sign-up sheet, a shared tracker.
 3. **Mini apps that reach their publisher, by a grant.** A customer form that sends the founder's agent a message.
 
+## Amendment (2026-11-30): the hosted home is a service of its own, DorkOS Publish
+
+Operator decision, 2026-11-30. The eleven rules above stand, except what rule 3 and the sentence under the first paragraph of the Decision call a page's home on the hosted side. What changes is where a page lives there, and the order of the work.
+
+1. **The hosted home of published pages is a service of its own, named DorkOS Publish.** It keeps and serves published pages apart from every DorkOS server. A person's DorkOS in the cloud no longer holds pages or runs a published mini app's server half; rule 3's "the person's DorkOS in the cloud" now reads "DorkOS Publish, on the person's account". A page still has one home and no second copy, and its owner can still download it or take it down. Pages stay up while a person's DorkOS sleeps, so nothing wakes for a viewer.
+2. **Why a service of its own.** Published pages face the open web and may run code an agent wrote. That is a different trust level and a different lifetime from a DorkOS server, which is the test for a new service (`AGENTS.md`, "Where the system is going", rule 2).
+3. **The contract is public and the service is not.** How a DorkOS publishes, updates, lists, sets who can open, and takes down a page on DorkOS Publish is a public contract in this repo, beside the hosted contract in `packages/cloud-api`. The service is built in the private repo and depends on that contract, never the other way. The app still builds, tests and runs without it.
+4. **A server a person runs can still publish with no hosted service**, as rule 3 says. It does so by answering the same contract. That is a later step with its own design; it is no longer built first.
+5. **DorkOS is one client.** Publishing stays defined once as capabilities (rule 6). Those capabilities make the copy, ask for the yes and write the audit record on the DorkOS side, then call the contract. A tool that is not DorkOS may call the contract too, with a key for its account.
+6. **Our own use comes first, and people outside come last.** The first users are our own accounts. Sign-up from outside waits for the abuse controls of rule 11, and for a card on file, a way to report every page, scanning, and a way to switch off one page or one account.
+7. **From the first day:** nobody publishes without an account, every page asks not to be indexed, and one switch takes a page or an account down.
+8. **The first stage is narrower and comes sooner.** Static pages and docs, versions under one link, and three ways in for a viewer: a link sent by email to people on a page's list, a password, and anyone with the link. It does not wait for the items the specification listed as needed first, since the service stands apart from the app. Rule 4 holds: a new page is private. Mini apps with a server half and their own data (stage 2) and grants (stage 3) follow in the order above, in a sealed box on DorkOS Publish.
+9. **Who may publish at first** is a key for one of our own accounts. Sign-in with the hosted account replaces it in the second stage.
+10. **Pages are served from `dork.page`**, each page on a name of its own under it (operator, 2026-11-30). Rule 7 binds it: it is apart from the app's domain and the sign-in's, and it is used for nothing else. It needs its own entry in the Public Suffix List before any link is promised to last, so that no page can read or set another page's cookies.
+11. **A person with only a Mac can publish** once the app publishes through the contract and they have an account on the hosted service. Rule 3's last sentence now applies only to a person with no such account.
+
+### For the first stage
+
+These are settled so its builder does not have to guess. Each is a requirement on the contract (DOR-5568).
+
+- **Where the contract lives:** in `packages/cloud-api`, with the rest of what the app needs to reach the hosted side.
+- **Who makes the copy** before the app is a client: the tool that calls the contract. The service still applies the limits, the allowed file types, and the rule that a file whose name says it holds a secret is refused.
+- **The record of what happened:** the service keeps its own record of every publish, update, change of who can open, pin and takedown, with the key that did it. When the app is the client, the app's audit trail records it too, as rule 6's capabilities do.
+- **The emailed link** is sent by the hosted service's own mail, never by an agent's address. It is short-lived, works once, and is limited in how often one address may ask. Adding an address to a page's list widens who can open it, so rule 5's yes applies when an agent does it.
+- **How the owner opens a private page** in the first stage: the same emailed link, as the first address on the page's list. The handoff from the app comes when the app is a client.
+- **Keys** are given out by hand to our own accounts, one for each account, and one switch ends a key. The service's operator holds the switch that takes down a page or an account.
+
+**What was already built for the withdrawn design.** The contract and the server already carry a content host for a person's DorkOS in the cloud, a report call and a takedown command (DOR-5418). They are removed under DOR-5569. Other records that still describe the withdrawn design are brought in line under DOR-5570.
+
+**What this changes in the records this one amends.** The cases added on 2026-11-25 to ADRs `261015-042933`, `261124-194115` and `261125-113808` (a person's DorkOS in the cloud may hold the pages that person published, and run a published mini app's server half) are withdrawn. Those three records read as they did before 2026-11-25: a person's DorkOS in the cloud holds no published pages.
+
+**What this changes in the specification.** `specs/publish-and-share/` was written for a page store and a page server inside the DorkOS server. Its amendment note of the same date says which parts stand as requirements on the service and which are cut again before any step is built.
+
 ## Where this departs from the choices of 2026-10-06
 
 - **Private first.** The earlier plan made free pages public and findable by search, and private pages a paid feature. The operator's rule on 2026-11-25 is to follow the standard, and comparable products start a new page private. So every new page is private, whatever the account, and who can see a page is no longer tied to what is paid. What is free and what is paid is not decided here, and no file in this repo names prices; the pricing page announces them.
 - **No "keep it live" at first.** The October research offered a switch that kept a published doc syncing as it was edited. This record ships versions and "show the newest" first, and leaves live syncing to the live shared docs item.
-- **The cloud holds published pages.** The October research ended with "no publish host by default". Since then a person's DorkOS in the cloud became the home of their cloud agents, and this record makes it the home of their pages too.
+- **The cloud holds published pages.** The October research ended with "no publish host by default". Since then a person's DorkOS in the cloud became the home of their cloud agents, and this record makes it the home of their pages too. (Withdrawn 2026-11-30: the home is DorkOS Publish.)
 - **A mini app with a server half can be published.** The October research said an app with a server half is not something to publish and should be moved like an agent. The operator's rule on 2026-11-25 is that a published mini app is a live app, so its server half runs on the page's home, in a sealed box (rules 7 and 8).
 
 ## Consequences
@@ -82,13 +115,13 @@ In three stages, each useful by itself:
 
 - A founder's agents can build tools the founder's customers use, not only tools the founder uses: a published mini app works for someone who has never heard of DorkOS.
 - An agent can do the whole job: build the tool, publish it, and report the link. Someone with the say decides who sees it.
-- One rule covers where things live: an agent in the cloud and a published page each have one always-on home and no sync.
+- One rule covers where things live: an agent in the cloud and a published page each have one always-on home and no sync. (Since 2026-11-30 a page's home on the hosted side is DorkOS Publish; it still has one home and no sync.)
 - A copy a viewer takes is a way for a mini app to spread from one DorkOS to another.
 
 ### Negative
 
 - A person with only a Mac cannot publish until they have an always-on home.
-- Running other people's use of a mini app is real work: a sealed box for each published app that has a server half, limits on what it may use, and a way to stop one that misbehaves. On the hosted service that is DorkOS Cloud's half, through `packages/cloud-api`, contract first.
+- Running other people's use of a mini app is real work: a sealed box for each published app that has a server half, limits on what it may use, and a way to stop one that misbehaves. On the hosted service that is DorkOS Cloud's half, through `packages/cloud-api`, contract first. (Since 2026-11-30 the box runs on DorkOS Publish, not on a person's DorkOS in the cloud.)
 - A person's DorkOS in the cloud runs no agents. That still holds, since a mini app is not an agent, but it now runs published mini apps' server halves. This record amends ADR `261015-042933` to say so, and roadmap item 13 says so. `meta/PRINCIPLES.md` and the story's line about your own DorkOS in the cloud follow when it is built.
 - A separate web address, a sandbox, reporting, scanning and takedown must land before public listing.
 - A page is a copy, so a person can forget that an old version is still out. The app has to show what is published, to whom, and which version.
