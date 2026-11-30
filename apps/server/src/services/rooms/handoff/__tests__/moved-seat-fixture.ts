@@ -21,6 +21,7 @@ import { ChatMessageService } from '../../../session/chat-messages/chat-message-
 import type {
   DispatchSessionMessageOpts,
   DispatchSessionMessageResult,
+  LaunchCapFull,
 } from '../../../session/launch/launch-session.js';
 import { RoomSessionLedger } from '../../session-bindings/room-session-ledger.js';
 import { turnsOver } from '../../../session/chat-messages/__tests__/chat-turns.fixture.js';
@@ -171,8 +172,8 @@ export function chatServiceOn(
     chatTitle: async () => null,
     sessionCwd: async () => undefined,
     isBusy: async () => false,
-    turns: turnsOver(async (opts): Promise<DispatchSessionMessageResult> => {
-      if (edges.launchFull?.()) return { refused: 'LAUNCH_CAP_FULL', message: 'Launch cap full.' };
+    turns: turnsOver(async (opts): Promise<DispatchSessionMessageResult | LaunchCapFull> => {
+      if (edges.launchFull?.()) return { capFull: true, message: 'Launch cap full.' };
       dispatched.push(opts);
       const messageId = opts.messageId ?? 'unset';
       return {

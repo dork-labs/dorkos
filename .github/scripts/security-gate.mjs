@@ -216,7 +216,9 @@ function hasApproval(review, sensitive, botUserId) {
 }
 
 /** How a PR run's result starts when the PR is only waiting; the job still succeeds. */
-export const WAITING_PREFIX = 'Waiting for Security:';
+// Not "Waiting for Security": no PR waits for Security unless the lens can't
+// settle it, and `pr-gates`, not this status, decides the merge (Nov 30).
+export const WAITING_PREFIX = 'security-review is waiting:';
 
 /**
  * Whether a Security label is acceptable to leave unjudged while `hold` is on:
@@ -645,7 +647,7 @@ async function checkPullRequestOnce(
     );
   if (verdict.waiting)
     return {
-      said: `${WAITING_PREFIX} ${verdict.waiting} on ${sha}. security-review decides; it is not success yet`,
+      said: `${WAITING_PREFIX} ${verdict.waiting} on ${sha}. This record is not success yet; pr-gates decides the merge`,
     };
   return { said: computed ? 'no security paths (computed)' : 'Security status verified' };
 }
@@ -982,7 +984,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       // run and a line in its summary. It approves nothing (DOR-4459).
       if (said.startsWith(WAITING_PREFIX)) {
         waiting = said;
-        console.log(`::notice title=security-gate is waiting, not approved::${said}`);
+        console.log(
+          `::notice title=security-review is waiting; pr-gates decides the merge::${said}`
+        );
       }
     } else if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
       // The base-copy writer is security-verdict.mjs, in its own workflow and

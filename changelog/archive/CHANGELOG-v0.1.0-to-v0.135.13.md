@@ -1,7 +1,161 @@
-# Changelog archive: v0.1.0 – v0.135.11
+# Changelog archive: v0.1.0 – v0.135.13
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.135.13] - 2026-11-17
+
+> DorkOS 0.135.13 adds a monthly spend limit for apps that charge per use, and makes a mini app's messages limit what an agent can do, like anyone else's. The Agent browser gets one ⋯ menu, a label that says who has the page, and the usual browser keys.
+
+### Note for people upgrading
+
+- **An agent's paid app actions now ask you first, at every level, Full included, even ones you picked for that agent.** This covers apps that charge per use, such as Apify, OpenAI, Twilio or Firecrawl, and GitHub Models calls. They run without asking only once you set a monthly limit and a price per run for that app. Set the limit in **Connections**, under **Spending**, and the price on the app's page. (DOR-4204)
+- **A mini app's messages now limit the turn they start, like a message from someone else.** This also covers messages you write through a mini app, for now. (DOR-4587, DOR-4594)
+- **If DorkOS can't read the version saved in your settings, it now stops and leaves the file unchanged.** It shows the file's path. Fix the `version` value in that file, or put back a saved copy, then restart DorkOS. If DorkOS names retired settings in your settings file, remove only those, then restart. (DOR-4341, DOR-4479)
+- In the Agent browser, Disconnect is now called **Close browser**, in the new ⋯ menu. (DOR-4429)
+- **If you connect mail:** an agent with Read and write on a mail app can send mail without asking you. A message from someone else on Telegram, Slack, in a room or from a mini app makes that turn ask you first or refuse the send, but mail and web pages the agent reads don't count yet. Give a mail app Read unless you need your agents to send. A check before mail to someone new comes in a later release. (DOR-4446)
+- **Check your Approvers list.** DorkOS knows a Telegram or Slack message is from you only when your own ID is on that connection's **Approvers** list. If it isn't, your own messages count as someone else's, and your agent won't send through a connected app for you from there. Open **Connections**, open the chat app's settings, and add your ID under **Access Control**. If you can already message the bot privately, your ID is in the **DM Allowlist** right above it. This only helps in a private chat with the bot: in a group chat, every message counts as someone else's, yours too. (DOR-4453)
+- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
+- If you run DorkOS from the command line, you can go back to the old behavior: set `DORKOS_MARK_STRANGER_TURNS=false` and restart. A mini app's messages still limit the turn either way. The Mac app has no setting for this yet. (DOR-4453)
+- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
+- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
+- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
+- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
+
+### Security
+
+- A mini app's reply in a room, a message it sends to one of your agents, and a chat it starts now limit the turn they start, like a message from someone else. In that turn, a send or delete through a connected app asks you first, and the agent can't raise its own access. (DOR-4587, DOR-4594)
+- In a room, when an agent passes on words from someone else or from a mini app, the turn its post starts is limited too, even after DorkOS restarts. (DOR-4587)
+- You can set a monthly limit on what agents spend through apps that charge per use. A paid action you picked for an agent runs without asking when you've set that app's price and the run fits the limit. At the limit, paid actions your agents run stop until you raise the limit or the month resets. (DOR-4204)
+- Setting or raising the limit, and setting or lowering an app's price, asks you to confirm it's you. Only you can change them. Agents can't, and a device signed in over Wi-Fi can't either. (DOR-4204)
+- A paid action never runs in a turn that read a message from someone else. When one waits on your yes, Telegram or Slack only tells you to answer in DorkOS. There's nothing to tap there. (DOR-4204)
+- An agent can now change another agent's setup files, such as a hook or its settings, without you opening a terminal. You see the whole file on a card and say yes first, unless you set this one action to Allowed. It only writes inside that agent's `.claude` folder, and a turn that read a message from someone else can't use it. (DOR-4266)
+- In a one-on-one chat, the canvas only shows files from the agent's own folder. An agent that tries to open another file there is told so by name, and that it can read the file and show you what's in it, or copy it into its folder. (DOR-3519)
+- When a site you typed without https:// doesn't answer in time, the Agent browser says it didn't respond instead of trying plain http. When it does open a site over plain http, "Not secure" in the address bar says why, and the agent is told the page isn't secure. (DOR-4450)
+
+### Added
+
+- **Connections has a Spending section.** Set the monthly limit there, and see how much agents spent this month and which apps it went to. You get a notice when agents have used 80% of the limit, and another when they reach it. (DOR-4204)
+- Actions that cost money say "Spends money", with a coins icon, in the app's action list and on its row in Connections. For an app that charges per use, you can set your best guess of what one run costs on its page. The limit counts each run at that price. (DOR-4204)
+- When an agent's paid action needs your yes, the card shows what one run costs, or that the price is unknown, and how much is left this month, or that no limit is set. It has **Allow once** and **Don't allow**. Only you can allow it, and not from Wi-Fi. (DOR-4204)
+- **Login & security shows when a remote tool last used each API key.** It counts tool (MCP) use from another device. Other API calls with the key aren't counted yet. (DOR-4206)
+- **The Agent browser knows the usual browser keys.** ⌘L, ⌘R and ⌘⇧C work in the browser's bar, and inside the page in the Mac app. ⌘[ and ⌘] go back and forward, and Esc stops a load, from the browser's bar. Inside the page those keys stay the page's, as in Chrome. Esc in the browser never closes the side panel around it. The matching Windows and Linux keys work too. (DOR-4432)
+- Reloading, stopping or typing an address in the Agent browser while an agent uses it takes the page for you in one step. The agent can't see or use the page until you hand it back. (DOR-4428)
+
+### Changed
+
+- **The Agent browser has a ⋯ menu at the end of its controls.** It lists the chat's pages, copies the address, opens the page in your own browser, forgets saved sign-ins and closes the browser. On a phone it opens as a sheet. The tab list and the Saved sign-ins row no longer sit above the page, so the page has more room. (DOR-4429)
+- The browser on the canvas has the same ⋯ menu. For a web page it copies the address and opens the page in your own browser, and its notices use the same words: Open in your browser. (DOR-4435)
+- The Agent browser shows who has the page in one small label beside the address: the agent, Paused, Your turn, You or Only you. Press it for Take over, Pause agent, Resume agent or Hand back. When an agent asks you to sign in or finish a step, the label turns orange and says Your turn. Press it to see the real site the page is on. (DOR-4428)
+- When the Agent browser has no page to show, it says why in one short block in the middle of the panel, instead of a pile of notes at the top. A new empty page says "Type an address or a search above." With the browser closed, forgetting saved sign-ins is one small link. (DOR-4433)
+- Before you approve a schedule, its card says where it will run: the agent's folder and its path, a private copy of the agent's project, DorkOS's default folder, or a fresh private folder for each run. (DOR-4067)
+- A Claude Code schedule set to Never ask can now see which chats are running, read a schedule's past runs, see when each agent last worked, and read an agent's heartbeat. It sees no chat titles, run summaries or heartbeat summaries, and it can't use these in a turn that read a message from someone else. Everything else stays refused. (DOR-3971)
+
+### Fixed
+
+- When an agent is paused, your message stays in the box until you resume it and press Send. Messages from other chats leave it there. Held messages name the pause in the queue, in Activity and on the sender's receipt. (DOR-4348)
+- An agent named "You" or "Your turn" shows in quotes in the Agent browser's label, so its name never reads like the label's own words. (DOR-4428)
+- A mini app no longer loses the error reply when a request is too large. (DOR-4152)
+- A Codex agent calls the page you share with it the Agent browser, like every other agent. The Agent browser guide uses the app's names, says when it uses your installed Google Chrome, and lists the versions this release pins. (DOR-3219)
+
+### Going back
+
+0.135.13 adds three database tables for the spend limit. To go back, install 0.135.12. It ignores them and starts normally. Settings need no change.
+
+- There is no spend limit. A paid action you gave an agent runs without the paid-action card again, nothing counts what it spends, and the Spending section and "Spends money" marks are gone.
+- Answer any waiting paid-action card before you go back.
+- Spend-limit notices don't show in the 0.135.12 Inbox. The bell can still count them until you mark everything read.
+- A mini app's messages no longer limit the turn they start.
+- If 0.135.12 can't read the version saved in your settings, it saves a copy of the file and starts with default settings, keeping only your privacy and permission choices.
+- If you come back to 0.135.13 later, the limit and prices you set are still there. Paid actions run while you were on 0.135.12 aren't counted in that month's total.
+
+## [0.135.12] - 2026-11-16
+
+> DorkOS 0.135.12 lets "Read and write" change things in every app connected through Composio, while deletes, sharing, money and other risky actions stay one-by-one picks. It also runs each app's screens in a frame of their own, limits what an agent can do when someone else writes in a chat, and wakes agents before their promises are due.
+
+### Note for people upgrading
+
+- **"Read and write" on an app drops to Read once.** It used to give only Read on every app except Gmail and Google Calendar. Now it can change things, so DorkOS lowers each saved "Read and write" on other apps connected through Composio to Read, one time, and shows a notice for each account. To let an agent change things there, open **Connections** and choose Read and write again. Gmail and Google Calendar keep their level, and actions you picked one by one stay as you chose. (DOR-4194, DOR-4461)
+- **On Gmail, moving mail to trash now needs a one-by-one pick.** Read and write no longer covers it. To let an agent do it, open **Connections** and pick that action. (DOR-4194)
+- **If you connect mail:** an agent with Read and write on a mail app can send mail without asking you. A message from someone else on Telegram, Slack or in a room makes that turn ask you first or refuse the send, but mail and web pages the agent reads, and replies a mini app posts in a room, don't count yet. Give a mail app Read unless you need your agents to send. A check before mail to someone new comes in a later release. (DOR-4446)
+- **Apps built for an older version of DorkOS need a rebuild before their screens run again.** This includes apps other people made. Until then, the app shows that it needs an update, and its screens don't load. Its server part and its agent tools keep working. If you build apps, the [update guide](/docs/integrations/extension-frame-migration) lists the few changes: add `"clientApiVersion": 2` to the app's `extension.json`, and call your app's own server through `api.request` instead of `fetch`. Apps made by your agents from now on are built the new way. (DOR-3293)
+- **If you use /flow:** the Flow app's screens show "Needs an update" until a Flow update comes out. It's on its way. Flow's tools and its background work keep working. (DOR-3293)
+- **Check your Approvers list.** DorkOS knows a Telegram or Slack message is from you only when your own ID is on that connection's **Approvers** list. If it isn't, your own messages count as someone else's, and your agent won't send through a connected app for you from there. Open **Connections**, open the chat app's settings, and add your ID under **Access Control**. If you can already message the bot privately, your ID is in the **DM Allowlist** right above it. This only helps in a private chat with the bot: in a group chat, every message counts as someone else's, yours too. (DOR-4453)
+- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
+- If you run DorkOS from the command line, you can go back to the old behavior: set `DORKOS_MARK_STRANGER_TURNS=false` and restart. The Mac app has no setting for this yet. (DOR-4453)
+- If a file you opened on a chat's canvas earlier still won't save, open it again. (DOR-4442)
+- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
+- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
+- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
+- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
+
+### Security
+
+- **"Read and write" now lets an agent create and edit in every app connected through Composio that offers those actions**, like a Linear issue or a Notion page. These still need you to pick them one by one (DOR-4194, DOR-4270):
+  - reaching more people or accounts: sharing, forwarding, webhooks, keys, adding users;
+  - money: payments, ads, crypto and shopping apps;
+  - things that can't be undone;
+  - deletes, including moving to trash or archiving.
+- In a repository, merging, creating branches, creating or changing a release, and writing CI or workflow files also need a one-by-one pick for that agent. (DOR-4194, DOR-4461)
+- Asking a GitHub model for an answer can bill you, so Read and Read and write don't include it. It runs only for an agent you picked it for. Reading issues and listing models still work under Read. (DOR-4460)
+- Each app's screens now run in a frame of their own. An app's screens can't see your sign-in or the rest of the DorkOS window, and reach DorkOS only through the actions DorkOS lets them use. (DOR-3293)
+- A message from someone else on Telegram, Slack or in a room now limits what your agent can do in that turn, even at **Full**. A send through a connected app has to ask you first, and the agent can't raise a task above **Don't ask**. DorkOS can't ask you from a Telegram or Slack chat, so there the send is refused. (DOR-4453)
+- In a room, a message from someone else marks the turn even when it only sits in what your agent reads, not just when it names your agent. (DOR-4453)
+- An agent in a marked turn can't change a chat app's settings once it holds a saved password or key. A person has to. (DOR-4453)
+- In a room bridged to a Telegram or Slack group, your agents no longer see the group's name: not in the room, the room lists, search, hand-offs, chat summaries, saved notes or the room's shared notes. They call the room "Bridged channel" until you rename the room in DorkOS. (DOR-4453)
+- A bridged group's shared notes no longer start with the group's name. Notes made before this release are fixed the next time DorkOS starts and the notes have no unsaved changes. If you changed the heading yourself, it stays as you left it. (DOR-4453)
+- A schedule an agent makes now runs in that agent's own folder, even when the agent asks for a "global" one or names no place. DorkOS refuses the schedule up front if that folder is the DorkOS data folder, or, below Full autonomy, your home folder. Schedules you make yourself work as before. (DOR-4067)
+- When an agent proposes a schedule, the approval card shows what it asked to be allowed to do, and approving gives it exactly that, only for that schedule's runs. Giving it more than it asked for or had, letting it run programs, change files outside its folder or read files by a broad pattern each take a separate, clear choice. Rules for commands apply only to schedules that run on Claude Code. A test run before approval never runs looser than one click could approve. (DOR-3637)
+- Each schedule now records who approved it, when, and where, and the approval card says so. The record clears when the schedule changes and waits for a new yes. Schedules that were on before this release carry a record too. (DOR-3641)
+- Each kind of agent (Claude Code, Codex, OpenCode and the DorkOS runtime) now states which safety checks it enforces, and DorkOS treats one that states nothing as having none. Named browser profiles still work only on Claude Code, and other agents are told their runtime can't use them yet. (DOR-3596)
+- Back and Forward in the Agent browser, and, in the Mac app, Go back on a page that didn't load, follow the same address rules as typing an address. A page you go back or forward to that now redirects somewhere refused is stopped before it loads. (DOR-4449)
+- Below Full access, Codex can't change Git's own files, even in temporary folders. Saved sign-ins inside Git's own folders stay protected at every level. (DOR-4485)
+
+### Added
+
+- An agent is now woken to start a promise before it is due, not at the due time. It can say roughly how long the work takes and is woken a bit more than that before, and once more partway through. With no guess it is woken an hour before. This needs the agent's heartbeat on. (DOR-3034)
+- When an agent moves or drops a promise it made to you, your Inbox tells you, with its reason. When it says it kept one, your Inbox asks you to confirm: **Yes** or **Not yet**. Not yet reopens it and wakes the agent. With no answer in a day, it shows "Kept · unconfirmed". (DOR-3034)
+- An agent's Heartbeat page now says how many of its promises moved and how many it missed, under "Supporting measures". (DOR-3034)
+- The Team page lists every schedule and heartbeat that is switched off or waiting, since when, and who can turn it back on. (DOR-3641)
+- New agents, and agents DorkOS keeps in its own folder, now come with a guide to building a small app inside DorkOS, like an Activity card or a tab beside the chat. Agents set up in your own project folders before this release don't get it yet. (DOR-4061)
+- Back and Forward work in the Agent browser. They follow the page's own history, and pressing one while an agent uses the page pauses the agent first. (DOR-4449)
+- When you chat with an OpenCode agent in a project that has its own OpenCode plugins, tools or MCP servers, the chat says how many DorkOS kept off, once per chat.
+- A Claude Code chat now shows the work its agent left running after it stops talking, like helpers, background commands and watchers, in the task strip above the message box. Each one shows its name and can be stopped. The status line says "background tasks" instead of "subagents", and agents see that work in the running chats list. (DOR-2065)
+
+### Changed
+
+- A message another agent sends to a busy chat now waits as its own row in the queue, with **Send now** and **Don't deliver**. When you don't deliver it, the other agent's chat says so by name. (DOR-3060)
+- A to-do whose date moved says so under its title, with its first date. Moving a date after it has passed keeps the to-do late in the agent's on-time score, and a dropped to-do counts as not kept. (DOR-3034)
+- A promise still open 15 minutes after its due time is marked missed then. (DOR-3034)
+- The canvas browser and the Agent browser share one set of controls: Back, Forward, Reload and an address field that says "Not secure" for plain http pages. The address field reads what you type like a browser does: words become a DuckDuckGo search, `example.com` opens over https, and `localhost:3000` opens over plain http. (DOR-4427, DOR-4419)
+- In the Mac app, when a page won't load in the Agent browser, DorkOS says why where the page would be, with one button to fix it, and the agent is told the same. A thin line shows while a page loads. There is no way past a certificate error. (DOR-4430, DOR-4431)
+- In the desktop app, when a menu, notice or Settings opens over a web page in the browser panel, you see a picture of the page in its place instead of an empty box. The picture is never saved or sent. (DOR-4438)
+- An app update's approval card lists each new thing it asks for, like a new website or program, instead of only saying its files changed. (DOR-4504)
+- New schedules run in your time zone when you don't pick one, including ones your agents make, and each schedule shows when it runs in your time. A schedule set in another zone that runs overnight for you offers to move to your zone. (DOR-4120)
+
+### Fixed
+
+- The Connections page says when an app offers Read only, shows Read there even if you saved Read and write, and never changes your saved choice on its own. (DOR-4444)
+- A Claude Code agent still working on a long task is no longer stopped after about four hours. Its turn now ends after 16 hours of nonstop work, and the message says why it ended. (DOR-2705)
+- When a schedule fails twice in a row, the notice says why in plain words, and its card opens the schedule. A switched-off schedule, or failures from before its last change, no longer raise that card. (DOR-4121, DOR-4127)
+- A file you open yourself on a chat's canvas can now be edited and saved, as long as it sits in that agent's folder. (DOR-4442)
+- An account's usage percent no longer goes blank after a limit notice with no number. (DOR-3589)
+- An agent on OpenCode can read the skills of a package you installed for all your projects, even in a scheduled run. The new access only lets it read that folder. (DOR-4386)
+- In the desktop app, a web page in the browser panel no longer vanishes when a tooltip opens elsewhere, and dialogs show above it. (DOR-4417, DOR-4418)
+- Rest the pointer on Back, Forward or Reload in the Agent browser and a label names the button. (DOR-4427)
+- Project discovery and Git status work again in worktrees Codex creates, and scheduled tasks whose folders arrive together are picked up. (DOR-4486, DOR-4495)
+- Room instructions no longer describe a posting limit that no longer exists, and agents are told how to check a handed-off room post when their chat can't receive replies. (DOR-3817)
+
+### Going back
+
+0.135.12 adds new columns to the database for schedules, to-dos and canvas documents, and two database rules that note when a schedule turns off. To go back, install 0.135.11. It ignores all of these and starts normally. Settings need no change.
+
+- Notices about promises, and about access changing to Read, don't show in the 0.135.11 Inbox. The bell can still count them until you mark everything read.
+- Access that 0.135.12 lowered to Read stays at Read. On 0.135.11, Read and write changes things only in Gmail and Google Calendar again.
+- If you update to 0.135.12 again later, the one-time drop to Read doesn't run again. Every saved Read and write then lets agents change things in that app, including one you chose while on 0.135.11.
+- Apps you didn't rebuild run their screens again, but no app's screens run in a frame of their own. An app rebuilt for 0.135.12 still loads, but its calls to `api.request` fail.
+- A message from someone else on Telegram, Slack or in a room no longer limits what your agent can do, and your agents see bridged group names again. A shared notes heading DorkOS already changed to "Bridged channel" stays changed.
+- Schedules run without the extra actions you approved for them, and agents are woken for promises at the due time again. A date moved while on 0.135.11 isn't recorded as a move.
 
 ## [0.135.11] - 2026-11-15
 
@@ -8731,6 +8885,8 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.135.13]: https://github.com/dork-labs/dorkos/compare/v0.135.12...v0.135.13
+[0.135.12]: https://github.com/dork-labs/dorkos/compare/v0.135.11...v0.135.12
 [0.135.11]: https://github.com/dork-labs/dorkos/compare/v0.135.10...v0.135.11
 [0.135.10]: https://github.com/dork-labs/dorkos/compare/v0.135.9...v0.135.10
 [0.135.9]: https://github.com/dork-labs/dorkos/compare/v0.135.8...v0.135.9

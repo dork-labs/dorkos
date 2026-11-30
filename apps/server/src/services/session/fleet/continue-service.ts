@@ -81,7 +81,8 @@ import {
   trackContinue,
 } from './continue-in-flight.js';
 import { installAutoHandoff } from './auto-handoff.js';
-import { continueOnModel, type ContinueTurns } from './continue-on-model.js';
+import { continueOnModel } from './continue-on-model.js';
+import type { CarryOverTurns } from './carry-over-launch.js';
 
 export { ContinueError } from './continue-in-flight.js';
 
@@ -104,14 +105,14 @@ export interface CarryOverLaunchDeps {
    * for a continue asked over Wi-Fi (DOR-3037). Absent for the timer's own.
    */
   permissionCeiling?: TurnPermissionCeiling;
+  /** The turn port a continue's turn is handed over through (T6c, T6e); absent on a bare server. */
+  turns?: CarryOverTurns;
 }
 
 /** What a continue needs from the app to start a session. */
 export interface ContinueLaunchDeps extends CarryOverLaunchDeps {
   /** The client id a model switch's message is sent as. */
   clientId: string;
-  /** The turn port a model switch's message is handed over through (T6c); absent on a bare server. */
-  turns?: ContinueTurns;
   /**
    * Whether the session's runtime offers the model: `null` when it does, else
    * the sentence to refuse with. The model picker's own gate; `onCredits`
@@ -404,9 +405,10 @@ export async function continueSession(
         launch: {
           meshCore: deps.meshCore,
           roomSessionPlace: deps.roomSessionPlace,
-          ...(deps.permissionCeiling !== undefined
-            ? { permissionCeiling: deps.permissionCeiling }
-            : {}),
+          ...(deps.turns ? { turns: deps.turns } : {}),
+          ...(deps.permissionCeiling !== undefined && {
+            permissionCeiling: deps.permissionCeiling,
+          }),
         },
         activity,
       });
