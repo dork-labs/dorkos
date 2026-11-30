@@ -50,6 +50,8 @@
 import { SESSIONS } from '../../../../config/constants.js';
 import { logger } from '../../../../lib/logger.js';
 import { markFinishedCommand } from '../tool-turn/outside-text-reads.js';
+import type { BackgroundEnding } from '@dorkos/shared/agent-runtime';
+import { reportBackgroundEnded } from '../../shared/background/background-endings.js';
 import type { ServerNotification } from './protocol/methods.js';
 
 /** Completions arriving within this window become one wake. */
@@ -141,6 +143,14 @@ export interface BackgroundWake {
   readonly notices: readonly string[];
 }
 
+/** What the ceiling's stop did to one task (DOR-3844). */
+export interface CeilingStop {
+  /** Codex stopped it; `false` when it had just ended on its own. */
+  readonly stopped: boolean;
+  /** Something it started may still run (a leftover DorkOS could not end). */
+  readonly mayRemain: boolean;
+}
+
 /** Dependencies of {@link CodexBackgroundWork}. */
 export interface CodexBackgroundWorkOptions {
   /**
@@ -149,10 +159,12 @@ export interface CodexBackgroundWorkOptions {
    */
   readonly onWake: (wake: BackgroundWake) => boolean;
   /**
-   * Stop a task that reached the ceiling: `true` when it was stopped, `false`
-   * when Codex says it had already ended (its result is on its way).
+   * Stop a task that reached the ceiling: `stopped` is false when Codex says it
+   * had already ended (its result is on its way).
    */
-  readonly terminate: (task: BackgroundTask) => Promise<boolean>;
+  readonly terminate: (task: BackgroundTask) => Promise<CeilingStop>;
+  /** Where a ceiling's ending goes (DOR-3844); `reportBackgroundEnded` by default. */
+  readonly onEnded?: (ending: BackgroundEnding) => void;
   /** Told when a session's pending wake was dropped without opening. */
   readonly onGateChange?: (sessionId: string) => void;
   /** Coalescing window. */
@@ -173,6 +185,8 @@ interface TrackedTask {
   terminated: boolean;
   /** Reconciliations it has been missing from in a row. */
   missing: number;
+  /** The turn's leftovers it was tracked with: they reach the ceiling together. */
+  readonly batch: number;
   readonly ceiling: ReturnType<typeof setTimeout>;
 }
 
@@ -195,6 +209,7 @@ export class CodexBackgroundWork {
   private readonly pendingBoundMs: number;
   private readonly ceilingMs: number;
   private readonly now: () => number;
+  private batches = 0;
 
   /**
    * Construct an empty tracker.
@@ -214,6 +229,7 @@ export class CodexBackgroundWork {
    * @param tasks - What its turn left behind.
    */
   track(tasks: readonly BackgroundTask[]): void {
+    const batch = (this.batches += 1);
     for (const task of tasks) {
       if (this.tasks.has(task.taskId)) continue;
       const ceiling = setTimeout(() => this.reachCeiling(task.taskId), this.ceilingMs);
@@ -223,6 +239,7 @@ export class CodexBackgroundWork {
         stopping: undefined,
         terminated: false,
         missing: 0,
+        batch,
         ceiling,
       });
     }
@@ -488,26 +505,51 @@ export class CodexBackgroundWork {
     if (!taken) this.options.onGateChange?.(sessionId);
   }
 
+  /**
+   * The ceiling: stop the task and every other leftover of the same turn (they
+   * were tracked together, so they reach it together), then report the ending
+   * once, with how many jobs and whether all of it stopped (DOR-3844).
+   */
   private reachCeiling(taskId: string): void {
-    const tracked = this.tasks.get(taskId);
-    if (!tracked) return;
-    tracked.stopping = 'ceiling';
+    const first = this.tasks.get(taskId);
+    if (!first || first.stopping !== undefined) return;
+    const { sessionId } = first.task;
+    const due = [...this.tasks.values()].filter(
+      (tracked) => tracked.batch === first.batch && tracked.stopping === undefined
+    );
+    for (const tracked of due) tracked.stopping = 'ceiling';
     logger.info('[CodexAppServer] stopping background work at the four-hour ceiling', {
-      sessionId: tracked.task.sessionId,
+      sessionId,
+      tasks: due.length,
     });
-    void this.options.terminate(tracked.task).then(
-      // `false`: it had just ended, and its result is on its way.
-      (stopped) => {
-        if (stopped) this.markTerminated(taskId);
-      },
-      (err: unknown) => {
-        // Codex could not stop it: say so, and stop tracking it so it holds nothing.
-        logger.warn('[CodexAppServer] could not stop background work at the ceiling', {
-          sessionId: tracked.task.sessionId,
-          err: String(err),
+    void Promise.allSettled(due.map((tracked) => this.options.terminate(tracked.task))).then(
+      (results) => {
+        let jobs = 0;
+        let mayRemain = false;
+        results.forEach((result, i) => {
+          const { taskId: id } = due[i]!.task;
+          if (result.status === 'rejected') {
+            // Codex could not stop it: say so, and stop tracking it so it holds nothing.
+            logger.warn('[CodexAppServer] could not stop background work at the ceiling', {
+              sessionId,
+              err: String(result.reason),
+            });
+            this.finish(id);
+            this.pendingFor(sessionId).notices.push(BACKGROUND_CEILING_FAILED_COPY);
+            jobs += 1;
+            mayRemain = true;
+            return;
+          }
+          // `stopped: false`: it had just ended, and its result is on its way.
+          if (result.value.stopped) this.markTerminated(id);
+          if (result.value.stopped || result.value.mayRemain) jobs += 1;
+          mayRemain ||= result.value.mayRemain;
         });
-        this.finish(taskId);
-        this.pendingFor(tracked.task.sessionId).notices.push(BACKGROUND_CEILING_FAILED_COPY);
+        // Every one had just ended on its own: DorkOS ended nothing, so no line.
+        if (jobs === 0) return;
+        const outcome = mayRemain ? 'may-remain' : 'ended';
+        const report = this.options.onEnded ?? reportBackgroundEnded;
+        report({ sessionId, reason: 'ceiling', jobs, outcome, at: Date.now() });
       }
     );
   }

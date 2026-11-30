@@ -10,7 +10,8 @@
  * @module services/runtimes/claude-code/sessions/session-pump-contract
  */
 import type { Query, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { SessionWarmth } from '@dorkos/shared/agent-runtime';
+import type { SessionEndReason, SessionWarmth } from '@dorkos/shared/agent-runtime';
+import type { BackgroundEndReason } from '@dorkos/shared/additional-context';
 import type { HeldUserPrompt } from '../sdk/sdk-utils.js';
 
 /**
@@ -312,6 +313,31 @@ export interface PumpCrash {
  */
 export type PumpTeardownReason = 'stop' | 'replace' | 'sweep' | 'shutdown';
 
+/**
+ * Why a `stop` teardown happened, when the caller knows (DOR-3844): an agent's
+ * pause or a credits unlink. It names the line the chat shows for background
+ * work the stop ended.
+ */
+export type PumpStopReason = SessionEndReason;
+
+/**
+ * Background work DorkOS ended with this process, for {@link SessionPumpOptions.onWorkEnded}
+ * (DOR-3844). Only the endings DorkOS chose with jobs still running: the
+ * four-hour ceiling, a slot reclaim, a pause and a credits unlink. An idle
+ * reap has none, because it waits until nothing runs.
+ */
+export interface PumpWorkEnding {
+  /** Which ending it was. */
+  reason: BackgroundEndReason;
+  /** How many background jobs the process named live when it was ended. */
+  jobs: number;
+  /**
+   * `ended` when the process exited inside its grace, taking its shells with
+   * it; `may-remain` when it had not, so some work may still run.
+   */
+  outcome: 'ended' | 'may-remain';
+}
+
 /** One message being dispatched into the pump. */
 export interface PumpDispatch {
   /** The person's words, exactly as they will reach the model. */
@@ -403,6 +429,12 @@ export interface SessionPumpOptions {
    * finished. A throw is logged and swallowed.
    */
   onBackgroundWorkChange?: (holding: boolean) => void;
+  /**
+   * DorkOS ended this process while it held background jobs (DOR-3844), told
+   * once the process is gone so the outcome is known. A throw is logged and
+   * swallowed.
+   */
+  onWorkEnded?: (ending: PumpWorkEnding) => void;
   /** Override the grace window between the polite close and the forceful one. */
   drainGraceMs?: number;
   /** Override how long an owed delivery is waited for. Tests only. */

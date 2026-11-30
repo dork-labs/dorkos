@@ -1,0 +1,32 @@
+/**
+ * What DorkOS owes a chat when it ends the chat's background work itself
+ * (DOR-3844), connected at startup to the runtimes' hook
+ * (`runtimes/shared/background/background-endings.ts`):
+ *
+ * - the one-time `background_stopped` note to its next turn, with the reason
+ *   (`background-stopped.ts`), so the agent does not wait on work that will
+ *   never report. Owed at once, before the line is saved;
+ * - the saved line the chat shows (`chat-messages/stops/background-stop-record.ts`),
+ *   keyed once per chat and ending so it survives a restart and is written once.
+ *
+ * @module services/session/turn-cutoff/background-ended
+ */
+import type { BackgroundEnding } from '@dorkos/shared/agent-runtime';
+import { noteBackgroundStopped } from './background-stopped.js';
+
+/**
+ * The reporter startup connects: owe the note, then save the line.
+ *
+ * @param saveLine - Saves the chat's line, when the store is wired.
+ */
+export function backgroundEndingReport(saveLine?: (ending: BackgroundEnding) => Promise<void>) {
+  return (ending: BackgroundEnding): Promise<void> | void => {
+    noteBackgroundStopped(ending.sessionId, {
+      answer: ending.outcome,
+      at: ending.at,
+      reason: ending.reason,
+      jobs: ending.jobs,
+    });
+    return saveLine?.(ending);
+  };
+}

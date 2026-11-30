@@ -1963,9 +1963,14 @@ export interface AgentRuntime {
    * answers `[]`.
    *
    * @param belongs - Picks the sessions to end, by id and working directory
+   * @param reason - Why DorkOS is ending them, so a chat whose background work
+   *   this ends can say why (DOR-3844); a runtime that cannot report it ignores it
    * @returns The ids of the sessions it ended
    */
-  endSessionsWhere(belongs: (session: LiveSessionRef) => boolean): Promise<string[]>;
+  endSessionsWhere(
+    belongs: (session: LiveSessionRef) => boolean,
+    reason?: SessionEndReason
+  ): Promise<string[]>;
 
   /**
    * Subscribe to turns the AGENT started, with nothing dispatched to it (spec
@@ -2622,3 +2627,32 @@ export interface AgentRuntime {
  * - `unsupported`: this chat's runtime cannot say what it runs in the background.
  */
 export type BackgroundStopAnswer = 'none' | 'ended' | 'may-remain' | 'unsupported';
+
+/**
+ * Why DorkOS ended a chat's sessions through {@link AgentRuntime.endSessionsWhere}
+ * (DOR-3844): an agent's pause, or this computer unlinking from DorkOS
+ * credits. Plain data; it names the ending the chat's saved line gives.
+ */
+export type SessionEndReason = 'pause' | 'credits';
+
+/**
+ * One ending DorkOS chose for a chat's background work (DOR-3844), as a
+ * runtime reports it: the four-hour ceiling, a slot reclaim, a pause or a
+ * credits unlink. Plain data; the chat keeps a line from it and its next turn
+ * is told.
+ */
+export interface BackgroundEnding {
+  /** The chat, in any id it is known by. */
+  sessionId: string;
+  /** Why DorkOS ended it. */
+  reason: 'ceiling' | 'reclaim' | SessionEndReason;
+  /** How many background jobs were running when it ended. */
+  jobs: number;
+  /**
+   * `ended` when DorkOS saw it all stop; `may-remain` when it could not
+   * confirm that, so the words never say "stopped".
+   */
+  outcome: 'ended' | 'may-remain';
+  /** When it ended, as epoch ms; part of the saved line's key. */
+  at: number;
+}

@@ -57,7 +57,6 @@ import type {
   InteractionAnswerOptions,
   DeliverIntoTurnOpts,
   RuntimeDeliveryResult,
-  LiveSessionRef,
 } from '@dorkos/shared/agent-runtime';
 import { picksSession } from '@dorkos/shared/agent-runtime';
 import type {
@@ -1371,7 +1370,7 @@ export class CodexRuntime implements AgentRuntime {
    * the session: background work that could wake it, a loaded thread. Each is
    * interrupted, then ended at the transport, so no wake follows.
    */
-  async endSessionsWhere(belongs: (session: LiveSessionRef) => boolean): Promise<string[]> {
+  async endSessionsWhere(...[belongs, reason]: Parameters<AgentRuntime['endSessionsWhere']>) {
     const ids = new Set([...this.activeTurns.keys(), ...(this.transport.liveSessionIds?.() ?? [])]);
     const ended: string[] = [];
     for (const sessionId of ids) {
@@ -1379,7 +1378,7 @@ export class CodexRuntime implements AgentRuntime {
       if (!picksSession(belongs, { sessionId, cwd })) continue;
       const receipt = await this.interruptQuery(sessionId).catch(() => undefined);
       const released = await (
-        this.transport.endSession?.(sessionId) ?? Promise.resolve(false)
+        this.transport.endSession?.(sessionId, reason) ?? Promise.resolve(false)
       ).catch(() => false);
       if (receipt?.outcome === 'acked' || receipt?.outcome === 'closed' || released) {
         ended.push(sessionId);

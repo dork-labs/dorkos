@@ -56,9 +56,11 @@ export type {
   StalledTurnCutoff,
   TimersStoppedData,
   BackgroundStoppedData,
+  BackgroundEndReason,
   TurnCutoffData,
   NewSinceData,
 } from './owed-notes-context.js';
+export { BackgroundEndReasonSchema } from './owed-notes-context.js';
 
 /** Kinds of additional context DorkOS can attach to a turn. */
 export type ContextKind =

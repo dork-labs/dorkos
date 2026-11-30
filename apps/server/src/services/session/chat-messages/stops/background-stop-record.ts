@@ -12,10 +12,19 @@
  * (`unsupported`): there is nothing to show. The row names no account and no
  * sender: the person's own window drew the button.
  *
+ * When DorkOS itself ends the work (the four-hour ceiling, a slot reclaim, a
+ * pause, a credits unlink), {@link backgroundEndingWriter} saves the same kind
+ * of row with why and how many jobs in its `summary`, keyed by the chat and
+ * the ending, so a restart never writes it twice.
+ *
  * @module services/session/chat-messages/stops/background-stop-record
  */
 import crypto from 'node:crypto';
-import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
+import type { BackgroundEnding, BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
+import {
+  BackgroundEndReasonSchema,
+  type BackgroundEndReason,
+} from '@dorkos/shared/additional-context';
 import type { ChatMessageRow } from '@dorkos/db';
 import { logError, logger } from '../../../../lib/logger.js';
 import type { ChatMessageStore } from '../chat-message-store.js';
@@ -65,6 +74,27 @@ export async function recordBackgroundStop(
   return answer;
 }
 
+/** What {@link backgroundEndingWriter} needs. */
+export type BackgroundEndingDeps = Omit<BackgroundStopDeps, 'stopBackgroundWork'>;
+
+/**
+ * The line writer startup hands to `backgroundEndingReport`: one row per chat and
+ * ending, the reason and job count in its `summary`.
+ *
+ * @param deps - The store, the canonical id, and the windows to tell.
+ */
+export function backgroundEndingWriter(deps: BackgroundEndingDeps) {
+  return async (ending: BackgroundEnding): Promise<void> => {
+    if (!deps.store) return;
+    const canonical = await deps.canonicalId(ending.sessionId).catch(() => ending.sessionId);
+    const id = `background-end-${canonical}-${ending.reason}-${ending.at}`;
+    if (deps.store.get(id)) return;
+    const summary = JSON.stringify({ ending: ending.reason, jobs: ending.jobs });
+    deps.store.insert({ ...backgroundStopRow(id, canonical, ending.outcome), summary });
+    deps.announce(ending.sessionId);
+  };
+}
+
 /**
  * The row: no sender chat (`fromSessionId` is empty, so no chat's Sent list
  * ever reads it), the answer as its text, delivered at once.
@@ -102,11 +132,28 @@ function backgroundStopRow(
 export function backgroundStopNotice(row: ChatMessageRow): {
   id: string;
   background: 'ended' | 'may-remain';
+  ending?: BackgroundEndReason;
+  jobs?: number;
   at: string;
 } {
   return {
     id: row.id,
     background: row.text === 'ended' ? 'ended' : 'may-remain',
+    ...endingOf(row.summary),
     at: row.createdAt,
   };
+}
+
+/** Why DorkOS ended it and how many jobs, from a row's `summary`; nothing for a person's stop. */
+function endingOf(summary: string | null): { ending?: BackgroundEndReason; jobs?: number } {
+  if (!summary) return {};
+  try {
+    const parsed = JSON.parse(summary) as { ending?: unknown; jobs?: unknown };
+    const ending = BackgroundEndReasonSchema.safeParse(parsed.ending);
+    if (!ending.success) return {};
+    const jobs = typeof parsed.jobs === 'number' && parsed.jobs > 0 ? parsed.jobs : undefined;
+    return { ending: ending.data, ...(jobs !== undefined ? { jobs } : {}) };
+  } catch {
+    return {};
+  }
 }

@@ -59,7 +59,9 @@ import {
   type PumpDispatch,
   type PumpQuery,
   type PumpState,
+  type PumpStopReason,
   type PumpTeardownReason,
+  type PumpWorkEnding,
   type Quietness,
   type SessionPumpOptions,
 } from './session-pump-contract.js';
@@ -152,6 +154,11 @@ export class SessionPump {
   private readonly quiet: ProcessQuiet;
   /** Why {@link teardown} ended this pump, or undefined while it has not. */
   private endedBy: PumpTeardownReason | undefined;
+  /**
+   * Which ending DorkOS chose for this process and the jobs it held then
+   * (DOR-3844), saved before the process is closed and reported once it is.
+   */
+  private workEnding: PumpWorkEnding | undefined;
 
   /**
    * Build a pump for one session. Nothing is booted until it is warmed or
@@ -666,8 +673,8 @@ export class SessionPump {
         });
         return false;
       }
-      // The ceiling is the one thing that ends this wait. Slice 5 gives the
-      // operator the plain-words line; this is the mechanism it will report.
+      // The ceiling is the one thing that ends this wait; the chat is told
+      // why once the process is gone (DOR-3844, `onWorkEnded`).
       logger.warn('[SessionPump] background work hit its ceiling; taking the process back', {
         sessionId: this.sessionId,
         because: quietness.because,
@@ -675,6 +682,8 @@ export class SessionPump {
         busyForMs: Date.now() - quietness.busySince,
       });
     }
+    // An idle end saves nothing: it only happens once nothing runs.
+    this.saveWorkEnding(quietness.quiet ? undefined : 'ceiling');
     // Before the close, so the stream ending is read as "we asked for this"
     // rather than as a crash.
     this.setState('reaped');
@@ -696,6 +705,7 @@ export class SessionPump {
   async reapReclaimable(): Promise<boolean> {
     if (this.currentState !== 'warm' || this.opening) return false;
     if (!this.quiet.isHoldingOnlyReclaimable()) return false;
+    this.saveWorkEnding('reclaim');
     this.setState('reaped');
     await this.drain();
     return true;
@@ -712,12 +722,18 @@ export class SessionPump {
    *
    * @param reason - Why the pump is ending, read back through
    *   {@link teardownReason}
+   * @param stopFor - For a `stop`, a pause or a credits unlink, so background
+   *   work it ends is reported with why (DOR-3844)
    */
-  async teardown(reason: PumpTeardownReason): Promise<void> {
+  async teardown(reason: PumpTeardownReason, stopFor?: PumpStopReason): Promise<void> {
     if (this.disposed) {
       await this.consumed?.catch(() => {});
       return;
     }
+    if (reason === 'stop') this.saveWorkEnding(stopFor);
+    // Record eviction spares a working process until it passes the ceiling
+    // (`isHoldingWork`), so work a sweep ends is the ceiling's to report.
+    else if (reason === 'sweep' && this.quiet.isPastCeiling()) this.saveWorkEnding('ceiling');
     this.disposed = true;
     this.endedBy = reason;
     if (this.currentState !== 'cold') this.setState('cold');
@@ -725,6 +741,29 @@ export class SessionPump {
       new PumpRefusedError('process-gone', `session ${this.sessionId} was torn down`)
     );
     await this.drain();
+  }
+
+  /**
+   * Save which ending DorkOS chose and the jobs the process holds now, before
+   * it is closed; nothing for an ending with no reason or no jobs.
+   */
+  private saveWorkEnding(reason: PumpWorkEnding['reason'] | undefined): void {
+    const jobs = this.liveTaskIds().length;
+    this.workEnding =
+      reason !== undefined && jobs > 0 ? { reason, jobs, outcome: 'ended' } : undefined;
+  }
+
+  /** Report an ending {@link drain} took, once the process is gone (or its grace ran out). */
+  private reportWorkEnding(ending: PumpWorkEnding | undefined, exited: boolean): void {
+    if (!ending) return;
+    try {
+      this.opts.onWorkEnded?.({ ...ending, outcome: exited ? ending.outcome : 'may-remain' });
+    } catch (err) {
+      logger.warn('[SessionPump] a work-ended observer threw', {
+        sessionId: this.sessionId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   /** Refuse anything asked of a pump that has been torn down or spent. */
@@ -943,6 +982,9 @@ export class SessionPump {
     const held = this.held;
     const live = this.query;
     const consumed = this.consumed;
+    // Taken here, so a second drain racing this one never reports it early.
+    const ending = this.workEnding;
+    this.workEnding = undefined;
     this.held = undefined;
     this.query = undefined;
     this.clearInitTimer();
@@ -950,26 +992,34 @@ export class SessionPump {
     // deliver it and nothing is left waiting on the gate.
     this.quiet.dispose();
     held?.close();
-    if (!live) return;
+    if (!live) return this.reportWorkEnding(ending, true);
     const grace = this.opts.drainGraceMs ?? DRAIN_GRACE_MS;
     if (consumed) await settleWithin(consumed, grace);
     live.close();
     // Bounded again rather than awaited outright: a child wedged badly enough
     // to ignore the forceful close must not take the shutdown down with it.
-    if (consumed) await settleWithin(consumed, grace);
+    const exited = consumed ? await settleWithin(consumed, grace) : true;
+    // Its shells end with it (measured, DOR-3844); one still running past the
+    // grace may keep them, so the chat is told some may still run.
+    this.reportWorkEnding(ending, exited);
   }
 }
 
 /**
- * Wait for `work` to settle, giving up after `ms`. Never rejects: the caller is
- * tearing something down and a failure in the thing being torn down is not news.
+ * Wait for `work` to settle, giving up after `ms`: `true` when it settled.
+ * Never rejects: the caller is tearing something down and a failure in the
+ * thing being torn down is not news.
  */
-async function settleWithin(work: Promise<unknown>, ms: number): Promise<void> {
+async function settleWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const expiry = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, ms);
+  const expiry = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
     timer.unref?.();
   });
-  await Promise.race([work.catch(() => {}), expiry]);
+  const settled = await Promise.race([work.then(settledAnyway, settledAnyway), expiry]);
   if (timer) clearTimeout(timer);
+  return settled;
 }
+
+/** A rejection is a settle too. */
+const settledAnyway = (): true => true;
