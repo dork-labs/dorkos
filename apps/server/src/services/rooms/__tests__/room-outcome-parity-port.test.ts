@@ -15,7 +15,6 @@ import {
   initAgentPause,
   resetAgentPause,
 } from '../../mesh/pause/agent-pause.js';
-import { BUSY_RETRY_DELAYS_MS } from '../receipts/turn-receipts.js';
 import { createSessionRoomTurnRunner } from '../room-turn-runner.js';
 import {
   agentLookupFor,
@@ -48,6 +47,7 @@ function open() {
       [BO.home]: { name: 'bo', displayName: 'Bo' },
     }),
     runner,
+    record: world.record,
   });
   const room = h.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home, BO.home] },
@@ -59,9 +59,7 @@ function open() {
       .listEntries(room.id, h.human, { limit: 200 })
       .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === ana)
       .map((entry) => {
-        const kind = entry.body.notice ?? 'unknown';
-        if (kind !== 'agent_busy') return kind;
-        return entry.body.text.includes("when it's free") ? 'agent_busy:retrying' : kind;
+        return entry.body.notice ?? 'unknown';
       });
   const ask = () =>
     h.service.post(room.id, { authorId: h.human, text: '@ana is the build green?' });
@@ -69,9 +67,9 @@ function open() {
 }
 
 /** Wait for the room to settle, the turn port's worker included. */
-async function idle(h: ReturnType<typeof open>['h']): Promise<void> {
+async function idle(_h: ReturnType<typeof open>['h']): Promise<void> {
+  // A trigger's run is let go by the worker, so it runs before the room is asked.
   for (let i = 0; i < 5; i++) {
-    await h.service.triggersIdle();
     await world.record.worker.runOnce();
     for (let j = 0; j < 10; j++) await new Promise((resolve) => setTimeout(resolve, 0));
   }
@@ -87,8 +85,11 @@ describe('the parity table, through the real turn port (T10a)', () => {
     w.ask();
     await idle(w.h);
     expect(world.runtime.sendMessage).toHaveBeenCalled();
-    // A room's turn ends at once on a busy chat rather than waiting (T10a).
-    expect(world.inputs[0]).toMatchObject({ origin: { kind: 'room' }, endIfBusy: true });
+    // A trigger's turn is a waiting run the turn port let go (T10b): it never
+    // ends because its chat is busy, so it carries no `endIfBusy`.
+    const run = world.record.line.latestFor(w.room.id, w.ana);
+    expect(run).toMatchObject({ status: 'settled', origin: { kind: 'room' } });
+    expect(world.inputs).toEqual([]);
     expect(w.lines()).toEqual([]);
   });
 
@@ -136,7 +137,7 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(w.lines()).toEqual(['agent_paused']);
   });
 
-  it('the chat was busy with another caller’s run, then the agent answered: one busy line', async () => {
+  it('the chat was busy with another caller’s run, then the agent answered: no line, it waited (T10b)', async () => {
     const w = open();
     const chat = crypto.randomUUID();
     w.h.store.bindRoomSession(w.room.id, w.ana, chat, new Date().toISOString());
@@ -162,20 +163,22 @@ describe('the parity table, through the real turn port (T10a)', () => {
       })
     ).toMatchObject({ kind: 'handed' });
     await idle(w.h);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     w.ask();
     await idle(w.h);
-    expect(w.lines()).toEqual(['agent_busy:retrying']);
+    // It waits its turn: no line, no retry, and the run is still owed.
+    expect(w.lines()).toEqual([]);
+    expect(world.record.line.latestFor(w.room.id, w.ana)).toMatchObject({
+      status: 'queued',
+      waitReason: 'chat_busy',
+    });
     world.script = async function* () {
       w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
       yield done;
     };
     release();
     await idle(w.h);
-    await vi.advanceTimersByTimeAsync(BUSY_RETRY_DELAYS_MS[0]! + 1_000);
-    await idle(w.h);
     expect(world.runtime.sendMessage).toHaveBeenCalledTimes(2);
-    expect(w.lines()).toEqual(['agent_busy:retrying']);
+    expect(w.lines()).toEqual([]);
   });
 
   it('a moved seat’s seed past the port’s cap is cut, saying so, and its turn still runs', async () => {

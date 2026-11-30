@@ -365,6 +365,14 @@ function dispatcherFeed(
         }
       }),
 
+    landedWithoutTurn: (runId) =>
+      store.transaction(() => {
+        const run = store.get(runId);
+        if (run?.status === 'queued') {
+          store.move(run, 'superseded', { waitReason: null, endedAt: store.stamp() });
+        }
+      }),
+
     queueRowsLeaving: (queueMessageIds, why) =>
       store.transaction(() => {
         for (const id of queueMessageIds) rowLeaving(store, id, why);

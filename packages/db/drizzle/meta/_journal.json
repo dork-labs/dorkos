@@ -1597,6 +1597,13 @@
       "when": 1795980062471,
       "tag": "20261129192102_dor5335_audit_member_mark",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "6",
+      "when": 1795986091912,
+      "tag": "20261129210131_dor5532_room_agent_place",
+      "breakpoints": true
     }
   ]
 }

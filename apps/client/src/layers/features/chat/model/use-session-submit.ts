@@ -39,6 +39,7 @@ import {
   sessionKeys,
   getSessionRouteContext,
   setSessionRouteContext,
+  useSessionChatStore,
 } from '@/layers/entities/session';
 import { useRuntimeCapabilities } from '@/layers/entities/runtime';
 import { useInteractionStore } from '@/layers/entities/interactions';
@@ -582,6 +583,17 @@ export function useSessionSubmit({
         // composer stays fully usable — a rejected trigger started no turn.
         if (opts.kickoff) throw err;
 
+        // A refused send started nothing, so the words go back in the box
+        // (a message over the size limit, a paused agent): never cost a person
+        // what they typed. Only into an empty box, so nothing typed since the
+        // send is overwritten.
+        if (
+          ready.clearInput &&
+          sessionId &&
+          useSessionChatStore.getState().getSession(sessionId).input === ''
+        ) {
+          setInput(content);
+        }
         setError({
           heading: 'Couldn’t send message',
           message: (err as Error).message || 'Couldn’t reach DorkOS. Try again.',

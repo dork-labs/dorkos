@@ -460,6 +460,26 @@
       "rules": ["no-yes", "no-standing-yes", "turn-limit", "no-reason-on-held-deny"],
       "reason": "An answer inside a chat: from Wi-Fi no yes and no standing yes; a held turn takes only offered answers and a Deny with no reason."
     },
+    "GET /api/relay/adapters": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "GET /api/relay/adapters/:id": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "GET /api/relay/adapters/catalog": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "GET /api/relay/bindings": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "GET /api/relay/bindings/:id": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
     "GET /api/sessions/:id/canvas": {
       "reach": "observe",
       "reason": "A read: Wi-Fi reads."

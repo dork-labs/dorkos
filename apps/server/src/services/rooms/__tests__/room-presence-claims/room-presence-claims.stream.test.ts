@@ -88,22 +88,6 @@ describe('a claim lives until its turn is done', () => {
       );
     });
 
-    it('lets the indicator go only once the notice that explains it is on the log', async () => {
-      // A busy refusal never gets past the session lock, so the person's whole
-      // experience of it is: an indicator appeared, and it resolved into a line
-      // saying the agent did not pick this up. Indicator and explanation, in that
-      // order, never indicator and mystery.
-      open(drivenRunner({ plan: () => 'busy' }));
-
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
-      await service.triggersIdle();
-
-      expect(statesFor(ana)).toEqual(['working', 'done']);
-      expect(noticesAbout(ana)).toHaveLength(1);
-      expect(noticesAbout(ana)[0].body.notice).toBe('agent_busy');
-      expect(releaseIndex(ana)).toBe(entryIndex((entry) => entry.kind === 'notice') + 1);
-    });
-
     it('lets the indicator go only once a turn that blew up has been reported', async () => {
       // The fourth terminal, and the only one that never reaches `deliver`: the
       // runner rejects, `runOne`'s `catch` reports the failure, and the release
@@ -184,43 +168,6 @@ describe('a claim lives until its turn is done', () => {
       expect(releaseIndex(ana)).toBe(entryIndex((entry) => entry.kind === 'notice') + 1);
     });
 
-    it('shows an indicator for every attempt, and answers the person on every one', async () => {
-      // Two busy refusals for the same agent, both from somebody typing into the
-      // room, with no successful turn between them. Neither the indicator nor
-      // the line is damped here: each attempt really did take a claim and
-      // release it, and each message really did go nowhere.
-      //
-      // Damping a person's second message is what DOR-781 reversed — see
-      // `room-silence.test.ts`. What stays damped is agent traffic, which is
-      // where the apologies actually multiplied.
-      //
-      // So each indicator resolves into ITS OWN fresh notice: the release
-      // invariant (spec §4.1 path (a)) read one attempt at a time.
-      open(drivenRunner({ plan: () => 'busy' }));
-
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
-      await service.triggersIdle();
-      service.post(room.id, { authorId: human, text: '@ana any luck?' });
-      await service.triggersIdle();
-
-      expect(turnsBy(ana)).toHaveLength(2);
-      expect(statesFor(ana)).toEqual(['working', 'done', 'working', 'done']);
-      expect(noticesAbout(ana)).toHaveLength(2);
-
-      const stream = roomStream();
-      const releases = stream.flatMap((event, at) =>
-        event.type === 'signal' && event.state === 'done' ? [at] : []
-      );
-      const written = stream.flatMap((event, at) =>
-        event.type === 'entry' && event.entry.kind === 'notice' ? [at] : []
-      );
-      expect(releases).toHaveLength(2);
-      expect(written).toHaveLength(2);
-      // Each release sits immediately after the notice that explains it, never
-      // before — on both attempts.
-      expect(releases).toEqual([written[0] + 1, written[1] + 1]);
-    });
-
     it('keeps re-stating every live claim, dated from when each one started', async () => {
       // Signals never replay, so without this loop a client that opens a room in
       // the middle of a turn sees a room that looks idle — for up to an hour, on
@@ -236,6 +183,8 @@ describe('a claim lives until its turn is done', () => {
       try {
         vi.setSystemTime(new Date('2026-07-30T04:00:00.000Z'));
         open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'gated') }));
+        // The run record's worker keeps its own lease heartbeat; the room's loop is counted on top.
+        const idleTimers = vi.getTimerCount();
 
         service.post(room.id, { authorId: human, text: '@ana @bo can you check the deploy?' });
         await settleUntil(
@@ -245,7 +194,7 @@ describe('a claim lives until its turn is done', () => {
         expect(statesFor(ana)).toEqual(['working', 'working_late']);
         expect(statesFor(bo)).toEqual(['working']);
         // One loop for the whole dispatcher, not one per claim.
-        expect(vi.getTimerCount()).toBe(1);
+        expect(vi.getTimerCount()).toBe(idleTimers + 1);
 
         vi.advanceTimersByTime(10_000);
 
@@ -272,7 +221,7 @@ describe('a claim lives until its turn is done', () => {
         expect(statesFor(ana).at(-1)).toBe('done');
         expect(statesFor(bo).at(-1)).toBe('done');
         // The map is empty, so the loop is gone: an idle room runs no timer.
-        expect(vi.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(idleTimers);
       } finally {
         vi.useRealTimers();
       }

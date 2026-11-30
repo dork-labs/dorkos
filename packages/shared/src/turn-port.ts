@@ -55,6 +55,7 @@ import {
 } from './schemas.js';
 import type { DirectoryGrant, TurnPermissionCeiling, TurnStarter } from './agent-runtime.js';
 import { RunEndingSchema, RunStatusSchema, type RunStatus } from './run-schemas.js';
+import { ChatBoxSchema, type ChatBox } from './turn-chat-box.js';
 import type { ApprovalVerdictData } from './additional-context.js';
 
 // The record's words live in `run-schemas.ts`, which the session stream reads too.
@@ -335,29 +336,37 @@ export function wireOriginOf(origin: TurnOrigin): WireOrigin {
 
 /**
  * Whether a turn's words wait as a queue row a person can see, edit, reorder
- * and remove (spec §3.5): a person's own message, another chat's message, or
- * a mini app's message to an agent (`ctx.agent.send`). Every other origin's
- * words stay at their source (a room entry, a wake, a heartbeat raise) and
- * wait on the space side until the chat is free. On a Mac, a run
- * whose words wait in the composer skips admission's chat-busy check and is
- * queued as a row; any other run is handed over only when no live run holds
- * its chat, and the computer face refuses it `chat_busy` otherwise.
+ * and remove (spec §3.5): a person's own message, another chat's message, a
+ * mini app's message to an agent (`ctx.agent.send`), or an agent's message
+ * sent by the chat box (an `agent-launch` start that carries `chatBox`, T6c,
+ * §3.8). Every other start's words stay at their source (a room entry, a
+ * wake, a heartbeat raise, a spin-off's prompt) and wait on the space side
+ * until the chat is free. On a Mac, a run whose words wait in the composer
+ * skips admission's chat-busy check and is queued as a row; any other run is
+ * handed over only when no live run holds its chat, and the computer face
+ * refuses it `chat_busy` otherwise. It reads the start, not the origin alone.
  *
  * A run with a deadline (`notAfter`) never waits as a row, whatever its
  * origin: a row never expires by the clock (ADR `260811-184735`), so a
  * caller that asked not to run late (a widget click, T7) waits at its source.
  *
- * @param origin - What is starting the turn.
- * @param notAfter - The run's deadline, when its caller set one.
+ * @param start - The start: what is starting the turn, its chat box details
+ *   and its deadline, when its caller set one.
  * @returns True when the words wait in the composer.
  */
-export function wordsWaitInComposer(origin: TurnOrigin, notAfter?: number | null): boolean {
+export function wordsWaitInComposer(start: {
+  origin: TurnOrigin;
+  chatBox?: ChatBox | undefined;
+  notAfter?: number | null | undefined;
+}): boolean {
+  const { origin, notAfter } = start;
   if (notAfter !== undefined && notAfter !== null) return false;
   return (
     origin.kind === 'interactive' ||
     origin.kind === 'session-relay' ||
     origin.kind === 'chat-message' ||
-    origin.kind === 'extension-message'
+    origin.kind === 'extension-message' ||
+    (origin.kind === 'agent-launch' && start.chatBox !== undefined)
   );
 }
 
@@ -776,6 +785,8 @@ const callerTurnFields = {
   newDirectChat: NewDirectChatSchema.optional(),
   /** A room turn's own fields. See {@link RoomTurnSchema}. */
   room: RoomTurnSchema.optional(),
+  /** The chat box's launch details (T6c). See {@link ChatBoxSchema}. */
+  chatBox: ChatBoxSchema.optional(),
 };
 
 // === Space face ===

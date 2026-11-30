@@ -72,9 +72,12 @@ export const CLAUDE_CODE_CAPABILITIES: RuntimeCapabilities = {
   // `messaging/background-work-ledger.ts`, and the boot after a restart wakes
   // each chat it names (`session/runtime-turns/wake-cut-short-work.ts`).
   wakesForLostBackgroundWork: true,
-  // `--resume` after a restart and the CLI's own "didn't finish" notice cover
-  // work after a FINISHED turn; a turn cut mid-tool is unmeasured (T18 flips it).
-  continuesInterruptedTurn: false,
+  // Measured on CLI 2.1.304 (spec `turns-survive-restarts` §7.6, T18): the CLI
+  // writes its transcript as the turn runs, so a turn killed mid-tool leaves the
+  // cut call on disk. `--resume` then writes a result for that call saying its
+  // outcome is unknown, and the agent checked what it had done, redid the cut
+  // step and finished, in all three tries.
+  continuesInterruptedTurn: true,
   // The FLOOR, not the answer: `ClaudeCodeRuntime.getCapabilities` overrides it
   // to `'attachments'` whenever the composition root handed the runtime a
   // `SessionAttachmentStore`. Wired without one there is nowhere to put a

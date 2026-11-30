@@ -43,7 +43,6 @@ import {
   type ContinuationTarget,
 } from '../../core/usage/session-continuation.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
-import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { configManager } from '../../core/config-manager.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
@@ -82,6 +81,7 @@ import {
   trackContinue,
 } from './continue-in-flight.js';
 import { installAutoHandoff } from './auto-handoff.js';
+import { continueOnModel, type ContinueTurns } from './continue-on-model.js';
 
 export { ContinueError } from './continue-in-flight.js';
 
@@ -91,8 +91,7 @@ export const WAIT_ONLY_MESSAGE = 'This chat did not start here, so it can only w
 /** The sentence when the Flow extension holds the session and cannot be reached (spec §X, quoted). */
 export const FLOW_UNREACHABLE_MESSAGE = 'Flow could not be reached, so this was not changed.';
 
-/** The first message a model switch sends to the same session. */
-export const MODEL_CONTINUE_PROMPT = 'Continue where you left off.';
+export { MODEL_CONTINUE_PROMPT } from './continue-on-model.js';
 
 /** What starting a session needs from the app, for a person's continue or the timer's. */
 export interface CarryOverLaunchDeps {
@@ -111,6 +110,8 @@ export interface CarryOverLaunchDeps {
 export interface ContinueLaunchDeps extends CarryOverLaunchDeps {
   /** The client id a model switch's message is sent as. */
   clientId: string;
+  /** The turn port a model switch's message is handed over through (T6c); absent on a bare server. */
+  turns?: ContinueTurns;
   /**
    * Whether the session's runtime offers the model: `null` when it does, else
    * the sentence to refuse with. The model picker's own gate; `onCredits`
@@ -246,43 +247,6 @@ async function decidingAgainOnChange<T>(action: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Switch the same session to another model and send it the continue turn, as
- * the person's own message (allowed whatever started the session).
- */
-async function continueOnModel(
-  stored: StoredSessionLimit,
-  model: string,
-  deps: ContinueLaunchDeps
-): Promise<ContinueSessionResponse> {
-  const runtime = await runtimeRegistry.resolveForSession(stored.sessionId);
-  // The same session keeps the account it ran on, so a session on credits
-  // stays on what credits serve.
-  const refusal = await deps.checkModel(runtime, model, {
-    onCredits: stored.limit.accountId === CREDITS_ACCOUNT_ID,
-  });
-  if (refusal) throw new ContinueError(400, 'UNSUPPORTED_MODEL', refusal);
-  const internalId = runtime.getInternalSessionId(stored.sessionId) ?? stored.sessionId;
-  await runtime.updateSession(internalId, { model });
-  const projector = peekProjector(stored.sessionId);
-  const cwd = stored.cwd ?? projector?.cwd;
-  const result = await dispatchSessionMessage({
-    // A person pressed "continue on <model>" in their own session: this is
-    // their message, sent where they are watching.
-    origin: { kind: 'interactive' },
-    sessionId: stored.sessionId,
-    request: { content: MODEL_CONTINUE_PROMPT, ...(cwd ? { cwd } : {}) },
-    clientId: deps.clientId,
-    meshCore: deps.meshCore,
-    roomSessionPlace: deps.roomSessionPlace,
-    ...(deps.permissionCeiling !== undefined ? { permissionCeiling: deps.permissionCeiling } : {}),
-  });
-  if (isSessionLaunchRefusal(result)) {
-    throw new ContinueError(409, result.refused, result.message);
-  }
-  return { sessionId: result.canonicalId ?? stored.sessionId };
-}
-
-/**
  * Hand a claimed session's move to the advisor. Resolving in time means it
  * ACCEPTED the move: the plan shows the handoff until it reports the new
  * session with `markContinued`, or the 10-minute rule sends it back to `ask`.
@@ -375,7 +339,10 @@ export async function continueSession(
   if (body.account && pending) return pending;
   requireNotStreaming(stored.sessionId);
 
-  if (!body.account) return continueOnModel(stored, body.model as string, deps);
+  if (!body.account) {
+    const runtime = await runtimeRegistry.resolveForSession(stored.sessionId);
+    return continueOnModel(stored, body.model as string, deps, runtime);
+  }
 
   const accountId = body.account;
   const toCredits = !crossRuntime && accountId === CREDITS_ACCOUNT_ID;

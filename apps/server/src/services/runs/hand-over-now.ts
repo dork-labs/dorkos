@@ -37,10 +37,10 @@ import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
 import type { admit, AdmissionDeps } from './admission.js';
 import type { EffectStore } from './effects/effect-store.js';
-import { requestOf } from './effects/handlers/start-turn.js';
+import { requestOf, type RunSlots } from './effects/handlers/start-turn.js';
 import { StartPayloadSchema } from './effects/start-payload.js';
 import type { StartTurns } from './effects/start-turns.js';
-import type { RunStore, TurnRun } from './run-store.js';
+import type { RunStore } from './run-store.js';
 import { chatRunsOf } from './run-view.js';
 import type { SpaceTurnPort } from './turn-port.js';
 
@@ -62,7 +62,7 @@ export interface HandOverNowDeps {
   admission: Omit<AdmissionDeps, 'runs'>;
   admit: typeof admit;
   /** Every slot a run takes when admission lets it go (the scheduler's, the web's). */
-  slots: { claim: (run: Pick<TurnRun, 'id' | 'origin'>) => void; release: (runId: string) => void };
+  slots: RunSlots;
   now: () => number;
 }
 
@@ -110,6 +110,11 @@ export async function handOverNow(
     return { kind: 'refused', runId, reason: 'chat_busy' };
   };
   if ('wait' in verdict) {
+    // A room's run never waits `paused` (§3.5): it is cancelled, and the room says so.
+    if (verdict.wait === 'paused' && run.origin?.kind === 'room') {
+      deps.starts.cancel(runId, 'paused');
+      return { kind: 'refused', runId, reason: 'agent_paused' };
+    }
     return verdict.wait === 'chat_busy' && start.endIfBusy ? refusedBusy() : waiting(verdict.wait);
   }
   const computer = deps.computer();

@@ -18,6 +18,7 @@ import {
   seatInbox,
   turns,
   useSeatMessageRoom,
+  seatClaims,
 } from './seat-messages.fixtures.js';
 
 useSeatMessageRoom();
@@ -85,7 +86,7 @@ describe('DOR-4547: who may send a seat a private message', () => {
   function holdBoBusy(): RoomTriggerDispatcher {
     const blocker = harness.service.postNotice(roomId, { text: 'Seat busy marker.' });
     const { triggers } = harness.service as unknown as { triggers: RoomTriggerDispatcher };
-    (triggers as unknown as { claimed: Map<string, unknown> }).claimed.set(agentKey(roomId, bo), {
+    seatClaims(triggers as unknown as { claimed: Map<string, unknown> }).set(agentKey(roomId, bo), {
       roomId,
       authorId: bo,
       sessionId: 'seat-chat',
@@ -95,7 +96,7 @@ describe('DOR-4547: who may send a seat a private message', () => {
     return triggers;
   }
   function releaseBo(triggers: RoomTriggerDispatcher): void {
-    (triggers as unknown as { claimed: Map<string, unknown> }).claimed.clear();
+    seatClaims(triggers as unknown as { claimed: Map<string, unknown> }).clear();
   }
 
   it('a member can start one; once she leaves the room she can only answer', async () => {
