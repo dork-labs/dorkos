@@ -119,6 +119,7 @@ import { directoryDomain } from '../directory/directory-capabilities.js';
 import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
+import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
 import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
@@ -353,6 +354,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
+  // A project's agent-file sharing, wherever the harness routes are mounted (DOR-4978).
+  if (deps.harnessStatusDeps) domains.push(harnessStatusDomain);
 
   // Which services run: the one fact every projection reads a capability's `requires` by
   // (C9b). From the tool deps boot built, as Claude Code's session decided which hand tools
@@ -471,6 +474,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     workspacesDomain,
     filesDomain,
     templatesDomain,
+    harnessStatusDomain,
     clientErrorDomain,
     workbenchPortCheckDomain,
     terminalCloseDomain,
@@ -515,6 +519,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     approvalWithdrawDeps: {} as CapabilityDeps['approvalWithdrawDeps'],
     linkDeps: {} as CapabilityDeps['linkDeps'],
     templateDeps: {} as CapabilityDeps['templateDeps'],
+    harnessStatusDeps: {} as CapabilityDeps['harnessStatusDeps'],
   };
   // Every service runs for the documentation projection, so the docs list every capability.
   deps.runningServices = () => new Set(CAPABILITY_SERVICES);

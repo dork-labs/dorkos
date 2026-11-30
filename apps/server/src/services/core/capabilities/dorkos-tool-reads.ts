@@ -216,6 +216,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // `list_extensions` does, and every waiting set is a plugin's.
   'extensions.list': anyExtensionFromPlugin('extensions'),
   'extensions.list_approval_sets': anyRow('sets'),
+  // The trusted code sources (DOR-4978): `owner/repo` names a person on this computer chose.
+  'extensions.list_trusted_sources': 'local',
   // The kinds of chat connection on `/api/relay` (DOR-4978): one a plugin brought marks.
   'relay.list_connection_kinds': anyConnectionKindFromPlugin,
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
@@ -467,6 +469,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.pin': 'local',
   // The file browser (DOR-4978): a file's text can come from anywhere.
   'files.read_text': 'outside',
+  // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
+  'harness.status': 'outside',
   'files.save': 'local',
   'files.create': 'local',
   'files.delete': 'local',

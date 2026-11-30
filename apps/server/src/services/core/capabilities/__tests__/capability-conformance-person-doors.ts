@@ -9,7 +9,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
- * crash-report intake, the port check, and closing a terminal.
+ * crash-report intake, the port check, closing a terminal and a project's
+ * agent-file status.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -26,6 +27,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
+  | 'harnessStatusDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -78,6 +80,8 @@ export const conformancePersonDoorDeps: Pick<
   portCheckDeps: { probe: async () => false, personalComputer: () => true },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
+  // `/api/harness/status`: no project folder is there.
+  harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.

@@ -265,6 +265,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'directory.',
       'workspaces.',
       'files.',
+      // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too.
+      'harness.',
       // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
       // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
       'debug.',

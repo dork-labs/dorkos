@@ -330,6 +330,8 @@ export function conformanceSampleInputs(
     'workbench.check_port': { port: 9 },
     // A terminal id; closing one that is not open answers the same (DOR-4978).
     'terminal.close': { id: 'conformance-terminal' },
+    // An absolute path is required; the conformance read finds no folder there.
+    'harness.status': { projectPath: '/conformance-no-such-project' },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',

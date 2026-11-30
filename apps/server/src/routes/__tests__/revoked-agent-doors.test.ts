@@ -29,6 +29,8 @@ import {
   setChatWindowControl,
 } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
+import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
+import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 
 const REVOKED: AgentIdentity = {
   agentPath: '/projects/revoked',
@@ -60,6 +62,13 @@ const server = listeningServer(
       }),
       capabilityGroup(chatWindowDomain),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
+      // Two reads the hand routes answered whoever asked (DOR-4978): they still do.
+      capabilityGroup(harnessStatusDomain, {
+        harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+      }),
+      capabilityGroup(extensionListDomain, {
+        extensionPersonDeps: { manager: {} as never, broadcastReloaded: () => undefined },
+      }),
     ],
     {
       before: async (c, next) => {
@@ -102,5 +111,13 @@ describe('a revoked agent on the moved doors', () => {
       approvable: false,
     });
     expect(ran).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['/api/harness/status?projectPath=/nowhere', 404],
+    ['/api/extensions/trusted-sources', 200],
+  ] as const)('reads %s as the hand route let it', async (path, status) => {
+    const res = await request(server).get(path);
+    expect(res.status).toBe(status);
   });
 });

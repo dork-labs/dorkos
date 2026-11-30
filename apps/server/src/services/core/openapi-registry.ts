@@ -108,8 +108,6 @@ import {
 import {
   HarnessAdoptBodySchema,
   HarnessAdoptResponseSchema,
-  HarnessStatusQuerySchema,
-  HarnessStatusResponseSchema,
   HarnessSyncBodySchema,
   HarnessSyncResponseSchema,
 } from '@dorkos/shared/harness-schemas';
@@ -206,7 +204,6 @@ import {
   ApproveExtensionRequestSchema,
   ExtensionTrustOfferSchema,
   TrustedSourceRequestSchema,
-  TrustedSourceSchema,
   TrustedSourcesResponseSchema,
 } from '@dorkos/shared/extension-approval-schemas';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
@@ -3856,32 +3853,8 @@ const TRUSTED_SOURCE_BAR_RESPONSES = {
   ),
 } as const;
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/extensions/trusted-sources',
-  tags: ['Extensions'],
-  summary: 'List the code sources a person trusts',
-  description:
-    'Every source a person chose to trust outright, in the order they trusted it. An extension ' +
-    'whose copy provably came from one of these (DorkOS’s own installer recorded fetching it ' +
-    'from there) runs without asking first. A copy that only claims a source never counts. ' +
-    'A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did ' +
-    'not give is refused with `400 invalid_request`. A source trusted or dropped while paging ' +
-    'can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'One page of the trusted sources',
-      content: {
-        'application/json': {
-          schema: z.object({ sources: z.array(TrustedSourceSchema), nextCursor: nextCursorOutput }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: a bad `limit`, or a cursor this list did not give'),
-  },
-});
+// `GET /api/extensions/trusted-sources` is `extensions.list_trusted_sources`, described by the
+// mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -6030,63 +6003,7 @@ registry.registerPath({
 
 // --- Harness Sync status (spec `harness-sync-status` §2.1) ---
 
-// Registered as a named component rather than inlined: the envelope generates
-// 453 lines — 10.5 KB as `components.schemas` holds it, 4.0 KB minified — and
-// the sync route that lands next returns it again inside its own response. One
-// `$ref` beats two copies. `register` returns the ref-carrying schema;
-// referencing the bare one inlines it anyway.
-const HarnessStatusResponseRef = registry.register(
-  'HarnessStatusResponse',
-  HarnessStatusResponseSchema
-);
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/harness/status',
-  tags: ['Harness'],
-  summary: 'What every agent tool does with every agent file in one project',
-  description:
-    'One row per agent file, one cell per agent tool the project has turned on, and the ' +
-    'projection plan’s own sentence under each — never a paraphrase, so the terminal and the ' +
-    'screen say the same thing about the same file. ' +
-    '**It writes nothing**: no manifest is scaffolded, nothing is turned on, and no settings ' +
-    'store is opened. That is DOR-678’s rule, learned when `dorkos harness sync --check` ' +
-    'scaffolded a manifest into whatever folder a person happened to be standing in. ' +
-    '**`state` answers for the project as a whole**, and has three values. `ready` — the manifest ' +
-    'parsed and everything below is populated. `not-set-up` — there is no ' +
-    '`.agents/harness.manifest.json`, answered `200` rather than `404`, because a project with ' +
-    'no manifest is a state the app is built to draw and a `404` would say the route is not ' +
-    'there. `unreadable` — there is one and it will not parse, with `detail` saying why in words ' +
-    'a person can act on. On anything but `ready` ' +
-    'every list is empty and every count is zero. ' +
-    '**No file bytes**: the response carries artifact names, repo-relative paths and reasons, ' +
-    'and a withheld package’s hook commands are deliberately left out of it. ' +
-    '`projectPath` must be absolute — a relative one is refused rather than resolved against ' +
-    'wherever the server was started — and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`, the subtree every DorkOS-managed agent lives in.',
-  request: { query: HarnessStatusQuerySchema },
-  responses: {
-    200: {
-      description:
-        'What this project’s agent-file sharing looks like right now, in any of the three ' +
-        'states an HTTP caller can see',
-      content: { 'application/json': { schema: HarnessStatusResponseRef } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named ' +
-        'something that is not a directory'
-    ),
-    403: problemResponse(
-      '`outside_boundary`: `projectPath` resolves outside the directory boundary and outside ' +
-        '`{dorkHome}/agents`'
-    ),
-    404: problemResponse(
-      '`not_found`: no directory there. Separated from `not-set-up` on purpose: a typo would ' +
-        'otherwise read as a real folder that simply has nothing set up in it'
-    ),
-    500: problemResponse('`internal_error`: the read failed. The reason is logged, never echoed'),
-  },
-});
+// `GET /api/harness/status` is `harness.status`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',

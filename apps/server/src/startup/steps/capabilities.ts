@@ -84,6 +84,7 @@ import {
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/core/error-reporter.js';
+import { harnessStatusReader } from '../../services/harness/status-read.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
@@ -225,6 +226,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       }),
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
+      // `harness.status` reads where the harness routes are mounted (DOR-4978).
+      ...(deps.harness && {
+        harnessStatusDeps: { read: harnessStatusReader({ dorkHome: deps.harness.dorkHome }) },
+      }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private

@@ -6,6 +6,7 @@
  * | ----------------------------- | ----------------------------------- |
  * | `extensions.list`             | `GET /api/extensions`               |
  * | `extensions.list_approval_sets` | `GET /api/extensions/approval-sets` |
+ * | `extensions.list_trusted_sources` | `GET /api/extensions/trusted-sources` |
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -18,7 +19,9 @@
  *
  * @module services/extensions/http-capabilities/extension-list-capabilities
  */
-import { PageQuerySchema } from '@dorkos/shared/paging';
+import { z } from 'zod';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
+import { TrustedSourceSchema } from '@dorkos/shared/extension-approval-schemas';
 import {
   ExtensionApprovalSetsPageSchema,
   ExtensionListPageSchema,
@@ -30,7 +33,7 @@ import {
   invalidCursor,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import { assertPageCursor, keysetPage } from '../../../lib/paging/keyset-page.js';
+import { assertPageCursor, keysetPage, listPosition } from '../../../lib/paging/keyset-page.js';
 import { logger } from '../../../lib/logger.js';
 import { listApprovalSets } from '../groups/extension-approval-set.js';
 import {
@@ -126,9 +129,52 @@ export const listApprovalSetsCapability = defineCapability({
   },
 });
 
-/** The mini app lists, served on `/api/extensions` by the mount. */
+/**
+ * `extensions.list_trusted_sources`: the code sources a person trusts outright.
+ * The hand route asked nobody who was calling, and the list names `owner/repo`
+ * only, so any caller reads it. Trusting and stopping stay hand routes
+ * (`routes/extensions-trusted-sources.ts`).
+ */
+export const listTrustedSourcesCapability = defineCapability({
+  id: 'extensions.list_trusted_sources',
+  title: 'List the code sources a person trusts',
+  description:
+    'Every source a person chose to trust outright, in the order they trusted it. An extension ' +
+    'whose copy provably came from one of these (DorkOS’s own installer recorded fetching it ' +
+    'from there) runs without asking first. A copy that only claims a source never counts. A ' +
+    `source trusted or dropped while paging can repeat or be missed.${PAGES}`,
+  tier: 'observe',
+  area: null,
+  areaNote: 'reading which code sources a person trusts, by `owner/repo` only',
+  input: PageQuerySchema.strict(),
+  output: z.object({ sources: z.array(TrustedSourceSchema), nextCursor: nextCursorOutput }),
+  surfaces: { http: { method: 'get', path: '/api/extensions/trusted-sources' } },
+  invoke: async (deps, query) => {
+    const { trustedSources } = extensionPersonDepsOf(deps);
+    assertPageCursor('trusted-sources', query.cursor, invalidCursor);
+    // The settings file's order, kept by each row's place in it.
+    const rows = (trustedSources?.() ?? []).map((row, index) => ({
+      row,
+      index,
+    }));
+    const page = keysetPage(
+      'trusted-sources',
+      rows,
+      ({ row, index }) => [listPosition(index), row.source],
+      query,
+      invalidCursor
+    );
+    return { sources: page.items.map(({ row }) => row), nextCursor: page.nextCursor };
+  },
+});
+
+/** The mini app lists and the trusted sources, served on `/api/extensions` by the mount. */
 export const extensionListDomain: CapabilityDomain = {
   name: 'extensions',
   assertDeps: extensionPersonDepsOf,
-  capabilities: [listExtensionsCapability, listApprovalSetsCapability],
+  capabilities: [
+    listExtensionsCapability,
+    listApprovalSetsCapability,
+    listTrustedSourcesCapability,
+  ],
 };
