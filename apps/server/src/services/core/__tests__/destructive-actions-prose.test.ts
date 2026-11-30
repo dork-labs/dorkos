@@ -457,7 +457,8 @@ describe('destructive actions vs the docs that describe them (DOR-509)', () => {
         // The real signature is the MCP SDK's overloaded `registerResource`; this
         // captures the one shape this call site uses.
       } as never,
-      { catalog: () => ({}) } as never
+      { catalog: () => ({}) } as never,
+      () => ({})
     );
 
     expect(description.length).toBeGreaterThan(0);

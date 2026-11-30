@@ -18,6 +18,36 @@ import { logger } from '../../lib/logger.js';
 import { SERVER_ICONS } from './mcp-tool-metadata.js';
 import { gatedToolRegistrar } from './mcp-tool-gate.js';
 
+/** Who is calling the outside `/mcp` server, as its auth resolved them. */
+export interface ExternalMcpCaller {
+  /** The agent its token resolved to. */
+  readonly identity?: AgentIdentity;
+  /** The signed-in person the surface verified. */
+  readonly userId?: string;
+  /** Whether an `X-DorkOS-Agent` header was there at all, resolved or not. */
+  readonly agentIdentityPresented?: boolean;
+}
+
+/**
+ * The caller facts every call on the outside `/mcp` server carries, and the one its
+ * tool list is built for (spec `member-checks` §7.4): the capability tools, the hand
+ * tools, the catalog resource and the list's member filter all read this, so a list
+ * and a call on this server cannot be built from two different sets of facts.
+ *
+ * @param caller - Who is calling, as the request's auth resolved them.
+ */
+export function externalMcpCallerFacts(caller: ExternalMcpCaller): {
+  identity?: AgentIdentity;
+  userId?: string;
+  agentIdentityPresented?: true;
+} {
+  return {
+    ...(caller.identity ? { identity: caller.identity } : {}),
+    ...(caller.agentIdentityPresented ? { agentIdentityPresented: true as const } : {}),
+    ...(caller.userId ? { userId: caller.userId } : {}),
+  };
+}
+
 /**
  * Create the external MCP server instance with all DorkOS tools registered.
  *
@@ -107,21 +137,14 @@ export function createExternalMcpServer(
   // file has nothing ungated to register against.
   // A tool Blocked for this caller is gated and built but not listed (spec
   // `agent-permissions` D15); the request tool reaches it through the reach.
-  const registrar = gatedToolRegistrar(server, identity, hiddenToolNames, {
-    ...(userId ? { userId } : {}),
-    ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-  });
+  const facts = externalMcpCallerFacts({ identity, userId, agentIdentityPresented });
+  const registrar = gatedToolRegistrar(server, identity, hiddenToolNames, facts);
   registerAccountTools(registrar, deps);
   registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);
   registerBindingTools(registrar, deps);
   // Who this request is from: the mesh tools and the agent resources read by it.
-  const reader = {
-    ...(identity ? { identity } : {}),
-    ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-    ...(userId ? { userId } : {}),
-  };
-  registerMeshTools(registrar, deps, reader);
+  registerMeshTools(registrar, deps, facts);
   registerAgentAndExtensionTools(registrar, deps);
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
@@ -145,18 +168,15 @@ export function createExternalMcpServer(
   // The hand-registered tools this server built ride along too, for the request
   // tool alone (the registry forwards them only to a `forwardsApproval`
   // capability), so an agent can ask past a Blocked one.
-  const caller = {
-    ...(identity ? { identity } : {}),
-    ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-    ...(userId ? { userId } : {}),
-    handTools: registrar.reach,
-  };
+  const caller = { ...facts, handTools: registrar.reach };
   registerCapabilitiesAsMcpTools(server, capabilityRegistry, 'external', caller, hiddenToolNames);
 
   // ── Read-only resources ──────────────────────────────────────────────────
   // Same call the in-session server makes. This surface has no per-request `cwd`
   // to key on, so reads are scoped to the server's own default project.
-  registerDorkOsResources(server, deps, capabilityRegistry, deps.defaultCwd, reader);
+  // The agent resources read by who is calling; the catalog resource shows this
+  // caller what its calls may use (member-checks §7.4).
+  registerDorkOsResources(server, deps, capabilityRegistry, deps.defaultCwd, facts, () => caller);
 
   return server;
 }

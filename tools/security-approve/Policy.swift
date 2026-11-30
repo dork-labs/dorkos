@@ -95,6 +95,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/streams/
 ^apps/server/src/startup/upgrade-guards\.ts$
 ^apps/server/src/startup/person-gate\.ts$
+^apps/server/src/startup/programs\.ts$
 ^apps/server/src/startup/test-composition/
 ^apps/server/src/lib/git-safety\.ts$
 ^packages/shared/src/safe-git\.ts$
@@ -129,6 +130,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/permissions/
 ^packages/shared/src/wire/
 ^packages/shared/src/(permission-semantics|config-permissions|agent-browser|agent-runtime|untrusted-text|approval-schemas|extension-approval-schemas|cloud-origin|activity-schemas|capabilities|work-graph-reads|audit-schemas)\.ts$
+^packages/shared/src/program-schemas\.ts$
 ^\.agents/flow/
 ^\.dork/plugins/flow/config/
 (^|/)[pP][aA][cC][kK][aA][gG][eE]\.[jJ][sS][oO][nN]$

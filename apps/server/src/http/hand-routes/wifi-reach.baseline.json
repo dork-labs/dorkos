@@ -125,6 +125,22 @@
       "reach": "refused",
       "reason": "Backups: the handler’s own person bar refuses plain-http Wi-Fi."
     },
+    "GET /api/connectors/connections": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "DELETE /api/connectors/connections/:connectionId": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "GET /api/connectors/connections/:connectionId": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "POST /api/connectors/connections/:connectionId/pause": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
     "POST /api/connectors/holds/:holdId/cancel": {
       "reach": "handler-rules",
       "rules": ["none"],

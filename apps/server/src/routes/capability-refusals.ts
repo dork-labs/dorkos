@@ -21,6 +21,7 @@ import { WORK_QUEUE_MAX_QUEUED } from '@dorkos/shared/work-queue-schemas';
 import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
+import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
 import { SESSION_RELAY_TOOL_REFUSALS } from '../services/core/session-relay-doors/session-relay-refusals.js';
 import { MARKETPLACE_TOOL_REFUSALS } from '../services/marketplace/doors/marketplace-refusals.js';
@@ -315,6 +316,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The agent registry's doors kept the hand routes' codes, statuses and sentences
   // (`services/mesh/doors/mesh-refusals.ts`).
   ...MESH_TOOL_REFUSALS,
+  // The owner's programs (DOR-5313).
+  ...PROGRAM_TOOL_REFUSALS,
   // One agent's reads on `/api/agents/*` kept the hand routes' codes and sentences (DOR-4978).
   PERMISSIONS_UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },

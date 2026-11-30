@@ -18,19 +18,23 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
-import type { CapabilityRegistry } from '../capabilities/index.js';
+import type { CapabilityCallerFacts, CapabilityRegistry } from '../capabilities/index.js';
+import { capabilityCaller } from '../member-checks/member-gate.js';
 import { jsonResourceContents } from './resource-helpers.js';
 
 /**
  * Register `dorkos://capabilities` against `server`, serving the registry's live
- * catalog.
+ * catalog as the reader is shown it (spec `member-checks` §7.4).
  *
  * @param server - The `McpServer` instance to register the resource against.
  * @param registry - The composed capability registry whose catalog is served.
+ * @param callerFacts - The facts this server's capability calls carry, read at each
+ *   read, so the resource and a call from one caller name the same member.
  */
 export function registerCapabilitiesResource(
   server: McpServer,
-  registry: CapabilityRegistry
+  registry: CapabilityRegistry,
+  callerFacts: () => CapabilityCallerFacts | Promise<CapabilityCallerFacts>
 ): void {
   server.registerResource(
     'capabilities',
@@ -48,6 +52,10 @@ export function registerCapabilitiesResource(
         '`tasks_delete` and `mesh_unregister` are destructive and stop for a person.',
       mimeType: 'application/json',
     },
-    async () => jsonResourceContents('dorkos://capabilities', registry.catalog())
+    async () =>
+      jsonResourceContents(
+        'dorkos://capabilities',
+        registry.catalogSeenBy(capabilityCaller(await callerFacts()))
+      )
   );
 }

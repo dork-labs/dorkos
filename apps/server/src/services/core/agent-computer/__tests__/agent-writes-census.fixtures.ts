@@ -104,3 +104,16 @@ export const FILE_BROWSER_REFUSED: RefusedGroup = [
   'the file browser’s writes are a person’s (files.*, person-only); agents use their own runtime’s file tools (DOR-4978)',
   ['DELETE /api/files', 'POST /api/files', 'POST /api/files/rename', 'PUT /api/files/content'],
 ];
+
+/** A person's own API keys (DOR-5313): nobody signs in on an agent computer, so nobody manages one. */
+export const PROGRAMS_REFUSED: RefusedGroup = [
+  'a person’s own API keys; no person signs in here',
+  ['POST /api/programs', 'PATCH /api/programs/:programId', 'DELETE /api/programs/:programId'],
+];
+
+/** The groups above, in the census's refused list. */
+export const MOVED_REFUSED: readonly RefusedGroup[] = [
+  CONNECTIONS_REFUSED,
+  FILE_BROWSER_REFUSED,
+  PROGRAMS_REFUSED,
+];
