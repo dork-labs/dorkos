@@ -24,6 +24,7 @@
  *
  * @module routes/session-chat-box
  */
+import type { MoveRunPort } from '../services/session/fleet/carry-over-launch.js';
 import type { Context } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
 import { problem, sendProblem } from '@dorkos/http-kit';
@@ -53,8 +54,8 @@ import { accountNotAllowedReply, launchRefusalReply } from './session-route-repl
 export interface SessionTurns {
   /** Save a run and hand it over now (`handOverTurn`); `undefined` before the run record is wired. */
   handOver: (input: StartTurnInput) => Promise<HandOverNowAnswer> | undefined;
-  /** The space face, for taking back a signed-out window's waiting runs. */
-  port: () => { withdraw: (runId: string, why: string) => boolean } | undefined;
+  /** The space face: taking back a signed-out window's waiting runs, and a move's run (T6e). */
+  port: () => MoveRunPort | undefined;
 }
 
 /** One message the route has checked, ready to hand over. */
@@ -204,7 +205,7 @@ export async function handOverChatBox(
 export function directLaunchOf(
   message: ChatBoxMessage,
   place: Pick<DispatchSessionMessageOpts, 'meshCore' | 'roomSessionPlace'>
-): DispatchSessionMessageOpts {
+): DispatchSessionMessageOpts & { countsTowardLaunchCap?: false } {
   return {
     origin: message.origin,
     ...message.launch,

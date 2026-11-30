@@ -383,10 +383,7 @@ describe('dispatchSessionMessage', () => {
       expect(isAgentLaunchCapFull()).toBe(true);
       const calls = vi.mocked(dispatchMessage).mock.calls.length;
 
-      expect(await cappedLaunch()).toEqual({
-        refused: 'LAUNCH_CAP_FULL',
-        message: agentLaunchCapMessage(),
-      });
+      expect(await cappedLaunch()).toEqual({ capFull: true, message: agentLaunchCapMessage() });
       expect(vi.mocked(dispatchMessage).mock.calls.length).toBe(calls);
     });
 
@@ -394,7 +391,7 @@ describe('dispatchSessionMessage', () => {
       setMaxAgentChats(12);
       for (let i = 0; i < 12; i++) expect(isSessionLaunchRefusal(await cappedLaunch())).toBe(false);
       const refused = await cappedLaunch();
-      expect(refused).toEqual({ refused: 'LAUNCH_CAP_FULL', message: agentLaunchCapMessage() });
+      expect(refused).toEqual({ capFull: true, message: agentLaunchCapMessage() });
     });
 
     it('frees a slot when a turn settles, and still tells the caller', async () => {
