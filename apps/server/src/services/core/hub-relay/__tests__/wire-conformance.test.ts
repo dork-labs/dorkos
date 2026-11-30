@@ -7,26 +7,41 @@
  * real `HubComputerConnection` and `RelayDialer` with the real channel
  * cryptography. `@dorkos/test-utils` holds the cases and the runners; this
  * file only hands them the parts, since that package never imports the server.
+ *
+ * The home's connection takes what the computer is from the home's record
+ * through the endpoint's own `recordedConnection` (step W2), and the dialer
+ * from its pin, so the identity cases run the production path.
  */
 import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
-import { wireConformance, type WireParts } from '@dorkos/test-utils/wire-conformance';
+import {
+  wireConformance,
+  type WireIdentity,
+  type WireParts,
+  type WireRole,
+} from '@dorkos/test-utils/wire-conformance';
 import { pinnableKey } from '../../session-relay/channel.js';
 import { RelayDialer } from '../../session-relay/relay-dialer.js';
-import type { RelayPin } from '../../session-relay/pin-store.js';
+import { RELAY_PIN_V2_READS_AS, type RelayPin } from '../../session-relay/pin-store.js';
 import { HubFeatureLink } from '../../session-relay/wire-clients/hub-features.js';
 import { AgentComputerLink } from '../agent-computer-hello.js';
 import { HubComputerConnection } from '../computer-connection.js';
+import { LinkedComputerSchema } from '../computer-store.js';
+import { recordedConnection } from '../relay-endpoint.js';
 import { rawComputerOn } from './raw-computer.js';
 
 const ORIGIN = 'https://home.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
 const hubKey = generateKeyPairSync('ed25519').privateKey;
 const computerKey: KeyObject = generateKeyPairSync('ed25519').privateKey;
-/** The home's record of this computer: an agent computer, experiment on. */
-const AGENT_COMPUTER = { role: 'agent-computer', agentComputers: () => true } as const;
+/** A key neither end pinned: what a forged end proves itself with (H7). */
+const strangerKey: KeyObject = generateKeyPairSync('ed25519').privateKey;
+/** The experiment is on: only the home's record decides. */
+const EXPERIMENT_ON = () => true;
 
-const pin: RelayPin = {
-  v: 2,
+/** The computer's pin, linked as `role`. */
+const pinAs = (role: WireRole): RelayPin => ({
+  ...RELAY_PIN_V2_READS_AS,
+  role,
   computerId: 'computer-1',
   hubOrigin: ORIGIN,
   hubKey: pinnableKey(hubKey),
@@ -35,32 +50,53 @@ const pin: RelayPin = {
   computerName: 'Build box',
   level: 'chat',
   paused: false,
-};
+});
+
+/** The home's stored record of the computer, as `role`. */
+const recordAs = (role: WireRole) =>
+  LinkedComputerSchema.parse({
+    v: 2,
+    role,
+    linkedVia: 'https',
+    computerId: 'computer-1',
+    secretHash: randomBytes(32).toString('base64url'),
+    computerKey: pinnableKey(computerKey),
+    linkedAt: '2026-11-28T00:00:00.000Z',
+  });
+
+/** The key each end proves itself with. */
+const keysOf = (identity: WireIdentity) => ({
+  home: identity.forged === 'home' ? strangerKey : hubKey,
+  computer: identity.forged === 'computer' ? strangerKey : computerKey,
+});
 
 const parts: WireParts = {
   inProcess: {
-    homeLink: (hello, home, send, now) => {
-      const link = AgentComputerLink.open({ ...AGENT_COMPUTER, calls: home, now }, hello, send);
-      if (!link) throw new Error('an agent computer’s home always opens its link');
-      return link;
-    },
-    computerLink: (named) => new HubFeatureLink(named),
+    homeLink: (hello, home, send, now, role) =>
+      AgentComputerLink.open(
+        { ...recordedConnection(recordAs(role), EXPERIMENT_ON), calls: home, now },
+        hello,
+        send
+      ),
+    computerLink: (named, role) => new HubFeatureLink(named, role),
   },
   overWire: {
-    home: (socket, home, now) =>
-      new HubComputerConnection({
+    home: (socket, home, now, identity) => {
+      const key = keysOf(identity).home;
+      return new HubComputerConnection({
         socket,
-        computer: { computerId: pin.computerId, computerKey: pinnableKey(computerKey) },
-        signer: { sign: (data) => sign(null, data, hubKey), origin: ORIGIN },
-        ...AGENT_COMPUTER,
+        signer: { sign: (data) => sign(null, data, key), origin: ORIGIN },
+        ...recordedConnection(recordAs(identity.homeRole), EXPERIMENT_ON),
         calls: home,
         now,
-      }),
-    computer: (connect, server, now) => {
+      });
+    },
+    computer: (connect, server, now, identity) => {
+      const pin = pinAs(identity.pinRole);
       const dialer = new RelayDialer({
         readPin: () => pin,
         ownerExists: () => true,
-        computerKey: () => computerKey,
+        computerKey: () => keysOf(identity).computer,
         appVersion: '0.143.0',
         server,
         connect,
@@ -77,12 +113,12 @@ const parts: WireParts = {
         open: () => void dialer.onViewerOpen(LATER),
       };
     },
-    rawComputer: (socket, features) =>
+    rawComputer: (socket, features, identity) =>
       rawComputerOn(socket, features, {
-        computerId: pin.computerId,
+        computerId: 'computer-1',
         hubOrigin: ORIGIN,
-        hubKey: pin.hubKey,
-        computerKey,
+        hubKey: pinnableKey(hubKey),
+        computerKey: keysOf(identity).computer,
       }),
   },
 };

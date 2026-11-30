@@ -1,0 +1,103 @@
+/**
+ * A fake hub for the link tests, built from the hub's own checks: it reads a
+ * request with the hub's schema, verifies it with `verifyRelayLinkRequest` and
+ * signs with `relayLinkAnswerBytes`, exactly as `routes/hub-link.ts` does, so a
+ * pass means both ends agree on the transcripts. It answers a request in its
+ * own version; an `older` hub reads v1 alone and refuses a v2 request with the
+ * one answer a hub from before v2 gives.
+ */
+import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { vi } from 'vitest';
+import { RelayLinkRequestSchema, type RelayLinkRequest } from '@dorkos/shared/session-relay-link';
+import {
+  AnyRelayLinkRequestSchema,
+  RELAY_LINK_NOT_A_REQUEST,
+  type AnyRelayLinkRequest,
+  type ComputerRole,
+  type RelayDialPath,
+} from '@dorkos/shared/wire/link';
+import { pinnableKey } from '../channel.js';
+import {
+  relayLinkAnswerBytes,
+  relayLinkCodeHash,
+  verifyRelayLinkRequest,
+  type RelayLinkAnswerFields,
+} from '../link-signature.js';
+
+/** The origin every fake hub serves. */
+export const HUB_ORIGIN = 'https://me.dorkos.test';
+
+/** What the fake hub does with a request it accepts. */
+export interface FakeHubOptions {
+  /** The key it signs with; its own by default. */
+  signWith?: KeyObject;
+  /** The owner it names. */
+  owner?: { ownerAccountId: string; issuer: string };
+  /** The role its code links a computer as; `computer` by default. */
+  role?: ComputerRole;
+  /** The path its v2 answer names; the hub's own by default. */
+  dialPath?: RelayDialPath;
+  /** A hub from before v2: it reads v1 requests only. */
+  older?: boolean;
+  /** Change the answer after it is signed, as someone between the two might. */
+  tamper?: (answer: Record<string, unknown>) => Record<string, unknown>;
+}
+
+/** The exact refusal a hub from before v2 gives a request it cannot read. */
+export function olderHubRefusal(): Response {
+  return Response.json(
+    {
+      code: 'invalid_request',
+      status: 400,
+      title: 'Bad request',
+      detail: RELAY_LINK_NOT_A_REQUEST,
+    },
+    { status: 400 }
+  );
+}
+
+/**
+ * A hub answering `POST /api/hub/link` with the hub's own checks.
+ *
+ * @param options - See {@link FakeHubOptions}.
+ */
+export function fakeHub(options: FakeHubOptions = {}) {
+  const hubKey = generateKeyPairSync('ed25519').privateKey;
+  const seen: AnyRelayLinkRequest[] = [];
+  const fetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+    const body: unknown = JSON.parse(String(init?.body));
+    const read = (options.older ? RelayLinkRequestSchema : AnyRelayLinkRequestSchema).safeParse(
+      body
+    );
+    if (!read.success) return olderHubRefusal();
+    const request: AnyRelayLinkRequest | RelayLinkRequest = read.data;
+    seen.push(request);
+    const codeHash = relayLinkCodeHash(request.code);
+    if (!verifyRelayLinkRequest(request, HUB_ORIGIN, codeHash)) {
+      return Response.json(
+        { code: 'link_code_refused', status: 401, title: 'no' },
+        { status: 401 }
+      );
+    }
+    const owner = options.owner ?? {};
+    const answer: RelayLinkAnswerFields =
+      request.v === 1
+        ? { v: 1, hubKey: pinnableKey(hubKey), ...owner }
+        : {
+            v: 2,
+            hubKey: pinnableKey(hubKey),
+            ...owner,
+            role: options.role ?? 'computer',
+            linkedVia: 'https',
+            dialPath: options.dialPath ?? '/api/relay/computer',
+          };
+    const signature = sign(
+      null,
+      relayLinkAnswerBytes(request, HUB_ORIGIN, codeHash, answer),
+      options.signWith ?? hubKey
+    ).toString('base64url');
+    const signed = { ...answer, signature };
+    return Response.json(options.tamper ? options.tamper(signed) : signed);
+  });
+  return { hubKey, seen, fetch: fetch as unknown as typeof globalThis.fetch, calls: fetch };
+}

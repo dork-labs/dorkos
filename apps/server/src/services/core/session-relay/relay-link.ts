@@ -13,18 +13,25 @@
  *    random `mac-…` id kept in the relay's folder, so linking again keeps it.
  * 3. Mint the relay secret here. Only its SHA-256 crosses the network.
  * 4. Send the request signed with this computer's own key, refusing any
- *    redirect, with a timeout and a cap on the answer's size.
+ *    redirect, with a timeout and a cap on the answer's size. It is a v2
+ *    request (`@dorkos/shared/wire/link`), whose answer names what the code
+ *    linked this computer as. A hub from before v2 refuses it, unspent, with
+ *    its one "not a link request" answer; only a link as a `computer` then
+ *    sends the request once more as v1, and pins `computer`. A link as an
+ *    agent computer stops: an older hub cannot mark one.
  * 5. Check the hub's answer is signed by the key it hands over, over exactly
- *    this request (origin, code hash, computer id, key and secret hash). With
- *    TLS to the origin in the code, that is how this computer knows the key is
- *    the hub's, never DorkOS Cloud's.
+ *    this request (origin, code hash, computer id, key and secret hash) in its
+ *    version, and for v2 that it links this computer as the role the caller
+ *    asked for. With TLS to the origin in the code, that is how this computer
+ *    knows the key is the hub's, never DorkOS Cloud's.
  * 6. On a computer linked to a DorkOS account, refuse a hub whose answer does
  *    not name that same account (id and issuer) as its owner. This catches
  *    linking to the wrong hub by mistake; it is not proof of whose hub it is,
  *    since the answer is signed only by the key it hands over. The guard
  *    against linking by someone other than the owner is the owner's password,
  *    asked by the route. A computer with no account cannot check this at all.
- * 7. Pin it. Nothing is written before every check passes.
+ * 7. Pin it, with the role, dial path and pipe the signed answer names.
+ *    Nothing is written before every check passes.
  *
  * @module services/core/session-relay/relay-link
  */
@@ -41,15 +48,30 @@ import {
   RelayLinkComputerNameSchema,
   RelayLinkResponseSchema,
   parseRelayLinkCode,
+  type RelayLinkRequest,
   type RelayLinkResponse,
   type SessionRelayLinkRefusal,
 } from '@dorkos/shared/session-relay-link';
+import {
+  RelayLinkResponseV2Schema,
+  isOlderHubVersionRefusal,
+  type AnyRelayLinkRequest,
+  type AnyRelayLinkResponse,
+  type ComputerRole,
+  type RelayLinkRequestV2,
+} from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 import { relaySecretHash } from '../hub-relay/computer-store.js';
 import { captureCloudV1Context, resolveCloudIdentity } from '../cloud/v1-client.js';
 import { signRelayLinkRequest, verifyRelayLinkResponse } from './link-signature.js';
-import { computerSigningKey, readRelayPin, writeRelayPin, type RelayPin } from './pin-store.js';
+import {
+  RELAY_PIN_V2_READS_AS,
+  computerSigningKey,
+  readRelayPin,
+  writeRelayPin,
+  type RelayPin,
+} from './pin-store.js';
 
 /** How long the hub has to answer. */
 export const RELAY_LINK_TIMEOUT_MS = 15_000;
@@ -239,16 +261,81 @@ function refusalFor(status: number): SessionRelayLinkRefusal {
   return 'hub-refused';
 }
 
+/** What sending one link request came to. */
+type SentLinkRequest =
+  | { kind: 'answered'; text: string | null }
+  /** A hub from before v2 could not read the request, and spent nothing. */
+  | { kind: 'older-hub' }
+  | { kind: 'refused'; reason: SessionRelayLinkRefusal };
+
+/** Send one link request to the hub's link path, and read its answer. */
+async function sendLinkRequest(
+  origin: string,
+  request: AnyRelayLinkRequest,
+  deps: LinkToHubDeps
+): Promise<SentLinkRequest> {
+  let response: Response;
+  try {
+    response = await (deps.fetch ?? fetch)(`${origin}${RELAY_LINK_PATH}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(request),
+      // Never follow a redirect: the request is for the origin in the code.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(deps.timeoutMs ?? RELAY_LINK_TIMEOUT_MS),
+    });
+  } catch (error) {
+    logger.warn('[SessionRelay] The hub could not be reached to link', {
+      error: (error as Error).name,
+    });
+    return { kind: 'refused', reason: 'hub-unreachable' };
+  }
+  // A manual redirect surfaces as a 3xx, or as an opaque answer in a browser-like fetch.
+  if (response.type === 'opaqueredirect') {
+    await response.body?.cancel().catch(() => undefined);
+    return { kind: 'refused', reason: 'hub-unreachable' };
+  }
+  if (response.status === 400) {
+    if (isOlderHubVersionRefusal(400, parseJson(await readCapped(response)))) {
+      return { kind: 'older-hub' };
+    }
+    return { kind: 'refused', reason: refusalFor(400) };
+  }
+  if (response.status !== 200) {
+    await response.body?.cancel().catch(() => undefined);
+    return { kind: 'refused', reason: refusalFor(response.status) };
+  }
+  return { kind: 'answered', text: await readCapped(response) };
+}
+
+/** JSON text as a value, or `null` when it is none. */
+function parseJson(text: string | null): unknown {
+  if (text === null) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/** The hub's answer in the version of the request it answers, or `null`. */
+function readAnswer(text: string | null, version: 1 | 2): AnyRelayLinkResponse | null {
+  const schema = version === 2 ? RelayLinkResponseV2Schema : RelayLinkResponseSchema;
+  const checked = schema.safeParse(parseJson(text));
+  return checked.success ? checked.data : null;
+}
+
 /**
  * Link this computer to the hub a link code names, and pin it. The caller
  * has already checked the person at this computer; this checks the hub.
  * Never throws.
  *
- * @param input - The pasted code and the name to link with.
+ * @param input - The pasted code, the name to link with, and the role the
+ *   caller links this computer as: the hub's signed answer must name the same.
  * @param deps - Seams for tests; the live ones by default.
  */
 export async function linkToHub(
-  input: { linkCode: string; computerName: string },
+  input: { linkCode: string; computerName: string; role: ComputerRole },
   deps: LinkToHubDeps = {}
 ): Promise<LinkToHubResult> {
   const dorkHome = deps.dorkHome ?? resolveDorkHome();
@@ -280,52 +367,39 @@ export async function linkToHub(
   }
 
   const relaySecret = randomBytes(32).toString('base64url');
-  const request = signRelayLinkRequest(
-    {
-      v: 1,
-      code: parsed.code,
-      computerId,
-      secretHash: relaySecretHash(relaySecret),
-      computerName: input.computerName,
-    },
+  const fields = {
+    code: parsed.code,
+    computerId,
+    secretHash: relaySecretHash(relaySecret),
+    computerName: input.computerName,
+  };
+  const key = computerSigningKey(dorkHome);
+  let request: AnyRelayLinkRequest = signRelayLinkRequest<RelayLinkRequestV2>(
+    { v: 2, ...fields },
     parsed.origin,
-    computerSigningKey(dorkHome)
+    key
   );
-
-  let response: Response;
-  try {
-    response = await (deps.fetch ?? fetch)(`${parsed.origin}${RELAY_LINK_PATH}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(request),
-      // Never follow a redirect: the request is for the origin in the code.
-      redirect: 'manual',
-      signal: AbortSignal.timeout(deps.timeoutMs ?? RELAY_LINK_TIMEOUT_MS),
-    });
-  } catch (error) {
-    logger.warn('[SessionRelay] The hub could not be reached to link', {
-      error: (error as Error).name,
-    });
-    return refused('hub-unreachable');
+  let sent = await sendLinkRequest(parsed.origin, request, deps);
+  if (sent.kind === 'older-hub') {
+    // Only a computer's link may fall back, and only once; an older hub
+    // cannot mark an agent computer, so that link stops here.
+    if (input.role !== 'computer') return refused('hub-too-old');
+    request = signRelayLinkRequest<RelayLinkRequest>({ v: 1, ...fields }, parsed.origin, key);
+    sent = await sendLinkRequest(parsed.origin, request, deps);
   }
-  // A manual redirect surfaces as a 3xx, or as an opaque answer in a browser-like fetch.
-  if (response.type === 'opaqueredirect' || response.status !== 200) {
-    await response.body?.cancel().catch(() => undefined);
-    return refused(refusalFor(response.status));
-  }
-
-  const text = await readCapped(response);
-  let answer: RelayLinkResponse;
-  try {
-    const checked = text === null ? null : RelayLinkResponseSchema.safeParse(JSON.parse(text));
-    if (!checked?.success) return refused('hub-unreachable');
-    answer = checked.data;
-  } catch {
-    return refused('hub-unreachable');
-  }
+  if (sent.kind === 'older-hub') return refused('hub-refused');
+  if (sent.kind === 'refused') return refused(sent.reason);
+  const answer = readAnswer(sent.text, request.v);
+  if (!answer) return refused('hub-unreachable');
   if (!verifyRelayLinkResponse(answer, request, parsed.origin)) {
     logger.warn('[SessionRelay] The hub’s link answer was not signed by its key; nothing pinned');
     return refused('signature-failed');
+  }
+  // What the link makes this computer: the signed v2 answer's, or v1's only reading.
+  const made = answer.v === 2 ? answer : RELAY_PIN_V2_READS_AS;
+  if (made.role !== input.role) {
+    logger.warn('[SessionRelay] The hub’s code links another kind of computer; nothing pinned');
+    return refused('hub-refused');
   }
   if (identity.linked && !accountMatches(identity, answer)) {
     logger.warn('[SessionRelay] The hub names a different DorkOS account; nothing pinned');
@@ -333,7 +407,10 @@ export async function linkToHub(
   }
 
   const pin: RelayPin = {
-    v: 2,
+    v: 3,
+    role: made.role,
+    dialPath: made.dialPath,
+    linkedVia: made.linkedVia,
     computerId,
     hubOrigin: parsed.origin,
     hubKey: answer.hubKey,

@@ -15,12 +15,13 @@ import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { logger } from '../../../../lib/logger.js';
 import { pinnableKey } from '../../session-relay/channel.js';
 import { RelayDialer, type RelayRequestServer } from '../../session-relay/relay-dialer.js';
-import type { RelayPin } from '../../session-relay/pin-store.js';
+import { RELAY_PIN_V2_READS_AS, type RelayPin } from '../../session-relay/pin-store.js';
 import {
   HOME_MAX_REFUSALS,
   HOME_REFUSAL_WINDOW_MS,
   type HomeCallServer,
 } from '../agent-computer-hello.js';
+import { AGENT_COMPUTER_MAX_INFLIGHT_CALLS } from '@dorkos/shared/wire/limits';
 import {
   HubComputerConnection,
   type HubComputerConnectionOptions,
@@ -90,7 +91,8 @@ function server(features: readonly string[]): RelayRequestServer {
 /** The real computer end, dialed against `home` and run to the end of the handshake. */
 function dial(features: readonly string[], options: HomeOptions = {}) {
   const pin: RelayPin = {
-    v: 2,
+    ...RELAY_PIN_V2_READS_AS,
+    role: 'agent-computer',
     computerId: 'computer-1',
     hubOrigin: ORIGIN,
     hubKey: pinnableKey(hubKey),
@@ -187,6 +189,47 @@ describe('the hello both ways', () => {
       '[HubRelay] A computer sent too many refused calls; closing'
     );
     warned.mockRestore();
+  });
+
+  it(`refuses a call past ${AGENT_COMPUTER_MAX_INFLIGHT_CALLS} in flight, and counts it as a refusal`, async () => {
+    const answers: Array<() => void> = [];
+    const served: RelayCall[] = [];
+    const held: HomeCallServer = {
+      features: ['tools.list'],
+      serve: (call) => {
+        served.push(call);
+        return new Promise((resolve) => answers.push(() => resolve({ tools: [] })));
+      },
+    };
+    const computer = rawComputer([...CHAT_ONLY, 'tools.list'], { ...AGENT_HOME, calls: held });
+    for (let id = 1; id <= AGENT_COMPUTER_MAX_INFLIGHT_CALLS + 1; id += 1) {
+      computer.send({ type: 'call', id: `c${id}`, call: LIST });
+    }
+    await flush(computer.wire);
+    expect(served).toHaveLength(AGENT_COMPUTER_MAX_INFLIGHT_CALLS);
+    expect(computer.results()).toEqual([
+      {
+        type: 'call.result',
+        id: `c${AGENT_COMPUTER_MAX_INFLIGHT_CALLS + 1}`,
+        ok: false,
+        error: expect.objectContaining({ status: 429, code: 'rate_limited' }),
+      },
+    ]);
+    // One answer frees one slot.
+    answers.shift()!();
+    await flush(computer.wire);
+    computer.send({ type: 'call', id: 'after', call: LIST });
+    await flush(computer.wire);
+    expect(served).toHaveLength(AGENT_COMPUTER_MAX_INFLIGHT_CALLS + 1);
+    // Capped calls count toward the close, with the one already refused.
+    for (let id = 1; id < HOME_MAX_REFUSALS; id += 1) {
+      computer.send({ type: 'call', id: `x${id}`, call: LIST });
+    }
+    await flush(computer.wire);
+    expect(computer.hub.connected).toBe(true);
+    computer.send({ type: 'call', id: 'last', call: LIST });
+    await flush(computer.wire);
+    expect(computer.hub.connected).toBe(false);
   });
 
   it('never falls back to a looser schema: an agreed call with one field too many is not served', async () => {
@@ -292,8 +335,8 @@ describe('the hello both ways', () => {
   });
 
   it('keeps today’s rule without both the record and the experiment: a call closes', async () => {
-    // A `computer` record with the experiment on (every live connection in
-    // W1), and an `agent-computer` record with it off.
+    // A `computer` record with the experiment on, and an `agent-computer`
+    // record with it off.
     const todays: HomeOptions[] = [
       { agentComputers: () => true, calls: serving() },
       { role: 'agent-computer', agentComputers: () => false, calls: serving() },

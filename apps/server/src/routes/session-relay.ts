@@ -133,7 +133,8 @@ const liveDeps: SessionRelayRouteDeps = {
   clearPin: () => clearRelayPin(undefined, closeSessionRelay),
   closeRelay: closeSessionRelay,
   connected: sessionRelayConnected,
-  link: (input) => linkToHub(input),
+  // The owner's own link is always a computer's; no route reads a role from a request.
+  link: (input) => linkToHub({ ...input, role: 'computer' }),
   suggestedName: defaultComputerName,
   checkPassword: (password) => checkOwnerPassword(password),
   presence: () => sessionRelayPresence().snapshot(),
@@ -220,6 +221,11 @@ const LINK_REFUSALS: Record<SessionRelayLinkRefusal, RelayRefusal> = {
     code: 'temporarily_unavailable',
     status: 502,
     detail: 'Couldn’t check your DorkOS account. Try again.',
+  },
+  'hub-too-old': {
+    code: 'conflict',
+    status: 409,
+    detail: 'Your hub needs a newer DorkOS for this. Update it, then link again.',
   },
 };
 

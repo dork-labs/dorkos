@@ -132,7 +132,7 @@
     "core/hub -> core/remote": 1,
     "core/hub-relay -> core/hub": 1,
     "core/hub-relay -> core/openapi": 2,
-    "core/hub-relay -> core/session-relay": 2,
+    "core/hub-relay -> core/session-relay": 1,
     "core/keep-awake -> audit": 1,
     "core/keep-awake -> core/server-role": 1,
     "core/lan-access -> core": 1,

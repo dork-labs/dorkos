@@ -101,7 +101,7 @@ import {
   clearRelayPin,
   readRelayPin,
   writeRelayPin,
-  type RelayPin,
+  RELAY_PIN_V2_READS_AS,
 } from '../../services/core/session-relay/pin-store.js';
 import { sessionRelayGroups, type SessionRelayRouteDeps } from './session-relay-groups.js';
 import { RELAY_PASSKEY_CSP, createRelayPasskeyPageRoutes } from '../relay-passkey-page.js';
@@ -114,15 +114,15 @@ const OWNER_COOKIE: RequestUser = {
   sessionId: FIXTURE_SESSION,
 };
 
-const PIN: RelayPin = {
-  v: 2,
+const PIN = {
+  ...RELAY_PIN_V2_READS_AS,
   computerId: 'computer-1',
   hubOrigin: 'https://me.dorkos.test',
   hubKey: randomBytes(32).toString('base64url'),
   relaySecret: randomBytes(32).toString('base64url'),
   pinnedAt: '2026-10-16T21:00:00.000Z',
   computerName: 'Studio Mac',
-  level: 'chat',
+  level: 'chat' as const,
   paused: false,
   issuer: 'https://cloud.dorkos.test',
   accountId: 'acct_owner',

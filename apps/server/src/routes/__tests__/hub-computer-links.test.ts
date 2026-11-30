@@ -40,7 +40,9 @@ const deps = {
 
 const links = {
   servingOrigin: vi.fn((): string | null => 'https://me.dorkos.app'),
-  mint: vi.fn((mintedBy: Parameters<HubComputerLinkDeps['mint']>[0]) => codes.mint(mintedBy)),
+  mint: vi.fn((mintedBy: Parameters<HubComputerLinkDeps['mint']>[0]) =>
+    codes.mint('computer', mintedBy)
+  ),
   forget: vi.fn(async (computerId: string) => computerId === 'mac-1'),
   record: () => null,
 } satisfies HubComputerLinkDeps;

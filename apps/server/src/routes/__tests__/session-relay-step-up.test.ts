@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionRelayGroups, type SessionRelayRouteDeps } from './session-relay-groups.js';
 import { PasskeyEnrolment } from '../../services/core/session-relay/passkeys/passkey-enrolment.js';
-import type { RelayPin } from '../../services/core/session-relay/pin-store.js';
+import {
+  RELAY_PIN_V2_READS_AS,
+  type RelayPin,
+} from '../../services/core/session-relay/pin-store.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 describe('chat from the web confirmation', () => {
   const linked: RelayPin = {
-    v: 2,
+    ...RELAY_PIN_V2_READS_AS,
     computerId: 'northwind-computer',
     computerName: 'Northwind desk',
     hubOrigin: 'https://northwind.example.test',

@@ -8,6 +8,12 @@
  *   hash of. Written only at this computer by its signed-in owner when the
  *   relay is turned on (B3); read here to dial (B2). A `viewer_open` command
  *   carries no address, so the computer dials only what is pinned here.
+ * - **What the link made this computer** (format 3; spec
+ *   `space-computer-contract` §4.7, step W2): its role, the path it dials and
+ *   the pipe it was linked over, all from the hub's signed link answer, never
+ *   chosen here. A format 2 pin reads as a `computer` that dials the hub's
+ *   `/api/relay/computer` over `https`, as it always did. Pins are written in
+ *   the newest format, which a DorkOS from before it reads as no pin.
  * - **The computer key**: a long-lived Ed25519 key, made on first use, whose
  *   public half the hub pins for this computer. The computer's `finish` is
  *   signed with it, so a stolen relay secret cannot stand in for the computer.
@@ -33,6 +39,12 @@ import {
   RelayLinkComputerNameSchema,
   SessionRelayLevelSchema,
 } from '@dorkos/shared/session-relay-link';
+import {
+  ComputerRoleSchema,
+  LinkedViaSchema,
+  RELAY_HUB_DIAL_PATH,
+  RelayDialPathSchema,
+} from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 import { recordAudit } from '../../audit/audit-trail.js';
@@ -51,11 +63,11 @@ const KEY_FILE = 'computer-key.pem';
 const FILE_MODE = 0o600;
 
 /**
- * A pin, as stored. Format 2 added the level, the pause, the name and the hub
- * owner's account; format 1 was never written by a released build, so a pin in
- * it reads as no pin at all and the owner links again.
+ * A pin as format 2 wrote it. Format 2 added the level, the pause, the name
+ * and the hub owner's account; format 1 was never written by a released build,
+ * so a pin in it reads as no pin at all and the owner links again.
  */
-export const RelayPinSchema = z.strictObject({
+const RelayPinV2Schema = z.strictObject({
   /** The store's own format, so a later release can read an older pin. */
   v: z.literal(2),
   /** This computer's id as its hub knows it. */
@@ -89,12 +101,37 @@ export const RelayPinSchema = z.strictObject({
   paused: z.boolean().default(false),
   /** The issuer of the hub owner's account, when the hub named one. */
   issuer: z.string().min(1).max(512).optional(),
-  /** The hub owner's account id at {@link RelayPinSchema} `issuer`, when named. */
+  /** The hub owner's account id at `issuer`, when named. */
   accountId: z.string().min(1).max(128).optional(),
+});
+
+/** What a format 2 pin reads as: a computer dialing a hub over https. */
+export const RELAY_PIN_V2_READS_AS = {
+  v: 3,
+  role: 'computer',
+  dialPath: RELAY_HUB_DIAL_PATH,
+  linkedVia: 'https',
+} as const;
+
+/** A pin, as stored (format 3): format 2's fields and what the link made this computer. */
+export const RelayPinSchema = RelayPinV2Schema.extend({
+  v: z.literal(3),
+  /** What the hub's signed answer linked this computer as. */
+  role: ComputerRoleSchema,
+  /** The path this computer dials on `hubOrigin`, from the signed answer. */
+  dialPath: RelayDialPathSchema,
+  /** The pipe it was linked over, from the signed answer. */
+  linkedVia: LinkedViaSchema,
 });
 
 /** See {@link RelayPinSchema}. */
 export type RelayPin = z.infer<typeof RelayPinSchema>;
+
+/** A stored pin of either format, read as format 3. */
+const StoredPinSchema = z.union([
+  RelayPinSchema,
+  RelayPinV2Schema.transform((old): RelayPin => ({ ...old, ...RELAY_PIN_V2_READS_AS })),
+]);
 
 /** A pin as a writer hands it over: the level and the pause may be left to their defaults. */
 export type RelayPinInput = z.input<typeof RelayPinSchema>;
@@ -127,7 +164,7 @@ export function readRelayPin(dorkHome: string = resolveDorkHome()): RelayPin | n
     return null;
   }
   try {
-    const parsed = RelayPinSchema.safeParse(JSON.parse(text));
+    const parsed = StoredPinSchema.safeParse(JSON.parse(text));
     if (parsed.success) return parsed.data;
   } catch {
     // Falls through to the warning below.

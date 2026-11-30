@@ -2,11 +2,11 @@
  * @vitest-environment node
  *
  * Linking this computer to its hub (DOR-2946), against a fake hub built from
- * the hub's own checks: it verifies the request with `verifyRelayLinkRequest`
- * and signs with `relayLinkAnswerBytes`, exactly as `routes/hub-link.ts` does,
- * so a pass here means both ends agree on the transcripts.
+ * the hub's own checks (`relay-link-hub.ts`), so a pass here means both ends
+ * agree on the transcripts. The role a link makes this computer, and the
+ * older hub, are `relay-link-role.test.ts`.
  */
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,17 +16,9 @@ vi.mock('../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import {
-  RelayLinkRequestSchema,
-  type RelayLinkRequest,
-  type RelayLinkResponse,
-} from '@dorkos/shared/session-relay-link';
+import { AnyRelayLinkRequestSchema } from '@dorkos/shared/wire/link';
 import { pinnableKey } from '../channel.js';
-import {
-  relayLinkAnswerBytes,
-  relayLinkCodeHash,
-  verifyRelayLinkRequest,
-} from '../link-signature.js';
+import { relayLinkAnswerBytes, relayLinkCodeHash } from '../link-signature.js';
 import { computerPublicKey, readRelayPin } from '../pin-store.js';
 import {
   accountMatches,
@@ -37,8 +29,8 @@ import {
   type CloudLinkIdentity,
 } from '../relay-link.js';
 import { relaySecretHash } from '../../hub-relay/computer-store.js';
+import { HUB_ORIGIN as ORIGIN, fakeHub } from './relay-link-hub.js';
 
-const ORIGIN = 'https://me.dorkos.test';
 const CODE = '7K3M-Q9TD-X2HV-8RNB';
 const LINK_CODE = `${CODE}@me.dorkos.test`;
 const NOT_LINKED = async (): Promise<CloudLinkIdentity> => ({ linked: false });
@@ -66,44 +58,6 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-/** What the fake hub does with a request it accepts. */
-interface FakeHubOptions {
-  /** The key it signs with; its own by default. */
-  signWith?: KeyObject;
-  /** The owner it names. */
-  owner?: { ownerAccountId: string; issuer: string };
-}
-
-/** A hub answering `POST /api/hub/link` with the hub's own checks. */
-function fakeHub(options: FakeHubOptions = {}) {
-  const hubKey = generateKeyPairSync('ed25519').privateKey;
-  const seen: RelayLinkRequest[] = [];
-  const fetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-    const request = RelayLinkRequestSchema.parse(JSON.parse(String(init?.body)));
-    seen.push(request);
-    const origin = ORIGIN;
-    const codeHash = relayLinkCodeHash(request.code);
-    if (!verifyRelayLinkRequest(request, origin, codeHash)) {
-      return Response.json(
-        { code: 'link_code_refused', status: 401, title: 'no' },
-        { status: 401 }
-      );
-    }
-    const answer: Omit<RelayLinkResponse, 'signature'> = {
-      v: 1,
-      hubKey: pinnableKey(hubKey),
-      ...(options.owner ?? {}),
-    };
-    const signature = sign(
-      null,
-      relayLinkAnswerBytes(request, origin, codeHash, answer),
-      options.signWith ?? hubKey
-    ).toString('base64url');
-    return Response.json({ ...answer, signature });
-  });
-  return { hubKey, seen, fetch: fetch as unknown as typeof globalThis.fetch, calls: fetch };
-}
-
 /** A hub that answers with a fixed response. */
 function answering(response: () => Response) {
   const calls = vi.fn(async () => response());
@@ -111,7 +65,7 @@ function answering(response: () => Response) {
 }
 
 const NAME = 'Studio Mac';
-const INPUT = { linkCode: LINK_CODE, computerName: NAME };
+const INPUT = { linkCode: LINK_CODE, computerName: NAME, role: 'computer' as const };
 
 describe('linkToHub', () => {
   it('links over https without following redirects, and pins the key the hub signed with', async () => {
@@ -130,7 +84,10 @@ describe('linkToHub', () => {
 
     const pin = readRelayPin(home)!;
     expect(pin).toMatchObject({
-      v: 2,
+      v: 3,
+      role: 'computer',
+      dialPath: '/api/relay/computer',
+      linkedVia: 'https',
       hubOrigin: ORIGIN,
       hubKey: pinnableKey(hub.hubKey),
       computerName: NAME,
@@ -221,10 +178,16 @@ describe('linkToHub', () => {
   it('refuses an answer signed for another origin', async () => {
     // A hub that signs, with the key it hands over, over a different origin.
     const relaxed = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      const request = RelayLinkRequestSchema.parse(JSON.parse(String(init?.body)));
+      const request = AnyRelayLinkRequestSchema.parse(JSON.parse(String(init?.body)));
       const codeHash = relayLinkCodeHash(request.code);
       const key = generateKeyPairSync('ed25519').privateKey;
-      const answer = { v: 1 as const, hubKey: pinnableKey(key) };
+      const answer = {
+        v: 2 as const,
+        hubKey: pinnableKey(key),
+        role: 'computer' as const,
+        linkedVia: 'https' as const,
+        dialPath: '/api/relay/computer' as const,
+      };
       const signature = sign(
         null,
         relayLinkAnswerBytes(request, 'https://elsewhere.test', codeHash, answer),
@@ -271,7 +234,7 @@ describe('linkToHub', () => {
   ])('refuses %s before sending anything', async (_label, linkCode) => {
     const hub = fakeHub();
     const result = await link(
-      { linkCode, computerName: NAME },
+      { linkCode, computerName: NAME, role: 'computer' },
       { dorkHome: home, fetch: hub.fetch, cloudIdentity: NOT_LINKED }
     );
     expect(result).toEqual({ ok: false, reason: 'bad-code' });
@@ -348,7 +311,7 @@ describe('linkToHub', () => {
     const hub = fakeHub();
     const lookup = vi.fn(PUBLIC);
     const result = await link(
-      { linkCode, computerName: NAME },
+      { linkCode, computerName: NAME, role: 'computer' },
       { dorkHome: home, fetch: hub.fetch, cloudIdentity: NOT_LINKED, lookup }
     );
     expect(result).toEqual({ ok: false, reason: 'not-public' });

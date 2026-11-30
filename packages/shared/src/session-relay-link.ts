@@ -28,10 +28,8 @@
  * Both transcripts start with the session relay's own label line, so the hub's
  * key (which signs relay transcripts and nothing else) can sign the answer,
  * and their kind lines (`link-request`, `link-response`) differ from every
- * handshake kind, so no link signature stands in for a handshake one.
- *
- * Pure: schemas and bytes only. Hashing and signing live with the two ends
- * (`apps/server`).
+ * handshake kind, so no link signature stands in for a handshake one. Version
+ * 2, which names the computer's role, is `wire/link.ts`. Pure: schemas, bytes.
  *
  * @module shared/session-relay-link
  */
@@ -368,6 +366,8 @@ export const SessionRelayLinkRefusalSchema = z.enum([
   'already-linked',
   /** This computer is linked to a DorkOS account that could not be read just now. */
   'account-unreadable',
+  /** The hub runs a DorkOS too old to link an agent computer (`wire/link.ts`). */
+  'hub-too-old',
 ]);
 
 /** See {@link SessionRelayLinkRefusalSchema}. */

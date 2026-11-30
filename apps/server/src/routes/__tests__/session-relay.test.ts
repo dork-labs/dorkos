@@ -59,7 +59,7 @@ import {
   readRelayPin,
   updateRelayPin,
   writeRelayPin,
-  type RelayPin,
+  RELAY_PIN_V2_READS_AS,
 } from '../../services/core/session-relay/pin-store.js';
 import {
   addApprovalKey,
@@ -86,15 +86,15 @@ let deps: SessionRelayRouteDeps & {
 const PASSWORD = 'correct horse';
 let closed: ReturnType<typeof vi.fn<() => void>>;
 
-const PIN: RelayPin = {
-  v: 2,
+const PIN = {
+  ...RELAY_PIN_V2_READS_AS,
   computerId: 'computer-1',
   hubOrigin: 'https://me.dorkos.test',
   hubKey: randomBytes(32).toString('base64url'),
   relaySecret: randomBytes(32).toString('base64url'),
   pinnedAt: '2026-10-16T21:00:00.000Z',
   computerName: 'Studio Mac',
-  level: 'chat',
+  level: 'chat' as const,
   paused: false,
 };
 
@@ -125,7 +125,7 @@ function makeDeps(overrides: Partial<SessionRelayRouteDeps> = {}) {
     enabled: () => true,
     ownerExists: () => state.ownerId !== null,
     readPin: () => readRelayPin(home),
-    updatePin: (patch: Partial<Pick<RelayPin, 'level' | 'paused'>>) => updateRelayPin(patch, home),
+    updatePin: (patch) => updateRelayPin(patch, home),
     clearPin: () => clearRelayPin(home, closed),
     closeRelay: vi.fn(),
     connected: () => true,

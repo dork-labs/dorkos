@@ -5,9 +5,13 @@
  * DOR-5164): the REAL dialer against a raw home that runs the real handshake
  * and then seals whatever the test hands it. The agreed set is fixed once, by
  * the first sealed frame after `finish`, and never widens past what both
- * signed lists name.
+ * signed lists name. It reads agent-computer frames only under a pin that
+ * says `agent-computer`, and dials the path its pin names (step W2).
  */
 import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RelaySealedFrameSchema,
@@ -18,7 +22,7 @@ import {
 import { Wire } from '@dorkos/test-utils/relay-socket-pair';
 import { answerHello, pinnableKey, type PendingHubChannel, type RelayChannel } from '../channel.js';
 import { RelayDialer } from '../relay-dialer.js';
-import type { RelayPin } from '../pin-store.js';
+import { RELAY_PIN_V2_READS_AS, readRelayPin, type RelayPin } from '../pin-store.js';
 
 const ORIGIN = 'https://home.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -29,11 +33,13 @@ const CHAT_ONLY = [...SESSION_RELAY_FEATURES];
 const hubKey = generateKeyPairSync('ed25519').privateKey;
 const computerKey: KeyObject = generateKeyPairSync('ed25519').privateKey;
 
-/** The real dialer against a home the test drives frame by frame. */
-function rawHome(features: readonly string[]) {
+/** The real dialer against a home the test drives frame by frame, reading `readPin`. */
+function rawHome(features: readonly string[], readPin?: () => RelayPin | null) {
   const wire = new Wire();
+  const dialed: string[] = [];
   const pin: RelayPin = {
-    v: 2,
+    ...RELAY_PIN_V2_READS_AS,
+    role: 'agent-computer',
     computerId: 'computer-1',
     hubOrigin: ORIGIN,
     hubKey: pinnableKey(hubKey),
@@ -66,7 +72,7 @@ function rawHome(features: readonly string[]) {
     received.push(JSON.parse(channel.open(sealed)!));
   });
   const dialer = new RelayDialer({
-    readPin: () => pin,
+    readPin: readPin ?? (() => pin),
     ownerExists: () => true,
     computerKey: () => computerKey,
     appVersion: '0.143.0',
@@ -76,7 +82,10 @@ function rawHome(features: readonly string[]) {
       closeAll: () => undefined,
       endStream: () => false,
     },
-    connect: () => wire.computer,
+    connect: (url) => {
+      dialed.push(url);
+      return wire.computer;
+    },
   });
   dialer.onViewerOpen(LATER);
   wire.computer.fire('open');
@@ -87,7 +96,7 @@ function rawHome(features: readonly string[]) {
     wire.hub.send(text);
     wire.pump();
   };
-  return { wire, dialer, received, seal, send };
+  return { wire, dialer, received, seal, send, dialed, pin };
 }
 
 describe('the computer’s half of the hello', () => {
@@ -101,6 +110,38 @@ describe('the computer’s half of the hello', () => {
     );
     expect(home.dialer.agreedFeatures).toEqual(['tools.list']);
     expect(home.dialer.connected).toBe(true);
+  });
+
+  it('reads a pin from before roles as before: the hub’s path, and no agent-computer frame', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-relay-v2-pin-'));
+    try {
+      const { role: _r, dialPath: _d, linkedVia: _l, ...rest } = RELAY_PIN_V2_READS_AS;
+      const v2 = {
+        ...rest,
+        v: 2,
+        computerId: 'computer-1',
+        hubOrigin: ORIGIN,
+        hubKey: pinnableKey(hubKey),
+        relaySecret: randomBytes(32).toString('base64url'),
+        pinnedAt: '2026-10-16T21:00:00.000Z',
+        computerName: 'Studio Mac',
+      };
+      fs.mkdirSync(path.join(home, 'session-relay'), { recursive: true });
+      fs.writeFileSync(path.join(home, 'session-relay', 'pin.json'), JSON.stringify(v2));
+      const raw = rawHome([...CHAT_ONLY, 'tools.list'], () => readRelayPin(home));
+      expect(raw.dialed).toEqual([`wss://home.example.test/api/relay/computer`]);
+      expect(raw.dialer.connected).toBe(true);
+      raw.send(raw.seal({ type: 'features', features: ['tools.list'] }));
+      expect(raw.dialer.connected).toBe(false);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('dials the path its pin names', () => {
+    const { pin } = rawHome(CHAT_ONLY);
+    const atMac = rawHome(CHAT_ONLY, () => ({ ...pin, dialPath: '/relay/computer' }));
+    expect(atMac.dialed).toEqual(['wss://home.example.test/relay/computer']);
   });
 
   it('agrees nothing until the frame arrives', () => {
