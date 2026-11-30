@@ -290,6 +290,7 @@ export async function reseatAfterLimit(
     self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId, {
       outOfUsageUntil: result.earliestResetAt ?? limit.resetsAt,
       noOtherAccount: true,
+      mainSignInKept: result.onlyMainHadRoom,
     });
     return true;
   }

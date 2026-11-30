@@ -20,6 +20,7 @@
  *
  * @module server/services/rooms/notices/notice-copy
  */
+import { MAIN_SIGN_IN_KEPT_LINE } from '@dorkos/shared/turn-account';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { RoomEntryBody, RoomWaitingKind } from '@dorkos/shared/room-schemas';
 import { MENTION_PATTERN } from '../mentions.js';
@@ -398,13 +399,16 @@ const AGENT_HALT_LINES: Record<AgentHaltOutcome, (agentName: string) => string> 
  * @param outOfUsageUntil - Set when the agent's account ran out of usage.
  * @param refusal - Why the runtime refused the turn before it started, if it did.
  * @param noOtherAccount - Set when no other account had usage to move the agent to.
+ * @param mainSignInKept - With `noOtherAccount`: only the main sign-in had room, and it
+ *   is kept for the person's own work (DOR-5190).
  */
 export function buildTurnFailedNotice(
   agentName: string,
   subjectAuthorId: string,
   outOfUsageUntil?: string | null,
   refusal?: string,
-  noOtherAccount?: boolean
+  noOtherAccount?: boolean,
+  mainSignInKept?: boolean
 ): RoomEntryBody {
   // A usage limit is not a problem to go and look at: it says when it ends
   // (DOR-2823). `undefined` is an ordinary failure; `null` is a limit with no
@@ -414,8 +418,11 @@ export function buildTurnFailedNotice(
   if (outOfUsageUntil !== undefined) {
     const until = outOfUsageUntil === null ? '' : ` until ${clockTime(outOfUsageUntil)}`;
     const others = noOtherAccount === true ? ', and no other account has any left' : '';
+    const kept = noOtherAccount === true && mainSignInKept === true;
     return {
-      text: `${agentName} is out of usage${until}${others}, so it couldn't answer here.`,
+      text: kept
+        ? `${agentName} is out of usage${until}, so it couldn't answer here. ${MAIN_SIGN_IN_KEPT_LINE}`
+        : `${agentName} is out of usage${until}${others}, so it couldn't answer here.`,
       notice: 'turn_failed',
       subjectAuthorId,
     };
@@ -448,14 +455,13 @@ const REFUSAL_LINES: Partial<Record<string, (agentName: string) => string>> = {
 /** Why a room seat moved to a fresh session, as its room line says it. */
 export type ReseatNoticeReason =
   | { kind: 'limit'; from: string | null; to: string }
-  | { kind: 'nearly-out'; from: string | null; to: string }
   | { kind: 'by-hand'; by: string; to: string }
   | { kind: 'stranded' }
   | { kind: 'failed' };
 
 /**
  * The quiet `agent_reseated` line for a room seat that moved to a fresh
- * session: onto another account because its own ran out or nearly did, moved
+ * session: onto another account because its own ran out, moved
  * there by somebody, or restarted because its earlier session expired.
  *
  * **No account names where outsiders can read it.** An account's name is the
@@ -489,10 +495,6 @@ export function buildAgentReseatedNotice(
         reason.from === null
           ? `${agentName} ran out of usage, so it's continuing on ${reason.to}.`
           : `${agentName} ran out of usage on ${reason.from}, so it's continuing on ${reason.to}.`
-      );
-    case 'nearly-out':
-      return body(
-        `${agentName} is continuing on ${reason.to}, because ${reason.from ?? 'its account'} is almost out of usage.`
       );
     case 'by-hand':
       return body(`${reason.by} moved ${agentName} to ${reason.to}.`);

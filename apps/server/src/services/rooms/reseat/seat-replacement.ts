@@ -143,8 +143,6 @@ function reasonOf(plan: {
       return { kind: 'stranded' };
     case 'limit':
       return { kind: 'limit', from, to };
-    case 'nearly-out':
-      return { kind: 'nearly-out', from, to };
     case 'person':
       return { kind: 'by-hand', by: plan.by ?? 'Somebody', to };
   }

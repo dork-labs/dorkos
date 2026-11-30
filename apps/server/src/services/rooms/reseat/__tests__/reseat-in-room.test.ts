@@ -355,7 +355,8 @@ describe('a seat whose account runs out', () => {
 });
 
 describe('before a turn', () => {
-  it('moves a seat whose account is at 95% and runs the turn on the new seat', async () => {
+  // DOR-5190: a running chat moves only when its account is out, never early.
+  it('keeps a seat whose account is at 95% where it is, even when another account has room', async () => {
     const w = open({
       accounts: [{ id: 'claude4', fiveHour: 96 }, { id: 'claude3' }],
       bound: true,
@@ -363,29 +364,20 @@ describe('before a turn', () => {
     });
     w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
-    expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['moved-1']);
-    expect(w.runner.turns[0]!.accountHint).toBe('claude3');
-    expect(w.notices()).toEqual([
-      {
-        text: 'ana is continuing on Claude3, because Claude4 is almost out of usage.',
-        notice: 'agent_reseated',
-      },
-    ]);
+    expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['old-seat']);
+    expect(w.notices()).toEqual([]);
   });
 
-  it('leaves a seat at 95% where it is when no other account has room', async () => {
+  it('moves a seat whose account is already out before its turn, and runs it on the new seat', async () => {
     const w = open({
-      accounts: [
-        { id: 'claude4', fiveHour: 96 },
-        { id: 'claude3', fiveHour: 99 },
-      ],
+      accounts: [{ id: 'claude4', limitedUntil: SOON(), knownOut: true }, { id: 'claude3' }],
       bound: true,
       turn: () => 'answer',
     });
     w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
-    expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['old-seat']);
-    expect(w.notices()).toEqual([]);
+    expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['moved-1']);
+    expect(w.runner.turns[0]!.accountHint).toBe('claude3');
   });
 
   it('starts an expired seat fresh in the same seat, with its own line and no account change', async () => {

@@ -225,7 +225,7 @@ describe('RoomSeatMover', () => {
   });
 
   it('counts a move before the turn against the message, so a limit later does not move it again', async () => {
-    const ranking = [row('claude4', { fiveHour: 97 }), row('claude3'), row('claude2')];
+    const ranking = [row('claude4', { limited: true }), row('claude3'), row('claude2')];
     const { m } = mover({
       ranking: async () => ranking,
       accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: ranking[0]!.usage }),
@@ -266,7 +266,7 @@ describe('RoomSeatMover', () => {
 
   it('never moves a seat onto a kept-out account on its own, before a turn or after a limit', async () => {
     const ranking = [
-      row('claude4', { fiveHour: 97 }),
+      row('claude4', { limited: true }),
       row('claude-ab1', { noAutoMove: true, fiveHour: 0 }),
       row('claude3', { fiveHour: 60 }),
     ];
@@ -314,7 +314,7 @@ describe('RoomSeatMover', () => {
   // DOR-4439. Red when: an automatic move reads `eligible` alone.
   it('never moves a seat onto a signed-out account on its own, nor picks it as the best', async () => {
     const ranking = [
-      row('claude4', { fiveHour: 97 }),
+      row('claude4', { limited: true }),
       row('claude-so', { signedOut: true, fiveHour: 0 }),
       row('claude3', { fiveHour: 60 }),
     ];

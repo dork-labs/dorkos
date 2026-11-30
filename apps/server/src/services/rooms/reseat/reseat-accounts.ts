@@ -212,14 +212,16 @@ export function accountFactOf(row: RankedAccount, liveRuns: number): AccountFact
  * @param runtime - The run's runtime.
  * @param currentId - The account the run would use.
  * @param liveRunsOn - How many turns run on an account now.
+ * @param opts.signinHealthy - The sign-in health read, where the caller has its own.
  */
 export function moveTargetFacts(
   ranking: readonly RankedAccount[],
   runtime: string,
   currentId: string,
-  liveRunsOn: (accountId: string) => number
+  liveRunsOn: (accountId: string) => number,
+  opts: { signinHealthy?: (root: string) => boolean } = {}
 ): AccountFact[] {
-  return reseatCandidates(ranking, runtime)
+  return reseatCandidates(ranking, runtime, opts)
     .filter((row) => row.id !== currentId && row.signedOut !== true)
     .map((row) => accountFactOf(row, liveRunsOn(row.id)));
 }

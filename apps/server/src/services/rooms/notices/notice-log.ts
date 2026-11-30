@@ -172,6 +172,11 @@ export interface SilenceContext {
    */
   noOtherAccount?: boolean;
   /**
+   * With `noOtherAccount`: only the main sign-in had room, and it is kept for
+   * the person's own work (DOR-5190). The line says so, and where to allow it.
+   */
+  mainSignInKept?: boolean;
+  /**
    * This message named this agent, even though no stored mention says so.
    *
    * The third route into {@link RoomNoticeLog.directlyAsked}, and it exists
@@ -1120,13 +1125,14 @@ const SILENCE_BODIES: Record<
   (agent: NoticeSubject, context: SilenceContext & { busyWith: BusyContext }) => RoomEntryBody
 > = {
   busy: (agent, { busyWith }) => buildBusyNotice(agent.displayName, agent.authorId, busyWith),
-  failed: (agent, { outOfUsageUntil, failure, noOtherAccount }) =>
+  failed: (agent, { outOfUsageUntil, failure, noOtherAccount, mainSignInKept }) =>
     buildTurnFailedNotice(
       agent.displayName,
       agent.authorId,
       outOfUsageUntil,
       failure?.refusal,
-      noOtherAccount
+      noOtherAccount,
+      mainSignInKept
     ),
   gone: (agent) => buildAgentGoneNotice(agent.displayName, agent.authorId),
   left: (agent) => buildAgentLeftNotice(agent.displayName, agent.authorId),

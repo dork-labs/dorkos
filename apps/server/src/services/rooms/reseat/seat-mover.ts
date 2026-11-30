@@ -41,11 +41,13 @@ import type { SessionSettings } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
 import { mayAutoPick, type RankedAccount } from '../../core/usage/account-ranking.js';
 import type { ReseatNoticeReason } from '../notices/notice-copy.js';
+import { decideTurnAccount, type AccountFact } from '@dorkos/shared/turn-account';
 import {
+  accountFactOf,
   canTakeWork,
   highestUsedPct,
   isMainAccount,
-  nearlyOut,
+  moveTargetFacts,
   pickReseatAccount,
   reseatCandidates,
 } from './reseat-accounts.js';
@@ -134,7 +136,7 @@ export interface SeatMove {
 }
 
 /** Why the seat moved, for the Activity entry. */
-export type ReseatTrigger = 'limit' | 'nearly-out' | 'stranded' | 'person' | 'failed';
+export type ReseatTrigger = 'limit' | 'stranded' | 'person' | 'failed';
 
 /** One Activity entry per move (Security Must 6). */
 export interface ReseatActivity {
@@ -169,6 +171,11 @@ export interface SeatMoverDeps {
   requiredLaunches?: RequiredRoomLaunchStore;
   /** Health read port: production identity policy, fake account world in tests. */
   signinHealthy?: (root: string) => boolean;
+  /**
+   * Whether an automatic move may land agent work on the main sign-in
+   * (`runtimes.agentsUseMainSignIn`, DOR-5190). Absent reads as no.
+   */
+  mainForAgents?: () => boolean;
   /** Move the seat's binding; `false` when the store refused or there was no seat. */
   rebind(roomId: string, authorId: string, sessionId: string): boolean;
   /** The runtime a session is bound to, or the agent's for an unbound seat. */
@@ -243,7 +250,7 @@ const MOVED_MEMORY = 5_000;
 /** What a move after a limit came to. */
 export type AfterLimit =
   | { kind: 'moved'; move: SeatMove }
-  | { kind: 'none'; earliestResetAt: string | null }
+  | { kind: 'none'; earliestResetAt: string | null; onlyMainHadRoom: boolean }
   | { kind: 'already-moved' }
   | { kind: 'cannot-move' };
 
@@ -288,8 +295,10 @@ export class RoomSeatMover {
 
   /**
    * Before a turn: start a fresh session for a seat whose transcript expired,
-   * or move a seat whose account is out or nearly out when another account
-   * has room. Nothing for an unbound seat or a runtime without accounts.
+   * or move a seat whose account is out when another account can take it
+   * (DOR-5190: a running chat moves only when its account is out, never early
+   * at nearly out, because moving it costs a summary). Nothing for an unbound
+   * seat or a runtime without accounts.
    *
    * @param seat - The seat about to run a turn.
    * @param entryId - The message the turn answers.
@@ -310,28 +319,26 @@ export class RoomSeatMover {
       return this.reseat(seat, { trigger: 'stranded', entryId, runtime, ...opts });
     }
     // A seat that never ran keeps the room's new-session rules; only a running
-    // conversation is moved ahead of its limit.
+    // conversation is moved, and only once its account is out.
     if (transcript !== 'present') return null;
     const current = await this.deps.accountOf(runtime, seat.sessionId, seat.agentPath);
-    if (current.id === null || current.usage === null || !nearlyOut(current.usage)) return null;
-    const pick = pickReseatAccount(
-      await this.deps.ranking(runtime, seat.agentPath),
-      {
-        runtime,
-        currentAccountId: current.id,
-      },
-      { signinHealthy: this.deps.signinHealthy }
+    if (current.id === null || current.usage?.state !== 'limited') return null;
+    const decided = await this.decide(
+      runtime,
+      seat,
+      { ...current, id: current.id },
+      { afterLimit: false }
     );
-    if (pick.kind === 'none') return null;
+    if (decided.kind !== 'move') return null;
     // Counted against the message, so a limit later in the same turn does not
     // move the seat a second time.
     this.noteMoved(seat, entryId);
     return this.reseat(seat, {
-      trigger: 'nearly-out',
+      trigger: 'limit',
       entryId,
       runtime,
       current,
-      target: pick.account,
+      target: decided.target,
       ...opts,
     });
   }
@@ -363,24 +370,88 @@ export class RoomSeatMover {
     // seat back onto the account that just ran out helps nobody.
     if (current.id === null) return { kind: 'cannot-move' };
     this.noteMoved(seat, entryId);
-    const pick = pickReseatAccount(
-      await this.deps.ranking(runtime, seat.agentPath),
-      {
-        runtime,
-        currentAccountId: current.id,
-      },
-      { signinHealthy: this.deps.signinHealthy }
+    const decided = await this.decide(
+      runtime,
+      seat,
+      { ...current, id: current.id },
+      { afterLimit: true }
     );
-    if (pick.kind === 'none') return pick;
+    // After a limit the account counts as out, so the rule never answers stay.
+    if (decided.kind !== 'move') {
+      return decided.kind === 'none'
+        ? decided
+        : { kind: 'none', earliestResetAt: null, onlyMainHadRoom: false };
+    }
     const move = await this.reseat(seat, {
       trigger: 'limit',
       entryId,
       runtime,
       current,
-      target: pick.account,
+      target: decided.target,
       ...opts,
     });
     return { kind: 'moved', move };
+  }
+
+  /**
+   * Where a running seat's chat goes when its account is out: the turn account
+   * rule's answer (DOR-5190, `@dorkos/shared/turn-account`) over core's ranking, with
+   * the person's main sign-in setting. A room seat is never pinned and never a
+   * person's own turn.
+   */
+  private async decide(
+    runtime: string,
+    seat: Seat,
+    current: SeatAccount & { id: string },
+    opts: { afterLimit: boolean }
+  ): Promise<
+    | { kind: 'move'; target: RankedAccount }
+    | { kind: 'none'; earliestResetAt: string | null; onlyMainHadRoom: boolean }
+    | { kind: 'stay' }
+  > {
+    const ranking = await this.deps.ranking(runtime, seat.agentPath);
+    const own = ranking.find((row) => row.id === current.id);
+    const currentFact: AccountFact = own
+      ? accountFactOf(own, 0)
+      : {
+          id: current.id,
+          label: current.label,
+          main: false,
+          room: current.usage?.state === 'limited' ? 'out' : 'unknown',
+          usableAgainAt: current.usage?.limit?.resetsAt ?? null,
+          liveRuns: 0,
+        };
+    const answer = decideTurnAccount(
+      {
+        ledger: true,
+        chatOpen: true,
+        current: currentFact,
+        others: moveTargetFacts(ranking, runtime, current.id, () => 0, {
+          signinHealthy: this.deps.signinHealthy,
+        }),
+      },
+      {
+        opensChat: false,
+        personsOwn: false,
+        protectedStart: false,
+        afterLimit: opts.afterLimit,
+        mainForAgents: this.deps.mainForAgents?.() === true,
+        pin: null,
+        now: Date.now(),
+      }
+    );
+    if (answer.kind === 'continue' || answer.kind === 'start-on') {
+      const target = ranking.find((row) => row.id === answer.to.id);
+      return target ? { kind: 'move', target } : { kind: 'stay' };
+    }
+    if (answer.kind === 'wait') {
+      return {
+        kind: 'none',
+        earliestResetAt: answer.resetKnown ? new Date(answer.retryAt).toISOString() : null,
+        onlyMainHadRoom: answer.onlyMainHadRoom,
+      };
+    }
+    return { kind: 'stay' };
   }
 
   /**
