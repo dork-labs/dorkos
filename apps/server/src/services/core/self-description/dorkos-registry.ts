@@ -59,6 +59,9 @@ import { connectionAccountDomain } from '../../connectors/owner-accounts/owner-a
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
+import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
+import { clientErrorDomain } from '../telemetry/client-error-capability.js';
+import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
@@ -218,8 +221,10 @@ export function composeDorkOsCapabilityRegistry(
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
   if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
-  // The Inbox's history, on `/api/notifications` wherever the server keeps one (DOR-4978).
+  // The Inbox's history and read state, on `/api/notifications` wherever the server keeps
+  // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
+  if (deps.pushDoorDeps) domains.push(pushDoorDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
@@ -317,6 +322,9 @@ export function composeDorkOsCapabilityRegistry(
   // their paths answer wherever the hand routes used to. The file browser too
   // (DOR-4978); its save says so itself until boot hands it the writer.
   domains.push(directoryDomain, diffDomain, workspacesDomain, filesDomain);
+  // The crash-report intake and the dev-server port check (DOR-4978).
+  if (deps.clientErrorDeps) domains.push(clientErrorDomain);
+  if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
 
@@ -389,6 +397,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionPersonDomain,
     extensionListDomain,
     notificationReadDomain,
+    pushDoorDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
     roomsDomain,
@@ -432,6 +441,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     workspacesDomain,
     filesDomain,
     templatesDomain,
+    clientErrorDomain,
+    workbenchPortCheckDomain,
   ];
   const deps: CapabilityDeps = {
     logger: noopLogger,
@@ -445,6 +456,9 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
+    pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
+    clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
+    portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],

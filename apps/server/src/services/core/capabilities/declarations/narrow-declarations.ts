@@ -47,6 +47,13 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
+  // Wi-Fi batch 1 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['notifications.mark_all_read', 'handler-rules'],
+  ['notifications.mark_read', 'handler-rules'],
+  ['push.save_subscription', 'handler-rules'],
+  ['push.remove_subscription', 'handler-rules'],
+  ['errors.report', 'handler-rules'],
+  ['workbench.check_port', 'handler-rules'],
 ]);
 
 /**

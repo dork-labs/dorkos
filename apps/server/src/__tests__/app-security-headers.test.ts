@@ -39,7 +39,7 @@ vi.mock('../lib/logger.js', () => ({
 import { createApiApp } from '../http/api-chain.js';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../http/__tests__/composed-listener.js';
+import { composedListener, withCrashReports } from '../http/__tests__/composed-listener.js';
 import { env } from '../env.js';
 import { logger } from '../lib/logger.js';
 import { isTrustedBrowserOrigin } from '../lib/trusted-origins.js';
@@ -227,7 +227,12 @@ describe('CORS: an explicit DORKOS_CORS_ORIGIN allowlist is untouched', () => {
     process.env.DORKOS_CORS_ORIGIN = 'http://localhost:5173,https://dorkos.example.com';
     const admission = new MainRequestAdmission();
 
-    fixtureTarget.mount(composedListener(admission));
+    fixtureTarget.mount(
+      composedListener(
+        admission,
+        withCrashReports(async () => {})
+      )
+    );
   });
 
   afterAll(() => {

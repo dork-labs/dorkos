@@ -11,6 +11,8 @@ import { PushSubscriptionStore } from '../../services/notifications/push-subscri
 import { WebPushChannel } from '../../services/notifications/channels/web-push.js';
 import { createPushRoutes } from '../push.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -40,7 +42,11 @@ function buildApp(
   options: { user?: RequestUser; agentIdentity?: { agentId: string } } = {}
 ): RequestListener {
   return honoGroupListener(
-    { path: '/api/push', routes: createPushRoutes({ subscriptions, channel }) },
+    [
+      // Adding and removing a device are capabilities on the mount (DOR-4978).
+      capabilityGroup(pushDoorDomain, { pushDoorDeps: { subscriptions } }),
+      { path: '/api/push', routes: createPushRoutes({ subscriptions, channel }) },
+    ],
     {
       before: async (c, next) => {
         if (options.user) c.set('user', options.user);
@@ -134,6 +140,22 @@ describe('POST /api/push/subscriptions', () => {
       .send(subscribeBody());
 
     expect(res.status).toBe(403);
+    expect(subscriptions.all()).toHaveLength(0);
+  });
+
+  it('refuses an agent or a key before reading the body, in the hand route’s words', async () => {
+    const key = { user: { userId: 'u', credential: 'api-key', credentialId: 'k' } as RequestUser };
+    for (const app of [buildApp(AS_AGENT), buildApp(key)]) {
+      const res = await request(fixtureTarget.mount(app))
+        .post('/api/push/subscriptions')
+        .send({ endpoint: 'not-a-url' });
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: 'operator_only',
+        detail:
+          'Deciding which devices DorkOS may reach is something only you can do, from inside DorkOS.',
+      });
+    }
     expect(subscriptions.all()).toHaveLength(0);
   });
 });

@@ -45,12 +45,19 @@ export function createNotificationMethods(baseUrl: string) {
       return (await api.call('notifications.list', { query: values })) as ListNotificationsResponse;
     },
 
-    markNotificationRead(id: string): Promise<MarkNotificationsReadResponse> {
-      return api.call('notifications.mark_read', { path: { id }, body: { read: true } });
+    // Capabilities on the mount (DOR-4978) with no permission area, so they never wait on an
+    // approval: the answer is the marked count.
+    async markNotificationRead(id: string): Promise<MarkNotificationsReadResponse> {
+      return (await api.call('notifications.mark_read', {
+        path: { id },
+        body: { read: true },
+      })) as MarkNotificationsReadResponse;
     },
 
-    markAllNotificationsRead(): Promise<MarkNotificationsReadResponse> {
-      return api.call('notifications.mark_all_read', { body: { read: true } });
+    async markAllNotificationsRead(): Promise<MarkNotificationsReadResponse> {
+      return (await api.call('notifications.mark_all_read', {
+        body: { read: true },
+      })) as MarkNotificationsReadResponse;
     },
   };
 }

@@ -311,6 +311,11 @@ export function conformanceSampleInputs(
     'extensions.remove': { id: 'conformance-ext' },
     'extensions.forget_approval': { id: 'conformance-ext' },
     'extensions.restart': { id: 'conformance-ext' },
+    // The Inbox and push doors refuse a caller the mount handed no answer about (DOR-4978).
+    'notifications.mark_read': { id: 'conformance-notification' },
+    'push.remove_subscription': { id: 'conformance-device' },
+    // A port is required; the conformance probe finds nothing listening.
+    'workbench.check_port': { port: 9 },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',

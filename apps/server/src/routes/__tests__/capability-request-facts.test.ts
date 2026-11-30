@@ -84,6 +84,7 @@ describe('context.request', () => {
       'frontDoorElsewhere',
       'frontDoorOwner',
       'heldWifiOwner',
+      'managesNotifications',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
