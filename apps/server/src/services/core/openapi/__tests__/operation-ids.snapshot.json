@@ -495,6 +495,7 @@
   "POST /api/session-relay/presence/end": "session-relay.end_presence",
   "POST /api/session-relay/resume": "sessionRelay.resume",
   "POST /api/sessions/{sessionId}/answers": "sessions.createAnswers",
+  "POST /api/sessions/{sessionId}/background-stops": "chat.stop_background_work",
   "POST /api/sessions/{sessionId}/canvas": "sessions.createCanvas",
   "POST /api/sessions/{sessionId}/canvas/{documentId}/editing": "sessions.createCanvasEditing",
   "POST /api/sessions/{sessionId}/command-intents/{intent}": "sessions.createCommandIntents",

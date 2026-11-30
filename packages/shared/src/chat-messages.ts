@@ -364,8 +364,16 @@ export const ChatStopNoticeSchema = z
   .object({
     /** The chat message id of the stop. */
     id: z.string(),
-    /** Who stopped it. */
-    by: ChatMessageSenderSchema,
+    /**
+     * Who stopped it: another chat's agent. Absent on a person's "Stop all
+     * background work" line (`background`).
+     */
+    by: ChatMessageSenderSchema.optional(),
+    /**
+     * Set when a person stopped all of the chat's background work (DOR-3844):
+     * `ended` when DorkOS saw it all stop, `may-remain` when some may still run.
+     */
+    background: z.enum(['ended', 'may-remain']).optional(),
     /** Why, when a reason was given. */
     reason: z.string().optional(),
     /** When (ISO 8601). */

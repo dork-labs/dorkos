@@ -111,6 +111,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     SESSION_READS_FOLD_THE_GUARD,
   'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/background-stops skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // The chat-window doors (`runtime-doors/chat-window-capabilities.ts`).
   'GET /api/sessions/daily-counts skips ALL /api/sessions/:id/*':

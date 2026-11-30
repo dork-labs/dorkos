@@ -78,6 +78,13 @@ import { sessionUiActionHandler } from './session-ui-action-handler.js';
 import { registerSessionQueueRoutes } from './session-queue-handler.js';
 import { sessionEventsHandler } from './session-events-handler.js';
 import { guardSessionParam } from './session-read-guard.js';
+import { getComputerTurnPort } from '../services/session/turn-port/computer-face.js';
+import { getChatMessageStore } from '../services/session/chat-messages/chat-message-store.js';
+import {
+  canonicalChatId,
+  emitChatActivity,
+} from '../services/session/chat-messages/chat-message-wiring.js';
+import { recordBackgroundStop } from '../services/session/chat-messages/stops/background-stop-record.js';
 import { mountWindowSignalRoutes } from './session-touch-handler.js';
 import { mountSessionListRoutes } from './session-lists.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
@@ -186,6 +193,18 @@ const sessionTurnControl: TurnControl = {
       return { receipt, cancelledQueued };
     }
   },
+  stopBackgroundWork: (chatId, requestId) =>
+    recordBackgroundStop(
+      {
+        store: getChatMessageStore(),
+        stopBackgroundWork: async (id) =>
+          (await getComputerTurnPort()?.stopBackgroundWork(id)) ?? 'unsupported',
+        canonicalId: canonicalChatId,
+        announce: emitChatActivity,
+      },
+      chatId,
+      requestId
+    ),
   async stopTask(sessionId, taskId) {
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
     try {

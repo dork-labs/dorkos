@@ -318,6 +318,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/sessions/:id/answers',
       'POST /api/sessions/:sessionId/interrupt',
       'POST /api/sessions/:sessionId/tasks/:taskId/stop',
+      'POST /api/sessions/:sessionId/background-stops',
       'POST /api/sessions/:id/canvas',
       'POST /api/sessions/:id/canvas/:documentId/editing',
       'POST /api/sessions/:id/command-intents/:intent',

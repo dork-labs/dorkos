@@ -634,6 +634,14 @@ export function createSessionMethods(
       return answer(sessionId, { kind: 'elicitation', interactionId, action, content });
     },
 
+    /** Stop every background task the chat holds (DOR-3844). */
+    stopBackgroundWork(sessionId: string, requestId: string) {
+      return api.call('chat.stop_background_work', {
+        path: { sessionId },
+        body: { requestId },
+      }) as Promise<{ answer: 'none' | 'ended' | 'may-remain' | 'unsupported' }>;
+    },
+
     /** Stop a running background task. */
     stopTask(sessionId: string, taskId: string) {
       return api.call('sessions.stop_task', { path: { sessionId, taskId } }) as Promise<{

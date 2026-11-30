@@ -712,6 +712,7 @@
     "POST /api/sessions/:sessionId/interrupt",
     "POST /api/sessions/:sessionId/stream-health",
     "POST /api/sessions/:sessionId/tasks/:taskId/stop",
+    "POST /api/sessions/:sessionId/background-stops",
     "POST /api/shapes/:name/applications",
     "POST /api/shapes/:name/fork",
     "POST /api/sign-in-landings/:id/retry",

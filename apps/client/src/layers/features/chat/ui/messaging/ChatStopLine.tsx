@@ -1,7 +1,8 @@
 /**
  * "Stopped by <agent> · <chat>: <reason>" — the line a chat shows where another
  * chat's agent stopped it (spec `spin-off-chats` §6). Agents can do what
- * people can, so a stop is allowed; it is never silent.
+ * people can, so a stop is allowed; it is never silent. The same place draws
+ * a person's "Stop all background work" (DOR-3844).
  *
  * @module features/chat/ui/messaging/ChatStopLine
  */
@@ -17,6 +18,23 @@ import { toSession } from '@/layers/shared/lib';
  */
 export function ChatStopLine({ notice }: { notice: ChatStopNotice }) {
   const navigate = useNavigate();
+  // A person's "Stop all background work" (DOR-3844): never "stopped" when some may still run.
+  if (notice.background || !notice.by) {
+    return (
+      <div
+        data-testid="chat-stop-line"
+        className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs"
+      >
+        <CircleStop aria-hidden className="size-3.5 shrink-0" />
+        <span>
+          {notice.background === 'ended'
+            ? 'Background work stopped'
+            : 'Asked to stop background work. Some may still be running.'}
+        </span>
+      </div>
+    );
+  }
+  const by = notice.by;
   return (
     <div
       data-testid="chat-stop-line"
@@ -24,14 +42,14 @@ export function ChatStopLine({ notice }: { notice: ChatStopNotice }) {
     >
       <CircleStop aria-hidden className="size-3.5 shrink-0" />
       <span>
-        Stopped by <span className="text-foreground/80 font-medium">{notice.by.agentName}</span>
+        Stopped by <span className="text-foreground/80 font-medium">{by.agentName}</span>
         {' · '}
         <button
           type="button"
-          onClick={() => void navigate(toSession({ session: notice.by.chatId }))}
+          onClick={() => void navigate(toSession({ session: by.chatId }))}
           className="focus-ring hover:text-foreground underline-offset-4 hover:underline"
         >
-          {notice.by.chatTitle ?? 'another chat'}
+          {by.chatTitle ?? 'another chat'}
         </button>
         {notice.reason ? `: ${notice.reason}` : ''}
       </span>

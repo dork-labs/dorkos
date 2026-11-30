@@ -73,6 +73,10 @@ import {
 } from '@/layers/entities/session';
 import { useCapabilitiesForRuntime } from '@/layers/entities/runtime';
 
+/** What Stop all cannot reach on Codex, said where the person reads it (DOR-3844). */
+const CODEX_OPEN_REPLY_NOTE =
+  'Work started in a reply that is still open is reached by that reply’s own Stop.';
+
 interface SessionComposerProps {
   /**
    * Draw the box the way a room's is (DOR-3074): no status line under it and
@@ -546,7 +550,7 @@ export function SessionComposer({
     () => ({ tasks: runningTasks, ambientIds }),
     [runningTasks, ambientIds]
   );
-  const { stopTask: handleStopTask, finishedTaskIds } = useStopTask(sessionId, transport);
+  const { stopTask: handleStopTask, stopAll, finishedTaskIds } = useStopTask(sessionId, transport);
   const allBackgroundTasks = useBackgroundTasks(messages, sessionRunning);
   const backgroundTasks = useMemo(
     () => allBackgroundTasks.filter((task) => !finishedTaskIds.has(task.taskId)),
@@ -715,7 +719,12 @@ export function SessionComposer({
             />
           )}
           <BrowserHandoffCard sessionId={sessionId} />
-          <BackgroundTaskBar tasks={backgroundTasks} onStopTask={handleStopTask} />
+          <BackgroundTaskBar
+            tasks={backgroundTasks}
+            onStopTask={handleStopTask}
+            onStopAll={stopAll}
+            stopAllNote={sessionRuntime === 'codex' ? CODEX_OPEN_REPLY_NOTE : undefined}
+          />
         </>
       }
       footer={

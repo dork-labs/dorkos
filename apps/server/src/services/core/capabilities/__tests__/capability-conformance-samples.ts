@@ -210,6 +210,7 @@ export function conformanceSampleInputs(
     'sessions.get_settings': { id: 'conformance-not-a-chat-id' },
     'sessions.interrupt': { id: 'conformance-not-a-chat-id' },
     'sessions.stop_task': { id: 'conformance-not-a-chat-id', taskId: 'conformance-task' },
+    'chat.stop_background_work': { id: 'conformance-not-a-chat-id' },
     'sessions.queue': { id: 'conformance-not-a-chat-id' },
     'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.

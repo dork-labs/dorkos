@@ -482,6 +482,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.list_daily_counts': 'local',
   'sessions.list_pending_interactions': 'local',
   'sessions.report_stream_health': 'local',
+  // What became of the chat's own background work: four words, nothing another chat sent.
+  'chat.stop_background_work': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',
