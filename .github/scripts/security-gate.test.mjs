@@ -699,6 +699,9 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'packages/shared/src/program-schemas.ts',
     // The programs' composition root: whose programs, the audit and the owner reader (DOR-5313 PR2).
     'apps/server/src/startup/programs.ts',
+    // The work queue's and the to-dos' owner checks ask memberMay (member checks G7, DOR-5337).
+    'apps/server/src/services/work-queue/a.ts',
+    'apps/server/src/services/todos/a.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
@@ -848,6 +851,8 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     // Its old home, which it left for `services/relay/` (a security path already, C9b).
     'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools.ts',
     'apps/server/src/services/session/history/history-window.ts',
+    'apps/server/src/services/work-queue-notes.ts',
+    'apps/server/src/services/todos-archive/a.ts',
   ]) {
     assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
   }
