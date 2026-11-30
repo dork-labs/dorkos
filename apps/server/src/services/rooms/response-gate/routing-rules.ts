@@ -40,8 +40,8 @@
  *   answer *do I run a turn* with a model call" is untouched here: there is no
  *   model, and the answer can only narrow.
  * - **It never touches an addressed trigger.** The caller
- *   (`RoomTriggerDispatcher.gateBatch`) will not call this for a burst carrying
- *   a `mention` or a `dm` selection, and the rules below would decline those
+ *   (`RoomTriggerDispatcher.routeCollection`) will not call this for a burst
+ *   with any selection but `window`, and the rules below would decline those
  *   anyway — every one of them requires the entry NOT to name this agent.
  *   Two independent things must break before a named agent can be silenced.
  *

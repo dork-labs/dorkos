@@ -78,12 +78,6 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { ApprovalSubjectDeclaration } from './approvals/index.js';
 import type { GatedAction } from './capabilities/tier-enforcement.js';
 
-/**
- * The `areaNote` of a hand-registered tool that never takes a permission area:
- * it only reads what DorkOS itself is, so there is nothing to switch off.
- */
-const ALWAYS_ON = 'always on';
-
 /** One tool's tier declaration. */
 export interface McpToolTier {
   /**
@@ -180,31 +174,8 @@ export const MCP_TOOL_TIERS = {
   // Agent-to-agent sends are the chat tools now (`chat_send`, `chat_read`,
   // `chat_stop`), declared as capabilities with their own tiers; the relay send,
   // inbox and endpoint tools were retired (spec `spin-off-chats` §7).
-  relay_list_endpoints: {
-    tier: 'observe',
-    area: 'messages',
-    title: 'List message endpoints',
-  },
-  // In-session only, and the two destinations it can reach are gated
-  // differently — which is why this comment says what is true rather than "it
-  // is consent-gated".
-  //   - An EXTERNAL chat (Telegram, Slack) is gated by the binding's
-  //     `canInitiate` flag: a person decided whether this agent may start
-  //     conversations there, and a false one refuses the send outright.
-  //   - The DorkOS DM fallback (DOR-1209) has NO consent gate. It writes into
-  //     the operator's own app, on a surface they can mute, archive and
-  //     read at their leisure — the same place a room post already lands — so
-  //     it is bounded by being quiet rather than by permission.
-  // The gate that will cover both is recipient consent for RECURRING
-  // deliveries (`specs/proactive-agent-dms` G1); until it ships, `act` is the
-  // right tier for the same reason it is on every other send tool, not because
-  // something upstream already asked.
-  relay_notify_user: {
-    tier: 'act',
-    area: 'messages',
-    approvalDisplayFields: ['channel', 'message'],
-    title: 'Send the person a message',
-  },
+  // `relay_list_endpoints` and `relay_notify_user` are capabilities now, gated by
+  // these same names (`relay/agent-tools/relay-message-capabilities.ts`, C9b).
 
   // ── Relay: chat connections ─────────────────────────────────────────────
   // The four chat-connection tools are capabilities now, gated by these same
@@ -215,32 +186,8 @@ export const MCP_TOOL_TIERS = {
   // (`relay/agent-tools/trace-capabilities.ts`, C9b).
 
   // ── Chat routes ─────────────────────────────────────────────────────────
-  binding_list: {
-    tier: 'observe',
-    area: 'connections',
-    title: 'List chat routes',
-  },
-  binding_create: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['adapterId', 'agentId', 'chatId'],
-    approvalSubject: { field: 'agentId', kind: 'agent' },
-    title: 'Create a chat route',
-  },
-  // Settings, not content: five fields the cockpit can put back in under a minute,
-  // and no messages are lost with it.
-  binding_delete: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['id'],
-    title: 'Remove a chat route',
-  },
-  // In-session only.
-  binding_list_sessions: {
-    tier: 'observe',
-    area: 'connections',
-    title: 'List active chats',
-  },
+  // The four `binding_*` tools are capabilities now, gated by these same names
+  // (`relay/agent-tools/relay-message-capabilities.ts`, C9b).
 
   // ── Mesh ────────────────────────────────────────────────────────────────
   // The eight agent directory tools are capabilities now, gated by these same
@@ -250,39 +197,8 @@ export const MCP_TOOL_TIERS = {
   // `create_agent` is a capability now, gated by this same name (C9b).
 
   // ── Extensions ──────────────────────────────────────────────────────────
-  get_extension_api: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read the extension API reference',
-  },
-  list_extensions: { tier: 'observe', area: null, areaNote: ALWAYS_ON, title: 'List extensions' },
-  get_extension_errors: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read extension errors',
-  },
-  // Cannot clobber: the scaffolder throws when the directory already exists, so
-  // this only ever writes into a fresh one.
-  create_extension: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['name', 'scope'],
-    title: 'Scaffold a new extension',
-  },
-  reload_extensions: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['id'],
-    title: 'Reload extensions',
-  },
-  test_extension: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['id'],
-    title: 'Compile and test an extension',
-  },
+  // The six mini app builder tools are capabilities now, gated by these same
+  // names (`extensions/builder-tools/builder-tool-capabilities.ts`, C9b).
 
   // ── The app and its preview ─────────────────────────────────────────────
   // Nothing here any more. `control_ui`, `get_ui_state` and every `browser_*`

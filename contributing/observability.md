@@ -62,7 +62,7 @@ Span attributes are **allowlisted** in `services/observability/attributes.ts`. T
 
 | Ingress          | File                                             | Mint point                                                                         |
 | ---------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Room dispatch    | `services/rooms/room-trigger/claim-collected.ts` | per `(entry, target)` pair, in `claimCollected()` as the claim is held             |
+| Room dispatch    | `services/rooms/room-trigger/claim-collected.ts` | per `(entry, target)` pair, in `claimPicked()` as the claim is held                |
 | Room aside       | `services/rooms/room-trigger/aside.ts`           | per welcome-back offer, before its claim is held                                   |
 | Interactive turn | `services/session/launch/launch-session.ts`      | in `dispatchSessionMessage()` (called by `routes/sessions.ts`), before the trigger |
 | Queue recovery   | `services/session/message-dispatcher/adopt.ts`   | per adopted queued row: a new dispatch with origin `queue-recovery`                |

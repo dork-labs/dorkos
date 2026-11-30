@@ -17,7 +17,7 @@ export interface McpToolSession {
   eventQueueNotify?: () => void;
   /**
    * Session working directory. Used to resolve the session's trusted Relay
-   * sender identity (see `resolveSenderIdentity`) so relay tools inject a
+   * sender identity (see `senderIdentityOf`) so relay tools inject a
    * server-derived `from` rather than trusting the LLM, and carried into every
    * capability call as the directory the caller is standing in.
    */

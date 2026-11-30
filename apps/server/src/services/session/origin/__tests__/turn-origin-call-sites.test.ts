@@ -67,7 +67,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   'services/session/fleet/carry-over.ts': ['account-handoff'],
   // A person chose another model for their limited session and continued it:
   // their own message, in their own session.
-  'services/session/fleet/continue-service.ts': ['interactive'],
+  'services/session/fleet/continue-on-model.ts': ['interactive'],
   // A limited session's account reset and core resumed the same session.
   'services/session/fleet/resume-service.ts': ['account-resume'],
   // An agent's beat found work and starts a turn in its beat chat (spec
@@ -123,10 +123,11 @@ const ORIGIN_HELPERS: Readonly<Record<string, readonly string[]>> = {
  * `turns-survive-restarts` §3.1), spelled `door.start(` so it is told apart
  * from every other `start`; the computer face is a doorway like the launch
  * service, pinned at the bottom. A caller that hands its run over at once
- * (T6) names it at `handOverTurn({` or, for a spin-off, `startSpinOffTurn({`.
+ * (T6) names it at `handOverTurn({` or, for a spin-off, `startSpinOffTurn({`; a room's
+ * turn at `handTurnOver({`, the door's or the let-go's hand-over (T10b).
  */
 const BINDING_CALL =
-  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|wakeChat|\bwake)\(\s*\{/g;
+  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|handTurnOver|wakeChat|\bwake)\(\s*\{/g;
 
 /**
  * A wake (spec `turns-survive-restarts` §6.3) names its run's origin where its
@@ -134,6 +135,9 @@ const BINDING_CALL =
  * an injected door's `wake({`. A call that only forwards a request is not a site.
  */
 const WAKE_CALL = /(?:wakeChat|\bwake)\(\s*\{/;
+
+/** Where a route builds the chat box's message, naming its origin (`routes/session-chat-box.ts`). */
+const CHAT_BOX_MESSAGE = 'const message: ChatBoxMessage = {';
 
 /** The turn port's computer face: it forwards the request's origin to the launch service. */
 const COMPUTER_FACE = 'services/session/turn-port/computer-turn-port.ts';
@@ -157,7 +161,11 @@ function sourceFiles(dir: string): string[] {
 function originsPassedIn(source: string, isDeclaration: boolean): string[] {
   const kinds: string[] = [];
   for (const match of source.matchAll(BINDING_CALL)) {
-    const window = source.slice(match.index, match.index + 400);
+    let window = source.slice(match.index, match.index + 400);
+    // The chat box's direct launch (T6c) takes the message the route built, so
+    // its origin is the one named where that message is built.
+    const built = source.indexOf(CHAT_BOX_MESSAGE);
+    if (window.includes('directLaunchOf(') && built > -1) window = source.slice(built, built + 400);
     const helper = Object.keys(ORIGIN_HELPERS).find((name) => window.includes(name));
     if (helper) {
       kinds.push(...ORIGIN_HELPERS[helper]!);
@@ -182,6 +190,7 @@ describe('every session-binding call site declares what it is', () => {
       !source.includes('door.start(') &&
       !source.includes('handOverTurn(') &&
       !source.includes('port.handOver(') &&
+      !source.includes('handTurnOver(') &&
       !source.includes('startSpinOffTurn(') &&
       !WAKE_CALL.test(source)
     )

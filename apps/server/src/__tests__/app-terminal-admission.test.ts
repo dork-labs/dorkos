@@ -75,11 +75,15 @@ function signed() {
     'webhook-signature': `v1,${createHmac('sha256', secret).update(`${id}.${timestamp}.${rawEvent}`).digest('base64')}`,
   };
 }
+// A production app mounts the message route only with the turn port (T6c); none is sent here.
+const NO_TURNS = { turns: { handOver: () => undefined, port: () => undefined } };
+
 function boot(admission = new MainRequestAdmission()) {
   // Routed as the running server routes, through the front door. A test adds
   // its own routes to `app` before its first request.
   const app = composeFrontDoor(admission, {
     connectorEventIngress: { verifier: () => verifier, accept },
+    sessions: NO_TURNS,
   });
   target.mount(frontDoorListener(app));
   return { admission, app };

@@ -42,70 +42,7 @@ function createStubDeps(): MarketplaceMcpDeps {
   };
 }
 
-/**
- * Names of every marketplace MCP tool that `registerMarketplaceTools()` is
- * required to register. Kept in one place so the smoke test in
- * `tools-list.test.ts` and this dispatch-table test stay in lockstep.
- */
-const EXPECTED_TOOLS = [
-  'marketplace_search',
-  'marketplace_get',
-  'marketplace_list_marketplaces',
-  'marketplace_list_installed',
-  'marketplace_recommend',
-  'marketplace_install',
-  'marketplace_update',
-  'marketplace_uninstall',
-  'marketplace_create_package',
-  'marketplace_link',
-] as const;
-
 describe('registerMarketplaceTools', () => {
-  it('registers every marketplace tool against the supplied server', () => {
-    const { stub, registerTool } = createStubMcpServer();
-    const deps = createStubDeps();
-
-    registerMarketplaceTools(stub, deps);
-
-    expect(registerTool).toHaveBeenCalledTimes(EXPECTED_TOOLS.length);
-    const registeredNames = registerTool.mock.calls.map((call) => call[0] as string);
-    for (const name of EXPECTED_TOOLS) {
-      expect(registeredNames).toContain(name);
-    }
-  });
-
-  it('passes a non-empty description string for every tool', () => {
-    const { stub, registerTool } = createStubMcpServer();
-    const deps = createStubDeps();
-
-    registerMarketplaceTools(stub, deps);
-
-    for (const call of registerTool.mock.calls) {
-      const [, config] = call as [string, { description: string }];
-      expect(typeof config.description).toBe('string');
-      expect(config.description.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('declares annotations with all four hints for every tool', () => {
-    const { stub, registerTool } = createStubMcpServer();
-    const deps = createStubDeps();
-
-    registerMarketplaceTools(stub, deps);
-
-    for (const call of registerTool.mock.calls) {
-      const [name, config] = call as [string, { annotations?: Record<string, boolean> }];
-      expect(config.annotations, name).toEqual(
-        expect.objectContaining({
-          readOnlyHint: expect.any(Boolean),
-          destructiveHint: expect.any(Boolean),
-          idempotentHint: expect.any(Boolean),
-          openWorldHint: expect.any(Boolean),
-        })
-      );
-    }
-  });
-
   it('marks the read-only marketplace lookups readOnlyHint: true', () => {
     const { stub, registerTool } = createStubMcpServer();
     const deps = createStubDeps();

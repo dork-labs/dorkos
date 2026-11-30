@@ -34,6 +34,7 @@ import { capabilityInputObject } from './input-projection.js';
 import type { CapabilityDefinition } from './capability-definition.js';
 import type { CapabilityInvocationContext, CapabilityRegistry } from './registry.js';
 import { CapabilityImageResult, CapabilityToolError } from './mcp-envelope.js';
+import { CapabilityTextResult } from './capability-definition.js';
 import {
   APPROVAL_TOKEN_ARGUMENT,
   CapabilityGateRefusal,
@@ -165,7 +166,8 @@ export function approvalTokenArgument(): z.ZodRawShape {
  * (`observe` → read-only; `destructive` → destructive). `destructiveHint` is
  * emitted EXPLICITLY as `false` for every non-`destructive` tool because the
  * MCP SDK defaults it to `true`. `idempotentHint` and `openWorldHint` vary
- * within a tier and come from `surfaces.mcp.annotations` (both default `false`).
+ * within a tier and come from `surfaces.mcp.annotations` (both default `false`);
+ * a declared `destructiveHint: true` raises a lower tier's hint, never lowers one.
  *
  * @param capability - The capability whose annotations to derive.
  * @returns The four-hint MCP tool annotations.
@@ -174,7 +176,8 @@ export function deriveMcpAnnotations(capability: CapabilityDefinition): ToolAnno
   const hints = capability.surfaces.mcp?.annotations;
   return {
     readOnlyHint: capability.tier === 'observe',
-    destructiveHint: capability.tier === 'destructive',
+    // Raised by a declared hint, never lowered (Security S1).
+    destructiveHint: capability.tier === 'destructive' || hints?.destructiveHint === true,
     idempotentHint: hints?.idempotentHint ?? false,
     openWorldHint: hints?.openWorldHint ?? false,
   };
@@ -223,6 +226,12 @@ export function readOnlyCarveOutToolNames(
  * @returns The MCP result.
  */
 function textResult(payload: unknown, isError = false, structured = false): CallToolResult {
+  if (payload instanceof CapabilityTextResult) {
+    return {
+      content: [{ type: 'text' as const, text: payload.text }],
+      ...(isError ? { isError: true } : {}),
+    };
+  }
   if (payload instanceof CapabilityImageResult) {
     return {
       content: [
@@ -398,6 +407,9 @@ function invokeThroughRegistry(
     ...(context?.cwd ? { cwd: context.cwd } : {}),
     ...(context?.narrowedReads ? { narrowedReads: true as const } : {}),
     ...(context?.turnSessionIds ? { turnSessionIds: context.turnSessionIds } : {}),
+    ...(context?.mcpServer === 'in-session' && context.sessionTurnFacts
+      ? { sessionTurnFacts: context.sessionTurnFacts }
+      : {}),
     ...(context?.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),
     ...(context?.mcpServer ? { mcpServer: context.mcpServer } : {}),
     ...((signal ?? context?.signal) ? { signal: signal ?? context?.signal } : {}),

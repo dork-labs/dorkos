@@ -89,14 +89,21 @@ export type JsonSchema = Record<string, unknown>;
  * `marketplace_recommend` / `marketplace_install` are `openWorldHint: true`
  * while their tier-mates are `false`; `update_agent` / `config_patch` are
  * `idempotentHint: true` while `marketplace_install` / `marketplace_create_package`
- * are `false`. A capability carries only these two overrides — the other two
- * MCP hints are derived from tier by the adapter (see {@link McpSurface}).
+ * are `false`. A capability carries these two overrides, plus a `destructiveHint`
+ * that may only raise; the other hints are derived from tier by the adapter
+ * (see {@link McpSurface}).
  */
 export interface McpToolHints {
   /** Whether the tool touches an external, open world (e.g. a remote fetch). */
   openWorldHint?: boolean;
   /** Whether repeat calls with the same args converge (no cumulative effect). */
   idempotentHint?: boolean;
+  /**
+   * Mark a tool below the `destructive` tier destructive to an MCP client anyway, as a
+   * hand tool's preset did (`binding_delete`, C9b). It may only RAISE the hint: compose
+   * refuses any other value (Security S1), and a `destructive` tier is destructive already.
+   */
+  destructiveHint?: true;
 }
 
 /**

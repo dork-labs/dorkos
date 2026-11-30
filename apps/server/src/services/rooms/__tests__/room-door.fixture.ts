@@ -20,6 +20,16 @@ import {
 } from '../../session/turn-port/run-events.js';
 import { createSessionRoomTurnRunner, type RoomTurnRunnerOptions } from '../room-turn-runner.js';
 import type { RoomTurnDoor } from '../turn-door/door.js';
+import { ulid } from 'ulidx';
+import type { Db } from '@dorkos/db';
+import type { ComputerTurnPort, HandOverResult } from '../../session/turn-port/index.js';
+import {
+  getRunRecord,
+  installRunRecord,
+  setRoomSlotSeat,
+  uninstallRunRecord,
+} from '../../runs/index.js';
+import type { RoomService } from '../room-service.js';
 import { runRoomFilesStep } from '../turn-door/room-files.js';
 
 /** The plain request the space face would build for a room's run. */
@@ -79,4 +89,54 @@ export function directRoomTurnDoor(
  */
 export function directRoomRunner(options: RoomTurnRunnerOptions = {}) {
   return createSessionRoomTurnRunner(options, () => directRoomTurnDoor());
+}
+
+/**
+ * A run record installed for the process, whose computer face launches a room's
+ * turn straight onto the room launch, as {@link directRoomTurnDoor} does: a room
+ * trigger is a waiting run (T10b) the worker lets go through it. For a driver
+ * that composes the rooms subsystem itself (`createRoomSubsystem`).
+ *
+ * @param db - The driver's database.
+ * @param deps - The room launch's runtimes.
+ * @returns Connect a room service to it, and take it down after.
+ */
+export function directRoomTurnLine(
+  db: Db,
+  deps: RoomLaunchDeps = { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType }
+): { connect(service: RoomService): void; dispose(): void } {
+  setTurnPreparer('room-files', (preparation, sessionId) =>
+    runRoomFilesStep(preparation, sessionId)
+  );
+  const launch = (request: TurnStartRequest): Promise<HandOverResult> =>
+    launchRoomTurn(deps, { ...request, room: request.room! });
+  const computer: ComputerTurnPort = {
+    start: async (request) => (await launch(request)).answer,
+    handOver: launch,
+    withdraw: () => true,
+    holds: () => false,
+    removeQueued: () => false,
+    stop: async (runId) => stopRunTurn(runId),
+  };
+  installRunRecord(db, {
+    epoch: ulid(),
+    computer: () => computer,
+    admission: { admission: { pausedAgent: () => undefined, machineFull: () => false } },
+  });
+  const record = getRunRecord()!;
+  let disconnect: (() => void) | undefined;
+  return {
+    connect(service) {
+      const connected = service.connectTurnLine(record.line);
+      disconnect = connected.disconnect;
+      setRoomSlotSeat(connected.slots);
+      record.rebuildRoomSlots();
+      record.worker.start();
+    },
+    dispose() {
+      disconnect?.();
+      uninstallRunRecord();
+      setRoomSlotSeat(undefined);
+    },
+  };
 }

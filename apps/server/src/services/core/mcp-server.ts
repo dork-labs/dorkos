@@ -1,11 +1,7 @@
 import { MCP_SERVER_OPTIONS } from './capabilities/mcp-input/limits.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from './agent-tool-kit/agent-tool-kit.js';
-import { resolveSenderIdentity } from '../runtimes/claude-code/mcp-tools/relay-helpers.js';
 import { registerSessionTools } from './external-mcp/session-tools.js';
-import { registerRelayTools } from './external-mcp/relay-tools.js';
-import { registerBindingTools } from './external-mcp/binding-tools.js';
-import { registerExtensionTools } from './external-mcp/agent-extension-tools.js';
 import { registerDorkOsResources } from './mcp-resources/index.js';
 import type { MarketplaceMcpDeps } from '../marketplace-mcp/marketplace-mcp-tools.js';
 import { registerCapabilitiesAsMcpTools } from './external-mcp/capability-mcp-tools.js';
@@ -124,11 +120,6 @@ export function createExternalMcpServer(
     MCP_SERVER_OPTIONS
   );
 
-  // The external /mcp surface has no per-session context, so every relay send
-  // acts as a single, server-controlled external principal — the LLM never
-  // asserts its own `from`.
-  const relayIdentity = resolveSenderIdentity(deps, undefined);
-
   // Every hand-registered tool goes on through the gated registrar, never onto
   // `server` directly: that is what puts the permission tier in front of each one
   // (DOR-468). The per-domain functions take a `ToolRegistrar`, so a new domain
@@ -138,9 +129,6 @@ export function createExternalMcpServer(
   const facts = externalMcpCallerFacts({ identity, userId, agentIdentityPresented });
   const registrar = gatedToolRegistrar(server, identity, hiddenToolNames, facts);
   registerSessionTools(registrar, deps, identity);
-  registerRelayTools(registrar, deps, relayIdentity);
-  registerBindingTools(registrar, deps);
-  registerExtensionTools(registrar, deps);
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
   const capabilityRegistry =

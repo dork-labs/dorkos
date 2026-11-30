@@ -111,12 +111,14 @@ export function carriedStartOf(dead: TurnRun, effects: EffectStore): StartPayloa
   const saved = effects.byKey(`start:${dead.id}:${dead.attempt}`);
   const parsed = saved ? StartPayloadSchema.safeParse(saved.payload) : undefined;
   if (parsed?.success) {
-    // A new direct chat's birth record is the first attempt's alone: the chat
-    // exists by now, and the computer face refuses it on any later attempt.
+    // A new direct chat's birth record and the chat box's launch details are
+    // the first attempt's alone: the computer face refuses each on any later
+    // attempt, and a continuation's words are DorkOS's own (§3.8).
     const {
       prepare: _prepare,
       seedContext: _seedContext,
       newDirectChat: _newDirectChat,
+      chatBox: _chatBox,
       ...carried
     } = parsed.data;
     return carried;

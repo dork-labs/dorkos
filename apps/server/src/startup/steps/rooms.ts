@@ -1,4 +1,5 @@
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
+import { getRunRecord, setRoomSlotSeat } from '../../services/runs/index.js';
 import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
 /**
  * Rooms: read state, the rooms graph, remote community mirrors and
@@ -178,6 +179,12 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     },
   });
   setRoomService(roomService);
+  // A held room trigger is a waiting run (T10b, spec turns-survive-restarts
+  // §3.10): the rooms domain builds its turn when the turn port lets it go, and
+  // its slots are the seat admission asks. Before the effects worker starts
+  // (`after-listen.ts`), which rebuilds the slots from the record first.
+  const runRecord = getRunRecord();
+  if (runRecord) setRoomSlotSeat(roomService.connectTurnLine(runRecord.line).slots);
   // A post's turn marks survive a restart on its row (DOR-3036).
   setEntryMarksStore(createEntryMarksStore(db));
   // A parked schedule's card names the teammate and the space room a mark came from (DOR-3036).

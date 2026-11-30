@@ -71,7 +71,10 @@ import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabi
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
+import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
+import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
+import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -234,6 +237,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
+  // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
+  if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomain);
@@ -304,6 +309,12 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(meshAgentToolsDomain);
   // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired.
   domains.push(runtimesAccountToolsDomain, agentsCreateAgentToolsDomain);
+  // Unconditional too (C9b): the mini app builder tools. The extension system has no switch, so
+  // they need no service; with no extension manager each answers that it is not available.
+  domains.push(extensionBuilderToolsDomain);
+  // Unconditional too (C9b): the relay messaging and chat route tools, each listed and run
+  // only while the service it needs runs (`requires`).
+  domains.push(relayMessageAgentToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -378,6 +389,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     meshAgentToolsDomain,
     runtimesAccountToolsDomain,
     agentsCreateAgentToolsDomain,
+    extensionBuilderToolsDomain,
+    relayMessageAgentToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
     connectorDomain,
@@ -394,6 +407,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionListDomain,
     notificationReadDomain,
     sessionRelayDomain,
+    relaySetupReadDomain,
     roomsDomain,
     sessionDomain,
     chatDomain,
@@ -450,6 +464,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
+    relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
     sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
