@@ -18,7 +18,17 @@ import {
   type ProgramLevel,
   type ProgramReach,
 } from '@dorkos/shared/program-schemas';
-import { and, apikey, credentialMarks, eq, isNull, programCallers, sql, type Db } from '@dorkos/db';
+import {
+  and,
+  apikey,
+  credentialMarks,
+  eq,
+  inArray,
+  isNull,
+  programCallers,
+  sql,
+  type Db,
+} from '@dorkos/db';
 
 /** One program as stored, before anything decides what the caller sees. */
 export interface StoredProgram {
@@ -237,4 +247,53 @@ export function carriedOverPrograms(
         a.createdAt.getTime() - b.createdAt.getTime() || (a.programId < b.programId ? -1 : 1)
     )
     .map((row) => ({ programId: row.programId, name: nameOf(row.name, row.start) }));
+}
+
+/**
+ * The names the owner gave these programs, for the owner's view of who held a
+ * claim (DOR-5463). A key with no name reads as "Program": never its stored
+ * first characters, nor its id. A key that is gone is absent.
+ *
+ * @param db - The server's database.
+ * @param keyIds - The keys' record ids.
+ */
+export function programNamesOf(db: Db, keyIds: readonly string[]): Map<string, string> {
+  if (keyIds.length === 0) return new Map();
+  return new Map(
+    db
+      .select({ id: apikey.id, name: apikey.name })
+      .from(apikey)
+      .where(inArray(apikey.id, [...keyIds]))
+      .all()
+      .map((row) => [row.id, row.name?.trim() ? row.name.trim() : 'Program'])
+  );
+}
+
+/**
+ * The programs among these whose keys still work: known, turned on, not
+ * expired, and not the seeded legacy MCP key (a peer, never a program). What
+ * keeps a program's claims alive (DOR-5463): a key that fails this has its
+ * claims ended.
+ *
+ * @param db - The server's database.
+ * @param keyIds - The keys' record ids.
+ * @param now - The clock, in epoch milliseconds.
+ */
+export function liveProgramIds(
+  db: Db,
+  keyIds: readonly string[],
+  now: number = Date.now()
+): Set<string> {
+  if (keyIds.length === 0) return new Set();
+  const rows = db
+    .select({ id: apikey.id, enabled: apikey.enabled, expiresAt: apikey.expiresAt })
+    .from(apikey)
+    .leftJoin(credentialMarks, eq(credentialMarks.keyId, apikey.id))
+    .where(and(inArray(apikey.id, [...keyIds]), isNull(credentialMarks.keyId)))
+    .all();
+  return new Set(
+    rows
+      .filter((row) => row.enabled !== false && (!row.expiresAt || row.expiresAt.getTime() > now))
+      .map((row) => row.id)
+  );
 }

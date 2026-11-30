@@ -209,8 +209,12 @@ export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
  *   browser session (so an API key alone is refused). With login off, a caller
  *   presenting a key and no agent identity passes, as those routes always let it.
  * - `chat-turn`: only a chat's own live turn, by its verified agent token (`chat-turn-bar.ts`).
+ * - `program`: only a program, by its own verified API key (`program-bar.ts`, DOR-5463):
+ *   `context.caller` names a program. A person in the app, an agent (by its header or
+ *   its token), an approval retry and a browser session are refused with one fixed
+ *   sentence; a session cookie beside a key never gets this far (the gate answers `401`).
  */
-export type HttpCallerBar = 'account-decision' | 'person' | 'chat-turn';
+export type HttpCallerBar = 'account-decision' | 'person' | 'chat-turn' | 'program';
 
 /** The codes the person bar's origin and agent refusals answer with. */
 export type PersonBarCode = 'person_only' | 'operator_only';
@@ -325,6 +329,7 @@ export interface HttpSurface {
    *   let through. It never gets a person's authority: the handler reads only
    *   the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
+   * - `program` (never with an audience): the handler reads `context.caller`, a program.
    */
   callerBar?: HttpCallerBar;
   /**

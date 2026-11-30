@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { workProgramClaims } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import type { ProjectorStatusUpdate } from '../../session-state-projector.js';
 import { CLAIM_IDLE_LIMIT_MS } from '../work-claim-service.js';
@@ -19,12 +20,15 @@ const listeners: ((update: ProjectorStatusUpdate) => void)[] = [];
 const readable = new Set<string>();
 
 let wiring: WorkClaimWiring;
+let db: ReturnType<typeof createTestDb>;
 
 beforeEach(() => {
   listeners.length = 0;
   readable.clear();
+  db = createTestDb();
   wiring = wireWorkClaims({
-    db: createTestDb(),
+    db,
+    liveKeys: (ids) => new Set(ids),
     meshCore: () => mesh,
     maySeeChat: (_caller, target) => readable.has(target),
     chatTitleOf: async (sessionId) => `Lane <b>${sessionId}</b>`,
@@ -82,6 +86,31 @@ describe('wireWorkClaims', () => {
     service.claim('agent-1', 'minted', 'DOR-2');
     announce({ sessionId: 'canonical', retiredSessionId: 'minted' });
     expect(service.check('agent-1')).toEqual([expect.objectContaining({ sessionId: 'canonical' })]);
+  });
+
+  it('tells a chat who else holds a ticket outside its claim space, as private spans (DOR-5463)', () => {
+    const at = new Date().toISOString();
+    db.insert(workProgramClaims)
+      .values({
+        ownerAccountId: 'owner-1',
+        itemRef: 'DOR-3',
+        keyId: 'key-nightly',
+        note: 'the owner’s eyes only',
+        claimedAt: at,
+        lastSeenAt: at,
+      })
+      .run();
+    getWorkClaims()!.claim('agent-2', 'other-agent-chat', 'DOR-3');
+    getWorkClaims()!.claim('agent-1', 'lane-1', 'DOR-3');
+    const others = wiring.capabilityDeps.othersOf!('agent-1', 'DOR-3');
+    const day = at.slice(0, 10);
+    expect(others).toEqual([
+      { holder: 'chat', startDay: day, label: 'a chat' },
+      { holder: 'program', startDay: day, label: 'a program key' },
+    ]);
+    expect(JSON.stringify(others)).not.toMatch(/nightly|eyes|other-agent-chat|agent-2/);
+    // A free-text key is as private as the chat that wrote it: it never crosses.
+    expect(wiring.capabilityDeps.othersOf!('agent-1', 'Offer letter for Sam')).toEqual([]);
   });
 
   it('stops listening, and clears the live service, when stopped', () => {

@@ -44,7 +44,14 @@ Examples:
   dorkos call operator.check_update
   dorkos call operator.activity_list --input '{"limit":5}'
   dorkos call operator.config_patch --input-file ./patch.json
-  dorkos call marketplace.uninstall --input '{"name":"x"}' --approval <token>`;
+  dorkos call marketplace.uninstall --input '{"name":"x"}' --approval <token>
+
+Claiming work from outside DorkOS, with your program's key in DORKOS_API_KEY
+(claim again to renew; a claim lapses two hours after your last call):
+  dorkos call work-claims.create_program_claim --input '{"ref":"DOR-1234","note":"..."}'
+  dorkos call work-claims.list_program_claims
+  dorkos call work-claims.delete_program_claim --input '{"ref":"DOR-1234"}'
+  dorkos call work-graph.work_item_chats --input '{"ref":"DOR-1234"}'`;
 
 /** Parsed arguments for `dorkos call`. */
 export interface CallArgs {

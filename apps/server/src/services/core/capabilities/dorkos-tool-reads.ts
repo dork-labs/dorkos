@@ -327,6 +327,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'work-claims.claim': 'local',
   'work-claims.check': 'local',
   'work-claims.release': 'local',
+  // A program's own claims (DOR-5463): no agent reaches them (the program bar), and they answer
+  // with refs, times, the program's own note and other holders as days only.
+  'work-claims.create_program_claim': 'local',
+  'work-claims.delete_program_claim': 'local',
+  'work-claims.list_program_claims': 'local',
   // Writes links between ids; it hands back only the refs it was sent.
   'work-graph.record-pr': 'local',
   'audit.verify': 'local',

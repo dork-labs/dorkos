@@ -27,6 +27,7 @@ const SAMPLE_IDS: Record<DorkKind, string> = {
   turn: '01JD3F2Z7P1Q4R8S9T0U2V3W4X',
   todo: '01JD3H0A1B2C3D4E5F6G7H8J9K',
   run: '01JD3H1A1B2C3D4E5F6G7H8J9K',
+  program: 'kQ3vX9mPzR7tYb2NwL5cHd8FjS4gA6eU',
 };
 
 describe('dork: references round-trip', () => {
@@ -106,6 +107,7 @@ describe('dork: reference refusals', () => {
       'turn',
       'todo',
       'run',
+      'program',
     ]);
     expect(parseDorkReference('dork:project:dorkos')).toEqual({
       ok: false,

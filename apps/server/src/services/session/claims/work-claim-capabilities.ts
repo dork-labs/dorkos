@@ -22,6 +22,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
+import type { OtherHolder } from './claim-others.js';
 import {
   CLAIM_KEY_MAX_LENGTH,
   CLAIM_NOTE_MAX_LENGTH,
@@ -50,6 +51,11 @@ declare module '../../core/capabilities/capability-definition.js' {
         caller: { sessionId: string; agentPath: string },
         sessionId: string
       ): Promise<ClaimHolderChat>;
+      /**
+       * Who else holds a ticket or PR key, outside this agent's claim space: other agents'
+       * chats and programs, as private spans (DOR-5463). None for a free-text key.
+       */
+      othersOf?(agentId: string, key: string): OtherHolder[];
     };
   }
 }
@@ -67,6 +73,12 @@ const HolderSchema = z.object({
   note: z.string().nullable(),
   claimedAt: z.string(),
   lastSeenAt: z.string(),
+});
+/** Another live holder outside the agent's claim space, as a private span (DOR-5463). */
+const OtherSchema = z.object({
+  holder: z.enum(['chat', 'program']),
+  startDay: z.string(),
+  label: z.enum(['a chat', 'a program key']),
 });
 const RefusalSchema = z.object({
   ok: z.literal(false),
@@ -169,7 +181,7 @@ export const workClaimDomain: CapabilityDomain = {
       area: null,
       areaNote: 'a claim is advisory and only ever your own agent’s',
       description:
-        'Claim a piece of work by key (a ticket id, a PR, a branch) before you start it, so your other chats see it is taken. A key another live chat of yours holds is refused, naming that chat. Claiming a key you hold renews it. Claims end when you release them, or after two hours without your chat working. Advisory: it never blocks a person.',
+        'Claim a piece of work by key (a ticket id, a PR, a branch) before you start it, so your other chats see it is taken. A key another live chat of yours holds is refused, naming that chat. Claiming a key you hold renews it. Claims end when you release them, or after two hours without your chat working. For a ticket or PR, `others` lists who else holds it outside your chats (another agent’s chat, or a program key, and the day it began); none of them blocks you. Advisory: it never blocks a person.',
       input: z.object({
         key: KeyInput,
         note: z
@@ -179,23 +191,25 @@ export const workClaimDomain: CapabilityDomain = {
           .describe('What you are doing, shown to your other chats.'),
       }),
       output: z.union([
-        z.object({ ok: z.literal(true), renewed: z.boolean(), claim: HolderSchema }),
+        z.object({
+          ok: z.literal(true),
+          renewed: z.boolean(),
+          claim: HolderSchema,
+          others: z.array(OtherSchema),
+        }),
         RefusalSchema,
       ]),
       surfaces: mcp('work_claim', true),
       invoke: async (deps, input, context) => {
         const { claims, agentId, caller } = callerOf(deps, context);
-        const result = claims.service.claim(
-          agentId,
-          caller.sessionId,
-          keyOf(input.key),
-          input.note
-        );
+        const key = keyOf(input.key);
+        const result = claims.service.claim(agentId, caller.sessionId, key, input.note);
         if (result.ok)
           return {
             ok: true as const,
             renewed: result.renewed,
             claim: await describe(claims, caller, result.claim, true),
+            others: claims.othersOf?.(agentId, key) ?? [],
           };
         const holder = await describe(claims, caller, result.holder, true);
         return { ok: false as const, code: result.code, error: heldBy(holder), holder };

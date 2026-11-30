@@ -133,7 +133,8 @@ export function assertNarrowDeclarations(
 /**
  * Refuse a caller bar (`http.callerBar`, DOR-4978) anywhere an agent could
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
- * passes, so it has its own rules ({@link assertChatTurnBar}). Every other bar
+ * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
+ * `program` bar, the one only a program passes ({@link assertProgramBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
  * (on the routes `http/hand-routes/wifi-reach.baseline.json` marks barred,
@@ -165,6 +166,7 @@ function assertCallerBar(
   }
   if (bar === undefined) return;
   if (bar === 'chat-turn') return assertChatTurnBar(capability, fail);
+  if (bar === 'program') return assertProgramBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');
@@ -205,5 +207,31 @@ function assertChatTurnBar(
   if (capability.wifi !== undefined) fail('has the chat-turn bar, so it has no network mode');
   if (capability.confirmFirst !== undefined) {
     fail('has the chat-turn bar, so it has no confirm-first hold');
+  }
+}
+
+/**
+ * The `program` bar (DOR-5463, Security t1j) admits only a program by its own
+ * verified key, read from `context.caller`, so it takes nothing that would let
+ * anyone else in or put a second bar beside it: no person-only audience or
+ * hint (a person's bar), no MCP surface (the outside MCP server names no
+ * program yet), no network mode (the mount's `not_from_wifi` holds), and no
+ * confirm-first hold, which carries a person's bar of its own. Another bar's
+ * own words are refused by {@link assertCallerBar} before this runs.
+ *
+ * @param capability - The capability being composed, declaring the bar.
+ * @param fail - Throws naming what the declaration may not have.
+ */
+function assertProgramBar(
+  capability: Pick<CapabilityDefinition, 'wifi' | 'confirmFirst' | 'surfaces'>,
+  fail: (why: string) => never
+): void {
+  const { surfaces } = capability;
+  if (surfaces.http!.audience !== undefined) fail('has the program bar, so it has no audience');
+  if (surfaces.http!.agentsUse !== undefined) fail('has the program bar, so it names no hint');
+  if (surfaces.mcp !== undefined) fail('has the program bar, so it has no MCP surface');
+  if (capability.wifi !== undefined) fail('has the program bar, so it has no network mode');
+  if (capability.confirmFirst !== undefined) {
+    fail('has the program bar, so it has no confirm-first hold');
   }
 }

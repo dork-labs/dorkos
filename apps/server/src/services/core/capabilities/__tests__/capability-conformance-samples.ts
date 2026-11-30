@@ -47,9 +47,11 @@ import type { CapabilityDeps } from '../capability-definition.js';
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
-  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps'
+  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps' | 'programClaimDeps'
 > {
   return {
+    // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
+    programClaimDeps: { service: {} as never },
     // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
     chatMessageDeps: { service: {} as never, read: {} as never },
     // `GET /api/audit/integrity` (spec `audit-trail`).
@@ -309,6 +311,8 @@ export function conformanceSampleInputs(
     'work-graph.chat_tree': { chatId: 'conformance-chat' },
     'work-graph.chat_work': { chatId: 'conformance-chat' },
     'work-graph.work_item_chats': { ref: 'DOR-1' },
+    'work-claims.create_program_claim': { ref: 'DOR-1', note: 'a probe' },
+    'work-claims.delete_program_claim': { ref: 'DOR-1' },
     // Anonymous here, so the handler refuses with its own structured error
     // (there is no agent to scope the request to), which is what "wired" means.
     'permissions.request_access': {

@@ -36,6 +36,12 @@
  * agent token, and hands the handler the chat it resolved as `context.chatTurn`
  * (`chat-turn-bar.ts`).
  *
+ * ## `program`: the calling program
+ *
+ * No pass from the mount either: the registry runs the bar itself, from the
+ * caller the server's one builder minted, and the handler reads the program
+ * from `context.caller` (`program-bar.ts`, DOR-5463). It adds nothing here.
+ *
  * @module services/core/capabilities/context/owner-authority
  */
 import { PERSON_ONLY_CODE, PERSON_ONLY_MESSAGE } from '@dorkos/shared/capabilities';
@@ -45,6 +51,7 @@ import type { CapabilityDefinition, CapabilityDeps } from '../capability-definit
 import { CapabilityToolError } from '../mcp-envelope.js';
 import type { CallerChatFacts } from './caller-chat.js';
 import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
+import { assertProgramCaller } from './program-bar.js';
 
 declare module '../registry.js' {
   interface CapabilityInvocationContext {
@@ -143,16 +150,25 @@ export interface CallerBarContext {
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
  *   person's bar and the call carries no genuine proof for it, and
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
- *   chat's own live turn.
+ *   chat's own live turn, and `PROGRAM_KEY_REQUIRED` behind the `program` bar
+ *   for a call whose caller is not a program.
  */
 export async function callerBarContext(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
-  supplied: CallerChatFacts & { readonly accountDecision?: unknown; readonly personBar?: unknown },
+  supplied: CallerChatFacts & {
+    readonly accountDecision?: unknown;
+    readonly personBar?: unknown;
+    readonly callerPass?: unknown;
+  },
   deps: Pick<CapabilityDeps, 'chatTurnDeps'>
 ): Promise<CallerBarContext> {
   const bar = capability.surfaces.http?.callerBar;
   if (bar === undefined) return {};
   if (bar === 'chat-turn') return { chatTurn: await chatTurnOf(deps, supplied) };
+  if (bar === 'program') {
+    assertProgramCaller(supplied);
+    return {};
+  }
   if (bar === 'person') {
     if (supplied.personBar instanceof PersonBarPassMarker) return { personBar: supplied.personBar };
     throw new CapabilityToolError({ error: PERSON_ONLY_MESSAGE, code: PERSON_ONLY_CODE });

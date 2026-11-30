@@ -54,9 +54,14 @@ function carriedOverNotice(): CarriedOverNoticePort {
  * and raises or closes the owner's carried-over notice.
  *
  * @param db - The server's database.
+ * @param hooks - What else hears of a revoke: a program's claims on work end at
+ *   once (DOR-5463).
  */
-export function wirePrograms(db: Db): ReturnType<typeof programDepsFor> {
-  return programDepsFor(
+export function wirePrograms(
+  db: Db,
+  hooks: { onRevoked?: (keyId: string) => void } = {}
+): ReturnType<typeof programDepsFor> {
+  const built = programDepsFor(
     db,
     resolveDorkHome(),
     recordAudit,
@@ -64,4 +69,7 @@ export function wirePrograms(db: Db): ReturnType<typeof programDepsFor> {
     carriedOverNotice(),
     lastRemoteMcpUseAt
   );
+  return hooks.onRevoked
+    ? { programDeps: { ...built.programDeps, onRevoked: hooks.onRevoked } }
+    : built;
 }

@@ -7,11 +7,14 @@
  * A program's key is shown once, in {@link ProgramCreatedSchema}'s `key`, and
  * never again: no list, update or error carries it, nor its first characters.
  *
+ * A program's claims on work (DOR-5463) answer with the shapes at the end.
+ *
  * @module shared/program-schemas
  */
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from './paging.js';
 import { isNoLooserThan } from './permission-semantics.js';
+import { parseWorkItemRef } from './work-graph-reads.js';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
@@ -253,3 +256,98 @@ export function programGains(
   if (change.reach === 'all' && stored.reach === 'own') gains.push('reach');
   return gains;
 }
+
+// === A program's claims on work (DOR-5463) ===
+
+/** The most claims one page of a program's own claims holds. */
+export const PROGRAM_CLAIMS_PAGE_LIMIT = 200;
+
+/** The longest note a program's claim keeps: a chat's claim's limit. */
+export const PROGRAM_CLAIM_NOTE_MAX = 200;
+
+/** The ticket or pull request a program claims, as a person writes it. */
+export const ProgramClaimRefSchema = z
+  .string()
+  .min(1)
+  .max(300)
+  .refine((value) => parseWorkItemRef(value) !== null, {
+    message: 'Name a ticket (DOR-1234) or a pull request (owner/repo#42 or PR #42).',
+  })
+  .describe('The ticket (DOR-1234) or pull request (owner/repo#42 or PR #42).');
+
+/** A program's claim on a ticket or pull request, as the program that holds it reads it. */
+export const ProgramClaimSchema = z
+  .object({
+    /** The ticket or pull request, in its canonical spelling. */
+    ref: z.string(),
+    /** What the program said it is doing, or null. */
+    note: z.string().nullable(),
+    /** When it was claimed (ISO 8601). */
+    claimedAt: z.string(),
+    /** When the program last made a call DorkOS verified (ISO 8601). */
+    lastSeenAt: z.string(),
+    /** When it lapses, two hours after that, unless the program calls again (ISO 8601). */
+    lapsesAt: z.string(),
+  })
+  .openapi('ProgramClaim');
+
+/** A program's claim. */
+export type ProgramClaim = z.infer<typeof ProgramClaimSchema>;
+
+/**
+ * Another live holder of the same item, outside the caller's claim space: a
+ * chat or a program, and the day its claim began. Never which chat, which
+ * program, or its note.
+ */
+export const OtherClaimHolderSchema = z
+  .object({
+    /** A chat or a program holds it. */
+    holder: z.enum(['chat', 'program']),
+    /** The day its claim began (`YYYY-MM-DD`). */
+    startDay: z.string(),
+    /** How to say who holds it. */
+    label: z.enum(['a chat', 'a program key']),
+  })
+  .openapi('OtherClaimHolder');
+
+/** Another live holder of an item. */
+export type OtherClaimHolder = z.infer<typeof OtherClaimHolderSchema>;
+
+/** What `work-claims.create_program_claim` takes. */
+export const ProgramClaimCreateInputSchema = z.strictObject({
+  ref: ProgramClaimRefSchema,
+  note: z
+    .string()
+    .max(PROGRAM_CLAIM_NOTE_MAX)
+    .optional()
+    .describe(
+      'What you are doing, shown only to the owner. Kept when you claim again without one.'
+    ),
+});
+
+/** What `work-claims.create_program_claim` answers. */
+export const ProgramClaimCreatedSchema = z.object({
+  /** True when this program already held it, and claiming again renewed it. */
+  renewed: z.boolean(),
+  /** The claim. */
+  claim: ProgramClaimSchema,
+  /** The other live holders of the item: none of them blocks this claim. */
+  others: z.array(OtherClaimHolderSchema),
+});
+
+/** A program's claim, as it was taken or renewed. */
+export type ProgramClaimCreated = z.infer<typeof ProgramClaimCreatedSchema>;
+
+/** What `work-claims.delete_program_claim` takes. */
+export const ProgramClaimDeleteInputSchema = z.strictObject({ ref: ProgramClaimRefSchema });
+
+/** One page of a program's own live claims, newest first. */
+export const ProgramClaimListPageSchema = z.object({
+  /** The claims. */
+  claims: z.array(ProgramClaimSchema),
+  /** Pass as `cursor` for the next page; null on the last one. */
+  nextCursor: nextCursorOutput,
+});
+
+/** One page of a program's claims. */
+export type ProgramClaimListPage = z.infer<typeof ProgramClaimListPageSchema>;

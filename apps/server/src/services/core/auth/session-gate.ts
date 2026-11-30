@@ -219,6 +219,37 @@ export async function verifyRequestAuth(
   return token ? verifyApiKeyBearer(token) : null;
 }
 
+/** Who hears that a program's key just verified. */
+let programVerifiedListener: ((keyId: string) => void) | null = null;
+
+/**
+ * Hear every time a program's key verifies, on any surface that verifies one
+ * (the session gate, a stream upgrade, `/mcp`): a program's claims on work
+ * stay alive while it calls (DOR-5463). Set once at boot. Never the seeded
+ * legacy MCP key, which is a peer, and never the key itself: only its record
+ * id. A listener's failure never fails the request.
+ *
+ * @param listener - Called with the key's record id.
+ * @returns A function that removes it, if it is still the one set.
+ */
+export function onProgramKeyVerified(listener: (keyId: string) => void): () => void {
+  programVerifiedListener = listener;
+  return () => {
+    if (programVerifiedListener === listener) programVerifiedListener = null;
+  };
+}
+
+/** Tell the listener a program's key verified, swallowing anything it throws. */
+function noteProgramVerified(keyId: string): void {
+  try {
+    programVerifiedListener?.(keyId);
+  } catch (error) {
+    logger.warn('[Auth] Could not note a program call', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+}
+
 /**
  * Verify one bearer as a live per-user API key: known, enabled, not expired,
  * and owned by an account. Read from the store on every call, so a key revoked
@@ -236,11 +267,13 @@ async function verifyApiKeyBearer(token: string): Promise<RequestUser | null> {
     // to be non-empty: a valid key must resolve to an owner, never `''`.
     if (result.valid && result.key?.referenceId) {
       const db = readAuthDb();
+      const legacy = db !== undefined && isLegacyMcpKey(db, result.key.id);
+      if (!legacy) noteProgramVerified(result.key.id);
       return {
         userId: result.key.referenceId,
         credential: 'api-key',
         credentialId: result.key.id,
-        ...(db && isLegacyMcpKey(db, result.key.id) ? { legacyMcpKey: true as const } : {}),
+        ...(legacy ? { legacyMcpKey: true as const } : {}),
       };
     }
   } catch (error) {
