@@ -568,7 +568,15 @@ function pickSiblings(self: RoomTriggerDispatcher, room: Room, runId: string): v
     if (run.id === runId || hold.roomId !== room.id || hold.pick !== undefined) continue;
     // Due in the same moment, not a later one: a reply this sweep posts is news.
     if (waiting.availableAt > moment) continue;
-    const chosen = self.chooseTrigger(collectionOf(self, room, hold));
+    const collection = collectionOf(self, room, hold);
+    // Judged here as the one sweep judged every batch before claiming any: a
+    // saved pick skips the gate at its own build, so a sibling the gate
+    // excuses ends now, never picked and never named as coming up.
+    if (gatedOut(self, collection)) {
+      line.withdraw(run.id, 'not_addressed');
+      continue;
+    }
+    const chosen = self.chooseTrigger(collection);
     if (!chosen) continue;
     line.pick(run.id, chosen.held.entry.id);
     self.comingUp.set(run.id, { authorId: hold.authorId, since: new Date().toISOString() });

@@ -4,6 +4,7 @@ covers:
   - "fix(runs): the room's slots are rebuilt at boot for a run that had already started (DOR-5532)"
   - "fix(rooms): a waiting room message never ends in silence, and one behind the agent's own turn here never times out (DOR-5532)"
   - "fix(rooms): an answered run's ending leaves a newer waiting run's 👀 and held marks alone (DOR-5532)"
+  - "fix(rooms): a sibling's saved pick no longer lets an excused agent past the response gate (DOR-5532)"
 ---
 
 ### Changed
