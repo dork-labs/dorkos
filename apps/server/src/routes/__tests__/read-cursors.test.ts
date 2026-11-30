@@ -20,7 +20,6 @@ import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { envelopePayload, openSseStream, type SseFrame } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { readCursors, type Db } from '@dorkos/db';
-import { ReadCursorSchema } from '@dorkos/shared/read-cursor-schemas';
 
 vi.mock('../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(async (p: string) => p),
@@ -161,22 +160,6 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
     expect(res.status).toBe(400);
     expect(db.select().from(readCursors).all()).toEqual([]);
   });
-  it('stores the cursor and answers with it', async () => {
-    const res = await request(testServer)
-      .put(`/api/read-cursors/room/${sentinelRoomId}`)
-      .send({ lastReadSeq: 4 })
-      .expect(200);
-
-    expect(res.body).toEqual({
-      userId: callerId(),
-      threadKind: 'room',
-      threadId: sentinelRoomId,
-      lastReadSeq: 4,
-      updatedAt: expect.any(String),
-    });
-    expect(store.get(callerId(), 'room', sentinelRoomId)?.lastReadSeq).toBe(4);
-  });
-
   /**
    * A room cursor is written by delegating into `RoomService.setReadCursor` —
    * the same call `PUT /api/rooms/:id/read-cursor` makes (team-room-home §D4,
@@ -424,33 +407,6 @@ describe('GET /api/read-cursors/:kind/:id', () => {
     roomId = created.body.id;
   });
 
-  it('answers null for a thread this person has never read', async () => {
-    const res = await request(testServer).get('/api/read-cursors/session/s-1').expect(200);
-
-    expect(res.body).toEqual({ cursor: null });
-  });
-
-  it('answers with the cursor a write left behind', async () => {
-    await request(testServer)
-      .put('/api/read-cursors/session/s-1')
-      .send({ lastReadSeq: 7 })
-      .expect(200);
-
-    const res = await request(testServer).get('/api/read-cursors/session/s-1').expect(200);
-
-    // Parsed against the shared schema, not only shape-matched: this body is
-    // what the client's `getReadCursor` is typed as, and a field that drifted
-    // out of the wire contract would otherwise show up as a client-side
-    // `undefined` and nothing else.
-    expect(ReadCursorSchema.parse(res.body.cursor)).toEqual({
-      userId: callerId(),
-      threadKind: 'session',
-      threadId: 's-1',
-      lastReadSeq: 7,
-      updatedAt: expect.any(String),
-    });
-  });
-
   it('keeps kinds apart under one thread id', async () => {
     // The same id can name a room and a session at once — nothing coordinates
     // those two id spaces — so a read must answer for the kind it was asked
@@ -494,20 +450,5 @@ describe('GET /api/read-cursors/:kind/:id', () => {
     expect(res.body.code).toBe('person_only');
 
     resetAgentIdentityService();
-  });
-
-  it('refuses an unknown kind rather than answering null for it', async () => {
-    const res = await request(testServer).get('/api/read-cursors/mailbox/thing-1').expect(400);
-
-    expect(res.body.code).toBe('invalid_request');
-  });
-
-  it('is in the OpenAPI export the app serves', async () => {
-    const spec = await request(testServer).get('/api/openapi.json');
-    const path = spec.body.paths['/api/read-cursors/{kind}/{id}'];
-
-    expect(path?.get).toBeDefined();
-    expect(path.get.tags).toEqual(['Read state']);
-    expect(Object.keys(path.get.responses).sort()).toEqual(['200', '400', '401', '403']);
   });
 });

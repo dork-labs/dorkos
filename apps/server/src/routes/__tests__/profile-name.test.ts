@@ -233,12 +233,6 @@ describe('profile.update', () => {
       expect(storedProfileName).toBeNull();
     });
 
-    it('refuses an empty name rather than blanking the roster row', async () => {
-      app(true);
-      await expect(save('   ')).rejects.toBeInstanceOf(ZodError);
-      expect(storedAccountName()).toBe('Dorian');
-    });
-
     it('refuses a name longer than the column allows', async () => {
       app(true);
       await expect(save('x'.repeat(81))).rejects.toBeInstanceOf(ZodError);

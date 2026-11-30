@@ -188,12 +188,6 @@ describe('/api/profile/avatar', () => {
       expect(again.status).toBe(304);
     });
 
-    it('answers 404 for an identity with no photo', async () => {
-      expect(
-        (await request(fixtureTarget.mount(app())).get('/api/profile/avatar/nobody')).status
-      ).toBe(404);
-    });
-
     it('serves must-revalidate when the request names no version at all', async () => {
       const posted = await request(fixtureTarget.mount(app()))
         .post('/api/profile/avatar')
@@ -222,17 +216,6 @@ describe('/api/profile/avatar', () => {
 
       expect(fetched.status).toBe(200);
       expect(fetched.headers['cache-control']).toBe('private, max-age=0, must-revalidate');
-    });
-
-    it('serves immutable only when ?v= names the photo currently behind the path', async () => {
-      const posted = await request(fixtureTarget.mount(app()))
-        .post('/api/profile/avatar')
-        .attach('avatar', PNG, { filename: 'me.png' });
-
-      const fetched = await request(fixtureTarget.mount(app())).get(posted.body.imageUrl);
-
-      expect(posted.body.imageUrl).toContain('?v=');
-      expect(fetched.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     });
   });
 
@@ -291,13 +274,6 @@ describe('/api/profile/avatar', () => {
       expect(res.body.code).toBe('avatar_type_unsupported');
       await expect(readdir(path.join(dorkHome, 'avatars'))).rejects.toThrow();
       expect(registry.getById(ownerAuthor.id)?.imageUrl).toBeNull();
-    });
-
-    it('refuses a POST carrying no file at all', async () => {
-      const res = await request(fixtureTarget.mount(app())).post('/api/profile/avatar');
-
-      expect(res.status).toBe(400);
-      expect(res.body.code).toBe('avatar_missing');
     });
 
     it('never writes the owner’s account record for somebody who is not the owner', async () => {

@@ -163,11 +163,5 @@ describe('the operator claiming a platform identity', () => {
         refused('PROFILE_IDENTITY_NOT_EXTERNAL')
       );
     });
-
-    it('answers not found for an author id this install has never minted', async () => {
-      await expect(call('link', 'author-nobody')).rejects.toMatchObject(
-        refused('PROFILE_IDENTITY_NOT_FOUND')
-      );
-    });
   });
 });

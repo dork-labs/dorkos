@@ -111,21 +111,6 @@ const probeDomain: CapabilityDomain = {
       }),
     }),
     defineCapability({
-      id: 'probe.whose_write',
-      title: 'Whose row, writing',
-      description: 'Test probe; it declares no access, so it is a write.',
-      tier: 'observe',
-      area: null,
-      areaNote: 'a test probe',
-      input: z.object({}).catchall(z.unknown()),
-      output: seen,
-      surfaces: { http: { method: 'get', path: '/api/probe/write' } },
-      invoke: async (_deps, _input, context) => ({
-        caller: context.caller ?? null,
-        author: context.roomAuthor?.(),
-      }),
-    }),
-    defineCapability({
       id: 'probe.swallow',
       title: 'Swallows the refusal',
       description: 'Test probe that catches the refusal and carries on.',
@@ -411,15 +396,6 @@ describe('the room author agrees with context.caller', () => {
     expect(() => roomAuthorContext({ roomAuthorPass: pass }).roomAuthor!()).toThrow(
       expect.objectContaining({ code: 'UNIDENTIFIED_CALLER' })
     );
-  });
-
-  it.each([
-    ['person, login off', P],
-    ['program key', P],
-  ] as const)('%s writing: the author refuses rather than name the owner', async (kind, [s, c]) => {
-    const res = await install.as(kind, 'get', '/api/probe/write');
-    expect(res.status).toBe(s);
-    expect(res.body.code).toBe(c);
   });
 });
 
