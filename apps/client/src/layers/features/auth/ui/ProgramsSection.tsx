@@ -7,7 +7,7 @@ import {
   type ProgramView,
 } from '@dorkos/shared/program-schemas';
 import { Badge, Button, Input, Label, QueryErrorState, Skeleton } from '@/layers/shared/ui';
-import { useCopyFeedback } from '@/layers/shared/lib';
+import { formatRelativeTime, useCopyFeedback } from '@/layers/shared/lib';
 import { reachText } from '../lib/program-copy';
 import { useCreateProgram, usePrograms } from '../model/use-programs';
 import { ProgramEditSheet } from './ProgramEditSheet';
@@ -155,11 +155,28 @@ function CreatedKeyReveal({ created, onDone }: { created: ProgramCreated; onDone
   );
 }
 
-/** One program: its name, level and what it may read, and the button that opens it. */
+/**
+ * One program: its name, level and what it may read, when a remote tool last
+ * used it (DOR-4206), and the button that opens it.
+ */
 function ProgramRow({ program, onEdit }: { program: ProgramView; onEdit: () => void }) {
   const level = programLevelName(program.savedKey ? null : program.level);
+  // A value that doesn't parse as a time shows nothing rather than "Invalid Date".
+  const remoteUse =
+    program.lastUsedRemotelyAt && !Number.isNaN(Date.parse(program.lastUsedRemotelyAt))
+      ? program.lastUsedRemotelyAt
+      : null;
+  const exactRemoteTime = remoteUse ? new Date(remoteUse).toLocaleString() : null;
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+    <div
+      role="group"
+      aria-label={
+        exactRemoteTime
+          ? `${program.name}. Last used by a remote tool ${exactRemoteTime}`
+          : program.name
+      }
+      className="flex items-center justify-between gap-2 rounded-md border px-3 py-2"
+    >
       <div className="min-w-0">
         <p className="flex items-center gap-2 truncate text-sm font-medium">
           <span className="truncate">{program.name}</span>
@@ -169,6 +186,17 @@ function ProgramRow({ program, onEdit }: { program: ProgramView; onEdit: () => v
         <p className="text-muted-foreground text-xs">
           {level} · {reachText(program)}
         </p>
+        {/* Only MCP (tool) sessions from another device record this; other API calls don't. */}
+        {remoteUse && (
+          <p className="text-muted-foreground text-xs">
+            Last used by a remote tool ·{' '}
+            <time dateTime={remoteUse} title={exactRemoteTime ?? undefined}>
+              {formatRelativeTime(remoteUse).replace(/^(Just now|Yesterday)/, (word) =>
+                word.toLowerCase()
+              )}
+            </time>
+          </p>
+        )}
       </div>
       <Button variant="ghost" size="sm" onClick={onEdit} aria-label={`Change ${program.name}`}>
         <Pencil className="size-3.5" />

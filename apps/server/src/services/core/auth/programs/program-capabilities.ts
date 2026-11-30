@@ -96,6 +96,8 @@ export interface ProgramDeps {
   readonly audit: (input: RecordAuditInput) => void;
   /** Called after a program changes or goes, to raise or close the owner's carried-over notice. */
   readonly onChange?: () => void;
+  /** When a remote tool last used a key over MCP, from the audit trail (DOR-4206). */
+  readonly lastRemoteUse?: (keyId: string) => string | null;
 }
 
 /** What the person bar's refusals say on these doors. */
@@ -386,7 +388,10 @@ export const listProgramsCapability = defineCapability({
     );
     const savedKeyId = await programs.savedKey.id();
     return {
-      programs: page.items.map((program) => viewOf(program, savedKeyId)),
+      programs: page.items.map((program) => ({
+        ...viewOf(program, savedKeyId),
+        lastUsedRemotelyAt: programs.lastRemoteUse?.(program.programId) ?? null,
+      })),
       nextCursor: page.nextCursor,
     };
   },

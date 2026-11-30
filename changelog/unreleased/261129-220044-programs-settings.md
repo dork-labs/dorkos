@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(client): Settings shows your programs, and the Inbox names keys from before the update (DOR-5313)'
+  - "feat(client): a program's row says when a remote tool last used it again (DOR-5313)"
 ---
 
 ### Added

@@ -83786,6 +83786,13 @@
                       ],
                       "description": "When the key stops working, or null for never."
                     },
+                    "lastUsedRemotelyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only."
+                    },
                     "key": {
                       "type": "string",
                       "description": "The key, shown this once and never again. Send it as `Authorization: Bearer <key>`.",
@@ -84126,6 +84133,13 @@
                               "null"
                             ],
                             "description": "When the key stops working, or null for never."
+                          },
+                          "lastUsedRemotelyAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only."
                           }
                         },
                         "required": [
@@ -84565,6 +84579,13 @@
                         "null"
                       ],
                       "description": "When the key stops working, or null for never."
+                    },
+                    "lastUsedRemotelyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only."
                     }
                   },
                   "required": [

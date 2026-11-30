@@ -66,6 +66,20 @@ describe('the list', () => {
   });
 });
 
+describe('a program used by a remote tool (DOR-4206)', () => {
+  it('says when a remote tool last used it, and nothing for one never used', async () => {
+    const usedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    setup([{ ...NIGHTLY, lastUsedRemotelyAt: usedAt }, CARRIED]);
+    const row = await screen.findByRole('group', {
+      name: `Nightly report. Last used by a remote tool ${new Date(usedAt).toLocaleString()}`,
+    });
+    expect(within(row).getByText(/Last used by a remote tool/)).toBeInTheDocument();
+    expect(within(row).getByText('5m ago')).toHaveAttribute('dateTime', usedAt);
+    const unused = screen.getByRole('group', { name: 'Old sync' });
+    expect(within(unused).queryByText(/Last used by a remote tool/)).not.toBeInTheDocument();
+  });
+});
+
 describe('making a program', () => {
   it('shows its key once, and keeps it out of every query', async () => {
     const user = userEvent.setup();

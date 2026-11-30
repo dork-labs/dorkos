@@ -135,6 +135,14 @@ export const ProgramViewSchema = z.object({
   enabled: z.boolean().describe('False for a key turned off; it is refused on every call.'),
   createdAt: z.string().describe('When the key was made. ISO 8601.'),
   expiresAt: z.string().nullable().describe('When the key stops working, or null for never.'),
+  lastUsedRemotelyAt: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'When a remote tool last used the key over MCP from another device, ISO 8601, or null for ' +
+        'never. On the list only.'
+    ),
 });
 
 /** One {@link ProgramViewSchema}. */

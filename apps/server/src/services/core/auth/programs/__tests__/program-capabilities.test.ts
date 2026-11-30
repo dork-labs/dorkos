@@ -18,7 +18,7 @@ import {
 } from '@dorkos/shared/program-schemas';
 
 import { AccountIds } from '../../../../audit/account-ids.js';
-import type { AuditLog } from '../../../../audit/audit-log.js';
+import { AuditLog } from '../../../../audit/audit-log.js';
 import { initAuditTrail, recordAudit, resetAuditTrail } from '../../../../audit/audit-trail.js';
 import { logger } from '../../../../../lib/logger.js';
 import { composeRegistry } from '../../../capabilities/index.js';
@@ -38,6 +38,7 @@ import {
   type ProgramDeps,
 } from '../program-capabilities.js';
 import { programDepsFor } from '../program-deps.js';
+import { lastRemoteMcpUseAt, recordRemoteMcpSession } from '../../remote-mcp-audit.js';
 
 const home = mkdtempSync(path.join(tmpdir(), 'dorkos-programs-'));
 afterAll(() => rmSync(home, { recursive: true, force: true }));
@@ -48,7 +49,14 @@ let registry: ReturnType<typeof composeRegistry>;
 const owner = frontDoorStepUpHarness(() => {
   const ownerId = () => owner.db().select().from(userTable).get()?.id ?? null;
   const notice = { raise: () => {}, resolve: () => {}, openSince: () => undefined };
-  deps = programDepsFor(owner.db(), home, recordAudit, ownerId, notice).programDeps;
+  deps = programDepsFor(
+    owner.db(),
+    home,
+    recordAudit,
+    ownerId,
+    notice,
+    lastRemoteMcpUseAt
+  ).programDeps;
   registry = composeRegistry([programDomain], { logger: logger as never, programDeps: deps });
   return [
     {
@@ -73,7 +81,10 @@ beforeEach(() => {
     return row ? { id: row.id, name: row.name } : null;
   };
   initAuditTrail({
-    log: { record: (row: never) => (audited.push(row), row) } as never as AuditLog,
+    log: {
+      record: (row: never) => (audited.push(row), row),
+      query: () => ({ events: [] }),
+    } as never as AuditLog,
     accounts: new AccountIds({ db: owner.db(), installId: 'inst-1', readOwnerAccount }),
   });
 });
@@ -327,6 +338,40 @@ describe('a program that is not yours', () => {
 });
 
 describe('listing', () => {
+  it('says when a remote tool last used a key, from the audit trail (DOR-4206)', async () => {
+    const used = await seed('Remote report');
+    const unused = await seed('Never remote');
+    // The real audit log on this database, as boot hands the reader in.
+    initAuditTrail({
+      log: new AuditLog(owner.db()),
+      accounts: new AccountIds({
+        db: owner.db(),
+        installId: 'inst-1',
+        readOwnerAccount: () => null,
+      }),
+    });
+    recordRemoteMcpSession({
+      headers: { host: 'localhost' },
+      peerAddress: '198.51.100.4',
+      forwardedAddress: '198.51.100.4',
+      connectionEncrypted: false,
+      ingress: 'direct',
+      agentIdentity: undefined,
+      user: { userId: deps.ownerId()!, credential: 'api-key', credentialId: used.id },
+    });
+    const res = await owner.call('get', '/api/programs?limit=200');
+    const byId = new Map(
+      res.body.programs.map((p: { programId: string; lastUsedRemotelyAt: unknown }) => [
+        p.programId,
+        p.lastUsedRemotelyAt,
+      ])
+    );
+    expect(byId.get(used.id)).toBe(lastRemoteMcpUseAt(used.id));
+    expect(typeof byId.get(used.id)).toBe('string');
+    expect(byId.get(unused.id)).toBeNull();
+    expect(JSON.stringify(res.body)).not.toContain(used.key);
+  });
+
   it('pages newest first, with an id tie-break, with no repeat or gap', async () => {
     // Three keys made in the same instant: only the id can order them.
     const tied = [await seed('Tie 1'), await seed('Tie 2'), await seed('Tie 3')];

@@ -29,13 +29,15 @@ import { createSavedKeyRef } from './saved-key.js';
  * @param audit - Records an audit event in the request's scope; `recordAudit` at boot.
  * @param ownerAccountId - The owner's account id reader boot already holds, or `null` before one exists.
  * @param notice - The notification service's half of the carried-over notice.
+ * @param lastRemoteUse - When a remote tool last used a key, from the audit trail (DOR-4206).
  */
 export function programDepsFor(
   db: Db,
   dorkHome: string,
   audit: (input: RecordAuditInput) => void,
   ownerAccountId: () => string | null,
-  notice: CarriedOverNoticePort
+  notice: CarriedOverNoticePort,
+  lastRemoteUse: (keyId: string) => string | null = () => null
 ): { programDeps: ProgramDeps } {
   const savedKey = createSavedKeyRef(db, dorkHome);
   void savedKey.refresh();
@@ -65,6 +67,7 @@ export function programDepsFor(
       removeKey: (keyId) => deleteProgram(db, keyId),
       audit,
       onChange: look,
+      lastRemoteUse,
     },
   };
 }

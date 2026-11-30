@@ -40708,6 +40708,8 @@ export interface operations {
                             createdAt: string;
                             /** @description When the key stops working, or null for never. */
                             expiresAt: string | null;
+                            /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                            lastUsedRemotelyAt?: string | null;
                         }[];
                         /** @description Pass as `cursor` for the next page; null on the last one. */
                         nextCursor: string | null;
@@ -40901,6 +40903,8 @@ export interface operations {
                         createdAt: string;
                         /** @description When the key stops working, or null for never. */
                         expiresAt: string | null;
+                        /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                        lastUsedRemotelyAt?: string | null;
                         /**
                          * @description The key, shown this once and never again. Send it as `Authorization: Bearer <key>`.
                          * @example <shown once>
@@ -41221,6 +41225,8 @@ export interface operations {
                         createdAt: string;
                         /** @description When the key stops working, or null for never. */
                         expiresAt: string | null;
+                        /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                        lastUsedRemotelyAt?: string | null;
                     };
                 };
             };
