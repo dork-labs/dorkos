@@ -181,6 +181,30 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(w.lines()).toEqual([]);
   });
 
+  it('a re-mention while its own last turn runs goes back in line and is answered next: no line (DOR-1230, T10b-2)', async () => {
+    const w = open();
+    let release!: () => void;
+    // The first turn answers, and its stream is still open.
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      yield done;
+      await new Promise<void>((resolve) => (release = resolve));
+    };
+    w.ask();
+    await idle(w.h);
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'shipped' });
+      yield done;
+    };
+    w.h.service.post(w.room.id, { authorId: w.h.human, text: '@ana and the deploy?' });
+    await idle(w.h);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    release();
+    await idle(w.h);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(2);
+    expect(w.lines()).toEqual([]);
+  });
+
   it('a moved seat’s seed past the port’s cap is cut, saying so, and its turn still runs', async () => {
     const w = open();
     const entry = w.h.service.post(w.room.id, { authorId: w.h.human, text: '@bo hello' });
