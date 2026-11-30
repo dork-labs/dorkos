@@ -42,13 +42,16 @@ export interface StopRequestRef {
 }
 
 /**
- * Write a stop request on the chat's turn, if one is running.
+ * Write a stop request on the chat's turn, if one is running. A starting run
+ * keeps a Stop too, so a run Stop caught before its turn began and that comes
+ * back in line is never built again (DOR-5566); a pause's mark is kept only on
+ * a turn that has started, since a pause lifts and the run then runs as asked.
  *
  * @param store - The run store.
  * @param chatKey - The chat, by the id its queue rows are kept under.
  * @param request - Who asked, and through which door.
  * @returns The request as written, for {@link writeStopReceipt}; `undefined`
- *   when no turn of the chat is `started` or `running`.
+ *   when no turn of the chat is `started` or `running` (or `starting`, for a Stop).
  */
 export function writeStopRequest(
   store: RunStore,
@@ -57,7 +60,7 @@ export function writeStopRequest(
 ): StopRequestRef | undefined {
   return store.transaction(() => {
     const live = store.liveRunOf(chatKey);
-    if (!live || (live.status !== 'started' && live.status !== 'running')) return undefined;
+    if (!live || (live.status === 'starting' && request.via !== 'stop')) return undefined;
     const at = store.stamp();
     const stopRequests = [
       ...(live.endingDetail.stopRequests ?? []),

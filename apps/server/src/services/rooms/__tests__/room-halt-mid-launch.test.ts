@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HandOverResult } from '../../session/turn-port/computer-face.js';
+import { holdRun, releaseRun } from '../../session/turn-port/facts.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { gatedRunner, settleUntil } from './room-test-harness.js';
 import { boot, hops } from './room-waiting-runs.fixtures.js';
@@ -66,22 +67,27 @@ describe('a halt while a turn is being launched', () => {
     expect(w.runOf(room)?.startedAt ?? null).toBeNull();
   });
 
-  it('starts nothing for a run Stop reached that comes back in line (a runtime turn, a restart)', async () => {
+  it('a run Stop caught while starting that comes back in line builds nothing (a runtime turn, a restart)', async () => {
     const runner = gatedRunner();
     const w = boot(runner, { count: 1, debounceMs: 60_000 });
     const room = w.rooms[0]!;
     w.ask(room);
     await hops();
-    // Stop reached it while it was starting (its saved request), then it was put back.
-    const run = w.runOf(room)!;
-    w.h.record.store.annotate(run.id, {
-      endingDetail: { stopRequests: [{ at: new Date().toISOString(), via: 'stop' }] },
-    });
-    w.h.record.effects.reopenStartOf(run.id, 0);
+    const { store, port } = w.h.record;
+    // Its launch began, in this process; Stop lands before its turn did (the saved request).
+    holdRun(w.runOf(room)!.id);
+    store.move(w.runOf(room)!, 'starting', store.lease());
+    await port.stop(w.runOf(room)!.id);
+    expect(w.runOf(room)?.endingDetail.stopRequests?.[0]?.via).toBe('stop');
+    // Then it is put back in line, as a runtime's own turn or a restart does.
+    store.move(w.runOf(room)!, 'queued', { ownerEpoch: null, leaseUntil: null });
+    releaseRun(w.runOf(room)!.id);
+    w.h.record.effects.reopenStartOf(w.runOf(room)!.id, 0);
     await w.h.record.worker.runOnce();
     await hops();
     expect(runner.turns).toHaveLength(0);
     expect(w.runOf(room)).toMatchObject({ status: 'cancelled' });
+    expect(w.runOf(room)?.endingDetail.cancelledBecause).toBe('halted');
     expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
   });
 
