@@ -155,21 +155,8 @@ export const MCP_TOOL_TIERS = {
   // (`core/operator/agent-tools/core-agent-capabilities.ts`, C9b).
 
   // ── Accounts ────────────────────────────────────────────────────────────
-  accounts_usage: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read how much of each Claude account is used',
-  },
-  // Starts Claude Code on an idle prompt and asks it for the account's usage: no
-  // turn, no spend, no transcript, and at most once a minute per account. It
-  // changes nothing a person owns, so no area switches it off.
-  accounts_probe: {
-    tier: 'act',
-    area: null,
-    areaNote: 'reads usage only: no turn runs, nothing is spent, nothing a person owns changes',
-    title: "Check a Claude account's usage without running a turn",
-  },
+  // The two account tools are capabilities now, gated by these same names
+  // (`core/operator/agent-tools/account-agent-capabilities.ts`, C9b).
 
   // ── Sessions ────────────────────────────────────────────────────────────
   // Starts work that runs on its own and can spend an account, so it is an
@@ -260,47 +247,11 @@ export const MCP_TOOL_TIERS = {
   // names (`mesh/agent-tools/mesh-agent-capabilities.ts`, C9b).
 
   // ── Agents ──────────────────────────────────────────────────────────────
-  create_agent: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['name', 'directory'],
-    title: 'Create a new agent workspace',
-  },
+  // `create_agent` is a capability now, gated by this same name (C9b).
 
   // ── Extensions ──────────────────────────────────────────────────────────
-  get_extension_api: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read the extension API reference',
-  },
-  list_extensions: { tier: 'observe', area: null, areaNote: ALWAYS_ON, title: 'List extensions' },
-  get_extension_errors: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read extension errors',
-  },
-  // Cannot clobber: the scaffolder throws when the directory already exists, so
-  // this only ever writes into a fresh one.
-  create_extension: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['name', 'scope'],
-    title: 'Scaffold a new extension',
-  },
-  reload_extensions: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['id'],
-    title: 'Reload extensions',
-  },
-  test_extension: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['id'],
-    title: 'Compile and test an extension',
-  },
+  // The six mini app builder tools are capabilities now, gated by these same
+  // names (`extensions/builder-tools/builder-tool-capabilities.ts`, C9b).
 
   // ── The app and its preview ─────────────────────────────────────────────
   // Nothing here any more. `control_ui`, `get_ui_state` and every `browser_*`

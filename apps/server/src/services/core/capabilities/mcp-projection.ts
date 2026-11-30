@@ -34,6 +34,7 @@ import { capabilityInputObject } from './input-projection.js';
 import type { CapabilityDefinition } from './capability-definition.js';
 import type { CapabilityInvocationContext, CapabilityRegistry } from './registry.js';
 import { CapabilityImageResult, CapabilityToolError } from './mcp-envelope.js';
+import { CapabilityTextResult } from './capability-definition.js';
 import {
   APPROVAL_TOKEN_ARGUMENT,
   CapabilityGateRefusal,
@@ -223,6 +224,12 @@ export function readOnlyCarveOutToolNames(
  * @returns The MCP result.
  */
 function textResult(payload: unknown, isError = false, structured = false): CallToolResult {
+  if (payload instanceof CapabilityTextResult) {
+    return {
+      content: [{ type: 'text' as const, text: payload.text }],
+      ...(isError ? { isError: true } : {}),
+    };
+  }
   if (payload instanceof CapabilityImageResult) {
     return {
       content: [
@@ -398,6 +405,9 @@ function invokeThroughRegistry(
     ...(context?.cwd ? { cwd: context.cwd } : {}),
     ...(context?.narrowedReads ? { narrowedReads: true as const } : {}),
     ...(context?.turnSessionIds ? { turnSessionIds: context.turnSessionIds } : {}),
+    ...(context?.mcpServer === 'in-session' && context.sessionTurnFacts
+      ? { sessionTurnFacts: context.sessionTurnFacts }
+      : {}),
     ...(context?.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),
     ...(context?.mcpServer ? { mcpServer: context.mcpServer } : {}),
     ...((signal ?? context?.signal) ? { signal: signal ?? context?.signal } : {}),

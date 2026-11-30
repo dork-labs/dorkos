@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 import type { ExtensionsConfig } from '../../../extension-enable-resolution.js';
 import { IsolatedExtensionHost } from '../../isolated-host.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createGetExtensionErrorsHandler } from '../../../../runtimes/claude-code/mcp-tools/extension-tools.js';
+import { createGetExtensionErrorsHandler } from '../../../builder-tools/builder-tools.js';
 import { ExtensionManager } from '../../../extension-manager.js';
 import { grantsDigestOf } from '../../../pin/extension-path-trust.js';
 import { liveDigestOf } from '../../../pin/extension-content-pin.js';

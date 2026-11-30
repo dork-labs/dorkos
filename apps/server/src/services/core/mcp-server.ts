@@ -2,11 +2,9 @@ import { MCP_SERVER_OPTIONS } from './capabilities/mcp-input/limits.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from './agent-tool-kit/agent-tool-kit.js';
 import { resolveSenderIdentity } from '../runtimes/claude-code/mcp-tools/relay-helpers.js';
-import { registerAccountTools } from './external-mcp/account-tools.js';
 import { registerSessionTools } from './external-mcp/session-tools.js';
 import { registerRelayTools } from './external-mcp/relay-tools.js';
 import { registerBindingTools } from './external-mcp/binding-tools.js';
-import { registerAgentAndExtensionTools } from './external-mcp/agent-extension-tools.js';
 import { registerDorkOsResources } from './mcp-resources/index.js';
 import type { MarketplaceMcpDeps } from '../marketplace-mcp/marketplace-mcp-tools.js';
 import { registerCapabilitiesAsMcpTools } from './external-mcp/capability-mcp-tools.js';
@@ -138,11 +136,9 @@ export function createExternalMcpServer(
   // `agent-permissions` D15); the request tool reaches it through the reach.
   const facts = externalMcpCallerFacts({ identity, userId, agentIdentityPresented });
   const registrar = gatedToolRegistrar(server, identity, hiddenToolNames, facts);
-  registerAccountTools(registrar, deps);
   registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);
   registerBindingTools(registrar, deps);
-  registerAgentAndExtensionTools(registrar, deps);
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
   const capabilityRegistry =

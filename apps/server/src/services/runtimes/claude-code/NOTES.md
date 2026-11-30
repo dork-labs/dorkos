@@ -262,8 +262,9 @@ Two precisions, because "stops resolving" is not the same as "stops working":
   identity-scoped standing grants — meaning MORE approval prompts — rather than failing the
   tools outright. It only denies where an operator has lowered `anonymousTierCeiling`.
 - The **in-session** MCP path does not use the token at all: it resolves from the session's
-  cwd via `describeAgent()`, and `createInSessionContextResolver` memoizes for the life of
-  the MCP server instance — which is one per `query()`, i.e. one per PROCESS. Under a pump
+  cwd via `describeAgent()`, and `createInSessionContextResolver` keeps an identity it found,
+  or a clean "nobody", for the life of the MCP server instance (a lookup that fails is never
+  kept: the next call asks again) — which is one per `query()`, i.e. one per PROCESS. Under a pump
   that is the whole warm lifetime, so a revocation lands only on the next relaunch, where on
   the resume-per-message path it landed on the next message. That is a property of warmth,
   not of this pin: `agentPath` does not move when a token is revoked, so no fingerprint row

@@ -7,6 +7,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createConnectorMethods } from '../connector-methods';
 import { createLocalBrowserMethods } from '../local-browser-methods';
+import { createMarketplaceMethods } from '../marketplace-methods';
+import { createMeshMethods } from '../mesh-methods';
 import { createRelayMethods } from '../relay-methods';
 import { createSessionMethods } from '../session-methods';
 import { createSystemMethods } from '../system-methods';
@@ -17,6 +19,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 const conn = createConnectorMethods('/api');
 const browser = createLocalBrowserMethods('/api', () => 'window-1');
+const market = createMarketplaceMethods('/api');
+const mesh = createMeshMethods('/api');
 const relay = createRelayMethods('/api', () => 'window-1');
 const chats = createSessionMethods('/api', () => 'window-1', new Map(), new Map());
 const system = createSystemMethods('/api');
@@ -61,6 +65,16 @@ const sent: Record<string, () => Promise<unknown>> = {
   'POST /api/runtimes/opencode/openrouter/key {"key":"k"}': () => system.storeOpenRouterKey('k'),
   'POST /api/tasks/t%201/undo-agent-mode {"notificationId":"n1"}': () =>
     tasks.undoAgentTaskMode('t 1', 'n1'),
+  // The route reads no filter, so none is sent.
+  'GET /api/marketplace/packages?limit=200': () => market.listMarketplacePackages(),
+  'POST /api/agents {"name":"a","directory":"/p"}': () =>
+    mesh.createAgent({ name: 'a', directory: '/p' }),
+  'GET /api/mesh/agents/paths': () => mesh.listMeshAgentPaths(),
+  // The defaulted fields stay out: the route fills them in.
+  'POST /api/tasks {"name":"n","description":"d","prompt":"p","target":"global"}': () =>
+    tasks.createTask({ name: 'n', description: 'd', prompt: 'p', target: 'global' }),
+  'POST /api/relay/bindings {"adapterId":"ad","agentId":"a"}': () =>
+    relay.createBinding({ adapterId: 'ad', agentId: 'a' }),
   'POST /api/runtimes/opencode/openrouter/oauth-flows': () => system.startOpenRouterOAuth(),
   'PUT /api/tunnel': () => system.startTunnel(),
   // The routes read no body, so these no longer send a `{}` one.
@@ -83,4 +97,13 @@ describe('calls the API document now describes', () => {
     expect(headers.get('Content-Type')).toBe('application/json');
     expect(init?.credentials).toBe('include');
   });
+});
+
+it('reads the next marketplace page at its cursor', async () => {
+  const fetchMock = vi.fn(async (url: unknown) =>
+    Response.json({ packages: [], nextCursor: String(url).includes('cursor') ? null : 'c' })
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  await market.listMarketplacePackages();
+  expect(String(fetchMock.mock.calls[1]![0])).toBe('/api/marketplace/packages?cursor=c&limit=200');
 });

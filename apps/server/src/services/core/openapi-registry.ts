@@ -118,7 +118,11 @@ import {
   HarnessSyncBodySchema,
   HarnessSyncResponseSchema,
 } from '@dorkos/shared/harness-schemas';
-import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
+import {
+  AgentManifestSchema,
+  AgentPathEntrySchema,
+  UpdateAgentRequestSchema,
+} from '@dorkos/shared/mesh-schemas';
 import {
   AddRoomMemberRequestSchema,
   AuthorRefSchema,
@@ -2136,6 +2140,36 @@ registry.registerPath({
 });
 
 // --- Mesh ---
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/mesh/agents/paths',
+  tags: ['Mesh'],
+  summary: 'List agent folders',
+  description:
+    'Every registered agent with the folder it lives in, in one list. Another agent reads ' +
+    'them without `projectPath`, except its own.',
+  responses: {
+    200: {
+      description: 'Every agent, with its folder',
+      content: {
+        'application/json': {
+          schema: z.object({
+            agents: z.array(
+              AgentPathEntrySchema.partial({ projectPath: true }).extend({
+                effectiveRuntimeId: z
+                  .string()
+                  .optional()
+                  .describe('The runtime its turns run on, when its folder is bound to one.'),
+              })
+            ),
+          }),
+        },
+      },
+    },
+    500: problemResponse('`internal_error`: the registry could not be read'),
+  },
+});
 
 registry.registerPath({
   method: 'get',
@@ -4175,7 +4209,20 @@ registry.registerPath({
     },
   },
   responses: {
-    201: { description: 'Created: the agent manifest, with `_path`' },
+    201: {
+      description: 'Created: the agent manifest, with `_path`',
+      content: {
+        'application/json': {
+          schema: AgentManifestSchema.extend({
+            _path: z.string().describe('The folder the agent lives in.'),
+            _meta: z
+              .object({ hasPostInstall: z.boolean(), templateMethod: z.string() })
+              .optional()
+              .describe('How the template landed, when one was used.'),
+          }),
+        },
+      },
+    },
     202: {
       description: 'A template waits on a person’s approval card',
       content: {

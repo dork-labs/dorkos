@@ -105,6 +105,12 @@ export function conformanceSampleInputs(
     'relay.disable_adapter': { id: 'conformance-connection' },
     // The trace tools (C9b): the stub store holds no trace, so the read answers that.
     'relay.get_trace': { messageId: 'conformance-message' },
+    // The account tools and create_agent (C9b): with nothing wired, each answers that.
+    'runtimes.probe_account_usage': { account: 'default' },
+    'agents.create_agent': { name: 'conformance-agent' },
+    // The mini app builder tools (C9b): with no extension manager, each answers that.
+    'extensions.create_extension': { name: 'conformance-card' },
+    'extensions.test_extension': { id: 'conformance-card' },
     // The agent directory tools (C9b): the smallest valid call of each.
     'mesh.discover_agents': { roots: [fixture.sandboxCwd] },
     'mesh.register_folder': { path: fixture.sandboxCwd },

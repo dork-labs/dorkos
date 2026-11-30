@@ -46,7 +46,7 @@
  * An approval no person gave (`autoApprovedBy: 'create_extension'`) never gets
  * places. Today's path records an agent's own new app with its places only
  * when that agent is at Full, under no ceiling, and its turn read no outside
- * words (`runtimes/claude-code/mcp-tools/extension-create-tool.ts`, the
+ * words (`extensions/builder-tools/create-extension-tool.ts`, the
  * `approves` check); a marked turn gets a card. The stored approval records
  * none of that, so an old one cannot show its turn was unmarked, and its
  * places ask (Security, DOR-4891). An accepted residual: an agent's own

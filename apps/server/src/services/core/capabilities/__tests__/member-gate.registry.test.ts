@@ -329,11 +329,11 @@ describe('the member gate in registry.invoke', () => {
     // A real hand tool from the shared tier table (still hand-registered after C9b-2): the guest
     // fixture refuses every tier.
     const probe: SdkMcpTool = {
-      name: 'accounts_usage',
+      name: 'relay_list_endpoints',
       description: 'probe',
       inputSchema: {},
       handler: async () => {
-        ran.push('accounts_usage');
+        ran.push('relay_list_endpoints');
         return { content: [{ type: 'text' as const, text: '{"ok":true}' }] };
       },
     };
@@ -389,18 +389,18 @@ describe('the member gate in registry.invoke', () => {
       // The same caller's hand tool on the outside server.
       const server = new McpServer({ name: 'dorkos', version: '0.0.0' });
       gatedToolRegistrar(server, undefined, new Set(), facts).registerTool(
-        'accounts_usage',
+        'relay_list_endpoints',
         { description: 'probe', inputSchema: {} },
         async () => ({ content: [{ type: 'text' as const, text: '{"ok":true}' }] })
       );
       const client = new Client({ name: 'test', version: '0.0.0' });
       const [a, b] = InMemoryTransport.createLinkedPair();
       await Promise.all([client.connect(a), server.connect(b)]);
-      await client.callTool({ name: 'accounts_usage', arguments: {} });
+      await client.callTool({ name: 'relay_list_endpoints', arguments: {} });
       await client.close();
       // And in session, where the context resolver hands the same facts to both halves.
       const probe: SdkMcpTool = {
-        name: 'accounts_usage',
+        name: 'relay_list_endpoints',
         description: 'probe',
         inputSchema: {},
         handler: async () => ({ content: [{ type: 'text' as const, text: '{"ok":true}' }] }),
