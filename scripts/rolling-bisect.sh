@@ -18,12 +18,29 @@
 # that merge out and runs the full suite on it in a concurrency group of its
 # own, so it never cancels or waits behind a rolling push run. H passing on
 # that probe is a flake: said once, no culprit. H failing again (its second
-# failure) starts the binary search for the first bad merge between the last
-# green push run (G) and H. Each dispatch halves the range, so a range of N
+# failure) starts the binary search for the first bad merge between the base
+# (G) and H. Each dispatch halves the range, so a range of N
 # merges costs one probe of H plus at most ceil(log2(N)) runs (N <= 16, so at
 # most 5 in all), plus at most one re-run of the failed jobs of each other run
 # that fails, so a flake never blames anyone. A range of one merge is H: the
 # probe alone names it.
+#
+# G is the newest completed push run before H that is green, or red with at
+# least one of H's failure families passed (main already red for another
+# reason, as on Nov 26-28, when the last green run was out of reach and the
+# answer was no-green-run-before). The bisect then looks for the families of
+# H that passed at G (bisectFamilies): one failing at G too was already broken
+# and is not this break. The newest such run is never older than the last
+# green one, so the range is never longer than from the last green run. A
+# family "passed" when the run's latest attempt has at least one job of it
+# and every one succeeded, so a family whose jobs were skipped or cancelled
+# says nothing. No such run in the push runs read: `inconclusive
+# no-green-run-before`, as before.
+#
+# The same rule reads every run in the range: one that failed only in other
+# families while every bisected family passed is a good point, at its first
+# attempt. One that failed in a bisected family is bad, after a re-run as
+# before.
 #
 # `decide` prints one line:
 #   dispatch <sha>          test this merge next (H itself first);
@@ -41,12 +58,16 @@
 #                           recovered).
 #
 # facts.json: {origin, workflow, workflowFile, url, event, branch, sha,
-#              conclusion, attempt, good, newerGreen, workflowChanged,
-#              originFamilies, range: [{sha, subject, pr}] (oldest first, H
-#              last) | null, points: [{sha, kind, id, status, conclusion,
-#              attempt, families}]}
+#              conclusion, attempt, good, goodKind (green | family | null),
+#              newerGreen, workflowChanged, originFamilies, bisectFamilies
+#              (originFamilies when absent),
+#              range: [{sha, subject, pr}] (oldest first, H last) | null,
+#              points: [{sha, kind, id, status, conclusion, attempt,
+#              families, passed}]}
 # A point is a completed push run or a bisect run of the same workflow; a
-# family is a failed job's name without its " (i/N)" shard suffix.
+# family is a job's name without its " (i/N)" shard suffix. A failed point in
+# the range carries `families` (the failed ones) and `passed` (the ones whose
+# jobs all succeeded).
 #
 # `facts` builds it from GitHub reads (GH overrides the binary; REPO defaults
 # to $GITHUB_REPOSITORY, then dork-labs/dorkos). <run-id> is the failed push
@@ -64,6 +85,9 @@ set -uo pipefail
 GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
 MAX_MERGES=16
+# Red push runs before H whose jobs are read in the search for G; a green run
+# further back is still found without a read.
+SCAN=20
 
 usage() {
   sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -84,14 +108,19 @@ decide() {
     # One point: pending | good | bad | rerun | other | void | ignore. A
     # failure counts once it has happened twice: a run re-run once, or the
     # probe of H, which is the second failure of H (its push run was the first).
+    # A failure only in other families, with every bisected family passed, is good.
     def state($fam; $isH):
-      if .status != "completed" then "pending"
+      . as $p
+      | if .status != "completed" then "pending"
       elif .conclusion == "success" then "good"
       elif failed then
-        if (.attempt // 1) < 2 and ((.kind == "bisect" and $isH) | not) then
-          (if .kind == "bisect" then "rerun" else "ignore" end)
-        elif any((.families // [])[]; . as $x | $fam | index($x) != null) then "bad"
-        else "other" end
+        any(($p.families // [])[]; . as $x | $fam | index($x) != null) as $mine
+        | if ($mine | not) and ($fam | length) > 0
+            and all($fam[]; . as $x | ($p.passed // []) | index($x) != null) then "good"
+          elif (.attempt // 1) < 2 and ((.kind == "bisect" and $isH) | not) then
+            (if .kind == "bisect" then "rerun" else "ignore" end)
+          elif $mine then "bad"
+          else "other" end
       else "void" end;
     . as $f
     | if .event != "push" or .branch != "main" then skip("not-a-push-to-main")
@@ -105,7 +134,7 @@ decide() {
       else
         ($f.range | map(.sha)) as $shas
         | ($shas | length) as $n
-        | ($f.originFamilies // []) as $fam
+        | ($f.bisectFamilies // $f.originFamilies // []) as $fam
         | [ $f.points[]? | . as $p | ($shas | index($p.sha)) as $i | select($i != null)
             | {i: $i, id, kind, st: state($fam; $i == $n - 1)} ] as $pts
         | [$pts[] | select(.i == $n - 1) | .st] as $h
@@ -134,16 +163,49 @@ decide() {
       end' "$f" || err "could not decide"
 }
 
-# Failed job families of one run's latest attempt, the fan-in (the job named
-# after the workflow) dropped when anything else failed.
-families() {
+# One run's latest-attempt jobs as {failed, passed}: the failed families, the
+# fan-in (the job named after the workflow) dropped when anything else failed,
+# and the families whose jobs all succeeded.
+jobs_of() {
   local run=$1 wf=$2
   "$GH" api "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=100" \
-    --jq "[.jobs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\") | .name | sub(\" \\\\([0-9]+/[0-9]+\\\\)\$\"; \"\")] | unique | (. - [$(jq -Rn --arg w "$wf" '$w')]) as \$g | if (\$g | length) > 0 then \$g else . end"
+    --jq "[.jobs[] | {f: (.name | sub(\" \\\\([0-9]+/[0-9]+\\\\)\$\"; \"\")), c: .conclusion}] | group_by(.f)
+      | {failed: ([.[] | select(any(.[]; .c == \"failure\" or .c == \"timed_out\")) | .[0].f]
+          | (. - [$(jq -Rn --arg w "$wf" '$w')]) as \$g | if (\$g | length) > 0 then \$g else . end),
+         passed: [.[] | select(all(.[]; .c == \"success\")) | .[0].f]}"
+}
+families() { jobs_of "$1" "$2" | jq -c .failed; }
+
+# G for a failure at <created> in families <fam>, as {good, kind, families}:
+# the newest completed push run before it that is green (all of <fam>), or red
+# with some of <fam> passed (those; the jobs of at most SCAN red runs are
+# read). Prints nothing when there is none.
+base() {
+  local pushes=$1 created=$2 fam=$3 wf=$4 id co sha n=0 j
+  while read -r id co sha; do
+    [ -n "$id" ] || continue
+    if [ "$co" = success ]; then
+      jq -cn --arg s "$sha" --argjson f "$fam" '{good: $s, kind: "green", families: $f}'
+      return 0
+    fi
+    # A cancelled or skipped run (a rolling run replaced before it started) is
+    # passed over unread.
+    [ "$co" = failure ] || [ "$co" = timed_out ] || continue
+    n=$((n + 1))
+    [ "$n" -le "$SCAN" ] || continue
+    j=$(jobs_of "$id" "$wf") || return 1
+    j=$(jq -c --arg s "$sha" --argjson fam "$fam" '[$fam[] as $x | select(.passed | index($x) != null) | $x] as $p
+      | if ($p | length) > 0 then {good: $s, kind: "family", families: $p} else empty end' <<<"$j")
+    if [ -n "$j" ]; then
+      echo "$j"
+      return 0
+    fi
+  done < <(jq -r --arg c "$created" '[.[] | select(.status == "completed" and .created < $c)]
+    | sort_by(.created) | reverse | .[] | "\(.id) \(.conclusion) \(.sha)"' <<<"$pushes")
 }
 
 facts() {
-  local run=$1 r title origin wfid wf file h created pushes bisects good newer range changed fam pts
+  local run=$1 r title origin wfid wf file h created pushes bisects b good newer range changed fam pts
   r=$("$GH" api "repos/$REPO/actions/runs/$run" \
     --jq '{id, attempt: .run_attempt, status, conclusion, event, branch: .head_branch, sha: .head_sha, wf: .workflow_id, name, path, url: .html_url, title: .display_title, created: .created_at}') ||
     err "could not read run $run"
@@ -166,7 +228,10 @@ facts() {
   pushes=$("$GH" api "repos/$REPO/actions/workflows/$wfid/runs?branch=main&event=push&per_page=100" \
     --jq '[.workflow_runs[] | {sha: .head_sha, kind: "push", id, status, conclusion, attempt: .run_attempt, created: .created_at}]') ||
     err "could not read the push runs"
-  good=$(jq -r --arg c "$created" '[.[] | select(.conclusion == "success" and .created < $c)] | sort_by(.created) | last | .sha // ""' <<<"$pushes")
+  fam=$(families "$origin" "$wf") || err "could not read the jobs of run $origin"
+  b=$(base "$pushes" "$created" "$fam" "$wf") || err "could not read the jobs of the push runs before ${h:0:7}"
+  [ -n "$b" ] || b=null
+  good=$(jq -r '.good // ""' <<<"$b")
   newer=$(jq --arg c "$created" 'any(.[]; .conclusion == "success" and .created > $c)' <<<"$pushes")
 
   range=null
@@ -203,32 +268,32 @@ facts() {
       | {sha: (.display_title | split(" ")[1]), kind: "bisect", id, status, conclusion, attempt: .run_attempt}]') ||
     err "could not read the bisect runs"
 
-  fam=$(families "$origin" "$wf") || err "could not read the jobs of run $origin"
-  # Every completed push run and every bisect run, with its families when it
-  # failed after a re-run, or when it is a probe of H (H's second failure):
-  # the only failures that count.
+  # Every completed push run and every bisect run; a failed one in the range
+  # carries its failed and passed families, the only ones decide reads.
   pts='[]'
-  local p id
+  local p id j shas
+  shas=$(jq -c 'if type == "array" then map(.sha) else [] end' <<<"$range")
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    if jq -e --arg h "$h" '.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out")
-      and (.attempt >= 2 or (.kind == "bisect" and .sha == $h))' <<<"$p" >/dev/null; then
+    if jq -e --argjson s "$shas" '.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out")
+      and (.sha as $x | $s | index($x) != null)' <<<"$p" >/dev/null; then
       id=$(jq -r .id <<<"$p")
       if [ "$id" = "$origin" ]; then
         p=$(jq --argjson f "$fam" '. + {families: $f}' <<<"$p")
       else
-        p=$(jq --argjson f "$(families "$id" "$wf")" '. + {families: $f}' <<<"$p") || err "could not read the jobs of run $id"
+        j=$(jobs_of "$id" "$wf") || err "could not read the jobs of run $id"
+        p=$(jq --argjson j "$j" '. + {families: $j.failed, passed: $j.passed}' <<<"$p")
       fi
     fi
     pts=$(jq --argjson p "$p" '. + [$p | del(.created)]' <<<"$pts")
   done < <(jq -c --argjson b "$bisects" '[.[] | select(.status == "completed")] + $b | .[]' <<<"$pushes")
 
-  jq -n --argjson r "$r" --arg file "$file" --arg good "$good" --argjson newer "$newer" \
+  jq -n --argjson r "$r" --arg file "$file" --argjson b "$b" --argjson newer "$newer" \
     --argjson range "$range" --argjson changed "$changed" --argjson fam "$fam" --argjson pts "$pts" \
     '{origin: $r.id, workflow: $r.name, workflowFile: $file, url: $r.url, event: $r.event,
       branch: $r.branch, sha: $r.sha, conclusion: $r.conclusion, attempt: $r.attempt,
-      good: (if $good == "" then null else $good end), newerGreen: $newer, workflowChanged: $changed,
-      originFamilies: $fam, range: $range, points: $pts}'
+      good: $b.good, goodKind: $b.kind, newerGreen: $newer, workflowChanged: $changed,
+      originFamilies: $fam, bisectFamilies: ($b.families // $fam), range: $range, points: $pts}'
 }
 
 case "${1:-}" in
