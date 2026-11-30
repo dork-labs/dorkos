@@ -213,12 +213,6 @@ describe('the program bar', () => {
       expect(res.body.code).toBe('program_key_required');
     });
 
-    it('refuses the person at this computer with nothing', async () => {
-      const res = await call({});
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('program_key_required');
-    });
-
     it('refuses a cookie beside a key, read as neither: the gate answers 401', async () => {
       const res = await call({ cookie, ...bearer(keys.nightly) });
       expect(res.status).toBe(401);

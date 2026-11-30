@@ -56,8 +56,8 @@ describe('a held call whose approval stops being answerable', () => {
 
   function tool(): SdkMcpTool {
     return {
-      name: 'create_agent',
-      description: 'Create an agent.',
+      name: 'binding_delete',
+      description: 'Delete a binding.',
       inputSchema: {},
       async handler() {
         return { content: [{ type: 'text' as const, text: '{"success":true}' }] };
@@ -69,10 +69,10 @@ describe('a held call whose approval stops being answerable', () => {
     db = createTestDb();
     approvals = new ApprovalService(db);
     queue = [];
-    stopDelivery = startApprovalVerdictDelivery(approvals);
+    stopDelivery = startApprovalVerdictDelivery(approvals, () => false);
     initCapabilityTierGate({ approvals });
     // A person set it to Ask: under Trusted it runs, with no card.
-    askFor('create_agent');
+    askFor('binding_delete');
   });
 
   afterEach(() => {

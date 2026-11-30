@@ -37423,6 +37423,78 @@
         "description": "**Preview.** This operation may change in any release."
       }
     },
+    "/api/mesh/agents/paths": {
+      "get": {
+        "tags": [
+          "Mesh"
+        ],
+        "summary": "List agent folders",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.",
+        "responses": {
+          "200": {
+            "description": "Every agent, with its folder",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "type": "string"
+                          },
+                          "projectPath": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": "string"
+                          },
+                          "effectiveRuntimeId": {
+                            "type": "string",
+                            "description": "The runtime its turns run on, when its folder is bound to one."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "agents"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the registry could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "mesh.getAgentsPaths",
+        "x-stability": "preview"
+      }
+    },
     "/api/mesh/agents/{id}": {
       "get": {
         "tags": [
@@ -70308,7 +70380,46 @@
         },
         "responses": {
           "201": {
-            "description": "Created: the agent manifest, with `_path`"
+            "description": "Created: the agent manifest, with `_path`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentManifest"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "_path": {
+                          "type": "string",
+                          "description": "The folder the agent lives in."
+                        },
+                        "_meta": {
+                          "type": "object",
+                          "properties": {
+                            "hasPostInstall": {
+                              "type": "boolean"
+                            },
+                            "templateMethod": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "hasPostInstall",
+                            "templateMethod"
+                          ],
+                          "description": "How the template landed, when one was used."
+                        }
+                      },
+                      "required": [
+                        "_path"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
           },
           "202": {
             "description": "A template waits on a person’s approval card",

@@ -34,13 +34,8 @@ export function createTasksMethods(baseUrl: string) {
       return (await readAllPages(read, (page) => page.tasks, '/tasks')).rows;
     },
 
-    // Stays hand-written: the generated body makes the defaulted `enabled`
-    // required, where the route lets it out (DOR-5473).
-    createTask(opts: CreateTaskInput): Promise<Task> {
-      return fetchJSON<Task>(baseUrl, '/tasks', {
-        method: 'POST',
-        body: JSON.stringify(opts),
-      });
+    async createTask(opts: CreateTaskInput): Promise<Task> {
+      return (await api.call('tasks.create', { body: opts })) as Task;
     },
 
     // `effort: null` clears a schedule's effort, so it reaches the wire as sent.

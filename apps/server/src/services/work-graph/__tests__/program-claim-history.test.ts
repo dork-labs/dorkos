@@ -4,7 +4,8 @@
  * database. One row for each of Security's rules that lives below the doors: exclusive inside one
  * owner's claim space only; a program can't release a chat's claim or another program's; a chat
  * can't release a program's; any verified call renews; a lapse ends at the time it lapsed; and a
- * revoked, turned-off or expired key's claims end and can't be renewed.
+ * revoked, turned-off or expired key's claims end and can't be renewed. How a removed program
+ * reads to the owner is in `reads/__tests__/work-item-programs-read.test.ts`, through the mount.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -12,15 +13,10 @@ import { apikey, eq, workLinks, workProgramClaims, type Db } from '@dorkos/db';
 import { initAuditTrail, recordAudit, resetAuditTrail } from '../../audit/audit-trail.js';
 import { AuditLog } from '../../audit/audit-log.js';
 import { AccountIds } from '../../audit/account-ids.js';
-import { OWNER_READER } from '../../audit/visibility.js';
 import { liveProgramIds } from '../../core/auth/programs/program-store.js';
 import { wireClaimLinks } from '../../../startup/steps/work-graph.js';
-import { getWorkLinkStore, installWorkLinkStore, uninstallWorkLinkStore } from '../index.js';
-import { readWorkItemChats } from '../reads/work-item-chats.js';
-import {
-  ProgramClaimService,
-  programClaimNotes,
-} from '../../session/claims/program-claim-service.js';
+import { installWorkLinkStore, uninstallWorkLinkStore } from '../index.js';
+import { ProgramClaimService } from '../../session/claims/program-claim-service.js';
 import { CLAIM_IDLE_LIMIT_MS, WorkClaimService } from '../../session/claims/work-claim-service.js';
 
 const TICKET = { kind: 'ticket', id: 'DOR-1234' } as const;
@@ -223,41 +219,5 @@ describe('a key that no longer works', () => {
     expect(edges().at(-1)?.[3]).toBe('program-removed');
     // Its claim no longer stands in the way of the owner's other programs.
     expect(service.claim(BACKFILL, TICKET).ok).toBe(true);
-  });
-
-  it('reads, to the owner, as held by a removed program, never as nothing', () => {
-    service.claim(NIGHTLY, TICKET, 'note');
-    db.delete(apikey).where(eq(apikey.id, NIGHTLY.keyId)).run();
-    service.endForKey(NIGHTLY.keyId);
-    const page = readWorkItemChats(
-      { ref: TICKET, reader: OWNER_READER, limit: 50 },
-      (ids) => new Set(ids),
-      getWorkLinkStore()!,
-      () => new Map()
-    );
-    expect(page.spans).toEqual([
-      {
-        relation: 'claims',
-        holder: 'program',
-        program: { name: null, removed: true },
-        note: null,
-        claimedAt: '2026-11-29T12:00:00.000Z',
-        startDay: '2026-11-29',
-        endedAt: '2026-11-29T12:00:00.000Z',
-        endDay: '2026-11-29',
-        endedBy: 'released',
-      },
-    ]);
-  });
-});
-
-describe('the owner’s notes', () => {
-  it('reads a live claim’s note for the owner’s view, and nothing for an ended one', () => {
-    service.claim(NIGHTLY, TICKET, 'fixing it');
-    expect(programClaimNotes(db, TICKET, [NIGHTLY.keyId])).toEqual(
-      new Map([[NIGHTLY.keyId, 'fixing it']])
-    );
-    service.release(NIGHTLY, TICKET);
-    expect(programClaimNotes(db, TICKET, [NIGHTLY.keyId])).toEqual(new Map());
   });
 });

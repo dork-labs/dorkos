@@ -48,13 +48,13 @@ describe('a hand-registered tool a person must answer waits for the operator', (
 
   /**
    * A stand-in for a hand-registered tool a stored Ask stops; only its NAME is load-bearing
-   * to the gate. `create_agent`, now `mesh_unregister` is a capability (C9b) and no hand tool
-   * is destructive.
+   * to the gate. `binding_delete`, now `mesh_unregister` and `create_agent` are capabilities
+   * (C9b) and no hand tool is destructive.
    */
   function tool(): SdkMcpTool {
     return {
-      name: 'create_agent',
-      description: 'Create an agent.',
+      name: 'binding_delete',
+      description: 'Delete a binding.',
       inputSchema: {},
       async handler(args) {
         ran.push(args as { agentId: string });
@@ -74,7 +74,7 @@ describe('a hand-registered tool a person must answer waits for the operator', (
     approvals = new ApprovalService(createTestDb());
     initCapabilityTierGate({ approvals });
     // A person set it to Ask: under Trusted it runs, with no card.
-    askFor('create_agent');
+    askFor('binding_delete');
   });
 
   afterEach(() => {

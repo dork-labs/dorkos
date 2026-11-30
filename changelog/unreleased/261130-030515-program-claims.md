@@ -2,6 +2,7 @@
 covers:
   - 'feat(server): sessions outside DorkOS claim work with their own API key (DOR-5463)'
   - "fix(server): a call with an agent's token beside a program's key keeps none of its claims alive (DOR-5463)"
+  - "fix(server): a call with an agent's token beside a program's key keeps none of its claims alive (DOR-5463)"
 ---
 
 ### Added

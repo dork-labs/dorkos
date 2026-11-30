@@ -247,11 +247,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // A count, so a composer that silently registered nothing cannot make every
       // other check in this file vacuously green. Browser, canvas and chat tools are
       // capabilities, gated in `registry.invoke`, so they are not counted here.
-      // The tasks tools (C9a), and the core, chat-connection, trace and agent directory tools
-      // (C9b) are capabilities now, gated by these same names.
-      expect(registeredByServer['in-session']).toHaveLength(16);
-      expect(registeredByServer.external).toHaveLength(14);
-      expect(declaredNames).toHaveLength(16);
+      // The tasks tools (C9a), and the core, chat-connection, trace, agent directory, account
+      // and agent-creation tools (C9b) are capabilities now, gated by these same names.
+      expect(registeredByServer['in-session']).toHaveLength(13);
+      expect(registeredByServer.external).toHaveLength(11);
+      expect(declaredNames).toHaveLength(13);
     });
 
     it('names exactly two tools destructive', () => {
@@ -568,7 +568,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         }),
       });
       // A person set both to Ask: under Trusted a delete runs, recorded, with no card.
-      askFor('tasks_delete', 'mesh_unregister', 'create_agent');
+      askFor('tasks_delete', 'mesh_unregister', 'binding_delete');
     });
 
     afterEach(() => {
@@ -754,7 +754,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // set per server rather than merely accepted by the gate.
       it(`${server}: tells the agent to surface the approval to the operator`, async () => {
         // A hand tool's poll answer (a stored Ask): the moved tools answer as every capability does.
-        const payload = payloadOf(await toolsFor(AGENT).get('create_agent')!.call({ name: 'p' }));
+        const payload = payloadOf(await toolsFor(AGENT).get('binding_delete')!.call({ id: 'b1' }));
         const instructions = String((payload.retry as { instructions: string }).instructions);
 
         expect(instructions).toContain('waiting on their approval');
