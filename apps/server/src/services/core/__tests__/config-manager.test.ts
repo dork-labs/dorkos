@@ -283,8 +283,9 @@ describe('CONFIG_MIGRATIONS append-only pins (DOR-1222 regression guard)', () =>
     // migration, which is exactly when this check should be re-read. DOR-4188
     // lowered it by retiring three keys the upgrade floor left as no-ops;
     // DOR-4891 raised it by one ('0.140.0', which never reaches the helper),
-    // DOR-5033 by one ('0.142.0') and DOR-5164 by one ('0.143.0'); neither reaches it.
-    expect(Object.keys(bodies)).toHaveLength(57);
+    // DOR-5033 by one ('0.142.0'), DOR-5164 by one ('0.143.0') and DOR-5190 by
+    // one ('0.145.0'); none reaches it.
+    expect(Object.keys(bodies)).toHaveLength(58);
 
     const reaching = Object.keys(bodies).filter((key) =>
       reachedDeclarations(bodies[key]!, pool).includes('describeLoadError')

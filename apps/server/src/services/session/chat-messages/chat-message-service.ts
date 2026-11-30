@@ -77,6 +77,7 @@ import type { ChatMessageStore } from './chat-message-store.js';
 import { adoptHeldChatMessages } from './chat-held-adoption.js';
 import {
   handOverChatMessage,
+  ACCOUNT_OUT_NOTE,
   MACHINE_FULL_NOTE,
   withdrawWaitingChatMessages,
   type ChatTurnPort,
@@ -179,7 +180,8 @@ export interface ChatMessageServiceDeps {
 
 /** What a sender is told about a message that waits before its words reach the chat's queue. */
 function waitNote(reason: WaitReason | undefined): string | undefined {
-  return reason === 'machine_full' ? MACHINE_FULL_NOTE : undefined;
+  if (reason === 'machine_full') return MACHINE_FULL_NOTE;
+  return reason === 'account_out' ? ACCOUNT_OUT_NOTE : undefined;
 }
 
 /** The calling agent's name and Mesh id. */

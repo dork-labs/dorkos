@@ -65,8 +65,8 @@ import {
 import { EXTENSION_CLIENT_PREFIX } from '@dorkos/shared/extension-id';
 import {
   NO_ACCOUNT_LEDGER,
+  type ResolvedAccountFactsQuestion,
   type TurnAccountFacts,
-  type TurnAccountFactsQuestion,
 } from '@dorkos/shared/turn-account';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
@@ -119,7 +119,7 @@ export interface ComputerTurnPortDeps {
    * known and every run stays where it was going.
    */
   accountFacts?: (
-    question: TurnAccountFactsQuestion,
+    question: ResolvedAccountFactsQuestion,
     liveRunsOn: (accountId: string) => number
   ) => Promise<TurnAccountFacts>;
 }
@@ -412,7 +412,23 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     handOver,
     async accountFacts(question) {
       if (!deps.accountFacts) return NO_ACCOUNT_LEDGER;
-      return deps.accountFacts(question, liveRunsOn).catch(() => NO_ACCOUNT_LEDGER);
+      try {
+        // A start that names no runtime or folder runs where its chat or agent does.
+        const agentPath =
+          question.agentId !== undefined
+            ? deps.meshCore()?.getProjectPath(question.agentId)
+            : undefined;
+        const cwd = question.cwd ?? agentPath;
+        const runtime =
+          question.runtime ??
+          (agentPath !== undefined
+            ? await deps.roomLaunch?.runtimeTypeOf({ sessionId: question.sessionId, agentPath })
+            : undefined);
+        if (cwd === undefined || runtime === undefined) return NO_ACCOUNT_LEDGER;
+        return await deps.accountFacts({ ...question, cwd, runtime }, liveRunsOn);
+      } catch {
+        return NO_ACCOUNT_LEDGER;
+      }
     },
   };
 }

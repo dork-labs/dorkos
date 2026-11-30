@@ -46,6 +46,11 @@ export interface RunEndingDetail {
    * its name, why, and when it is usable again, for the line its caller shows.
    */
   account?: { name: string; why: 'out' | 'nearly-out' | 'signed-out'; until: string | null };
+  /**
+   * The run waited for an account because only the main sign-in had room,
+   * and it is kept for the person's own work (DOR-5190).
+   */
+  mainSignInKept?: true;
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */

@@ -30,7 +30,7 @@ describe('who calls the turn account rule', () => {
     const port = readFileSync(join(SRC, 'services/runs/turn-port.ts'), 'utf8');
     expect(port.match(/\bnewChatAccount\(/g) ?? []).toHaveLength(1);
     // The one call sits in the preview, which is read-only by contract.
-    const preview = port.slice(port.indexOf('async keepsAccount('));
+    const preview = port.slice(port.indexOf('async accountOutlook('));
     expect(preview.indexOf('newChatAccount(')).toBeLessThan(preview.indexOf('\n  }\n'));
   });
 });

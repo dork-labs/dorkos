@@ -41,6 +41,10 @@ export const CHAT_MESSAGE_SOURCE = 'chat-message';
 export const MACHINE_FULL_NOTE =
   'The computer is at its limit for running chats, so this starts when a slot frees.';
 
+/** What a chat message that waits for an account with room tells its sender (DOR-5190). */
+export const ACCOUNT_OUT_NOTE =
+  'No account this chat may use has room now, so this starts when one does.';
+
 /** The turn port, as startup hands it to chat messaging. */
 export interface ChatTurnPort {
   /** Save a run and hand it over now (`handOverTurn`); `undefined` before the run record is wired. */

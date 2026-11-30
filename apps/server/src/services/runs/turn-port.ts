@@ -69,7 +69,7 @@ import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
-import { newChatAccount } from './admission.js';
+import { newChatAccount, type AccountRuleSettings } from './admission.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
@@ -234,6 +234,18 @@ export interface WordSource {
   accountMoved?(id: string, run: TurnRun, move: AccountMove): void;
 }
 
+/** What admission would do about a run's account, asked before it starts (DOR-5190). */
+export type AccountOutlook =
+  | { kind: 'stay' }
+  | { kind: 'move'; to: NamedAccount }
+  | {
+      kind: 'none';
+      /** When the soonest account is usable again (ISO time), or `null` when unknown. */
+      until: string | null;
+      /** Only the main sign-in had room, and it is kept for the person's own work. */
+      onlyMainHadRoom: boolean;
+    };
+
 /** A run admission moved to another account (DOR-5190). */
 export interface AccountMove {
   from: NamedAccount;
@@ -265,6 +277,8 @@ export type RunWatchFilter = { runId: string } | { sessionId: string } | undefin
 export interface SpaceTurnPortDeps {
   runs: RunStore;
   effects: EffectStore;
+  /** The person's settings the account rule reads (DOR-5190); absent reads as the defaults. */
+  accountSettings?: () => AccountRuleSettings;
   /**
    * The folder a registered agent lives in, by Mesh id, or `undefined` when
    * no agent answers to it. Absent (no Mesh yet), the computer face judges.
@@ -840,24 +854,45 @@ export class SpaceTurnPort {
   }
 
   /**
-   * A preview, read-only (DOR-5190): whether admission would let a scheduled
-   * run that opens a chat go on the account it was going to use. It never
-   * writes, moves or decides anything; a caller uses it only to choose how
-   * to start (the relay's delivery of a task cannot wait or move a run, so a
-   * run this says no to starts here instead). Admission's own answer at the
-   * start is the one acted on, including one this did not predict. Never
-   * throws.
+   * What admission would do about the account of an agent's run that opens a
+   * chat (DOR-5190), asked before the caller starts it: stay on the account
+   * it was going to use, move to another, or neither (no account can take it).
+   * A caller that cannot wait (a beat) or move (the relay's delivery of a
+   * task) decides from this. Never throws; nothing known answers `stay`.
    *
-   * @param probe - The run's chat, runtime, folder, hinted account and agent,
-   *   and whether its task runs only on its own account.
+   * @param probe - The run's chat, runtime, folder, hinted account and agent;
+   *   whether its task runs only on its own account; whether its chat's last
+   *   turn ran into a limit; and `freshChat` when the caller would open a new
+   *   chat rather than keep the one it names.
    */
-  async keepsAccount(probe: TurnAccountFactsQuestion & { pinned: boolean }): Promise<boolean> {
-    const { pinned, ...question } = probe;
+  async accountOutlook(
+    probe: TurnAccountFactsQuestion & { pinned: boolean; afterLimit?: boolean; freshChat?: boolean }
+  ): Promise<AccountOutlook> {
+    const { pinned, afterLimit, freshChat, ...question } = probe;
     const face = this.deps.computer?.();
     const facts = face?.accountFacts ? await face.accountFacts(question) : NO_ACCOUNT_LEDGER;
-    if (!facts.ledger || facts.chatOpen) return true;
-    const answer = newChatAccount(facts, { personsOwn: false, pinned, now: Date.now() });
-    return answer.kind === 'stay';
+    if (!facts.ledger || (facts.chatOpen && freshChat !== true)) return { kind: 'stay' };
+    const settings = this.deps.accountSettings?.() ?? { mainForAgents: false };
+    const answer = newChatAccount(
+      facts,
+      { pinned, ...(afterLimit !== undefined ? { afterLimit } : {}), now: Date.now() },
+      settings
+    );
+    switch (answer.kind) {
+      case 'stay':
+        return { kind: 'stay' };
+      case 'start-on':
+      case 'continue':
+        return { kind: 'move', to: answer.to };
+      case 'wait':
+        return {
+          kind: 'none',
+          until: answer.resetKnown ? new Date(answer.retryAt).toISOString() : null,
+          onlyMainHadRoom: answer.onlyMainHadRoom,
+        };
+      case 'refuse':
+        return { kind: 'none', until: facts.current.usableAgainAt, onlyMainHadRoom: false };
+    }
   }
 
   /**

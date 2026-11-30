@@ -20,8 +20,8 @@
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import {
   NO_ACCOUNT_LEDGER,
+  type ResolvedAccountFactsQuestion,
   type TurnAccountFacts,
-  type TurnAccountFactsQuestion,
 } from '@dorkos/shared/turn-account';
 import { logger } from '../lib/logger.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
@@ -55,7 +55,7 @@ function readsSettledAccount(runtime: unknown): runtime is SettledAccountReader 
  * @param liveRunsOn - How many turns this computer runs on an account now.
  */
 export async function readTurnAccountFacts(
-  question: TurnAccountFactsQuestion,
+  question: ResolvedAccountFactsQuestion,
   liveRunsOn: (accountId: string) => number
 ): Promise<TurnAccountFacts> {
   if (question.runtime !== RUNTIME || !runtimeRegistry.has(RUNTIME)) return NO_ACCOUNT_LEDGER;
