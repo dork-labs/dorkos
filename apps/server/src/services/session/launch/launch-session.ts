@@ -64,6 +64,7 @@ import { auditLaunched, auditRefusedLaunch } from './launch-audit.js';
 import {
   PACKAGE_COMMAND_UNAVAILABLE,
   acceptPersonPackageCommand,
+  personTypedIt,
 } from '../package-commands/package-command-turn.js';
 import { PACKAGE_COMMAND_MESSAGE } from './turn-not-started.js';
 import { launchBindingSourceArgs, resolveChatPlace } from './resolve-chat-place.js';
@@ -659,9 +660,7 @@ async function launchSessionMessage(
 
   const packageCommand = await acceptPersonPackageCommand(
     () => runtimeRegistry.get(runtimeType),
-    opts.launcher?.kind === 'person' &&
-      origin.kind === 'interactive' &&
-      resolvedChatPlace.forAgent === undefined,
+    personTypedIt(opts.launcher?.kind, origin.kind, resolvedChatPlace.forAgent),
     effectiveCwd,
     opts.request
   );

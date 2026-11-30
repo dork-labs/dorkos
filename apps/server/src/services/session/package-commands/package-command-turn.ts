@@ -34,6 +34,24 @@ async function preparePackageCommand(
 }
 
 /**
+ * Whether the server itself can say a person typed this message in their chat
+ * box: a person's own launcher, an `interactive` turn, in a chat no agent
+ * placed. Only then may words that start with a command run it (DOR-4440); an
+ * agent's, a mini app's, a bridged or a room's message stays plain words.
+ *
+ * @param launcher - Who launched it (`SessionLauncher.kind`).
+ * @param origin - The turn's origin kind.
+ * @param forAgent - The agent a placement names, if any.
+ */
+export function personTypedIt(
+  launcher: string | undefined,
+  origin: string,
+  forAgent: string | undefined
+): boolean {
+  return launcher === 'person' && origin === 'interactive' && forAgent === undefined;
+}
+
+/**
  * Accept typed commands only from the person who sent an ordinary message in
  * this chat. The runtime is asked only for a message that names a command or
  * reads like one.

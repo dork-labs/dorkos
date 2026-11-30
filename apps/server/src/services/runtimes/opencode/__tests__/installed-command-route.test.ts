@@ -234,9 +234,8 @@ it('routes a typed installed command to the native endpoint, answers its approva
       })
     );
 
-    const queued = await post('/' + COMMAND + ' green ribbon', {
-      packageCommand: { kind: 'selected', reference },
-    });
+    // Typed, not picked: the server saves that the person typed it with the waiting row.
+    const queued = await post('/' + COMMAND + ' green ribbon');
     expect(queued.status).toBe(202);
     expect(getMessageQueueStore()?.get(queued.body.messageId)?.packageCommand).toEqual({
       reference,
