@@ -380,6 +380,17 @@ export class TicketQueue {
   }
 
   /**
+   * When each running job took its slot, in ms since the epoch, let-through ones
+   * included. The repo's heavy runs show the longest hold in their waiting notice
+   * and warn a holder that keeps its slot too long (`scripts/load-gate/turn.ts`):
+   * a hung test held the one slot for 69 minutes on 2026-11-30 while 20 jobs
+   * waited, and nobody in line could see how long it had been.
+   */
+  runningSince(): number[] {
+    return this.running().map((marker) => marker.acquiredAt);
+  }
+
+  /**
    * Start the job if its turn has come: within the first free slots, below the
    * load limit, with a slot to take. A let-through ticket starts regardless.
    *
