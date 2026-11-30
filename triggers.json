@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-11-28",
- "computed_at": "2026-11-29T14:03:31.144Z",
+ "computed_at": "2026-11-30T16:44:39.962Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -1139,72 +1139,5 @@
    "last_fired": "2026-11-28"
   }
  ],
- "cleared": [
-  {
-   "id": "main-red-open:6309440d73d1",
-   "rule": "main-red",
-   "severity": "red",
-   "scope": "main-green",
-   "what": "main red since 6309440, still red.",
-   "action": "Fix main first. Everything merging behind it inherits the red.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-11-26",
-   "last_fired": "2026-11-27"
-  },
-  {
-   "id": "main-red:14434634ff15",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 100 min (1443463).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-11-21",
-   "last_fired": "2026-11-27"
-  },
-  {
-   "id": "main-red:7af72129e295",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 12 min (7af7212).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-11-21",
-   "last_fired": "2026-11-27"
-  },
-  {
-   "id": "main-red:c90b139fbb01",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 35 min (c90b139).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-11-21",
-   "last_fired": "2026-11-27"
-  },
-  {
-   "id": "main-red:f899939071e6",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 128 min (f899939).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-11-21",
-   "last_fired": "2026-11-27"
-  },
-  {
-   "id": "gate-failure-spike:wf.test.test-shard",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.test.test-shard",
-   "what": "wf.test.test-shard failed 4.7%, was 3% (1.55x). 7d vs 7d, n=9407/7455.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "260921-011949",
-   "first_fired": "2026-11-26",
-   "last_fired": "2026-11-27"
-  }
- ]
+ "cleared": []
 }

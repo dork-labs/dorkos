@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "id": "261129-142928",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2026-12-06T16:19:12Z; the verdict is computed on 2026-12-07.",
+ "computed_at": "2026-11-30T16:44:39.962Z",
+ "hypothesis_hash": "0849659355cde832",
+ "metric": "gate.wf.scripts-test.fixtures.real_catches@merge_group",
+ "anchor": "2026-11-29T16:19:12Z",
+ "prs": [
+  4720
+ ],
+ "baseline": {
+  "value": 0,
+  "source": "ledger"
+ },
+ "target": 0,
+ "min_n": 10,
+ "before": {
+  "from": "2026-11-22T16:19:12Z",
+  "to": "2026-11-29T16:19:12Z",
+  "n": 6,
+  "value": 1
+ },
+ "after": {
+  "from": "2026-11-29T16:19:12Z",
+  "to": "2026-12-06T16:19:12Z",
+  "n": 0,
+  "value": 0
+ },
+ "confounders": [],
+ "slo": {
+  "id": "main-green",
+  "stat": "red_episodes",
+  "before": 42,
+  "after": 40,
+  "movement": "better"
+ }
+}

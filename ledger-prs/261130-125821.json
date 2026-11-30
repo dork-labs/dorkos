@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261130-125821",
+ "file": "ci/ledger/261130-125821-security-review-comment-says-pr-gates-decides.md",
+ "pr": 4771,
+ "merged_at": "2026-11-30T14:27:34Z",
+ "sha": "0d27bc09f6fa324831bf8193dd93a968efcf508c",
+ "resolved_at": "2026-11-30T16:44:39.962Z"
+}

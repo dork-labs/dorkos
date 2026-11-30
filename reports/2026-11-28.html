@@ -386,7 +386,7 @@
       <h2>What to work on</h2>
       <div class="panel">
         <p><strong class="mono">collector-health</strong></p>
-        <p>The collector&#39;s own health failed (3 problems); no other number can be trusted until it is fixed. First: Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.</p>
+        <p>The collector&#39;s own health failed (5 problems); no other number can be trusted until it is fixed. First: Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.</p>
         <p class="note">Tripwires outrank everything: nothing else is trustworthy while this is true.</p>
       </div>
 
@@ -947,7 +947,7 @@
           <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
           <div class="trigger-meta mono">stale-ledger:261028-231741 · gate.wf.test.test-shard.duration_p50@pull_request · since 2026-11-28 · proposed: 261028-231741</div>
         </div>
-      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p><p class="note">Cleared: main-red-open:6309440d73d1, main-red:14434634ff15, main-red:7af72129e295, main-red:c90b139fbb01, main-red:f899939071e6, gate-failure-spike:wf.test.test-shard.</p></div>
+      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p></div>
       </div>
 
       <h2>That day (2026-11-28)</h2>
@@ -1062,7 +1062,7 @@
           </tr><tr>
             <td class="measure name"><div>test shards restore the main canary&#39;s turbo builds instead of rebuilding 19 packages each</div><div class="note mono">261115-201939 · active</div></td>
             <td data-label="Result"><span class="tag pending">pending</span></td>
-            <td data-label="Why">The after-window runs to 2026-11-30T11:03:24Z; the verdict is computed on 2026-12-01.<div class="note">queue-build better: 30 → 25.8.</div></td>
+            <td data-label="Why">The after-window runs to 2026-11-30T11:03:24Z; the verdict is computed on 2026-12-01.<div class="note">queue-build better: 30 → 25.6.</div></td>
           </tr><tr>
             <td class="measure name"><div>queue shards restore main&#39;s newest build cache even after a lockfile change</div><div class="note mono">261116-091832 · active</div></td>
             <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
@@ -1087,18 +1087,18 @@
       <div class="panel">
         <p>The collector found a problem with its own numbers. Treat everything above with suspicion until it is fixed.</p>
         <ul class="plain">
-          <li><strong>709</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
+          <li><strong>706</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
           <li><strong>7</strong> of 7 days recorded; 2 days still finishing (2026-11-24, 11-25).</li>
           <li>Machines sending hook timings: clone-040654d45a (retired, 2026-10-26), clone-2c3dde293a (retired, 2026-10-25), clone-71ebf1f648 (stale, 2026-11-17), clone-b07d4e241e (retired, 2026-10-31), clone-f76554a380 (stale, 2026-11-17).</li>
           <li>Data-branch protections: in place.</li>
         </ul>
-        <p><strong>Problems:</strong></p><ul class="plain"><li>Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the…</li><li>The local export from clone clone-71ebf1f648 is 12 days old (last 2026-11-17) and no clone exported in the last 3…</li><li>The local export from clone clone-f76554a380 is 12 days old (last 2026-11-17) and no clone exported in the last 3…</li></ul>
+        <p><strong>Problems:</strong></p><ul class="plain"><li>Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the…</li><li>The local export from clone clone-71ebf1f648 is 12 days old (last 2026-11-17) and no clone exported in the last 3…</li><li>The local export from clone clone-f76554a380 is 12 days old (last 2026-11-17) and no clone exported in the last 3…</li><li>The local export from clone clone-71ebf1f648 is 13 days old (last 2026-11-17) and no clone exported in the last 3…</li><li>The local export from clone clone-f76554a380 is 13 days old (last 2026-11-17) and no clone exported in the last 3…</li></ul>
         <p class="note">Also: Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&amp;page=1
 gh:… Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,… The request budget ran out while sampling test reports; flaky-test-runs has a smaller sample today.</p>
         <p class="note">Blind spot: <span class="mono">--no-verify</span> commits and pushes skip the local timer, so they never show up here.</p>
       </div>
 
-      <footer>Rendered 2026-11-29T14:03:31.144Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
+      <footer>Rendered 2026-11-30T16:44:39.962Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
     </main>
   </body>
 </html>

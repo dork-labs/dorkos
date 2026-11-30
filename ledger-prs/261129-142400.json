@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261129-142400",
+ "file": "ci/ledger/261129-142400-parity-misses-outside-folders.md",
+ "pr": 4719,
+ "merged_at": "2026-11-29T15:29:10Z",
+ "sha": "c7a40898a9dc7a854c92417615af2b6afb7d5f32",
+ "resolved_at": "2026-11-30T16:44:39.962Z"
+}
