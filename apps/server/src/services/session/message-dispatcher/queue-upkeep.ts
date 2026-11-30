@@ -23,6 +23,7 @@ import { deleteTurnContextForSessions } from '../turn-context/record-turn-contex
 import { forgetContextWarning } from '../agent-compaction/context-warning.js';
 import { forgetTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
 import { forgetTimersStopped } from '../turn-cutoff/timers-stopped.js';
+import { forgetBackgroundStopped } from '../turn-cutoff/background-stopped.js';
 import { logger } from '../../../lib/logger.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import {
@@ -121,6 +122,7 @@ export function sweepOrphanedMessageQueues(opts?: {
     forgetContextWarning(id);
     forgetTurnCutoff(id);
     forgetTimersStopped(id);
+    forgetBackgroundStopped(id);
   }
   // The rename bookkeeping goes with them. Two entries are added per renamed
   // session and nothing has ever removed one, so a long-lived server accumulates

@@ -5,6 +5,10 @@ import { holdStagedContext, takeStagedContext } from '../staged-context-store.js
 import { restoreContextWarning } from '../agent-compaction/context-warning.js';
 import { restoreTurnCutoff, type takeTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
 import { restoreTimersStopped, type takeTimersStopped } from '../turn-cutoff/timers-stopped.js';
+import {
+  restoreBackgroundStopped,
+  type takeBackgroundStoppedForTurn,
+} from '../turn-cutoff/background-stopped.js';
 import { uiTurnFacts } from '../browser-seat/ui-turn-facts.js';
 
 interface CleanupOwner {
@@ -19,6 +23,7 @@ export class DispatchContextCleanup {
   owedWarning: number | null = null;
   owedCutoff: ReturnType<typeof takeTurnCutoff> = null;
   owedTimers: ReturnType<typeof takeTimersStopped> = null;
+  owedBackground: ReturnType<typeof takeBackgroundStoppedForTurn> = null;
   settleNewSince: (delivered?: boolean) => void = () => {};
   runtimeAttempted = false;
   private staged: ReturnType<typeof takeStagedContext> = [];
@@ -56,6 +61,7 @@ export class DispatchContextCleanup {
       if (this.owedWarning !== null) restoreContextWarning(turnKey(), this.owedWarning);
       if (this.owedCutoff !== null) restoreTurnCutoff(turnKey(), this.owedCutoff);
       if (this.owedTimers !== null) restoreTimersStopped(turnKey(), this.owedTimers);
+      if (this.owedBackground !== null) restoreBackgroundStopped(turnKey(), this.owedBackground);
       this.settleNewSince();
     } finally {
       uiTurnFacts.endTurn(turnKey());

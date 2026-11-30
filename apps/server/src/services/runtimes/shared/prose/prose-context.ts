@@ -15,6 +15,7 @@ import { formatSeedContext } from '../seed-context-block.js';
 import { formatStagedContext } from '../staged-context-block.js';
 import { formatTurnCutoff } from '../../../session/turn-cutoff/turn-cutoff.js';
 import { formatTimersStopped } from '../../../session/turn-cutoff/timers-stopped.js';
+import { formatBackgroundStopped } from '../../../session/turn-cutoff/background-stopped.js';
 import { formatNewSince } from './new-since-block.js';
 import {
   formatEnv,
@@ -43,6 +44,7 @@ export type ProseContextEntry = Extract<
       | 'direct_notes'
       | 'turn_cutoff'
       | 'timers_stopped'
+      | 'background_stopped'
       | 'new_since_last_run';
   }
 >;
@@ -75,6 +77,8 @@ export function formatProseContext(entry: ProseContextEntry): string {
       return formatTurnCutoff(entry.data);
     case 'timers_stopped':
       return formatTimersStopped(entry.data);
+    case 'background_stopped':
+      return formatBackgroundStopped(entry.data);
     case 'new_since_last_run':
       return formatNewSince(entry.data);
   }
