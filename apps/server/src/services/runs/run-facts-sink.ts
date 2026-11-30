@@ -374,6 +374,14 @@ function dispatcherFeed(
         if (run?.status === 'queued' || run?.status === 'starting') cancelRun(store, run, why);
       }),
 
+    outcomeUnknownAfterDeadBoot: (runId) => {
+      const run = store.get(runId);
+      const died = run?.ending === 'process_died' || run?.ending === 'shutdown';
+      if (!run || !died || run.ownerEpoch === store.epoch) return false;
+      outcomeUnknownAfterStart(store, run);
+      return true;
+    },
+
     supersedeRow: (queueMessageId) =>
       store.transaction(() => {
         const run = store.findByQueueMessage(queueMessageId);

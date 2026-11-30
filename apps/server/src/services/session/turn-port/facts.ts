@@ -194,6 +194,14 @@ export interface DispatcherRunFeed {
    */
   cancel(runId: string, why: string): void;
   /**
+   * A protected run a gone boot's death ended after `started` (T11b): it is
+   * marked `outcome_unknown`, so recovery never carries it on (§7.3).
+   *
+   * @param runId - The run, just ended.
+   * @returns Whether it was such a run and is now marked.
+   */
+  outcomeUnknownAfterDeadBoot(runId: string): boolean;
+  /**
    * A waiting row's words joined another run's turn (transition 6). Called
    * inside the transaction that removes the row.
    *

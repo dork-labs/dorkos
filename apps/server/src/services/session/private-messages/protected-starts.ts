@@ -41,6 +41,13 @@ export const PROTECTED_RECEIPT_SOURCE = 'private-receipt';
 /** Kept in a run's `ending_detail` when nobody can know whether its turn ran (§7.3). */
 const OUTCOME_UNKNOWN = 'outcome_unknown';
 
+/**
+ * The endings a receipt settles `ok` for, as the dispatcher settled them before
+ * T11b (`launch/turn-not-started.ts`): a stop and a usage limit are no failure
+ * of the source's work. A refusal or a failure settles `failed`.
+ */
+const SETTLES_OK = new Set(['completed', 'stopped', 'limited']);
+
 /** How long a source that cannot be reached waits before it is tried again. */
 export const SOURCE_UNREACHABLE_RETRY_MS = 30_000;
 
@@ -80,6 +87,8 @@ export interface ProtectedRunPort {
   registerSource(kind: string, source: ProtectedWordSource): () => void;
   /** Cancel a run that has not started (5 or 9), with what ended it. */
   cancelRun(runId: string, why: string): void;
+  /** Mark a run a gone boot's death ended after `started`; false for any other run. */
+  outcomeUnknownAfterDeadBoot(runId: string): boolean;
 }
 
 /** What starts a protected run beside its words: everything but the claim's. */
@@ -157,13 +166,13 @@ const LOST_CLAIM_CODES = new Set(['dispatch_already_claimed', 'dispatch_claim_ra
  * Build the word source for protected receipts.
  *
  * @param service - The acceptance service.
- * @param port - The space face, for the one write a source makes on a run.
+ * @param port - The space face, for the writes a source makes on a run.
  * @param db - The machine store the receipts are kept in.
  * @param now - The clock, epoch ms.
  */
 export function protectedReceiptSource(
   service: PrivateSessionMessageAcceptanceService,
-  port: Pick<ProtectedRunPort, 'cancelRun'>,
+  port: Pick<ProtectedRunPort, 'cancelRun' | 'outcomeUnknownAfterDeadBoot'>,
   db: Db,
   now: () => number = Date.now
 ): ProtectedWordSource {
@@ -265,9 +274,13 @@ export function protectedReceiptSource(
     endedAfterStart: (_id, run) => {
       const receipt = receiptOf(run);
       if (!receipt) return;
+      // A turn a gone boot's death cut: nobody knows how far it got, so it is
+      // never settled and never carried on (property 6, §7.3). The boot pass
+      // (`recoverUnobservedAttempts`) marks its receipt `outcome_unknown`.
+      if (port.outcomeUnknownAfterDeadBoot(run.id)) return;
       // A start the record saw before its turn ended, in one write with its ending.
       if (receipt.state === 'dispatching') service.markTurnStarted(receipt.id, 0);
-      service.settle(receipt.id, run.ending === 'completed' ? 'ok' : 'failed');
+      service.settle(receipt.id, SETTLES_OK.has(run.ending ?? '') ? 'ok' : 'failed');
     },
 
     endedWithoutTurn: (_id, run) => {

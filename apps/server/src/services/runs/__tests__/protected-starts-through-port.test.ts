@@ -20,6 +20,7 @@ import { getMessageQueueStore } from '../../session/message-queue-store.js';
 import { turnFacts } from '../../session/turn-port/facts.js';
 import { wireProtectedStarts } from '../../../startup/protected-starts.js';
 import { TurnStartRefusedError } from '../turn-port.js';
+import { decideRestart } from '../recovery/decide-restart.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../index.js';
 import type { HandOverResult } from '../../session/turn-port/index.js';
 import {
@@ -85,12 +86,14 @@ function world(opts: { wire?: boolean } = {}) {
     content: 'The hand-off ended: the draft was sent.',
     allowed: true,
   };
-  const acceptance = new PrivateSessionMessageAcceptanceService(
-    db,
-    getMessageQueueStore()!,
-    [handoffSource(sessionId, authority)],
-    'boot-1'
-  );
+  const service = (boot: string) =>
+    new PrivateSessionMessageAcceptanceService(
+      db,
+      getMessageQueueStore()!,
+      [handoffSource(sessionId, authority)],
+      boot
+    );
+  const acceptance = service('boot-1');
   if (opts.wire !== false) {
     wireProtectedStarts({ db, acceptance, port: record.port, queue: getMessageQueueStore() });
   }
@@ -107,7 +110,7 @@ function world(opts: { wire?: boolean } = {}) {
       .from(sessionMessageAcceptanceReceipts)
       .where(eq(sessionMessageAcceptanceReceipts.id, id))
       .get();
-  return { sessionId, authority, acceptance, accept, receipt };
+  return { sessionId, authority, acceptance, accept, receipt, nextBoot: () => service('boot-2') };
 }
 
 describe('a protected source starts through the port', () => {
@@ -352,5 +355,70 @@ describe('after a claim, the computer face’s answer decides the claim', () => 
       endingDetail: { cancelledBecause: 'outcome_unknown' },
     });
     expect(w.receipt(receipt.id)?.state).toBe('outcome_unknown');
+  });
+});
+
+describe('a protected turn a dead process cut', () => {
+  it('a gone boot’s turn ends outcome_unknown with its receipt, and recovery never carries it on', async () => {
+    // Purpose: fails if a protected turn cut by a restart is settled, or continued after it (property 6, §7.3).
+    const w = world();
+    const { receipt } = w.accept();
+    await pass();
+    await settle();
+    expect(w.receipt(receipt.id)?.state).toBe('turn_started');
+    const runId = receipt.queueMessageId;
+    record.store.annotate(runId, { ownerEpoch: 'a-gone-boot' });
+    record.store.endTurn(record.store.get(runId)!, 'process_died');
+    const ended = record.store.get(runId)!;
+    expect(ended.endingDetail.outcomeUnknown).toBe(true);
+    expect(w.receipt(receipt.id)?.state).toBe('turn_started');
+    // The next boot's pass quarantines the receipt, as it did on the queue path.
+    w.nextBoot().recoverUnobservedAttempts();
+    expect(w.receipt(receipt.id)?.state).toBe('outcome_unknown');
+    expect(
+      decideRestart(ended, {
+        epoch: record.store.epoch,
+        now: Date.now(),
+        continues: () => true,
+        continuationsInChain: () => 0,
+        settledElsewhere: () => false,
+      })
+    ).toBe('quiet');
+    releases.shift()?.();
+    await settle();
+  });
+
+  it('this boot’s own turn that died settles its receipt failed, as before', async () => {
+    // Purpose: fails if an in-process death is mistaken for a restart and left in doubt.
+    const w = world();
+    const { receipt } = w.accept();
+    await pass();
+    await settle();
+    const runId = receipt.queueMessageId;
+    record.store.endTurn(record.store.get(runId)!, 'process_died');
+    expect(record.store.get(runId)!.endingDetail.outcomeUnknown).toBeUndefined();
+    expect(w.receipt(receipt.id)).toMatchObject({ state: 'settled', settleOutcome: 'failed' });
+    releases.shift()?.();
+    await settle();
+  });
+});
+
+describe('a protected turn settles its receipt as the dispatcher did', () => {
+  it.each([
+    ['completed', 'completed'],
+    ['stopped', 'completed'],
+    ['limited', 'completed'],
+    ['refused', 'failed'],
+    ['failed', 'failed'],
+  ] as const)('a turn ending %s settles its receipt %s', async (ending, outcome) => {
+    // Purpose: fails if a stop or a usage limit counts as the source's work failing (F68).
+    const w = world();
+    const { receipt } = w.accept();
+    await pass();
+    await settle();
+    record.store.endTurn(record.store.get(receipt.queueMessageId)!, ending);
+    expect(w.receipt(receipt.id)).toMatchObject({ state: 'settled', settleOutcome: outcome });
+    releases.shift()?.();
+    await settle();
   });
 });

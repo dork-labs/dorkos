@@ -43,6 +43,8 @@ export function wireProtectedStarts(deps: ProtectedStartsDeps): () => void {
     startProtected: (input) => port.startProtected(input),
     registerSource: (kind, source) => port.registerSource(kind, source as unknown as WordSource),
     cancelRun: (runId, why) => turnFacts()?.dispatcher.cancel(runId, why),
+    outcomeUnknownAfterDeadBoot: (runId) =>
+      turnFacts()?.dispatcher.outcomeUnknownAfterDeadBoot(runId) ?? false,
   };
   const unregister = runs.registerSource(
     PROTECTED_RECEIPT_SOURCE,
