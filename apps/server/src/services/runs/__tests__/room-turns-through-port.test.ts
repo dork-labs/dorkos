@@ -178,6 +178,26 @@ describe('a room’s turn through the turn port', () => {
     expect(answered).toEqual(['@ana is the build green?', '@ana and the styles?']);
   });
 
+  it('a stop saved while its launch was starting calls no runtime at all (DOR-5562)', async () => {
+    const sessionId = chat();
+    const lock = inner.acquireLock.getMockImplementation();
+    let stopped = '';
+    // Stop lands after the launch began (the run is `starting`) and before the runtime is called.
+    inner.acquireLock.mockImplementationOnce((...args) => {
+      stopped = rooms.store.liveRunOf(sessionId)?.id ?? '';
+      void rooms.port.stop(stopped);
+      return lock ? lock(...args) : true;
+    });
+    const { runId } = await handRoomTurn(sessionId, '@ana is the build green?');
+    await settle();
+    expect(stopped).toBe(runId);
+    expect(answered).toEqual([]);
+    const run = rooms.store.get(runId);
+    expect(run).toMatchObject({ status: 'cancelled' });
+    expect(run?.endingDetail.cancelledBecause).toBe('stopped');
+    expect(run?.endingDetail.stopRequests?.[0]?.via).toBe('stop');
+  });
+
   it('never waits for the launch cap: a full machine still hands it over', async () => {
     fillMachine();
     const turn = await handRoomTurn(chat(), '@ana is the build green?');

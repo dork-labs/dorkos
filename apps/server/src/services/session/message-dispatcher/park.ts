@@ -36,6 +36,18 @@ function cancelRun(plan: DispatchPlan, why: string): void {
 }
 
 /**
+ * A launch whose run was asked to stop before its runtime was called: the run
+ * ends `stopped` (transition 9), nothing ran, and its caller hears so (DOR-5562).
+ *
+ * @param plan - The message.
+ */
+export function endStoppedLaunch(plan: DispatchPlan): void {
+  pending.delete(plan.messageId);
+  cancelRun(plan, 'stopped');
+  plan.turn.onSettled?.('failed');
+}
+
+/**
  * Whether the session is parked on a person's answer (an approval, a question,
  * a sign-in the runtime reports as an interaction).
  *
