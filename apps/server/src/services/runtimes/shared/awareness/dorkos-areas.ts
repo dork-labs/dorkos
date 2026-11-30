@@ -286,6 +286,14 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'remote-access.',
       'notifications.',
       'push.',
+      // The runtime menus, the project list and the team roster (DOR-4978)
+      // ride here with no words of their own: no MCP tool, reached through `dorkos call`.
+      'capabilities.get',
+      'models.',
+      'commands.',
+      'subagents.',
+      'projects.',
+      'team.',
     ],
     areas: [],
     gate: 'read only',

@@ -137,6 +137,12 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/session-relay/presence', 'small-fixed', 'Who uses this computer from the web now.'),
   e('/api/sessions/daily-counts', 'small-fixed', 'One count per day, 31 days at most.'),
   e('/api/sessions/running', 'small-fixed', 'Turns running now, capped by the run limit.'),
+  e('/api/subagents', 'small-fixed', 'The subagents one runtime offers: a handful at most.'),
+  e(
+    '/api/tasks/templates',
+    'small-fixed',
+    'The schedule templates in the data folder: a short set.'
+  ),
   // Read whole by design.
   e(
     '/api/mesh/topology',
@@ -152,6 +158,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     '/api/documents/index',
     'read-whole',
     'Wiki links resolve against the whole index; a timed walk capped at 2,000 docs.'
+  ),
+  e(
+    '/api/files/tree',
+    'read-whole',
+    'The file explorer draws a folder level whole and reads deeper ones as they open.'
   ),
   // Wait for a later item that reshapes them.
   e('/api/mesh/agents/paths', 'waits-later-item', MESH_PATHS),

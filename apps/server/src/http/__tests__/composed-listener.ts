@@ -12,6 +12,11 @@ import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
 import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import {
+  runtimeMenuDomains,
+  setRuntimeMenuReader,
+} from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
+import { runtimeMenuReader } from '../../startup/steps/capability-wiring/runtime-menu-reader.js';
+import {
   clientErrorDomain,
   type ClientErrorDeps,
 } from '../../services/core/telemetry/client-error-capability.js';
@@ -68,5 +73,20 @@ export function withCrashReports(
       logger: noopLogger,
       clientErrorDeps: { capture },
     }),
+  };
+}
+
+/**
+ * The app's deps with the runtime menus (`GET /api/capabilities`, `/models`,
+ * `/commands`, `/subagents`) on the capability mount, reading the runtime
+ * registry as boot wires them (DOR-4978).
+ *
+ * @param deps - The rest of the app's deps.
+ */
+export function withRuntimeMenus(deps: HonoApiDeps = {}): HonoApiDeps {
+  setRuntimeMenuReader(runtimeMenuReader());
+  return {
+    ...deps,
+    capabilities: composeRegistry([...runtimeMenuDomains], { logger: noopLogger }),
   };
 }

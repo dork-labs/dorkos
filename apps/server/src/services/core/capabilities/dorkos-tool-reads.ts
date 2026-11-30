@@ -498,6 +498,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'files.delete': 'local',
   'files.rename': 'local',
   'files.reveal': 'local',
+  // The file lists (DOR-4978): names are labels, as folder names are.
+  'files.list': 'local',
+  'files.list_tree': 'local',
   'templates.list': 'local',
   // The installed Shapes on `/api/shapes` (DOR-4978): names and flags of what the team installed.
   'shapes.list': 'local',
@@ -513,6 +516,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   tasks_update: 'local',
   tasks_delete: 'local',
   'tasks.view_list': 'local',
+  'tasks.list_templates': 'local',
+  // The runtime menus (DOR-4978): features and models a runtime declares stay local; a slash
+  // command's or subagent's description may come with a plugin or a cloned repo.
+  'capabilities.get': 'local',
+  'models.get': 'local',
+  'commands.list': 'outside',
+  'subagents.list': 'outside',
+  // The project list and the team roster (DOR-4978): names and statuses on this install.
+  'projects.list': 'local',
+  'team.list': 'local',
   // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
   'runtimes.account_usage': 'local',
   'runtimes.found_accounts': 'local',

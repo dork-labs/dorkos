@@ -20,7 +20,11 @@ import { user, eq, type Db } from '@dorkos/db';
 import { AuthorRegistry, type AuthorRecord } from '../../services/rooms/author-registry.js';
 import type { AvatarStore } from '../../services/identity/avatar-store.js';
 import { createProfileRouter, type ProfileRouterDeps } from '../profile.js';
-import { createTeamRoutes } from '../team.js';
+import { createTeamRoutes, teamRosterReader, type TeamRouterDeps } from '../team.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
+import { setTeamRosterReader, teamDomain } from '../../services/identity/team-capabilities.js';
+
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -37,6 +41,15 @@ const inertStore: AvatarStore = {
   get: async () => null,
   delete: async () => {},
 };
+
+/**
+ * The roster on the mount (`team.list`, DOR-4978) over these deps, beside the
+ * hand routes, as the app serves them.
+ */
+function teamGroups(deps: TeamRouterDeps): MountedGroup[] {
+  setTeamRosterReader(teamRosterReader(deps));
+  return [capabilityGroup(teamDomain), { path: '/api/team', routes: createTeamRoutes(deps) }];
+}
 
 describe('PATCH /api/profile', () => {
   const target = swappableServer();
@@ -71,24 +84,21 @@ describe('PATCH /api/profile', () => {
     });
     const routes = honoGroupListener([
       { path: '/api/profile', routes: profile },
-      {
-        path: '/api/team',
-        routes: createTeamRoutes({
-          authors: registry,
-          // The roster is what these tests read back; the rooms reader is a
-          // required dependency of the router and answers nothing here.
-          rooms: { listRoomsForMember: () => [], listMembersForRooms: () => [] },
-          activeClaims: () => [],
-          listRooms: () => [],
-          sessionActivity: () => Promise.resolve({}),
-          ownerAccount: () =>
-            hasAccount ? { id: OWNER_USER_ID, name: storedAccountName() ?? '' } : null,
-          ownerEmail: () => (hasAccount ? 'dorian@dorkos.ai' : null),
-          configDisplayName: () => storedProfileName,
-          configDisplayNameSource: () => storedNameSource,
-          defaultAgentName: () => null,
-        }),
-      },
+      ...teamGroups({
+        authors: registry,
+        // The roster is what these tests read back; the rooms reader is a
+        // required dependency of the router and answers nothing here.
+        rooms: { listRoomsForMember: () => [], listMembersForRooms: () => [] },
+        activeClaims: () => [],
+        listRooms: () => [],
+        sessionActivity: () => Promise.resolve({}),
+        ownerAccount: () =>
+          hasAccount ? { id: OWNER_USER_ID, name: storedAccountName() ?? '' } : null,
+        ownerEmail: () => (hasAccount ? 'dorian@dorkos.ai' : null),
+        configDisplayName: () => storedProfileName,
+        configDisplayNameSource: () => storedNameSource,
+        defaultAgentName: () => null,
+      }),
     ]);
     return target.mount(routes);
   }

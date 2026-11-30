@@ -2,13 +2,7 @@ import { Hono } from 'hono';
 import fs, { type FileHandle } from 'fs/promises';
 import { Readable } from 'node:stream';
 import path from 'path';
-import { fileLister } from '../services/core/file-lister.js';
-import {
-  FileListQuerySchema,
-  FileTreeQuerySchema,
-  RawFileQuerySchema,
-} from '@dorkos/shared/schemas';
-import { validateBoundary, BoundaryError } from '../lib/boundary.js';
+import { RawFileQuerySchema } from '@dorkos/shared/schemas';
 import {
   MEDIA_CONTENT_TYPES,
   resolveWithinCwd,
@@ -18,7 +12,6 @@ import {
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, validationProblem } from '@dorkos/http-kit';
-import { boundaryProblem } from '../http/problems/boundary-refusal.js';
 import {
   FILE_MISSING,
   FOLDER_NOT_FILE,
@@ -31,14 +24,11 @@ import fileEntryRoutes from './file-entries.js';
 /** A file the server could not read for a reason that is not the caller's. */
 const FILE_UNREADABLE = 'Couldn’t read that file. Try again.';
 
-/** A path that names a file where a folder was needed. */
-const FILE_NOT_FOLDER = 'That path is a file, not a folder.';
-
 /**
  * Build the file routes that stay by hand: the media bytes (`GET /raw`), which a
- * capability cannot answer, and the two lists (`GET /`, `GET /tree`) and the copy,
- * until they page and name a resource (the API lint's rules). Reading a text file
- * and the other changes are capabilities the mount serves
+ * capability cannot answer, and the copy, until its path names a resource (the
+ * API lint's verb rule). The two lists, reading a text file and the other
+ * changes are capabilities the mount serves
  * (`services/core/directory/file-capabilities.ts`, DOR-4978).
  */
 export function createFileRoutes(): Hono<ApiEnv> {
@@ -152,64 +142,6 @@ export function createFileRoutes(): Hono<ApiEnv> {
     const stream = file.createReadStream(streamOptions);
     stream.on('error', (err) => logger.error('[files] GET /raw stream failed', { err, resolved }));
     return c.body(Readable.toWeb(stream) as ReadableStream<Uint8Array>, status, headers);
-  });
-
-  router.get('/', async (c) => {
-    const parsed = FileListQuerySchema.safeParse(readQuery(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-    try {
-      const validatedCwd = await validateBoundary(parsed.data.cwd);
-      const result = await fileLister.listFiles(validatedCwd);
-      return c.json(result);
-    } catch (err) {
-      if (err instanceof BoundaryError) return boundaryProblem(c, err);
-      logger.error('[files] GET / failed', { err, cwd: parsed.data.cwd });
-      return problem(c, 'internal_error', { detail: 'Couldn’t list the files here. Try again.' });
-    }
-  });
-
-  /**
-   * List one directory level of a session's working directory for the workbench
-   * file explorer. Lazy (depth 1 by default), rooted at `path` (relative to
-   * `cwd`). Dotfiles and `.gitignore`d entries are filtered unless `showHidden`.
-   * The subtree root is boundary-validated against `cwd`, so a `..`/symlink escape
-   * is rejected; the target must be a directory.
-   */
-  router.get('/tree', async (c) => {
-    const parsed = FileTreeQuerySchema.safeParse(readQuery(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-    const { cwd, path: relPath, depth, showHidden } = parsed.data;
-
-    let validatedCwd: string;
-    let resolved: string;
-    try {
-      ({ validatedCwd, resolved } = await resolveWithinCwd(cwd, relPath ?? '.'));
-    } catch (err) {
-      return pathCheckFailure(c, err, 'GET /tree', { cwd, path: relPath });
-    }
-
-    try {
-      const stat = await fs.stat(resolved);
-      if (!stat.isDirectory()) {
-        return problem(c, 'not_a_folder', { detail: FILE_NOT_FOLDER });
-      }
-      const entries = await fileLister.listTree(resolved, validatedCwd, depth, showHidden);
-      return c.json({ entries });
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT') {
-        return problem(c, 'not_found', { detail: 'That folder doesn’t exist.' });
-      }
-      if (code === 'ENOTDIR') {
-        return problem(c, 'not_a_folder', { detail: FILE_NOT_FOLDER });
-      }
-      logger.error('[files] GET /tree failed', { err, resolved });
-      return problem(c, 'internal_error', { detail: 'Couldn’t list that folder. Try again.' });
-    }
   });
 
   // Copying stays by hand until its path names a resource (`routes/file-entries.ts`).

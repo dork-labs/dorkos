@@ -25,7 +25,8 @@ import type { AgentIdentity } from '../../services/core/agent-identity/index.js'
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createApprovalsRoutes } from '../approvals.js';
 import { createCapabilitiesCatalogRoutes } from '../capabilities-catalog.js';
-import capabilitiesMatrixRoutes from '../capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { runtimeMenuDomains } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { MiddlewareHandler } from 'hono';
@@ -204,8 +205,9 @@ describe('POST /api/capabilities/:id/invoke', () => {
   // mount order does not shadow invoke and that catalog still resolves.
   it('coexists with the matrix and catalog routes on the shared prefix', async () => {
     const registry = composeRegistry([testDomain], { logger: noopLogger });
+    // The runtime matrix is `capabilities.get` on the mount (DOR-4978), mounted first as the app does.
     const app = honoGroupListener([
-      { path: '/api/capabilities', routes: capabilitiesMatrixRoutes },
+      capabilityGroup(runtimeMenuDomains[0]!),
       { path: '/api/capabilities/catalog', routes: createCapabilitiesCatalogRoutes(registry) },
       { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
     ]);

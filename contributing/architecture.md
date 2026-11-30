@@ -787,7 +787,7 @@ Every surface honours the variable through one parser (`parseConfiguredOrigins`)
 
 ### Dynamic Model List (`GET /api/models`)
 
-Models are served dynamically from the resolved runtime's `getSupportedModels()` rather than being hardcoded, so the list reflects SDK updates on its own. The `models` route (`routes/models.ts`) resolves `?runtime=` > `?sessionId=` > the registry default and returns `{ models: ModelOption[] }`. Nothing here is Claude-specific: a `runtimes.default` of `codex` or `opencode` returns that runtime's catalog.
+Models are served dynamically from the resolved runtime's `getSupportedModels()` rather than being hardcoded, so the list reflects SDK updates on its own. The `models.get` capability (`services/core/runtime-doors/runtime-menu-capabilities.ts`) resolves `?runtime=` > `?sessionId=` > the registry default and returns `{ models: ModelOption[] }`. Nothing here is Claude-specific: a `runtimes.default` of `codex` or `opencode` returns that runtime's catalog.
 
 ## Build Configuration
 

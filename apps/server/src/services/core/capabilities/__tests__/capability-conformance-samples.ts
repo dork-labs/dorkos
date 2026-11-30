@@ -234,6 +234,9 @@ export function conformanceSampleInputs(
     'files.delete': { cwd: '/conformance-no-such-folder', path: 'a.md' },
     'files.rename': { cwd: '/conformance-no-such-folder', from: 'a.md', to: 'b.md' },
     'files.reveal': { cwd: '/conformance-no-such-folder', path: 'a.md' },
+    // A1 train t8's plain reads (DOR-4978): each refuses a folder outside the boundary.
+    'files.list': { cwd: '/conformance-no-such-folder' },
+    'files.list_tree': { cwd: '/conformance-no-such-folder' },
     // The agents' queue tools, parseable so the gate or the handler answers:
     // with no identity each refuses `NO_AGENT`; the destructive ones meet the gate.
     'work-queue.add': { title: 'Conformance', prompt: 'A conformance probe.' },

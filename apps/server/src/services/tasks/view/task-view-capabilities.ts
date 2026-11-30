@@ -37,8 +37,10 @@ import {
   TaskRunPageSchema,
   TaskRunSchema,
   TaskSchema,
+  TaskTemplateSchema,
   type Task,
   type TaskRun,
+  type TaskTemplate,
 } from '@dorkos/shared/schemas';
 import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import {
@@ -79,6 +81,8 @@ export interface TaskViewReader {
   getRun(id: string): TaskRun | null;
   /** The Mesh id of the agent whose home is `agentPath`, or `undefined`. */
   agentIdOfHome(agentPath: string): string | undefined;
+  /** The schedule templates in the data directory, for the template gallery. */
+  templates(): Promise<TaskTemplate[]>;
 }
 
 /** Set when Tasks starts; absent, the reads say Tasks is not running. */
@@ -228,6 +232,21 @@ export const taskViewDomain: CapabilityDomain = {
         }
         return asRead(run, context);
       },
+    }),
+    defineCapability({
+      id: 'tasks.list_templates',
+      title: 'List the schedule templates',
+      description:
+        'The schedule templates a new task can start from, each with its prompt and cron, as ' +
+        'the template gallery shows them. A template with an unreadable schedule offers no cron.',
+      tier: 'observe',
+      // No area, as the hand route asked none: a template is a starting point, not a task.
+      area: null,
+      areaNote: 'reading the starting points DorkOS ships for a new schedule',
+      input: z.object({}),
+      output: z.array(TaskTemplateSchema),
+      surfaces: { http: { method: 'get', path: '/api/tasks/templates' } },
+      invoke: async () => readerOrRefuse().templates(),
     }),
   ],
 };

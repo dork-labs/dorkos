@@ -99,16 +99,12 @@
     "system-methods.ts#getDoeCreditsModels": "GET /runtimes/doe/credits-models",
     "system-methods.ts#getMcpConfig": "GET /mcp-config",
     "system-methods.ts#getOllamaModelCatalog": "GET /runtimes/opencode/ollama/models",
-    "system-methods.ts#getSubagents": "GET /subagents",
-    "system-methods.ts#listFiles": "GET /files",
     "system-methods.ts#prepareReset": "POST /admin/reset/prepare",
-    "system-methods.ts#readFileTree": "GET /files/tree",
     "system-methods.ts#resetAllData": "POST /admin/reset",
     "system-methods.ts#restartServer": "POST /admin/restart",
     "system-methods.ts#setDefaultAgent": "PUT /config/agents/defaultAgent",
     "system-methods.ts#setDoeInference": "PUT /runtimes/doe/inference",
     "system-methods.ts#stopTunnel": "DELETE /tunnel",
-    "task-methods.ts#getTaskTemplates": "GET /tasks/templates",
     "workspace-methods.ts#resolveWorkspace": "GET /workspaces/resolve"
   },
   "document-wrong": {

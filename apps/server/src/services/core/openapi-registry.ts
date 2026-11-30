@@ -28,7 +28,6 @@ import { documentFrontDoorStepUps } from './auth/step-up/front-door-openapi.js';
 import { registerSessionApprovalOpenApi } from '../session/asks/session-approval-openapi.js';
 import { ChatActivityResponseSchema } from '@dorkos/shared/chat-messages';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
-import { RUNTIME_CREDITS_PROTOCOLS } from '@dorkos/shared/agent-runtime';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../../env.js';
 import {
@@ -68,8 +67,6 @@ import {
   McpAppResourceRequestSchema,
   McpAppResourceResponseSchema,
   ListSessionsQuerySchema,
-  CommandsQuerySchema,
-  CommandRegistrySchema,
   HealthResponseSchema,
   AuthRequiredBodySchema,
   HistoryReadSchema,
@@ -80,7 +77,6 @@ import {
   CreateTaskRequestSchema,
   UpdateTaskRequestSchema,
   TriggerTaskRequestSchema,
-  ModelOptionSchema,
   ForkShapeRequestSchema,
   WorkbenchSignRequestSchema,
   WorkbenchSignResponseSchema,
@@ -188,7 +184,6 @@ import {
   ProfileAvatarResponseSchema,
   ProfileUpdateRequestSchema,
   ProfileUpdateResponseSchema,
-  TeamRosterResponseSchema,
 } from '@dorkos/shared/team-schemas';
 import {
   SearchQuerySchema,
@@ -1174,45 +1169,6 @@ registry.registerPath({
   },
 });
 
-// --- Models ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/models',
-  tags: ['Models'],
-  summary: 'List the models a runtime offers',
-  description:
-    "Returns the models the resolved runtime offers. A session on DorkOS credits (or `account=dorkos-credits` with no session) gets only the models credits serve on the runtime's protocol, the recommended one first, once the service says which protocols its models are on. When the service cannot be read, the last list it answered stands, marked out of date.",
-  request: {
-    query: z.object({
-      runtime: z.string().optional().openapi({ description: 'The runtime whose models to list' }),
-      sessionId: z
-        .string()
-        .optional()
-        .openapi({ description: 'The session whose runtime and account decide the menu' }),
-      account: z.string().optional().openapi({
-        description:
-          'The account the person picked for a session that has not started, or `dorkos-credits` with no session to ask about credits directly',
-      }),
-      cwd: z
-        .string()
-        .optional()
-        .openapi({ description: 'The folder a session that has not started runs in' }),
-    }),
-  },
-  responses: {
-    200: {
-      description: 'List of available models',
-      content: {
-        'application/json': {
-          schema: z.object({ models: z.array(ModelOptionSchema) }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: no agent program by that name runs here'),
-  },
-});
-
 // --- Account usage ---
 
 registry.registerPath({
@@ -1270,156 +1226,6 @@ registry.registerPath({
     403: problemResponse(
       '`person_only`: an agent, or (with login on) a caller that is not signed in'
     ),
-  },
-});
-
-// --- Capabilities ---
-
-const PermissionModeDescriptorSchema = z.object({
-  id: z.string().openapi({ description: 'Runtime-specific permission-mode identifier.' }),
-  label: z.string().openapi({ description: 'Display label for UI pickers.' }),
-  description: z.string().optional().openapi({
-    description: 'Optional helper copy shown beneath the label in rich pickers.',
-  }),
-  stop: z.enum(['ask', 'act', 'autonomy']).openapi({
-    description:
-      'Which of the three fixed dial positions this mode belongs to: `ask` (stop before ' +
-      'changing anything), `act` (work on, stop for the risky parts), `autonomy` (never stop). ' +
-      'Clients render the position; they never invent a fourth or rename one.',
-  }),
-  promise: z.string().openapi({
-    description:
-      'One plain sentence about what happens under this mode, shown verbatim as the caption ' +
-      'beneath the picker. Product copy — the consequence, not the mechanism.',
-  }),
-  asks: z.enum(['always', 'when-risky', 'never']).openapi({
-    description:
-      'How often this mode stops to ask the person, as the runtime measures its own behavior. ' +
-      'Where it disagrees with `stop`’s canonical expectation (`ask`→always, `act`→when-risky, ' +
-      '`autonomy`→never) the surface says so out loud rather than hiding the difference.',
-  }),
-  reach: z.enum(['read', 'edit', 'workspace', 'everything']).openapi({
-    description:
-      'How far this mode’s actions can reach, whether or not it asks first: `read` (nothing ' +
-      'changes), `edit` (project files), `workspace` (files and commands inside the project), ' +
-      '`everything` (no sandbox — the whole machine and the network). With `asks`, decides how ' +
-      'loudly a client marks the mode: never-asking plus everything-reaching is the one ' +
-      'combination that earns red.',
-  }),
-  axis: z
-    .enum(['trust', 'working'])
-    .optional()
-    .openapi({
-      description:
-        'Which question this mode answers: `trust` (how much the agent may do before it checks with you — ' +
-        'the modes the three dial positions select between) or `working` (how it goes about the ' +
-        'work, whatever the trust level, e.g. Claude’s `plan`). **Absent means `trust`**, so a ' +
-        'runtime that says nothing gets the common answer and keeps its place on the dial. ' +
-        'Declare `working` only for a mode that is not a point on the trust axis at all.',
-    }),
-  native: z
-    .string()
-    .optional()
-    .openapi({
-      description:
-        'The runtime’s own name for this mode when it differs from `id` — e.g. Codex’s ' +
-        '`workspace-write`. Shown in detail views; absent when the id is the native name.',
-    }),
-});
-
-const RuntimeCapabilitiesSchema = z.object({
-  type: z.string().openapi({ description: 'Runtime identifier, e.g. claude-code' }),
-  supportsToolApproval: z.boolean(),
-  supportsCostTracking: z.boolean(),
-  supportsResume: z.boolean(),
-  supportsMcp: z.boolean(),
-  supportsManagedMcpServers: z.boolean().openapi({
-    description:
-      'Whether DorkOS can inject the agent’s own managed MCP servers into its sessions (distinct from the in-process DorkOS tool server, `supportsMcp`).',
-  }),
-  supportsQuestionPrompt: z.boolean(),
-  supportsPlugins: z.boolean().openapi({
-    description: 'Whether this runtime can load plugins.',
-  }),
-  supportsAccounts: z.boolean().openapi({
-    description:
-      'Whether this runtime can run sessions on more than one registered billing account. The account chip, dots and badge show only when this is true and two or more accounts are registered.',
-  }),
-  credits: z
-    .object({
-      protocol: z.enum(RUNTIME_CREDITS_PROTOCOLS),
-      scope: z.enum(['conversation', 'runtime']).openapi({
-        description:
-          'What a change of the credits choice reaches: `conversation` — new conversations follow it and one already going stays on what it started on; `runtime` — the whole runtime moves, so a switch is refused while it is in the middle of a reply.',
-      }),
-      caveat: z.string().optional().openapi({
-        description:
-          'What a person does not get on credits that they would on their own sign-in, as one sentence shown beside the choice. Absent when nothing is missing.',
-      }),
-    })
-    .optional()
-    .openapi({
-      description:
-        'Whether this runtime can run a turn on DorkOS credits, the request format it speaks to the credits endpoint, and what a change of the choice reaches (ADRs 261001-000811, 261002-221210). Absent means no: the server hands a credits token only to a runtime that declares this, and offers it only while the endpoint serves its format.',
-    }),
-  permissionModes: z
-    .object({
-      supported: z.boolean(),
-      default: z.string().optional().openapi({
-        description:
-          'Mode id used when a session has no stored preference. Always one of `values[].id`. Absent when the runtime declares none.',
-      }),
-      values: z.array(PermissionModeDescriptorSchema),
-    })
-    .openapi({
-      description:
-        'Structured permission-mode capability. `supported: false, values: []` means no picker is shown.',
-    }),
-  settings: z
-    .object({
-      configSection: z.string().nullable().openapi({
-        description:
-          'Key of this runtime’s section under `runtimes.*` in user config (`claudeCode`, `codex`, `opencode`). `null` when the runtime has no config section, in which case it never appears in `executionDefaults.perRuntime`.',
-      }),
-      supportsEffort: z.boolean().openapi({
-        description:
-          'Whether this runtime takes a reasoning-effort setting at all. Per-model support is a separate, catalog-level fact on `ModelOption.supportsEffort`.',
-      }),
-      sections: z.array(z.object({ kind: z.string() })).openapi({
-        description:
-          'Ordered bespoke settings sections the runtime declares, by renderer kind (`claude-accounts`, `opencode-power-source`). Unknown kinds render nothing.',
-      }),
-    })
-    .openapi({
-      description:
-        'Static settings declaration: which config section holds this runtime’s defaults, whether it takes effort, and which bespoke sections its settings card renders.',
-    }),
-  features: z.record(z.string(), z.unknown()).openapi({
-    description: 'Runtime-specific extension point; see ADR 0256.',
-  }),
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/capabilities',
-  tags: ['Capabilities'],
-  summary: 'Get runtime capabilities',
-  description:
-    'Returns capabilities for all registered runtimes, keyed by type string, ' +
-    'along with the default runtime type.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Runtime capabilities',
-      content: {
-        'application/json': {
-          schema: z.object({
-            capabilities: z.record(z.string(), RuntimeCapabilitiesSchema),
-            defaultRuntime: z.string(),
-          }),
-        },
-      },
-    },
   },
 });
 
@@ -1513,39 +1319,6 @@ registry.registerPath({
       '`not_found`: no such file, a folder, or a computer that serves no previews'
     ),
     500: problemResponse('`internal_error`: the file could not be read'),
-  },
-});
-
-// --- Commands ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/commands',
-  tags: ['Commands'],
-  summary: 'List all slash commands',
-  description:
-    'The slash commands and skills the resolved runtime offers, in its own order, a page at a ' +
-    'time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, ' +
-    '`sessionId` and `runtime`. Send `refresh` on the first page only. A command added or ' +
-    'removed while paging can repeat or be missed.',
-  request: {
-    query: CommandsQuerySchema.extend(PageQuerySchema.shape),
-  },
-  responses: {
-    200: {
-      description: 'One page of the command registry',
-      content: {
-        'application/json': {
-          schema: CommandRegistrySchema.extend({ nextCursor: nextCursorOutput }),
-        },
-      },
-    },
-    400: problemResponse(
-      '`invalid_request`: the query failed its checks, names no known runtime, or the cursor ' +
-        'was not given by this list'
-    ),
-    403: problemResponse('`outside_boundary`: `cwd` is outside the folders DorkOS may use'),
-    500: problemResponse('`internal_error`: the commands could not be listed'),
   },
 });
 
@@ -5599,44 +5372,7 @@ registry.registerPath({
 });
 
 // --- Team (spec `identity-consistency` §W2.2, ADR 260806-222535) ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/team',
-  tags: ['Team'],
-  summary: 'List every identity on this install',
-  description:
-    'One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). ' +
-    'It writes nothing and mints nothing: every id it returns already existed, which is why there ' +
-    'is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator ' +
-    'reading it, under their real name rather than the room-scoped `You` — and `person.email` is ' +
-    'carried on that row and no other. `ownerId` is derived at read time: the operator on every ' +
-    'locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` ' +
-    'restates `healthStatus === "active"`, which the mesh defines as "seen within the last hour" — ' +
-    'it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than ' +
-    'just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each ' +
-    'contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot ' +
-    'say your name still lists your agents and this endpoint has no 500 path through its sources. ' +
-    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page ' +
-    'at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` ' +
-    'rides every page. A member added or removed while paging can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    400: problemResponse(
-      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
-        'was not given by this list'
-    ),
-    200: {
-      description: 'One page of the roster: the operator first, then people, then agents',
-      content: {
-        'application/json': {
-          schema: TeamRosterResponseSchema.extend({ nextCursor: nextCursorOutput }),
-        },
-      },
-    },
-    500: problemResponse('The roster itself could not be assembled (not a per-source failure)'),
-  },
-});
+// The roster (`GET /api/team`) is `team.list`, a capability the mount serves (DOR-4978).
 
 registry.registerPath({
   method: 'get',
