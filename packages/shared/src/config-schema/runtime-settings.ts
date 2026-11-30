@@ -422,6 +422,12 @@ export const RuntimesConfigSchema = z
      */
     maxAgentChats: z.number().int().min(1).max(64).default(8),
     /**
+     * Whether an automatic account move may put agent work on a runtime's main
+     * sign-in (DOR-5190). Ships off: the main sign-in is kept for the person's
+     * own work, and an agent with nowhere else to go waits, saying so.
+     */
+    agentsUseMainSignIn: z.boolean().default(false),
+    /**
      * The machine-wide wait every agent's heavy shell jobs pass through, on every
      * runtime (DOR-4209). See {@link LoadGateSettingsSchema}.
      */
@@ -531,6 +537,7 @@ export const RuntimesConfigSchema = z
     default: 'claude-code',
     defaultTrustStop: 'autonomy' as const,
     maxAgentChats: 8,
+    agentsUseMainSignIn: false,
     loadGate: loadGateDefaults(),
     doe: { enabled: true, inference: null, defaultModel: null, defaultTrustStop: null },
     claudeCode: {

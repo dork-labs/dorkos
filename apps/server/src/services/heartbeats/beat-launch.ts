@@ -47,7 +47,7 @@ export interface BeatLaunchRequest {
   content: string;
   /**
    * The account a NEW beat chat starts on, when its own is out of usage
-   * (`beat-seat.ts`). Honoured only by the send that creates the chat.
+   * (`beat-accounts.ts`). Honoured only by the send that creates the chat.
    */
   account?: string;
   /** The ceiling the beat carries when it reads words written under a turn mark (DOR-3036). */

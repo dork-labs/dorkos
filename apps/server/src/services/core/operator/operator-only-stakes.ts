@@ -199,6 +199,9 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       // Whether an agent may start work on this account by naming it (DOR-5033):
       // an agent setting it would open the account to its own spending.
       'runtimes.claudeCode.accounts[].agentsMayPick',
+      // Whether an automatic move may put agent work on the person's main
+      // sign-in (DOR-5190): an agent would be granting itself that account.
+      'runtimes.agentsUseMainSignIn',
       'runtimes.claudeCode.defaultAccountOnlyProjects',
       'runtimes.claudeCode.projectAccounts',
       // Company certificates the desktop app trusts (DOR-3361): key material

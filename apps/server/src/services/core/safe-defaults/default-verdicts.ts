@@ -461,6 +461,9 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   // Spin-off chats running at once: the fixed number it was before it became a
   // setting (DOR-3413), a real bound at its default.
   'runtimes.maxAgentChats': 8,
+  // An automatic account move keeps agent work off the main sign-in (DOR-5190):
+  // the person's own account stays theirs unless they allow it.
+  'runtimes.agentsUseMainSignIn': false,
   // The load gate (DOR-4209): on, at a real bound on how busy the machine may
   // be and how many heavy jobs run at once, with nothing taken off the built-in
   // heavy list. The hard cap is the point a held job runs anyway, so a LONGER

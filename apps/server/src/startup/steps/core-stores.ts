@@ -203,6 +203,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
             knownChatCwd(db, sessionId)
           ),
         machineFull: isAgentLaunchCapFull,
+        // Read at each start, so a change in Settings applies to the next one (DOR-5190).
+        mainForAgents: () => configManager.get('runtimes')?.agentsUseMainSignIn === true,
       },
     },
     onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),

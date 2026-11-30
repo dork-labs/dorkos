@@ -90,6 +90,7 @@ export {
   type RunWatchFilter,
   type SpaceRefusalReason,
   type AccountMove,
+  type AccountOutlook,
   type BuiltTurn,
   type WordSource,
 } from './turn-port.js';
@@ -261,6 +262,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   const port: SpaceTurnPort = new SpaceTurnPort({
     runs: store,
     effects,
+    accountSettings: () => ({ mainForAgents: admissionSources.mainForAgents?.() === true }),
     ...(agentHome ? { agentHome } : {}),
     computer: computer ?? getComputerTurnPort,
     queueRowExists,

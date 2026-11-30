@@ -307,3 +307,36 @@ describe('a scheduled run’s account wait is bounded', () => {
     expect(history).toMatchObject({ id: run.id, status: 'skipped', error: NO_ACCOUNT_ROOM_LINE });
   });
 });
+
+describe('the account outlook a caller asks before it starts', () => {
+  const probe = { sessionId: 'chat-beat', runtime: 'claude-code', cwd: '/demo/agents/juno' };
+
+  it('keeps a chat that runs on an account, unless the caller would open a fresh one', async () => {
+    facts = {
+      ledger: true,
+      chatOpen: true,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [account('orchard')],
+    };
+    const port = turnPort()!;
+    expect(await port.accountOutlook({ ...probe, pinned: false })).toEqual({ kind: 'stay' });
+    expect(await port.accountOutlook({ ...probe, pinned: false, freshChat: true })).toEqual({
+      kind: 'move',
+      to: { id: 'orchard', label: 'orchard' },
+    });
+  });
+
+  it('says when only the main sign-in had room, and when the soonest account is back', async () => {
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [account('home', { main: true })],
+    };
+    expect(await turnPort()!.accountOutlook({ ...probe, pinned: false })).toEqual({
+      kind: 'none',
+      until: RESET,
+      onlyMainHadRoom: true,
+    });
+  });
+});

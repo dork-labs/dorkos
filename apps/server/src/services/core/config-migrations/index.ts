@@ -76,6 +76,7 @@ import {
   seedLoadGate,
   markSlotlessApprovals,
   seedAgentsMayPickOff,
+  seedAgentsUseMainSignInOff,
 } from './v0-90-onward.js';
 
 /**
@@ -1211,4 +1212,11 @@ export const CONFIG_MIGRATIONS = {
       });
     }
   },
+  // v0.144.0 is the newest tag, so this opens 0.145.0. Frozen from merge;
+  // anything further opens `'0.146.0'`.
+  //
+  // Writes `runtimes.agentsUseMainSignIn: false` where the stored `runtimes`
+  // section lacks it, and touches nothing else (DOR-5190). Absent already reads
+  // as off; this puts the choice on disk. See `seedAgentsUseMainSignInOff`.
+  '0.145.0': seedAgentsUseMainSignInOff,
 } as const;

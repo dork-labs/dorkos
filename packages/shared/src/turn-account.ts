@@ -82,6 +82,12 @@ export type TurnAccountFacts =
       others: readonly AccountFact[];
     };
 
+/** A question with its runtime and folder resolved, as a computer's reader takes it. */
+export type ResolvedAccountFactsQuestion = TurnAccountFactsQuestion & {
+  runtime: string;
+  cwd: string;
+};
+
 /** The answer when nothing is known. */
 export const NO_ACCOUNT_LEDGER: TurnAccountFacts = { ledger: false };
 
@@ -89,10 +95,10 @@ export const NO_ACCOUNT_LEDGER: TurnAccountFacts = { ledger: false };
 export interface TurnAccountFactsQuestion {
   /** The chat the run runs in. */
   sessionId: string;
-  /** The runtime it runs on. */
-  runtime: string;
-  /** Where it runs. */
-  cwd: string;
+  /** The runtime it runs on; when absent, the computer resolves the chat's or its agent's. */
+  runtime?: string;
+  /** Where it runs; when absent, its agent's folder. */
+  cwd?: string;
   /** The account its caller hinted, if any. */
   accountHint?: string;
   /** The agent it runs as, by Mesh id, if any. */
@@ -104,6 +110,14 @@ export const ACCOUNT_WAIT_ENDED = 'account_out_expired';
 
 /** Why a run waiting for an account ended: its caller had a newer run (a task's next fire). */
 export const ACCOUNT_WAIT_SUPERSEDED = 'account_out_superseded';
+
+/**
+ * The line an agent's work says when only the main sign-in had room
+ * (DOR-5190): it is kept for the person's own work, and the setting lets
+ * agents use it.
+ */
+export const MAIN_SIGN_IN_KEPT_LINE =
+  'Your main sign-in has room and is kept for your own work. To let agents use it, run `dorkos config set runtimes.agentsUseMainSignIn true`.';
 
 // === The rule ===
 
