@@ -16,6 +16,7 @@ import {
   desc,
   eq,
   isNotNull,
+  isNull,
   type ChatLinkRow,
   type Db,
   type DbTransaction,
@@ -106,6 +107,21 @@ export class ChatLinkStore {
       tx.update(chatLinks).set({ seed: null }).where(eq(chatLinks.toSessionId, sessionId)).run();
       return { seedContext: row.seed, runtime: row.runtime };
     });
+  }
+
+  /**
+   * Put a taken seed back, for a first message cancelled before the chat's
+   * first turn. Only onto the chat's own link, and only while it holds none.
+   *
+   * @param sessionId - The new chat.
+   * @param seed - The seed its cancelled message carried.
+   */
+  returnSeed(sessionId: string, seed: string): void {
+    this.db
+      .update(chatLinks)
+      .set({ seed: capped(seed) })
+      .where(and(eq(chatLinks.toSessionId, sessionId), isNull(chatLinks.seed)))
+      .run();
   }
 
   /**

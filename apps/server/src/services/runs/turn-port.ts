@@ -236,6 +236,12 @@ export interface SpaceTurnPortDeps {
    * keeps it until then. Absent, nothing is taken.
    */
   takeSeed?: (sessionId: string) => { seedContext: string; runtime: string } | undefined;
+  /**
+   * Put back a seed {@link takeSeed} moved into a run that was cancelled
+   * before the chat ever had a turn, so the next first message carries it.
+   * Called inside the transaction that cancels the run.
+   */
+  returnSeed?: (sessionId: string, seedContext: string) => void;
 }
 
 /** How a room reads its turn: the chat's events of that run's turn, then its end. */
@@ -372,6 +378,23 @@ export class SpaceTurnPort {
     if (start.origin.kind !== 'interactive' || start.seedContext !== undefined) return start;
     const taken = this.deps.takeSeed?.(start.sessionId);
     return taken ? { ...start, seedContext: taken.seedContext, runtime: taken.runtime } : start;
+  }
+
+  /**
+   * A person's message was cancelled before its turn (refused at the door,
+   * withdrawn, lost): while the chat has never had a turn, a seed it carried
+   * goes back where {@link SpaceTurnPortDeps.takeSeed} took it from. Inside
+   * the cancelling transaction, before the run's start loses its seed.
+   *
+   * @param run - The run, `cancelled`.
+   */
+  cancelledBeforeTurn(run: TurnRun): void {
+    if (run.origin?.kind !== 'interactive' || !this.deps.returnSeed) return;
+    const seed = (this.deps.effects.openStartOf(run.id)?.payload as { seedContext?: unknown })
+      ?.seedContext;
+    if (typeof seed !== 'string') return;
+    if (this.deps.runs.listForChat(run.sessionId).some((r) => r.startedAt !== null)) return;
+    this.deps.returnSeed(run.sessionId, seed);
   }
 
   /**

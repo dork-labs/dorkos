@@ -81,6 +81,8 @@ export class StartTurns implements HandedStarts {
    */
   onRunMoved(run: TurnRun, from: RunStatus): void {
     const to = run.status;
+    // A moved chat's seed goes back before the start that held it ends.
+    if (to === 'cancelled') this.port()?.cancelledBeforeTurn(run);
     if (to === 'started' || to === 'superseded' || to === 'cancelled') {
       this.effects.endStartOf(run.id, 'done', { runStatus: to });
     }

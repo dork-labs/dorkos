@@ -218,6 +218,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   const runs = installRunRecord(db, {
     epoch: ulid(),
     takeSeed: (sessionId) => chatLinks.takeSeed(sessionId),
+    returnSeed: (sessionId, seed) => chatLinks.returnSeed(sessionId, seed),
     // The turn port's door (spec §3.1, §3.5): Mesh and the pause service are
     // read at call time, since both start later in boot.
     agentHome: () => {

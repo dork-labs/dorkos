@@ -169,6 +169,8 @@ export interface RunRecordOptions {
   roomSlots?: () => RoomSlotSeat | undefined;
   /** A person's move's saved seed, taken with the chat's first message (`SpaceTurnPortDeps.takeSeed`). */
   takeSeed?: SpaceTurnPortDeps['takeSeed'];
+  /** A cancelled first message's seed, put back (`SpaceTurnPortDeps.returnSeed`). */
+  returnSeed?: SpaceTurnPortDeps['returnSeed'];
   recovery?: Pick<
     RunRecoveryDeps,
     'capabilitiesOf' | 'runtimeOf' | 'settledElsewhere' | 'ceilingOf' | 'cwdOf' | 'reportLost'
@@ -193,6 +195,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     recovery: recoveryDeps,
     roomSlots,
     takeSeed,
+    returnSeed,
     ...storeOpts
   } = opts;
   // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
@@ -270,6 +273,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     sessionEvents: watchRunSessionEvents,
     waitsOnPerson: runTurnWaitsOnPerson,
     ...(takeSeed ? { takeSeed } : {}),
+    ...(returnSeed ? { returnSeed } : {}),
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {
