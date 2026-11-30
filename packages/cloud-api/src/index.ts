@@ -34,7 +34,6 @@ export * from './remote-enrolment.js';
 export * from './remote-paths.js';
 export * from './communities.js';
 export * from './hub-assignment.js';
-export * from './published-pages.js';
 export * from './agent-computers.js';
 export * from './community-seats.js';
 export * from './hub-wake.js';
