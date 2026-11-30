@@ -658,8 +658,7 @@ describe('honoMcpAuth — the key refusal points where keys really are (QA S2)',
   const LOGIN_OFF =
     'Unauthorized. Other devices need a personal API key. ' +
     'Make one in DorkOS: Settings → Login & security → Programs ' +
-    "(turn on the local password first if Programs isn't there). " +
-    'Send it as "Authorization: Bearer <key>".';
+    '(turn on the local password first if Programs isn\'t there). Send it as "Authorization: Bearer <key>".';
   const SERVER_KEY = 'Unauthorized. Send this server\'s API key as "Authorization: Bearer <key>".';
 
   async function refusalTo(from: Origin, surface: McpAuthSurface = 'mcp'): Promise<string> {
