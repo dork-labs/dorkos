@@ -39,6 +39,7 @@ import {
   buildTurnDeps,
 } from './state.js';
 import {
+  endStoppedLaunch,
   holdInQueue,
   parkDispatch,
   reparkBehindLiveRun,
@@ -61,7 +62,7 @@ import { joinWaitingChatRows } from './join-chat-rows.js';
 import { withRunTurn } from './turn-deps.js';
 import { isOwnersCleanSend } from './owner-send.js';
 import { withKeptCeiling } from './carried-limits.js';
-import { feedRun, launchVerdictOf } from './run-feed.js';
+import { feedRun, launchVerdictOf, runStopAsked } from './run-feed.js';
 import { forgetHeldRuns, holdRun, releaseRun } from '../turn-port/facts.js';
 import {
   putBackForPause,
@@ -279,8 +280,12 @@ export function launchDispatchInner(
   // exit releases it through `clearIfOurs`, the settle only after its run ended.
   if (plan.runId !== undefined) holdRun(plan.runId);
   try {
+    // A rowless run's saved stop is read last before its runtime (DOR-5562).
+    const runId = plan.runId;
+    const rowless = !getMessageQueueStore()?.get(messageId);
     started = triggerTurn({
       sessionId: plan.sessionId,
+      ...(runId !== undefined && rowless ? { stopAsked: () => runStopAsked(runId) } : {}),
       ...(turn.turnStarter !== undefined ? { turnStarter: turn.turnStarter } : {}),
       clientId,
       // The ROW's words, not the ones the plan was built with: a message that
@@ -470,6 +475,11 @@ export function launchDispatchInner(
       // Whatever happens now, it is no longer waiting on background work.
       if (setQueuedWaitingOn(messageId, undefined)) emitQueueUpdate(sessionKey);
       if (result.suspended) {
+        clearIfOurs();
+        return result;
+      }
+      if (result.stopped) {
+        endStoppedLaunch(plan);
         clearIfOurs();
         return result;
       }
