@@ -31,6 +31,7 @@ import { authorizeStreamUpgrade } from '../../streams/stream-upgrade-auth.js';
 import { decideMcpAuth } from '../../../../middleware/mcp-auth.js';
 import { env } from '../../../../env.js';
 import { resolveAgentIdentityFromHeaders } from '../../../../middleware/agent-identity.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';

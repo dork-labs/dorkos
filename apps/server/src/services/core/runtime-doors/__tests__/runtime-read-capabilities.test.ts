@@ -18,6 +18,7 @@ import {
   setRuntimeSettingsReader,
   type RuntimeSettingsReader,
 } from '../runtime-read-capabilities.js';
+import { useProgramKeys } from '../../../../http/__tests__/program-keys.js';
 
 const SECRET = 'sk-fixture-never-echo-9f3a';
 
@@ -56,6 +57,9 @@ afterAll(() => {
   setRuntimeSettingsReader(undefined);
   rmSync(dorkHome, { recursive: true, force: true });
 });
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'fixture-token', keyId: 'key-fixture-token', userId: 'user-program' }]);
 
 describe('the runtime setup reads', () => {
   it('are person-only: an agent and a bearer are refused on every path', async () => {

@@ -1,16 +1,12 @@
 import os from 'node:os';
-import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import path from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import {
-  handlePing,
-  handleGetServerInfo,
-  createGetSessionCountHandler,
-  createGetAgentHandler,
-  createDorkOsToolServer,
-} from '../../runtimes/claude-code/mcp-tools/index.js';
+import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
+import { getCoreTools } from '../operator/agent-tools/core-tools.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 import {
   createCreateScheduleHandler,
   createGetRunHistoryHandler,
@@ -96,6 +92,7 @@ function makeMockDeps(overrides: { listSessions?: ReturnType<typeof vi.fn> } = {
     } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/test/cwd',
     dorkHome: TASKS_HOME,
+    coreReach: createCoreToolReach(),
   };
 }
 
@@ -139,6 +136,17 @@ function makeTasksDeps(
     tasksReach: createTaskToolReach(),
   };
 }
+
+/** One core tool's handler, from the definitions the capabilities run (C9b). */
+const coreTool = (deps: AgentToolDeps, name: string) =>
+  getCoreTools(deps).find((t) => t.name === name)!.handler as unknown as (
+    args: Record<string, unknown>
+  ) => ReturnType<ReturnType<typeof getCoreTools>[number]['handler']>;
+const handlePing = () => coreTool(makeMockDeps(), 'ping')({});
+const handleGetServerInfo = (args: Record<string, unknown>) =>
+  coreTool(makeMockDeps(), 'get_server_info')(args);
+const createGetSessionCountHandler = (deps: AgentToolDeps) => coreTool(deps, 'get_session_count');
+const createGetAgentHandler = (deps: AgentToolDeps) => coreTool(deps, 'get_agent');
 
 describe('MCP Tool Handlers', () => {
   describe('handlePing', () => {
@@ -413,12 +421,14 @@ describe('MCP Tool Handlers', () => {
   });
 
   describe('createDorkOsToolServer', () => {
-    it('registers 56 tools including the five document-channel verbs', () => {
+    it('registers 64 tools including the five document-channel verbs', () => {
       // Regression guard against accidental tool omissions or additions. The
       // count changes on purpose when a tool is added or retired; the history
       // of each step is in this file's git log.
       const server = createDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
-      expect(server.tools).toHaveLength(56);
+      // +8 (C9b-5): the agent directory tools are listed with no registry handed in, since
+      // Mesh has no switch; each answers that the directory is off.
+      expect(server.tools).toHaveLength(64);
       for (const name of [
         'configure_doc_channel',
         'approve_doc_route',

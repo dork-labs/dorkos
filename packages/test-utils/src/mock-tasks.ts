@@ -4,7 +4,7 @@
  *
  * @module test-utils/mock-tasks
  */
-import type { Task, TaskRun } from '@dorkos/shared/types';
+import type { Task, TaskRun, TaskRunPage } from '@dorkos/shared/types';
 
 /** Create a mock Task with sensible defaults. */
 export function createMockSchedule(overrides: Partial<Task> = {}): Task {
@@ -71,4 +71,13 @@ export function createMockRun(overrides: Partial<TaskRun> = {}): TaskRun {
     createdAt: new Date().toISOString(),
     ...overrides,
   };
+}
+
+/**
+ * One last page of Task runs, as `Transport.listTaskRuns` answers (DOR-4982).
+ *
+ * @param runs - The runs on the page, newest first.
+ */
+export function runPage(runs: TaskRun[]): TaskRunPage {
+  return { runs, nextCursor: null };
 }

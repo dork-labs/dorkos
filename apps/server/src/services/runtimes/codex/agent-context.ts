@@ -12,7 +12,7 @@ import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
 import {
   renderBlockedAreaLines,
-  resolveToolVisibilityFor,
+  resolveBlockedAreasFor,
 } from '../shared/permission-tool-filter.js';
 import { CODEX_DORKOS_TOOL_PREFIX } from '../../core/tool-names/tool-names.js';
 
@@ -85,7 +85,7 @@ export async function buildCodexAgentContext(
     github,
     buildRoomToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
     buildBrowserToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
-    renderBlockedAreaLines((await resolveToolVisibilityFor(agentPath)).blockedAreas),
+    renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath)),
   ]
     .filter(Boolean)
     .join('\n\n');

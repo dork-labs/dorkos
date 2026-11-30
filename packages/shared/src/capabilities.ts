@@ -118,7 +118,7 @@ export interface McpSurface {
   /** Which MCP servers advertise this tool. */
   servers: McpServerId[];
   /**
-   * When `true`, this tool is derived into `READ_ONLY_MCP_TOOL_NAMES` — the set
+   * When `true`, this tool is derived into the server's tokenless read set — the set
    * reachable without the local token in login-off mode. Only ever set on
    * `observe`-tier tools; mutating tools must omit it.
    */
@@ -188,15 +188,16 @@ export const PERSON_ONLY_AGENT_HINTS = [
   'Agents scan for, register and remove agents with mesh_discover, mesh_register and mesh_unregister.',
   'Agents hide a folder from discovery with mesh_deny.',
   'Agents read a heartbeat with heartbeat_status.',
+  'Agents stop another chat with chat_stop.',
 ] as const;
 
 /** One of {@link PERSON_ONLY_AGENT_HINTS}. */
 export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
 /**
- * The caller bars a person-only capability may declare on its HTTP surface
+ * The caller bars a capability may declare on its HTTP surface
  * ({@link HttpSurface.callerBar}). A closed list: each value is one existing
- * check, run by the mount before the handler and before the input is read.
+ * check, run before the handler and before the input is read, on every door.
  *
  * - `account-decision`: who may make an account decision about this install's
  *   connections (`lib/http/account-decision-bar.ts`): a page on a trusted origin,
@@ -207,8 +208,9 @@ export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
  *   set, never an agent identity or an approval token, and with login on, a
  *   browser session (so an API key alone is refused). With login off, a caller
  *   presenting a key and no agent identity passes, as those routes always let it.
+ * - `chat-turn`: only a chat's own live turn, by its verified agent token (`chat-turn-bar.ts`).
  */
-export type HttpCallerBar = 'account-decision' | 'person';
+export type HttpCallerBar = 'account-decision' | 'person' | 'chat-turn';
 
 /** The codes the person bar's origin and agent refusals answer with. */
 export type PersonBarCode = 'person_only' | 'operator_only';
@@ -312,18 +314,17 @@ export interface HttpSurface {
    */
   agentsUse?: PersonOnlyAgentHint;
   /**
-   * The caller bar the mount runs before the handler, on this path and on
-   * `POST /api/capabilities/{id}/invoke` alike. Declared here, never chosen
-   * from the input or the request. Only with `audience: 'person'` and no MCP
-   * surface. See {@link HttpCallerBar}.
+   * The caller bar run before the handler, on this path and on `POST
+   * /api/capabilities/{id}/invoke` alike. Declared here, never chosen from the
+   * input or the request, and never with an MCP surface. See {@link HttpCallerBar}.
    *
-   * - `account-decision`: the handler reads the server-owned owner as
-   *   `context.ownerAuthority`.
-   * - `person`: the bar stands in for the audience's own check, so with login
-   *   off a caller with an API key and no agent identity is let through (the
-   *   person bar always allowed it; with login on only a browser session
-   *   passes). Such a caller is never given a person's authority: the handler
-   *   reads only the bar's own pass, `context.personBar`.
+   * - `account-decision` (with `audience: 'person'`): the handler reads the
+   *   server-owned owner as `context.ownerAuthority`.
+   * - `person` (with `audience: 'person'`): it stands in for the audience's own
+   *   check, so with login off a caller with an API key and no agent identity is
+   *   let through. It never gets a person's authority: the handler reads only
+   *   the bar's own pass, `context.personBar`.
+   * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    */
   callerBar?: HttpCallerBar;
   /**

@@ -17,15 +17,12 @@
  *
  * ## Only a chat's own turn, right now
  *
- * Refused as `NOT_A_CHAT_TURN`: no identity (a person, a program key), an
- * inactive one, a token that names no chat (minted before DOR-5264, after a
- * restart, an evicted entry, OpenCode and Doe, which mint none), a chat
- * that is not mid-turn, and a chat whose agent is not the token's. Mid-turn
- * asks the run record for a live run first, and the chat's projector (a turn
- * open, or held on a person) only for a turn the run record does not hold
- * yet, so a script left in a background shell after its turn ended is
- * refused. The chat is resolved through recorded
- * re-keys, so a re-keyed chat's links land on its current id.
+ * Refused as `NOT_A_CHAT_TURN` by the shared check (`callerChatOf`,
+ * `core/capabilities/context/caller-chat.ts`), the same one the `chat-turn` caller
+ * bar runs: no identity, an inactive one, a token that names no chat, a chat
+ * that is not mid-turn, and a chat whose agent is not the token's. The chat is
+ * resolved through recorded re-keys, so a re-keyed chat's links land on its
+ * current id.
  *
  * ## References
  *
@@ -43,40 +40,25 @@
 import { z } from 'zod';
 import { entityRef, parseEntityRef, type EntityRef } from '@dorkos/shared/entity-ref';
 import {
+  callerChatOf,
   CapabilityToolError,
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
-import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
+import type { ChatTurnPorts } from '../core/capabilities/context/caller-chat.js';
 import type { TurnMarks } from '../core/turn-power/turn-marks.js';
 import type { WorkLinkStore } from './work-link-store.js';
 
 /** The most tickets one call records. */
 export const RECORD_PR_MAX_TICKETS = 25;
 
-/** A chat's live run, as the run record holds it. */
-export interface LiveRun {
-  /** The Mesh id of the agent it runs for, or `null` when unrecorded. */
-  agentId: string | null;
-}
-
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
-    /** What `work-graph.record-pr` reads (DOR-5264). */
-    workGraphDeps?: {
+    /** What `work-graph.record-pr` reads (DOR-5264): the chat-turn check's reads, and these. */
+    workGraphDeps?: ChatTurnPorts & {
       /** The installed link store, or `null` before startup installs it. */
       store(): WorkLinkStore | null;
-      /** The Mesh id of the agent rooted at a path. */
-      agentIdForPath(agentPath: string): string | undefined;
-      /** The chat's current id, through recorded re-keys. */
-      resolveChat(chatId: string): string;
-      /** The chat's live run, or `undefined` when the run record holds none (or is not installed). */
-      liveRun(chatId: string): LiveRun | undefined;
-      /** Whether the chat's projector shows a turn open or held on a person. */
-      projectorBusy(chatId: string): boolean;
-      /** The agent home the chat belongs to, from server-held state. */
-      chatAgentPath(chatId: string): Promise<string | undefined>;
       /** The marks the chat's running turn carries. */
       marksOf(chatId: string, agentPath: string): TurnMarks;
     };
@@ -93,41 +75,6 @@ function notAChatTurn(why: string): CapabilityToolError {
     code: 'NOT_A_CHAT_TURN',
     error: `Only a DorkOS chat's own turn can record this: ${why}`,
   });
-}
-
-/**
- * The chat behind this call and the agent home it runs for, from server-held
- * state only. Throws `NOT_A_CHAT_TURN` for every caller that is not a chat's
- * own live turn.
- */
-async function callerChatOf(
-  graph: ReturnType<typeof requireDeps>,
-  context: CapabilityHandlerContext
-): Promise<{ chatId: string; agentPath: string }> {
-  const identity = context.identity;
-  if (!identity) throw notAChatTurn('no agent token was presented.');
-  if (identity.inactive) throw notAChatTurn('this agent token is no longer active.');
-  const bound = identity.chatId;
-  if (!bound) throw notAChatTurn('this agent token names no chat.');
-  // Read, not trusted: a principal that names another chat only ever adds a
-  // refusal, so its authenticity does not decide anything here.
-  const claims = context.serverPrincipal?.claims;
-  const principalChat = claims?.kind === 'runtime' ? claims.canonicalSessionId : undefined;
-  for (const other of [context.sessionId, principalChat]) {
-    if (other !== undefined && graph.resolveChat(other) !== graph.resolveChat(bound))
-      throw notAChatTurn('the call names a different chat than its token.');
-  }
-  const chatId = graph.resolveChat(bound);
-  const agentId = graph.agentIdForPath(identity.agentPath);
-  if (!agentId) throw notAChatTurn('this agent is not registered.');
-  // The run record first; a turn it does not hold yet (a task's, a relay's) only
-  // through the chat's projector.
-  const run = graph.liveRun(chatId);
-  if (!run && !graph.projectorBusy(chatId)) throw notAChatTurn('the chat is not mid-turn.');
-  if (run && run.agentId !== agentId) throw notAChatTurn("the chat's turn runs for another agent.");
-  if ((await graph.chatAgentPath(chatId)) !== identity.agentPath)
-    throw notAChatTurn('the chat belongs to another agent.');
-  return { chatId, agentPath: identity.agentPath };
 }
 
 const RefusedTicketSchema = z.object({ ref: z.string(), reason: z.string() });
@@ -169,7 +116,9 @@ export const workGraphDomain: CapabilityDomain = {
       surfaces: {},
       invoke: async (deps, input, context) => {
         const graph = requireDeps(deps);
-        const { chatId, agentPath } = await callerChatOf(graph, context);
+        const caller = await callerChatOf(graph, context);
+        if (!caller.ok) throw notAChatTurn(caller.why);
+        const { chatId, agentPath } = caller;
         const pr = parseEntityRef(input.pr);
         if (!pr.ok || pr.value.kind !== 'pr')
           throw new CapabilityToolError({

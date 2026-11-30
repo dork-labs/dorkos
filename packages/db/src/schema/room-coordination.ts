@@ -125,7 +125,11 @@ export const roomSeatMoves = sqliteTable(
   (table) => [index('idx_room_seat_moves_at').on(table.movedAt)]
 );
 
-/** Public handoff source, outcome and terminal notice outbox. No private-seat replay policy. */
+/**
+ * Public handoff source, outcome and terminal notice outbox. No private-seat replay policy. Which
+ * boot may carry a row out is the outbox worker's lease on its `deliver_room_handoff` effect
+ * (`turn_effects`, keyed `handoff:<id>`; spec `turns-survive-restarts` §6.5).
+ */
 export const roomHandoffOutbox = sqliteTable(
   'room_handoff_outbox',
   {
@@ -151,7 +155,6 @@ export const roomHandoffOutbox = sqliteTable(
         'quarantined',
       ],
     }).notNull(),
-    bootOwner: text('boot_owner'),
     dispatchId: text('dispatch_id'),
     postedEntryId: text('posted_entry_id'),
     postedSeq: integer('posted_seq'),
@@ -172,7 +175,11 @@ export const roomHandoffOutbox = sqliteTable(
   ]
 );
 
-/** Completed-work reports owned by the hand-off outbox; their authority differs from new drafts. */
+/**
+ * Completed-work reports owned by the hand-off outbox; their authority differs from new drafts.
+ * Which boot may carry a row out is the worker's lease on its `report_to_parent` effect
+ * (`turn_effects`, keyed `report:<id>`).
+ */
 export const roomReportOutbox = sqliteTable(
   'room_report_outbox',
   {
@@ -196,7 +203,6 @@ export const roomReportOutbox = sqliteTable(
     }).notNull(),
     enqueuedAt: integer('enqueued_at').notNull(),
     waitDeadlineAt: integer('wait_deadline_at'),
-    bootOwner: text('boot_owner'),
     terminalReason: text('terminal_reason'),
     settledAt: integer('settled_at'),
     noticeState: text('notice_state', { enum: ['none', 'ready', 'accepted'] })

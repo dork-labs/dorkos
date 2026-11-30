@@ -11,6 +11,8 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { holdForStepUp } from './step-up-guard.js';
+import { answerPage } from '../lib/paging/hand-route-page.js';
+import { oldestFirstKey } from '../lib/paging/keyset-page.js';
 import type { LocalBrowserProfileStore } from '../services/session/local-browser/profile-store.js';
 
 /** What the profile routes need. */
@@ -44,7 +46,16 @@ export function mountLocalBrowserProfileRoutes(
   deps: LocalBrowserProfileRouteDeps
 ): void {
   const { profiles } = deps;
-  router.get('/profiles', (c) => c.json({ profiles: profiles.list() }));
+  // A page at a time, oldest first as they were made (DOR-4982). Only the owner
+  // at this computer reads them, so the cursor is plain.
+  router.get('/profiles', (c) =>
+    answerPage(c, {
+      list: 'local-browser-profiles',
+      noun: 'profiles',
+      read: () => profiles.list(),
+      keyOf: (profile) => oldestFirstKey([profile.createdAt, profile.id]),
+    })
+  );
   // Named profiles are cut for launch (DOR-4105): the panel can't show one, so no one may
   // make one. A hidden sign-in store is access the person can't see or remove.
   router.post('/profiles', (c) =>

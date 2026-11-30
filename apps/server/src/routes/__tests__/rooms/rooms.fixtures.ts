@@ -22,6 +22,7 @@ import {
 import { resetPermissionGate } from '../../../services/core/capabilities/index.js';
 import { initBoundary } from '../../../lib/boundary.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
+import '../../../__tests__/wire-member-directory.js';
 
 // The server's real routing: `/api/read-cursors` and the rooms routes answer
 // from the one app.

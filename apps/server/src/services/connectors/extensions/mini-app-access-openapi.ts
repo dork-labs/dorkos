@@ -37,8 +37,9 @@ export function registerMiniAppAccessOpenApi(registry: OpenAPIRegistry): void {
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/connectors/mini-app-access/{approvalId}/revoke',
+    method: 'delete',
+    path: '/api/connectors/mini-app-access/{approvalId}',
+    operationId: 'connectors.revoke_mini_app_access',
     tags: ['Connectors'],
     summary: "Take back a mini app's access to a connected app",
     description:

@@ -26,7 +26,14 @@ import {
   LEGACY_GATE_ACTION_IDS,
 } from '../declarations/gate-action.js';
 import { permissionActions } from '../../permissions/index.js';
-import { tasksAgentToolsDomain } from '../../../tasks/agent-tools/task-agent-capabilities.js';
+import {
+  TASKS_AGENT_TOOL_NAMES,
+  tasksAgentToolsDomain,
+} from '../../../tasks/agent-tools/task-agent-capabilities.js';
+import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
+import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
+import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
+import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   gatedTaskTools,
   taskToolRegistry,
@@ -55,26 +62,41 @@ function gated(gateActionId: string, toolName: string, id = 'probe.gated'): Capa
 }
 
 describe('term 1: a closed list', () => {
-  it('is the five tasks tools, frozen', () => {
+  it('is the moved tools, frozen: the tasks tools (C9a), then each C9b group in turn', () => {
     expect([...LEGACY_GATE_ACTION_IDS]).toEqual([
       'tasks_list',
       'tasks_create',
       'tasks_update',
       'tasks_delete',
       'tasks_get_run_history',
+      'ping',
+      'get_server_info',
+      'get_session_count',
+      'get_agent',
+      'relay_list_adapters',
+      'relay_enable_adapter',
+      'relay_disable_adapter',
+      'relay_reload_adapters',
+      'relay_get_trace',
+      'relay_get_metrics',
+      'mesh_discover',
+      'mesh_register',
+      'mesh_list',
+      'mesh_deny',
+      'mesh_unregister',
+      'mesh_status',
+      'mesh_inspect',
+      'mesh_query_topology',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
 
   it('refuses an id off the list', () => {
     expect(() =>
-      composeRegistry(
-        [{ name: 'probe', capabilities: [gated('mesh_unregister', 'mesh_unregister')] }],
-        {
-          logger: noopLogger,
-        }
-      )
-    ).toThrow(/may not be gated as "mesh_unregister"/);
+      composeRegistry([{ name: 'probe', capabilities: [gated('create_agent', 'create_agent')] }], {
+        logger: noopLogger,
+      })
+    ).toThrow(/may not be gated as "create_agent"/);
   });
 
   it('refuses an id that is not the capability’s own tool name', () => {
@@ -102,13 +124,38 @@ describe('term 1: a closed list', () => {
     ).toThrow(/duplicate MCP tool name "tasks_delete"/);
   });
 
-  it('is declared by exactly the five moved tools', () => {
-    expect(tasksAgentToolsDomain.capabilities.map((c) => [c.id, c.gateActionId])).toEqual([
+  it('is declared by exactly the moved tools', () => {
+    const moved = [
+      ...tasksAgentToolsDomain.capabilities,
+      ...coreAgentToolsDomain.capabilities,
+      ...relaySettingsAgentToolsDomain.capabilities,
+      ...relayTraceAgentToolsDomain.capabilities,
+      ...meshAgentToolsDomain.capabilities,
+    ];
+    expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
       ['tasks.create_task', 'tasks_create'],
       ['tasks.update_task', 'tasks_update'],
       ['tasks.delete_task', 'tasks_delete'],
       ['tasks.get_run_history', 'tasks_get_run_history'],
+      ['operator.ping_server', 'ping'],
+      ['operator.get_server_info', 'get_server_info'],
+      ['operator.count_agent_chats', 'get_session_count'],
+      ['operator.get_agent', 'get_agent'],
+      ['relay.list_adapters', 'relay_list_adapters'],
+      ['relay.enable_adapter', 'relay_enable_adapter'],
+      ['relay.disable_adapter', 'relay_disable_adapter'],
+      ['relay.reload_adapters', 'relay_reload_adapters'],
+      ['relay.get_trace', 'relay_get_trace'],
+      ['relay.get_metrics', 'relay_get_metrics'],
+      ['mesh.discover_agents', 'mesh_discover'],
+      ['mesh.register_folder', 'mesh_register'],
+      ['mesh.list_roster', 'mesh_list'],
+      ['mesh.deny_path', 'mesh_deny'],
+      ['mesh.unregister_agent', 'mesh_unregister'],
+      ['mesh.read_status', 'mesh_status'],
+      ['mesh.inspect_agent', 'mesh_inspect'],
+      ['mesh.query_topology', 'mesh_query_topology'],
     ]);
   });
 });
@@ -126,7 +173,7 @@ describe('term 2: one lookup', () => {
   it('is what the settings rows list each moved tool by', () => {
     const registry = taskToolRegistry({} as AgentToolDeps);
     const rows = permissionActions(registry).filter((row) => row.area === 'tasks');
-    expect(rows.map((row) => row.id).sort()).toEqual([...LEGACY_GATE_ACTION_IDS].sort());
+    expect(rows.map((row) => row.id).sort()).toEqual([...TASKS_AGENT_TOOL_NAMES].sort());
     for (const row of rows) expect(row.toolName).toBe(row.id);
   });
 
@@ -193,7 +240,7 @@ describe('term 4: a stored old-name setting still decides each moved tool', () =
   };
 
   const servers = ['in-session', 'external'] as const;
-  const rows = LEGACY_GATE_ACTION_IDS.flatMap((tool) =>
+  const rows = TASKS_AGENT_TOOL_NAMES.flatMap((tool) =>
     servers.map((server) => [tool, server] as const)
   );
 

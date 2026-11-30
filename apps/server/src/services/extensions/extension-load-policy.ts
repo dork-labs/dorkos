@@ -11,8 +11,8 @@
  * person's session with every `fetch` it makes. Gating only the server half left
  * the shorter way round wide open — `create_extension` (tier `act`) scaffolds,
  * enables, compiles and broadcasts a hot reload, the cockpit picks the bundle up
- * with no page refresh, and that browser code can then `POST
- * /api/extensions/<id>/approve` with the operator's own cookie and approve the
+ * with no page refresh, and that browser code can then `PUT
+ * /api/extensions/<id>/run-approval` with the operator's own cookie and approve the
  * server half of itself. Worse, the page a person opens *in order to decide* is the
  * page that runs it. So the client bundle is served only for an extension that may
  * run (`ExtensionManager.readBundle`), and the client loader skips the rest.
@@ -94,7 +94,7 @@
  * itself cannot write an approval, through any surface (the one approval DorkOS
  * writes for it is below) — `config_patch`
  * refuses `operator-only` paths unconditionally, `PATCH /api/config` refuses a
- * caller carrying agent identity, and `POST /api/extensions/:id/approve` refuses
+ * caller carrying agent identity, and `PUT /api/extensions/:id/run-approval` refuses
  * it on the same bar. Turning on Require login closes the header residual, since
  * then every one of those writes needs a real session cookie.
  *

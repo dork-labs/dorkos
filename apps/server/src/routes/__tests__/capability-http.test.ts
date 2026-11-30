@@ -54,6 +54,7 @@ import {
   mountedCapabilities,
 } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -91,6 +92,9 @@ const AS_SCOUT: AgentIdentity = {
   displayName: 'Scout',
   createdAt: new Date().toISOString(),
 };
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'a-key', keyId: 'key-a-key', userId: 'user-program' }]);
 
 describe('the mount', () => {
   it('serves exactly the declared surfaces no hand route still serves', () => {
@@ -342,8 +346,7 @@ describe('a person-only capability (audience: person)', () => {
       .post('/api/demo/a1')
       .set('X-DorkOS-Approval', 'some-token')
       .send({});
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_only');
+    expect([res.status, res.body.code]).toEqual([403, 'person_only']);
     expect(ran).not.toHaveBeenCalled();
   });
 
@@ -352,23 +355,21 @@ describe('a person-only capability (audience: person)', () => {
       .post('/api/demo/a1')
       .set('Authorization', 'Bearer a-key')
       .send({});
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_only');
+    expect([res.status, res.body.code]).toEqual([403, 'person_only']);
     expect(ran).not.toHaveBeenCalled();
   });
 
   describe('where a person must prove a session (a credential-gated request)', () => {
     /** Mark the request as one the gate asked for a credential, with this caller. */
-    function gated(user?: { credential: 'cookie' | 'api-key' }): MiddlewareHandler<ApiEnv> {
+    function gated(credential?: 'cookie' | 'api-key'): MiddlewareHandler<ApiEnv> {
       return async (c, next) => {
         markIngress(c.env.incoming, 'wifi');
-        if (user) {
-          c.set('user', {
-            userId: 'owner',
-            credential: user.credential,
-            sessionId: 'sess-1',
-            route: 'wifi',
-          });
+        if (credential === 'cookie') {
+          c.set('user', { userId: 'owner', credential, sessionId: 'sess-1', route: 'wifi' });
+        }
+        // A program: a per-user key, with its record id, as the gate resolves one.
+        if (credential === 'api-key') {
+          c.set('user', { userId: 'owner', credential, credentialId: 'key-1' });
         }
         await next();
       };
@@ -381,7 +382,7 @@ describe('a person-only capability (audience: person)', () => {
     });
 
     it('refuses a per-user API key', async () => {
-      const res = await request(serve(gated({ credential: 'api-key' }), 'observe'))
+      const res = await request(serve(gated('api-key'), 'observe'))
         .post('/api/demo/a1')
         .send({});
       expect(res.status).toBe(403);
@@ -390,7 +391,7 @@ describe('a person-only capability (audience: person)', () => {
     });
 
     it('runs for a person signed in with a browser session', async () => {
-      const res = await request(serve(gated({ credential: 'cookie' }), 'observe'))
+      const res = await request(serve(gated('cookie'), 'observe'))
         .post('/api/demo/a1')
         .send({});
       expect(res.status).toBe(200);

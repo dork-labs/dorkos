@@ -226,9 +226,9 @@ describe('destructive actions vs the docs that describe them (DOR-509)', () => {
   const labels = destructiveActionLabels();
 
   it('reads both declaration tables (neither source is silently empty)', () => {
-    // Either one hitting zero collapses the union to a single table, and the blind
-    // spot this file exists to close is back without any test going red.
-    expect(destructiveToolNames().length).toBeGreaterThan(0);
+    // The registry's hitting zero collapses the union, and the blind spot this file exists
+    // to close is back. The hand table names none since `mesh_unregister` moved (C9b).
+    expect(destructiveToolNames()).toEqual([]);
     expect(destructiveCapabilities().length).toBeGreaterThan(0);
   });
 
@@ -457,7 +457,8 @@ describe('destructive actions vs the docs that describe them (DOR-509)', () => {
         // The real signature is the MCP SDK's overloaded `registerResource`; this
         // captures the one shape this call site uses.
       } as never,
-      { catalog: () => ({}) } as never
+      { catalog: () => ({}) } as never,
+      () => ({})
     );
 
     expect(description.length).toBeGreaterThan(0);

@@ -111,7 +111,7 @@ describe('POST /api/extensions/:id/restart', () => {
     configManager.set('auth', { enabled: true });
     user = undefined;
     expect((await restart('people')).status).toBe(403);
-    user = { userId: 'owner', credential: 'api-key' };
+    user = { userId: 'owner', credential: 'api-key', credentialId: 'key-1' };
     expect((await restart('people')).status).toBe(403);
     expect(reloaded).toEqual([]);
     user = { userId: 'owner', credential: 'cookie' };

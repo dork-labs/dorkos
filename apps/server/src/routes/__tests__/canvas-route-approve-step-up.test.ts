@@ -33,7 +33,7 @@ describe('allowing a document route waits for the owner', () => {
     'holds allowing a route from %s until the owner confirms it',
     async (via) => {
       const held = await owner
-        .call('post', '/api/canvas/docs/northwind-doc/routes/northwind-orders/approve', via)
+        .call('put', '/api/canvas/docs/northwind-doc/routes/northwind-orders/grant', via)
         .send(body);
       expect(held.status).toBe(428);
       expect(controls.approve).not.toHaveBeenCalled();
@@ -59,7 +59,7 @@ describe('allowing a document route waits for the owner', () => {
 
   it('keeps allowing a route from Wi-Fi refused', async () => {
     const res = await owner
-      .call('post', '/api/canvas/docs/northwind-doc/routes/northwind-orders/approve', 'wifi')
+      .call('put', '/api/canvas/docs/northwind-doc/routes/northwind-orders/grant', 'wifi')
       .send(body);
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();
@@ -68,7 +68,7 @@ describe('allowing a document route waits for the owner', () => {
 
   it('turns a route off at once', async () => {
     const res = await owner
-      .call('post', '/api/canvas/docs/northwind-doc/routes/northwind-orders/revoke', 'own-tunnel')
+      .call('delete', '/api/canvas/docs/northwind-doc/routes/northwind-orders/grant', 'own-tunnel')
       .send({});
     expect(res.status).toBe(200);
     expect(res.body.heldActionId).toBeUndefined();

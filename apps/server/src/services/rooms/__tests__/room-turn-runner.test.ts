@@ -359,7 +359,7 @@ vi.mock('../../session/index.js', async (importOriginal) => ({
   },
 }));
 
-const { createSessionRoomTurnRunner } = await import('../room-turn-runner.js');
+const { directRoomRunner: createSessionRoomTurnRunner } = await import('./room-door.fixture.js');
 const { createAgentLevelReader } = await import('../../core/permissions/agent-level.js');
 const { initPermissionGate, resetPermissionGate } =
   await import('../../core/capabilities/permission-enforcement.js');
@@ -687,23 +687,6 @@ describe('createSessionRoomTurnRunner', () => {
       expect(runtimesAskedFor).toEqual([]);
     });
 
-    it('aims a halt at the runtime the turn is actually running on', async () => {
-      // A stop sent to the wrong runtime stops nothing at all, silently: the
-      // one it reaches has no such turn and answers `false`, and the turn it
-      // was meant for runs to completion (DOR-1424 is what that costs). So the
-      // halt asks the same question the turn did.
-      sessionOwners.set('room-session-on-codex', 'codex');
-      agentManifest = { runtime: 'claude-code' };
-
-      await createSessionRoomTurnRunner().interrupt({
-        sessionId: 'room-session-on-codex',
-        agentPath: '/repo/ana',
-      });
-
-      expect(runtimesAskedFor).toEqual(['codex']);
-      expect(interruptQuery).toHaveBeenCalledWith('room-session-on-codex');
-    });
-
     /**
      * A first turn, opened and left running, with the levers to drive it.
      *
@@ -816,9 +799,11 @@ describe('createSessionRoomTurnRunner', () => {
       await turn.answered;
 
       agentManifest = { runtime: 'codex' };
+      // The turn is over, so its run holds no stop: nothing is delivered, to the
+      // dead turn's runtime or to the manifest's (T10a).
       await runner.interrupt({ sessionId: 'sess-let-go', agentPath: '/repo/ana' });
 
-      expect(interruptsDeliveredTo).toEqual(['codex']);
+      expect(interruptsDeliveredTo).toEqual([]);
     });
 
     it('re-aims a stop that arrived BEFORE the capture at the turn, not at what it reached', async () => {
@@ -858,7 +843,9 @@ describe('createSessionRoomTurnRunner', () => {
         interruptsDeliveredTo,
         'the remembered stop repeated the misaim of the stop that armed it, so the boot-window ' +
           'fix bought nothing for exactly the turns it exists for'
-      ).toEqual(['codex', 'claude-code']);
+        // Through the turn port (T10a) the early stop finds no turn to reach and
+        // is only owed: it is never misaimed at the manifest's runtime at all.
+      ).toEqual(['claude-code']);
 
       turn.close();
       await turn.answered;
@@ -891,11 +878,19 @@ describe('createSessionRoomTurnRunner', () => {
 
       agentManifest = { runtime: 'codex' };
       await runner.interrupt({ sessionId: 'sess-pre-acceptance', agentPath: '/repo/ana' });
-
-      expect(interruptsDeliveredTo).toEqual(['claude-code']);
+      // Through the turn port (T10a) no runtime is chosen before the run is
+      // handed over, so the stop is owed to the turn rather than delivered to a
+      // runtime the manifest now names.
+      expect(interruptsDeliveredTo).toEqual([]);
 
       releaseConventions();
       await settle();
+      turn.produce();
+      await settle();
+      // The runtime is chosen at hand-over now, after the conventions read, so
+      // this first turn runs on the manifest it then reads; the owed stop goes to
+      // exactly that runtime, the one the turn is running on.
+      expect(interruptsDeliveredTo).toEqual(['codex']);
       turn.close();
       await turn.answered;
     });
@@ -1028,7 +1023,8 @@ describe('createSessionRoomTurnRunner', () => {
       expect(
         interruptQuery.mock.calls,
         'the stop was recorded under a name the re-aim does not read, so it never fired'
-      ).toEqual([['canonical-boot'], ['placeholder-boot']]);
+        // The run's stop asks the runtime under the id it named the chat (T10a).
+      ).toEqual([['canonical-boot'], ['canonical-boot']]);
 
       opened?.projector.ingest({ type: 'turn_end' });
       await answered;
@@ -1085,42 +1081,6 @@ describe('createSessionRoomTurnRunner', () => {
       ).toHaveBeenCalledTimes(1);
       secondTurn.close();
       await second;
-    });
-
-    it('clears a capture left by a turn that threw before its collector existed', async () => {
-      // The one residue the capture's lifetime admits to, and the line that
-      // bounds it. A `run` that throws between the capture and the collector has
-      // no cleanup to hang on, so its entry stands — and what takes it away is
-      // the delete on the first line of the next `run` for that session. Proved
-      // through a next turn that then REFUSES at the registration check, so the
-      // delete is the only thing that could have cleared it: nothing later in
-      // that run executes at all.
-      agentManifest = { runtime: 'claude-code' };
-      const runner = createSessionRoomTurnRunner({ waitMs: () => 200, ceilingMs: () => 200 });
-      getCapabilities.mockImplementationOnce(() => {
-        throw new Error('capabilities read failed');
-      });
-      await expect(runner.run(request({ sessionId: 'sess-leaked' }))).rejects.toThrow(
-        'capabilities read failed'
-      );
-      await settle();
-
-      sessionOwners.set('sess-leaked', 'opencode');
-      registeredRuntimes = ['claude-code', 'codex', 'test-mode'];
-      await expect(runner.run(request({ sessionId: 'sess-leaked' }))).rejects.toMatchObject({
-        name: 'RoomTurnRuntimeGoneError',
-      });
-      await settle();
-
-      registeredRuntimes = ['claude-code', 'codex', 'opencode', 'test-mode'];
-      sessionOwners.set('sess-leaked', 'codex');
-      await runner.interrupt({ sessionId: 'sess-leaked', agentPath: '/repo/ana' });
-
-      expect(
-        interruptsDeliveredTo,
-        'a capture from a turn that threw was still answering halts, so a stop was aimed at a ' +
-          'turn that ended instead of at this session’s actual owner'
-      ).toEqual(['codex']);
     });
   });
 
@@ -1316,11 +1276,6 @@ describe('createSessionRoomTurnRunner', () => {
     // The turn-start refresh runs at launch (spec `agent-home-desk` §6.1): its
     // outcome and fresh counts must replace what placement measured, or the
     // model is told about files that are no longer on disk (I8).
-    turnBehaviour = (opts) => {
-      openTurn(opts);
-      opts.projector.ingest({ type: 'turn_end' });
-      return { accepted: true, canonicalId: opts.sessionId };
-    };
     const launched = {
       worktreePath: '/dork/rooms/r1/worktrees/ana-1',
       branch: 'room/ana-1',
@@ -1330,6 +1285,14 @@ describe('createSessionRoomTurnRunner', () => {
       refresh: { kind: 'refreshed' as const, from: 'a', to: 'b', paths: ['ROOM.md'] },
     };
 
+    let atLaunch: Promise<unknown> | undefined;
+    turnBehaviour = (opts) => {
+      // Read at launch: the room's files step is the launching turn's (T10a).
+      atLaunch = opts.prepareLaunch!();
+      openTurn(opts);
+      opts.projector.ingest({ type: 'turn_end' });
+      return { accepted: true, canonicalId: opts.sessionId };
+    };
     await createSessionRoomTurnRunner().run(
       request({
         agentPath: '/repo/ana',
@@ -1338,8 +1301,7 @@ describe('createSessionRoomTurnRunner', () => {
       })
     );
 
-    const call = triggered[triggered.length - 1]!;
-    const merged = (await call.prepareLaunch!()) as { roomContext?: Record<string, unknown> };
+    const merged = (await atLaunch) as { roomContext?: Record<string, unknown> };
     expect(merged.roomContext?.files).toEqual(launched);
     // Everything else in the context is what the turn was accepted with.
     expect(merged.roomContext).toMatchObject({ room: expect.anything() });
@@ -2212,6 +2174,33 @@ describe('createSessionRoomTurnRunner', () => {
     expect(late?.unanswered).toBe('failed');
   });
 
+  it('keeps listening past the ceiling while the turn is held on a capability card (DOR-3113)', async () => {
+    // The ceiling waits on the turn's own chat (`hasPendingInteractions`, read
+    // through the turn port since T10a): a capability hold parks the turn on a
+    // person as an ask does.
+    let finishTurn = (): void => undefined;
+    turnBehaviour = (opts) => {
+      openTurn(opts);
+      opts.projector.ingest({
+        type: 'capability_approval_required',
+        startedAt: Date.now(),
+        capMs: 10 * 60_000,
+        approval: { approvalId: 'approval-send', capabilityId: 'connectors.execute_write' },
+      });
+      finishTurn = () => {
+        opts.projector.ingest({ type: 'text_delta', text: 'sent' });
+        opts.projector.ingest({ type: 'turn_end' });
+      };
+      return { accepted: true, canonicalId: opts.sessionId };
+    };
+    const result = await createSessionRoomTurnRunner({ waitMs: () => 5, ceilingMs: () => 30 }).run(
+      request()
+    );
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    finishTurn();
+    expect((await result.late)?.text).toBe('sent');
+  });
+
   it('writes no runtime binding for a turn that never started', async () => {
     // A ghost `session_metadata` row per failed message: `bindRoomSession` is
     // never reached, so the next trigger mints a fresh id and the dead row and
@@ -2370,7 +2359,9 @@ describe('createSessionRoomTurnRunner', () => {
           sessionId: 'sess-no-runtime',
           agentPath: '/repo/ana',
         })
-      ).toEqual({ outcome: 'failed', reason: 'delivery-failed', runtime: 'codex' });
+        // Through the turn port (T10a): no run of this chat is in flight, so the
+        // port answers that there is no open turn, and never names a runtime.
+      ).toMatchObject({ outcome: 'not-running', reason: 'no-open-turn' });
       // And nothing was reached: there was nothing to reach.
       expect(interruptQuery).not.toHaveBeenCalled();
     });

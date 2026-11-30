@@ -27,16 +27,40 @@
  *
  * @module services/core/capabilities/declarations/gate-action
  */
+import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../capability-definition.js';
 import type { CapabilityRegistry } from '../registry.js';
 
-/** The hand tools' names a converted capability may be gated by. Frozen: C9b adds its own. */
+/** The hand tools' names a converted capability may be gated by. Frozen: each C9b group adds its own. */
 export const LEGACY_GATE_ACTION_IDS = Object.freeze([
+  // C9a: the tasks tools.
   'tasks_list',
   'tasks_create',
   'tasks_update',
   'tasks_delete',
   'tasks_get_run_history',
+  // C9b: the core tools.
+  'ping',
+  'get_server_info',
+  'get_session_count',
+  'get_agent',
+  // C9b: the chat-connection tools.
+  'relay_list_adapters',
+  'relay_enable_adapter',
+  'relay_disable_adapter',
+  'relay_reload_adapters',
+  // C9b: the trace tools.
+  'relay_get_trace',
+  'relay_get_metrics',
+  // C9b: the agent directory tools.
+  'mesh_discover',
+  'mesh_register',
+  'mesh_list',
+  'mesh_deny',
+  'mesh_unregister',
+  'mesh_status',
+  'mesh_inspect',
+  'mesh_query_topology',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */
@@ -131,4 +155,34 @@ export function capabilityByActionId(
   actionId: string
 ): CapabilityDefinition | undefined {
   return registry.get(actionId) ?? registry.capabilities.find((c) => c.gateActionId === actionId);
+}
+
+/**
+ * The capability a hand tool became, by that tool's old name: the one gated by
+ * it (`gateActionId`, which stands for "was a hand tool"). `undefined` for any
+ * other name, a capability's own id included, so a reader that keeps to the
+ * hand tools' set stays on it (C9b).
+ *
+ * @param registry - The composed registry.
+ * @param toolName - A bare tool name.
+ */
+export function movedToolOf(
+  registry: Pick<CapabilityRegistry, 'capabilities'>,
+  toolName: string
+): CapabilityDefinition | undefined {
+  return registry.capabilities.find((c) => c.gateActionId === toolName);
+}
+
+/**
+ * The tier of the capability a hand tool became ({@link movedToolOf}), for the
+ * Auto-mode classifier notes, which cover the hand tools and nothing else.
+ *
+ * @param registry - The composed registry.
+ * @param toolName - A bare tool name.
+ */
+export function movedToolTierOf(
+  registry: Pick<CapabilityRegistry, 'capabilities'>,
+  toolName: string
+): CapabilityTier | undefined {
+  return movedToolOf(registry, toolName)?.tier;
 }

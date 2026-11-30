@@ -86,11 +86,11 @@ export function createCloudMethods(baseUrl: string) {
   return {
     // The bodyless writes send no body, as they always have; their routes read none.
     startCloudLink(): Promise<StartLinkResult> {
-      return api.call('cloud.startLink', {});
+      return api.call('cloud.start_link_flow', {});
     },
 
     getCloudLinkStatus(): Promise<CloudLinkStatus> {
-      return api.call('cloud.getLinkStatus', {});
+      return api.call('cloud.get_account_link', {});
     },
 
     cancelCloudLink(): Promise<CloudLinkStatus> {
@@ -98,27 +98,27 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     unlinkCloud(): Promise<{ ok: boolean }> {
-      return api.call('cloud.unlink', {});
+      return api.call('cloud.unlink_account', {});
     },
 
-    getCloudStatus(): Promise<CloudLinkSummary> {
-      return api.call('cloud.getStatus', {});
+    async getCloudStatus(): Promise<CloudLinkSummary> {
+      return (await api.call('cloud.link_summary', {})) as CloudLinkSummary;
     },
 
     checkCloudLink(): Promise<CloudLinkSummary> {
-      return api.call('cloud.checkLink', {});
+      return api.call('cloud.check_account_link', {});
     },
 
-    getCloudPlan(): Promise<CloudPlanResponse> {
-      return fetchJSON<CloudPlanResponse>(baseUrl, '/cloud/plan');
+    async getCloudPlan(): Promise<CloudPlanResponse> {
+      return (await api.call('cloud.plan', {})) as CloudPlanResponse;
     },
 
-    getCloudUsage(groupBy: 'seat' | 'model' | 'day'): Promise<CloudUsageResponse> {
-      return fetchJSON<CloudUsageResponse>(baseUrl, `/cloud/usage?groupBy=${groupBy}`);
+    async getCloudUsage(groupBy: 'seat' | 'model' | 'day'): Promise<CloudUsageResponse> {
+      return (await api.call('cloud.usage', { query: { groupBy } })) as CloudUsageResponse;
     },
 
-    getCloudNudge(): Promise<CloudNudgeResponse> {
-      return fetchJSON<CloudNudgeResponse>(baseUrl, '/cloud/nudge');
+    async getCloudNudge(): Promise<CloudNudgeResponse> {
+      return (await api.call('cloud.nudge', {})) as CloudNudgeResponse;
     },
 
     getCloudOrgs(): Promise<CloudOrgsResponse> {
@@ -163,7 +163,7 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     async getCloudOffers(): Promise<CloudOffersResponse> {
-      return (await api.call('cloud.getOffers', {})) as CloudOffersResponse;
+      return (await api.call('cloud.offers', {})) as CloudOffersResponse;
     },
 
     createCloudBillingSession(
@@ -181,7 +181,8 @@ export function createCloudMethods(baseUrl: string) {
 
     requestCloudAccountExport(): Promise<CloudAccountExportResponse> {
       return refusalOrAnswer(
-        async () => (await api.call('cloud.exportAccount', {})) as CloudAccountExportResponse
+        async () =>
+          (await api.call('cloud.request_account_export', {})) as CloudAccountExportResponse
       );
     },
 
@@ -227,11 +228,10 @@ export function createCloudMethods(baseUrl: string) {
       return fetchJSON<CloudCommunitySignInResponse>(baseUrl, '/cloud/communities/sign-in');
     },
 
-    checkHostedCommunityName(name: string): Promise<CloudCommunityNameCheckResponse> {
-      return fetchJSON<CloudCommunityNameCheckResponse>(
-        baseUrl,
-        `/cloud/communities/name-check?name=${encodeURIComponent(name)}`
-      );
+    async checkHostedCommunityName(name: string): Promise<CloudCommunityNameCheckResponse> {
+      return (await api.call('cloud.check_community_name', {
+        query: { name },
+      })) as CloudCommunityNameCheckResponse;
     },
 
     startHostedCommunity(input: {
@@ -274,7 +274,7 @@ export function createCloudMethods(baseUrl: string) {
       const path = { communityId };
       return refusalOrAnswer(
         async () =>
-          (await api.call('cloud.restoreCommunities', { path })) as CloudCommunityRestoreResponse
+          (await api.call('cloud.restore_community', { path })) as CloudCommunityRestoreResponse
       );
     },
 
@@ -318,8 +318,7 @@ export function createCloudMethods(baseUrl: string) {
     retryHostedCommunityMoveUpload(moveId: string): Promise<CloudCommunityMoveResponse> {
       const path = { moveId };
       return refusalOrAnswer(
-        async () =>
-          (await api.call('cloud.uploadCommunitiesMoves', { path })) as CloudCommunityMoveResponse
+        async () => (await api.call('cloud.send_move_file', { path })) as CloudCommunityMoveResponse
       );
     },
   };

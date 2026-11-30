@@ -131,7 +131,7 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
     expect(bindingRouter.getSessionsByBinding(bindingId)).toHaveLength(1);
 
     const moved = await request(fixtureServer)
-      .post(`/api/relay/bindings/${bindingId}/move`)
+      .patch(`/api/relay/bindings/${bindingId}`)
       .send({ agentId: 'agent-b' });
     expect(moved.status).toBe(200);
     expect(moved.body.binding).toMatchObject({ id: bindingId, agentId: 'agent-b', chatId: '123' });
@@ -142,7 +142,7 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
 
   it('move on an unknown binding id 404s', async () => {
     const res = await request(fixtureServer)
-      .post('/api/relay/bindings/does-not-exist/move')
+      .patch('/api/relay/bindings/does-not-exist')
       .send({ agentId: 'agent-b' });
     expect(res.status).toBe(404);
   });

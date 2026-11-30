@@ -992,5 +992,6 @@ export {
 } from './room-errors.js';
 export { isOwnerRecord, toAuthorRef, type AuthorRecord } from './author-registry.js';
 export { resolveOperatorAuthor } from './operator-author.js';
+export { agentCaller, authorOf } from './service/room-caller-author.js';
 export type { RoomTurnRunner } from './room-trigger.js';
 export { RoomTurnBudget } from './limits/turn-budget.js';

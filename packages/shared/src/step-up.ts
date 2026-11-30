@@ -309,8 +309,8 @@ export const HeldStepUpViewSchema = z.object({
   blockedBy: z.array(StepUpExtensionRiskSchema).optional(),
   /**
    * When the confirm comes from before the last mini app risk cleared: which
-   * part is too old (DOR-5086). Always set then, even where a page from before
-   * this field is answered with `extension-risk` and an empty `blockedBy`.
+   * part is too old (DOR-5086). Always set then, and the same as
+   * `passwordUnavailable`.
    */
   stale: z.enum(['stale-sign-in', 'stale-page']).optional(),
   /** Wrong passwords left before the held action is dropped. */

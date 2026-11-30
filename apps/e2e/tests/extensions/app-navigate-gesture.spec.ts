@@ -129,7 +129,7 @@ test.describe('Opening another app’s page needs a click in the app', () => {
     pluginDir = path.join(config.dorkHome as string, 'plugins', PLUGIN_NAME);
     cpSync(PLUGIN_FIXTURE, pluginDir, { recursive: true });
     for (const id of [HELLO, EXT_ID]) {
-      const enabled = await request.post(`/api/extensions/${id}/enable`, { data: {} });
+      const enabled = await request.put(`/api/extensions/${id}/enabled`, { data: {} });
       expect(enabled.ok(), `enable ${id}: ${await enabled.text()}`).toBe(true);
     }
   });
@@ -137,10 +137,10 @@ test.describe('Opening another app’s page needs a click in the app', () => {
   test.afterAll(async ({ request }) => {
     await leaveNoUnreadRows(request, (row) => row.kind === 'extension.approval');
     for (const id of [EXT_ID, HELLO]) {
-      await request.post(`/api/extensions/${id}/disable`, { data: {} });
+      await request.delete(`/api/extensions/${id}/enabled`);
     }
     if (pluginDir) rmSync(pluginDir, { recursive: true, force: true });
-    await request.post('/api/extensions/reload', { data: {} });
+    await request.post('/api/extensions/rescans', { data: {} });
   });
 
   test('(a) refuses every try with no click at all', async ({ page }) => {

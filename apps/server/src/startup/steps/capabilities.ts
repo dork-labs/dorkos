@@ -7,7 +7,7 @@
  *
  * @module startup/steps/capabilities
  */
-import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -27,6 +27,9 @@ import {
 } from '../../services/core/agent-identity/index.js';
 import { wireCapabilitiesChangedBroadcast } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
+import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
+import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
+import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
 import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
@@ -38,6 +41,7 @@ import {
 import {
   AgentIdentitySnapshotPrincipalPort,
   startConnectorRuntimeMcpListener,
+  agentRuntimeCallerFacts,
   createAgentRuntimeMcpServer,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
@@ -53,7 +57,7 @@ import { getExtensionConnectionServices } from '../../services/connectors/extens
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
 import { env } from '../../env.js';
-import { workGraphCapabilityDeps } from './work-graph.js';
+import { chatTurnCapabilityDeps } from './work-graph.js';
 import { createDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-probe.js';
 import { configureDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-scenario.js';
 import type {
@@ -72,6 +76,7 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { wirePrograms } from '../programs.js';
 import {
   connectionOwnerDepsFor,
   type ConnectionOwnerServices,
@@ -227,6 +232,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       permissionService,
       // The Activity feed is on every server, whatever runtimes started.
       activityDeps: { activityService },
+      // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
+      ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
@@ -264,6 +271,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
+      ...wirePrograms(db),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
       connectionOwnerDeps: connectionOwnerDepsFor(
@@ -335,7 +344,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,
-      workGraphDeps: workGraphCapabilityDeps(() => refs.meshCore),
+      ...chatTurnCapabilityDeps(() => refs.meshCore),
       sessionCompactionDeps: {
         compaction: new AgentCompactionService({
           resolveRuntime: (sessionId: string) => runtimeRegistry.resolveForSession(sessionId),
@@ -348,6 +357,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // A running extension's tools join and leave the registry (DOR-2685); every
   // open window re-fetches the catalog and the permissions page when they do.
   wireCapabilitiesChangedBroadcast(refs.capabilityRegistry, eventFanOut);
+  // The login-off `/mcp` carve-out reads each capability's own `readOnlyCarveOut` from this
+  // registry; until here nothing is tokenless (C9b).
+  bindReadOnlyMcpToolRegistry(refs.capabilityRegistry);
+  // Auto mode's notes keep covering the hand tools that moved onto the registry: a capability
+  // gated by its old tool name answers with its own tier, and nothing else does (C9b).
+  const composed = refs.capabilityRegistry;
+  bindMovedToolTiers((name) => movedToolTierOf(composed, name));
   // Extensions started at boot, before the registry existed: hand every
   // running one's tools over now, and every later start hands its own over
   // as it starts. An uninstall clears the removed extension's per-tool
@@ -456,9 +472,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         if (!identity) return null;
         // What a Blocked permission hides from this agent (spec
         // `agent-permissions` D15), read fresh for this turn.
-        const visibility = await resolveToolVisibilityFor(identity.agentPath, {
-          inactive: Boolean(identity.inactive),
-        });
+        // And what its level refuses (member-checks §7.4), for the facts its calls carry.
+        const visibility = await resolveToolVisibilityFor(
+          identity.agentPath,
+          { inactive: Boolean(identity.inactive) },
+          agentRuntimeCallerFacts(principal, identity)
+        );
         // A runtime that cannot summarize on request is not offered the tool
         // that asks it to (DOR-2732).
         const claims = principal.claims;
@@ -469,11 +488,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 .find((runtime) => runtime.type === claims.runtime)
                 ?.getCapabilities()
             : undefined;
-        // The tasks tools stay with Claude Code and the external server until C12d shows
-        // them here, whatever runtime is asking (C9a).
+        // Converted tools stay off this listener until their C12 step (C9a, C9b).
         const hidden = new Set([
           ...visibility.hiddenToolNames,
-          ...TASKS_AGENT_TOOL_NAMES,
+          ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);

@@ -61,17 +61,17 @@ async function chatWithHandoff(
   await page.route('**/api/local-browser/**', async (route: Route) => {
     const url = new URL(route.request().url()).pathname;
     if (url.endsWith('/capabilities')) return route.fallback();
-    if (route.request().method() === 'POST') {
-      if (url.endsWith('/open')) state = asked;
-      if (url.endsWith('/handoff/hand-back') || url.endsWith('/handoff/stop'))
-        state = {
-          ...state,
-          handoff: state.handoff && {
-            ...state.handoff,
-            outcome: url.endsWith('stop') ? 'stopped' : 'handed-back',
-          },
-        };
-    }
+    const method = route.request().method();
+    const stopped = method === 'DELETE' && url.endsWith('/handoff');
+    if (method === 'POST' && url.endsWith('/windows')) state = asked;
+    if (stopped || (method === 'POST' && url.endsWith('/handoff/hand-back')))
+      state = {
+        ...state,
+        handoff: state.handoff && {
+          ...state.handoff,
+          outcome: stopped ? 'stopped' : 'handed-back',
+        },
+      };
     return route.fulfill({ json: state });
   });
   await page.reload();

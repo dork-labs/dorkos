@@ -7,7 +7,7 @@
  * @module services/tasks/agent-tools/__tests__/security-proofs-dor3703-1cd399a
  */
 import { callTaskTool, gatedTaskTools, ungatedTaskTools } from './gated-task-tools.js';
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';

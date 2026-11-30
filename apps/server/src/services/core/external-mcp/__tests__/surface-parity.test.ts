@@ -20,7 +20,7 @@
  *
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -140,8 +140,9 @@ describe('in-session and external MCP surface parity', () => {
     const externalByName = new Map(external.map((tool) => [tool.name, tool]));
     const shared = inSession.filter((tool) => externalByName.has(tool.name));
     // A fixture that stopped building one of the two servers would otherwise pass
-    // by comparing nothing at all.
-    expect(shared.length).toBeGreaterThan(30);
+    // by comparing nothing at all. The floor falls as groups become capabilities (C9a,
+    // C9b), which the registry projects onto both servers from one declaration.
+    expect(shared.length).toBeGreaterThan(10);
 
     const mismatches: string[] = [];
     for (const tool of shared) {

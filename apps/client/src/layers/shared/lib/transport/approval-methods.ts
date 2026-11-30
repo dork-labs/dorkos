@@ -15,6 +15,13 @@ import type {
   PendingApprovalsResponse,
 } from '@dorkos/shared/approval-schemas';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
+
+const PENDING = '/approvals/pending';
+const DECLINED = '/approvals/declined-hooks';
+
+/** The query of one page of a full-list read. */
+const pageOf = (cursor?: string) => ({ limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) });
 
 /**
  * Create the approval methods bound to a base URL.
@@ -24,8 +31,11 @@ import { createTransportApiClient } from './api-client';
 export function createApprovalMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
+    // Both lists come in pages (DOR-4982); every screen shows them whole.
     async listDeclinedHookApprovals(): Promise<DeclinedHookApprovalsResponse> {
-      return api.call('approvals.getDeclinedHooks', {});
+      const read = (cursor?: string) =>
+        api.call('approvals.listDeclinedHooks', { query: pageOf(cursor) });
+      return { approvals: (await readAllPages(read, (page) => page.approvals, DECLINED)).rows };
     },
     async askAgainHookApproval(approvalId: string): Promise<{ ok: true; approvalId: string }> {
       return (await api.call('approvals.createAskAgain', { path: { id: approvalId } })) as {
@@ -34,7 +44,9 @@ export function createApprovalMethods(baseUrl: string) {
       };
     },
     async listPendingApprovals(): Promise<PendingApprovalsResponse> {
-      return api.call('approvals.getPending', {});
+      const read = (cursor?: string) =>
+        api.call('approvals.listPending', { query: pageOf(cursor) });
+      return { approvals: (await readAllPages(read, (page) => page.approvals, PENDING)).rows };
     },
 
     async getApprovalFullDetail(approvalId: string): Promise<ApprovalFullDetailResponse> {
@@ -45,18 +57,16 @@ export function createApprovalMethods(baseUrl: string) {
       approvalId: string,
       options?: { answer?: ApprovalAnswer }
     ): Promise<ApprovalDecisionResponse> {
-      return api.call('approvals.createGrant', {
+      return api.call('approvals.answer_approval', {
         path: { id: approvalId },
-        // Sent only for Always allow. No body is the plain one-time yes, which
-        // the route already handles.
-        ...(options?.answer === 'always' ? { body: { answer: 'always' as const } } : {}),
+        body: { answer: options?.answer ?? 'once' },
       });
     },
 
     async denyApproval(approvalId: string, reason?: string): Promise<ApprovalDecisionResponse> {
-      return api.call('approvals.deny', {
+      return api.call('approvals.answer_approval', {
         path: { id: approvalId },
-        body: reason ? { reason } : {},
+        body: reason ? { answer: 'deny', reason } : { answer: 'deny' },
       });
     },
 

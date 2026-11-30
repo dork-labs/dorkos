@@ -1,27 +1,28 @@
 /**
- * A seam for a hand-registered tool whose ARGUMENTS can reach a permission
+ * A seam for a tool whose ARGUMENTS can reach a permission
  * action of their own (DOR-3703): `tasks_update` with a `permissionMode` or a
  * `status` is no longer only "change a scheduled task", it is also
  * `tasks.set_mode` or `tasks.approve`, each set on its own.
  *
- * The tool gate (`mcp-tool-gate.ts`) asks the escalator registered for the tool
- * before it enforces the tier. An escalator may hand back a different action to
+ * `registry.invoke` asks the capability's escalator before it enforces the
+ * tier. An escalator may hand back a different action to
  * decide and card the call as, and the permission that decides it, so a card
  * is raised, held and answered by the machinery every other card uses: bound
  * to a hash of exactly these arguments, answered only through the person's
  * approval route. It can only make a call stricter than the tool's own answer,
  * never looser, except to let a call through to a handler that will refuse it
  * whole (so nobody is asked about a call that cannot run). That rule is held
- * here, for both gates ({@link runToolCallEscalator}): a call decided as another
+ * here ({@link runToolCallEscalator}): a call decided as another
  * action keeps at least the tool's own permission, and no escalation lowers the
  * tier. Only a call left as the tool's own action may be let through, because
  * its handler reads the note and refuses what nobody approved.
  *
- * Two kinds of escalator run through it. A hand-registered tool's is registered
- * by name ({@link registerToolCallEscalator}) and asked by `mcp-tool-gate.ts`;
- * a capability's is its `escalate` field, asked by `registry.invoke`
- * (`declarations/escalation.ts`). Both are asked at the same point: after the
- * permission is resolved, before the tier decides, with the grant noted after.
+ * One kind of escalator runs through it: a capability's `escalate` field, asked
+ * by `registry.invoke` (`declarations/escalation.ts`) after the permission is
+ * resolved and before the tier decides, with the grant noted after. The name
+ * registry the hand gate asked is gone: its last escalator,
+ * `relay_enable_adapter`'s, moved onto its capability (C9b), so no escalator can
+ * be registered by name, at boot or after.
  *
  * The gate notes, per call, which action a person granted and how; the handler
  * reads it back with {@link escalatedGrantFor}, so a call that needed a person
@@ -91,25 +92,7 @@ export interface EscalatedGrant {
   change?: string;
 }
 
-const escalators = new Map<string, ToolCallEscalator>();
 const grants = new WeakMap<object, EscalatedGrant>();
-
-/**
- * Register the escalator for one tool, replacing any earlier one.
- *
- * @param toolName - The hand-registered tool.
- * @param escalator - Decides the calls whose arguments reach an action of their own.
- * @returns A function that removes it again (for tests).
- */
-export function registerToolCallEscalator(
-  toolName: string,
-  escalator: ToolCallEscalator
-): () => void {
-  escalators.set(toolName, escalator);
-  return () => {
-    if (escalators.get(toolName) === escalator) escalators.delete(toolName);
-  };
-}
 
 /** How strict a state is: Blocked beats Ask beats Allowed. */
 const STATE_RANK = { allowed: 0, ask: 1, blocked: 2 } as const;
@@ -143,11 +126,11 @@ function noLooser(call: ToolCallEscalatorCall, escalation: ToolCallEscalation): 
 }
 
 /**
- * Ask one escalator about one call, for either gate. An escalator that throws
+ * Ask one escalator about one call. An escalator that throws
  * decides the call as Blocked, with no card: a rule nobody could evaluate is
  * not met. What it answers is held to {@link noLooser}.
  *
- * @param escalator - The tool's or the capability's escalator.
+ * @param escalator - The capability's escalator.
  * @param call - The tool's action, the parsed input, its permission, and the caller.
  */
 export async function runToolCallEscalator(
@@ -173,19 +156,6 @@ export async function runToolCallEscalator(
       },
     };
   }
-}
-
-/**
- * Ask the hand-registered tool's escalator about one call, through
- * {@link runToolCallEscalator}.
- *
- * @param call - The tool's action, the parsed input, its permission, and the caller.
- */
-export async function escalateToolCall(
-  call: ToolCallEscalatorCall
-): Promise<ToolCallEscalation | null> {
-  const escalator = escalators.get(call.action.id);
-  return escalator ? runToolCallEscalator(escalator, call) : null;
 }
 
 /**

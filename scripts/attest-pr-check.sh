@@ -8,10 +8,10 @@
 #          `openapi-fresh`, `fixtures` and `codex-sandbox-macos`.
 # To fix:  nothing to fix: `attested=false` runs the real check. The reason is on
 #          stderr.
-# Usage:   scripts/attest-pr-check.sh <context> <merge-group-head-ref>
+# Usage:   scripts/attest-pr-check.sh <context> <merge-group-head-ref> [<base-sha> <scope-mode>]
 # --help end
 #
-#   scripts/attest-pr-check.sh <context> <merge-group-head-ref>
+#   scripts/attest-pr-check.sh <context> <merge-group-head-ref> [<base-sha> <scope-mode>]
 #
 # DOR-5130 step 1 (ci-steward's docs/plan-ci-efficiency.md, agreed with an
 # adversarial reviewer, Nov 24). Four required checks (lint,
@@ -38,9 +38,21 @@
 #     group commit, and no workflow here runs on a push to a PR branch.
 #     `skipped`, `neutral`, a cancelled or still-running run does not attest.
 #
+#   - with <base-sha> and <scope-mode> (DOR-5535): main has changed no file in
+#     the check's scope since that head was tested. The PR head's pass was
+#     graded against the main it branched from, so a file in scope that main
+#     changed since then is a clash the pass never saw: #4653's head passed
+#     fixtures against a main without #4707, the queue reused that pass, and
+#     main went red on 2026-11-29. The files are compare/<head>...<base-sha>
+#     (main's side since the merge base, which is never newer than the main the
+#     PR was tested on, so it can only over-count), judged by
+#     `scripts-test-scope.sh <scope-mode>` beside this script. A compare that
+#     fails or may be truncated, a scope that gives no verdict, or a file in
+#     scope does not attest.
+#
 # Reads only, through `gh api` (GH overrides the binary). REPO defaults to
 # $GITHUB_REPOSITORY, then dork-labs/dorkos. Needs scripts/queue-repeat-guard.sh
-# beside it. Fixtures: scripts/test-attest-pr-check.sh.
+# beside it, and scripts/scripts-test-scope.sh when a scope is given. Fixtures: scripts/test-attest-pr-check.sh.
 
 # --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
 gate_help="$(dirname "$0")/lib/gate-help.sh"
@@ -62,7 +74,13 @@ no() {
 
 ctx=${1:-}
 ref=${2:-}
-[[ "$ctx" =~ ^[a-z0-9][a-z0-9-]{0,60}$ ]] && [ -n "$ref" ] || no "usage: attest-pr-check.sh <context> <merge-group-head-ref>"
+base_sha=${3:-}
+scope_mode=${4:-}
+[[ "$ctx" =~ ^[a-z0-9][a-z0-9-]{0,60}$ ]] && [ -n "$ref" ] || no "usage: attest-pr-check.sh <context> <merge-group-head-ref> [<base-sha> <scope-mode>]"
+if [ -n "$base_sha$scope_mode" ]; then
+  [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]] || no "the queue base '$base_sha' is not a 40-hex SHA"
+  [[ "$scope_mode" =~ ^[a-z]+$ ]] || no "the scope mode '$scope_mode' is not a word"
+fi
 
 pr=$(bash "$here/queue-repeat-guard.sh" pr-from-ref "$ref" 2>/dev/null) || no "not a merge-queue ref: $ref"
 [[ "$pr" =~ ^[1-9][0-9]*$ ]] || no "no PR number in $ref"
@@ -85,5 +103,21 @@ verdict=$(jq -rs --argjson app "$ACTIONS_APP_ID" '
     else (.conclusion // "none") end' <<<"$newest" 2>/dev/null) || verdict=unreadable
 
 [ "$verdict" = success ] || no "$ctx on #$pr's head ${head:0:7} is $verdict"
+
+if [ -n "$base_sha" ]; then
+  # GitHub lists at most 3,000 files for a comparison; at that count the list
+  # may be cut short, and a file in scope may be among the missing.
+  since=$("$GH" api --paginate "repos/$REPO/compare/$head...$base_sha?per_page=100" \
+    --jq '.files // [] | .[].filename' 2>/dev/null) ||
+    no "could not compare #$pr's head ${head:0:7} with the queue base ${base_sha:0:7}"
+  [ "$(grep -c . <<<"$since")" -lt 3000 ] || no "main changed 3,000 or more files since #$pr's head; the list may be cut short"
+  in_scope=$(printf '%s\n' "$since" | bash "$here/scripts-test-scope.sh" "$scope_mode" 2>/dev/null) ||
+    no "the $scope_mode scope gave no verdict"
+  case "$in_scope" in
+    false) ;;
+    true) no "main changed a file in $ctx's scope since #$pr's head ${head:0:7} was tested" ;;
+    *) no "the $scope_mode scope answered '$in_scope'" ;;
+  esac
+fi
 echo "attested=true"
 echo "attest-pr-check: $ctx already succeeded on #$pr at ${head:0:7}; the queue skips it (DOR-5130)." >&2

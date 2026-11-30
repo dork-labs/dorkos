@@ -13,7 +13,7 @@ import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { noopLogger } from '@dorkos/shared/logger';
-import { createDb, runMigrations } from '@dorkos/db';
+import { apikey, createDb, runMigrations } from '@dorkos/db';
 import { PERSON_APP_HEADER, PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/person-session';
 
 import type { ApiEnv } from '../../http/api-chain.js';
@@ -21,6 +21,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { getStaticLocalOrigins } from '../../lib/trusted-origins.js';
 import type { AccountDecisionPolicy } from '../../lib/http/account-decision-bar.js';
 import { initAuth } from '../../services/core/auth/index.js';
+import { defaultKeyHasher } from '@better-auth/api-key';
 import { personSessionRequired } from '../../services/core/auth/gate-policy.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
@@ -54,17 +55,34 @@ beforeAll(async () => {
   });
   expect(signUp.status).toBe(200);
   ownerId = ((await signUp.json()) as { user: { id: string } }).user.id;
+  // `Bearer machine` is a live key of the owner's: the gate verifies a presented
+  // key in every posture (DOR-5313), so the bar's own refusal is what answers.
+  db.insert(apikey)
+    .values({
+      id: 'key-machine',
+      referenceId: ownerId,
+      name: 'machine',
+      key: await defaultKeyHasher('machine'),
+      enabled: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .run();
 });
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const lifecycle = {
   rename: vi.fn(() => ({ connectionId: 'connection-a', lifecycle: 'connected' })),
   remove: vi.fn(),
-  pause: vi.fn(async () => ({ connectionId: 'connection-a', lifecycle: 'paused' })),
+  pause: vi.fn(),
   resume: vi.fn(),
   disconnect: vi.fn(),
 };
 let migration: 'ok' | 'migration_failed' = 'ok';
+// The one chat's app switch: a write the hand group still answers.
+const sessionAccess = {
+  setAccess: vi.fn(async () => ({ connectionId: 'connection-a', on: false })),
+};
 const store = { migrationHealth: () => ({ status: migration }) } as never;
 let user: RequestUser | undefined;
 
@@ -79,7 +97,7 @@ function app(policy: Partial<AccountDecisionPolicy> = {}) {
     lifecycle,
     actions: {},
     signIns: {},
-    sessionAccess: {},
+    sessionAccess,
     ...policy,
   } as unknown as ConnectorResourcesRouterDeps & AccountDecisionPolicy;
   const registry = composeRegistry([connectionOwnerDomain], {
@@ -118,7 +136,12 @@ function app(policy: Partial<AccountDecisionPolicy> = {}) {
 
 /** One write through each door: a hand route, a REST path, `/invoke`. */
 const DOORS = [
-  ['the hand route', 'post', '/api/connectors/connections/connection-a/pause', {}],
+  [
+    'the hand route',
+    'put',
+    '/api/connectors/sessions/session-a/connections/connection-a',
+    { on: false },
+  ],
   ['the REST path', 'patch', '/api/connectors/connections/connection-a', { label: 'Work' }],
   [
     '/invoke',
@@ -174,28 +197,30 @@ describe('every refusal is the same on every door', () => {
       'Programs and agents can’t make account decisions.',
     ],
     [
-      'any Authorization header',
+      'a live API key',
       {},
       { Authorization: 'Bearer machine' },
       403,
       'person_only',
       'Programs and agents can’t make account decisions.',
     ],
+    // A credential that is not one live key never reaches a door (DOR-5313).
     [
-      'an X-API-Key header',
+      'a key that is no key',
       {},
-      { 'X-API-Key': 'made-up-key' },
-      403,
-      'person_only',
-      'Programs and agents can’t make account decisions.',
+      { Authorization: 'Bearer made-up' },
+      401,
+      'AUTH_REQUIRED',
+      undefined,
     ],
+    ['an X-API-Key header', {}, { 'X-API-Key': 'made-up-key' }, 401, 'AUTH_REQUIRED', undefined],
     [
       'a Proxy-Authorization header',
       {},
       { 'Proxy-Authorization': 'Basic made-up' },
-      403,
-      'person_only',
-      'Programs and agents can’t make account decisions.',
+      401,
+      'AUTH_REQUIRED',
+      undefined,
     ],
     [
       'login on, with no session',
@@ -217,7 +242,7 @@ describe('every refusal is the same on every door', () => {
     const got = await answers(app(policy), headers);
     expect(got).toEqual(DOORS.map(() => ({ status, code, detail })));
     expect(lifecycle.rename).not.toHaveBeenCalled();
-    expect(lifecycle.pause).not.toHaveBeenCalled();
+    expect(sessionAccess.setAccess).not.toHaveBeenCalled();
   });
 
   it('a signed-in account that does not own this install', async () => {

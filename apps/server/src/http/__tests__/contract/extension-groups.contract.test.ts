@@ -49,6 +49,7 @@ import {
   confirmSetupAnswer,
 } from './harness.js';
 import { problemBody } from '@dorkos/http-kit';
+import { writeProgramKey } from '../program-keys.js';
 
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
 /** A problem document's media type (DOR-4979). */
@@ -130,7 +131,7 @@ const CASES: ContractCase[] = [
   {
     name: 'reload answers the list as it stands',
     method: 'POST',
-    path: '/api/extensions/reload',
+    path: '/api/extensions/rescans',
     expect: { status: 200, schema: EXTENSION_LIST },
   },
   {
@@ -155,8 +156,8 @@ const CASES: ContractCase[] = [
   },
   {
     name: 'an id outside the manifest pattern is refused on enable',
-    method: 'POST',
-    path: '/api/extensions/Not_An_Id/enable',
+    method: 'PUT',
+    path: '/api/extensions/Not_An_Id/enabled',
     expect: { status: 400, body: INVALID_ID },
   },
   {
@@ -166,29 +167,29 @@ const CASES: ContractCase[] = [
   },
   {
     name: 'enable refuses an agent before saying whether the extension exists',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/enable`,
+    method: 'PUT',
+    path: `/api/extensions/${MISSING}/enabled`,
     headers: AGENT,
     expect: { status: 403, schema: TOGGLE_REFUSED },
   },
   {
     name: 'disable refuses an agent too: turning code off is a person’s call',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/disable`,
+    method: 'DELETE',
+    path: `/api/extensions/${MISSING}/enabled`,
     headers: AGENT,
     expect: { status: 403, schema: TOGGLE_REFUSED },
   },
   {
     name: 'enable refuses a page from another site',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/enable`,
+    method: 'PUT',
+    path: `/api/extensions/${MISSING}/enabled`,
     headers: CROSS_SITE,
     expect: { status: 403, body: CORS_REFUSED },
   },
   {
     name: 'enable of an extension that is not installed is a 404',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/enable`,
+    method: 'PUT',
+    path: `/api/extensions/${MISSING}/enabled`,
     expect: {
       status: 404,
       body: problemBody('not_found', { detail: `No extension named ${MISSING} can be turned on.` }),
@@ -196,41 +197,41 @@ const CASES: ContractCase[] = [
   },
   {
     name: 'disable of an extension that is not installed is a 404',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/disable`,
+    method: 'DELETE',
+    path: `/api/extensions/${MISSING}/enabled`,
     expect: { status: 404, body: NO_SUCH(MISSING) },
   },
   {
     name: 'approve refuses an agent: it is the code being approved',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/approve`,
+    method: 'PUT',
+    path: `/api/extensions/${MISSING}/run-approval`,
     headers: AGENT,
     expect: { status: 403, schema: APPROVAL_REFUSED },
   },
   {
     name: 'approve refuses a page from another site',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/approve`,
+    method: 'PUT',
+    path: `/api/extensions/${MISSING}/run-approval`,
     headers: CROSS_SITE,
     expect: { status: 403, body: CORS_REFUSED },
   },
   {
     name: 'approve of an extension that is not installed is a 404',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/approve`,
+    method: 'PUT',
+    path: `/api/extensions/${MISSING}/run-approval`,
     expect: { status: 404, body: NO_SUCH(MISSING) },
   },
   {
     name: 'revoke refuses an agent',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/revoke`,
+    method: 'DELETE',
+    path: `/api/extensions/${MISSING}/run-approval`,
     headers: AGENT,
     expect: { status: 403, schema: APPROVAL_REFUSED },
   },
   {
     name: 'revoke of an extension that is not installed is a 404',
-    method: 'POST',
-    path: `/api/extensions/${MISSING}/revoke`,
+    method: 'DELETE',
+    path: `/api/extensions/${MISSING}/run-approval`,
     expect: { status: 404, body: NO_SUCH(MISSING) },
   },
   {
@@ -527,7 +528,7 @@ async function approveAsThePerson(server: ComposedServer | undefined, id: string
     pending.json as { approvals: { id: string; version: string; digest?: string }[] }
   ).approvals.find((approval) => approval.id === id);
   expect(card?.digest, `no waiting card with a digest for ${id}`).toMatch(/^sha256:/);
-  return call(server, 'POST', `/api/extensions/${id}/approve`, {
+  return call(server, 'PUT', `/api/extensions/${id}/run-approval`, {
     version: card!.version,
     expectedDigest: card!.digest,
   });
@@ -728,7 +729,7 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
       { serverCapabilities: { serverEntry: './server.ts', runtime: 'subprocess' } },
       ISOLATED_SERVER
     );
-    await setup(server, 'POST', '/api/extensions/reload', {});
+    await setup(server, 'POST', '/api/extensions/rescans', {});
     // The reload answers before its scan finishes; wait until all three are listed.
     const deadline = Date.now() + 30_000;
     for (;;) {
@@ -749,7 +750,7 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
   it.each([ROUTED, PROXIED, ISOLATED])(
     'serves nothing for unapproved %s, even once it is turned on',
     async (id) => {
-      const enabled = await call(server, 'POST', `/api/extensions/${id}/enable`, {});
+      const enabled = await call(server, 'PUT', `/api/extensions/${id}/enabled`, {});
       expect(enabled.status, enabled.text).toBe(200);
       const started = await call(server, 'POST', `/api/extensions/${id}/init-server`, {});
       expect(started.status).toBe(502);
@@ -776,8 +777,8 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
 
   it('refuses an agent the approval, and serves nothing after it', async () => {
     await check(server, {
-      method: 'POST',
-      path: `/api/extensions/${ROUTED}/approve`,
+      method: 'PUT',
+      path: `/api/extensions/${ROUTED}/run-approval`,
       headers: AGENT,
       body: {},
       expect: { status: 403, schema: APPROVAL_REFUSED },
@@ -1073,9 +1074,13 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
       body: { value: 's3cret' },
       expect: { status: 200, body: { ok: true } },
     });
+    // A live key of the caller's own rides beside the cookie and the agent header:
+    // the gate verifies a presented key in every posture (DOR-5313), so only a
+    // real one reaches the proxy, and none of the three may reach the upstream.
+    await writeProgramKey(path.join(dorkHome, 'dork.db'), 'caller-own-key');
     await check(server, {
       path: `/api/ext/${PROXIED}/proxy/things/1?page=2`,
-      headers: { cookie: 'session=mine', authorization: 'Bearer mine', ...AGENT },
+      headers: { cookie: 'session=mine', authorization: 'Bearer caller-own-key', ...AGENT },
       expect: {
         status: 200,
         headers: {
@@ -1087,10 +1092,9 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
         body: { upstream: true, url: '/v1/things/1?page=2', method: 'GET' },
       },
     });
-    expect(received?.headers['x-api-key']).toBe('s3cret');
-    expect(received?.headers.cookie).toBeUndefined();
-    expect(received?.headers.authorization).toBeUndefined();
-    expect(received?.headers['x-dorkos-agent']).toBeUndefined();
+    const { 'x-api-key': key, cookie, authorization, 'x-dorkos-agent': agent } = received!.headers;
+    // `toEqual` holds an undefined field equal to a missing one: only the stored key went up.
+    expect({ key, cookie, authorization, agent }).toEqual({ key: 's3cret' });
 
     await check(server, {
       method: 'POST',
@@ -1172,15 +1176,14 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
 
   it('serves nothing once an extension is turned off, and refuses an agent the switch', async () => {
     await check(server, {
-      method: 'POST',
-      path: `/api/extensions/${ROUTED}/disable`,
+      method: 'DELETE',
+      path: `/api/extensions/${ROUTED}/enabled`,
       headers: AGENT,
-      body: {},
       expect: { status: 403, schema: TOGGLE_REFUSED },
     });
     await check(server, { path: `/api/ext/${ROUTED}/where`, expect: { status: 200 } });
     for (const id of [ROUTED, ISOLATED]) {
-      const disabled = await call(server, 'POST', `/api/extensions/${id}/disable`, {});
+      const disabled = await call(server, 'DELETE', `/api/extensions/${id}/enabled`);
       expect(disabled.status, disabled.text).toBe(200);
       await check(server, {
         path: `/api/ext/${id}/where`,
@@ -1190,7 +1193,7 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
   });
 
   it('serves nothing once its approval is withdrawn', async () => {
-    const revoked = await call(server, 'POST', `/api/extensions/${PROXIED}/revoke`, {});
+    const revoked = await call(server, 'DELETE', `/api/extensions/${PROXIED}/run-approval`);
     expect(revoked.status, revoked.text).toBe(200);
     expect(revoked.json.extension).toMatchObject({ id: PROXIED, approvedToRun: false });
     await check(server, {
@@ -1211,7 +1214,7 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
         text += chunk as string;
         if (/event: extension_reloaded\ndata: [^\n]*"contract-routed"/.test(text)) break;
         if (connecting && text.includes('event: connected')) {
-          const answer = await call(server, 'POST', `/api/extensions/${ROUTED}/enable`, {});
+          const answer = await call(server, 'PUT', `/api/extensions/${ROUTED}/enabled`, {});
           expect(answer.status, answer.text).toBe(200);
         }
       }
@@ -1285,7 +1288,7 @@ describe('contract: an extension served with a fetch handler (login off)', () =>
 }
 `
     );
-    await setup(server, 'POST', '/api/extensions/reload', {});
+    await setup(server, 'POST', '/api/extensions/rescans', {});
     const deadline = Date.now() + 30_000;
     for (;;) {
       const listed = await setup(server, 'GET', '/api/extensions');
@@ -1303,7 +1306,7 @@ describe('contract: an extension served with a fetch handler (login off)', () =>
 
   it('serves nothing before a person approves it', async () => {
     for (const id of [FETCHED, FETCH_DEFAULT, ISOLATED_FETCHED]) {
-      await setup(server, 'POST', `/api/extensions/${id}/enable`, {});
+      await setup(server, 'PUT', `/api/extensions/${id}/enabled`, {});
       await check(server, {
         path: `/api/ext/${id}/items`,
         expect: { status: 404, body: NO_ROUTES(id) },
@@ -1430,7 +1433,7 @@ describe('contract: an extension served with a fetch handler (login off)', () =>
 
   it('serves nothing once it is turned off', async () => {
     for (const id of [FETCHED, FETCH_DEFAULT, ISOLATED_FETCHED]) {
-      await setup(server, 'POST', `/api/extensions/${id}/disable`, {});
+      await setup(server, 'DELETE', `/api/extensions/${id}/enabled`);
       await check(server, {
         path: `/api/ext/${id}/items`,
         expect: { status: 404, body: NO_ROUTES(id) },
@@ -1485,8 +1488,8 @@ describe('contract: the extension routes with login on', () => {
   it('refuses a caller with no credential at the session gate', async () => {
     for (const [method, url] of [
       ['GET', '/api/extensions'],
-      ['POST', `/api/extensions/${MISSING}/enable`],
-      ['POST', `/api/extensions/${MISSING}/approve`],
+      ['PUT', `/api/extensions/${MISSING}/enabled`],
+      ['PUT', `/api/extensions/${MISSING}/run-approval`],
       ['GET', `/api/extensions/${MISSING}/data`],
       ['GET', `/api/ext/${MISSING}/anything`],
       ['POST', `/api/ext/${MISSING}/anything`],
@@ -1509,17 +1512,17 @@ describe('contract: the extension routes with login on', () => {
   });
 
   it('refuses an API key what only a signed-in person decides; the owner’s cookie may', async () => {
-    for (const url of [
-      `/api/extensions/${MISSING}/enable`,
-      `/api/extensions/${MISSING}/disable`,
-      `/api/extensions/${MISSING}/approve`,
-      `/api/extensions/${MISSING}/revoke`,
-    ]) {
+    for (const [method, url] of [
+      ['PUT', `/api/extensions/${MISSING}/enabled`],
+      ['DELETE', `/api/extensions/${MISSING}/enabled`],
+      ['PUT', `/api/extensions/${MISSING}/run-approval`],
+      ['DELETE', `/api/extensions/${MISSING}/run-approval`],
+    ] as const) {
       await check(server, {
-        method: 'POST',
+        method,
         path: url,
         headers: apiKey,
-        body: {},
+        ...(method === 'PUT' ? { body: {} } : {}),
         expect: { status: 403, schema: COOKIE_REQUIRED },
       });
     }
@@ -1533,15 +1536,15 @@ describe('contract: the extension routes with login on', () => {
     // Turning one on waits for the owner to confirm it's them (DOR-4355), even one that
     // turns out to be missing; the manager answers that after the confirmation.
     await check(server, {
-      method: 'POST',
-      path: `/api/extensions/${MISSING}/enable`,
+      method: 'PUT',
+      path: `/api/extensions/${MISSING}/enabled`,
       headers: { ...cookie, origin: server!.baseUrl },
       body: {},
       expect: { status: 428, body: expect.objectContaining({ code: 'step_up_required' }) },
     });
     await check(server, {
-      method: 'POST',
-      path: `/api/extensions/${MISSING}/approve`,
+      method: 'PUT',
+      path: `/api/extensions/${MISSING}/run-approval`,
       headers: { ...cookie, origin: server!.baseUrl },
       body: {},
       expect: { status: 404, body: NO_SUCH(MISSING) },
@@ -1550,8 +1553,8 @@ describe('contract: the extension routes with login on', () => {
 
   it('refuses the owner’s cookie from a page on another site', async () => {
     await check(server, {
-      method: 'POST',
-      path: `/api/extensions/${MISSING}/approve`,
+      method: 'PUT',
+      path: `/api/extensions/${MISSING}/run-approval`,
       headers: { ...cookie, ...CROSS_SITE },
       body: {},
       expect: { status: 403, body: CORS_REFUSED },

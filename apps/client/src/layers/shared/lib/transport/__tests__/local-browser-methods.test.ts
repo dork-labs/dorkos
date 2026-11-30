@@ -14,7 +14,8 @@ afterEach(() => vi.unstubAllGlobals());
 /** Record every request, answering each with an empty profile list. */
 function record() {
   const fetchMock = vi.fn(
-    async (_url: string, _init?: RequestInit) => new Response('{"profiles":[]}', { status: 200 })
+    async (_url: string, _init?: RequestInit) =>
+      new Response('{"profiles":[],"nextCursor":null}', { status: 200 })
   );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -54,36 +55,18 @@ describe('createLocalBrowserMethods', () => {
     expect(sent(fetchMock)).toEqual([
       { url: '/api/local-browser/handoff/state', method: 'GET', body: undefined },
       { url: '/api/local-browser/capabilities', method: 'GET', body: undefined },
-      { url: '/api/local-browser/profiles', method: 'GET', body: undefined },
+      { url: '/api/local-browser/profiles?limit=200', method: 'GET', body: undefined },
     ]);
   });
 
-  it('changes profiles at their encoded ids', async () => {
+  it('forgets and deletes profiles at their encoded ids', async () => {
     const fetchMock = record();
     await settle([
-      () => methods.bindLocalBrowserProfile('agent-a', 'agent 1', 'chat-a'),
-      () => methods.unbindLocalBrowserProfile('agent-a', 'agent 1', 'chat-a'),
-      () => methods.unbindLocalBrowserProfile('agent-a', 'agent 1'),
       () => methods.forgetLocalBrowserSignIns('agent-a'),
       () => methods.forgetLocalBrowserSignIns(null),
       () => methods.deleteLocalBrowserProfile('agent-a'),
     ]);
     expect(sent(fetchMock)).toEqual([
-      {
-        url: '/api/local-browser/profiles/agent-a/agents?sessionId=chat-a',
-        method: 'POST',
-        body: '{"agentId":"agent 1"}',
-      },
-      {
-        url: '/api/local-browser/profiles/agent-a/agents/agent%201?sessionId=chat-a',
-        method: 'DELETE',
-        body: undefined,
-      },
-      {
-        url: '/api/local-browser/profiles/agent-a/agents/agent%201',
-        method: 'DELETE',
-        body: undefined,
-      },
       {
         url: '/api/local-browser/profiles/agent-a/forget-sign-ins',
         method: 'POST',
@@ -118,7 +101,7 @@ describe('createLocalBrowserMethods', () => {
     ]);
     expect(sent(fetchMock)).toEqual([
       {
-        url: '/api/local-browser/open',
+        url: '/api/local-browser/windows',
         method: 'POST',
         body: '{"mode":"embedded","sessionId":"chat-a"}',
       },
@@ -147,24 +130,24 @@ describe('createLocalBrowserMethods', () => {
       { url: '/api/local-browser/resume', method: 'POST', body: undefined },
       { url: '/api/local-browser/disconnect?sessionId=chat-a', method: 'POST', body: undefined },
       {
-        url: '/api/local-browser/sign-in?sessionId=chat-a',
+        url: '/api/local-browser/sign-in-window?sessionId=chat-a',
         method: 'POST',
         body: '{"url":"https://example.test/"}',
       },
       {
-        url: '/api/local-browser/sign-in/done?sessionId=chat-a',
-        method: 'POST',
+        url: '/api/local-browser/sign-in-window?sessionId=chat-a',
+        method: 'DELETE',
         body: '{"handoffId":"handoff-1"}',
       },
-      { url: '/api/local-browser/sign-in/done', method: 'POST', body: '{}' },
+      { url: '/api/local-browser/sign-in-window', method: 'DELETE', body: '{}' },
       {
         url: '/api/local-browser/handoff/hand-back',
         method: 'POST',
         body: '{"handoffId":"handoff-1"}',
       },
       {
-        url: '/api/local-browser/handoff/stop',
-        method: 'POST',
+        url: '/api/local-browser/handoff',
+        method: 'DELETE',
         body: '{"handoffId":"handoff-1"}',
       },
     ]);

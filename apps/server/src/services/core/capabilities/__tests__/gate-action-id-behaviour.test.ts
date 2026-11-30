@@ -29,9 +29,20 @@ import { initPermissionGate, resetPermissionGate } from '../permission-enforceme
 import { LEGACY_GATE_ACTION_IDS } from '../declarations/gate-action.js';
 import { createCapabilityGateAuditObserver } from '../../agent-identity/capability-gate-audit.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
-import { tasksAgentToolsDomain } from '../../../tasks/agent-tools/task-agent-capabilities.js';
+import {
+  TASKS_AGENT_TOOL_NAMES,
+  tasksAgentToolsDomain,
+} from '../../../tasks/agent-tools/task-agent-capabilities.js';
+import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
+import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
+import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
+import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { gatedTaskTools } from '../../../tasks/agent-tools/__tests__/gated-task-tools.js';
-import { describeApprovalCapability } from '../../../../startup/describe-approval-capability.js';
+import {
+  actionTitleFor,
+  describeApprovalCapability,
+} from '../../../../startup/describe-approval-capability.js';
+import { permissionsDomain } from '../../permissions/permission-capabilities.js';
 
 const AGENT = {
   agentPath: '/made-up/agents/ivo',
@@ -40,7 +51,13 @@ const AGENT = {
 };
 
 const capabilityOf = (gateId: string) =>
-  tasksAgentToolsDomain.capabilities.find((c) => c.gateActionId === gateId)!;
+  [
+    ...tasksAgentToolsDomain.capabilities,
+    ...coreAgentToolsDomain.capabilities,
+    ...relaySettingsAgentToolsDomain.capabilities,
+    ...relayTraceAgentToolsDomain.capabilities,
+    ...meshAgentToolsDomain.capabilities,
+  ].find((c) => c.gateActionId === gateId)!;
 
 const payloadOf = (result: { content: unknown[] }) =>
   JSON.parse((result.content[0] as { text: string }).text) as Record<string, unknown>;
@@ -93,7 +110,7 @@ const ARGS: Record<string, (id: string) => Record<string, unknown>> = {
   tasks_get_run_history: (id) => ({ schedule_id: id }),
 };
 
-const rows = LEGACY_GATE_ACTION_IDS.flatMap((tool) =>
+const rows = TASKS_AGENT_TOOL_NAMES.flatMap((tool) =>
   (['in-session', 'external'] as const).map((server) => [tool, server] as const)
 );
 
@@ -128,6 +145,43 @@ describe('an approval’s title', () => {
   it.each(LEGACY_GATE_ACTION_IDS)('%s reads its human title, not its id', (tool) => {
     expect(describeApprovalCapability(registry, tool)?.title).toBe(capabilityOf(tool).title);
     expect(describeApprovalCapability(registry, tool)?.title).not.toBe(tool);
+  });
+
+  // The ended-standing-permission history line, and every list a person reads by action id (C9b).
+  it.each(LEGACY_GATE_ACTION_IDS)('%s: the history line reads its human title too', (tool) => {
+    expect(actionTitleFor(registry, tool)).toBe(capabilityOf(tool).title);
+  });
+});
+
+describe('a request for a moved tool this surface does not list', () => {
+  it('is told the tool is a DorkOS tool it cannot reach here, not that it does not exist', async () => {
+    const inSessionOnly = defineCapability({
+      id: 'probe.list_tasks',
+      gateActionId: 'tasks_list',
+      title: 'List scheduled tasks',
+      description: 'probe',
+      tier: 'observe',
+      area: 'tasks',
+      input: z.object({}),
+      output: z.unknown(),
+      surfaces: { mcp: { toolName: 'tasks_list', servers: ['in-session'] } },
+      invoke: async () => ({ ok: true }),
+    });
+    const probeDeps = { logger: noopLogger } as never as { registry?: unknown };
+    const registry = composeRegistry(
+      [permissionsDomain, { name: 'probe', capabilities: [inSessionOnly] }],
+      probeDeps as never
+    );
+    probeDeps.registry = registry;
+    const payload = payloadOf(
+      await invokeCapabilityAsMcpResult(
+        registry,
+        'permissions.request_access',
+        { action: 'tasks_list', arguments: {}, reason: 'You asked me to read the schedules.' },
+        { identity: AGENT, sessionId: 'ses-1', mcpServer: 'external' }
+      )
+    );
+    expect(payload.code).toBe('NOT_ON_THIS_SURFACE');
   });
 });
 

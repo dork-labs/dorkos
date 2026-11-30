@@ -33,7 +33,9 @@ import type {
 } from '@dorkos/shared/mesh-schemas';
 import type { Task } from '@dorkos/shared/schemas';
 import type { DeliveryMetrics } from '@dorkos/shared/relay-schemas';
-import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
+import { createMeshToolReach } from '../../../startup/agent-tool-reach/mesh-tool-reach.js';
 import { createExternalMcpServer } from '../mcp-server.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
@@ -171,6 +173,9 @@ describe('external MCP structured-output tools (real tools/call pipeline)', () =
         runHistory: () => () => ({ lastRunAt: null }),
       } as unknown as AgentToolDeps['taskStore'],
       tasksReach: createTaskToolReach(),
+      coreReach: createCoreToolReach(),
+      meshReach: createMeshToolReach(),
+      relayCore: {} as unknown as AgentToolDeps['relayCore'],
       traceStore: {
         getMetrics: () => METRICS,
       } as unknown as AgentToolDeps['traceStore'],
@@ -310,8 +315,11 @@ describe('mesh_list on /mcp seals its cursor to the request’s caller (DOR-5480
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
     defaultCwd: tmpdir(),
     dorkHome: '/tmp/dorkos-test-home',
+    coreReach: createCoreToolReach(),
+    meshReach: createMeshToolReach(),
     meshCore: {
       list: () => [MANIFEST, OLDER],
+      listWithPaths: () => [],
       getSubject: () => null,
       getProjectPath: () => undefined,
     } as unknown as AgentToolDeps['meshCore'],

@@ -343,6 +343,20 @@ dorkos call marketplace.uninstall --input '{"name":"x"}' --approval <token>
 
 A call that needs your OK comes back with `status: approval_required` and a token instead of doing the work. Approve it in DorkOS, then run the same call again with `--approval <token>`. Change the input and the token stops matching, because one approval covers one exact action. See [Action Approvals](/docs/guides/action-approvals).
 
+**Checking who sent a message.** A script an agent runs inside a chat can read one message sent to that chat, with the sender DorkOS recorded. When the script guards a decision a person would make, accept only a person's message:
+
+```bash
+msg=$(dorkos call chat.view_received_message --input '{"messageId":"<message id>"}') || exit 1
+# A person's decision: only a message from a person counts.
+[ "$(jq -r '.from.kind' <<<"$msg")" = person ] || { echo "Not a person's answer." >&2; exit 1; }
+```
+
+A person's typed yes isn't recorded as a chat message yet, so today this check refuses every message. That is the safe default: no agent can pass it.
+
+An agent's reply proves only that the agent's chat sent it. Any agent that can message that chat can ask it to say yes. So an agent's yes is fit only for a hand-off from one agent to another, and even then the script must require `outsideWords` to be `false` and `replyToId` to equal the id of the script's own question.
+
+Compare `from.kind` and `from.agentId` with `===` (or `=` in the shell), never a name in the message's text, which the sender chooses. The answer carries no display name; for a label, look the agent up by `from.agentId`. `from.agentId` is `null` when DorkOS didn't know the sending agent, and null matches no agent. The read works only from the chat's own turn, because the chat is the one the agent's token names. Any other caller gets `403 chat_token_required`, and an id that isn't a message sent to that chat gets `404 chat_message_not_found`. Today `from.kind` is always `agent`.
+
 **`dorkos connections`**: inspect and use only the service access granted to one named agent.
 
 ```bash
@@ -405,6 +419,15 @@ dorkos permissions undo <id>                           # Undo one of them
 ```
 
 See the [Permissions guide](/docs/guides/permissions) for the areas, the presets, and the request-card flow. One edge worth knowing: a permission covers what an agent asks DorkOS to do. An agent that can run terminal commands can still act outside DorkOS. If you want that closed too, turn on **Ask for a password on this computer too** (Settings, under Access), which makes every request prove it is you.
+
+**`dorkos program list`**: see your programs. A program is one of your API keys, with what it may do: its level, whether its messages count as yours, and which chats it may read. It never shows a key.
+
+```bash
+dorkos program list                                  # Your programs as a table
+dorkos program list --json                           # Raw JSON, with nextCursor for the next page
+```
+
+Only you can see your programs. If you saved an API key for the command line, this command sends it, and a key can't see programs, so it says so. It only lists: no command makes, changes, or revokes a program.
 
 **`dorkos task`**: list, create, trigger, and inspect scheduled tasks.
 

@@ -17,6 +17,7 @@ import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { CapabilityRequestFacts } from '../../services/core/capabilities/index.js';
 import { todos, eq, type Db } from '@dorkos/db';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 vi.mock('../../lib/logger.js', () => ({
   logger: { warn: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() },
@@ -41,6 +42,9 @@ const AGENTS: Record<string, string> = { '/agents/ana': 'agent-ana', '/agents/bo
 const VIA_WIFI = 'x-test-via-wifi';
 const FORWARDED_AFTER_GATE = 'x-test-forwarded-for';
 
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'made-up-token', keyId: 'key-made-up-token', userId: 'user-program' }]);
+
 describe('to-do routes', () => {
   let service: TodoPromiseService;
   /** Whether the caller counts as the install's owner; flipped per test. */
@@ -62,7 +66,8 @@ describe('to-do routes', () => {
     owner = true;
     ownerAccount = true;
     db = createTestDb();
-    service = new TodoPromiseService({ store: new TodoPromiseStore(db) });
+    const store = new TodoPromiseStore(db);
+    service = new TodoPromiseService({ store });
     const deps = {
       isOwner: () => owner,
       // The real proof, as the server works it out: these requests carry no session cookie, as a
@@ -70,12 +75,13 @@ describe('to-do routes', () => {
       personProven: (request: CapabilityRequestFacts) => request.ownerProven,
       ownerExists: () => ownerAccount,
       confirm: new TodoConfirm({
-        store: new TodoPromiseStore(db),
+        store,
         reopen: (actor, id, note) =>
           service.update(actor, id, { state: 'open', note, from: 'kept' }),
         wakeNow: (id) => service.wakeNow(id),
       }),
       service,
+      pages: store,
       agentExists: (id: string) => Object.values(AGENTS).includes(id),
     };
     const app = honoGroupListener(
@@ -380,8 +386,7 @@ describe('to-do routes', () => {
       .get('/api/todo-promises?agentId=agent-ana')
       .set(AGENT_IDENTITY_HEADER, '/agents/bo');
     expect(listed.status).toBe(200);
-    expect(listed.body.todoPromises).toHaveLength(1);
-    expect(listed.body.todoPromises[0].what).toBe('Reply to Acme');
+    expect(listed.body.todoPromises).toMatchObject([{ what: 'Reply to Acme' }]);
   });
 
   it('refuses an agent adding one through the person route', async () => {
@@ -527,8 +532,7 @@ describe('to-do routes', () => {
       .get('/api/todo-promises')
       .set(AGENT_IDENTITY_HEADER, '/agents/ana');
     expect(res.status).toBe(200);
-    expect(res.body.todoPromises[0].what).toBe('Ship it');
-    expect(res.body.todoPromises[0].sourceSessionId).toBeNull();
+    expect(res.body.todoPromises[0]).toMatchObject({ what: 'Ship it', sourceSessionId: null });
   });
 
   it('refuses a past due date with PAST_DUE', async () => {

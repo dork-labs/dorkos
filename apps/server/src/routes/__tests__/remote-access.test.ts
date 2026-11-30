@@ -101,13 +101,8 @@ beforeEach(() => {
   loginOn(false);
 });
 
-describe('GET /api/remote-access/report', () => {
-  it('answers the report', async () => {
-    const res = await request(app()).get('/api/remote-access/report');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual(REPORT);
-  });
-});
+// `GET /api/remote-access/report` is `remote-access.report` on the capability mount (DOR-4978);
+// `http/__tests__/contract/cloud-groups.contract.test.ts` pins its answers.
 
 describe.each([
   ['POST /enrolment', '/api/remote-access/enrolment', {}],
@@ -134,7 +129,11 @@ describe.each([
 
   it('refuses an API key under login, and lets a signed-in person through', async () => {
     loginOn(true);
-    const key = await request(app({ user: { userId: 'u1', credential: 'api-key' } as RequestUser }))
+    const key = await request(
+      app({
+        user: { userId: 'u1', credential: 'api-key', credentialId: 'key-1' } as RequestUser,
+      })
+    )
       .post(path)
       .send(body);
     expect(key.status).toBe(403);
@@ -269,7 +268,9 @@ describe('POST /api/remote-access/close, open to every caller because it only na
     const agent = await request(app()).post(path).set('x-dorkos-agent', 'agent-token');
     const remote = await request(app()).post(path).set('Host', 'box.ngrok.app');
     const key = await request(
-      app({ user: { userId: 'u1', credential: 'api-key' } as RequestUser })
+      app({
+        user: { userId: 'u1', credential: 'api-key', credentialId: 'key-1' } as RequestUser,
+      })
     ).post(path);
     for (const res of [agent, remote, key]) {
       expect(res.status).toBe(200);
@@ -312,7 +313,9 @@ describe('POST /api/remote-access/withdraw, a person at this computer', () => {
   it('refuses an API key under login, and lets a signed-in person through', async () => {
     loginOn(true);
     const key = await request(
-      app({ user: { userId: 'u1', credential: 'api-key' } as RequestUser })
+      app({
+        user: { userId: 'u1', credential: 'api-key', credentialId: 'key-1' } as RequestUser,
+      })
     ).post(path);
     expect(key.status).toBe(403);
     expect(key.body.code).toBe('person_only');

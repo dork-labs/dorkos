@@ -12,7 +12,7 @@
  *
  * @module services/runtimes/claude-code/folder-settings/__tests__/server-writes-under-home-deny
  */
-import { createTaskToolReach } from '../../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';

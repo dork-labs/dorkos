@@ -1,5 +1,5 @@
 import './security-path-parity.test.mjs';
-/* global console, URL, structuredClone, Response, process */
+/* global console, URL, structuredClone, Response, process, queueMicrotask */
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
@@ -14,6 +14,11 @@ import {
   touchesSecurity,
   latestReview,
   githubApi,
+  joinPathEntries,
+  pathPatternFromWorkflow,
+  pathPatternOf,
+  prGatesSignoff,
+  securityPathPattern,
 } from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
 
@@ -22,7 +27,12 @@ const initializerWorkflow = readFileSync(
   new URL('../workflows/security-review-initialize.yml', import.meta.url),
   'utf8'
 );
-const pattern = /^ {2}SECURITY_PATH_PATTERN: '(.*)'$/m.exec(workflow)[1];
+// The list, one entry per line, as the workflow hands it to the gate's env.
+const pathList = readFileSync(
+  new URL('./fixtures/security-path-pattern.regex', import.meta.url),
+  'utf8'
+);
+const pattern = pathPatternOf(pathList);
 const deepPattern = /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.*)'$/m.exec(workflow)[1];
 const appSlug = 'dorkos-security-review';
 const botUserId = 424242;
@@ -169,6 +179,48 @@ function labelFixture({ deep = false, reviewAt = LABELLED, deepAt = LABELLED } =
   });
 }
 
+test('the path list joins one entry per line, each line a pattern alone', () => {
+  assert.equal(joinPathEntries(' a/ \n\n^b\\.ts$\n(^|/)c/ '), 'a/|^b\\.ts$|(^|/)c/');
+  for (const [list, why] of [
+    ['a/|b/', /two entries/],
+    ['a/\na/', /repeats/],
+    ['(a', /not a pattern/],
+    ['', /missing/],
+    [undefined, /missing/],
+  ])
+    assert.throws(() => joinPathEntries(list), why);
+  // A bar inside a group, a class or escaped belongs to one entry.
+  assert.equal(joinPathEntries('x/(a|b)/\n[|]\n\\|'), 'x/(a|b)/|[|]|\\|');
+});
+
+test('the gate reads its list one entry per line, in the env and in the workflow', () => {
+  // The env carries the lines; the old single joined line is refused, never read.
+  assert.equal(pathPatternOf(pathList), pattern);
+  assert.throws(() => pathPatternOf(pattern), /two entries/);
+  assert.equal(pathPatternOf('^a/\n^b/\n'), '^a/|^b/');
+  assert.equal(pathPatternOf('^a/'), '^a/');
+  assert.throws(() => pathPatternOf('^a/\n^a/'), /repeats/);
+  assert.throws(() => pathPatternOf('^a/|^b/\n^c/'), /two entries/);
+  for (const value of [undefined, '', '  \n '])
+    assert.throws(() => pathPatternOf(value), /missing/);
+  // The workflow: a literal block of lines; the old quoted line is no list at all.
+  const block = "env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n  OTHER: 'x'\n";
+  assert.equal(pathPatternFromWorkflow(block), '^a/|^b/');
+  const quoted = "env:\n  SECURITY_PATH_PATTERN: '^a/|^b/'\n  OTHER: 'x'\n";
+  assert.throws(() => pathPatternFromWorkflow(quoted), /missing/);
+  assert.throws(() => pathPatternFromWorkflow('env:\n  OTHER: x\n'), /missing/);
+  // A blank line inside the block is refused, so no file reader sees a shorter
+  // list than the env; blank lines after it, before the next key, end it.
+  const gap = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n\n    ^b/\n  OTHER: x\n';
+  assert.throws(() => pathPatternFromWorkflow(gap), /blank line/);
+  const after = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n\n  # next\n  OTHER: x\n';
+  assert.equal(pathPatternFromWorkflow(after), '^a/|^b/');
+  // A comment-looking line is content to YAML: refused, never matched as text.
+  assert.throws(() => pathPatternOf('^a/\n# note\n^b/'), /comment/);
+  // The real workflow's block and the reviewed fixture are the same list.
+  assert.equal(securityPathPattern(), pattern);
+});
+
 test('label-at-head finds the required ruleset by exact name', async () => {
   const f = labelFixture();
   f.api.rulesets = async () => [
@@ -209,7 +261,6 @@ test('label-at-head refuses a missing, duplicate or unreadable required ruleset'
 
 for (const [pathName, run] of [
   ['PR', (api) => runPullRequest(api, prEvent, pattern, { botUserId: '0', deepPattern })],
-  ['merge-group', (api) => runMergeGroup(api, groupEvent, pattern, '0', deepPattern)],
 ]) {
   test(`${pathName} path refuses security-reviewed before the last required check`, async () => {
     const f = labelFixture({ reviewAt: '2026-11-08T09:30:00Z' });
@@ -227,6 +278,224 @@ for (const [pathName, run] of [
     );
   });
 }
+
+// The merge queue with no App set asks what pr-gates asked at entry (DOR-5119):
+// Security's signed review or the cloud verdict, per queued PR, at its pinned head.
+// Labels, their age and the required checks' age no longer decide there.
+function signoffSpy(answer = () => ({ passed: true, reason: 'SIGNOFF pass: test' })) {
+  const calls = [];
+  const signoff = async (number, sha) => {
+    calls.push([number, sha]);
+    return answer(number, sha);
+  };
+  return { calls, signoff };
+}
+const queueNoApp = (api, signoff) =>
+  runMergeGroup(api, groupEvent, pattern, '0', deepPattern, { signoff });
+
+test('queue, no App: the sign-off at each pinned head decides, not the labels', async () => {
+  const f = labelFixture({ reviewAt: '2026-11-08T09:30:00Z' });
+  const spy = signoffSpy();
+  assert.match(await queueNoApp(f.api, spy.signoff), /PR #2: Security sign-off verified/);
+  assert.deepEqual(spy.calls, [
+    [1, 'head1'],
+    [2, 'head2'],
+  ]);
+  assert.deepEqual(f.requiredReads, []);
+});
+
+test('queue, no App: a P0 path with no deep label passes on the sign-off', async () => {
+  const f = fixture({ files: ['apps/server/src/services/tasks/create-task.ts'], labels: [] });
+  assert.match(await queueNoApp(f.api, signoffSpy().signoff), /Security sign-off verified/);
+});
+
+test('queue, no App: one batched PR without a sign-off refuses the group', async () => {
+  const f = fixture({ labels: ['security-reviewed', 'security-deep-reviewed'] });
+  const spy = signoffSpy((number) =>
+    number === 2
+      ? { passed: false, reason: '#2 at head2 has no signed review and no passing cloud verdict' }
+      : { passed: true, reason: 'SIGNOFF pass: test' }
+  );
+  await assert.rejects(
+    queueNoApp(f.api, spy.signoff),
+    /PR #2: no Security sign-off at head2 \(#2 at head2 has no signed review/
+  );
+  assert.deepEqual(spy.calls, [
+    [1, 'head1'],
+    [2, 'head2'],
+  ]);
+});
+
+test('queue, no App: hold refuses before any sign-off is read', async () => {
+  const f = fixture({ labels: ['security-reviewed', 'hold'] });
+  const spy = signoffSpy();
+  await assert.rejects(
+    queueNoApp(f.api, spy.signoff),
+    /PR #1: no Security sign-off at head1 \(the hold label is on\)/
+  );
+  assert.deepEqual(spy.calls, []);
+});
+
+test('queue, no App: a sign-off that cannot decide fails the group closed', async () => {
+  const f = fixture();
+  const spy = signoffSpy(() => {
+    throw new Error('PR #1: could not decide');
+  });
+  await assert.rejects(queueNoApp(f.api, spy.signoff), /could not decide/);
+});
+
+test('queue, no App: a head that moves after the sign-off still refuses', async () => {
+  const f = fixture();
+  const spy = signoffSpy((number) => {
+    if (number === 1) f.heads[1] = 'head9';
+    return { passed: true, reason: 'SIGNOFF pass: test' };
+  });
+  await assert.rejects(queueNoApp(f.api, spy.signoff), /PR #1 head moved/);
+});
+
+test('queue, no App: a docs-only group needs no sign-off', async () => {
+  const f = fixture({ files: ['docs/a.mdx'], labels: [] });
+  const spy = signoffSpy();
+  assert.match(await queueNoApp(f.api, spy.signoff), /no security paths \(computed\)/);
+  assert.deepEqual(spy.calls, []);
+});
+
+test('queue, App mode: the sign-off is never consulted', async () => {
+  const f = fixture({ statuses: { head1: [approved], head2: [approved] } });
+  const spy = signoffSpy(() => ({ passed: false, reason: 'must not be read' }));
+  assert.match(
+    await runMergeGroup(f.api, groupEvent, pattern, botUserId, deepPattern, {
+      signoff: spy.signoff,
+    }),
+    /Security status verified/
+  );
+  assert.deepEqual(spy.calls, []);
+});
+
+const SHA40 = 'a'.repeat(40);
+function fakeRun(code, stdout, stderr = '') {
+  const calls = [];
+  const run = (file, args, options, done) => {
+    calls.push({ file, args });
+    const error = code === 0 ? null : Object.assign(new Error('exit'), { code });
+    queueMicrotask(() => done(error, stdout, stderr));
+  };
+  return { calls, run };
+}
+
+test('prGatesSignoff runs pr-gates-check.sh signoff for exactly that PR and head', async () => {
+  const fake = fakeRun(0, 'chatter\nSIGNOFF pass: the cloud Security lens passed #12\n');
+  assert.deepEqual(await prGatesSignoff(12, SHA40, fake.run), {
+    passed: true,
+    reason: 'SIGNOFF pass: the cloud Security lens passed #12',
+  });
+  assert.equal(fake.calls[0].file, 'bash');
+  assert.match(fake.calls[0].args[0], /scripts\/pr-gates-check\.sh$/);
+  assert.deepEqual(fake.calls[0].args.slice(1), ['signoff', '12', SHA40]);
+});
+
+test('prGatesSignoff reads exit 1 with a verdict line as a refusal with its reason', async () => {
+  const fake = fakeRun(1, '', "SIGNOFF none: #12's head is now bbbbbbbbbb, not aaaaaaaaaa\n");
+  assert.deepEqual(await prGatesSignoff(12, SHA40, fake.run), {
+    passed: false,
+    reason: "#12's head is now bbbbbbbbbb, not aaaaaaaaaa",
+  });
+});
+
+test('prGatesSignoff fails closed on anything it cannot read as a verdict', async () => {
+  for (const [code, out] of [
+    [2, ''],
+    [0, 'no verdict line\n'],
+    [0, 'SIGNOFF none: contradicts exit 0\n'],
+    [1, 'SIGNOFF pass: contradicts exit 1\n'],
+    [1, ''],
+    [127, ''],
+  ])
+    await assert.rejects(prGatesSignoff(12, SHA40, fakeRun(code, out).run), /could not decide/);
+});
+
+test('prGatesSignoff refuses a malformed PR number or head before running anything', () => {
+  const fake = fakeRun(0, 'SIGNOFF pass: x\n');
+  for (const [number, sha] of [
+    [0, SHA40],
+    [-1, SHA40],
+    [1.5, SHA40],
+    ['12', SHA40],
+    [12, 'a'.repeat(39)],
+    [12, 'A'.repeat(40)],
+    [12, `${SHA40}\n`],
+    [12, '--help'],
+  ])
+    assert.throws(() => prGatesSignoff(number, sha, fake.run), /Bad (PR number|head)/);
+  assert.equal(fake.calls.length, 0);
+});
+
+test('prGatesSignoff verifies a real signed marker end to end through pr-gates-check.sh', async () => {
+  // The workflow runs the real script; this drives it with a stubbed gh and a throwaway key.
+  const dir = mkdtempSync(join(tmpdir(), 'qgate-'));
+  try {
+    const key = join(dir, 'key');
+    execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 't', '-f', key]);
+    writeFileSync(
+      join(dir, 'allowed_signers'),
+      `security@dorkos namespaces="dorkos-security-review" ${readFileSync(`${key}.pub`, 'utf8')}`
+    );
+    const text = `dorkos-security-review v1 repo=made-up/repo pr=12 head=${SHA40} verdict=pass`;
+    const sig = execFileSync(
+      'ssh-keygen',
+      ['-q', '-Y', 'sign', '-f', key, '-n', 'dorkos-security-review'],
+      {
+        input: text,
+      }
+    ).toString();
+    const body = `<!-- ${text}\n${sig.trim()}\n-->`;
+    const answers = {
+      pull: {
+        head: { sha: SHA40, repo: { full_name: 'made-up/repo' } },
+        base: { repo: { full_name: 'made-up/repo' } },
+        changed_files: 1,
+      },
+      statuses: [],
+      files: [{ filename: 'apps/server/src/http/gate.ts' }],
+      comments: [{ id: 101, created_at: '2026-11-29T00:00:00Z', body }],
+    };
+    for (const [name, value] of Object.entries(answers))
+      writeFileSync(join(dir, `${name}.json`), JSON.stringify(value));
+    // A gh stub: the endpoint picks the answer; --jq filters are applied by jq as gh would.
+    writeFileSync(
+      join(dir, 'gh'),
+      `#!/usr/bin/env bash
+url=; filter=.
+while [ $# -gt 0 ]; do case "$1" in --jq) filter=$2; shift 2;; --paginate|api) shift;; *) [ -z "$url" ] && url=$1; shift;; esac; done
+case "$url" in
+  */pulls/*/files*) f=files ;; */pulls/*) f=pull ;; */statuses*) f=statuses ;; */comments*) f=comments ;; *) exit 1 ;;
+esac
+jq -rc "$filter" "${dir}/$f.json"
+`,
+      { mode: 0o755 }
+    );
+    const env = {
+      ...process.env,
+      GH: join(dir, 'gh'),
+      REPO: 'made-up/repo',
+      ALLOWED_SIGNERS: join(dir, 'allowed_signers'),
+    };
+    const run = (file, args, options, done) =>
+      import('node:child_process').then(({ execFile }) =>
+        execFile(file, args, { ...options, env }, done)
+      );
+    assert.deepEqual(await prGatesSignoff(12, SHA40, run), {
+      passed: true,
+      reason: `SIGNOFF pass: Security's signed review for #12 at ${SHA40.slice(0, 10)}`,
+    });
+    writeFileSync(join(dir, 'comments.json'), '[]');
+    const refused = await prGatesSignoff(12, SHA40, run);
+    assert.equal(refused.passed, false);
+    assert.match(refused.reason, /no signed review and no passing cloud verdict/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('a PR still waiting for its label does not read required checks', async () => {
   const f = fixture({
@@ -421,6 +690,15 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'apps/server/src/routes/a.ts',
     'apps/server/src/middleware/mcp-auth.ts',
     'apps/server/src/middleware/host-guard.ts',
+    // Who a caller is (DOR-5313): the principal, the program-credential headers
+    // the session gate checks, and the audit actor's shape.
+    'apps/server/src/lib/caller-principal.ts',
+    'apps/server/src/lib/http/program-credential.ts',
+    'packages/shared/src/audit-schemas.ts',
+    // A program's wire shapes, with its one-time key (DOR-5313 PR2).
+    'packages/shared/src/program-schemas.ts',
+    // The programs' composition root: whose programs, the audit and the owner reader (DOR-5313 PR2).
+    'apps/server/src/startup/programs.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
@@ -455,6 +733,10 @@ test('workflow path list covers Security’s complete list and both sides of ren
     );
   }
   assert.equal(touchesSecurity([{ filename: 'packages/shared/src/schemas.tsx' }], pattern), false);
+  assert.equal(
+    touchesSecurity([{ filename: 'apps/server/src/lib/caller-principals.ts' }], pattern),
+    false
+  );
 });
 
 test('workflow path list covers who a turn or a schedule runs as (DOR-3640)', () => {
@@ -707,7 +989,7 @@ test('all verifier runs are read-only, including same-repo PRs and merge groups'
   const verifier = workflow.slice(workflow.indexOf('  security-gate:'));
   assert.match(
     verifier,
-    /permissions:\n {6}checks: read\n {6}contents: read\n {6}statuses: read\n {6}pull-requests: read/
+    /permissions:\n {6}checks: read\n {6}contents: read\n {6}statuses: read\n {6}pull-requests: read\n {6}issues: read\n/
   );
   assert.doesNotMatch(verifier, /github.sha|: write/);
   assert.match(
@@ -844,7 +1126,7 @@ test('pinned-main fixture blocks a branch whose workflow and script both exit 0'
         GITHUB_EVENT_NAME: 'merge_group',
         SECURITY_APPROVAL_BOT_USER_ID: String(botUserId),
         GITHUB_EVENT_PATH: eventPath,
-        SECURITY_PATH_PATTERN: pattern,
+        SECURITY_PATH_PATTERN: pathList,
         SECURITY_DEEP_PATH_PATTERN: deepPattern,
       },
     });

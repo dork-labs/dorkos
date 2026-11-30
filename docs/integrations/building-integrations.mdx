@@ -163,10 +163,10 @@ POST /api/sessions/:id/messages
 Content-Type: application/json
 { "content": "And then?" }
 
-# Approve a tool call
-POST /api/sessions/:id/approve
+# Approve a tool call: every answer goes to one door, named by its kind
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123" }
+{ "kind": "approve", "toolCallId": "tc_123" }
 ```
 
 <Callout type="info">

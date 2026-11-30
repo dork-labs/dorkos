@@ -10,6 +10,7 @@ import {
   type ConnectorResourcesRouterDeps,
 } from '../connector-resources.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { withOwnerDoors } from './connector-owner-doors.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
@@ -28,24 +29,22 @@ describe('connection confirmation', () => {
     disconnect: vi.fn(),
     remove: vi.fn(),
   };
-  const owner = frontDoorStepUpHarness(() => [
-    {
-      path: '/api/connectors',
-      routes: createConnectorResourcesRoutes({
-        resolveOwner: () => OWNER,
-        loginEnabled: () => true,
-        trustedOrigins: () => [ORIGIN],
-        servedOrigins: () => [ORIGIN],
-        query: {},
-        logos: { get: vi.fn() },
-        authentication,
-        lifecycle,
-        actions: { list: vi.fn() },
-        signIns: { refreshOnDemand: vi.fn() },
-        sessionAccess: { setAccess: vi.fn() },
-      } as unknown as ConnectorResourcesRouterDeps),
-    },
-  ]);
+  // Pausing is on the capability mount beside the hand group (DOR-4978).
+  const owner = frontDoorStepUpHarness(() =>
+    withOwnerDoors(createConnectorResourcesRoutes, {
+      resolveOwner: () => OWNER,
+      loginEnabled: () => true,
+      trustedOrigins: () => [ORIGIN],
+      servedOrigins: () => [ORIGIN],
+      query: {},
+      logos: { get: vi.fn() },
+      authentication,
+      lifecycle,
+      actions: { list: vi.fn() },
+      signIns: { refreshOnDemand: vi.fn() },
+      sessionAccess: { setAccess: vi.fn() },
+    } as unknown as ConnectorResourcesRouterDeps)
+  );
   beforeEach(() => {
     vi.clearAllMocks();
   });

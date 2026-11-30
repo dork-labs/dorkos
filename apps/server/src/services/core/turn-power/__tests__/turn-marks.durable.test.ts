@@ -25,7 +25,7 @@ import {
   externalCallerAgent,
   externalCallerMarks,
 } from '../../../tasks/agent-tools/task-agent-capabilities.js';
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { TaskStore } from '../../../tasks/task-store.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';

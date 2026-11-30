@@ -47,6 +47,7 @@ import type { GrantedApproval } from './tier-enforcement.js';
 import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
 import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-escalation.js';
 import type { LegacyGateActionId } from './declarations/gate-action.js';
+import type { CapabilityService } from './declarations/requires.js';
 
 /**
  * The service-dependency bag threaded into every capability's `invoke` at boot,
@@ -63,6 +64,11 @@ import type { LegacyGateActionId } from './declarations/gate-action.js';
 export interface CapabilityDeps {
   /** Structured logger threaded at boot; any capability may log through it. */
   logger: Logger;
+  /**
+   * Which services this server runs, read at call time (C9b): the one fact a
+   * capability's `requires` is decided by on every surface. Absent, none runs.
+   */
+  runningServices?: () => ReadonlySet<CapabilityService>;
 }
 
 /**
@@ -366,6 +372,12 @@ export interface CapabilityDefinition<
    */
   gateActionId?: LegacyGateActionId;
   /**
+   * The services this capability needs running (`declarations/requires.ts`,
+   * C9b). When one is not, it is listed on no MCP server and in no catalog, and
+   * a call answers one named refusal. Only names on the closed list.
+   */
+  requires?: readonly CapabilityService[];
+  /**
    * Draw an inline CARD in the conversation this capability was called from
    * (DOR-1004) — a surface the person acts on, in the chat, instead of a link
    * pasted into the agent's reply.
@@ -524,10 +536,9 @@ export interface CapabilityDomain {
 }
 
 /**
- * A capability handler outcome that must surface to the MCP client as an
- * `isError` result. Carries the plain payload the handler produced (already the
- * structured `{ error, code, ... }` shape) so the transport adapter re-wraps it
- * verbatim.
+ * A capability handler outcome that must surface to the MCP client as an `isError` result. Carries
+ * the plain payload the handler produced (already the structured `{ error, code, ... }` shape) so
+ * the transport adapter re-wraps it verbatim.
  *
  * A capability's `invoke` throws this (via {@link unwrapMcpEnvelope}) instead of
  * returning it, so the registry's plain-data contract holds while the exact
@@ -599,3 +610,5 @@ export function isInvalidCursor(error: unknown): boolean {
 
 /** Seal server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`), for a handler to compare. */
 export { sealHeldState } from './declarations/held-state.js';
+/** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
+export { callerChatOf } from './context/caller-chat.js';
