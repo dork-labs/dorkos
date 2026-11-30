@@ -144,6 +144,8 @@ const additions = [
   ['scripts/security-findings.sh', 'scripts/test-security-findings.sh'],
   // queue-reentry turns auto-merge back on with a write token (#4273), like queue-repeat-guard.
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
+  // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
+  ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [

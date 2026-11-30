@@ -48,7 +48,7 @@
 ^scripts/test-release-gate\.sh$
 ^ci/required-checks\.json$
 ^scripts/security-paths-check
-^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|pr-gates-check|security-findings)\.sh$
+^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
 ^scripts/design-tokens/

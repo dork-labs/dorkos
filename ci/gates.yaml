@@ -289,6 +289,11 @@ gates:
     source: .github/workflows/queue-repeat-guard.yml
     purpose: Seconds after every merge-queue entry (when its changelog-fragment-check finishes), runs from main and takes a PR back out when its head already failed the same required check in two queue builds, and tells the author once.
 
+  # --- queue-supersede.yml ---
+  - id: wf.queue-supersede.sweep
+    source: .github/workflows/queue-supersede.yml
+    purpose: Never gates a merge. About a minute after every merge-queue build starts, runs from main and cancels test, browser-test and typecheck queue runs whose build GitHub already threw away (no branch points at their commit and it is not on main), so dead builds stop using runners (DOR-5579).
+
   # --- queue-reentry.yml ---
   - id: wf.queue-reentry.sweep
     source: .github/workflows/queue-reentry.yml
