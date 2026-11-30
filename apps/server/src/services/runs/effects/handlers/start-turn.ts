@@ -41,10 +41,15 @@ import {
   type TurnStartAnswer,
   type TurnStartRequest,
 } from '@dorkos/shared/turn-port';
-import { NO_ACCOUNT_LEDGER, type TurnAccountFacts } from '@dorkos/shared/turn-account';
+import {
+  ACCOUNT_WAIT_ENDED,
+  NO_ACCOUNT_LEDGER,
+  type TurnAccountFacts,
+} from '@dorkos/shared/turn-account';
 import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
 import {
   accountRuleDecides,
+  accountWaitDeadline,
   admit,
   admitAccount,
   type AccountVerdict,
@@ -112,7 +117,10 @@ export function startTurnHandler(deps: StartTurnDeps): EffectHandler {
     onTimeout: 'await',
     handle: (effect, ctx) => handOver(deps, effect, ctx),
     onExpired: (effect) => {
-      if (effect.runId !== null) deps.starts.cancel(effect.runId, 'expired');
+      if (effect.runId === null) return;
+      // A run that waited for an account with room ends saying so (DOR-5190).
+      const accountWait = deps.runs.get(effect.runId)?.waitReason === 'account_out';
+      deps.starts.cancel(effect.runId, accountWait ? ACCOUNT_WAIT_ENDED : 'expired');
     },
     checkHeld: (effect) => {
       // Waiting for a launch this process no longer holds (its plan was
@@ -185,7 +193,12 @@ async function handOver(
   });
   if ('wait' in opened) return endOrWait(deps, run, effect, ctx, opened, start.data);
   const verdict = admitAccount(admitted, start.data, facts, ctx.now());
-  if ('wait' in verdict) return endOrWait(deps, run, effect, ctx, verdict, start.data);
+  if ('wait' in verdict) {
+    // Bounded once, at the first wait: a scheduled run never waits past its account's reset.
+    if (run.notAfter === null)
+      deps.starts.setDeadline(run.id, accountWaitDeadline(verdict, ctx.now()));
+    return endOrWait(deps, run, effect, ctx, verdict, start.data);
+  }
   if ('refuse' in verdict) {
     deps.starts.cancel(run.id, verdict.refuse, { account: verdict.account });
     return { kind: 'done' };

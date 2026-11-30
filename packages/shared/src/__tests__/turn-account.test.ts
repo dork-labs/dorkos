@@ -116,6 +116,7 @@ describe('decideTurnAccount', () => {
     expect(decideTurnAccount(facts(OUT), { ...agentTurn, protectedStart: true })).toEqual({
       kind: 'wait',
       retryAt: Date.parse(IN_TWO_HOURS),
+      resetKnown: true,
       why: 'out',
       onlyMainHadRoom: false,
     });
@@ -148,6 +149,7 @@ describe('decideTurnAccount', () => {
     expect(decideTurnAccount(facts(OUT, others), agentTurn)).toEqual({
       kind: 'wait',
       retryAt: Date.parse(IN_ONE_HOUR),
+      resetKnown: true,
       why: 'out',
       onlyMainHadRoom: false,
     });
@@ -158,6 +160,7 @@ describe('decideTurnAccount', () => {
     expect(decideTurnAccount(facts({ room: 'signed-out' }, others), agentTurn)).toMatchObject({
       kind: 'wait',
       retryAt: NOW + ACCOUNT_RETRY_MS,
+      resetKnown: false,
     });
   });
 
@@ -166,6 +169,7 @@ describe('decideTurnAccount', () => {
     expect(decideTurnAccount(facts(OUT, others), agentTurn)).toEqual({
       kind: 'wait',
       retryAt: Date.parse(IN_TWO_HOURS),
+      resetKnown: true,
       why: 'out',
       onlyMainHadRoom: true,
     });

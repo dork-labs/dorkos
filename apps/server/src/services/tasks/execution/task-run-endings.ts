@@ -17,6 +17,7 @@
  */
 import { RUN_LINE } from '@dorkos/shared/schedule-notice-copy';
 import type { TaskRunAccountMove } from '@dorkos/shared/types';
+import { ACCOUNT_WAIT_ENDED, ACCOUNT_WAIT_SUPERSEDED } from '@dorkos/shared/turn-account';
 import { formatShortLocalTime } from '../../core/usage/account-ranking.js';
 import type { AccountMove, RunEndingDetail, TurnRun } from '../../runs/index.js';
 import type { RunEndingFields } from '../history/update-run-row.js';
@@ -35,6 +36,35 @@ const NOT_STARTED: Readonly<Record<string, string>> = {
   runtime_mismatch: 'The run did not start: its runtime is not available here.',
 };
 
+/** The line a run skipped for want of an account with room shows in its task's history. */
+export const NO_ACCOUNT_ROOM_LINE = 'Skipped: no account had room.';
+
+/**
+ * Whether a run the port never started was skipped, not failed: it waited for
+ * an account with room until its bound, or its task fired again (DOR-5190).
+ *
+ * @param run - The cancelled run.
+ */
+export function skippedStart(run: Pick<TurnRun, 'endingDetail'>): boolean {
+  const why = run.endingDetail.cancelledBecause;
+  return why === ACCOUNT_WAIT_ENDED || why === ACCOUNT_WAIT_SUPERSEDED;
+}
+
+/** A task's run that never started and was skipped: its history shows it skipped, not failed. */
+export class TaskRunSkippedError extends Error {}
+
+/**
+ * How a task's turn reads a run the port never started: skipped, or the
+ * sentence it failed with.
+ *
+ * @param run - The cancelled run.
+ */
+export function notStartedReading(run: Pick<TurnRun, 'endingDetail'>): Error {
+  return skippedStart(run)
+    ? new TaskRunSkippedError(NO_ACCOUNT_ROOM_LINE)
+    : new Error(notStartedLine(run));
+}
+
 /**
  * Why a run the port never started did not start, in a sentence for the run row.
  *
@@ -42,6 +72,7 @@ const NOT_STARTED: Readonly<Record<string, string>> = {
  */
 export function notStartedLine(run: Pick<TurnRun, 'endingDetail'>): string {
   const why = run.endingDetail.cancelledBecause;
+  if (skippedStart(run)) return NO_ACCOUNT_ROOM_LINE;
   if (why === 'account_pinned' && run.endingDetail.account) {
     return pinnedLine(run.endingDetail.account);
   }
@@ -80,7 +111,9 @@ export function taskRunAccountMove(move: AccountMove): TaskRunAccountMove {
  * @param run - The turn's run, `cancelled` or `ended`.
  */
 export function taskRunEndingOf(run: TurnRun): RunEndingFields {
-  if (run.status === 'cancelled') return { status: 'failed', error: notStartedLine(run) };
+  if (run.status === 'cancelled') {
+    return { status: skippedStart(run) ? 'skipped' : 'failed', error: notStartedLine(run) };
+  }
   switch (run.ending) {
     case 'completed':
       return { status: 'completed', error: null };

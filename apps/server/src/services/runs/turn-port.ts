@@ -858,6 +858,21 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Take back a run that still waits for an account with room (`account_out`,
+   * DOR-5190), because its caller has a newer one to run instead (a task's
+   * next fire). A run doing anything else is left alone.
+   *
+   * @param sourceRef - Where the run's caller keeps its words.
+   * @param why - What ended it, kept in `ending_detail`.
+   * @returns Whether a waiting run was taken back.
+   */
+  withdrawAccountWait(sourceRef: string, why: string): boolean {
+    const run = this.deps.runs.findBySource(sourceRef);
+    if (run?.status !== 'queued' || run.waitReason !== 'account_out') return false;
+    return this.withdraw(run.id, why);
+  }
+
+  /**
    * Tell a run's source that admission moved it to another account. Never throws.
    *
    * @param run - The run.

@@ -99,6 +99,12 @@ export interface TurnAccountFactsQuestion {
   agentId?: string;
 }
 
+/** Why a run waiting for an account ended: no account had room in time (DOR-5190). */
+export const ACCOUNT_WAIT_ENDED = 'account_out_expired';
+
+/** Why a run waiting for an account ended: its caller had a newer run (a task's next fire). */
+export const ACCOUNT_WAIT_SUPERSEDED = 'account_out_superseded';
+
 // === The rule ===
 
 /**
@@ -143,6 +149,8 @@ export type TurnAccountAnswer =
       kind: 'wait';
       /** Epoch ms to look again. */
       retryAt: number;
+      /** Whether `retryAt` is an account's known reset, rather than the default look-again. */
+      resetKnown: boolean;
       why: AccountLeaveReason;
       /** Only the main sign-in had room, and it is kept for a person's own work. */
       onlyMainHadRoom: boolean;
@@ -183,11 +191,16 @@ function leastBusy(accounts: readonly AccountFact[]): AccountFact | undefined {
 }
 
 /** When to look again: the soonest usable-again time among the accounts that count, else the default. */
-function retryAtOf(accounts: readonly AccountFact[], now: number): number {
+function retryAtOf(
+  accounts: readonly AccountFact[],
+  now: number
+): { retryAt: number; resetKnown: boolean } {
   const times = accounts
     .map((account) => (account.usableAgainAt === null ? NaN : Date.parse(account.usableAgainAt)))
     .filter((at) => Number.isFinite(at) && at > now);
-  return times.length === 0 ? now + ACCOUNT_RETRY_MS : Math.min(...times);
+  return times.length === 0
+    ? { retryAt: now + ACCOUNT_RETRY_MS, resetKnown: false }
+    : { retryAt: Math.min(...times), resetKnown: true };
 }
 
 /** An account as a line names it. */
@@ -230,7 +243,7 @@ export function decideTurnAccount(
   }
   return {
     kind: 'wait',
-    retryAt: retryAtOf(question.protectedStart ? [current] : [current, ...allowed], question.now),
+    ...retryAtOf(question.protectedStart ? [current] : [current, ...allowed], question.now),
     why,
     onlyMainHadRoom:
       !question.protectedStart &&

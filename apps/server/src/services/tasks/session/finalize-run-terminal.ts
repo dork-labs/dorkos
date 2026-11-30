@@ -10,6 +10,7 @@ import type { TaskStore } from '../task-store.js';
 import type { RunAccounting } from '../run-accounting.js';
 import type { ActivityService } from '../../activity/activity-service.js';
 import { emitRunActivity } from '../run-activity.js';
+import { TaskRunSkippedError } from '../execution/task-run-endings.js';
 import type { RunDeadline } from '../timing/wake-settle.js';
 
 type Terminal = Parameters<TaskStore['updateRun']>[1];
@@ -26,7 +27,8 @@ export function failedRunTerminal(input: FailureInput): Terminal {
   const durationMs = Date.now() - input.startTime;
   const errorMsg = input.error instanceof Error ? input.error.message : String(input.error);
   return {
-    status: 'failed',
+    // A run that never started for want of an account with room was skipped (DOR-5190).
+    status: input.error instanceof TaskRunSkippedError ? 'skipped' : 'failed',
     finishedAt: new Date().toISOString(),
     durationMs,
     outputSummary: withRefusedAsks(input.refusals.summaryLine(), input.outputSummary.slice(0, 500)),

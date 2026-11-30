@@ -32,10 +32,11 @@
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { PermissionMode, StreamEvent } from '@dorkos/shared/types';
 import { formatDorkReference } from '@dorkos/shared/dork-ref';
+import { ACCOUNT_WAIT_SUPERSEDED } from '@dorkos/shared/turn-account';
 import type { SpaceTurnPort } from '../../runs/index.js';
 import type { TaskStore } from '../task-store.js';
 import type { RunExecutionSettings } from './resolve-run-execution.js';
-import { endTaskRun, notStartedLine, taskRunAccountMove } from './task-run-endings.js';
+import { endTaskRun, notStartedReading, taskRunAccountMove } from './task-run-endings.js';
 
 /** The source kind a task's run keeps its words under: the scheduler's watch of it. */
 export const TASK_RUN_SOURCE = 'task-run';
@@ -136,7 +137,10 @@ export interface TaskTurns {
  */
 export function portTaskTurns(
   port: () => SpaceTurnPort | undefined,
-  store?: Pick<TaskStore, 'updateRun' | 'markRunsInterrupted' | 'recordRunAccountMove'>
+  store?: Pick<
+    TaskStore,
+    'updateRun' | 'markRunsInterrupted' | 'recordRunAccountMove' | 'getRun' | 'listRuns'
+  >
 ): TaskTurns {
   /** The words of the runs this process is watching, by task run id. */
   const words = new Map<string, string>();
@@ -174,6 +178,7 @@ export function portTaskTurns(
     },
     open(request) {
       const face = door();
+      if (store) endEarlierAccountWaits(face, store, request.runId);
       words.set(request.runId, request.prompt);
       let turnRunId: string;
       try {
@@ -210,7 +215,7 @@ export function portTaskTurns(
       const by = formatDorkReference({ kind: 'run', id: request.runId });
       return {
         events: face.turnEvents(turnRunId, {
-          notStarted: notStartedLine,
+          notStarted: notStartedReading,
           onEnd: () => words.delete(request.runId),
         }),
         stop: async () => {
@@ -219,6 +224,28 @@ export function portTaskTurns(
       };
     },
   };
+}
+
+/**
+ * A task keeps at most one run waiting for an account with room (DOR-5190):
+ * when it fires again, an earlier run of it still waiting ends, skipped, and
+ * the new fire takes its place.
+ *
+ * @param face - The space face.
+ * @param store - The task store.
+ * @param taskRunId - The new fire's run.
+ */
+function endEarlierAccountWaits(
+  face: SpaceTurnPort,
+  store: Pick<TaskStore, 'getRun' | 'listRuns'>,
+  taskRunId: string
+): void {
+  const taskId = store.getRun(taskRunId)?.scheduleId;
+  if (taskId === undefined) return;
+  for (const earlier of store.listRuns({ taskId, status: 'running' })) {
+    if (earlier.id === taskRunId) continue;
+    face.withdrawAccountWait(`${TASK_RUN_SOURCE}:${earlier.id}`, ACCOUNT_WAIT_SUPERSEDED);
+  }
 }
 
 /** The model and effort the run resolved to, as the port's settings. */

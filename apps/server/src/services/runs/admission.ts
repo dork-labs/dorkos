@@ -215,6 +215,31 @@ export function admit(
  */
 const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set(['schedule']);
 
+/**
+ * How long past an account's known reset a scheduled run still waits for it:
+ * long enough for the reset to be read, so a run that still meets no room
+ * afterwards ends instead of waiting for the next one.
+ */
+export const ACCOUNT_RESET_GRACE_MS = 5 * 60_000;
+
+/** The longest a scheduled run waits for an account when no reset is known. */
+export const SCHEDULED_ACCOUNT_WAIT_MS = 24 * 60 * 60_000;
+
+/**
+ * When a scheduled run's account wait ends (DOR-5190): just after the reset
+ * it waits for, or a day after it began waiting when none is known. Its
+ * task's next fire ends it sooner (`SpaceTurnPort.withdrawAccountWait`).
+ *
+ * @param wait - Admission's account wait.
+ * @param now - Epoch ms now.
+ */
+export function accountWaitDeadline(
+  wait: { retryAt: number; resetKnown: boolean },
+  now: number
+): number {
+  return wait.resetKnown ? wait.retryAt + ACCOUNT_RESET_GRACE_MS : now + SCHEDULED_ACCOUNT_WAIT_MS;
+}
+
 /** Whether the account rule decides a run's account. */
 export function accountRuleDecides(origin: TurnOrigin): boolean {
   return ACCOUNT_RULE_ORIGINS.has(origin.kind);
@@ -223,7 +248,7 @@ export function accountRuleDecides(origin: TurnOrigin): boolean {
 /** The account step's answer: go (maybe on another account), wait, or end. */
 export type AccountVerdict =
   | { go: true; accountRef?: string; moved?: AccountMove }
-  | { wait: 'account_out'; retryAt: number }
+  | { wait: 'account_out'; retryAt: number; resetKnown: boolean }
   | {
       refuse: 'account_pinned';
       account: { name: string; why: AccountLeaveReason; until: string | null };
@@ -292,7 +317,7 @@ export function admitAccount(
         moved: { from: answer.from, to: answer.to, why: answer.why },
       };
     case 'wait':
-      return { wait: 'account_out', retryAt: answer.retryAt };
+      return { wait: 'account_out', retryAt: answer.retryAt, resetKnown: answer.resetKnown };
     case 'refuse':
       return {
         refuse: 'account_pinned',
