@@ -431,6 +431,7 @@ export class RoomTriggerDispatcher {
       freed: (holder) => this.slotFreed(holder.agentPath),
       taken: (holder) => holds.restateHolds(this, holder.agentPath),
       waiting: (run, hold, reason) => waitingRuns.waitedOn(this, run, hold, reason),
+      rebuilt: () => holds.restoreWaiting(this),
     });
   }
 
@@ -452,6 +453,8 @@ export class RoomTriggerDispatcher {
           ? waitingRuns.letGo(this, run, start.roomTrigger)
           : Promise.resolve({ kind: 'nothing', why: 'start_lost' }),
       handed: (_id, run, result) => waitingRuns.heardHandOver(this, run.id, result),
+      // A cut turn's continuation is this room's to build, as its first attempt was (T10b-2).
+      continuationRef: (id) => `room-trigger:${id}`,
       started: (_id, run) => waitingRuns.markStarted(this, run),
     });
     const stopWatch = line.watch((run) => waitingRuns.heardRun(this, run));

@@ -161,6 +161,15 @@ export interface WordSource {
    */
   started?(id: string, run: TurnRun): void;
   /**
+   * Where a continuation of a run a restart cut keeps its words (T10b-2): its
+   * own `source_ref`, so the source builds the continuation's turn as it built
+   * the first. Absent, the continuation reads DorkOS's own words (`restart:`).
+   *
+   * @param id - The source's own id, from the dead run's `source_ref`.
+   * @param dead - The run a restart cut.
+   */
+  continuationRef?(id: string, dead: TurnRun): string;
+  /**
    * The run was cancelled before any turn of its own (a refusal at the door,
    * a throw, a `withdraw`, a lost start): a source that marked the run as sent
    * when it was saved rolls that mark back here (§3.9, an account's resume).
@@ -695,6 +704,17 @@ export class SpaceTurnPort {
         });
       }
     });
+  }
+
+  /**
+   * The `source_ref` a continuation of `dead` is made under, when its source
+   * answers one ({@link WordSource.continuationRef}).
+   *
+   * @param dead - The run a restart cut.
+   */
+  continuationRefOf(dead: TurnRun): string | undefined {
+    const found = this.sourceOf(dead);
+    return found?.source.continuationRef?.(found.id, dead);
   }
 
   private sourceOf(

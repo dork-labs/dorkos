@@ -80,6 +80,10 @@ export async function handOverBuilt(
     deps.port.handed(run, undefined);
     return { kind: 'done' };
   }
+  // The origin the build computed from its pick is the run's true one, and what a
+  // continuation copies (T10b-2, §5): an external author's turn says so on the run.
+  const origin = JSON.stringify(built.input.origin);
+  if (JSON.stringify(now.origin) !== origin) deps.runs.annotate(run.id, { originJson: origin });
   let result: HandOverResult;
   try {
     const computer = deps.computer();

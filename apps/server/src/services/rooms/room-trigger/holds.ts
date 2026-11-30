@@ -152,6 +152,33 @@ export function restateHolds(self: RoomTriggerDispatcher, agentPath: string): vo
 }
 
 /**
+ * After a restart, put back what the room shows for its waiting runs (T10b-2):
+ * the 👀 on each person's message a waiting run still owes an answer to (past
+ * the member's read cursor), and the held indicator for a run waiting on a turn
+ * elsewhere. Boot cleared every recent agent 👀 first (`clearStaleReceipts`), so
+ * the marks are exactly the owed ones. Safe to repeat: both are keyed.
+ *
+ * @param self - The dispatcher.
+ */
+export function restoreWaiting(self: RoomTriggerDispatcher): void {
+  const { store, authors } = self.deps;
+  for (const { hold } of self.line?.waiting() ?? []) {
+    const cursor = store.getMember(hold.roomId, hold.authorId)?.lastReadSeq ?? 0;
+    for (const trigger of hold.triggers) {
+      const entry = store.getEntryById(hold.roomId, trigger.entryId);
+      if (!entry || entry.seq <= cursor || authors.getById(entry.authorId)?.kind !== 'human') {
+        continue;
+      }
+      self.receipts.mark(hold.roomId, entry, hold.authorId);
+    }
+    const busy = self.busyWith(hold.roomId, hold.authorId, hold.agentPath);
+    if (busy?.where === 'elsewhere') {
+      self.noteHold(hold.roomId, hold.authorId, hold.agentPath, hold.firstEntryId, busy);
+    }
+  }
+}
+
+/**
  * The body of {@link RoomTriggerDispatcher.abandonHolds}, which documents it.
  *
  * @param self - The dispatcher whose state this reads and writes.

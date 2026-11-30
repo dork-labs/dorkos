@@ -536,7 +536,7 @@ describe('a row this process ADOPTED after a restart (task 2.5)', () => {
       content: QUIESCENCE_WITNESS,
       projector: getOrCreateProjector(SESSION_ID),
       runtime: fakeRuntime,
-      whenBusy: 'refuse-foreign',
+      wordsAtSource: true,
     });
     expect(witness).toMatchObject({ accepted: true, queued: true });
 
