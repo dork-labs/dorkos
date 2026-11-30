@@ -22,13 +22,15 @@
  * test started outside the tree is never touched. A true daemon (own group
  * AND re-parented away) is not a descendant and is out of scope; it is only
  * cleaned up here. Every pid this starts is ended by its own pid afterwards.
+ * On Linux Codex runs the command in its own PID namespace, so the pids it
+ * writes are mapped to host pids through `/proc/<pid>/status` (`NSpid`).
  * Skipped by name where no vendored binary is installed for this platform.
  */
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, runMigrations } from '@dorkos/db';
@@ -189,7 +191,66 @@ function request(sessionId: string): CodexTurnRequest {
   };
 }
 
-async function startShapes(transport: AppServerCodexTransport, sessionId: string, dir: string) {
+/**
+ * Every process under `rootPid`, with its pid in each PID namespace
+ * (`NSpid`, innermost last). On Linux Codex runs a command inside its own PID
+ * namespace, so the `$$` and `$!` it writes are namespace pids; elsewhere
+ * NSpid is just the pid.
+ */
+function descendantsWithNsPids(rootPid: number): Array<{ pid: number; ns: number[] }> {
+  const found: Array<{ pid: number; ns: number[] }> = [];
+  const queue = [rootPid];
+  while (queue.length > 0) {
+    let children: number[] = [];
+    try {
+      children = execFileSync('pgrep', ['-P', String(queue.shift()!)], { encoding: 'utf8' })
+        .split('\n')
+        .filter(Boolean)
+        .map(Number);
+    } catch {
+      // pgrep exits 1 when there are none.
+    }
+    for (const pid of children) {
+      let ns = [pid];
+      try {
+        const line = fs
+          .readFileSync(`/proc/${pid}/status`, 'utf8')
+          .split('\n')
+          .find((l) => l.startsWith('NSpid:'));
+        if (line) ns = line.slice('NSpid:'.length).trim().split(/\s+/).map(Number);
+      } catch {
+        // No /proc (macOS): the pid is the only one.
+      }
+      found.push({ pid, ns });
+      queue.push(pid);
+    }
+  }
+  return found;
+}
+
+/** The host pids of the shapes, from what the command wrote (namespace pids on Linux). */
+function hostPidsOf(
+  written: Record<(typeof SHAPES)[number], number>,
+  appServerPid: number | undefined
+): Record<(typeof SHAPES)[number], number> {
+  if (process.platform !== 'linux' || appServerPid === undefined) return written;
+  const tree = descendantsWithNsPids(appServerPid);
+  const nested = tree.filter((proc) => proc.ns.length > 1);
+  const mapped = Object.fromEntries(
+    SHAPES.map((s) => [s, nested.find((proc) => proc.ns.at(-1) === written[s])?.pid ?? NaN])
+  ) as Record<(typeof SHAPES)[number], number>;
+  // The daemon may have left the tree already; every other shape must map.
+  const unmapped = SHAPES.filter((s) => s !== 'g4-daemon' && Number.isNaN(mapped[s]));
+  expect(unmapped, `written ${JSON.stringify(written)}; tree ${JSON.stringify(tree)}`).toEqual([]);
+  return mapped;
+}
+
+async function startShapes(
+  transport: AppServerCodexTransport,
+  pool: CodexAppServerPool,
+  sessionId: string,
+  dir: string
+) {
   fs.mkdirSync(dir, { recursive: true });
   scripted.push(call(shapesCommand(dir)), text('started it'));
   const events: StreamEvent[] = [];
@@ -199,11 +260,15 @@ async function startShapes(transport: AppServerCodexTransport, sessionId: string
   const deadline = Date.now() + 10_000;
   while (SHAPES.some((s) => !fs.existsSync(path.join(dir, s))) && Date.now() < deadline)
     await new Promise((r) => setTimeout(r, 100));
-  const pids = Object.fromEntries(
+  const written = Object.fromEntries(
     SHAPES.map((s) => [s, Number(fs.readFileSync(path.join(dir, s), 'utf8').trim())])
   ) as Record<(typeof SHAPES)[number], number>;
-  started.push(...Object.values(pids));
-  for (const s of SHAPES) expect(alive(pids[s]), `${s} alive before`).toBe(true);
+  const pids = hostPidsOf(written, pool.list()[0]?.pid);
+  started.push(...Object.values(pids).filter((pid) => !Number.isNaN(pid)));
+  for (const s of SHAPES) {
+    if (s !== 'g4-daemon' || !Number.isNaN(pids[s]))
+      expect(alive(pids[s]), `${s} alive before`).toBe(true);
+  }
   return { pids, taskId: (startedEvent!.data as { taskId: string }).taskId };
 }
 
@@ -316,7 +381,7 @@ suite('Codex background commands end with every DorkOS ending (DOR-3844)', () =>
       const pool = new CodexAppServerPool();
       const transport = makeTransport(pool, ceilingMs);
       const dir = path.join(root, name.replace(/\W+/g, '-'));
-      const { pids, taskId } = await startShapes(transport, 'row', dir);
+      const { pids, taskId } = await startShapes(transport, pool, 'row', dir);
       await end(transport, pool, taskId);
       expect(await survivorsAfter(pids)).toEqual([]);
       await pool.shutdown();
@@ -327,7 +392,7 @@ suite('Codex background commands end with every DorkOS ending (DOR-3844)', () =>
   it('leaves running work running at reclaim (reapSession) and at the idle reap', async () => {
     const pool = new CodexAppServerPool({ timing: { idleMs: 0 } });
     const transport = makeTransport(pool);
-    const { pids } = await startShapes(transport, 'row', path.join(root, 'reclaim'));
+    const { pids } = await startShapes(transport, pool, 'row', path.join(root, 'reclaim'));
     await transport.reapSession('row');
     await pool.reapOnce();
     expect(await survivorsAfter(pids)).toEqual(SHAPES.filter((s) => s !== 'g4-daemon'));
