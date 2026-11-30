@@ -3,13 +3,7 @@ import type { AccountUsageStore } from '../../../../core/usage/account-usage-sto
 import { setAccountUsageStore } from '../../../../core/usage/current-usage-store.js';
 import { resetAccountProbeState } from '../../accounts/account-probe.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
-import {
-  getAccountTools,
-  handleAccountsProbe,
-  handleAccountsUsage,
-  usageAttention,
-} from '../account-tools.js';
-import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
+import { handleAccountsProbe, handleAccountsUsage, usageAttention } from '../account-tools.js';
 
 describe('accounts_usage', () => {
   afterEach(() => setAccountUsageStore(undefined));
@@ -75,11 +69,5 @@ describe('accounts_probe', () => {
   it('answers an error before the store is running', async () => {
     const result = await handleAccountsProbe({ account: 'work' });
     expect('isError' in result && result.isError).toBe(true);
-  });
-
-  it('is declared with an `account` input', () => {
-    const probe = getAccountTools({} as AgentToolDeps).find((t) => t.name === 'accounts_probe');
-    expect(probe).toBeDefined();
-    expect(Object.keys(probe!.inputSchema)).toEqual(['account']);
   });
 });

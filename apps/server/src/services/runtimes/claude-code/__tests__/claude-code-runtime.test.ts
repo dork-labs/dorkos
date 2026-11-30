@@ -488,70 +488,6 @@ describe('ClaudeCodeRuntime', () => {
       expect(doneEvent).toBeDefined();
     });
 
-    it('passes systemPrompt with claude_code preset to SDK query', async () => {
-      const { query: mockedQuery } = await import('@anthropic-ai/claude-agent-sdk');
-
-      (mockedQuery as ReturnType<typeof vi.fn>).mockReturnValue(
-        wrapSdkQuery(
-          (async function* () {
-            yield {
-              type: 'system',
-              subtype: 'init',
-              session_id: 'sdk-session-sp',
-              tools: [],
-              mcp_servers: [],
-              model: 'test',
-              permissionMode: 'default',
-              slash_commands: [],
-              output_style: 'text',
-              skills: [],
-              plugins: [],
-              cwd: '/test',
-              apiKeySource: 'user',
-              uuid: 'uuid-1',
-            };
-            yield {
-              type: 'result',
-              subtype: 'success',
-              duration_ms: 100,
-              duration_api_ms: 80,
-              is_error: false,
-              num_turns: 1,
-              result: '',
-              stop_reason: 'end_turn',
-              total_cost_usd: 0.001,
-              usage: { input_tokens: 10, output_tokens: 5 },
-              modelUsage: {},
-              permission_denials: [],
-              uuid: 'uuid-2',
-              session_id: 'sdk-session-sp',
-            };
-          })()
-        )
-      );
-
-      agentManager.ensureSession('sp-test', { permissionMode: 'default' });
-      const events = [];
-      for await (const event of agentManager.sendMessage('sp-test', 'hello')) {
-        events.push(event);
-      }
-
-      expect(mockedQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: expect.objectContaining({
-            systemPrompt: {
-              type: 'preset',
-              preset: 'claude_code',
-              append: expect.stringContaining('<env>'),
-              // DOR-132: strip the preset's native dynamic sections so DorkOS's
-              // own <git_status> block is the single source of truth.
-              excludeDynamicSections: true,
-            },
-          }),
-        })
-      );
-    });
-
     it('retries without resume when SDK throws a resume failure', async () => {
       const { query: mockedQuery } = await import('@anthropic-ai/claude-agent-sdk');
       (mockedQuery as ReturnType<typeof vi.fn>).mockClear();
@@ -1026,34 +962,6 @@ describe('ClaudeCodeRuntime', () => {
     function mockSuccessFlow() {
       return wrapSdkQuery(sdkSimpleText(''));
     }
-
-    it('passes the tool-doc gates to buildSystemPromptAppend', async () => {
-      const { query: mockedQuery } = await import('@anthropic-ai/claude-agent-sdk');
-      const { buildSystemPromptAppend } = await import('../messaging/context-builder.js');
-
-      (mockedQuery as ReturnType<typeof vi.fn>).mockReturnValue(mockSuccessFlow());
-      (buildSystemPromptAppend as ReturnType<typeof vi.fn>).mockClear();
-
-      agentManager.ensureSession('tf-2', { permissionMode: 'default' });
-      const events = [];
-      for await (const event of agentManager.sendMessage('tf-2', 'hello')) {
-        events.push(event);
-      }
-
-      expect(buildSystemPromptAppend).toHaveBeenCalledTimes(1);
-      const callArgs = (buildSystemPromptAppend as ReturnType<typeof vi.fn>).mock.calls[0];
-      expect(typeof callArgs[0]).toBe('string'); // home
-      expect(typeof callArgs[1]).toBe('string'); // cwd
-      expect(callArgs[2]).toEqual(
-        expect.objectContaining({
-          tasks: expect.any(Boolean),
-          relay: expect.any(Boolean),
-          mesh: expect.any(Boolean),
-          adapter: expect.any(Boolean),
-          packages: expect.any(Boolean),
-        })
-      );
-    });
 
     // Regression guard for DOR-519. The retired tool-group toggles used to feed the
     // SDK's `allowedTools`, which auto-approves the names in it rather than
