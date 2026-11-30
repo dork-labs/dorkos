@@ -90,7 +90,8 @@ export const G7_ANSWERS: Readonly<Record<ParityCellId, Row>> = {
   'agent-marked': [A, OPERATOR, OPERATOR, AGENT, PLAIN, ALL, NO_SRC],
   'agent-unresolved': [A, UNVERIFIED, UNVERIFIED, UNVERIFIED, PLAIN, ALL, NO_SRC],
   'agent-revoked': [A, UNVERIFIED, UNVERIFIED, UNVERIFIED, PLAIN, ALL, NO_SRC],
-  'program-login-off': [A, KEY_WRITE, A, EVERY, FULL, ALL, SRC],
+  // A key is never the person on a read (DOR-5313, #4731), so no source chat.
+  'program-login-off': [A, KEY_WRITE, A, EVERY, FULL, ALL, NO_SRC],
   'program-login-on': [A, KEY_WRITE, A, EVERY, FULL, OWNERS, NO_SRC],
   'peer-login-off': [A, NO_SESSION, A, EVERY, FULL, ALL, SRC],
   'peer-login-on': [A, NO_SESSION, A, EVERY, FULL, AUTH, NO_SRC],
