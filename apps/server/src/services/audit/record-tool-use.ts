@@ -124,6 +124,8 @@ let isCapabilityToolName: (name: string) => boolean = () => false;
  * @param registry - The composed registry.
  */
 export function bindDorkosToolNames(registry: ToolNameSource): void {
+  // Linear in the catalog per Doe tool call: fine at today's catalog size. If it ever shows up,
+  // a Set of tool names built from the registry (rebuilt when its list changes) is the change.
   isCapabilityToolName = (name) =>
     registry.capabilities.some((capability) => capability.surfaces.mcp?.toolName === name);
 }
