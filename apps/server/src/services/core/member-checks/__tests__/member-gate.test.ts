@@ -186,9 +186,14 @@ describe('memberMay', () => {
     expect(ask('todos.see_promise_source', { ...inPerson, member: 'outside' })).toBe(false);
   });
 
-  it('receipts: login off, everyone sees all; login on, a verified account at Owner', () => {
-    // Purpose: fails if the receipts' scope changed with login off or on.
+  it('receipts: an account must be the Owner member; with none, login off sees all', () => {
+    // Purpose: fails if the receipts' scope changed with login off or on, or a signed-in
+    // account that is not the Owner member saw every receipt because login was off.
     expect(ask('relay.see_all_receipts', { member: 'outside' }, false)).toBe(true);
+    expect(ask('relay.see_all_receipts', { member: 'outside', userId: 'account-2' }, false)).toBe(
+      false
+    );
+    expect(ask('relay.see_all_receipts', { member: OWNER, userId: 'account-1' }, false)).toBe(true);
     expect(ask('relay.see_all_receipts', { member: OWNER, userId: 'account-1' }, true)).toBe(true);
     expect(ask('relay.see_all_receipts', { member: OWNER }, true)).toBe(false);
     expect(ask('relay.see_all_receipts', { member: 'outside', userId: 'account-2' }, true)).toBe(

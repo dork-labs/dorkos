@@ -47,7 +47,7 @@ import type { CapabilityDeps } from '../capability-definition.js';
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
-  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps' | 'relaySetupReadDeps'
+  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps' | 'relaySetupReadDeps' | 'programClaimDeps'
 > {
   return {
     // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
@@ -59,6 +59,8 @@ export function conformanceRestDeps(): Pick<
         getBindingStore: () => undefined,
       },
     },
+    // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
+    programClaimDeps: { service: {} as never },
     // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
     chatMessageDeps: { service: {} as never, read: {} as never },
     // `GET /api/audit/integrity` (spec `audit-trail`).
@@ -311,6 +313,11 @@ export function conformanceSampleInputs(
     'extensions.remove': { id: 'conformance-ext' },
     'extensions.forget_approval': { id: 'conformance-ext' },
     'extensions.restart': { id: 'conformance-ext' },
+    // The Inbox and push doors refuse a caller the mount handed no answer about (DOR-4978).
+    'notifications.mark_read': { id: 'conformance-notification' },
+    'push.remove_subscription': { id: 'conformance-device' },
+    // A port is required; the conformance probe finds nothing listening.
+    'workbench.check_port': { port: 9 },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',
@@ -332,6 +339,8 @@ export function conformanceSampleInputs(
     'work-graph.chat_tree': { chatId: 'conformance-chat' },
     'work-graph.chat_work': { chatId: 'conformance-chat' },
     'work-graph.work_item_chats': { ref: 'DOR-1' },
+    'work-claims.create_program_claim': { ref: 'DOR-1', note: 'a probe' },
+    'work-claims.delete_program_claim': { ref: 'DOR-1' },
     // Anonymous here, so the handler refuses with its own structured error
     // (there is no agent to scope the request to), which is what "wired" means.
     'permissions.request_access': {

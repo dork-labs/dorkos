@@ -117,4 +117,20 @@ export const GENERAL_PROBLEM_CODES = [
   { code: 'upstream_unavailable', status: 502, title: 'A remote source didn’t answer. Try again.' },
   /** Something an agent's running turn blocks: asked before that turn ended. */
   { code: 'outside_turn', status: 403, title: 'Wait until the agent’s turn ends.' },
+  /**
+   * Only a program may: a call made with its own API key, and nothing else
+   * beside it. A person in the app, an agent and an approval retry are refused
+   * (the `program` caller bar, DOR-5463). Sending the key fixes it.
+   */
+  {
+    code: 'program_key_required',
+    status: 403,
+    title: 'Only a program with its own API key can do that.',
+  },
+  /**
+   * A claim on work someone else holds (DOR-5463): another of the owner's
+   * programs. Never says who. A program branches on it: leave the work, or
+   * wait for the claim to end.
+   */
+  { code: 'claim_held', status: 409, title: 'Held by someone else.' },
 ] as const satisfies readonly ProblemCodeDefinition[];

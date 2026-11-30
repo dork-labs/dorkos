@@ -5,9 +5,10 @@
 # Usage:
 #   open-pr-cap.sh [--repo OWNER/NAME] [--p0 "REASON"]
 #
-# Run it before `gh pr create`. Review is one serial line (Security, QA, the
-# designer); lanes that open PRs faster than it clears turn every new PR into a
-# pileup, and on 2026-10-26 there were 25 open at once. At the cap, keep
+# Run it before `gh pr create`. Every open PR costs CI and cloud-review runs,
+# and lanes that open PRs faster than the merge queue clears them turn every new
+# PR into a pileup; on 2026-10-26 there were 25 open at once. (No local agent
+# reviews an open PR any more; the cap is about CI and the queue.) At the cap, keep
 # building locally and commit; open the PR when one lands.
 #
 # Counts the set that gets armed and queued: open, non-draft PRs into main, so

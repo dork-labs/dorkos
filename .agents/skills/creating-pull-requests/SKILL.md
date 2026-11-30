@@ -405,7 +405,10 @@ Raise light to deep with `--extra-label review:deep`; it never lowers deep.
 
 **Never add or remove a `security-*` label** (`security-reviewed`,
 `security-deep-reviewed`). Only Security's `label-pr.sh` adds them, after its own
-review of the exact head (DOR-4711). If you think a PR needs one, ask Security.
+review of the exact head (DOR-4711). No PR needs one to merge: `pr-gates` takes the
+cloud Security lens's verdict or Security's signed review, and Security signs only
+where the lens can't run (Dependabot and fork PRs, edits to the review's own
+workflow, lens outages).
 
 Request a re-review after pushing fixes:
 

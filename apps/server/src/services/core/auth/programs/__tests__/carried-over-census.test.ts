@@ -16,6 +16,8 @@
  * - the account-decision bar: its pass is the owner's alone, and the
  *   `chat-turn` bar wants a chat's own live turn (an agent token), so the
  *   registry's `callerBarContext` refuses a key at either;
+ * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
+ *   work are its own to take, so those doors are reached on purpose;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the

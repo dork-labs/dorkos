@@ -26,7 +26,9 @@ export const DORK_SCHEME = 'dork:';
  *
  * The first eight are ADR 261122-124821's. `todo` (a to-do's ULID) and `run`
  * (a task run's ULID) are the work graph's (DOR-4967), recorded as an
- * amendment on that ADR. Every kind names an opaque id, never a name: a
+ * amendment on that ADR. `program` (a program's id: its API key's record id,
+ * never the key) holds a claim on work from outside DorkOS (DOR-5463), a
+ * second amendment. Every kind names an opaque id, never a name: a
  * project gets a kind once it has an opaque id of its own. New kinds are
  * added, never reinterpreted.
  */
@@ -41,6 +43,7 @@ export const DORK_KINDS = [
   'turn',
   'todo',
   'run',
+  'program',
 ] as const;
 
 /** A kind DorkOS mints ids for. */

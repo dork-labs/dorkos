@@ -8,7 +8,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
 /**
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
- * person's extension doors and lists, and an empty Inbox.
+ * person's extension doors and lists, an empty Inbox and no push devices, the
+ * crash-report intake and the port check.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -19,6 +20,9 @@ export const conformancePersonDoorDeps: Pick<
   | 'extensionPersonDeps'
   | 'programDeps'
   | 'notificationReadDeps'
+  | 'pushDoorDeps'
+  | 'clientErrorDeps'
+  | 'portCheckDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -44,9 +48,19 @@ export const conformancePersonDoorDeps: Pick<
   // refused before any of these run (DOR-4978).
   connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
   // `GET /api/notifications`: an empty Inbox (DOR-4978).
+  // Its writes refuse a caller the mount handed no answer about, before these run.
   notificationReadDeps: {
-    service: { list: () => ({ notifications: [], nextBeforeId: null, unreadCount: 0 }) },
+    service: {
+      list: () => ({ notifications: [], nextBeforeId: null, unreadCount: 0 }),
+      markRead: () => ({ ok: true, marked: 0, unreadCount: 0 }),
+      markAllRead: () => ({ ok: true, marked: 0, unreadCount: 0 }),
+    },
   },
+  // `/api/push/subscriptions`: refused before the store, like the Inbox's writes.
+  pushDoorDeps: { subscriptions: { upsert: () => ({}) as never, remove: () => 0 } },
+  // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
+  clientErrorDeps: { capture: async () => undefined },
+  portCheckDeps: { probe: async () => false, personalComputer: () => true },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.

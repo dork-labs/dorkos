@@ -86,8 +86,6 @@ import {
   ForkShapeRequestSchema,
   WorkbenchSignRequestSchema,
   WorkbenchSignResponseSchema,
-  WorkbenchProbeRequestSchema,
-  WorkbenchProbeResponseSchema,
   WorkbenchBridgeStatusRequestSchema,
   WorkbenchBridgeStatusResponseSchema,
   StreamHealthReportSchema,
@@ -215,10 +213,6 @@ import {
   TrustedSourceSchema,
   TrustedSourcesResponseSchema,
 } from '@dorkos/shared/extension-approval-schemas';
-import {
-  MarkNotificationsReadRequestSchema,
-  MarkNotificationsReadResponseSchema,
-} from '@dorkos/shared/notification-schemas';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
 import { ConnectorProviderStatusSchema } from '@dorkos/shared/connector-provider';
@@ -1525,32 +1519,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/workbench/port-checks',
-  operationId: 'workbench.check_port',
-  tags: ['Workbench'],
-  summary: 'Probe a loopback port before framing it',
-  description:
-    'Reports whether a loopback port has a server on it, so the embedded browser can ' +
-    'explain a dead port instead of framing a blank preview. Gated by the app-wide ' +
-    'session auth and loopback-pinned: the body carries a port and nothing else.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: WorkbenchProbeRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Whether something accepted a connection on that port',
-      content: { 'application/json': { schema: WorkbenchProbeResponseSchema } },
-    },
-    400: { $ref: '#/components/responses/ValidationProblem' },
-    409: problemResponse(
-      '`conflict`: this computer does not look for dev servers (a hub or agent computer)'
-    ),
-  },
-});
+// `POST /api/workbench/port-checks` is `workbench.check_port`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -6331,54 +6300,15 @@ registry.registerPath({
   },
 });
 
+// --- Notifications (spec `notification-system`) ---
+
+// `/api/notifications` is the `notifications` domain, described by the mount (DOR-4978).
+
 // --- Registry-projected capability paths ---
 
 // Every capability with an `http` surface auto-registers its path here, after
 // all legacy hand-registered paths above so the collision guard can see them
 // (spec `capability-registry`, task 2.5). Runs once at module load; the
-// --- Notifications (spec `notification-system`) ---
-
-// `GET /api/notifications` is `notifications.list`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/notifications/{id}',
-  operationId: 'notifications.mark_read',
-  tags: ['Notifications'],
-  summary: 'Mark one notification read',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: { content: { 'application/json': { schema: MarkNotificationsReadRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'How many rows moved, and the unread count after',
-      content: { 'application/json': { schema: MarkNotificationsReadResponseSchema } },
-    },
-    400: problemResponse('The body is not `{ "read": true }`'),
-    403: problemResponse('Only the operator may move read state'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/notifications',
-  operationId: 'notifications.mark_all_read',
-  tags: ['Notifications'],
-  summary: 'Mark every unread notification read',
-  request: {
-    body: { content: { 'application/json': { schema: MarkNotificationsReadRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'How many rows moved, and the unread count after',
-      content: { 'application/json': { schema: MarkNotificationsReadResponseSchema } },
-    },
-    400: problemResponse('The body is not `{ "read": true }`'),
-    403: problemResponse('Only the operator may move read state'),
-  },
-});
-
 // projection throws if a capability path shadows a hand-registered one.
 const capabilityRoutes = registerCapabilitiesInOpenApi(
   composeCapabilityRegistryForDocs(),
