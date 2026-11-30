@@ -4,7 +4,7 @@
  * entries it holds, its pick, its place in the agent's line, and its move to a
  * new seat. Over the real record and outbox on a test database.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { createRunRecord, type RoomHold, type RunRecord } from '../index.js';
 import type { RoomSlotHolder, RoomSlotSeat } from '../room-admission.js';
@@ -189,5 +189,25 @@ describe('the slots rebuilt at boot', () => {
     record.rebuildRoomSlots();
     expect(taken).toEqual([{ runId: live.id, roomId: 'room-a', authorId: 'ana', agentPath: ANA }]);
     expect(taken.map((h) => h.runId)).not.toContain(waiting.id);
+  });
+});
+
+describe('the nudge when a window closes', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('tells the worker at each window, a later one too, not only the earliest', () => {
+    vi.useFakeTimers();
+    const start = clock;
+    const announce = vi.spyOn(record.effects, 'announceWork');
+    record.line.nudgeAt(start + 100);
+    record.line.nudgeAt(start + 300);
+    clock = start + 100;
+    vi.advanceTimersByTime(100);
+    expect(announce).toHaveBeenCalledTimes(1);
+    clock = start + 300;
+    vi.advanceTimersByTime(200);
+    expect(announce).toHaveBeenCalledTimes(2);
   });
 });

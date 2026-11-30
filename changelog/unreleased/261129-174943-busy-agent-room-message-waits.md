@@ -8,11 +8,12 @@ covers:
   - 'fix(rooms): an aside or a hand re-seat never takes over a member still working here (DOR-5532)'
   - "fix(rooms): a moved session's fresh chat at home keeps the agent's place (DOR-5532)"
   - 'fix(rooms): a wait that ran out behind a busy chat here says so, not that the agent worked in another chat (DOR-5532)'
+  - 'fix(runs): every waiting room window that closes nudges the worker, not only the earliest (DOR-5532)'
 ---
 
 ### Changed
 
-- When you message an agent in a room while it is busy, your message now waits its turn instead of being tried again and again. The agent answers it as soon as it is free, in the order the messages came in, and the room no longer posts "it will answer when it's free" or "send it again". The room only says something if the agent stays busy for too long. If many messages pile up while it waits, it answers the newest ones and still reads the rest. (DOR-5532)
+- When you message an agent in a room while it is busy, your message now waits its turn instead of being tried again and again. The agent answers it as soon as it is free, in the order the messages came in, and the room no longer posts "it will answer when it's free" or "send it again". The room only says something if the agent stays busy for too long. If many messages pile up while it waits, it answers the newest ones and still reads the rest. A message you send right after pressing Stop waits until the stopped turn has really ended, then gets its answer. (DOR-5532)
 
 ### Fixed
 

@@ -130,24 +130,38 @@ export class RoomLine {
     this.deps.effects.wakeAllStarts();
   }
 
-  /** The one timer that tells the worker a waiting run's window closes, and when. */
+  /** The one timer that tells the worker the earliest waiting window closes, and when. */
   private nudge: { timer: ReturnType<typeof setTimeout>; at: number } | undefined;
+
+  /** The later windows still to close, so each gets its own nudge in turn. */
+  private readonly laterNudges = new Set<number>();
 
   /**
    * Tell the worker when a run's collector window closes, so its turn goes at
    * that moment rather than on the worker's next idle tick (which is never
    * sooner than a second). Only a signal: the run's `available_at` is the truth,
    * and a restart that loses the timer still lets the run go on the next pass.
+   * One timer, for the earliest; when it fires it arms the next.
    *
    * @param at - When the window closes, epoch ms.
    */
   nudgeAt(at: number): void {
-    if (this.nudge && this.nudge.at <= at) return;
-    if (this.nudge) clearTimeout(this.nudge.timer);
+    if (this.nudge?.at === at) return;
+    if (this.nudge && this.nudge.at < at) {
+      this.laterNudges.add(at);
+      return;
+    }
+    if (this.nudge) {
+      clearTimeout(this.nudge.timer);
+      this.laterNudges.add(this.nudge.at);
+    }
     const timer = setTimeout(
       () => {
         this.nudge = undefined;
         this.deps.effects.announceWork();
+        const next = Math.min(...this.laterNudges);
+        this.laterNudges.delete(next);
+        if (Number.isFinite(next)) this.nudgeAt(next);
       },
       Math.max(0, at - this.deps.now())
     );
