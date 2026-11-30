@@ -161,6 +161,7 @@
   "GET /api/marketplace/sources": "marketplace.list_sources",
   "GET /api/marketplace/updates": "marketplace.check_updates",
   "GET /api/mesh/agents": "mesh.list_agents",
+  "GET /api/mesh/agents/paths": "mesh.getAgentsPaths",
   "GET /api/mesh/agents/{id}": "mesh.getAgents",
   "GET /api/mesh/denied": "mesh.list_denied",
   "GET /api/mesh/status": "mesh.status",

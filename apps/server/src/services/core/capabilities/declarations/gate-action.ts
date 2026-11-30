@@ -61,6 +61,10 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   'mesh_status',
   'mesh_inspect',
   'mesh_query_topology',
+  // C9b: the account tools and `create_agent`.
+  'accounts_usage',
+  'accounts_probe',
+  'create_agent',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */

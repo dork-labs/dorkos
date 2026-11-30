@@ -124,19 +124,6 @@ export interface AggregatedPackage {
   marketplace: string;
 }
 
-/**
- * Filter options for `GET /api/marketplace/packages`.
- *
- * All fields are optional — omitting a field returns all packages regardless
- * of that dimension.
- */
-export interface PackageFilter {
-  /** Filter by marketplace source name. */
-  marketplace?: string;
-  /** Free-text search across name, description, and tags. */
-  q?: string;
-}
-
 // ---------------------------------------------------------------------------
 // Package detail (GET /packages/:name)
 // ---------------------------------------------------------------------------
