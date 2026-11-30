@@ -108,6 +108,7 @@ describe('a claim and its release', () => {
     expect(spans()).toEqual([
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'chat-a',
         claimedAt: '2026-11-26T12:00:00.000Z',
         startDay: '2026-11-26',
@@ -197,7 +198,7 @@ describe('a claim that ends without a release', () => {
       ['dork:chat:chat-a', 'released', 'lapse-sweep'],
       ['dork:chat:chat-b', 'claims', 'claim-tool'],
     ]);
-    expect(spans().map((span) => 'endedBy' in span && [span.chatId, span.endedBy])).toEqual([
+    expect(spans().map((span) => 'chatId' in span && [span.chatId, span.endedBy])).toEqual([
       ['chat-a', 'lapsed'],
       ['chat-b', null],
     ]);

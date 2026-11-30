@@ -39,6 +39,14 @@
  * audit row and its `claims` link) and names no giver. A hand-over between
  * two chats it may read stays exact.
  *
+ * **Programs (DOR-5463).** A program (`dork:program:<key id>`, a session
+ * outside DorkOS by its own API key) claims and releases a ticket the same
+ * way, and its edges pair into spans by the same rule, per program. Only the
+ * owner reads a program's span: the program's name (never its key's first
+ * characters or id), what it said it is doing while it holds the claim, and
+ * the times; a removed key's span reads as held by a removed program. Every
+ * other reader gets the private span, scrubbed and merged with the chats'.
+ *
  * @module services/work-graph/reads/work-item-chats
  */
 import type { EntityRef } from '@dorkos/shared/entity-ref';
@@ -69,6 +77,23 @@ export interface WorkItemChatsQuery {
   limit: number;
 }
 
+/** What the owner reads of a program that held a span. */
+export interface ProgramFacts {
+  /** The name its owner gave it, or null once its key is gone. */
+  name: string | null;
+  /** What it said it is doing, while it still holds a claim on the item; otherwise null. */
+  note: string | null;
+}
+
+/**
+ * The programs among these key ids, as the owner reads them for one item: a
+ * key that is gone is absent, and reads as a removed program.
+ */
+export type ProgramFactsReader = (
+  ref: EntityRef<WorkKind>,
+  keyIds: readonly string[]
+) => ReadonlyMap<string, ProgramFacts>;
+
 /** A span with the chat it belongs to, before the reader's view is cut. */
 export interface ChatSpan {
   /** The chat, by its current id. */
@@ -95,16 +120,79 @@ const END_BY_WRITER: Readonly<Record<string, ClaimSpanEnd>> = {
   'release-tool': 'released',
   'lapse-sweep': 'lapsed',
   'hand-over': 'handed-over',
+  // A program's key went: its claim ended, released (DOR-5463).
+  'program-removed': 'released',
 };
 
 /** The writer whose `released` row means the chat never started. */
 const NEVER_STARTED = 'session-end';
 
+/** One holder's span before it is tied to a chat or a program. */
+interface HolderSpan {
+  claimedAt: string;
+  endedAt: string | null;
+  endedBy: ClaimSpanEnd | null;
+  /** The `released` edge that closed it, or null. */
+  closedBy: WorkLink | null;
+}
+
 /**
- * Pair a ticket's `claims` and `released` edges into spans, by the rule in
- * this module's header.
+ * One holder's spans, from its own edges, by the rule in this module's header.
  *
- * @param links - The item's `claims` and `released` edges, any order.
+ * @param own - One chat's or one program's `claims` and `released` edges, any order.
+ */
+function pairHolderSpans(own: readonly WorkLink[]): HolderSpan[] {
+  const ordered = [...own].sort(
+    (a, b) => compare(a.recordedAt, b.recordedAt) || compare(a.id, b.id)
+  );
+  const spans: HolderSpan[] = [];
+  let open: string | null = null;
+  for (const link of ordered) {
+    if (link.relation === 'claims') {
+      if (!STARTED_BY_WRITER.has(link.source)) continue;
+      if (open !== null)
+        spans.push({
+          claimedAt: open,
+          endedAt: link.recordedAt,
+          endedBy: 'unknown',
+          closedBy: null,
+        });
+      open = link.recordedAt;
+      continue;
+    }
+    if (open === null) continue;
+    if (link.source !== NEVER_STARTED) {
+      spans.push({
+        claimedAt: open,
+        endedAt: link.recordedAt,
+        endedBy: END_BY_WRITER[link.source] ?? 'unknown',
+        closedBy: link,
+      });
+    }
+    open = null;
+  }
+  if (open !== null) spans.push({ claimedAt: open, endedAt: null, endedBy: null, closedBy: null });
+  return spans;
+}
+
+/** Group edges by a holder key. */
+function byHolder(
+  links: readonly WorkLink[],
+  keyOf: (link: WorkLink) => string
+): Map<string, WorkLink[]> {
+  const grouped = new Map<string, WorkLink[]>();
+  for (const link of links) {
+    const key = keyOf(link);
+    grouped.set(key, [...(grouped.get(key) ?? []), link]);
+  }
+  return grouped;
+}
+
+/**
+ * Pair a ticket's `claims` and `released` edges from chats into spans, by the
+ * rule in this module's header.
+ *
+ * @param links - The item's `claims` and `released` edges from chats, any order.
  * @param currentOf - Each chat id an edge names (its subject, and a hand-over's
  *   recording chat), mapped to the id it has now.
  * @returns The spans, the left-out ones already dropped.
@@ -114,48 +202,51 @@ export function pairClaimSpans(
   currentOf: ReadonlyMap<string, string>
 ): ChatSpan[] {
   const current = (id: string) => currentOf.get(id) ?? id;
-  const byChat = new Map<string, WorkLink[]>();
-  for (const link of links) {
-    const chatId = currentOf.get(link.from.id) ?? link.from.id;
-    byChat.set(chatId, [...(byChat.get(chatId) ?? []), link]);
-  }
   const spans: ChatSpan[] = [];
-  for (const [chatId, own] of byChat) {
-    const ordered = [...own].sort(
-      (a, b) => compare(a.recordedAt, b.recordedAt) || compare(a.id, b.id)
-    );
-    let open: string | null = null;
-    for (const link of ordered) {
-      if (link.relation === 'claims') {
-        if (!STARTED_BY_WRITER.has(link.source)) continue;
-        if (open !== null)
-          spans.push({
-            chatId,
-            claimedAt: open,
-            endedAt: link.recordedAt,
-            endedBy: 'unknown',
-            handedTo: null,
-          });
-        open = link.recordedAt;
-        continue;
-      }
-      if (open === null) continue;
-      if (link.source !== NEVER_STARTED) {
-        spans.push({
-          chatId,
-          claimedAt: open,
-          endedAt: link.recordedAt,
-          endedBy: END_BY_WRITER[link.source] ?? 'unknown',
-          handedTo:
-            link.source === 'hand-over' && link.recordingChatId !== null
-              ? current(link.recordingChatId)
-              : null,
-        });
-      }
-      open = null;
+  for (const [chatId, own] of byHolder(links, (link) => current(link.from.id))) {
+    for (const span of pairHolderSpans(own)) {
+      const handOver = span.closedBy?.source === 'hand-over' ? span.closedBy : null;
+      spans.push({
+        chatId,
+        claimedAt: span.claimedAt,
+        endedAt: span.endedAt,
+        endedBy: span.endedBy,
+        handedTo: handOver?.recordingChatId != null ? current(handOver.recordingChatId) : null,
+      });
     }
-    if (open !== null)
-      spans.push({ chatId, claimedAt: open, endedAt: null, endedBy: null, handedTo: null });
+  }
+  return spans;
+}
+
+/** A program's span, before the reader's view is cut. */
+export interface ProgramSpan {
+  /** The program: its API key's record id. Never shown. */
+  keyId: string;
+  /** When it began (ISO 8601). */
+  claimedAt: string;
+  /** When it ended, or null while open. */
+  endedAt: string | null;
+  /** How it ended, or null while open. */
+  endedBy: ClaimSpanEnd | null;
+}
+
+/**
+ * Pair a ticket's `claims` and `released` edges from programs into spans, per
+ * program, by the same rule as a chat's.
+ *
+ * @param links - The item's `claims` and `released` edges from programs, any order.
+ */
+export function pairProgramSpans(links: readonly WorkLink[]): ProgramSpan[] {
+  const spans: ProgramSpan[] = [];
+  for (const [keyId, own] of byHolder(links, (link) => link.from.id)) {
+    for (const span of pairHolderSpans(own)) {
+      spans.push({
+        keyId,
+        claimedAt: span.claimedAt,
+        endedAt: span.endedAt,
+        endedBy: span.endedBy,
+      });
+    }
   }
   return spans;
 }
@@ -169,29 +260,32 @@ interface Shown {
 /**
  * Day it began; within a day, the readable spans by their start then chat, then the
  * private ones by the day they ended (open last). No key holds a time the reader may not
- * see: a readable span's chat id breaks a tie only between two starts in one millisecond,
- * both of which the reader sees.
+ * see: a readable span's holder (`chat:<id>` or `program:<key id>`, sealed in any cursor)
+ * breaks a tie only between two starts in one millisecond, both of which the reader sees.
  */
 type SortKey = [day: string, group: '0' | '1', a: string, b: string];
 
 /**
- * One page of the chats that claimed `ref`, as the reader may see them.
+ * One page of the chats and programs that claimed `ref`, as the reader may see them.
  *
  * @param query - The item, the page and the reader.
  * @param readable - Decides which of the chats the reader may read.
  * @param sources - The edge store.
+ * @param programs - What the owner reads of each program; asked only for the owner.
  */
 export function readWorkItemChats(
   query: WorkItemChatsQuery,
   readable: (chatIds: readonly string[]) => ReadonlySet<string>,
-  sources: WorkItemChatsSources
+  sources: WorkItemChatsSources,
+  programs: ProgramFactsReader = () => new Map()
 ): WorkItemChatsPage {
   const links = [...sources.to(query.ref, 'claims'), ...sources.to(query.ref, 'released')];
-  const named = links.flatMap((link) =>
+  const chatLinks = links.filter((link) => link.from.kind === 'chat');
+  const named = chatLinks.flatMap((link) =>
     link.recordingChatId === null ? [link.from.id] : [link.from.id, link.recordingChatId]
   );
   const currentOf = sources.resolveRekeys([...new Set(named)]);
-  const spans = pairClaimSpans(links, currentOf);
+  const spans = pairClaimSpans(chatLinks, currentOf);
   const mayRead = readable([
     ...new Set(
       spans.flatMap((span) => (span.handedTo ? [span.chatId, span.handedTo] : [span.chatId]))
@@ -200,6 +294,12 @@ export function readWorkItemChats(
 
   const shown: Shown[] = [];
   const scrub = new PrivateRows();
+  const hide = (claimedAt: string, endedAt: string | null) => {
+    const hidden = scrub.span(claimedAt, endedAt);
+    // A null end sorts after every day.
+    if (hidden)
+      shown.push({ span: hidden, key: [claimedAt.slice(0, 10), '1', hidden.endDay ?? '~', ''] });
+  };
   for (const span of spans) {
     const day = span.claimedAt.slice(0, 10);
     const endDay = span.endedAt?.slice(0, 10) ?? null;
@@ -210,6 +310,7 @@ export function readWorkItemChats(
       shown.push({
         span: {
           relation: 'claims',
+          holder: 'chat',
           chatId: span.chatId,
           claimedAt: span.claimedAt,
           startDay: day,
@@ -217,16 +318,38 @@ export function readWorkItemChats(
           endDay,
           endedBy: span.endedBy,
         },
-        key: [day, '0', span.claimedAt, span.chatId],
+        key: [day, '0', span.claimedAt, `chat:${span.chatId}`],
       });
       continue;
     }
-    const hidden = scrub.span(span.claimedAt, span.endedAt);
-    if (!hidden) continue;
-    // A null end sorts after every day.
+    hide(span.claimedAt, span.endedAt);
+  }
+
+  const programSpans = pairProgramSpans(links.filter((link) => link.from.kind === 'program'));
+  const facts =
+    query.reader.kind === 'owner' && programSpans.length > 0
+      ? programs(query.ref, [...new Set(programSpans.map((span) => span.keyId))])
+      : new Map<string, ProgramFacts>();
+  for (const span of programSpans) {
+    if (query.reader.kind !== 'owner') {
+      hide(span.claimedAt, span.endedAt);
+      continue;
+    }
+    const known = facts.get(span.keyId);
+    const day = span.claimedAt.slice(0, 10);
     shown.push({
-      span: hidden,
-      key: [day, '1', endDay ?? '~', ''],
+      span: {
+        relation: 'claims',
+        holder: 'program',
+        program: { name: known?.name ?? null, removed: known?.name == null },
+        note: span.endedAt === null ? (known?.note ?? null) : null,
+        claimedAt: span.claimedAt,
+        startDay: day,
+        endedAt: span.endedAt,
+        endDay: span.endedAt?.slice(0, 10) ?? null,
+        endedBy: span.endedBy,
+      },
+      key: [day, '0', span.claimedAt, `program:${span.keyId}`],
     });
   }
   shown.sort((a, b) => compareKeys(a.key, b.key));

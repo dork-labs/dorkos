@@ -22,11 +22,13 @@ import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { setProcessTokenPort } from '../../services/runtimes/shared/references/process-token-port.js';
 import { setWorkClaimRecorder } from '../../services/session/claims/work-claim-links.js';
+import { setProgramClaimRecorder } from '../../services/session/claims/program-claim-links.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
 import {
   getWorkLinkStore,
   recordChatClaim,
   recordChatTodo,
+  recordProgramClaim,
   recordChatWorktree,
 } from '../../services/work-graph/index.js';
 import { onTodoMadeInChat } from '../../services/todos/index.js';
@@ -65,12 +67,18 @@ export function wireTodoLinks(): () => void {
 
 /**
  * Record each claim, and each end of one, as the chat `claims` or `released`
- * the ticket or pull request (DOR-4972), inside the claim's own transaction.
+ * the ticket or pull request (DOR-4972), and each program's claim and end the
+ * same way from the program (DOR-5463), inside the claim's own transaction.
  *
  * @returns A function that stops recording them.
  */
 export function wireClaimLinks(): () => void {
-  return setWorkClaimRecorder(recordChatClaim);
+  const stopChats = setWorkClaimRecorder(recordChatClaim);
+  const stopPrograms = setProgramClaimRecorder(recordProgramClaim);
+  return () => {
+    stopChats();
+    stopPrograms();
+  };
 }
 
 /**

@@ -57,6 +57,10 @@
  *   ended. A key that is neither `DOR-1234` nor `PR #42` (`CHECKOUT-FF`,
  *   `FIX/BUG#12`, a free-text name) records nothing: an edge holds no free
  *   text (`parseClaimKey`). `work_claims` stays the lock.
+ * - **A program's claim and its end** (DOR-5463): the program claim service
+ *   hands each change to {@link recordProgramClaim} in its own transaction,
+ *   which records the program (`dork:program:<key id>`) `claims` or `released`
+ *   the ticket or pull request. `work_program_claims` stays that lock.
  *
  * Two read sites:
  *
@@ -458,6 +462,51 @@ export function recordChatClaim(tx: DbTransaction, change: ClaimLinkChange): voi
       recordedAt: change.at,
     },
     { chatId },
+    tx
+  );
+}
+
+/** One change to who holds a program's claim, as the program claim service hands it over (DOR-5463). */
+export interface ProgramClaimLinkChange {
+  /** The program took the claim, or its claim ended. */
+  transition: 'claimed' | 'released';
+  /** The holding program: its API key's record id. */
+  keyId: string;
+  /** The ticket or pull request. */
+  item: { kind: 'ticket' | 'pr'; id: string };
+  /** When it happened (ISO 8601), from the lock. */
+  at: string;
+  /** What wrote it. */
+  writer: ClaimLinkSource;
+}
+
+/**
+ * Record a program's claim or its end as the program (`dork:program:<key id>`)
+ * `claims` or `released` the ticket or pull request, in the claim's own
+ * transaction, at the transition's own time, so a repeat of one transition
+ * lands nothing. No chat recorded it, so the recording chat is null. Never
+ * throws, and never logs the key's id: a refusal or a failure is logged by its
+ * reason and the claim stands.
+ *
+ * @param tx - The claim's transaction.
+ * @param change - The change.
+ */
+export function recordProgramClaim(tx: DbTransaction, change: ProgramClaimLinkChange): void {
+  const program = entityRef('program', change.keyId);
+  if (!program.ok) {
+    logger.warn('[work-graph] a program id has no reference form; edge not recorded');
+    return;
+  }
+  recordLink(
+    {
+      from: program.value,
+      relation: change.transition === 'claimed' ? 'claims' : 'released',
+      to: change.item,
+      source: change.writer,
+      recordingChatId: null,
+      recordedAt: change.at,
+    },
+    {},
     tx
   );
 }

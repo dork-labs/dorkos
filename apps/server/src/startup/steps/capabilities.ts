@@ -118,6 +118,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   todoPromises: WireSessionServicesResult['todoPromises'];
   workQueue: WireSessionServicesResult['workQueue'];
   workClaims: WireSessionServicesResult['workClaims'];
+  programClaims: WireSessionServicesResult['programClaims'];
   activityService: WireCoreStoresResult['activityService'];
   roomStore: WireRoomsResult['roomStore'];
   approvalService: WireConnectorEventsAndApprovalsResult['approvalService'];
@@ -162,6 +163,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     todoPromises,
     workQueue,
     workClaims,
+    programClaims,
     activityService,
     roomStore,
     approvalService,
@@ -253,7 +255,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
-      ...wirePrograms(db),
+      // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
+      // `program.revoke` and `wirePrograms`: `session/claims/__tests__/program-claim-doors.test.ts`.
+      ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
       connectionOwnerDeps: connectionOwnerDepsFor(
@@ -326,6 +330,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,
+      // A program's claims on work, behind the program bar (DOR-5463).
+      programClaimDeps: programClaims.capabilityDeps,
       ...chatTurnCapabilityDeps(() => refs.meshCore),
       sessionCompactionDeps: {
         compaction: new AgentCompactionService({

@@ -63,6 +63,9 @@ import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
+import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
+import { programClaimNotes } from '../../session/claims/program-claim-service.js';
+import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
@@ -148,9 +151,10 @@ const cloudReadDomain = createCloudReadDomain({
 /**
  * The work graph's reads (DOR-4970), handed what they take from other domains
  * here, at the composition root: the audit read side's reader rule, a chat's
- * title and whether it holds outside words, the turn mark, and whether a call
- * names a person (DOR-4972's read reads a caller nobody named as no owner). Each is read
- * when a call runs, never when this module loads.
+ * title and whether it holds outside words, the turn mark, whether a call
+ * names a person (DOR-4972's read reads a caller nobody named as no owner), and what the
+ * owner reads of a program that held a claim (DOR-5463). Each is read when a call runs,
+ * never when this module loads.
  */
 export const workGraphReadDomain = createWorkGraphReadDomain({
   readerOf: (audit, context) => readerFor(audit, context),
@@ -162,6 +166,17 @@ export const workGraphReadDomain = createWorkGraphReadDomain({
   // calls and an agent's tool call in a chat (Security, DOR-4972).
   namesPerson: (context) =>
     context?.request?.personOnRestPath === true || isTrustedCaller(context?.trusted),
+  // The owner's view of a program's span (DOR-5463): its name from the key table, its note
+  // from the program claim lock. A key that is gone is left out, and reads as removed.
+  programFacts: (db, ref, keyIds) => {
+    const notes = programClaimNotes(db, ref, keyIds);
+    return new Map(
+      [...programNamesOf(db, keyIds)].map(([keyId, name]) => [
+        keyId,
+        { name, note: notes.get(keyId) ?? null },
+      ])
+    );
+  },
 });
 
 /**
@@ -246,6 +261,8 @@ export function composeDorkOsCapabilityRegistry(
   // The agent registry's doors on `/api/mesh/*`, when the mesh started (DOR-4978).
   if (deps.meshDeps) domains.push(meshDomain);
   if (deps.workClaimDeps) domains.push(workClaimDomain);
+  // A program's claims on work, on `/api/program-claims` behind the program bar (DOR-5463).
+  if (deps.programClaimDeps) domains.push(programClaimDomain);
   if (deps.workGraphDeps) domains.push(workGraphDomain);
   if (deps.auditDeps) domains.push(auditDomain);
   // The work graph's reads take their reader and roster from the audit deps (DOR-4970).
@@ -413,6 +430,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     workQueuePersonDomain,
     meshDomain,
     workClaimDomain,
+    programClaimDomain,
     workGraphDomain,
     auditDomain,
     workGraphReadDomain,
@@ -474,6 +492,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     workQueuePersonDeps: {} as CapabilityDeps['workQueuePersonDeps'],
     meshDeps: {} as CapabilityDeps['meshDeps'],
     workClaimDeps: {} as CapabilityDeps['workClaimDeps'],
+    programClaimDeps: {} as CapabilityDeps['programClaimDeps'],
     workGraphDeps: {} as CapabilityDeps['workGraphDeps'],
     auditDeps: {} as CapabilityDeps['auditDeps'],
     agentPauseDeps: {} as CapabilityDeps['agentPauseDeps'],
