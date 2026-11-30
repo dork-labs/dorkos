@@ -49,7 +49,7 @@ import { resetStagedContextStore } from '../staged-context-store.js';
 import { agents } from '@dorkos/db';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { createRoomSubsystem, setRoomService } from '../../rooms/index.js';
-import { directRoomRunner } from '../../rooms/__tests__/room-door.fixture.js';
+import { directRoomRunner, directRoomTurnLine } from '../../rooms/__tests__/room-door.fixture.js';
 import type { RoomTurnRequest, RoomTurnRunner } from '../../rooms/room-trigger.js';
 
 /**
@@ -723,6 +723,9 @@ export async function driveRoomCanvasTurn(
 
   const subsystem = createRoomSubsystem({ db, turns: watched });
   setRoomService(subsystem.service);
+  // A room's trigger is a waiting run the turn port lets go (T10b).
+  const line = directRoomTurnLine(db);
+  line.connect(subsystem.service);
   const human = subsystem.authors.localHuman().id;
   const room = subsystem.service.createRoom(
     {
@@ -775,6 +778,7 @@ export async function driveRoomCanvasTurn(
       canvasEntries,
     };
   } finally {
+    line.dispose();
     setSessionEventStore(undefined);
     setMessageQueueStore(undefined);
   }

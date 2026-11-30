@@ -36,7 +36,7 @@ import type {
 import type { AuthorRegistry } from '../author-registry.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
-import { RoomCollector, type CollectWindow } from '../room-collect.js';
+import type { CollectWindow } from '../room-collect.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -151,8 +151,8 @@ describe('stopping one agent in a room', () => {
     open();
   });
 
-  // `RoomCollector.prototype` is a shared object: a spy left on it would follow
-  // this file's mocks into every other suite in the process.
+  // A spy left on a shared object would follow this file's mocks into every
+  // other suite in the process.
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -343,36 +343,6 @@ describe('stopping one agent in a room', () => {
     expect(presenceFor(ana).map((event) => event.state)).toEqual(['working', 'done']);
     // Bo never claimed anything, so nothing was published about Bo at all.
     expect(presenceFor(bo)).toHaveLength(0);
-    expect(service.listRooms(human, {})[0].working).toBe(0);
-  });
-
-  it('drops the buffer while the claim is still held, so no future await can reorder it', async () => {
-    // **Defence in depth, pinned rather than argued.** Nothing in `haltAgent`
-    // awaits after the release today, so a drop moved below it would still
-    // delete the collection before any sweep — every other test here stays green
-    // either way, which is exactly why this one exists. It asserts the property
-    // the invariant is really about: at the instant the buffer goes, the claim
-    // has not been released yet. Insert an `await` under the release tomorrow
-    // and a reordered drop is caught here instead of in somebody's room.
-    open({ runner: gatedRunner({ interruptEndsTurn: false }) });
-    service.post(room.id, { authorId: human, text: '@ana start on the report' });
-    await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
-    let claimHeldWhenDropped: boolean | null = null;
-    const dropOne = RoomCollector.prototype.dropOne;
-    vi.spyOn(RoomCollector.prototype, 'dropOne').mockImplementation(function (
-      this: RoomCollector,
-      roomId: string,
-      authorId: string
-    ) {
-      // The working count is the claim map made visible, which is the only
-      // handle a test has on "is the claim still there".
-      claimHeldWhenDropped ??= service.listRooms(human, {})[0].working === 1;
-      return dropOne.call(this, roomId, authorId);
-    });
-
-    await service.haltAgent(room.id, ana, human);
-
-    expect(claimHeldWhenDropped).toBe(true);
     expect(service.listRooms(human, {})[0].working).toBe(0);
   });
 

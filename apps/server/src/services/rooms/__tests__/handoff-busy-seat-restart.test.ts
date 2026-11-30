@@ -98,7 +98,12 @@ it('after a restart, a queued hand-off past its two minutes goes to the free roo
   expect(first.store.handoffOutbox.readOwned(id, bo.id)?.state).toBe('queued');
 
   await vi.advanceTimersByTimeAsync(90_000);
+  // The first process is gone: its run worker stops, and its long turn's lease
+  // has lapsed by now, so the next boot's first pass retires it and frees the
+  // room chat's slot, which the restart rebuilt (T10b).
+  first.record.worker.stop();
   const second = open(false);
+  await second.record.worker.runOnce();
   const bo2 = second.authors.resolveAgent('/agents/bo', 'Bo');
   second.service.handoffs.initializeDurable(() => {});
   await second.service.handoffs.idle();
