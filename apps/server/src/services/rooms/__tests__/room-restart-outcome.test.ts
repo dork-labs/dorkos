@@ -94,6 +94,25 @@ describe('a turn DorkOS restarted under, carried on by nothing', () => {
   });
 });
 
+describe('a frame that is still open', () => {
+  it('keeps the outbox from writing the line: the frame writes it', async () => {
+    const runner = gatedRunner();
+    const w = boot(runner, { count: 1 });
+    const room = w.rooms[0]!;
+    w.ask(room, '@ana is the build green?');
+    await settleUntil(() => runner.holdsFor(w.ana) === 1, 'Ana mid-turn');
+    // The record says the turn ended; this process still has its frame open.
+    w.h.computer!.end(w.runOf(room)!.id, 'failed');
+    await w.h.record.worker.runOnce();
+    await hops();
+    expect(linesAboutAna(w, room)).toEqual([]);
+    // It answered (the scripted turn posts), which only the frame saw end: no line at all.
+    runner.releaseAll();
+    await w.h.service.triggersIdle();
+    expect(linesAboutAna(w, room)).toEqual([]);
+  });
+});
+
 describe('the one key a turn’s line is written under', () => {
   it('writes one line for two writers: the second write returns the first', () => {
     const w = boot(gatedRunner(), { count: 1 });
