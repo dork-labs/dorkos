@@ -15535,6 +15535,7 @@ export interface components {
             runtime: string;
             cwd: string;
         };
+        /** @description Bounded, never a list: at most the one chat this one continues, and the newest chat that continues it with a count of the others. */
         ChatLinksResponse: {
             continuedFrom?: {
                 sessionId: string;

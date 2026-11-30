@@ -21382,7 +21382,8 @@
               "more"
             ]
           }
-        }
+        },
+        "description": "Bounded, never a list: at most the one chat this one continues, and the newest chat that continues it with a count of the others."
       },
       "TaskRunPage": {
         "type": "object",

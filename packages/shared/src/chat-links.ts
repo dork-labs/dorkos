@@ -53,7 +53,11 @@ export const ContinueOnRuntimeResponseSchema = z
 /** A body of {@link ContinueOnRuntimeResponseSchema}. */
 export type ContinueOnRuntimeResponse = z.infer<typeof ContinueOnRuntimeResponseSchema>;
 
-/** `GET /api/sessions/:id/links`: where this chat came from, and where it went. */
+/**
+ * `GET /api/sessions/:id/links`: where this chat came from, and where it went.
+ * Bounded, never a list: at most the one chat it continues and the newest chat
+ * that continues it, with a count of the others.
+ */
 export const ChatLinksResponseSchema = z
   .object({
     continuedFrom: z
@@ -75,7 +79,10 @@ export const ChatLinksResponseSchema = z
       })
       .optional(),
   })
-  .openapi('ChatLinksResponse');
+  .openapi('ChatLinksResponse', {
+    description:
+      'Bounded, never a list: at most the one chat this one continues, and the newest chat that continues it with a count of the others.',
+  });
 
 /** A body of {@link ChatLinksResponseSchema}. */
 export type ChatLinksResponse = z.infer<typeof ChatLinksResponseSchema>;

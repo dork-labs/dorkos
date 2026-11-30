@@ -132,7 +132,7 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e(
     '/api/sessions/{sessionId}/continue-on-runtime',
     'small-fixed',
-    'The other runtimes on this computer a chat could continue on: a handful at most.'
+    'One row per other registered runtime.'
   ),
   e('/api/runtimes/claude-code/signins', 'small-fixed', RUNTIME),
   e('/api/session-relay/devices', 'small-fixed', 'Browsers seen at this computer: a few.'),
