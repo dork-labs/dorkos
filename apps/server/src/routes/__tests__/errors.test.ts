@@ -4,7 +4,6 @@
  * absolute paths, home dirs, tokens, and the raw message never reach the ingest.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getRequestListener } from '@hono/node-server';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import fs from 'fs';
@@ -20,10 +19,11 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn(() => undefined), set: vi.fn() },
 }));
 
-import errorRoutes from '../errors.js';
-import { createApiApp } from '../../http/api-chain.js';
-import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { clientErrorDomain } from '../../services/core/telemetry/client-error-capability.js';
 import {
+  captureClientError,
   registerServerErrorReporting,
   type RegisterServerErrorReportingOptions,
 } from '../../services/core/error-reporter.js';
@@ -38,10 +38,11 @@ async function waitFor(pred: () => boolean, timeoutMs = 1000): Promise<void> {
   }
 }
 
+/** The intake as the app serves it: `errors.report` on the capability mount (DOR-4978). */
 function makeApp() {
-  const app = createApiApp({ admission: new MainRequestAdmission() });
-  app.route('/api/errors', errorRoutes);
-  return getRequestListener(app.fetch, { overrideGlobalObjects: false });
+  return honoGroupListener(
+    capabilityGroup(clientErrorDomain, { clientErrorDeps: { capture: captureClientError } })
+  );
 }
 
 function register(fetchImpl: typeof fetch, consent: boolean): void {
@@ -105,6 +106,18 @@ describe('POST /api/errors', () => {
       .send({ name: 'TypeError', message: 'x', stack: 'Error: x' });
 
     expect(res.status).toBe(202);
+    await new Promise((r) => setImmediate(r));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('drops a body outside its bounds rather than refusing it (still 202)', async () => {
+    const fetchSpy = vi.fn();
+    register(fetchSpy, true);
+    const res = await request(fixtureTarget.mount(makeApp()))
+      .post('/api/errors')
+      .send({ name: 'x'.repeat(257), stack: 42 });
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({ ok: true });
     await new Promise((r) => setImmediate(r));
     expect(fetchSpy).not.toHaveBeenCalled();
   });

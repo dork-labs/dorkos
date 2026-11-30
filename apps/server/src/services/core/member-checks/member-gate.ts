@@ -257,9 +257,9 @@ function rowOf(name: NamedActionName): NamedActionRow {
  * person, that the member is a person. `mayMember` never reads a member's kind;
  * this is the one place that does. A moved site gets yes or no and answers as today.
  *
- * The receipts rule asks the directory whether login is on, at its own moment, as
- * the gate's directory reads it at its own: the fact is never put on a handler's
- * context, so no handler can branch on it.
+ * The receipts rule asks the directory whether login is on, for a caller with no
+ * signed-in account, at its own moment, as the gate's directory reads it at its own:
+ * the fact is never put on a handler's context, so no handler can branch on it.
  *
  * @param context - The handler's context, with the member the gate handed on.
  * @param name - The named action the site asks.
@@ -288,9 +288,11 @@ export function memberMay(
       if (member === 'outside') return false;
       break;
     case 'receipts':
-      // With login off every caller sees all; with login on, a verified account and the Owner member.
-      if (!directory.loginOn(context.space)) return true;
-      if (context.userId === undefined || member === 'outside') return false;
+      // A signed-in account must be the Owner member whatever the login setting: the
+      // ownerless receipts are the Owner member's, not login off's. With no account, login
+      // off is the operator and sees all; login on refuses.
+      if (context.userId === undefined) return !directory.loginOn(context.space);
+      if (member === 'outside') return false;
       break;
   }
   const verdict = mayMember(

@@ -57,9 +57,11 @@ export {
 /**
  * What may write a `claims` or `released` row (DOR-4972), a closed list: the
  * claim tool, `session_start`'s claim for the chat it starts, the release
- * tool, the lapse sweep that ends a claim whose chat went idle, a hand-over
- * from one chat to another, and the session-end cleanup of a chat that never
- * started. The span query maps it to how a span ended.
+ * tool, the lapse sweep that ends a claim whose chat (or program) went idle, a
+ * hand-over from one chat to another, the session-end cleanup of a chat that
+ * never started, and the end of a program's claims when its key is revoked or
+ * deleted (DOR-5463). A program's claim and release are written by the claim
+ * and release tools too. The span query maps it to how a span ended.
  */
 export const CLAIM_LINK_SOURCES = [
   'claim-tool',
@@ -68,6 +70,7 @@ export const CLAIM_LINK_SOURCES = [
   'lapse-sweep',
   'hand-over',
   'session-end',
+  'program-removed',
 ] as const;
 
 /** One of {@link CLAIM_LINK_SOURCES}. */
@@ -89,8 +92,9 @@ const SOURCE_PATTERN = new RegExp(`^[a-z][a-z0-9-]{0,${WORK_LINK_SOURCE_MAX_LENG
  * worktree, and works on a ticket, a pull request or a branch (DOR-5264, as
  * the table's own doc reads them). A chat produces a to-do (DOR-5266; a
  * promise is a to-do); a room entry joins `produced` when its write site lands.
- * A chat claims and releases a ticket or a pull request (DOR-4972). The rest
- * are left open until their write sites land.
+ * A chat claims and releases a ticket or a pull request (DOR-4972), and so
+ * does a program, a session outside DorkOS by its own API key (DOR-5463). The
+ * rest are left open until their write sites land.
  */
 const RELATION_KINDS: Partial<
   Record<WorkLinkRelation, { from: readonly EntityKind[]; to: readonly EntityKind[] }>
@@ -101,8 +105,8 @@ const RELATION_KINDS: Partial<
   started: { from: ['chat'], to: ['chat'] },
   produced: { from: ['chat'], to: ['todo'] },
   rekeyed_from: { from: ['chat'], to: ['chat'] },
-  claims: { from: ['chat'], to: ['ticket', 'pr'] },
-  released: { from: ['chat'], to: ['ticket', 'pr'] },
+  claims: { from: ['chat', 'program'], to: ['ticket', 'pr'] },
+  released: { from: ['chat', 'program'], to: ['ticket', 'pr'] },
 };
 
 /** Whether a relation records a span of time, unique by its time as well. */

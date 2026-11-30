@@ -18,7 +18,7 @@ import os from 'os';
 import { createMockStore, upgradeConfigFile } from './config-manager.fixtures.js';
 
 // A frozen merged body (0.66.0-era). The leaf it seeds is retired by the
-// 0.102.0 key (`config-autonomy-ack-retired-migration.test.ts`); these pin the
+// 0.102.0 key (`config-retired-keys-migration.test.ts`); these pin the
 // body itself, which may never change.
 // The section-level backfills and the defaults merge own a missing section, so
 // a body must not create a partial one.

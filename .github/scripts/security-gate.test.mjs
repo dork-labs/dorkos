@@ -1016,6 +1016,20 @@ test('initializer audits only observed state changes, without rendering target_u
   assert.doesNotMatch(f.comments[1].body, /untrusted|FAKE_APPROVAL/);
 });
 
+test('the audit comment says pr-gates decides, not a label (Nov 30)', async () => {
+  const f = fixture();
+  await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
+  assert.equal(f.comments.length, 1);
+  const [body] = f.comments.map((c) => c.body);
+  assert.match(body, /Not a merge requirement: `pr-gates` decides/);
+  assert.match(body, /cloud Security lens \(`security-verdict`\) or on Security's signed review/);
+  assert.doesNotMatch(body, /approvals require/i);
+  assert.ok(
+    body.indexOf('Not a merge requirement') < body.indexOf('For the record'),
+    'what decides the merge comes first'
+  );
+});
+
 /** Local model of GitHub selecting main's workflow, followed by base checkout.
  * Hosted rule selection and a real multi-entry queue remain promotion proofs.
  */
