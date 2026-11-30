@@ -752,6 +752,7 @@ export function composeRegistry(
         escalated.note(decision);
         if (decision.outcome !== 'allowed') throw new CapabilityGateRefusal(decision);
         if (decision.approval) invocationContext.approval = decision.approval;
+        if (permission && permission.state !== 'allowed') invocationContext.permissionAsked = true;
         if (subject) invocationContext.subject = subject;
         rememberPackageReview = remember;
         if (change !== undefined) invocationContext.approvedChange = change;

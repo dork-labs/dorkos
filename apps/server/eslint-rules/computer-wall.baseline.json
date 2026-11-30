@@ -227,7 +227,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/mcp-tools/session-start-facts.ts": {
-      "space": 6,
+      "space": 4,
       "frontDoor": 0,
       "tables": 0
     },
@@ -242,7 +242,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/mcp-tools/session-start/input.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },

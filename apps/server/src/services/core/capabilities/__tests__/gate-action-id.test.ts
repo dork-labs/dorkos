@@ -35,6 +35,7 @@ import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
+import { chatStartSpinOffToolsDomain } from '../../operator/agent-tools/start-spin-off-capability.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -101,6 +102,7 @@ describe('term 1: a closed list', () => {
       'create_extension',
       'reload_extensions',
       'test_extension',
+      'session_start',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
@@ -151,6 +153,7 @@ describe('term 1: a closed list', () => {
       ...runtimesAccountToolsDomain.capabilities,
       ...agentsCreateAgentToolsDomain.capabilities,
       ...extensionBuilderToolsDomain.capabilities,
+      ...chatStartSpinOffToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
@@ -185,6 +188,7 @@ describe('term 1: a closed list', () => {
       ['extensions.create_extension', 'create_extension'],
       ['extensions.reload_extensions', 'reload_extensions'],
       ['extensions.test_extension', 'test_extension'],
+      ['chat.start_spin_off', 'session_start'],
     ]);
   });
 });

@@ -12,15 +12,8 @@ import { toolExposure, alwaysLoadedToolsFor, loadsAgentToAgentTools } from './to
 import { DORKOS_MCP_SERVER_NAME } from '../../../core/tool-names/tool-names.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
 import { recordToolSurface } from './tool-surface.js';
-import { getSessionTools } from './session-tools.js';
-import { runningPermissionMode } from './session-start-permission.js';
-import {
-  chosenFullAutonomy,
-  gatePermissionMode,
-  heldToACeiling,
-  isPersonOnlyMode,
-  neverAsks,
-} from '../turn-permission.js';
+import { sessionTurnFactsOf } from './session-turn-facts.js';
+import { gatePermissionMode, neverAsks } from '../turn-permission.js';
 import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
@@ -157,7 +150,6 @@ export function handRegisteredInSessionToolSet(
   // anchor (its agent manifest), not from tool arguments — this is what relay
   // `from`/namespace access rules key on.
   const relayIdentity = resolveSenderIdentity(deps, session?.cwd, identity);
-  const identityPath = homeOf(identity);
   // Where a verdict lands if a person answers an approval after the in-session
   // hold has already given up (spec `approval-verdict-delivery`). Read at CALL
   // time and from the SAME two sources the capability context reads, for the
@@ -184,35 +176,6 @@ export function handRegisteredInSessionToolSet(
   );
 
   const raw: SdkMcpTool[] = [
-    // The caller is the session's identity anchor, so the Activity entry names
-    // the agent that started the session, even from its room worktree. The
-    // calling chat is what the new one says started it (spec
-    // `flow-multiproject` §7.7), read at call time for the first-turn rekey
-    // reason the task provenance above gives. So is the calling chat's live
-    // permission mode, the ceiling of what it may start (spec
-    // `inherited-start-permission`): read off the live session object at the
-    // moment of the call, so a chat lowered mid-turn is held to its new level,
-    // and as the mode its turn REALLY runs at (an Auto the model cannot do runs
-    // at Default; see `runningPermissionMode`).
-    ...getSessionTools(deps, () => {
-      if (!identityPath) return undefined;
-      const callingSession = session?.sdkSessionId || sessionId;
-      // A chat SET to Full is read at Full (DOR-3394): a mark or a stranger's hold that
-      // launched this turn lower does not lower what it may start.
-      const chosenFull = session !== undefined && chosenFullAutonomy(session);
-      const running = chosenFull
-        ? (session?.turnLevelMode ?? session?.permissionMode)
-        : runningPermissionMode(session);
-      return {
-        agentPath: identityPath,
-        runtime: 'claude-code',
-        ...(callingSession ? { sessionId: callingSession } : {}),
-        ...(running ? { permissionMode: running } : {}),
-        ...(chosenFull ? { chosenFull: true } : {}),
-        // Set to "Never ask" even where a stricter ceiling holds the turn to Plan.
-        ...(isPersonOnlyMode(session?.permissionMode) ? { neverAsks: true } : {}),
-      };
-    }),
     // The calling chat rides along so a note from a running beat is counted.
     ...getRelayTools(deps, {
       ...relayIdentity,
@@ -363,14 +326,7 @@ export function createDorkOsToolServer(
       ...(turnNarrowsReads(session) ? { narrowedReads: true as const } : {}),
       // Read live and frozen for this call: whether the chat is at Full and whether a ceiling
       // holds the turn, so create_extension approves only what an agent at Full may (S2, C9b).
-      ...(session
-        ? {
-            sessionTurnFacts: Object.freeze({
-              chosenFull: chosenFullAutonomy(session),
-              ceilinged: heldToACeiling(session),
-            }),
-          }
-        : {}),
+      ...(session ? { sessionTurnFacts: sessionTurnFactsOf(session) } : {}),
       ...(signal ? { signal } : {}),
       // Forwarded by the registry only to the request tool. Read at call time,
       // so the set built below (after the hold) is the one handed on.

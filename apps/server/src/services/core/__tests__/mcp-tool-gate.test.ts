@@ -249,9 +249,9 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // capabilities, gated in `registry.invoke`, so they are not counted here.
       // The tasks tools (C9a), and the core, chat-connection, trace, agent directory, account,
       // agent-creation and mini app builder tools (C9b) are capabilities now, gated by these names.
-      expect(registeredByServer['in-session']).toHaveLength(7);
-      expect(registeredByServer.external).toHaveLength(5);
-      expect(declaredNames).toHaveLength(7);
+      expect(registeredByServer['in-session']).toHaveLength(6);
+      expect(registeredByServer.external).toHaveLength(4);
+      expect(declaredNames).toHaveLength(6);
     });
 
     it('names exactly two tools destructive', () => {

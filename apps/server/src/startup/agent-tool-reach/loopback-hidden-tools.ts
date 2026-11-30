@@ -17,6 +17,7 @@ import {
   CREATE_AGENT_TOOL_NAMES,
 } from '../../services/core/operator/agent-tools/account-agent-capabilities.js';
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../services/extensions/builder-tools/builder-tool-capabilities.js';
+import { START_SPIN_OFF_TOOL_NAMES } from '../../services/core/operator/agent-tools/start-spin-off-capability.js';
 
 /** Tool names hidden from the loopback runtimes until each group's C12 step. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
@@ -36,4 +37,6 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...CREATE_AGENT_TOOL_NAMES,
   // The six mini app builder tools until C12k.
   ...EXTENSION_BUILDER_TOOL_NAMES,
+  // `session_start` until C12c.
+  ...START_SPIN_OFF_TOOL_NAMES,
 ];

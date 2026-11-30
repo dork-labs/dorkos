@@ -26,6 +26,13 @@ import type { getAccountUsageStore } from '../../usage/current-usage-store.js';
 import type { turnReadOutsideWords } from '../../turn-power/outsider-turn.js';
 import type { markedTurnRunsAtFull } from '../../turn-power/full-autonomy.js';
 import type { createAgentWorkspace } from '../../agent-creator.js';
+import type {
+  createSessionStartHandler,
+  SessionStartCallerResolver,
+} from '../../../runtimes/claude-code/mcp-tools/session-tools.js';
+
+/** `session_start`'s handler, as the work queue calls it too. */
+type StartHandler = ReturnType<typeof createSessionStartHandler>;
 
 /** The helpers the core tools call in other domains. */
 export interface CoreToolReach {
@@ -61,6 +68,15 @@ export interface CoreToolReach {
   ) => ReturnType<typeof createAgentWorkspace>;
   /** A creation refusal's words and code, or `undefined` when `err` is not one. */
   agentCreationRefusal: (err: unknown) => { message: string; code: string } | undefined;
+  /**
+   * Start a spin-off chat for the caller the capability resolved (`session_start`, C9b): the
+   * same handler, with the same checks in the same order, the work queue starts its chats with.
+   */
+  startSpinOff: (
+    deps: AgentToolDeps,
+    args: Parameters<StartHandler>[0],
+    resolveCaller: SessionStartCallerResolver
+  ) => ReturnType<StartHandler>;
 }
 
 /**

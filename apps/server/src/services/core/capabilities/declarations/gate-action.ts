@@ -72,6 +72,8 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   'create_extension',
   'reload_extensions',
   'test_extension',
+  // C9b: `session_start`.
+  'session_start',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */

@@ -78,12 +78,6 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { ApprovalSubjectDeclaration } from './approvals/index.js';
 import type { GatedAction } from './capabilities/tier-enforcement.js';
 
-/**
- * The `areaNote` of a hand-registered tool that never takes a permission area:
- * it only reads what DorkOS itself is, so there is nothing to switch off.
- */
-const ALWAYS_ON = 'always on';
-
 /** One tool's tier declaration. */
 export interface McpToolTier {
   /**
@@ -159,18 +153,8 @@ export const MCP_TOOL_TIERS = {
   // (`core/operator/agent-tools/account-agent-capabilities.ts`, C9b).
 
   // ── Sessions ────────────────────────────────────────────────────────────
-  // Starts work that runs on its own and can spend an account, so it is an
-  // agent action a person can switch to Ask or Blocked. Nothing is lost if it
-  // goes wrong (the session can be stopped), so `act`, not `destructive`.
-  session_start: {
-    tier: 'act',
-    area: 'agents',
-    // What the card grants: where, on whose bill, with what power (absent means
-    // the calling chat's own level; a mode above it is refused by the handler,
-    // never granted by an approval), as whom, and to do what.
-    approvalDisplayFields: ['cwd', 'account', 'permissionMode', 'agentPath', 'prompt'],
-    title: 'Start a spin-off chat',
-  },
+  // `session_start` is a capability now, gated by this same name
+  // (`core/operator/agent-tools/start-spin-off-capability.ts`, C9b).
 
   // ── Tasks ───────────────────────────────────────────────────────────────
   // The five `tasks_*` tools are capabilities now, gated by these same names

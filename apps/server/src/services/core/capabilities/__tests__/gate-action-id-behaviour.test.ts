@@ -42,6 +42,7 @@ import {
   runtimesAccountToolsDomain,
 } from '../../operator/agent-tools/account-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
+import { chatStartSpinOffToolsDomain } from '../../operator/agent-tools/start-spin-off-capability.js';
 import { gatedTaskTools } from '../../../tasks/agent-tools/__tests__/gated-task-tools.js';
 import {
   actionTitleFor,
@@ -65,6 +66,7 @@ const capabilityOf = (gateId: string) =>
     ...runtimesAccountToolsDomain.capabilities,
     ...agentsCreateAgentToolsDomain.capabilities,
     ...extensionBuilderToolsDomain.capabilities,
+    ...chatStartSpinOffToolsDomain.capabilities,
   ].find((c) => c.gateActionId === gateId)!;
 
 const payloadOf = (result: { content: unknown[] }) =>

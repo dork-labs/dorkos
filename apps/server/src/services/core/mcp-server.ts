@@ -2,7 +2,6 @@ import { MCP_SERVER_OPTIONS } from './capabilities/mcp-input/limits.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from './agent-tool-kit/agent-tool-kit.js';
 import { resolveSenderIdentity } from '../runtimes/claude-code/mcp-tools/relay-helpers.js';
-import { registerSessionTools } from './external-mcp/session-tools.js';
 import { registerRelayTools } from './external-mcp/relay-tools.js';
 import { registerBindingTools } from './external-mcp/binding-tools.js';
 import { registerDorkOsResources } from './mcp-resources/index.js';
@@ -136,7 +135,6 @@ export function createExternalMcpServer(
   // `agent-permissions` D15); the request tool reaches it through the reach.
   const facts = externalMcpCallerFacts({ identity, userId, agentIdentityPresented });
   const registrar = gatedToolRegistrar(server, identity, hiddenToolNames, facts);
-  registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);
   registerBindingTools(registrar, deps);
 
