@@ -1,4 +1,7 @@
 name: Desktop Release
+# The daily release finds its run for a tag by this title (scripts/daily-release.sh,
+# DESKTOP_RUN); a dry or unsigned run is marked, so it never counts as the release.
+run-name: Desktop Release ${{ inputs.tag }}${{ (inputs.dry_run || !inputs.sign) && ' (rehearsal)' || '' }}
 
 # Builds the unified `v*` product release (the tags `/system:release`
 # creates). Once that command has tagged `vX.Y.Z` and created the draft

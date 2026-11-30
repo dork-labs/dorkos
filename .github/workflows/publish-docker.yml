@@ -1,4 +1,6 @@
 name: Publish Docker Image
+# The daily release finds its run for a tag by this title (scripts/daily-release.sh, DOCKER_RUN).
+run-name: Publish Docker Image ${{ inputs.tag }}
 
 # DISPATCHED ON MAIN ONLY (DOR-4030, Security round 3, Nov 19). The release
 # person starts this by hand on main with `tag: vX.Y.Z`, once npm has the
