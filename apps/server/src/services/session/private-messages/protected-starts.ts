@@ -58,6 +58,8 @@ export interface ProtectedRun {
   status: string;
   ending: string | null;
   endingDetail: { cancelledBecause?: string; outcomeUnknown?: true };
+  /** The runtime's own reference for the turn, recorded with `started`. */
+  runtimeTurnRef: number | null;
 }
 
 /** What a protected source's `build` answers (the run record's `BuiltTurn`). */
@@ -178,6 +180,18 @@ export function protectedReceiptSource(
 ): ProtectedWordSource {
   const receiptOf = (run: ProtectedRun): SessionMessageAcceptanceReceipt | undefined =>
     service.findByQueueMessageId(run.id);
+  // The receipt goes `turn_started` with the run's own turn reference (the record keeps it;
+  // the receipt keeps none). A source that cannot place the turn by it (a page, with no
+  // reference) refuses: nobody can say which turn read it, so the receipt is in doubt.
+  const markStarted = (receipt: SessionMessageAcceptanceReceipt, run: ProtectedRun): void => {
+    try {
+      service.markTurnStarted(receipt.id, run.runtimeTurnRef ?? 0);
+    } catch (err) {
+      const code = codeOf(err);
+      if (code === undefined) throw err;
+      service.markOutcomeUnknown(receipt.id, code);
+    }
+  };
   const busy = (): ProtectedBuild => ({
     kind: 'busy',
     retryAt: now() + SOURCE_UNREACHABLE_RETRY_MS,
@@ -268,7 +282,7 @@ export function protectedReceiptSource(
 
     started: (_id, run) => {
       const receipt = receiptOf(run);
-      if (receipt?.state === 'dispatching') service.markTurnStarted(receipt.id, 0);
+      if (receipt?.state === 'dispatching') markStarted(receipt, run);
     },
 
     endedAfterStart: (_id, run) => {
@@ -279,7 +293,7 @@ export function protectedReceiptSource(
       // (`recoverUnobservedAttempts`) marks its receipt `outcome_unknown`.
       if (port.outcomeUnknownAfterDeadBoot(run.id)) return;
       // A start the record saw before its turn ended, in one write with its ending.
-      if (receipt.state === 'dispatching') service.markTurnStarted(receipt.id, 0);
+      if (receipt.state === 'dispatching') markStarted(receipt, run);
       service.settle(receipt.id, SETTLES_OK.has(run.ending ?? '') ? 'ok' : 'failed');
     },
 
