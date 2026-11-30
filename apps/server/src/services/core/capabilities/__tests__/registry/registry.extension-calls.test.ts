@@ -176,7 +176,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes and the credits answer', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, and the five Wi-Fi batch 2 doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -190,11 +190,40 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
       [
+        'config.set_default_agent',
+        'handler-rules',
+        'put',
+        '/api/config/agents/defaultAgent',
+        undefined,
+      ],
+      [
         'heartbeat.choose_triage_credits',
         'person-held',
         'put',
         '/api/heartbeats/triage-credits',
         'person',
+      ],
+      [
+        'marketplace.check_files',
+        'handler-rules',
+        'post',
+        '/api/marketplace/packages/{name}/check-files',
+        undefined,
+      ],
+      ['marketplace.clear_cache', 'handler-rules', 'delete', '/api/marketplace/cache', undefined],
+      [
+        'marketplace.prune_cache',
+        'handler-rules',
+        'post',
+        '/api/marketplace/cache/prune',
+        undefined,
+      ],
+      [
+        'marketplace.review_held_back',
+        'handler-rules',
+        'post',
+        '/api/marketplace/held-back/{name}/review',
+        undefined,
       ],
       [
         'sessions.interrupt',
