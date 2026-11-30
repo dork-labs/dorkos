@@ -579,19 +579,25 @@ export function isRelayOrigin(origin: TurnOrigin): boolean {
 
 /**
  * How an approval the agent asked for ended (`ApprovalVerdictData`), strict:
- * a refusal's reason belongs only to a refusal.
+ * a refusal's reason belongs only to a refusal, and an action's retirement
+ * (`action_renamed`, DOR-4481) only to an expiry.
  */
 const ApprovalVerdictSchema = z
   .strictObject({
     approvalId: z.string().min(1),
     capabilityTitle: z.string().min(1),
     outcome: z.enum(['granted', 'denied', 'expired']),
+    retirement: z.literal('action_renamed').optional(),
     endedAt: z.string().min(1),
     denyReason: z.string().min(1).optional(),
   })
   .refine((v) => v.denyReason === undefined || v.outcome === 'denied', {
     message: 'Only a refusal carries a reason',
     path: ['denyReason'],
+  })
+  .refine((v) => v.retirement === undefined || v.outcome === 'expired', {
+    message: 'An action retirement ends the approval as expired',
+    path: ['retirement'],
   });
 
 /**

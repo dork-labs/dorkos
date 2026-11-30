@@ -122,6 +122,9 @@ const EXPIRED_PREAMBLE = [
   'Nobody typed anything to you, and there is nothing here to reply to.',
 ].join('\n');
 
+const RETIRED_PREAMBLE =
+  'DorkOS ended this approval because its action changed. The old approval is no longer usable.';
+
 const PREAMBLE: Record<ApprovalVerdictData['outcome'], string> = {
   granted: DECIDED_PREAMBLE,
   denied: DECIDED_PREAMBLE,
@@ -174,7 +177,7 @@ const TIME_LABEL: Record<ApprovalVerdictData['outcome'], string> = {
  */
 export function formatApprovalVerdict(data: ApprovalVerdictData): string {
   const lines = [
-    PREAMBLE[data.outcome],
+    data.retirement ? RETIRED_PREAMBLE : PREAMBLE[data.outcome],
     '',
     `Request: ${safeScalar(data.capabilityTitle)}`,
     `Decision: ${OUTCOME_WORD[data.outcome]}`,
@@ -197,6 +200,11 @@ export function formatApprovalVerdict(data: ApprovalVerdictData): string {
     );
   }
 
-  lines.push('', NEXT_STEP[data.outcome]);
+  lines.push(
+    '',
+    data.retirement
+      ? 'If the action is still needed, ask again without the old approval token.'
+      : NEXT_STEP[data.outcome]
+  );
   return lines.join('\n');
 }

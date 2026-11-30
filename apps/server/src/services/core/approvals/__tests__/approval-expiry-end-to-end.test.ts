@@ -132,6 +132,49 @@ describe('nobody answers, and the agent is told', () => {
     }
   });
 
+  it('delivers a retired grant once without erasing the original decision', async () => {
+    stop();
+    const ticket = approvals.request({
+      capabilityId: 'fixture.old.archive',
+      inputHash: BINDING.inputHash,
+      summary: 'Retire a test action',
+      requestingSession: { sessionId, cwd: h.home },
+    });
+    approvals.grant(ticket.approvalId);
+    stop = startApprovalVerdictDelivery(approvals, wakeChat);
+
+    expect(approvals.retireRenamedActions(['fixture.old.archive'])).toBe(1);
+    const entry = (await capturedContext()).find((item) => item.kind === 'approval_verdict');
+    expect(entry?.data).toMatchObject({
+      approvalId: ticket.approvalId,
+      outcome: 'expired',
+      retirement: 'action_renamed',
+    });
+    expect(renderContextEntry(entry!)).toContain('no longer usable');
+    expect(renderContextEntry(entry!)).not.toContain('nobody answered');
+    expect(runtime.sendMessage.mock.calls[0]![1]).toContain('its action changed');
+    expect(approvals.verdictDelivery(ticket.approvalId)?.verdict.outcome).toBe('granted');
+    expect(approvals.retireRenamedActions(['fixture.old.archive'])).toBe(0);
+    expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the original verdict when an ordinary granted token expires before use', async () => {
+    stop();
+    const ticket = approvals.request({
+      ...BINDING,
+      summary: 'An ordinary approved action',
+      requestingSession: { sessionId, cwd: h.home },
+    });
+    approvals.grant(ticket.approvalId);
+    expire(ticket.approvalId);
+    stop = startApprovalVerdictDelivery(approvals, wakeChat);
+
+    expect(approvals.consume(ticket.token, BINDING).outcome).toBe('expired');
+    const entry = (await capturedContext()).find((item) => item.kind === 'approval_verdict');
+    expect(entry?.data).toMatchObject({ approvalId: ticket.approvalId, outcome: 'granted' });
+    expect(entry?.data).not.toHaveProperty('retirement');
+  });
+
   it('opens exactly one turn, and no second one on a later consume', async () => {
     const ticket = approvals.request({
       ...BINDING,
