@@ -11,7 +11,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HandOverResult } from '../../session/turn-port/computer-face.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
-import { gatedRunner, settleUntil, type GatedRunner } from './room-test-harness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  gatedRunner,
+  settleUntil,
+  type GatedRunner,
+} from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
 
 afterEach(() => {
@@ -151,5 +157,58 @@ describe('Stop at every moment between the claim and the turn', () => {
       .filter((entry) => entry.kind === 'notice' && entry.body.notice === 'halted');
     expect(halted).toHaveLength(1);
     await w.h.service.triggersIdle();
+  });
+});
+
+describe('Stop reaches only what it was pressed for', () => {
+  /** Park one hand-over and keep its answer for later. */
+  function parkHandOver(computer: NonNullable<World['h']['computer']>) {
+    const answer: { give?: (result: HandOverResult) => void } = {};
+    const spy = vi
+      .spyOn(computer, 'handOver')
+      .mockImplementationOnce(
+        () => new Promise<HandOverResult>((resolve) => (answer.give = resolve))
+      );
+    return { spy, answer };
+  }
+
+  it('Stop in one room leaves the same agent’s turn being launched in another', async () => {
+    const w = boot(gatedRunner(), { count: 2, places: 2 });
+    const [a, b] = w.rooms as [World['rooms'][0], World['rooms'][0]];
+    const parked = parkHandOver(w.h.computer!);
+    w.ask(b);
+    await settleUntil(() => parked.spy.mock.calls.length === 1, 'B handed over');
+    await w.h.service.haltRoom(a.id, w.h.human);
+    expect(w.runOf(b)).toMatchObject({ status: 'queued' });
+    expect(w.runOf(b)?.endingDetail.cancelledBecause).toBeUndefined();
+    parked.answer.give!({ answer: { accepted: true } });
+    await hops();
+    expect(w.runOf(b)?.status).not.toBe('cancelled');
+  });
+
+  it('Stop for one member leaves another member’s turn being launched', async () => {
+    const h = createRoomHarness({
+      agents: agentLookupFor({
+        '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'always' },
+        '/agents/bo': { name: 'bo', displayName: 'Bo', responseMode: 'always' },
+      }),
+      runner: gatedRunner(),
+      collect: { debounceMs: 0, maxEntries: 20 },
+    });
+    const room = h.service.createRoom(
+      { kind: 'channel', title: 'Pair', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
+      h.human
+    );
+    const ana = h.authors.resolveAgent('/agents/ana', 'ana').id;
+    const bo = h.authors.resolveAgent('/agents/bo', 'bo').id;
+    const parked = parkHandOver(h.computer!);
+    h.service.post(room.id, { authorId: h.human, text: '@bo are the docs done?' });
+    await settleUntil(() => parked.spy.mock.calls.length === 1, 'Bo handed over');
+    await h.service.haltAgent(room.id, ana, h.human);
+    const boRun = h.record.line.latestFor(room.id, bo);
+    expect(boRun).toMatchObject({ status: 'queued' });
+    expect(boRun?.endingDetail.cancelledBecause).toBeUndefined();
+    parked.answer.give!({ answer: { accepted: true } });
+    await hops();
   });
 });
