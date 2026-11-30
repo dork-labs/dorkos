@@ -19,6 +19,7 @@
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
+ * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`wifi`) | `403` problem, `not_from_wifi` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
@@ -79,6 +80,8 @@ import { holdConfirmFirst } from './capability-confirm-first.js';
 import { mountRefusesWifi } from './capability-wifi.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
+import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
 import {
@@ -522,6 +525,7 @@ export function capabilityRequestFacts(
   let held: boolean | undefined;
   let wifi: boolean | undefined;
   let turnHeld: boolean | undefined;
+  let manages: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -556,6 +560,9 @@ export function capabilityRequestFacts(
     },
     get ownerOrNoAccount() {
       return isDocOperatorAccount(facts.user);
+    },
+    get managesNotifications() {
+      return (manages ??= notificationEntitlement(readCallerPrincipal(facts)) === 'manage');
     },
     personOnRestPath,
   });

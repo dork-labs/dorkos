@@ -66,6 +66,7 @@ export * from './session/session-outside-words.js';
 export * from './session/turn-context.js';
 export * from './session/chat-messages.js';
 export * from './session/work-claims.js';
+export * from './session/work-program-claims.js';
 export * from './work-graph/work-links.js';
 export * from './todos/todos.js';
 export * from './todos/todo-turns.js';

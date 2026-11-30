@@ -287,8 +287,17 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'lan-access.status': 'local',
   // Where remote access stands (DOR-4978): this computer's own setting and address.
   'remote-access.report': 'local',
-  // The Inbox (DOR-4978): an agent reads it empty.
+  // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
+  // devices; each answers counts and device rows only.
   'notifications.list': 'local',
+  'notifications.mark_all_read': 'local',
+  'notifications.mark_read': 'local',
+  'push.save_subscription': 'local',
+  'push.remove_subscription': 'local',
+  // The crash-report intake and the port check (DOR-4978): each answers `ok`, or a yes or no
+  // about a port.
+  'errors.report': 'local',
+  'workbench.check_port': 'local',
   // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
   // answers a name the person typed, nothing, or a read position.
   'profile.update': 'local',
@@ -356,6 +365,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'work-claims.claim': 'local',
   'work-claims.check': 'local',
   'work-claims.release': 'local',
+  // A program's own claims (DOR-5463): no agent reaches them (the program bar), and they answer
+  // with refs, times, the program's own note and other holders as days only.
+  'work-claims.create_program_claim': 'local',
+  'work-claims.delete_program_claim': 'local',
+  'work-claims.list_program_claims': 'local',
   // Writes links between ids; it hands back only the refs it was sent.
   'work-graph.record-pr': 'local',
   'audit.verify': 'local',

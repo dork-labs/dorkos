@@ -176,7 +176,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, and a person’s four profile writes and read cursor', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, six handler-rules doors, and a person’s four profile writes and read cursor', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -189,6 +189,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+      ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
       [
         'heartbeat.choose_triage_credits',
         'person-held',
@@ -196,6 +197,8 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         '/api/heartbeats/triage-credits',
         'person',
       ],
+      ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
+      ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
       [
         'profile.link_identity',
         'handler-rules',
@@ -212,6 +215,14 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         undefined,
       ],
       ['profile.update', 'handler-rules', 'patch', '/api/profile', undefined],
+      [
+        'push.remove_subscription',
+        'handler-rules',
+        'delete',
+        '/api/push/subscriptions/{id}',
+        undefined,
+      ],
+      ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
       ['read-cursors.advance', 'handler-rules', 'put', '/api/read-cursors/{kind}/{id}', undefined],
       [
         'sessions.interrupt',
@@ -237,6 +248,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         '/api/todo-promises/{id}/confirmation',
         'person',
       ],
+      ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
     ]);
   });
 });

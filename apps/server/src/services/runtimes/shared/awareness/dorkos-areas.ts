@@ -112,6 +112,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'ui.read_network',
       'ui.record_start',
       'ui.record_stop',
+      // Whether a dev server listens on a port, before the canvas frames it (DOR-4978).
+      'workbench.check_port',
     ],
     areas: [],
     gate: 'always on',
@@ -270,10 +272,11 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'keep-awake.',
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
-      // (DOR-4978).
+      // (DOR-4978). Marking it read and the push devices refuse every agent.
       'lan-access.',
       'remote-access.',
       'notifications.',
+      'push.',
     ],
     areas: [],
     gate: 'read only',
@@ -293,6 +296,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'instructions.',
       'capabilities.list',
       'operator.feedback_draft',
+      // The app's crash reports (DOR-4978) ride here with no words of their own.
+      'errors.report',
       // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
       // own: each refuses every agent.
       'profile.',

@@ -83,6 +83,9 @@ import {
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
+import { captureClientError } from '../../services/core/error-reporter.js';
+import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
+import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { profileDoorDeps } from '../../routes/profile.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
@@ -117,6 +120,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   todoPromises: WireSessionServicesResult['todoPromises'];
   workQueue: WireSessionServicesResult['workQueue'];
   workClaims: WireSessionServicesResult['workClaims'];
+  programClaims: WireSessionServicesResult['programClaims'];
   activityService: WireCoreStoresResult['activityService'];
   roomStore: WireRoomsResult['roomStore'];
   approvalService: WireConnectorEventsAndApprovalsResult['approvalService'];
@@ -161,6 +165,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     todoPromises,
     workQueue,
     workClaims,
+    programClaims,
     activityService,
     roomStore,
     approvalService,
@@ -209,6 +214,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
       ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
+      // The push devices, on `/api/push/subscriptions` (DOR-4978).
+      ...(deps.push && { pushDoorDeps: { subscriptions: deps.push.subscriptions } }),
+      // The app's crash reports and the dev-server port check, on every server (DOR-4978).
+      clientErrorDeps: { capture: captureClientError },
+      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
       // The person's profile writes, on `/api/profile` beside its photo routes (DOR-4978).
       ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
@@ -252,7 +262,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
-      ...wirePrograms(db),
+      // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
+      // `program.revoke` and `wirePrograms`: `session/claims/__tests__/program-claim-doors.test.ts`.
+      ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
       connectionOwnerDeps: connectionOwnerDepsFor(
@@ -325,6 +337,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,
+      // A program's claims on work, behind the program bar (DOR-5463).
+      programClaimDeps: programClaims.capabilityDeps,
       ...chatTurnCapabilityDeps(() => refs.meshCore),
       sessionCompactionDeps: {
         compaction: new AgentCompactionService({

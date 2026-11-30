@@ -59,9 +59,15 @@ import { connectionAccountDomain } from '../../connectors/owner-accounts/owner-a
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
+import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
+import { clientErrorDomain } from '../telemetry/client-error-capability.js';
+import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
 import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
+import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
+import { programClaimNotes } from '../../session/claims/program-claim-service.js';
+import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
@@ -147,9 +153,10 @@ const cloudReadDomain = createCloudReadDomain({
 /**
  * The work graph's reads (DOR-4970), handed what they take from other domains
  * here, at the composition root: the audit read side's reader rule, a chat's
- * title and whether it holds outside words, the turn mark, and whether a call
- * names a person (DOR-4972's read reads a caller nobody named as no owner). Each is read
- * when a call runs, never when this module loads.
+ * title and whether it holds outside words, the turn mark, whether a call
+ * names a person (DOR-4972's read reads a caller nobody named as no owner), and what the
+ * owner reads of a program that held a claim (DOR-5463). Each is read when a call runs,
+ * never when this module loads.
  */
 export const workGraphReadDomain = createWorkGraphReadDomain({
   readerOf: (audit, context) => readerFor(audit, context),
@@ -161,6 +168,17 @@ export const workGraphReadDomain = createWorkGraphReadDomain({
   // calls and an agent's tool call in a chat (Security, DOR-4972).
   namesPerson: (context) =>
     context?.request?.personOnRestPath === true || isTrustedCaller(context?.trusted),
+  // The owner's view of a program's span (DOR-5463): its name from the key table, its note
+  // from the program claim lock. A key that is gone is left out, and reads as removed.
+  programFacts: (db, ref, keyIds) => {
+    const notes = programClaimNotes(db, ref, keyIds);
+    return new Map(
+      [...programNamesOf(db, keyIds)].map(([keyId, name]) => [
+        keyId,
+        { name, note: notes.get(keyId) ?? null },
+      ])
+    );
+  },
 });
 
 /**
@@ -220,8 +238,10 @@ export function composeDorkOsCapabilityRegistry(
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
   if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
-  // The Inbox's history, on `/api/notifications` wherever the server keeps one (DOR-4978).
+  // The Inbox's history and read state, on `/api/notifications` wherever the server keeps
+  // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
+  if (deps.pushDoorDeps) domains.push(pushDoorDomain);
   // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
   if (deps.profileDoorDeps) domains.push(profileDoorDomain);
   if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
@@ -246,6 +266,8 @@ export function composeDorkOsCapabilityRegistry(
   // The agent registry's doors on `/api/mesh/*`, when the mesh started (DOR-4978).
   if (deps.meshDeps) domains.push(meshDomain);
   if (deps.workClaimDeps) domains.push(workClaimDomain);
+  // A program's claims on work, on `/api/program-claims` behind the program bar (DOR-5463).
+  if (deps.programClaimDeps) domains.push(programClaimDomain);
   if (deps.workGraphDeps) domains.push(workGraphDomain);
   if (deps.auditDeps) domains.push(auditDomain);
   // The work graph's reads take their reader and roster from the audit deps (DOR-4970).
@@ -322,6 +344,9 @@ export function composeDorkOsCapabilityRegistry(
   // their paths answer wherever the hand routes used to. The file browser too
   // (DOR-4978); its save says so itself until boot hands it the writer.
   domains.push(directoryDomain, diffDomain, workspacesDomain, filesDomain);
+  // The crash-report intake and the dev-server port check (DOR-4978).
+  if (deps.clientErrorDeps) domains.push(clientErrorDomain);
+  if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
 
@@ -394,6 +419,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionPersonDomain,
     extensionListDomain,
     notificationReadDomain,
+    pushDoorDomain,
     profileDoorDomain,
     readStateDoorDomain,
     sessionRelayDomain,
@@ -411,6 +437,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     workQueuePersonDomain,
     meshDomain,
     workClaimDomain,
+    programClaimDomain,
     workGraphDomain,
     auditDomain,
     workGraphReadDomain,
@@ -439,6 +466,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     workspacesDomain,
     filesDomain,
     templatesDomain,
+    clientErrorDomain,
+    workbenchPortCheckDomain,
   ];
   const deps: CapabilityDeps = {
     logger: noopLogger,
@@ -452,6 +481,9 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
+    pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
+    clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
+    portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
     readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
@@ -469,6 +501,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     workQueuePersonDeps: {} as CapabilityDeps['workQueuePersonDeps'],
     meshDeps: {} as CapabilityDeps['meshDeps'],
     workClaimDeps: {} as CapabilityDeps['workClaimDeps'],
+    programClaimDeps: {} as CapabilityDeps['programClaimDeps'],
     workGraphDeps: {} as CapabilityDeps['workGraphDeps'],
     auditDeps: {} as CapabilityDeps['auditDeps'],
     agentPauseDeps: {} as CapabilityDeps['agentPauseDeps'],
