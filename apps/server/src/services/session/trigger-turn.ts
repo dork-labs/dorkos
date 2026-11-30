@@ -108,7 +108,7 @@ import type { LockActivity } from './session-lock.js';
 import { feedProjector } from './session-event-normalizer.js';
 import { settleOpenTurnBefore } from './settle-open-turn.js';
 import { createCanonicalRekey } from './turn-identity/canonical-rekey.js';
-import { assembleAdditionalContext, appendDocEventsContext } from './context-assembler.js';
+import { assembleAdditionalContext } from './context-assembler.js';
 import { takeContextWarningForTurn } from './agent-compaction/context-warning-for-turn.js';
 import { takeTurnCutoff } from './turn-cutoff/turn-cutoff.js';
 import { takeTimersStoppedForTurn } from './turn-cutoff/timers-stopped.js';
@@ -117,7 +117,7 @@ import { turnAgentOf } from '@dorkos/shared/agent-facts';
 import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import { withStallGuard } from './stall-guard.js';
 import { awaitDispatchDecision } from './launch/dispatch-decision.js';
-import { dispatchOptions, joinProtectedHandoffCarry } from './launch/dispatch-options.js';
+import { dispatchOptions } from './launch/dispatch-options.js';
 import * as protectedLaunch from './launch/protected-launch.js';
 import { DispatchContextCleanup } from './launch/dispatch-context-cleanup.js';
 import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
@@ -128,10 +128,6 @@ import { startSpan, SPAN, ATTR } from '../observability/index.js';
 import { logError, logger } from '../../lib/logger.js';
 import { watchSpinOffTurn } from './chat-messages/startup/spin-off-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';
-import type {
-  PrivateSessionMessageClaimResult,
-  PreparedPrivateSessionMessage,
-} from './private-messages/acceptance.js';
 import { pausedErrorEvent } from './launch/paused-error-event.js';
 import { takeNewSinceForTurn } from './new-since/turn-note.js';
 
@@ -446,20 +442,6 @@ export interface TriggerTurnDeps {
    * to omit any context kind the runtime injects itself.
    */
   getCapabilities(): RuntimeCapabilities;
-  /** Resolve minimized protected content before the final synchronous preflight. */
-  preparePrivateMessage?(receiptId: string): Promise<PreparedPrivateSessionMessage>;
-  /** Revalidate and exclusively claim immediately before the runtime call. */
-  claimPrivateMessage?(
-    receiptId: string,
-    prepared: PreparedPrivateSessionMessage,
-    sessionId?: string
-  ): PrivateSessionMessageClaimResult;
-  /** Cancel an accepted receipt when final authority fails before any runtime effect. */
-  cancelPrivateMessage?(receiptId: string, reason: string): void;
-  /** Classify a proven authority denial without treating storage/unavailability as revocation. */
-  isPrivatePreclaimRefusal?(receiptId: string, error: unknown): boolean;
-  /** Quarantine a claim if no turn start can be observed. */
-  markPrivateOutcomeUnknown?(receiptId: string, reason: string): void;
 }
 
 /** Inputs for {@link triggerTurn}. */
@@ -613,8 +595,6 @@ export interface TriggerTurnOpts {
    * been through the dispatcher (there is none in production).
    */
   messageId?: string;
-  /** Server-owned receipt for a protected automatic follow-up. */
-  privateReceiptId?: string;
   /**
    * A protected source's start, already claimed on the space side and handed
    * over through the turn port (T11b, §4.7): its words are the claim's, its
@@ -622,8 +602,6 @@ export interface TriggerTurnOpts {
    * still give the runtime the words. See `ProtectedTurnOpts`.
    */
   protectedTurn?: protectedLaunch.ProtectedTurnOpts;
-  /** Host shutdown suspends protected work before claim, preserving its durable receipt. */
-  privateDispatchSignal?: AbortSignal;
   /**
    * Nobody is watching THIS turn (an automatic carry-over to another
    * account): an approval card does not hold it (spec `agent-permissions` D6)
@@ -830,8 +808,6 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
   // per-event tap below and recorded when the turn settles.
   const turnSpan = startSpan(SPAN.SESSION_TURN, { [ATTR.SESSION_ID]: sessionId });
   let eventCount = 0;
-  let privateDispatchClaimed = false;
-  let privatePreflightStarted = false;
   const tryRekey = createCanonicalRekey({
     sessionId,
     clientId,
@@ -893,27 +869,12 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     // intent, a turn's POST carries no abort signal and so has no client-side
     // deadline to stay under.
     await settleOpenTurnBefore(sessionId, projector, deps, SESSIONS.STRANDED_TURN_SETTLE_MS);
-    let dispatchContent = content;
-    let handoffCarry: AsideCarry | undefined;
-    let preparedPrivateMessage: PreparedPrivateSessionMessage | undefined;
-    if (opts.privateReceiptId !== undefined) {
-      if (!deps.preparePrivateMessage || !deps.claimPrivateMessage) {
-        throw new Error('Protected session-message preflight is not configured.');
-      }
-      privatePreflightStarted = true;
-      preparedPrivateMessage = await deps.preparePrivateMessage(opts.privateReceiptId);
-      if (opts.privateDispatchSignal?.aborted) {
-        dispatchContext.cleanup();
-        return { accepted: false, suspended: true };
-      }
-    }
     // Fold in any context a person STAGED for a runtime that cannot append to
     // its own transcript (the fold-into-next fallback, task 4.2). Taken — not
     // peeked — so each note rides exactly this one dispatch; the ordinary case
     // holds nothing and pays a single map lookup. A native-staging runtime never
-    // fills this hold, so its dispatches are untouched. Taken after a protected
-    // claim below, so a claim that defers or fails leaves the notes untouched;
-    // they still go here, ahead of the notes that follow.
+    // fills this hold, so its dispatches are untouched. Taken just before the
+    // send below; they still go here, ahead of the notes that follow.
     const stagedAt = additionalContext.length;
     // The one-time note that this conversation has filled past the early-warning
     // line (DOR-2732), owed by the turn that crossed it and taken here so it
@@ -957,42 +918,18 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     // A runtime that can tell, before the turn is shown, that starting it would
     // end the agent's background work answers the handshake first (spec
     // `warm-process-lifecycle` D2, DOR-2065). Not offered to a protected
-    // message: its final claim below cannot be undone by a runtime handshake.
+    // start: the space side claimed its words before the hand-over (T11b), and
+    // a runtime handshake cannot undo that claim.
     // Stopped while it was starting: read last, after every await, so the runtime is
     // never called for a turn someone already stopped (DOR-5562).
     if (opts.stopAsked?.() === true) {
       dispatchContext.cleanup();
       return { accepted: false, stopped: true };
     }
-    // ALL awaited context assembly is complete. Protected authority is claimed ONCE here;
-    // no await or external/native effect may intervene before the actual sendMessage call below.
-    if (opts.privateReceiptId !== undefined) {
-      if (!deps.claimPrivateMessage || !preparedPrivateMessage)
-        throw new Error('Protected session-message final preflight is not configured.');
-      if (opts.privateDispatchSignal?.aborted) {
-        dispatchContext.cleanup();
-        return { accepted: false, suspended: true };
-      }
-      const claimed = deps.claimPrivateMessage(
-        opts.privateReceiptId,
-        preparedPrivateMessage,
-        sessionId
-      );
-      if (claimed.deferred === true) {
-        dispatchContext.cleanup();
-        return {
-          accepted: false,
-          deferred: { reason: claimed.reason, nextEligibleAt: claimed.nextEligibleAt },
-        };
-      }
-      privateDispatchClaimed = true;
-      dispatchContent = claimed.content;
-      handoffCarry = joinProtectedHandoffCarry(opts, claimed.roomHandoffCarry);
-      if (claimed.docEvents) appendDocEventsContext(additionalContext, claimed.docEvents);
-    }
-    // The space side claimed a protected start's words before the hand-over (T11b).
-    if (opts.protectedTurn) handoffCarry = protectedLaunch.carryOf(opts, additionalContext);
-    // Synchronous: nothing may run between the claim above and the send below.
+    const handoffCarry: AsideCarry | undefined = opts.protectedTurn
+      ? protectedLaunch.carryOf(opts, additionalContext)
+      : undefined;
+    // Synchronous: nothing may run between here and the send below.
     dispatchContext.takeStaged(additionalContext, stagedAt);
     if (handoffCarry?.outsideWords) noteRoomTurnWords(sessionId, true);
     const offerHold = deps.answersDispatchHold === true && !protectedLaunch.isProtectedTurn(opts);
@@ -1005,7 +942,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       opts.protectedTurn?.crossed?.();
       return deps.sendMessage(
         sessionId,
-        dispatchContent,
+        content,
         dispatchOptions(opts, additionalContext, {
           cwd,
           roomTurn,
@@ -1133,7 +1070,6 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
         ...logError(cleanupError),
       });
     }
-    protectedLaunch.cleanUp(deps, opts, privateDispatchClaimed, privatePreflightStarted, err);
     throw err;
   }
 

@@ -44,6 +44,8 @@ useHandOverNow();
 interface Authority {
   content: string;
   allowed: boolean;
+  /** The source's store cannot be reached at the claim: a throw that proves no authority lost. */
+  unreachable?: boolean;
 }
 
 /** A room hand-off's ending, over a source whose authority the case controls. */
@@ -70,10 +72,12 @@ function handoffSource(
       sourceGeneration: receipt.sourceGeneration,
       content: authority.content,
     }),
-    revalidate: () =>
-      authority.allowed
+    revalidate: () => {
+      if (authority.unreachable) throw new Error('the source store is busy');
+      return authority.allowed
         ? { content: authority.content, roomHandoffCarry: { externalAuthor: false } }
-        : { decision: 'refuse', code: 'handoff_scope_changed', message: 'The hand-off moved.' },
+        : { decision: 'refuse', code: 'handoff_scope_changed', message: 'The hand-off moved.' };
+    },
     isPreclaimRefusal: (error) =>
       error instanceof PrivateSessionMessageRefusalError && error.code === 'handoff_scope_changed',
   };
@@ -175,6 +179,24 @@ describe('a protected source starts through the port', () => {
       status: 'cancelled',
       endingDetail: { cancelledBecause: 'handoff_scope_changed' },
     });
+  });
+
+  it('a source it cannot reach at the claim keeps the receipt, and the run is claimed once later', async () => {
+    // Purpose: fails if a claim that proves no authority lost uses the message up or cancels it.
+    const w = world();
+    w.authority.unreachable = true;
+    const { receipt } = w.accept();
+    await pass();
+    expect(answered).toEqual([]);
+    expect(w.receipt(receipt.id)).toMatchObject({ state: 'accepted', dispatchAttemptId: null });
+    expect(record.port.get(receipt.queueMessageId)?.status).toBe('queued');
+    w.authority.unreachable = false;
+    const run = getRunRecord()!;
+    run.starts.reopen(run.store.get(receipt.queueMessageId)!, 0);
+    await pass();
+    await pass();
+    expect(answered).toEqual([w.authority.content]);
+    expect(w.receipt(receipt.id)?.state).toBe('turn_started');
   });
 
   it('a busy chat holds the run before any claim, and it runs once the chat is free', async () => {
