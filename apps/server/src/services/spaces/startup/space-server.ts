@@ -27,7 +27,7 @@ import { IMPORT_POLL_MS, pruneImports, sweepImports } from '../imports/worker.js
 import { banEmailKey } from '../moderation/bans.js';
 import { IMPORT_UPLOAD_LEASE_MS } from '../imports/store.js';
 import { sweepImportTempDirs } from '../imports/upload.js';
-import { configureServerTimeouts } from '../http.js';
+import { configureServerTimeouts, POOL_WAIT_MS } from '../http.js';
 import { directoriesOverlap } from '../storage/config-checks.js';
 import { createEvidenceSink, tidyEvidenceSink } from '../takedown/evidence/sink.js';
 import { sweepTakedownEvidence } from '../takedown/worker.js';
@@ -133,10 +133,12 @@ export function createSpaceServer({
     await migrate(config.databaseUrl, { migrationsDir });
     // Each running export holds one connection for its collection read (one REPEATABLE READ
     // snapshot) and briefly a second to commit a segment, so the pool grows with export concurrency
-    // and requests keep COMMUNITY_DATABASE_POOL_SIZE connections of their own.
+    // and requests keep COMMUNITY_DATABASE_POOL_SIZE connections of their own. A request that
+    // cannot get one within POOL_WAIT_MS is answered 503 rather than queued forever.
     const pool = new Pool({
       connectionString: config.databaseUrl,
       max: config.database.poolSize + 2 * config.exports.concurrency,
+      connectionTimeoutMillis: POOL_WAIT_MS,
     });
     opened.pool = pool;
     // A database restart or failover drops idle connections. The pool has already discarded the

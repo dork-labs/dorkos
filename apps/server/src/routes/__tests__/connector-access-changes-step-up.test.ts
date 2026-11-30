@@ -12,7 +12,7 @@ import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
-const UNDO = '/api/connectors/access-changes/change-a/undo';
+const UNDO = '/api/connectors/access-changes/change-a/reversal';
 
 describe('access change undo confirmation', () => {
   const narrowing = { undo: vi.fn(async () => ({ undoId: 'undo-a' })) };
@@ -65,6 +65,6 @@ describe('access change undo confirmation', () => {
   it('reads the changes at once', async () => {
     const res = await owner.call('get', '/api/connectors/access-changes', 'own-tunnel');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ changes: [] });
+    expect(res.body).toEqual({ changes: [], nextCursor: null });
   });
 });

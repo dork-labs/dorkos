@@ -41,6 +41,7 @@
  *
  * @vitest-environment node
  */
+import { gateViewOf } from '../capabilities/declarations/gate-action.js';
 import { describe, it, expect } from 'vitest';
 import { OPERATING_SKILLS_PACK } from '@dorkos/operating-skills';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -84,7 +85,7 @@ const OWNING_SKILL: Record<string, string> = {
 
 /** Hand-registered tools that stop and ask. */
 const destructiveTools: DestructiveAction[] = Object.entries(MCP_TOOL_TIERS)
-  .filter(([, declared]) => declared.tier === 'destructive')
+  .filter(([, declared]) => (declared.tier as string) === 'destructive')
   .map(([name]) => ({ label: name, names: [name], source: 'mcp-tool-tiers' as const }));
 
 /** Registry capabilities that stop and ask, by id and by MCP tool name. */
@@ -95,8 +96,8 @@ const destructiveCapabilities: DestructiveAction[] = composeDorkOsCapabilityRegi
 })
   .capabilities.filter((c) => c.tier === 'destructive')
   .map((c) => ({
-    label: c.id,
-    names: [c.id, c.surfaces.mcp?.toolName].filter((n): n is string => Boolean(n)),
+    label: gateViewOf(c).id,
+    names: [gateViewOf(c).id, c.surfaces.mcp?.toolName].filter((n): n is string => Boolean(n)),
     source: 'capability-registry' as const,
   }));
 
@@ -152,9 +153,9 @@ function ownerOf(action: DestructiveAction) {
 
 describe('operating-skills pack vs everything that stops for a person', () => {
   it('reads both declaration sites (neither source is silently empty)', () => {
-    // If either hits zero the union has collapsed to one source, and the blind
-    // spot this file exists to close is back.
-    expect(destructiveTools.length).toBeGreaterThan(0);
+    // If the registry's hits zero the union has collapsed, and the blind spot this file
+    // exists to close is back. The hand table names none since `mesh_unregister` moved (C9b).
+    expect(destructiveTools).toEqual([]);
     expect(destructiveCapabilities.length).toBeGreaterThan(0);
   });
 

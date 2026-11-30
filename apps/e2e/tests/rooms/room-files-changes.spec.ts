@@ -262,11 +262,13 @@ test.describe('Room files — changing them from the Files panel', () => {
     // Somebody else changes the file after this tree was read — and the tree
     // is held at the version it read, as it is for a person who has not looked
     // again yet. (Left alone it would refresh on the room's own line about the
-    // change, and there would be no race left to lose.)
+    // change, and there would be no race left to lose.) Only the read is held:
+    // the rename is a PATCH to the same path (DOR-4982) and must reach the server.
     const seen = await (await page.request.get(`/api/rooms/${roomId}/files`)).json();
     await page.route(
       (url) => url.pathname.endsWith(`/rooms/${roomId}/files`),
-      (route) => route.fulfill({ json: seen })
+      (route) =>
+        route.request().method() === 'GET' ? route.fulfill({ json: seen }) : route.fallback()
     );
     await roomsApi.writeRoomFile(roomId, 'draft.md', '# Draft, by Ana\n');
 

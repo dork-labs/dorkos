@@ -56,7 +56,7 @@ describe('an Allow left unconfirmed', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.endsWith('/approve')) {
+        if (url.endsWith('/run-approval')) {
           return status === 428
             ? json({ error: 'Not confirmed. Nothing changed.', code: STEP_UP_REQUIRED_CODE }, 428)
             : json({ extension: { id: 'desk' } }, 200);

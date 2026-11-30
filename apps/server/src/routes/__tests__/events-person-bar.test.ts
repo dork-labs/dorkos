@@ -17,6 +17,7 @@ import { Hono } from 'hono';
 
 import type { ApiEnv } from '../../http/api-chain.js';
 import type { RequestFacts } from '../../http/request-facts.js';
+import type { AgentIdentity } from '../../services/core/agent-identity/agent-identity-service.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
@@ -26,6 +27,8 @@ import { globalEventsRoute } from '../events-socket.js';
 
 let home: string;
 let user: RequestUser | undefined;
+/** An agent the chain or the upgrade's gate resolved, whatever headers came. */
+let agent: AgentIdentity | undefined;
 
 beforeAll(() => {
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-events-person-bar-')));
@@ -36,6 +39,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   configManager.set('auth', { enabled: false });
   user = undefined;
+  agent = undefined;
 });
 
 /** One answer, from either door. */
@@ -49,6 +53,7 @@ async function overSse(headers: Record<string, string>): Promise<Answer> {
   const router = new Hono<ApiEnv>();
   router.use(async (c, next) => {
     if (user) c.set('user', user);
+    if (agent) c.set('agentIdentity', agent);
     await next();
   });
   router.route('/api/events', eventsRoutes);
@@ -81,12 +86,12 @@ async function overSocket(headers: Record<string, string>): Promise<Answer> {
     method: 'GET',
     ingress: 'direct',
     user,
-    agentIdentity: undefined,
+    agentIdentity: agent,
   };
   const decision = await globalEventsRoute.authorize({
     url: new URL('http://localhost/api/events'),
     headers: facts.headers,
-    locals: user ? { user } : {},
+    locals: { ...(user && { user }), ...(agent && { agentIdentity: agent }) },
     facts,
   } as UpgradeAttempt);
   if (decision.ok) return { status: 200 };
@@ -114,7 +119,7 @@ describe('who GET /api/events refuses, alike on SSE and the socket', () => {
     [
       'a key-only caller with login on',
       true,
-      { userId: 'owner', credential: 'api-key' },
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
       { Authorization: 'Bearer made-up-key' },
       SIGN_IN,
     ],
@@ -128,10 +133,36 @@ describe('who GET /api/events refuses, alike on SSE and the socket', () => {
   });
 });
 
+describe('an agent the gate resolved without an X-DorkOS-Agent header', () => {
+  // The bar reads the resolved identity, not only the header: an identity that
+  // arrived some other way is still an agent (Security, DOR-4986 follow-up).
+  it.each([
+    ['login off', false, undefined],
+    ['login on, on the owner’s cookie', true, { userId: 'owner', credential: 'cookie' }],
+  ] as const)('is refused on SSE and the socket, %s', async (_name, login, who) => {
+    configManager.set('auth', { enabled: login });
+    user = who as RequestUser | undefined;
+    agent = {
+      agentPath: '/work/fixture-agent',
+      displayName: 'Fixture',
+      createdAt: '2026-11-28T00:00:00.000Z',
+    };
+    const addClient = vi.spyOn(eventFanOut, 'addClient');
+    expect(await overSse({})).toEqual({ status: 403, detail: AGENT });
+    expect(await overSocket({})).toEqual({ status: 403, detail: AGENT });
+    expect(addClient).not.toHaveBeenCalled();
+  });
+});
+
 describe('who it lets through, on both', () => {
   it.each([
     ['the app, login off', false, undefined, {}],
-    ['a key-only caller, login off', false, { userId: 'owner', credential: 'api-key' }, {}],
+    [
+      'a key-only caller, login off',
+      false,
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
+      {},
+    ],
     ['the owner with the cookie, login on', true, { userId: 'owner', credential: 'cookie' }, {}],
   ] as const)('%s', async (_name, login, who, headers) => {
     configManager.set('auth', { enabled: login });

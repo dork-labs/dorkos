@@ -609,6 +609,68 @@ export const TurnPreparationSchema = z.discriminatedUnion('kind', [
 /** A named preparation. See {@link TurnPreparationSchema}. */
 export type TurnPreparation = z.infer<typeof TurnPreparationSchema>;
 
+/** Who a room turn shows as started by (`TurnStarter`, display only). */
+const RoomStarterSchema = z.enum([
+  'person',
+  'telegram',
+  'slack',
+  'webhook',
+  'agent-message',
+  'outside-message',
+  'agent',
+  'room-messages',
+  'unknown',
+]);
+
+/**
+ * What a room turn carries beside its words (T10, DOR-5221): the room and the
+ * member it answers as, its routing on the room's canvas, and the room context
+ * the agent reads (`room_context`, ADR-0273). Plain data. Only a room's run
+ * sets it, and the computer face refuses it on any other origin.
+ *
+ * The context is the `room_context` bag the agent reads (`RoomContextData`,
+ * ADR-0273), carried as its JSON: the port never reads inside it, and the
+ * computer side hands it to the turn as it is. It holds excerpts of the room's
+ * messages, so it is never saved with the run: the space face keeps it in this
+ * process beside the run's words, and a restart before the turn starts loses
+ * both (`start_lost`).
+ */
+export const RoomTurnSchema = z.strictObject({
+  /** The room the turn answers in. */
+  roomId: z.string().min(1),
+  /** The room member the turn runs as. */
+  authorId: z.string().min(1),
+  /** The turn's id on the room's canvas: one ledger for its canvas changes. */
+  turnId: z.string().min(1),
+  /** The agent's home: who the turn is for, and where it stands. */
+  agentPath: z.string().min(1),
+  /** Whether `sessionId` is the room's bound chat (false: a new chat's placeholder). */
+  bound: z.boolean(),
+  /** The agent's copy of the room's files, when the room has any. */
+  worktree: z.string().min(1).optional(),
+  /** How far that copy is ahead of the room's main; `null` when git could not say. */
+  aheadOfMain: z.number().int().nullable().optional(),
+  /** Who the turn shows as started by. */
+  turnStarter: RoomStarterSchema.optional(),
+  /** A teammate's message started it (DOR-2955). */
+  teammate: z.literal(true).optional(),
+  /** A message it answers was written by someone other than a person here. */
+  untrustedText: z.literal(true).optional(),
+  /** The room context the agent reads (`room_context`), as JSON. Never saved with the run. */
+  context: z.string().min(2),
+});
+
+/** A room turn's own fields. See {@link RoomTurnSchema}. */
+export type RoomTurn = z.infer<typeof RoomTurnSchema>;
+
+/** Every room starter is a turn starter the runtime knows. */
+const _assertRoomStarter: [z.output<typeof RoomStarterSchema>] extends [TurnStarter]
+  ? [TurnStarter] extends [z.output<typeof RoomStarterSchema>]
+    ? true
+    : never
+  : never = true;
+void _assertRoomStarter;
+
 /**
  * The fields of a turn that its caller decides, shared by both faces' inputs.
  * The space face adds nothing to them and the computer face reads them as
@@ -712,6 +774,8 @@ const callerTurnFields = {
   relay: RelayTurnSchema.optional(),
   /** A new direct chat a chat message opens. See {@link NewDirectChatSchema}. */
   newDirectChat: NewDirectChatSchema.optional(),
+  /** A room turn's own fields. See {@link RoomTurnSchema}. */
+  room: RoomTurnSchema.optional(),
 };
 
 // === Space face ===
@@ -742,9 +806,10 @@ export const StartTurnInputSchema = z.strictObject({
   /**
    * Where the words wait until the turn starts, when the caller keeps them in
    * a store of its own (spec §4.1, `source_ref`): `<kind>:<id>`, read back by
-   * the source the kind's owner registered. Absent, the words live in this
-   * process only until the turn starts, and a restart in between cancels the
-   * run as `start_lost`. `content` still carries them, for the cap check.
+   * the source the kind's owner registered. Absent, a composer's words are
+   * kept with the run until their queue row exists (spec §3.7); any other
+   * origin's live in this process only until the turn starts, and a restart in
+   * between cancels the run as `start_lost`. `content` still carries them.
    */
   sourceRef: SourceRefSchema.optional(),
   /**
@@ -758,6 +823,15 @@ export const StartTurnInputSchema = z.strictObject({
    * request's `accountRef` (spec §3.5; DOR-5190 replaces the choice).
    */
   accountHint: z.string().min(1).optional(),
+  /**
+   * End the run at once when its chat is busy with another caller's run,
+   * rather than wait (T10, a room's turn): the run is cancelled `refused_busy`
+   * and its caller told so in the same call, so the room can free its claim
+   * and try again later, as it always has. A chat held only by the tail of a
+   * room's own last turn in that chat is not busy for it. Only origin `room`
+   * may set it.
+   */
+  endIfBusy: z.literal(true).optional(),
 });
 
 /** What a caller hands `start()`. See {@link StartTurnInputSchema}. */

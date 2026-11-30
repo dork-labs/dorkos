@@ -18,6 +18,7 @@
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
+ * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`wifi`) | `403` problem, `not_from_wifi` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
@@ -63,11 +64,11 @@ import {
   clearsTheAgentBar,
   frontDoorRefusal,
   presentsProgram,
-  presentsProgramCredential,
   readCallerAuthority,
   refuseFrontDoorChange,
   refuseUnlessAccountOwner,
 } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldWifiOwner, personProof } from '../services/todos/caller.js';
 import type { RequestFacts } from '../http/request-facts.js';
@@ -89,6 +90,7 @@ import {
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
 import { assessPerson } from '../lib/http/person-bar.js';
+import { callerOfRequest } from './capability-caller.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -102,7 +104,14 @@ const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabi
  * handler as `context.signal`. A held call's commit gets none, as the hand
  * route's closure over the asking request never fired once that request ended.
  */
-const FOLLOWS_CLIENT: ReadonlySet<string> = new Set(['connectors.answer_agent_request']);
+const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
+  'connectors.answer_agent_request',
+  // The owner's account doors (`services/connectors/owner-accounts/`, DOR-4978).
+  'connectors.list_connections',
+  'connectors.get_connection',
+  'connectors.disconnect_connection',
+  'connectors.pause_connection',
+]);
 
 /** What a commit answers when its confirmation was not for the call it ran. */
 const CONFIRMED_ANOTHER_CALL = 'That confirmation was for a different request. Confirm this one.';
@@ -409,7 +418,7 @@ async function invokeAs(
       ? personCaller(
           {
             ...readCallerAuthority(facts),
-            authorizationPresented: facts.headers.authorization !== undefined,
+            authorizationPresented: presentsProgramCredential(facts),
           },
           restRead && !presentsProgramCredential(facts)
             ? { readGroup: readGroupOf(facts) }
@@ -417,6 +426,7 @@ async function invokeAs(
         )
       : undefined;
 
+  const callerPass = callerOfRequest(facts);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -425,6 +435,7 @@ async function invokeAs(
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
       ...(user ? { userId: user.userId } : {}),
+      ...(callerPass ? { callerPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),

@@ -45,16 +45,16 @@ test.describe('An extension asks in the inbox', () => {
     expect(config.dorkHome, 'the API leg reports its data directory').toBeTruthy();
     extensionDir = path.join(config.dorkHome as string, 'extensions', EXT_ID);
     cpSync(FIXTURE, extensionDir, { recursive: true });
-    await request.post('/api/extensions/reload', { data: {} });
+    await request.post('/api/extensions/rescans', { data: {} });
 
-    const enabled = await request.post(`/api/extensions/${EXT_ID}/enable`, { data: {} });
+    const enabled = await request.put(`/api/extensions/${EXT_ID}/enabled`, { data: {} });
     expect(enabled.ok(), await enabled.text()).toBe(true);
     // A yes names the files the card showed (DOR-3068): its version and digest.
     const listed = (await (await request.get('/api/extensions?limit=200')).json()) as {
       extensions: Array<{ id: string; manifest: { version: string }; digest?: string }>;
     };
     const shown = listed.extensions.find((ext) => ext.id === EXT_ID);
-    const approved = await request.post(`/api/extensions/${EXT_ID}/approve`, {
+    const approved = await request.put(`/api/extensions/${EXT_ID}/run-approval`, {
       data: { version: shown?.manifest.version, expectedDigest: shown?.digest },
     });
     expect(approved.ok(), await approved.text()).toBe(true);
@@ -83,11 +83,11 @@ test.describe('An extension asks in the inbox', () => {
     // an unread row widens the bell for every spec after this one.
     await expectNoOpenDecisions(request, EXT_ID);
     await leaveNoUnreadRows(request, (row) => raisedIds.includes(row.subject.id));
-    await request.post(`/api/extensions/${EXT_ID}/revoke`, { data: {} });
-    await request.post(`/api/extensions/${EXT_ID}/disable`, { data: {} });
+    await request.delete(`/api/extensions/${EXT_ID}/run-approval`);
+    await request.delete(`/api/extensions/${EXT_ID}/enabled`);
     if (extensionDir) rmSync(extensionDir, { recursive: true, force: true });
     rmSync(PROJECTS_ROOT, { recursive: true, force: true });
-    await request.post('/api/extensions/reload', { data: {} });
+    await request.post('/api/extensions/rescans', { data: {} });
   });
 
   test('groups decisions under their projects, and 👍 answers one', async ({ page }) => {

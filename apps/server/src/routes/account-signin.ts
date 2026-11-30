@@ -119,7 +119,7 @@ export function createAccountSigninRoutes(deps: SigninRouteDeps = {}): Hono<ApiE
     return c.json({ ok: true });
   });
   // Confirm a new sign-in, or keep a changed one: both bind what the server reads now.
-  router.post('/:id/accept', async (c) => {
+  router.put('/:id/confirmation', async (c) => {
     const body = EmptySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
     if (!body.success) {
       return validationProblem(c, body.error, { detail: 'Choose a sign-in from this list.' });

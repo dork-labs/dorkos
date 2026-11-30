@@ -32,6 +32,7 @@
  * @module services/runs/hand-over-now
  */
 import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
+import { logger } from '../../lib/logger.js';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
 import type { admit, AdmissionDeps } from './admission.js';
@@ -40,6 +41,7 @@ import { requestOf } from './effects/handlers/start-turn.js';
 import { StartPayloadSchema } from './effects/start-payload.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { RunStore, TurnRun } from './run-store.js';
+import { chatRunsOf } from './run-view.js';
 import type { SpaceTurnPort } from './turn-port.js';
 
 /**
@@ -87,11 +89,14 @@ export async function handOverNow(
     if (reason !== undefined) deps.starts.waiting(runId, reason);
     toWorker(deps, runId);
     const view = deps.runs.get(runId);
+    // Its place as the chat's stream shows it (§4.6): behind the chat's keyed
+    // starts, and behind a new direct chat's messages sent before it (DOR-5512).
+    const shown = chatRunsOf(deps.runs, deps.effects, run.sessionId).find((r) => r.id === runId);
     return {
       kind: 'waiting',
       runId,
       ...(view?.waitReason ? { waitReason: view.waitReason } : {}),
-      queuePosition: saved.queuePosition,
+      queuePosition: shown?.queuePosition ?? saved.queuePosition,
     };
   };
   const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
@@ -99,7 +104,14 @@ export async function handOverNow(
     runs: deps.runs,
     ...deps.admission,
   });
-  if ('wait' in verdict) return waiting(verdict.wait);
+  // A run that may not wait for a busy chat (a room's turn) is refused at once.
+  const refusedBusy = (): HandOverNowAnswer => {
+    deps.starts.cancel(runId, 'refused_busy');
+    return { kind: 'refused', runId, reason: 'chat_busy' };
+  };
+  if ('wait' in verdict) {
+    return verdict.wait === 'chat_busy' && start.endIfBusy ? refusedBusy() : waiting(verdict.wait);
+  }
   const computer = deps.computer();
   if (!computer) return waiting();
   // Nothing awaits between admission's answer and the slots' claim.
@@ -111,7 +123,8 @@ export async function handOverNow(
       run.origin!,
       deps.port.wordsOf(run) ?? input.content,
       start,
-      verdict
+      verdict,
+      input.room?.context
     );
     handed = computer.handOver
       ? await computer.handOver(request)
@@ -123,12 +136,22 @@ export async function handOverNow(
   }
   const { answer } = handed;
   if ('accepted' in answer) {
-    toWorker(deps, runId);
+    // The computer took it, so a turn may be running: nothing after this may
+    // read as a start that never happened. The worker's own pass reaches the
+    // effect later if this write fails.
+    try {
+      toWorker(deps, runId);
+    } catch (err) {
+      logger.warn('[runs] a handed-over run could not be passed to the worker', {
+        runId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return { kind: 'handed', runId, ...(handed.receipt ? { receipt: handed.receipt } : {}) };
   }
   deps.slots.release(runId);
   if (handed.capFull) return waiting('machine_full');
-  if (answer.refused === 'chat_busy') return waiting('chat_busy');
+  if (answer.refused === 'chat_busy') return start.endIfBusy ? refusedBusy() : waiting('chat_busy');
   if (answer.refused === 'already_held') return waiting();
   deps.starts.cancel(runId, answer.refused);
   return {

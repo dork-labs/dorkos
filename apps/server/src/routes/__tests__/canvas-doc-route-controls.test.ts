@@ -122,7 +122,7 @@ const PASSWORD = 'correct-horse-battery-staple';
  */
 const approve = (routeId: string, body: object, headers: Record<string, string> = {}) =>
   confirmAuthFixture(
-    request(server).post(`${endpoint()}/routes/${routeId}/approve`).set(headers).send(body),
+    request(server).put(`${endpoint()}/routes/${routeId}/grant`).set(headers).send(body),
     server,
     { origin, ...headers },
     PASSWORD
@@ -393,7 +393,7 @@ describe('document route controls over the mounted app', () => {
     expect(reviewed.status).toBe(200);
     const approvalsBefore = db.select().from(approvalRows).all().length;
     const refused = await request(server)
-      .post(`${endpoint()}/routes/helper/approve`)
+      .put(`${endpoint()}/routes/helper/grant`)
       .set('x-test-ingress', 'wifi')
       .set('Cookie', wifi)
       .send({ expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash });
@@ -403,7 +403,7 @@ describe('document route controls over the mounted app', () => {
     expect(db.select().from(approvalRows).all()).toHaveLength(approvalsBefore);
     await allow('helper');
     const off = await request(server)
-      .post(`${endpoint()}/routes/helper/revoke`)
+      .delete(`${endpoint()}/routes/helper/grant`)
       .set('x-test-ingress', 'wifi')
       .set('Cookie', wifi)
       .send({});
@@ -420,16 +420,16 @@ describe('document route controls over the mounted app', () => {
     });
     const reviewed = await review('helper');
     const body = { expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash };
-    for (const suffix of ['review', 'approve', 'revoke']) {
+    for (const [verb, end] of Object.entries({ post: 'review', put: 'grant', delete: 'grant' })) {
       const refused = await request(server)
-        .post(`${endpoint()}/routes/helper/${suffix}`)
+        [verb as 'post'](`${endpoint()}/routes/helper/${end}`)
         .set('X-DorkOS-Agent', token)
         .send(body);
       expect(refused.status).toBe(403);
       expect(refused.body.code).toBe('person_only');
     }
     const requester = await request(server)
-      .post(`${endpoint()}/routes/helper/approve`)
+      .put(`${endpoint()}/routes/helper/grant`)
       .set('X-DorkOS-Approval', 'held-token')
       .send(body);
     expect(requester.body.code).toBe('person_only');
@@ -486,14 +486,14 @@ describe('document route controls over the mounted app', () => {
       grantId: `${original.grantId}-older`,
       createdAt: new Date(Date.parse(original.createdAt) - 60_000).toISOString(),
     });
-    const revoked = await request(server).post(`${endpoint()}/routes/notes/revoke`).send({});
+    const revoked = await request(server).delete(`${endpoint()}/routes/notes/grant`).send({});
     expect(revoked.status).toBe(200);
     expect(revoked.body.route.state).toBe('revoked');
     expect(grantRows().every((row) => row.revokedAt !== null)).toBe(true);
     const current = http.grants.getCurrentRoutes(documentId, 'note.added', operator());
     expect(current[0]?.grantId).toBeUndefined();
     expect(
-      (await request(server).post(`${endpoint()}/routes/notes/revoke`).send({ grantId: 'x' }))
+      (await request(server).delete(`${endpoint()}/routes/notes/grant`).send({ grantId: 'x' }))
         .status
     ).toBe(400);
   });
@@ -501,7 +501,7 @@ describe('document route controls over the mounted app', () => {
   it('refuses to turn off an undeclared route and changes nothing', async () => {
     declare();
     await allow('notes');
-    const refused = await request(server).post(`${endpoint()}/routes/nowhere/revoke`).send({});
+    const refused = await request(server).delete(`${endpoint()}/routes/nowhere/grant`).send({});
     expect(refused.status).toBe(404);
     expect(refused.body.detail).toBe('This document does not declare that route.');
     expect(await stateOf('notes')).toBe('granted');
@@ -593,7 +593,7 @@ describe('document route controls over the mounted app', () => {
       );
     await allow('helper'); // then allowed in the panel
     expect(retry).toThrow('ROUTE_ALREADY_GRANTED');
-    const turnedOff = await request(server).post(`${endpoint()}/routes/helper/revoke`).send({});
+    const turnedOff = await request(server).delete(`${endpoint()}/routes/helper/grant`).send({});
     expect(turnedOff.status).toBe(200);
     expect(retry).toThrow('APPROVAL_CONSUMED');
     expect(await stateOf('helper')).not.toBe('granted');
@@ -604,7 +604,7 @@ describe('document route controls over the mounted app', () => {
     );
     if (again.kind !== 'approval_required') throw new Error('Expected a request');
     approvals.grant(again.ticket.approvalId);
-    await request(server).post(`${endpoint()}/routes/helper/revoke`).send({});
+    await request(server).delete(`${endpoint()}/routes/helper/grant`).send({});
     const expiresAt = (
       JSON.parse(
         db.select().from(approvalRows).where(eq(approvalRows.id, again.ticket.approvalId)).get()!
@@ -693,7 +693,7 @@ describe('document route controls over the mounted app', () => {
     deps.activity = { emit } as unknown as HonoApiDeps['activity'];
     try {
       await allow('notes');
-      await request(server).post(`${endpoint()}/routes/notes/revoke`).send({});
+      await request(server).delete(`${endpoint()}/routes/notes/grant`).send({});
     } finally {
       delete deps.activity;
     }

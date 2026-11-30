@@ -20,10 +20,14 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { attachUpgradeRouter } from '../../services/core/streams/upgrade-router.js';
 import { upgradeGuards } from '../../startup/upgrade-guards.js';
 import { globalEventsRoute } from '../events-socket.js';
+import '../../startup/__tests__/wire-person-gate.js';
 
 let home: string;
 let server: Server;
 let port = 0;
+/** A second listener whose gate resolves an agent from no header at all. */
+let agentServer: Server;
+let agentPort = 0;
 let apiKey = '';
 
 beforeAll(async () => {
@@ -40,17 +44,32 @@ beforeAll(async () => {
   attachUpgradeRouter(server, [globalEventsRoute], new MainRequestAdmission(), upgradeGuards);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = (server.address() as AddressInfo).port;
+  agentServer = createServer((_req, res) => res.end('ok'));
+  attachUpgradeRouter(agentServer, [globalEventsRoute], new MainRequestAdmission(), {
+    ...upgradeGuards,
+    resolveAgentIdentity: async () => ({
+      agentPath: '/work/fixture-agent',
+      displayName: 'Fixture',
+      createdAt: '2026-11-28T00:00:00.000Z',
+    }),
+  });
+  await new Promise<void>((resolve) => agentServer.listen(0, '127.0.0.1', resolve));
+  agentPort = (agentServer.address() as AddressInfo).port;
 });
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  await new Promise<void>((resolve) => agentServer.close(() => resolve()));
   fs.rmSync(home, { recursive: true, force: true });
 });
 beforeEach(() => configManager.set('auth', { enabled: false }));
 
 /** Open the socket from this computer; the close code and reason it ended with. */
-function closeOf(headers: Record<string, string>): Promise<{ code: number; reason: string }> {
+function closeOf(
+  headers: Record<string, string>,
+  at = port
+): Promise<{ code: number; reason: string }> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/api/events`, { headers });
+    const ws = new WebSocket(`ws://127.0.0.1:${at}/api/events`, { headers });
     ws.on('close', (code, reason) => resolve({ code, reason: reason.toString('utf8') }));
     ws.on('error', reject);
   });
@@ -59,6 +78,13 @@ function closeOf(headers: Record<string, string>): Promise<{ code: number; reaso
 describe('the /api/events socket, through the real upgrade path', () => {
   it('refuses an agent header with the bar’s close frame', async () => {
     expect(await closeOf({ 'x-dorkos-agent': 'dork_agent_resolves-to-nothing' })).toEqual({
+      code: STREAM_CLOSE_CODE_BASE + 403,
+      reason: 'Only a person can open the app’s live updates. Agents use their own tools.',
+    });
+  });
+
+  it('refuses an agent the gate resolved without an X-DorkOS-Agent header', async () => {
+    expect(await closeOf({}, agentPort)).toEqual({
       code: STREAM_CLOSE_CODE_BASE + 403,
       reason: 'Only a person can open the app’s live updates. Agents use their own tools.',
     });

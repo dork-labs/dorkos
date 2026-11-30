@@ -22,7 +22,7 @@ describe('RemoteRedactionSync', () => {
       const notice = publish.mock.calls.find(([name]) => name === 'room_member_removed');
       expect(notice?.[1]).toEqual({ roomId: s.room.id, authorId: s.harness.human });
       expect(notice?.[2]?.({ kind: 'operator' })).toBe(true);
-      expect(notice?.[2]?.({ kind: 'program', userId: 'outsider' })).toBe(false);
+      expect(notice?.[2]?.({ kind: 'program', userId: 'outsider', keyId: 'key-1' })).toBe(false);
       expect(notice?.[2]?.({ kind: 'agent' })).toBe(false);
     } finally {
       publish.mockRestore();

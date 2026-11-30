@@ -48,11 +48,15 @@ import {
 } from '../../services/runtimes/claude-code/mcp-server-config.js';
 import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/index.js';
 import { createDorkOsToolServer } from '../../services/runtimes/claude-code/mcp-tools/index.js';
+import { createTaskToolReach } from '../agent-tool-reach/task-tool-reach.js';
+import { createCoreToolReach } from '../agent-tool-reach/core-tool-reach.js';
+import { createRelayToolReach } from '../agent-tool-reach/relay-tool-reach.js';
+import { createMeshToolReach } from '../agent-tool-reach/mesh-tool-reach.js';
 import { configManager } from '../../services/core/config-manager.js';
 import type { McpServerFactory } from '../../routes/mcp.js';
 import { broadcastExtensionReloaded } from '../../routes/extensions.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { createExternalMcpServer } from '../../services/core/mcp-server.js';
+import { createExternalMcpServer, externalMcpCallerFacts } from '../../services/core/mcp-server.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import { startTasks } from '../tasks.js';
 import {
@@ -300,6 +304,14 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       // destructive capability call holds inline and resumes on the operator's yes.
       approvals: approvalService,
       ...(refs.taskStore && { taskStore: refs.taskStore }),
+      // What the tasks tools reach in other domains, handed in (C9a).
+      ...(refs.taskStore && { tasksReach: createTaskToolReach() }),
+      // What `get_session_count` and `get_agent` read in other domains (C9b).
+      coreReach: createCoreToolReach(),
+      // What the chat-connection tools read in other domains (C9b).
+      relayReach: createRelayToolReach(),
+      // What the agent directory tools read in other domains (C9b).
+      meshReach: createMeshToolReach(),
       // A getter, not the registrar: these deps are assembled ~120 lines before
       // `TaskRegistrar` is constructed, so the value read here would be
       // `undefined` for the life of the process — which is exactly why the task
@@ -402,9 +414,12 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     // What a Blocked permission hides from this caller (spec
     // `agent-permissions` D15): its own settings when it identified itself,
     // the install's defaults when it did not.
-    const visibility = await resolveToolVisibilityFor(caller.identity?.agentPath, {
-      inactive: Boolean(caller.identity?.inactive),
-    });
+    // And what this caller's level refuses (member-checks §7.4), for the facts its calls carry.
+    const visibility = await resolveToolVisibilityFor(
+      caller.identity?.agentPath,
+      { inactive: Boolean(caller.identity?.inactive) },
+      externalMcpCallerFacts(caller)
+    );
     return createExternalMcpServer(
       refs.mcpToolDeps,
       refs.marketplaceMcpDeps,

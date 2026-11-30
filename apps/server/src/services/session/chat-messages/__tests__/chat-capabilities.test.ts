@@ -77,13 +77,14 @@ describe('chat domain', () => {
     expect(capability('chat.read').output.parse(value)).toEqual(value);
   });
 
-  it('declares exactly the three in-session tools, in the messages area', () => {
+  it('declares exactly the three in-session tools and one read with no tool, in the messages area', () => {
     expect(chatDomain.capabilities.map((c) => [c.id, c.surfaces.mcp?.toolName, c.area])).toEqual([
       ['chat.send', 'chat_send', 'messages'],
       ['chat.read', 'chat_read', 'messages'],
       ['chat.stop', 'chat_stop', 'messages'],
+      ['chat.view_received_message', undefined, 'messages'],
     ]);
-    for (const c of chatDomain.capabilities) {
+    for (const c of chatDomain.capabilities.filter((c) => c.surfaces.mcp)) {
       expect(c.surfaces.mcp?.servers).toEqual(['in-session']);
     }
   });

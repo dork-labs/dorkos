@@ -13,7 +13,9 @@ export {
   type CapabilityWifiMode,
 } from './capability-definition.js';
 export {
+  capabilityListFilter,
   composeRegistry,
+  memberListFilter,
   serializeCapability,
   computeCatalogVersion,
   type CapabilityRegistry,
@@ -24,7 +26,17 @@ export {
   type CapabilityInvocationObserver,
   type CapabilityPreflightResult,
 } from './registry.js';
-export type { CapabilityRequestFacts } from './context/request-facts.js';
+export {
+  spaceInCall,
+  SPACE_NOT_FOUND,
+  type CapabilityRequestFacts,
+} from './context/request-facts.js';
+export {
+  listShows,
+  viewOfCatalog,
+  type CapabilityCallerFacts,
+  type MemberListFilter,
+} from './context/member-list-filter.js';
 export {
   ConfirmFirstRequired,
   personConfirmed,
@@ -79,10 +91,12 @@ export {
   type TierDeniedPayload,
   type TierDeniedReason,
   type TierEnforcementAttempt,
+  type AuthorizeDecision,
   type TierEnforcementDecision,
   type TierEnforcementRequest,
 } from './tier-enforcement.js';
 export { readOnlyCarveOutToolNames } from './mcp-projection.js';
+export { movedToolOf } from './declarations/gate-action.js';
 // The in-session hold seam. On the barrel because BOTH halves of the tool
 // surface now compose it — the registry projection here, and the hand-registered
 // gate next door (DOR-1930) — so it is no longer private to this directory.

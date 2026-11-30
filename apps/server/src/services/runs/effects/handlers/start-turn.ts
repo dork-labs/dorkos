@@ -131,7 +131,14 @@ async function handOver(
   if (!deps.port.canReadWords(run)) throw new Error(`No reader for ${run.sourceRef} yet`);
   const words = deps.port.wordsOf(run);
   const start = StartPayloadSchema.safeParse(effect.payload);
-  if (words === undefined || run.origin === null || !start.success) {
+  // A room turn's context is kept in this process with its words (T10).
+  const context = start.success && start.data.room ? deps.port.roomContextOf(run.id) : undefined;
+  if (
+    words === undefined ||
+    run.origin === null ||
+    !start.success ||
+    (start.data.room !== undefined && context === undefined)
+  ) {
     deps.starts.cancel(run.id, 'start_lost');
     return { kind: 'done' };
   }
@@ -139,12 +146,16 @@ async function handOver(
     runs: deps.runs,
     ...deps.admission,
   });
-  if ('wait' in verdict) return waitFor(deps, run, effect, ctx, verdict);
+  if ('wait' in verdict) return endOrWait(deps, run, effect, ctx, verdict, start.data);
   // Nothing awaits between admission's answer and the slot's claim.
   deps.scheduleCap?.claim(run);
   let answer: TurnStartAnswer | undefined;
   try {
-    answer = await handTo(deps, effect, requestOf(run, run.origin, words, start.data, verdict));
+    answer = await handTo(
+      deps,
+      effect,
+      requestOf(run, run.origin, words, start.data, verdict, context)
+    );
   } finally {
     if (answer === undefined || !('accepted' in answer || answer.refused === 'already_held')) {
       deps.scheduleCap?.release(run.id);
@@ -152,7 +163,9 @@ async function handOver(
   }
   if (answer === undefined) return { kind: 'done' };
   if ('accepted' in answer || answer.refused === 'already_held') return { kind: 'await' };
-  if (answer.refused === 'chat_busy') return waitFor(deps, run, effect, ctx, { wait: 'chat_busy' });
+  if (answer.refused === 'chat_busy') {
+    return endOrWait(deps, run, effect, ctx, { wait: 'chat_busy' }, start.data);
+  }
   deps.starts.cancel(run.id, answer.refused);
   return { kind: 'done' };
 }
@@ -179,6 +192,25 @@ async function handTo(
     deps.starts.cancel(request.runId, 'start_failed');
     return undefined;
   }
+}
+
+/**
+ * A run that may not wait for a busy chat (`endIfBusy`, a room's turn) ends
+ * `refused_busy`; any other wait is written and waited out.
+ */
+function endOrWait(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  effect: TurnEffect,
+  ctx: EffectContext,
+  verdict: Extract<AdmissionVerdict, { wait: unknown }>,
+  start: StartPayload
+): EffectAnswer {
+  if (verdict.wait === 'chat_busy' && start.endIfBusy) {
+    deps.starts.cancel(run.id, 'refused_busy');
+    return { kind: 'done' };
+  }
+  return waitFor(deps, run, effect, ctx, verdict);
 }
 
 /** Write the run's wait (transition 3) and hand the effect back until it may go again. */
@@ -213,9 +245,10 @@ export function requestOf(
   origin: NonNullable<TurnRun['origin']>,
   words: string,
   start: StartPayload,
-  verdict: Extract<AdmissionVerdict, { go: true }>
+  verdict: Extract<AdmissionVerdict, { go: true }>,
+  context?: NonNullable<TurnStartRequest['room']>['context']
 ): TurnStartRequest {
-  const { accountHint: _accountHint, ...options } = start;
+  const { accountHint: _accountHint, endIfBusy: _endIfBusy, room, ...options } = start;
   return {
     runId: run.id,
     attempt: run.attempt,
@@ -228,6 +261,7 @@ export function requestOf(
     wireOrigin: wireOriginOf(origin),
     ...(run.notAfter !== null ? { notAfter: run.notAfter } : {}),
     ...stripUndefined(options),
+    ...(room && context ? { room: { ...room, context } } : {}),
     ...(verdict.accountRef !== undefined ? { accountRef: verdict.accountRef } : {}),
   };
 }

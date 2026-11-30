@@ -69,6 +69,8 @@ const { getRunRecord, installRunRecord, uninstallRunRecord } =
   await import('../../services/runs/index.js');
 const { setChatReportBack } =
   await import('../../services/session/chat-messages/chat-message-current.js');
+const { setRoomOutboxOwner } =
+  await import('../../services/runs/effects/handlers/room-outboxes.js');
 
 const resolved = () => ({ catch: () => undefined, then: () => ({ catch: () => undefined }) });
 /** Everything `startAfterListen` reads, as inert stubs. */
@@ -161,6 +163,40 @@ describe('saved spin-off reports at startAfterListen', () => {
       expect(input.recoverAcceptedPrivateSessions).not.toHaveBeenCalled();
     } finally {
       setChatReportBack(undefined);
+    }
+  });
+});
+
+// DOR-5217: recovery's boot pass ends a dead boot's claimed report `interrupted` in its own write,
+// so the report outbox's owner must be registered before recovery runs, not only before the worker.
+describe('the report outbox owner at startAfterListen', () => {
+  it('is registered before recovery takes a dead boot’s claimed report back', async () => {
+    env.DORKOS_SERVER_ROLE = 'computer';
+    installRunRecord(createTestDb(), { epoch: '01AFTERLISTENBOOT000000000' });
+    const endGone = vi.fn();
+    try {
+      // A claimed report a dead boot held, its lease already run out.
+      getRunRecord()!.effects.insertHeld(
+        {
+          kind: 'report_to_parent',
+          key: 'report:filed',
+          payload: { rowId: 'filed' },
+          delivery: 'once',
+          notAfter: Date.now() + 60_000,
+        },
+        '01DEADBOOTAAAAAAAAAAAAAAAA',
+        -1
+      );
+      const input = {
+        ...(built() as object),
+        roomStore: { handoffOutbox: { reports: { endGone, get: vi.fn() } } },
+      };
+      await startAfterListen(refs as never, input as never);
+      expect(endGone).toHaveBeenCalledWith('filed', 'interrupted', expect.any(Number));
+      expect(getRunRecord()!.effects.byKey('report:filed')).toMatchObject({ state: 'unknown' });
+    } finally {
+      setRoomOutboxOwner('report_to_parent', undefined);
+      uninstallRunRecord();
     }
   });
 });

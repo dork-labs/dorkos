@@ -12,7 +12,6 @@ import { toolExposure, alwaysLoadedToolsFor, loadsAgentToAgentTools } from './to
 import { DORKOS_MCP_SERVER_NAME } from '../../../core/tool-names/tool-names.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
 import { recordToolSurface } from './tool-surface.js';
-import { getCoreTools } from './core-tools.js';
 import { getAccountTools } from './account-tools.js';
 import { getSessionTools } from './session-tools.js';
 import { runningPermissionMode } from './session-start-permission.js';
@@ -24,13 +23,9 @@ import {
   neverAsks,
 } from '../turn-permission.js';
 import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
-import { getTasksTools } from './tasks/task-tools.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
-import { getAdapterTools } from './adapter-tools.js';
 import { getBindingTools } from './binding-tools.js';
-import { getTraceTools } from './trace-tools.js';
-import { getMeshTools } from './mesh-tools.js';
 import { getAgentTools } from './agent-tools.js';
 import { getExtensionTools } from './extension-tools.js';
 import {
@@ -43,12 +38,14 @@ import {
   resolveAgentHome,
 } from '../../../core/agent-identity/index.js';
 import type { AgentIdentity, HomeResolution } from '../../../core/agent-identity/index.js';
+import type { PageCaller } from '../../../../lib/paging/caller-reader-key.js';
 import {
   createHandToolReach,
   gateHandRegisteredMcpTools,
   type SdkMcpTool,
 } from '../../../core/mcp-tool-gate.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
+import { inSessionCallerFacts } from '../../agent-facts.js';
 import type {
   CapabilityApprovalHold,
   CapabilityRegistry,
@@ -69,46 +66,15 @@ import { readsCallerConnections } from '../../../connectors/runtime-capability-s
 // `createDorkOsToolServer`, from `apps/server/src/index.ts`.
 export type { McpToolSession } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
-export {
-  handlePing,
-  handleGetServerInfo,
-  createGetSessionCountHandler,
-  createGetAgentHandler,
-  resolveAgentCwd,
-} from './core-tools.js';
-export {
-  createListSchedulesHandler,
-  createCreateScheduleHandler,
-  createUpdateScheduleHandler,
-  createGetRunHistoryHandler,
-} from './tasks/task-tools.js';
-export { createDeleteScheduleHandler } from './tasks/task-delete-tool.js';
 export { createRelayListEndpointsHandler } from './relay-tools.js';
 export { createRelayNotifyUserHandler } from './relay-notify-tools.js';
-export {
-  createRelayListAdaptersHandler,
-  createRelayEnableAdapterHandler,
-  createRelayDisableAdapterHandler,
-  createRelayReloadAdaptersHandler,
-} from './adapter-tools.js';
 export {
   createBindingListHandler,
   createBindingCreateHandler,
   createBindingDeleteHandler,
   createBindingListSessionsHandler,
 } from './binding-tools.js';
-export { createRelayGetTraceHandler, createRelayGetMetricsHandler } from './trace-tools.js';
 export { createCreateAgentHandler } from './agent-tools.js';
-export {
-  createMeshDiscoverHandler,
-  createMeshRegisterHandler,
-  createMeshListHandler,
-  createMeshDenyHandler,
-  createMeshUnregisterHandler,
-  createMeshStatusHandler,
-  createMeshInspectHandler,
-  createMeshQueryTopologyHandler,
-} from './mesh-tools.js';
 export {
   createListExtensionsHandler,
   createGetExtensionErrorsHandler,
@@ -254,7 +220,6 @@ export function handRegisteredInSessionToolSet(
   );
 
   const raw: SdkMcpTool[] = [
-    ...getCoreTools(deps),
     ...getAccountTools(deps, resolveTaskProvenance),
     // The caller is the session's identity anchor, so the Activity entry names
     // the agent that started the session, even from its room worktree. The
@@ -285,17 +250,12 @@ export function handRegisteredInSessionToolSet(
         ...(isPersonOnlyMode(session?.permissionMode) ? { neverAsks: true } : {}),
       };
     }),
-    ...getTasksTools(deps, resolveTaskProvenance),
     // The calling chat rides along so a note from a running beat is counted.
     ...getRelayTools(deps, {
       ...relayIdentity,
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
-    ...getAdapterTools(deps),
     ...getBindingTools(deps),
-    ...getTraceTools(deps),
-    // The roster's cursor is sealed to the agent this session speaks for (DOR-5480).
-    ...getMeshTools(deps, () => (identityPath ? { identity: { agentPath: identityPath } } : {})),
     ...getAgentTools(deps),
     // The same provenance the task tools read: present in a session, so a
     // Trusted install approves an extension an agent at Full creates (ADR 261006-225605,
@@ -359,6 +319,16 @@ function withToolExposure(tools: SdkMcpTool[], alwaysLoaded: ReadonlySet<string>
     );
     return rebuilt as unknown as SdkMcpTool;
   });
+}
+
+/**
+ * Who reads the registry through this session: its agent, or for a folder that
+ * is some agent's but not this turn's, an agent nobody resolved (never the person).
+ */
+function readerOfHome(identity: HomeResolution): PageCaller {
+  if (identity.kind === 'refused') return { agentIdentityPresented: true };
+  const home = homeOf(identity);
+  return home ? { identity: { agentPath: home } } : {};
 }
 
 /**
@@ -433,12 +403,12 @@ export function createDorkOsToolServer(
   // to the invoking session after SDK rekey. Both tool halves share identity;
   // caller arguments never select these values.
   const resolveCapabilityContext = async (capabilityId: string, signal?: AbortSignal) => {
-    const base = await resolveContext();
-    const invokingSessionId = session?.sdkSessionId || sessionId;
+    // The same facts the launch built this session's tool list for (member-checks §7.4).
     const invocation = {
-      ...(base ?? {}),
-      ...(invokingSessionId ? { sessionId: invokingSessionId } : {}),
+      ...inSessionCallerFacts(await resolveContext(), session, sessionId),
       ...(session?.cwd ? { cwd: session.cwd } : {}),
+      // Every id the chat's turn levels may be kept under, read live, for the tasks tools (C9a).
+      turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
       // Read live: an unasked read leaves out words a stranger may have chosen (DOR-4601).
       ...(turnNarrowsReads(session) ? { narrowedReads: true as const } : {}),
       ...(signal ? { signal } : {}),
@@ -565,7 +535,11 @@ export function createDorkOsToolServer(
     server.instance,
     deps,
     capabilityRegistry,
-    session?.cwd ?? deps.defaultCwd
+    session?.cwd ?? deps.defaultCwd,
+    // The agent resources leave out what this session's agent may not read (DOR-5300).
+    readerOfHome(identity),
+    // The context a `list_capabilities` call here would carry (member-checks §7.4).
+    () => resolveCapabilityContext('capabilities.list')
   );
 
   return server;

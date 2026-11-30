@@ -92,10 +92,11 @@ describe('recordToolUse', () => {
   });
 
   it.each([
-    ['claude-code', 'mcp__dorkos__tasks_list', 'dorkos_tasks_list'],
-    ['codex', 'mcp__dorkos__tasks_list', 'dorkos_tasks_list'],
-    ['opencode', 'dorkos_tasks_list', 'mcp__dorkos__tasks_list'],
-    ['doe', 'tasks_list', 'dorkos_tasks_list'],
+    // A hand tool Doe is offered: the tasks (C9a) and agent directory (C9b) tools wait for C12.
+    ['claude-code', 'mcp__dorkos__binding_list', 'dorkos_binding_list'],
+    ['codex', 'mcp__dorkos__binding_list', 'dorkos_binding_list'],
+    ['opencode', 'dorkos_binding_list', 'mcp__dorkos__binding_list'],
+    ['doe', 'binding_list', 'dorkos_binding_list'],
   ])(
     "skips DorkOS's own tools as %s spells them, and only that spelling",
     async (runtime, own, other) => {

@@ -100,7 +100,7 @@ vi.mock('../../session/index.js', async (importOriginal) => ({
   },
 }));
 
-const { createSessionRoomTurnRunner } = await import('../room-turn-runner.js');
+const { directRoomRunner: createSessionRoomTurnRunner } = await import('./room-door.fixture.js');
 const { RoomConventions } = await import('../repo/room-conventions.js');
 const { RoomRepoService } = await import('../repo/room-repo-service.js');
 const { RoomRepoMutex } = await import('../repo/room-repo-mutex.js');

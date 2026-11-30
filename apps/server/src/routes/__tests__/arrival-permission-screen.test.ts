@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { meshReadViews } from './mesh/mesh-read-views.js';
+import { meshDoorPorts } from './mesh/mesh-read-views.js';
 
 vi.mock('../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(async (p: string) => p),
@@ -56,7 +56,8 @@ vi.mock('../../services/core/config-manager.js', async (importOriginal) => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 import { notifyAgentCreated, setOnAgentCreated } from '../../services/core/agent-created-hook.js';
-import { createMeshRegisterHandler } from '../../services/runtimes/claude-code/mcp-tools/mesh-tools.js';
+import { createMeshRegisterHandler } from '../../services/mesh/agent-tools/mesh-tools.js';
+import { createMeshToolReach } from '../../startup/agent-tool-reach/mesh-tool-reach.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import {
   ArrivalRecord,
@@ -184,7 +185,7 @@ beforeEach(async () => {
   mesh.onAgentAdopted((agent) => void notifyAgentCreated({ ...agent, origin: 'registered' }));
   target.mount(
     honoGroupListener([
-      capabilityGroup(meshDomain, { meshDeps: { meshCore: mesh, views: meshReadViews } }),
+      capabilityGroup(meshDomain, { meshDeps: { meshCore: mesh, ...meshDoorPorts } }),
       { path: '/api/mesh', routes: createMeshRoutes({ meshCore: mesh }) },
     ])
   );
@@ -254,7 +255,10 @@ describe('a folder cannot widen the agent it registers', () => {
       'tool-wide',
       '01JKARRIVETOOL000000000000'
     );
-    const register = createMeshRegisterHandler({ meshCore: mesh } as unknown as AgentToolDeps);
+    const register = createMeshRegisterHandler({
+      meshCore: mesh,
+      meshReach: createMeshToolReach(),
+    } as unknown as AgentToolDeps);
     const result = await register({ path: dir, name: 'tool-wide', runtime: 'claude-code' });
     expect(result.isError).toBeFalsy();
     await expectScreened(dir);

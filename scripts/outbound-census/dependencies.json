@@ -119,6 +119,7 @@
     "immer",
     "ip-address",
     "js-yaml",
+    "kysely",
     "lexical",
     "lucide-react",
     "mdast-util-from-markdown",

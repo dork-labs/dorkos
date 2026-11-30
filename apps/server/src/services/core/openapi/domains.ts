@@ -3,13 +3,15 @@ import { registerAccountSigninOpenApi } from '../../health/account-signin-openap
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerFileSaveRecoveryOpenApi } from '../../canvas/doc-channel/writes/file-save-recovery/openapi.js';
 import { registerDocRouteControlsOpenApi } from '../../canvas/doc-channel/route-controls/openapi.js';
-import { registerConnectorEventOpenApi } from '../../connectors/events/openapi.js';
+import {
+  registerConnectorAccessibleOpenApi,
+  registerConnectorEventOpenApi,
+} from '../../connectors/events/openapi.js';
 import { registerConnectorSpendingOpenApi } from '../../connectors/spending/openapi.js';
 import { registerSessionContinueOpenApi } from '../../session/fleet/continue-openapi.js';
 import { registerSessionLocationsOpenApi } from '../../session/resolution/session-locations-openapi.js';
 import { registerProjectsOpenApi } from '../../projects/projects-openapi.js';
 import { registerAccountEligibilityOpenApi } from '../usage/account-eligibility-openapi.js';
-import { registerKeepAwakeOpenApi } from '../keep-awake/keep-awake-openapi.js';
 import { registerOnboardingOpenApi } from '../onboarding/onboarding-openapi.js';
 import { registerComputerOpenApi } from '../../computers/computer-openapi.js';
 import { registerBrowserScanOpenApi } from '../../browser/profile-scan-openapi.js';
@@ -42,12 +44,12 @@ export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames
 export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProblemOpenApi(registry);
   registerConnectorEventOpenApi(registry);
+  registerConnectorAccessibleOpenApi(registry);
   registerConnectorSpendingOpenApi(registry);
   registerSessionContinueOpenApi(registry);
   registerSessionLocationsOpenApi(registry);
   registerProjectsOpenApi(registry);
   registerAccountEligibilityOpenApi(registry);
-  registerKeepAwakeOpenApi(registry);
   registerOnboardingOpenApi(registry);
   registerComputerOpenApi(registry);
   // The file save itself (`PUT /api/files/content`) is the `files.save` capability (DOR-4978).

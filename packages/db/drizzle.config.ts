@@ -37,6 +37,7 @@ export default defineConfig({
     './src/schema/workspace.ts',
     './src/schema/auth.ts',
     './src/schema/owner/owner-factors.ts',
+    './src/schema/programs/program-callers.ts',
     // Historical inputs keep generated SQL from dropping rows before application backfill.
     './src/schema/connected-accounts.ts',
     './src/schema/connector-attachments.ts',

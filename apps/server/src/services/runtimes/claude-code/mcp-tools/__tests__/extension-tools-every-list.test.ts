@@ -20,6 +20,7 @@
  *
  * @vitest-environment node
  */
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +51,7 @@ import {
 } from '../tool-exposure.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { DORKOS_AGENT_TOOLS, READ_ONLY_TOOLS } from '../../tool-gate/auto-allow.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../../../../core/external-mcp/tool-security.js';
+import { readOnlyMcpToolNamesOf } from '../../../../core/external-mcp/tool-security.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import {
   initPermissionGate,
@@ -80,6 +81,9 @@ import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
+
+/** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
+const SEES_ALL = { kind: 'member', sees: () => true } as const;
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -123,6 +127,7 @@ function createFullDeps(): AgentToolDeps {
     defaultCwd: '/tmp/dor-2685-every-list',
     dorkHome: '/tmp/dorkos-test-home',
     taskStore: stub,
+    tasksReach: createTaskToolReach(),
     relayCore: stub,
     adapterManager: stub,
     traceStore: stub,
@@ -227,7 +232,7 @@ describe('the extension namespace (DOR-2685)', () => {
     ]);
     expect(capabilityNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
     const handNames = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-    expect(handNames.length).toBeGreaterThan(20);
+    expect(handNames.length).toBeGreaterThan(10);
     expect(handNames.filter((name) => name.startsWith('ext_') || name.includes('__'))).toEqual([]);
   });
 
@@ -255,7 +260,8 @@ describe('extension tools never enter a privileged set (DOR-2685)', () => {
       ['alwaysLoadedToolsFor(agent)', alwaysLoadedToolsFor(true)],
       ['DORKOS_AGENT_TOOLS', DORKOS_AGENT_TOOLS],
       ['READ_ONLY_TOOLS', READ_ONLY_TOOLS],
-      ['READ_ONLY_MCP_TOOL_NAMES', READ_ONLY_MCP_TOOL_NAMES],
+      // Read from the registry with the fixture's tools in it, as `/mcp` reads it (C9b).
+      ['readOnlyMcpToolNamesOf(registry)', readOnlyMcpToolNamesOf(registry)],
     ];
     for (const name of FIXTURE_TOOLS) {
       for (const [setName, set] of privileged) {
@@ -328,7 +334,7 @@ describe('extension tools reach and leave the Codex and OpenCode list (DOR-2685)
           registry,
           verified,
           identity,
-          resolveToolVisibility(agent).hiddenToolNames
+          resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames
         ),
     });
     listeners.push(listener);
@@ -374,7 +380,7 @@ describe('an agent whose Extension tools are Blocked (DOR-2685)', () => {
     // tool-list builders.
     const contributed = registry.contribute(fixtureContribution(ran));
     if (!contributed.ok) throw new Error(contributed.reason);
-    const hidden = resolveToolVisibility(agent).hiddenToolNames;
+    const hidden = resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames;
     for (const name of FIXTURE_TOOLS) expect(hidden.has(name)).toBe(true);
 
     expect(extNames(await inSessionList(registry, hidden))).toEqual([]);

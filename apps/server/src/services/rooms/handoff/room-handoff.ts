@@ -46,14 +46,17 @@ import {
  * **No auto-join.** An agent that is not in the room is refused, and told to ask the operator,
  * who can post it or add it: joining a room for it would grant access nobody gave.
  *
- * Accepted public drafts retain original admission/deadline in SQLite. Only queued work resumes
- * after restart; ambiguous attempts end interrupted. Status remains durable, and a closed
- * source adapter may notify the original permitted chat without ordinary chat_send.
+ * Accepted public drafts retain original admission/deadline in SQLite. Which boot carries one out
+ * is the outbox worker's lease on its effect (`outbox/outbox-leases.ts`, DOR-5217): only queued
+ * work resumes after restart, handed back by the worker ({@link RoomHandoffs.adopt}); ambiguous
+ * attempts end interrupted. Status stays durable, and a closed source adapter may notify the
+ * original permitted chat without ordinary chat_send.
  *
  * @module server/services/rooms/handoff/room-handoff
  */
 import { logHandoffFailure, type HandoffTrace } from './failure-trace.js';
-import { randomUUID } from 'node:crypto';
+import type { HandoffOutboxRow } from './outbox/handoff-outbox-store.js';
+import { heldHere, outboxLeases } from './outbox/outbox-leases.js';
 import { logger } from '../../../lib/logger.js';
 import type { AuthorRecord } from '../author-registry.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
@@ -88,7 +91,6 @@ export class RoomHandoffs {
   private readonly owned = new Map<string, RoomHandoff>();
   private stopped = false;
   private booted = false;
-  private readonly bootOwner = randomUUID();
   private notifyTerminals: () => void = () => {};
   /** The hand-off a seat is running right now, by `(room, agent)`. */
   private readonly running = new Map<string, RoomHandoff>();
@@ -313,17 +315,31 @@ export class RoomHandoffs {
   }
   private refill(): void {
     if (!this.booted || this.stopped) return;
-    for (const row of this.core.store.handoffOutbox.queuedRows()) {
-      if (this.owned.has(row.id)) continue;
-      if (Date.now() >= row.waitDeadlineAt) {
-        this.core.store.handoffOutbox.declineQueued(row.id, WAIT_EXPIRED);
-        continue;
-      }
-      // A restored hand-off has no stand-in: what its chat had read is gone with the process.
-      const key = agentKey(row.roomId, row.authorId);
-      const admitted = this.queue.admit(key, row.waitDeadlineAt, () => restoreHandoff(row));
-      if (admitted.accepted) this.owned.set(row.id, admitted.item);
+    for (const row of this.core.store.handoffOutbox.queuedRows())
+      if (heldHere('deliver_room_handoff', row.id)) this.adopt(row);
+  }
+  /** Take a queued row this boot holds into its seat's queue (refill, or the worker's hand-back). */
+  adopt(row: HandoffOutboxRow): 'taken' | 'settled' | 'later' {
+    if (!this.booted || this.stopped) return 'later';
+    if (this.owned.has(row.id)) return 'taken';
+    if (Date.now() >= row.waitDeadlineAt) {
+      this.core.store.handoffOutbox.declineQueued(row.id, WAIT_EXPIRED);
+      return 'settled';
     }
+    // A restored hand-off has no stand-in: what its chat had read is gone with the process.
+    const key = agentKey(row.roomId, row.authorId);
+    const admitted = this.queue.admit(key, row.waitDeadlineAt, () => restoreHandoff(row));
+    if (admitted.accepted) {
+      this.owned.set(row.id, admitted.item);
+      return 'taken';
+    }
+    // Every refusal either ends the row or keeps it open for later: never `settled` while queued.
+    if (admitted.why === 'capacity') return 'taken'; // still held: refill takes it when room frees
+    if (admitted.why === 'stopped') return 'later';
+    const reason =
+      admitted.why === 'expired' ? WAIT_EXPIRED : 'its saved details couldn’t be checked.';
+    this.core.store.handoffOutbox.declineQueued(row.id, reason);
+    return 'settled';
   }
   /** Durable read never turns settled-history eviction or restart into an unsafe resend instruction. */
   status(id: string, authorId: string): HandoffStatus {
@@ -367,12 +383,12 @@ export class RoomHandoffs {
     return (entryId: string, tx: DbTransaction, seq: number): void => {
       if (!handoff.dispatchId || !this.targetCurrent(handoff))
         throw new Error('Handoff no longer owns this post.');
+      const text = this.terminalText(handoff, null);
       this.core.store.handoffOutbox.postedBinder(
         handoff.id,
-        this.bootOwner,
         handoff.dispatchId,
         entryId,
-        this.terminalText(handoff, null)
+        text
       )(tx, seq);
     };
   }
@@ -384,6 +400,9 @@ export class RoomHandoffs {
     for (const handoff of this.owned.values()) {
       if (!handoff.started) this.cancelWaiting(handoff);
     }
+    // What is still queued is let go, so the next boot takes it at once (it is repeatable); a
+    // claimed one stays this boot's, for the next to end `interrupted` (DOR-5217).
+    outboxLeases()?.letGo('deliver_room_handoff');
   }
 
   /** Shutdown records status synchronously; it does not schedule new notices after storage closes. */
@@ -392,11 +411,7 @@ export class RoomHandoffs {
     handoff.waitAbort.abort();
     const row = this.core.store.handoffOutbox.readOwned(handoff.id, handoff.authorId);
     if (row?.state === 'preparing')
-      this.core.store.handoffOutbox.declineOwned(
-        handoff.id,
-        this.bootOwner,
-        'it stopped before its turn started.'
-      );
+      this.core.store.handoffOutbox.declineOwned(handoff.id, 'it stopped before its turn started.');
     this.outcomes.settle(handoff.id, handoff.authorId, {
       status: 'declined',
       reason: 'it stopped before its turn started.',
@@ -407,7 +422,6 @@ export class RoomHandoffs {
   /** Post a hand-off its seat did not take in time, with this process's ownership of it. */
   private postFor(handoff: RoomHandoff): StandInResult {
     return postForBusySeat(this.core, this.standIn, handoff, {
-      bootOwner: this.bootOwner,
       targetCurrent: () => this.targetCurrent(handoff),
       postedNotice: this.terminalText(handoff, null),
     });
@@ -424,7 +438,6 @@ export class RoomHandoffs {
     else if (row?.state === 'preparing' || row?.state === 'running')
       this.core.store.handoffOutbox.declineOwned(
         handoff.id,
-        this.bootOwner,
         reason,
         this.terminalText(handoff, reason)
       );
@@ -501,7 +514,6 @@ export class RoomHandoffs {
               this.core.store.handoffOutbox.claimQueued(
                 handoff.id,
                 handoff.envelopeJson,
-                this.bootOwner,
                 Date.now(),
                 () => {
                   if (!this.targetCurrent(handoff))
@@ -510,12 +522,7 @@ export class RoomHandoffs {
               );
               executionClaimed = true;
             }
-            this.core.store.handoffOutbox.markRunning(
-              handoff.id,
-              this.bootOwner,
-              handoff.dispatchId,
-              Date.now()
-            );
+            this.core.store.handoffOutbox.markRunning(handoff.id, handoff.dispatchId, Date.now());
             return true;
           },
           onSeatRecovered: (_old, fresh) => {
@@ -603,12 +610,7 @@ export class RoomHandoffs {
       if (durable?.state === 'queued')
         this.core.store.handoffOutbox.declineQueued(handoff.id, outcome.reason, text);
       else if (durable?.state !== 'posted')
-        this.core.store.handoffOutbox.declineOwned(
-          handoff.id,
-          this.bootOwner,
-          outcome.reason,
-          text
-        );
+        this.core.store.handoffOutbox.declineOwned(handoff.id, outcome.reason, text);
     }
     if (!this.stopped) this.signalTerminals();
     this.refill();

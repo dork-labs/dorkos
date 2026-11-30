@@ -75,6 +75,25 @@ export function listPosition(index: number): string {
   return String(999_999 - index).padStart(6, '0');
 }
 
+/** One printable ASCII character's mirror (space for `~`), anything else kept. */
+function mirrored(char: string): string {
+  const code = char.charCodeAt(0);
+  return code >= 0x20 && code <= 0x7e ? String.fromCharCode(0x9e - code) : char;
+}
+
+/**
+ * The key for a list that has always come oldest first (the pending
+ * approvals, a document's work): each part mirrored, so the newest-first pager
+ * walks it oldest first, the lower id first on a tie. Parts must be printable
+ * ASCII of one length (ISO 8601 times from `toISOString`, ULIDs); other parts
+ * still give one fixed order, but not the reverse of their own.
+ *
+ * @param key - The row's time, then its id, as written.
+ */
+export function oldestFirstKey(key: PageKey): PageKey {
+  return [Array.from(key[0], mirrored).join(''), Array.from(key[1], mirrored).join('')];
+}
+
 function encode(list: string, key: PageKey, sealedFor: string | undefined): string {
   const position = [boundedPart(list), key[0], key[1]];
   if (sealedFor !== undefined) return sealCursor(boundedPart(sealedFor), position);

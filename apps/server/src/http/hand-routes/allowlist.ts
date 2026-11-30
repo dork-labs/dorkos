@@ -220,8 +220,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "A service logo's bytes.",
   },
   {
-    method: 'POST',
-    path: '/api/cloud/communities/moves/:moveId/upload',
+    method: 'PUT',
+    path: '/api/cloud/communities/moves/:moveId/file',
     category: 'bytes',
     reason: "A space move's export upload.",
   },
@@ -471,8 +471,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
   },
   {
-    method: 'POST',
-    path: '/api/canvas/docs/:id/routes/:routeId/revoke',
+    method: 'DELETE',
+    path: '/api/canvas/docs/:id/routes/:routeId/grant',
     category: 'network-reachable',
     reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
   },
@@ -483,8 +483,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
   },
   {
-    method: 'POST',
-    path: '/api/canvas/docs/:id/work/:batchId/clear',
+    method: 'PATCH',
+    path: '/api/canvas/docs/:id/work/:batchId',
     category: 'network-reachable',
     reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
   },

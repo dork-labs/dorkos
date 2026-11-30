@@ -1,0 +1,44 @@
+/**
+ * How the DorkOS account reads refuse over HTTP once the capability mount
+ * serves them (DOR-4978): the hand routes' problem codes and sentences, kept.
+ * A capability throws a `CapabilityToolError` whose problem comes from a fixed
+ * table (`routes/capability-refusals.ts`); {@link CLOUD_READ_TOOL_REFUSALS} is
+ * this folder's part of it, and the reads throw only these sentences.
+ *
+ * @module services/core/cloud/cloud-read-refusals
+ */
+import type { ProblemCode } from '@dorkos/shared/problem';
+
+/** Every sentence the account reads refuse with, as the hand routes said it. */
+export const CLOUD_READ_SENTENCES = {
+  // Only before boot has made the link manager; the hand route crashed then.
+  notReady: 'DorkOS is still starting. Try again in a moment.',
+  unreachable: 'Couldn’t reach your DorkOS account. Try again shortly.',
+  // The hosted-space reads' own wording (`routes/cloud-communities-common.ts`).
+  spaceUnreachable: 'Couldn’t reach your DorkOS account. Try again.',
+  usageGrouping: 'Group usage by seat, model or day.',
+  notAnAddress: 'That isn’t a web address.',
+  spacesOff: 'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.',
+} as const;
+
+/** One refusal: its problem code, its fixed sentence, and the other sentences it may say. */
+interface CloudReadRefusal {
+  readonly code: ProblemCode;
+  readonly detail: string;
+  readonly alsoSays?: readonly string[];
+}
+
+const S = CLOUD_READ_SENTENCES;
+
+/** The account reads' tool codes, each with the hand route's problem code and sentence. */
+export const CLOUD_READ_TOOL_REFUSALS: Readonly<Record<string, CloudReadRefusal>> = {
+  CLOUD_LINK_NOT_READY: { code: 'temporarily_unavailable', detail: S.notReady },
+  CLOUD_ACCOUNT_UNREACHABLE: {
+    code: 'upstream_unavailable',
+    detail: S.unreachable,
+    alsoSays: [S.spaceUnreachable],
+  },
+  CLOUD_USAGE_GROUPING_INVALID: { code: 'invalid_request', detail: S.usageGrouping },
+  CLOUD_SPACE_ADDRESS_INVALID: { code: 'invalid_request', detail: S.notAnAddress },
+  CLOUD_SPACES_SWITCHED_OFF: { code: 'spaces_disabled', detail: S.spacesOff },
+};

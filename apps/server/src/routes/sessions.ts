@@ -47,6 +47,7 @@ import {
   listPendingInteractionsAcrossSessions,
   countSessionsPerDay,
   clearQueuedMessages,
+  listQueuedMessages,
   applySessionOriginOverlays,
   applySessionFleetOverlay,
   sessionFleetOverlayDeps,
@@ -60,6 +61,13 @@ import { accountUsageForSession } from '../services/session/fleet/session-accoun
 import { projectsOfFolders } from '../services/projects/project-registry.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import { createSessionAnswerRoutes } from './session-answers.js';
+import {
+  setTurnControl,
+  type TurnControl,
+} from '../services/core/runtime-doors/turn-control-capabilities.js';
+import { readerFor } from '../services/audit/audit-capabilities.js';
+import { auditTrail } from '../services/audit/audit-trail.js';
+import { readableSessionIds } from '../services/audit/session-visibility.js';
 import { sessionUiActionHandler } from './session-ui-action-handler.js';
 import { registerSessionQueueRoutes } from './session-queue-handler.js';
 import { sessionEventsHandler } from './session-events-handler.js';
@@ -122,6 +130,64 @@ const SWITCH_NOW = {
 };
 
 /**
+ * What the turn controls on the capability mount do on this computer
+ * (`runtime-doors/turn-control-capabilities.ts`): the hand routes' bodies, moved.
+ */
+const sessionTurnControl: TurnControl = {
+  mayReadChat: (context, chatId) =>
+    readableSessionIds(readerFor({ accounts: auditTrail()?.accounts }, context), [chatId]).has(
+      chatId
+    ),
+  queue: (chatId) => listQueuedMessages(chatId),
+  async interrupt(sessionId) {
+    const runtime = await runtimeRegistry.resolveForSession(sessionId);
+    // Stop means stop everything queued (spec `persistent-session-runtime` §3.5,
+    // D4). The DorkOS queue is emptied FIRST, synchronously, with no await
+    // between it and the interrupt, so the turn ending here cannot let the pump
+    // release the head of the queue on its way out. The removed messages ride
+    // back on the response, on EVERY outcome, `failed` included: nothing a
+    // person typed is destroyed by a Stop, it returns to their composer.
+    const cancelledQueued = clearQueuedMessages(sessionId);
+    // On the turn's run before the runtime is asked, so a crash between the two
+    // still shows somebody asked (spec `turns-survive-restarts` §4.4).
+    const stoppedRun = recordStopRequest(sessionId, { via: 'stop' });
+    try {
+      // A receipt, not an `ok` (spec `runtime-interrupt-receipts` D3).
+      const receipt = await runtime.interruptQuery(sessionId);
+      recordStopReceipt(stoppedRun, receipt);
+      // Nothing was running, so a card still listed would never be answered.
+      withdrawAsksAfterIdleStop(peekProjector(sessionId), receipt, runtime, sessionId);
+      return { receipt, cancelledQueued };
+    } catch (err) {
+      // Adapters may not throw for an ordinary refusal (`AgentRuntime.interruptQuery`,
+      // conformance I5), so something broke. The queue is already cleared, so
+      // failing would drop `cancelledQueued` and lose the words: answer `failed`.
+      logger.warn('[POST /interrupt] interrupt threw; queue was still cleared', {
+        sessionId,
+        ...logError(err),
+      });
+      const receipt: InterruptReceipt = {
+        outcome: 'failed',
+        reason: 'delivery-failed',
+        runtime: runtime.type,
+      };
+      recordStopReceipt(stoppedRun, receipt);
+      return { receipt, cancelledQueued };
+    }
+  },
+  async stopTask(sessionId, taskId) {
+    const runtime = await runtimeRegistry.resolveForSession(sessionId);
+    try {
+      const receipt = await runtime.stopTask(sessionId, taskId);
+      if (receipt.outcome !== 'not-running') return { kind: 'stopped', receipt };
+      return { kind: 'not-running', sessionKnown: runtime.hasSession(sessionId) };
+    } catch {
+      return { kind: 'failed' };
+    }
+  },
+};
+
+/**
  * Build the session routes.
  *
  * @param deps - See {@link SessionRouteDeps}. A test that builds the server
@@ -134,6 +200,8 @@ export function createSessionRoutes(
   personBirth?: SessionLocationStore
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
+  // Stop, stop a task and the queue read are capabilities the mount serves; they act here.
+  setTurnControl(sessionTurnControl);
 
   // The read guard, once, in front of every path under `/:id`: the routes below,
   // the answer routes and the canvas group mounted here, and any route added
@@ -491,9 +559,8 @@ export function createSessionRoutes(
   // it, whichever window typed it. See the handler's module doc.
   registerSessionQueueRoutes(router, deps.meshCore);
 
-  // POST /api/sessions/:id/{approve,deny,batch-approve,batch-deny,submit-answers,
-  // submit-elicitation} — answering a prompt (`session-answers.ts`). The answer
-  // guard runs first on all six, after the read guard.
+  // POST /api/sessions/:id/answers — answering a prompt, by kind (`session-answers.ts`).
+  // The answer guard runs first on every kind, after the read guard.
   router.route('/', createSessionAnswerRoutes());
 
   // POST /api/sessions/:id/ui-action — Generative-UI widget interactivity channel
@@ -565,35 +632,6 @@ export function createSessionRoutes(
   // 260708-141143). See the handler's module doc.
   router.post('/:id/mcp-app/resource', sessionMcpAppResourceHandler);
 
-  // POST /api/sessions/:id/tasks/:taskId/stop - Stop a running background task
-  router.post('/:id/tasks/:taskId/stop', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-
-    // The route matches only a non-empty segment, so `taskId` is always set.
-    const taskId = c.req.param('taskId');
-
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    try {
-      const receipt = await runtime.stopTask(sessionId, taskId);
-      // Only `not-running` is an error status, and only that one: it is the
-      // ending that says there was no such task. `unconfirmed` and `failed` are
-      // 200s carrying the receipt — the request WAS made against a real task and
-      // the surface has to be able to say "stop requested" about it, which a 409
-      // saying "already stopped" would flatly contradict (spec
-      // `runtime-interrupt-receipts` §2).
-      if (receipt.outcome === 'not-running') {
-        if (runtime.hasSession(sessionId)) {
-          return problem(c, 'task_not_running', { detail: 'That task already stopped.' });
-        }
-        return sessionNotFound(c);
-      }
-      return c.json({ receipt, taskId });
-    } catch (_err) {
-      return problem(c, 'internal_error', { detail: 'The task couldn’t be stopped. Try again.' });
-    }
-  });
-
   // POST /api/sessions/:id/process/switch - Switch now: run a message held for the
   // agent's background work, ending that work (spec `warm-process-lifecycle` D2a,
   // DOR-2065). Takes no body. `switched: false` means there was no running agent
@@ -607,55 +645,6 @@ export function createSessionRoutes(
     if (refusal) return ownerRefusalReply(c, refusal);
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
     return c.json({ switched: runtime.switchWhenReady?.(sessionId) === true });
-  });
-
-  // POST /api/sessions/:id/interrupt - Interrupt the active query
-  router.post('/:id/interrupt', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    // Stop means stop everything queued (spec `persistent-session-runtime` §3.5,
-    // D4). The DorkOS queue is emptied FIRST — synchronously, with no await
-    // between it and the interrupt — so the turn ending here cannot let the pump
-    // release the head of the queue on its way out. The removed messages ride
-    // back on the response: nothing a person typed is destroyed by a Stop, it
-    // returns to their composer. That promise holds on EVERY outcome, `failed`
-    // included.
-    const cancelledQueued = clearQueuedMessages(sessionId);
-    // The request is on the turn's run before the runtime is asked, so a crash
-    // between the two still shows somebody asked (spec `turns-survive-restarts` §4.4).
-    const stoppedRun = recordStopRequest(sessionId, { via: 'stop' });
-    try {
-      // A receipt, not an `ok` (spec `runtime-interrupt-receipts` D3). The boolean
-      // this replaced was wrong on `not-running` in both directions at once —
-      // nothing failed, yet `ok` was `false` — and it told the person nothing
-      // about the one ending where pressing Stop again is the only move they have.
-      const receipt = await runtime.interruptQuery(sessionId);
-      recordStopReceipt(stoppedRun, receipt);
-      // Nothing was running, so a card still listed would never be answered.
-      withdrawAsksAfterIdleStop(peekProjector(sessionId), receipt, runtime, sessionId);
-      return c.json({ receipt, cancelledQueued });
-    } catch (err) {
-      // Adapters are contractually forbidden from throwing for an ordinary refusal
-      // (`AgentRuntime.interruptQuery`, conformance I5), so reaching here means
-      // something genuinely broke. The queue clear that ran just above is NOT
-      // best-effort — those rows are already gone — so failing the request would
-      // drop `cancelledQueued` and the person would press Stop, confirm "put N
-      // back", and lose the words. Answer the `failed` receipt instead, hand the
-      // messages back, and log the failure rather than swallowing it.
-      logger.warn('[POST /interrupt] interrupt threw; queue was still cleared', {
-        sessionId,
-        ...logError(err),
-      });
-      const receipt: InterruptReceipt = {
-        outcome: 'failed',
-        reason: 'delivery-failed',
-        runtime: runtime.type,
-      };
-      recordStopReceipt(stoppedRun, receipt);
-      return c.json({ receipt, cancelledQueued });
-    }
   });
 
   // GET /api/sessions/:id/events - Always-on durable SSE stream (snapshot → replay → live).

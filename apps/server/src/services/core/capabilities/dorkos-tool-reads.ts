@@ -47,6 +47,28 @@ const anyFromPackage =
   };
 
 /**
+ * Whether any mini app under `key` came inside a plugin: what `list_extensions` marks as
+ * `fromPackage`, read off the records the mount's list answers (`sourcePlugin`).
+ */
+const anyExtensionFromPlugin =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const list = (returned as Record<string, unknown> | null)?.[key];
+    return (
+      Array.isArray(list) &&
+      list.some((entry) => typeof (entry as { sourcePlugin?: unknown })?.sourcePlugin === 'string')
+    );
+  };
+
+/** Whether a page holds any row under `key`: each one a plugin's own display text. */
+const anyRow =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const list = (returned as Record<string, unknown> | null)?.[key];
+    return Array.isArray(list) && list.length > 0;
+  };
+
+/**
  * Whether any source's last fetch carries a `reason`: git's or the remote's own words when a
  * fetch failed.
  */
@@ -136,6 +158,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
   'chat.read': 'self',
+  'chat.view_received_message': 'self',
   // A listed chat that holds outside words, whose title may quote them.
   'audit.running_chats': 'self',
   // The same for an agent's chats, ended ones too (DOR-4970).
@@ -175,6 +198,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // `mesh_list` does.
   'mesh.list_agents': anyFromPackage('agents'),
   list_extensions: anyFromPackage('extensions'),
+  // The mini app lists on `/api/extensions` (DOR-4978): one a plugin brought marks, as
+  // `list_extensions` does, and every waiting set is a plugin's.
+  'extensions.list': anyExtensionFromPlugin('extensions'),
+  'extensions.list_approval_sets': anyRow('sets'),
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
   'operator.activity_list': 'local',
   'operator.config_get': 'local',
@@ -225,11 +252,21 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A program's requested changes carry the program's words and the app's own action text.
   'connectors.list_reviews': 'outside',
   'connectors.list_exclusions': 'local',
+  'connectors.list_connections': 'local',
+  'connectors.get_connection': 'local',
+  'connectors.disconnect_connection': 'local',
+  'connectors.pause_connection': 'local',
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
   'extensions.forget_approval': 'local',
   'extensions.restart': 'local',
+  // Where network access stands (DOR-4978): this computer's own setting and addresses.
+  'lan-access.status': 'local',
+  // Where remote access stands (DOR-4978): this computer's own setting and address.
+  'remote-access.report': 'local',
+  // The Inbox (DOR-4978): an agent reads it empty.
+  'notifications.list': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',
@@ -248,6 +285,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.replace_global_server': 'local',
   'mcp.remove_global_server': 'local',
   'mcp.undo_global_allow': 'local',
+  // A person's own API keys (DOR-5313): agents are refused, and each returns the owner's own settings.
+  'program.create': 'local',
+  'program.list': 'local',
+  'program.update': 'local',
+  'program.revoke': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',
@@ -343,6 +385,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's runtime id and its stored settings: DorkOS's own values, never a chat's words (DOR-4978).
   'sessions.get_runtime_type': 'local',
   'sessions.get_settings': 'local',
+  // A person's stop hands back the messages that waited, and the queue read lists them: words
+  // another chat may have sent (DOR-4978). A task's stop answers a receipt only.
+  'sessions.interrupt': 'outside',
+  'sessions.queue': 'outside',
+  'sessions.stop_task': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',
@@ -357,6 +404,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // computer, written by the team.
   'directory.browse': 'local',
   'directory.default': 'local',
+  'directory.create': 'local',
   // Any file's text inside a folder the caller names, a cloned repo's included.
   'diff.baseline': 'outside',
   'diff.advance_baseline': 'local',
@@ -392,6 +440,23 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.key_status': 'local',
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
+  // This computer's own reads (DOR-4978): counts, statuses and settings DorkOS wrote. The
+  // OpenRouter sign-in's error is one of DorkOS's own sentences, never OpenRouter's words.
+  'runtimes.openrouter_sign_in_status': 'local',
+  'debug.auto_mode_stops': 'local',
+  'debug.chat_spine': 'local',
+  'system.requirements': 'local',
+  'system.memory': 'local',
+  'system.shell_check': 'local',
+  'keep-awake.status': 'local',
+  'git.status': 'local',
+  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
+  'cloud.link_summary': 'local',
+  'cloud.plan': 'local',
+  'cloud.usage': 'local',
+  'cloud.nudge': 'local',
+  'cloud.offers': 'local',
+  'cloud.check_community_name': 'local',
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',

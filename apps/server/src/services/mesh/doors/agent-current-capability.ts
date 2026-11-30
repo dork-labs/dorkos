@@ -35,9 +35,10 @@ const SEND_THE_FOLDER = 'Send the agent’s folder as `path`.';
 /**
  * What an agent never reads about another agent: its instructions, its
  * permissions, its MCP servers (which can carry keys), its workspace and its
- * folder. The registry's reads leave out the same.
+ * folder. The registry's reads leave out the same, and so does `get_agent`
+ * (`core/operator/agent-tools/core-tools.ts`, handed these through its reach).
  */
-const PRIVATE_TO_THE_AGENT = [
+export const PRIVATE_TO_THE_AGENT = [
   'persona',
   'conventions',
   'permissions',
@@ -50,14 +51,30 @@ const PRIVATE_TO_THE_AGENT = [
   'heartbeatContent',
 ] as const;
 
+/**
+ * An agent's file as another agent reads it: every field of
+ * {@link PRIVATE_TO_THE_AGENT} left out.
+ *
+ * @param manifest - The agent's file, or the file with its four convention files.
+ */
+export function withoutPrivateToTheAgent(manifest: object): Record<string, unknown> {
+  const kept: Record<string, unknown> = { ...manifest };
+  for (const field of PRIVATE_TO_THE_AGENT) delete kept[field];
+  return kept;
+}
+
 /** The deps, or a fault: the composition root always wires them. */
 function depsOf(deps: CapabilityDeps): AgentHomeDeps {
   if (!deps.agentHomeDeps) throw new Error('Agent folders are not wired on this server.');
   return deps.agentHomeDeps;
 }
 
-/** A folder as the file system names it, so a symlinked spelling reads the same. */
-async function realFolder(folder: string): Promise<string> {
+/**
+ * A folder as the file system names it, so a symlinked spelling reads the same.
+ *
+ * @param folder - The folder as the caller spelled it.
+ */
+export async function realFolder(folder: string): Promise<string> {
   try {
     return await realpath(folder);
   } catch {
@@ -68,9 +85,16 @@ async function realFolder(folder: string): Promise<string> {
 /**
  * Whether an agent other than the one living at `home` is asking. Both
  * folders are compared as the file system names them, so an agent reading its
- * own folder through a symlink (`/tmp` for `/private/tmp`) is itself.
+ * own folder through a symlink (`/tmp` for `/private/tmp`) is itself. A
+ * caller with no agent identity (the person) is not another agent.
+ *
+ * @param context - Who the registry verified is calling.
+ * @param home - The home of the agent being read.
  */
-async function anotherAgentAsks(context: CapabilityHandlerContext, home: string): Promise<boolean> {
+export async function anotherAgentAsks(
+  context: Pick<CapabilityHandlerContext, 'identity' | 'agentIdentityPresented'>,
+  home: string
+): Promise<boolean> {
   const asking = context.identity !== undefined || context.agentIdentityPresented === true;
   if (!asking) return false;
   const own = context.identity?.agentPath;
@@ -117,9 +141,7 @@ export const agentCurrentCapability = defineCapability({
     const { home, manifest } = found;
     if (await anotherAgentAsks(context, home)) {
       // Nothing private is read for another agent, so nothing private can leave.
-      const kept: Record<string, unknown> = { ...manifest };
-      for (const field of PRIVATE_TO_THE_AGENT) delete kept[field];
-      return kept as z.infer<typeof AgentAtFolderSchema>;
+      return withoutPrivateToTheAgent(manifest) as z.infer<typeof AgentAtFolderSchema>;
     }
     const agent: Record<string, unknown> = {
       ...manifest,

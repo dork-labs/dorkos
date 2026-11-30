@@ -1,0 +1,8 @@
+{
+  "code": "hub_unavailable",
+  "status": 503,
+  "title": "This DorkOS in the cloud can't take this request now.",
+  "detail": "Try again in a moment.",
+  "instance": "req_0a1b2c52",
+  "retryAfterMs": 30000
+}

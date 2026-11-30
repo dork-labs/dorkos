@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { scanChildStarts } from './child-env-scan.js';
 
@@ -34,6 +35,46 @@ const ROOTS = [
 ];
 
 const HELPERS = ['childEnvironment', ...Object.keys(census.wrappers)];
+
+const GIT_RUNNER = 'apps/server/src/services/marketplace/lib/git/git-runner.ts';
+const GIT_TREE = 'apps/server/src/services/marketplace/lib/git/git-tree.ts';
+const PACKAGE_FETCHER = 'apps/server/src/services/marketplace/package-fetcher.ts';
+const MARKETPLACE_CACHE = 'apps/server/src/services/marketplace/cache/marketplace-cache.ts';
+
+/** Each `runGit(...)` call in a file, as `file#enclosing function: the cwd argument's text`. */
+function runGitCwds(file: string, text: string): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const found: string[] = [];
+  const visit = (node: ts.Node, fn: string): void => {
+    const name = ts.isFunctionDeclaration(node) && node.name ? node.name.text : fn;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'runGit'
+    )
+      found.push(`${file}#${name}: ${node.arguments[1]?.getText(source) ?? '(none)'}`);
+    ts.forEachChild(node, (child) => visit(child, name));
+  };
+  visit(source, '(top level)');
+  return found;
+}
+
+/** The source of the one function or method named `name` in a file. */
+function functionText(text: string, name: string): string {
+  const source = ts.createSourceFile('fixture.ts', text, ts.ScriptTarget.Latest, true);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) &&
+      node.name?.getText(source) === name
+    )
+      found.push(node.getText(source));
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  expect(found, name).toHaveLength(1);
+  return found[0]!;
+}
 
 let files: string[] | undefined;
 /** The census's files, listed once per run. */
@@ -119,8 +160,57 @@ describe('the child environment census', { timeout: 30_000 }, () => {
         starts.push(`${file}:${start.line} cwd: ${start.cwd}`);
     }
     expect(starts.length).toBeGreaterThanOrEqual(3);
-    // `fresh.cwd` from freshGitFolder(), or git-runner's `freshCwd` parameter.
-    expect(starts.filter((start) => !/cwd: (fresh\.cwd|freshCwd)$/.test(start))).toEqual([]);
+    // `fresh.cwd` from freshGitFolder(), or git-runner's `freshCwd` parameter,
+    // whose every caller the next case pins.
+    const accepted = (start: string): boolean =>
+      /cwd: fresh\.cwd$/.test(start) || start.startsWith(`${GIT_RUNNER}:`);
+    expect(starts.filter((start) => !accepted(start))).toEqual([]);
+    expect(starts.filter((start) => start.startsWith(`${GIT_RUNNER}:`))).toEqual([
+      expect.stringMatching(/ cwd: freshCwd$/),
+    ]);
+  });
+
+  it("pins the folder every caller of git-runner's runGit passes as freshCwd", () => {
+    // The runner's own start reads its parameter, so the census follows the
+    // parameter to each caller rather than trusting its name.
+    const calls: string[] = [];
+    for (const file of sourceFiles()) {
+      const text = read(file);
+      if (file === GIT_RUNNER || !/from '\.{1,2}\/[^']*git-runner\.js'/.test(text)) continue;
+      calls.push(...runGitCwds(file, text));
+    }
+    expect(calls).toEqual([
+      `${GIT_TREE}#lookupRemoteRef: fresh.cwd`,
+      `${GIT_TREE}#fetchTree: req.destDir`,
+      `${GIT_TREE}#gitVersion: fresh.cwd`,
+    ]);
+    const tree = read(GIT_TREE);
+    // `fresh` is a folder freshGitFolder() just made, in each function that passes it.
+    for (const name of ['lookupRemoteRef', 'gitVersion'])
+      expect(functionText(tree, name), name).toMatch(/const fresh = freshGitFolder\(\);/);
+    // `req.destDir`: fetchTree is reached only as gitTreeSource.fetch, which the
+    // package fetcher calls with the folder the cache has just made by mkdtemp.
+    expect(tree.match(/\bfetchTree\(/g), 'called nowhere but its definition').toHaveLength(1);
+    expect(tree).toMatch(/fetch: fetchTree,/);
+    expect(sourceFiles().filter((f) => f !== GIT_TREE && /\bfetchTree\b/.test(read(f)))).toEqual(
+      []
+    );
+    expect(read(PACKAGE_FETCHER)).toMatch(
+      /materializePackage\([^)]*\(tempDir\) =>\s*this\.git\.fetch\(\{[^}]*destDir: tempDir,/
+    );
+    expect(read(PACKAGE_FETCHER).match(/\.git\.fetch\(/g)).toHaveLength(1);
+    // gitTreeSource itself is handed only to the PackageFetcher.
+    expect(sourceFiles().filter((f) => /\bgitTreeSource\b/.test(read(f)))).toEqual([
+      'apps/server/src/services/marketplace/lib/git/git-tree.ts',
+      PACKAGE_FETCHER, // its doc only
+      'apps/server/src/startup/marketplace.ts',
+    ]);
+    expect(read('apps/server/src/startup/marketplace.ts')).toMatch(
+      /new PackageFetcher\(\w+, gitTreeSource,/
+    );
+    expect(functionText(read(MARKETPLACE_CACHE), 'fetchAndPromote')).toMatch(
+      /const tempDir = await mkdtemp\([^;]*;[\s\S]*commitSha = await fetch\(tempDir\);/
+    );
   });
 
   it('lets no file with a listed start hand process.env on whole, but where its row says', () => {

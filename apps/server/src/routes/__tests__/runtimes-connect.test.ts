@@ -436,7 +436,7 @@ describe('runtime connect endpoints', () => {
 
     it('holds the OpenRouter sign-in before any sign-in link exists', async () => {
       const res = await request(server)
-        .post('/api/runtimes/opencode/openrouter/oauth/start')
+        .post('/api/runtimes/opencode/openrouter/oauth-flows')
         .set('Cookie', OWNER_BROWSER);
       expect(res.status).toBe(428);
       expect(res.body.code).toBe('step_up_required');
@@ -690,7 +690,7 @@ describe('runtime connect endpoints', () => {
       owner.exists = true;
     });
     it('starts a flow and returns the authorize URL + a pollable state', async () => {
-      const res = await request(server).post('/api/runtimes/opencode/openrouter/oauth/start');
+      const res = await request(server).post('/api/runtimes/opencode/openrouter/oauth-flows');
       expect(res.status).toBe(200);
       expect(res.body.state).toBeTruthy();
       const url = new URL(res.body.authorizeUrl);
@@ -698,15 +698,6 @@ describe('runtime connect endpoints', () => {
       expect(url.searchParams.get('code_challenge_method')).toBe('S256');
       // The callback URL round-trips the state so the loopback landing can match it.
       expect(url.searchParams.get('callback_url')).toContain(`state=${res.body.state}`);
-    });
-
-    it('polls a started flow as pending', async () => {
-      const start = await request(server).post('/api/runtimes/opencode/openrouter/oauth/start');
-      const res = await request(server)
-        .get('/api/runtimes/opencode/openrouter/oauth/status')
-        .query({ state: start.body.state });
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ status: 'pending' });
     });
 
     /** The landing record a callback's redirect points at. */

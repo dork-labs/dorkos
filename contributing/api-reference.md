@@ -53,6 +53,8 @@ A `get` or `delete` reads every other field from the query string; a `post`, `pu
 
 **A route only a person may call** (a person-only route) is still a capability: set `audience: 'person'` on its `http` surface. `registry.invoke` refuses it (`PERSON_ONLY`, a `403 person_only` over HTTP) before the gate or the handler runs, unless the call carries proof of a person, whatever door it came through: its own path, the invoke endpoint, or `request_permission`, which also never names a person-only action. Only the HTTP dispatcher mints that proof (`personCaller`), with the same bar as the hand person-only routes: no `X-DorkOS-Agent`, no approval token, no `Authorization` header, and a browser session wherever a person must prove one. Such a capability may not declare an `mcp` surface (every MCP caller is an agent, so composing the registry throws), and the catalog shows `audience: 'person'` on its entry.
 
+**A route only a chat's own turn may call** sets `callerBar: 'chat-turn'` on its `http` surface (`chat.view_received_message`, DOR-3040). `registry.invoke` resolves the calling chat from the verified `X-DorkOS-Agent` token with `callerChatOf` (`services/core/capabilities/context/caller-chat.ts`, the same check `work-graph.record-pr` runs: an active token that names a chat, run by the token's agent, mid-turn), before the input is parsed, and hands it to the handler as `context.chatTurn`. Every other caller gets `403 chat_token_required`, decided before any lookup. The chat never comes from the input. Composing the registry throws if the capability also declares an `audience`, another bar's words, an `mcp` surface, a network mode or a confirm-first hold.
+
 Guards keep the mount honest. The mount is registered before every hand route group, and registers its own routes static before param (`GET /api/sessions/running` before any `/:id`). Building the app throws (`assertNoCapabilityRouteCollisions`) when a hand route claims a capability's method and path, when a hand route registered earlier would answer any of its requests, when a capability would answer requests a more specific hand route is meant for, when hand middleware registered after the mount covers a capability path (it would never run: fold its check into the capability, or, when it could never act on that path, list it with the reason in `SKIPPABLE_MIDDLEWARE`), or when two capabilities declare the same path. And `HAND_SERVED_CAPABILITIES` in `capability-http.ts` lists the capabilities whose path an older hand route still serves: it only shrinks, as each hand route is deleted.
 
 ### Moving a hand route onto a capability
@@ -77,7 +79,7 @@ Every operation in the document has an `operationId`. It is the name a generated
 
 - **A capability-projected path** uses its capability id (`audit.get`). The REST path and `POST /api/capabilities/:id/invoke` are two documented doors onto one capability definition, so they share its name. Capability ids keep their own style: snake_case words, and sometimes a group other than the path's (`audit.running_chats` on `GET /api/sessions/running`).
 - **A hand-set id wins.** Pass `operationId` to `registerPath` and the generator keeps it.
-- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/devices/sign-out-all` is `devices.signOutAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{id}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
+- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/devices/sign-out-all` is `devices.signOutAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{sessionId}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
 
 **Every id is pinned.** `services/core/openapi/__tests__/operation-ids.snapshot.json` maps every `METHOD path` to its id, and `operation-ids-snapshot.test.ts` beside it fails with a line diff when any id changes, appears or goes. A new route changes it too, so commit the snapshot with the route. To accept a change on purpose:
 
@@ -200,7 +202,6 @@ if (!parsed.success) return validationProblem(c, parsed.error); // 400 invalid_r
 - Refusals written to a raw socket (managed and own-tunnel ingress), the credits relay's model-API error format, and the `linear-issues` core extension's own routes.
 - The video proxy (`/api/extensions/media/{ticket}`) answers `415`, `416` and `502` with no body: a `<video>` element reads nothing from it.
 - An SSE stream's in-band `event: error` (discovery), which is a stream event, not a response.
-- Until 0.143 (DOR-5089), the `409` `{ error, code: 'extension-risk', stale }` a step-up page from before 0.141.0 reads.
 - Internal values that never reach a client: the approvals commit's `409 different-request`, and the `{ error, code }` refusal objects services hand their route, which turns them into problems.
 
 ### Codes that changed: Relay and connected apps
@@ -238,7 +239,7 @@ The routes for confirming it's you, signed-in devices, sign-in checks, network a
   - `not_found` (404): `DEVICE_NOT_FOUND`, `REQUEST_ENDED`, `NOT_FOUND`. `expired` (404): `SIGNIN_LANDING_GONE`.
   - `upstream_unavailable` (502): `MANAGED_REMOTE_SETUP_FAILED`, `SIGNIN_RETRY_FAILED`. `internal_error` (500): `STEP_UP_COMMIT_FAILED`, `SIGN_OUT_FAILED`.
   - `precondition_failed` (412, was 409): `different-request`, `BINDING_CHANGED`.
-- **Kept as they were:** the `428` `StepUpRequired` and `PasskeyCheckRequired` bodies, and, until 0.143 (DOR-5089), the old `{ error, code: 'extension-risk', stale }` refusal a page from before 0.141.0 reads.
+- **Kept as they were:** the `428` `StepUpRequired` and `PasskeyCheckRequired` bodies. The old `{ error, code: 'extension-risk', stale }` refusal a step-up page from before 0.141.0 read is gone (DOR-5089): every caller gets the `stale_sign_in` or `stale_page` problem.
 
 ### Codes that changed: spaces, the DorkOS account, the tunnel, hubs and the agent computer
 
@@ -251,7 +252,7 @@ The space connections (`/api/community-connections/*`), the spaces they reach (`
   - `forbidden` (403): `COMMUNITY_ACCESS_DENIED`, `FORBIDDEN` on the hub link. `person_only` (403): `COMMUNITY_PERSON_REQUIRED`, `TUNNEL_STATUS_NOT_FOR_AGENTS`, `operator_only_config` and `operator_cookie_required` on these routes, `not-a-person`, and an agent on a hub. `owner_only`: `not-the-owner` and another account on the DorkOS account writes. `operator_only`: `NEEDS_PERSON_AT_THIS_COMPUTER` and a space connection from another device.
   - `invalid_request` (400): `COMMUNITY_REJECTED` (at the space's own 4xx status), `INVALID`, `invalid-client`, `invalid-input` and every body that failed its checks (now with `issues`). `malformed_request` (400): a hub link body that isn't JSON. `request_too_large` (413): `COMMUNITY_TOO_LARGE`, `TOO_LARGE`, an export larger than DorkOS moves (with `archiveBytes`, `limitBytes` and `mayExist`), and a request too large for the hub to relay. `unsupported_media_type` (415): `COMMUNITY_UNSUPPORTED_FILE`.
   - `rate_limited` (429): `COMMUNITY_RATE_LIMITED` (with `retryAfterMs`, was `retryAfterSeconds`), `TOO_MANY_ATTEMPTS`, a busy space, a hub with too many requests open to one computer.
-  - `temporarily_unavailable` (503): `HUB_NOT_READY`, `HUB_NOT_SERVING`, an agent computer not ready or unavailable. `upstream_unavailable` (502): a space or the DorkOS account that can't be reached (was `{ error }` only), a linked computer's own failure, and an answer from it the hub couldn't read. `internal_error` (500): any other failure, which used to echo the error's message on `/api/tunnel/start` and `/api/tunnel/stop`.
+  - `temporarily_unavailable` (503): `HUB_NOT_READY`, `HUB_NOT_SERVING`, an agent computer not ready or unavailable. `upstream_unavailable` (502): a space or the DorkOS account that can't be reached (was `{ error }` only), a linked computer's own failure, and an answer from it the hub couldn't read. `internal_error` (500): any other failure, which used to echo the error's message when the tunnel opened or closed (now `PUT` and `DELETE /api/tunnel`).
 - **Kept as they were:** the DorkOS account writes' `200` refusal envelopes (`{ ok: false, problem }` with the service's own problem, or `{ ok: false, message }`), which are answers, not errors, and the `428` "Confirm it's you" body.
 
 ### Codes that changed: the last route groups
@@ -317,7 +318,7 @@ The counts are per rule and group, not per finding: a PR that fixes one finding 
 
 ### The rules
 
-Every rule is counted per **route group**, the first path segment under `/api` (`sessions` for `/api/sessions/{id}/messages`), so two PRs in different groups never touch the same baseline entry. `hand-registered-path` is counted per file. `param-name` is counted per (group, resource) by decision: one resource named two ways across groups (`/agents/{id}` beside `/mesh/agents/{agentId}`) is DOR-4982's job, not this rule's.
+Every rule is counted per **route group**, the first path segment under `/api` (`sessions` for `/api/sessions/{sessionId}/messages`), so two PRs in different groups never touch the same baseline entry. `hand-registered-path` is counted per file. `param-name` is counted per (group, resource) by decision: one resource named two ways across groups (`/agents/{id}` beside `/mesh/agents/{agentId}`) is DOR-4982's job, not this rule's.
 
 Every rule blocks except `hand-registered-path`, which is **advisory** (`blocking: false` in `RULES`, `rules.ts`). It is still measured, written to the baseline and lowered by `--update`, but it prints as an advisory line and never fails the check. A call that documents a route on the hand-route allowlist is not counted. It flips to blocking in the PR that empties the pending list (`hand-routes/pending.json`): until then hand routes still wait to move, and blocking would freeze them.
 
@@ -371,7 +372,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 | -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/marketplace/sources`                      | List configured marketplace sources                                                                 |
 | `POST`   | `/api/marketplace/sources`                      | Add a new source (`{ name, source, enabled? }`)                                                     |
-| `DELETE` | `/api/marketplace/sources/:name`                | Remove a source (also `DELETE /sources?name=`, see below)                                           |
+| `DELETE` | `/api/marketplace/sources?name=<name>`          | Remove a source (the name rides in the query, see below)                                            |
 | `POST`   | `/api/marketplace/sources/refreshes`            | Force-refetch a source's `marketplace.json` (`{ name }`)                                            |
 | `GET`    | `/api/marketplace/installed`                    | List installed packages from `~/.dork/plugins/` and `~/.dork/agents/`                               |
 | `GET`    | `/api/marketplace/installed/:name`              | Get a single installed package by name                                                              |
@@ -398,13 +399,44 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 
 The five lists (`GET /sources`, `/installed`, `/packages`, `/held-back`, `/dev-links`) come a page at a time (DOR-4982): `cursor` and `limit` in, `nextCursor` back, each in its own order (the sources file's, source by source as each listing names its packages, scan order). The installed and held-back lists seal their cursor to the reader, because an agent reads them without a person's folders (`services/marketplace/doors/marketplace-list-page.ts`). The `marketplace_list_marketplaces` and `marketplace_list_installed` tools page the same way. `GET /updates` is one check per installation in view and is not paged.
 
-A source name rides in the path or, from the app, in `?name=`: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path (DOR-4212). Both forms run the same handler.
+A source name rides in `?name=`, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path (DOR-4212). The path form `DELETE /sources/:name` was removed.
 
 **Who may call them** (DOR-4978): the capability mount serves the reads (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`, `/updates`, `/held-back`, `/dev-links`; `services/marketplace/doors/marketplace-read-capabilities.ts`). They are open to agents, as the `marketplace_*` tools are; an agent reads `/installed`, `/installed/:name` and `/held-back` without the working folder a dev-linked package runs from (`linkedPath`, `devLink.path`, the folder in `note` and a `bindsTo` that spells it). The exception is `GET /dev-links`: it names a person's working folders, so an agent, an approval token, an API key or any `Authorization` header gets `403 person_only`. `GET /packages/:name` and every write stay by hand.
 
 **Error responses** are problem documents from a centralised `mapErrorToProblem` helper — `400 invalid_request` for invalid manifests, `409 conflict` for file conflicts, `404 not_found` for missing packages/sources, `500 internal_error` for unexpected failures.
 
 See `contributing/marketplace-installs.md` for the full install pipeline, transaction semantics, and per-kind flow details.
+
+## Programs (`/api/programs`)
+
+A program is one of the owner's API keys, with what the owner set for it: a level, **Trust its words**, and what it may read (spec `send-to-an-agent` §8, DOR-5313). Four capabilities in `apps/server/src/services/core/auth/programs/program-capabilities.ts`, each `preview`, person-only, behind the person bar (`callerBar: 'person'`) and with no MCP surface. A caller the bar lets through with a key (with login off it lets one through) is refused `403 person_only` by the handler: a key never manages keys.
+
+| Method   | Path                        | Capability       | What it does                                                                     |
+| -------- | --------------------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `POST`   | `/api/programs`             | `program.create` | Make a key with a name, level, switch and reach. Answers `201` with the key once |
+| `GET`    | `/api/programs`             | `program.list`   | The owner's programs, newest made first, a page at a time (`cursor`, `limit`)    |
+| `PATCH`  | `/api/programs/{programId}` | `program.update` | Rename, or change the level, Trust its words or the reach                        |
+| `DELETE` | `/api/programs/{programId}` | `program.revoke` | Delete the key and its settings; its next request gets `401`. Answers `204`      |
+
+- **What waits for "Confirm it's you."** `program.create`, and a `program.update` that gives the program more, take the front-door confirm-first hold (`428`, then the step-up routes). "More" is decided on the server from the stored program, never the request: a looser level, Trust its words turned on, or reach widened from `own` to `all`, each alone or in any mix. The hold binds to the exact input and to the program as the sheet showed it, so a confirmation cannot be spent on another program, a wider change, or a program that changed while the sheet was up (`412`). Revoking, and an update that only lowers, narrows or renames, run at once.
+- **The key.** Only `program.create`'s answer carries it, in `key` (`readOnly` and `x-sensitive` in the API document, a placeholder example). The door and the step-up confirm answer with `Cache-Control: no-store`. No list, update, problem detail, log line or audit row carries a key or its first characters.
+- **`programId`** is the key's record id. An unknown id and another account's id answer the same `404`.
+- **The command line's own key** (`<dork home>/api-key`, read at boot and whenever the file changes) is never raised or trusted: such an update answers `400 invalid_request`, "This is the command line’s own key. Make a separate key to do more." It may still be renamed or lowered, and `savedKey` marks it in a program's view.
+- **The level** is one of four fixed pairs (`PROGRAM_LEVELS` in `program-schemas.ts`): Read only `{ always, read }`, and the agent Files & commands picker's three, Ask first `{ always, edit }`, Act `{ when-risky, edit }` and Full autonomy `{ never, everything }`. Any other pair is refused `400 invalid_request` before any hold. Read only has two forms in a view: `level: null` for a program whose owner never set one (every carried-over key), and the pair `{ asks: 'always', reach: 'read' }` once the owner sets Read only; both mean the same.
+- **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level, until the owner sets each one's reach. The owner's notice about them comes with Settings' Programs page.
+- **The name** is 1 to 32 characters (`PROGRAM_NAME_MAX`), the limit Better Auth's api-key plugin holds a key's name to; making and renaming both refuse a longer one with `400` before any hold.
+- **Where they answer.** A program is an API key, so the four doors are refused over Wi-Fi, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
+- The CLI's one verb is `dorkos program list`. A call carrying a key is that program, and one from an agent's shell carries its token; both are told "Only a person can see programs."
+
+## Connected apps lists (`/api/connectors/*`)
+
+These lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in, `nextCursor` back (`null` on the last page). A cursor this list did not give, or one given under other filters, is refused `400`, never read as page one.
+
+- `GET /api/connectors/access-changes` answers `{ changes, nextCursor }`, newest first on `(createdAt, id)` cut in SQL (`services/connectors/access/access-change-ledger.ts`). Owner only, so the cursor is plain; it is bound to the `connectionId` and `agentId` filters.
+- `GET /api/connectors/accessible` (API key only, `connectors.listAccessible`) answers `{ connections, nextCursor }` in its own order (account label, then id), with a plain cursor bound to `agentId`. An account granted, removed or renamed while paging can repeat or be missed: drop repeats by `connectionId`.
+- `GET /api/connectors/accessible/{connectionId}/operations` (API key only, `connectors.listAccessibleOperations`) answers `{ connectionId, operations, nextCursor }` by operation slug, then revision id, with the cursor bound to the agent and the account. An operation granted or taken back while paging can repeat or be missed: drop repeats by `operationRevisionId`.
+
+`GET /api/connectors/apps/{toolkit}/actions` and `GET /api/connectors/mini-app-access` are not paged (`scripts/api-lint/list-paging-exemptions.ts`).
 
 ## SSE Streaming
 
@@ -533,124 +565,57 @@ Fetch the current task list (task state, built from `TaskCreate`/`TaskUpdate` to
 - `304` - Not Modified (when `If-None-Match` matches current `ETag`)
 - `404` - Session not found
 
-### POST /api/sessions/:id/tasks/:taskId/stop
+### POST /api/sessions/:sessionId/tasks/:taskId/stop
 
-Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask` implementation.
-
-**Path params:**
-
-- `id` - Session ID
-- `taskId` - Background task ID
-
-**Headers:**
-
-- `X-Client-Id` (optional) - Client identifier for session locking
+Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask`. A capability the mount serves (`sessions.stop_task`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
 
 **Responses:**
 
-- `200` - `{ ok: true }` — task stop signal sent
-- `404` - Session or task not found
-- `500` - Runtime error stopping task
+- `200` - `{ receipt: InterruptReceipt, taskId }`. `unconfirmed` and `failed` receipts are still answers about a real task.
+- `400` - Invalid session ID.
+- `404` - `session_not_found`.
+- `409` - `task_not_running`: that task already stopped.
+- `500` - The runtime threw.
 
-### POST /api/sessions/:id/interrupt
+### POST /api/sessions/:sessionId/interrupt
 
-Stop the active turn and clear the session's waiting-message queue before asking the runtime to interrupt. Cleared messages are returned so the client can put the person's words back in the composer, including when the interrupt fails.
-
-**Path params:**
-
-- `id` - Session ID
+Stop the active turn and clear the session's waiting-message queue before asking the runtime to interrupt. Cleared messages are returned so the client can put the person's words back in the composer, including when the interrupt fails. A capability the mount serves (`sessions.interrupt`), person-only, and allowed from a sign-in on your network.
 
 **Responses:**
 
 - `200` - `{ receipt: InterruptReceipt, cancelledQueued: QueuedMessage[] }`. The receipt carries `runtime`, `outcome` (`acked`, `closed`, `not-running`, `unconfirmed` or `failed`) and an optional `reason`.
 - `400` - Invalid session ID.
+- `403` - `person_only`.
 
-An unexpected exception from the runtime becomes a `failed` receipt with `reason: 'delivery-failed'`; it does not discard `cancelledQueued` in a `500` response. Use `turnEnded(receipt)` and `worthRetrying(receipt)` from `@dorkos/shared/schemas` rather than treating every `200` as a confirmed stop. The old `{ ok: boolean }` response is retired.
+An unexpected exception from the runtime becomes a `failed` receipt with `reason: 'delivery-failed'`; it does not discard `cancelledQueued` in a `500` response. Use `turnEnded(receipt)` and `worthRetrying(receipt)` from `@dorkos/shared/schemas` rather than treating every `200` as a confirmed stop.
 
-### POST /api/sessions/:id/approve
+### POST /api/sessions/:id/answers
 
-Approve a pending tool call. Resolves the server-side deferred promise so the SDK can proceed.
+Answer what a chat's turn is waiting on. One door for every kind of answer: the body names its `kind`, and a body that carries another kind's fields is a `400`. Only a person answers (`403 person_only` for an agent or a program key).
 
-**Request body:** `ApprovalRequest`
+**Request body:** `SessionAnswerRequest`, one of:
 
 ```json
-{
-  "toolCallId": "tc-abc123",
-  "alwaysAllow": false
-}
+{ "kind": "approve", "toolCallId": "tc-abc123", "alwaysAllow": false }
+{ "kind": "deny", "toolCallId": "tc-abc123", "reason": "Use pnpm prune instead" }
+{ "kind": "approve-batch", "toolCallIds": ["tc-abc123", "tc-def456"] }
+{ "kind": "deny-batch", "toolCallIds": ["tc-abc123", "tc-def456"] }
+{ "kind": "answer", "toolCallId": "tc-abc123", "answers": { "0": "Option A" } }
+{ "kind": "elicitation", "interactionId": "el-1", "action": "accept", "content": { "apiKey": "…" } }
 ```
 
-- `toolCallId` (string, required) - The tool call to approve
-- `alwaysAllow` (boolean, optional) - When `true`, forwards SDK permission suggestions as `updatedPermissions` so the tool pattern is permanently allowed without future prompts
+- `alwaysAllow` forwards the SDK's permission suggestions so the tool pattern is allowed from then on; `alwaysAllowBreadth` (`tool` or `server`) is the pick on a card that could cover a whole MCP server.
+- `reason` (max 1000 chars) is delivered to the agent with the denial and recorded on the durable stream (`interaction_resolved.reasonGiven`). A blank string counts as no reason. Runtimes with no free-text refusal channel (OpenCode) drop it.
+- Away from this computer an `approve` waits for "Confirm it's you" (`428`), bound to the pending request, and an `approve-batch` of more than one is refused (`403 forbidden`).
 
 **Responses:**
 
-- `200` - `{ ok: true }`
+- `200` - `{ ok: true }`, or `{ results: [{ toolCallId, ok }] }` for a batch
 - `400` - Invalid request
-- `404` - No pending interaction for this tool call
-- `409` - Interaction already resolved (`already_resolved`)
-
-### POST /api/sessions/:id/deny
-
-Deny a pending tool call, optionally saying why.
-
-**Request body:** `ApprovalRequest`
-
-```json
-{
-  "toolCallId": "tc-abc123",
-  "reason": "Use pnpm prune instead — that folder is symlinked"
-}
-```
-
-- `toolCallId` (string, required) - The tool call to deny
-- `reason` (string, optional, max 1000 chars) - Why the person refused. Delivered to
-  the agent as the denial message so it can adjust instead of retrying, and recorded on
-  the durable stream (`interaction_resolved.reasonGiven`) so the transcript receipt can
-  say the agent was told why. A blank string counts as no reason. Runtimes whose
-  backend has no free-text refusal channel (OpenCode) drop it and therefore never claim
-  a reason was given.
-
-**Responses:**
-
-- `200` - `{ ok: true }`
-- `400` - Invalid request
-- `404` - No pending interaction for this tool call
-- `409` - Interaction already resolved (`already_resolved`)
-
-### POST /api/sessions/:id/batch-approve
-
-Approve multiple pending tool calls in a single request.
-
-**Request body:** `BatchApprovalRequest`
-
-```json
-{
-  "toolCallIds": ["tc-abc123", "tc-def456", "tc-ghi789"]
-}
-```
-
-**Responses:**
-
-- `200` - `{ results: [{ toolCallId: string, ok: boolean }] }`
-- `400` - Invalid request (empty array or validation error)
-
-### POST /api/sessions/:id/batch-deny
-
-Deny multiple pending tool calls in a single request.
-
-**Request body:** `BatchApprovalRequest`
-
-```json
-{
-  "toolCallIds": ["tc-abc123", "tc-def456"]
-}
-```
-
-**Responses:**
-
-- `200` - `{ results: [{ toolCallId: string, ok: boolean }] }`
-- `400` - Invalid request (empty array or validation error)
+- `403` - `person_only`, `not_from_wifi` or `forbidden`
+- `404` - Nothing of that kind is waiting
+- `409` - Already answered (`already_resolved`)
+- `428` - Confirm it's you first
 
 ### PATCH /api/sessions/:id
 
@@ -764,14 +729,16 @@ Mounted at `/api/tasks` when the scheduler is on (`scheduler.enabled`, default `
 
 | Method | Path                     | Description                                        |
 | ------ | ------------------------ | -------------------------------------------------- |
-| GET    | `/api/tasks`             | List all task definitions                          |
+| GET    | `/api/tasks`             | List task definitions, a page at a time            |
 | POST   | `/api/tasks`             | Create a task definition                           |
 | PATCH  | `/api/tasks/:id`         | Update a task definition                           |
 | DELETE | `/api/tasks/:id`         | Delete a task definition                           |
 | POST   | `/api/tasks/:id/trigger` | Trigger a task run                                 |
-| GET    | `/api/tasks/runs`        | Get run history                                    |
+| GET    | `/api/tasks/runs`        | Run history, a page at a time                      |
 | GET    | `/api/tasks/runs/:id`    | Get a specific run                                 |
 | PATCH  | `/api/tasks/runs/:id`    | Cancel an active run (`{ "status": "cancelled" }`) |
+
+Both lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in. `GET /api/tasks` answers `{ tasks, nextCursor }` in the list's own order, with a plain cursor bound to whether the caller clears the agent bar (a person's rows carry more fields). `GET /api/tasks/runs` takes `scheduleId` and `status` beside them and answers `{ runs, nextCursor }`, newest first on `(createdAt, id)` cut in SQL; its cursor is sealed to the reader (an agent reads only its own and global schedules' runs) and bound to the filters. `offset` is refused by name (`400`); a cursor this list did not give, or one from other filters or another reader, is refused `400`, never read as page one.
 
 Schedules support an optional `agentId` field for agent-linked scheduling. When `agentId` is set, the schedule's CWD is resolved from the agent's registered project path via MeshCore.
 
@@ -836,27 +803,28 @@ Get the agent a folder belongs to: its home, through any checkout of its repo, w
 
 ### POST /api/agents
 
-Create a new agent (writes `.dork/agent.json`).
+Create an agent: make its folder, scaffold it and register it (`createAgentWorkspace`). The app's New Agent flow, `dorkos agent create` and the `create_agent` tool all come here. To turn a folder that is already a project into an agent, register it with `POST /api/mesh/agents` instead.
 
-**Request body:** `CreateAgentRequest`
+**Request body:** `CreateAgentOptions` (without `skipTemplateDownload`), plus `approvedTemplateHash`, `confirmationToken` and `package`
 
 ```json
 {
-  "path": "/path/to/project",
   "name": "my-agent",
-  "description": "Backend API agent",
+  "displayName": "My Agent",
+  "directory": "/path/to/new/folder",
   "runtime": "claude-code"
 }
 ```
 
-Only `path` is required. `name` defaults to the directory basename, `runtime` defaults to `claude-code`.
+`name` is required and kebab-case. A `template` is shown before it lands: a person gets `409 needs_review` and sends back `approvedTemplateHash`; anyone else gets `202 requires_confirmation` and an approval card. A `package` creates a marketplace agent through the installer, and only a person may send one.
 
 **Responses:**
 
-- `201` - Created `AgentManifest`
-- `400` - Validation error
-- `403` - Path outside configured boundary
-- `409` - Agent already exists at this path (returns existing agent)
+- `201` - The created `AgentManifest`, with `_path`
+- `202` - A template waits on a person's approval card
+- `400` - Validation error, or a template and a package together
+- `403` - Path outside configured boundary, or an agent sending a package
+- `409` - The folder is already an agent, or a template needs review
 
 ### PATCH /api/agents/current
 
@@ -952,7 +920,7 @@ Query params: `agentId` (optional), `cursor` (the last page's `nextCursor`, opti
 
 - `200` - `{ entries: PermissionHistoryEntry[], nextCursor: string | null }`
 
-### POST /api/permissions/history/:eventId/undo
+### POST /api/permissions/history/:eventId/reversal
 
 Undo one `permission.changed` event (spec `agent-permissions` D14): every key it moved goes back to its `before`, recorded as one new `permission.changed` with `surface: 'undo'` and `undoOf`. Person-only, like every write.
 
@@ -1302,7 +1270,7 @@ The `config` field is required and replaces the adapter's configuration.
 - `400` - Missing `config` field
 - `404` - Adapter not found (`NOT_FOUND`)
 
-### POST /api/relay/adapters/test
+### POST /api/relay/adapters/config-tests
 
 Test an adapter connection without persisting. Creates a temporary adapter instance, attempts to start it, and reports success or failure.
 
@@ -2010,7 +1978,7 @@ A card carrying that requirement does not claim the card endpoint is closed. A2A
 
 ### GET /.well-known/agent-card.json
 
-Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` path is kept as a legacy alias during the transition.
+Fleet-level Agent Card describing all registered DorkOS agents as a single A2A-compatible agent. This is the standard A2A discovery endpoint (`AGENT_CARD_PATH` in the A2A spec). The pre-spec `/.well-known/agent.json` address was removed; it serves no card.
 
 **Responses:**
 

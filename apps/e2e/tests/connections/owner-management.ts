@@ -3,6 +3,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 import { test } from '../../fixtures/base';
 import { interceptNext } from '@dorkos/test-utils/playwright-routes';
 import { describeViolation, runAxe } from '../../axe.js';
+import { saveConnectorGrants } from '../../fixtures/connector-grants.js';
 import {
   actAsPersonInPage,
   ensureTestOwner,
@@ -367,11 +368,9 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       const read = preview.candidates.find(
         (candidate) => candidate.capabilityClassification === 'read'
       )!;
-      const grant = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/apply`, {
-        data: {
-          previewId: preview.previewId,
-          grants: [{ agentId: seeded.agentId, operationRevisionIds: [read.operationRevisionId] }],
-        },
+      const grant = await saveConnectorGrants(request, harness.apiUrl, {
+        previewId: preview.previewId,
+        grants: [{ agentId: seeded.agentId, operationRevisionIds: [read.operationRevisionId] }],
       });
       expect(grant.ok()).toBe(true);
       let key: ProgramKey | undefined;
@@ -528,11 +527,9 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
         (candidate) => candidate.capabilityClassification === 'read'
       );
       expect(read).toBeTruthy();
-      const apply = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/apply`, {
-        data: {
-          previewId: preview.previewId,
-          grants: [{ agentId: seeded.agentId, operationRevisionIds: [read!.operationRevisionId] }],
-        },
+      const apply = await saveConnectorGrants(request, harness.apiUrl, {
+        previewId: preview.previewId,
+        grants: [{ agentId: seeded.agentId, operationRevisionIds: [read!.operationRevisionId] }],
       });
       expect(apply.ok()).toBe(true);
       const review = await createReview(request, harness.apiUrl, {

@@ -4,7 +4,7 @@
  *
  * This is the path that replaced `POST /api/marketplace/confirmations/:token`:
  * the agent asks, the operator sees the request in `GET /api/approvals/pending`
- * and answers it BY APPROVAL ID through `POST /api/approvals/:id/grant|deny`,
+ * and answers it BY APPROVAL ID through `POST /api/approvals/:id/decision`,
  * and only then does the agent's retry succeed. Deciding by id rather than by
  * token is the point — the agent holds the token, so a decide-by-token route
  * would let a requester approve itself.
@@ -134,8 +134,8 @@ describe('marketplace install → cockpit approval → retry', () => {
 
     // 3. They allow it, by approval id.
     const granted = await request(server)
-      .post(`/api/approvals/${pending.body.approvals[0].approvalId}/grant`)
-      .send();
+      .post(`/api/approvals/${pending.body.approvals[0].approvalId}/decision`)
+      .send({ answer: 'once' });
     expect(granted.status).toBe(200);
     expect(granted.body.outcome).toBe('granted');
 
@@ -166,8 +166,8 @@ describe('marketplace install → cockpit approval → retry', () => {
 
     const pending = await request(server).get('/api/approvals/pending');
     const denied = await request(server)
-      .post(`/api/approvals/${pending.body.approvals[0].approvalId}/deny`)
-      .send({ reason: 'looks sketchy' });
+      .post(`/api/approvals/${pending.body.approvals[0].approvalId}/decision`)
+      .send({ answer: 'deny', reason: 'looks sketchy' });
     expect(denied.status).toBe(200);
 
     const second = await handler({
@@ -209,11 +209,15 @@ describe('marketplace install → cockpit approval → retry', () => {
     const pending = await request(agentServer).get('/api/approvals/pending');
     const approvalId = pending.body.approvals[0].approvalId;
 
-    const selfGrant = await request(agentServer).post(`/api/approvals/${approvalId}/grant`).send();
+    const selfGrant = await request(agentServer)
+      .post(`/api/approvals/${approvalId}/decision`)
+      .send({ answer: 'once' });
     expect(selfGrant.status).toBe(403);
     expect(selfGrant.body.code).toBe('person_only');
 
-    const selfDeny = await request(agentServer).post(`/api/approvals/${approvalId}/deny`).send();
+    const selfDeny = await request(agentServer)
+      .post(`/api/approvals/${approvalId}/decision`)
+      .send({ answer: 'deny' });
     expect(selfDeny.status).toBe(403);
 
     // Still pending, and the retry still cannot install.

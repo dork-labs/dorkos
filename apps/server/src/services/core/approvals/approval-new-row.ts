@@ -1,6 +1,6 @@
 /** Construct a bounded approval row; persistence and publication belong to the service. */
 import { createHash, randomBytes } from 'node:crypto';
-import { ulid } from 'ulidx';
+import { monotonicFactory } from 'ulidx';
 import type { ApprovalRequestInput } from './approval-request-input.js';
 import type { CapabilityDescriptorLookup } from './approval-card.js';
 import { storablePackageRequest, storablePackageDetail } from './approval-completeness.js';
@@ -16,6 +16,11 @@ import { approvalExpiresAt } from './passive-approval.js';
 /** Size of a one-use approval token, in random bytes. */
 export const APPROVAL_TOKEN_BYTES = 16;
 const TOKEN_BYTES = APPROVAL_TOKEN_BYTES;
+/**
+ * Ids that rise in the order rows are made, even within one millisecond, so
+ * the pending list's order (`createdAt`, then id) is the order they were asked.
+ */
+const nextApprovalId = monotonicFactory();
 const hashToken = (token: string) => createHash('sha256').update(token, 'utf8').digest('hex');
 
 /** Sweep caller values while retaining the server-only full request for grant checks. */
@@ -28,7 +33,7 @@ export function newApprovalRow(
   const now = Date.now();
   const descriptor = describeCapability?.(input.capabilityId);
   const row = {
-    id: ulid(),
+    id: nextApprovalId(now),
     tokenHash: hashToken(token),
     capabilityId: input.capabilityId,
     capabilityTitle:

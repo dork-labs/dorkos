@@ -22,6 +22,7 @@ import {
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { ApiEnv } from '../../http/api-chain.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const fixtureTarget = swappableServer();
 
@@ -57,6 +58,11 @@ const probeDomain: CapabilityDomain = {
   ],
 };
 
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([
+  { bearer: 'authorization-secret-value', keyId: 'key-facts', userId: 'user-program' },
+]);
+
 describe('context.request', () => {
   it('hands the handler derived answers, never a cookie or an Authorization value', async () => {
     const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(probeDomain)));
@@ -80,6 +86,21 @@ describe('context.request', () => {
     const everything = JSON.stringify(seen);
     expect(everything).not.toContain('cookie-secret-value');
     expect(everything).not.toContain('authorization-secret-value');
+  });
+  it('never counts a program as the person on a read, with login off (DOR-5313, Security t2d)', async () => {
+    // The answers every person-only read asks: the task list's operator fields
+    // (`clearsAgentBar`), a heartbeat's and a promise's owner details (`accountOwner`).
+    const read = async (headers: Record<string, string>) => {
+      seen = undefined;
+      const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(probeDomain)));
+      expect((await request(server).get('/api/probe-echo').set(headers)).status).toBe(200);
+      return { agentBar: seen!.request!.clearsAgentBar, owner: seen!.request!.accountOwner };
+    };
+    expect(await read({ Authorization: 'Bearer authorization-secret-value' })).toEqual({
+      agentBar: false,
+      owner: false,
+    });
+    expect(await read({})).toEqual({ agentBar: true, owner: true });
   });
   it('takes the front-door and agent-bar answers from the server’s own gate, never a header (DOR-4978)', async () => {
     // Headers a caller could forge to claim the other place, or a session. (A forged

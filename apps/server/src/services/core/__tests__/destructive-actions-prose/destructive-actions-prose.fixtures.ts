@@ -1,4 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
+import { gateViewOf } from '../../capabilities/declarations/gate-action.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -126,7 +127,7 @@ export const MARKER_FILES = ['blog/dorkos-0-8-0.mdx'];
 /** Hand-registered tools that stop and ask. */
 export function destructiveToolNames(): string[] {
   return Object.entries(MCP_TOOL_TIERS)
-    .filter(([, declared]) => declared.tier === 'destructive')
+    .filter(([, declared]) => (declared.tier as string) === 'destructive')
     .map(([name]) => name);
 }
 
@@ -139,7 +140,8 @@ export function destructiveCapabilities(): { id: string; toolName?: string }[] {
   })
     .capabilities.filter((capability) => capability.tier === 'destructive')
     .map((capability) => ({
-      id: capability.id,
+      // The id people know it by: a moved tool keeps its old name (C9a).
+      id: gateViewOf(capability).id,
       ...(capability.surfaces.mcp ? { toolName: capability.surfaces.mcp.toolName } : {}),
     }));
 }

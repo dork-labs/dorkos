@@ -73,6 +73,7 @@ import { wireCoreStores } from './startup/steps/core-stores.js';
 import { wireSessionServices } from './startup/steps/session-services.js';
 import { startTelemetryExtensionsAndRuntimes } from './startup/steps/telemetry-extensions-runtimes.js';
 import { wireRooms } from './startup/steps/rooms.js';
+import { wireMemberDirectory } from './startup/member-directory.js';
 import { startSearchRelayAndMesh } from './startup/steps/search-relay-mesh.js';
 import { wireTeamRoomAndRelayAdapters } from './startup/steps/team-room-relay-adapters.js';
 import { wireConnectorEventsAndApprovals } from './startup/steps/connector-events-approvals.js';
@@ -258,6 +259,7 @@ async function start() {
     workspaceReconcilerLifecycle.start(workspaceReconciler);
     logger.info('[Workspace] WorkspaceManager registered');
   }
+  wireMemberDirectory();
   const upToRooms = { ...upToRuntimes, ...(await wireRooms(refs, upToRuntimes)) };
   const upToMesh = { ...upToRooms, ...(await startSearchRelayAndMesh(refs, upToRooms)) };
   // The first extension scan ran before the agent registry existed, so the

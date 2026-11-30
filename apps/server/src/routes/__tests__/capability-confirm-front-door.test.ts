@@ -214,15 +214,27 @@ describe('Security’s four conditions for the front-door bar (DOR-4978, t1j)', 
     }
   });
 
-  it.each([
-    ['an agent', { 'X-DorkOS-Agent': 'made-up-agent-token' }],
-    ['a program with a key', { Authorization: 'Bearer dork_made_up' }],
-  ])('no agent path: %s is refused person_only, and nothing is held', async (_who, headers) => {
+  it.each([['an agent', { 'X-DorkOS-Agent': 'made-up-agent-token' }]])(
+    'no agent path: %s is refused person_only, and nothing is held',
+    async (_who, headers) => {
+      const body = server();
+      const res = await owner.call('post', PATH).set(headers).send(body);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('person_only');
+      expect(res.body.heldActionId).toBeUndefined();
+      expect(store.has(body.name)).toBe(false);
+    }
+  );
+
+  it('no agent path: a key beside the owner’s session is refused at the gate, and nothing is held', async () => {
+    // Two callers in one request (DOR-5313): the gate answers before any hold.
     const body = server();
-    const res = await owner.call('post', PATH).set(headers).send(body);
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_only');
-    expect(res.body.heldActionId).toBeUndefined();
+    const res = await owner
+      .call('post', PATH)
+      .set('Authorization', 'Bearer dork_made_up')
+      .send(body);
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'Unauthorized', code: 'AUTH_REQUIRED' });
     expect(store.has(body.name)).toBe(false);
   });
 });

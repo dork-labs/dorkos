@@ -1,3 +1,4 @@
+import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { MiddlewareHandler } from 'hono';
@@ -10,7 +11,7 @@ import { verifyRequestAuth } from '../services/core/auth/index.js';
 import { requestSessionRoute } from '../services/core/auth/sessions/session-route.js';
 import { getMcpLocalToken, getMcpLocalTokenPath } from '../services/core/auth/mcp-local-token.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../services/core/external-mcp/tool-security.js';
+import { readOnlyMcpToolNames } from '../services/core/external-mcp/tool-security.js';
 import { readJsonBody, type RequestBodyEnv } from '@dorkos/http-kit';
 
 /**
@@ -37,8 +38,12 @@ export type McpAuthDecision =
       readonly allowed: true;
       /** The person a credential proved, when one did (acceptor 2). */
       readonly user?: RequestUser;
-      /** The caller proved the per-install local token (acceptor 4). */
-      readonly mcpLocalToken?: true;
+      /**
+       * The peer credential that admitted the call, when it was one (acceptors
+       * 1, 3 and 4): the audit names it, never as the owner (spec
+       * `send-to-an-agent` §6.2).
+       */
+      readonly peer?: PeerCredential;
     }
   /** Answer `401` with `body`. */
   | { readonly allowed: false; readonly body: McpAuthRefusalBody };
@@ -68,8 +73,8 @@ export interface McpAuthRequest {
  *   2. A per-user Better Auth API key (or session cookie) via the shared
  *      {@link verifyRequestAuth} — the identity path. When the bearer
  *      is this instance's own local MCP token the API-key half of that check is
- *      skipped (it could not match, and the apiKey plugin logs an untagged
- *      error on the way to saying so); the cookie half still runs, so which
+ *      skipped (it could not match, so the lookup is wasted); the cookie half
+ *      still runs, so which
  *      acceptor allows a request — and the identity recorded for it — is
  *      exactly what it was.
  *   3. Legacy compat window: the not-yet-seeded `config.mcp.apiKey`, accepted
@@ -87,7 +92,7 @@ export interface McpAuthRequest {
  *     local token (acceptor 4) still works there, but nothing is tokenless.
  *   - **At this computer, `'mcp'`:** the capability carve-out on the parsed JSON-RPC
  *     body — discovery/handshake methods and read-only `tools/call`s
- *     ({@link READ_ONLY_MCP_TOOL_NAMES}) pass tokenless; everything else
+ *     ({@link readOnlyMcpToolNames}, empty until boot binds the registry) pass tokenless; everything else
  *     (mutating tools, `resources/read`, unknown methods, a batch with any
  *     guarded element, an unparseable body) is 401. **Fail-closed.**
  *   - **At this computer, `'a2a'`:** `GET` (agent-card discovery) passes; `POST`
@@ -122,7 +127,9 @@ export async function decideMcpAuth(
   const asksForKey = access !== 'open' && !sealed;
 
   // 1. Static env override — exact match, highest priority, un-revocable.
-  if (envKey && token && constantTimeEquals(token, envKey)) return { allowed: true };
+  if (envKey && token && constantTimeEquals(token, envKey)) {
+    return { allowed: true, peer: 'override-key' };
+  }
 
   // Acceptor 4's own test, hoisted so acceptor 2 can be told what this bearer
   // is — same `!asksForKey` gate and same read (`getMcpLocalToken()` reads
@@ -135,9 +142,8 @@ export async function decideMcpAuth(
   //
   // The local token is minted into a `0600` file and never written to the
   // `apikey` table, so it provably cannot verify as a per-user Better Auth
-  // key. Saying so skips a lookup that could only fail — and whose failure the
-  // apiKey plugin logs as its own untagged `error` line, roughly four per
-  // agent turn on a runtime that reaches `/mcp` over a wire. The
+  // key. Saying so skips a lookup that could only fail, roughly four per agent
+  // turn on a runtime that reaches `/mcp` over a wire. The
   // cookie half of the verifier still runs, so the identity recorded below is
   // unchanged. The legacy `config.mcp.apiKey` gets no such hint on purpose:
   // `seedLegacyMcpApiKey` stores that exact value AS a Better Auth key, so
@@ -159,14 +165,16 @@ export async function decideMcpAuth(
   if (identity) return { allowed: true, user: identity };
 
   // 3. Legacy compat window — the not-yet-seeded global config key.
-  if (legacyKey && token && constantTimeEquals(token, legacyKey)) return { allowed: true };
+  if (legacyKey && token && constantTimeEquals(token, legacyKey)) {
+    return { allowed: true, peer: 'legacy-key' };
+  }
 
   // 4. Per-instance local token. Its `!asksForKey` gate (ADR-0320: the token
   //    is inactive wherever the caller is asked for a key, yielding to per-user keys) lives in
   //    `localToken` above, which is where acceptor 2 needed the same answer.
   //    Named for the audit log: this caller proved the per-install local
   //    token, which is neither a person's key nor an agent's token.
-  if (bearerIsLocalToken) return { allowed: true, mcpLocalToken: true };
+  if (bearerIsLocalToken) return { allowed: true, peer: 'local-token' };
 
   // ── No acceptor matched ──────────────────────────────────────────────────
   const refused = { allowed: false, body: unauthorizedBody(surface, !asksForKey) } as const;
@@ -186,8 +194,8 @@ export type McpAuthEnv = RequestBodyEnv & {
   Variables: {
     /** Who a credential proved: the session gate's slot, filled here too. */
     user?: RequestUser;
-    /** Set when the caller proved the local token; the audit actor reads it. */
-    mcpLocalToken?: boolean;
+    /** The peer credential that admitted the call, if one did; the audit actor reads it. */
+    mcpPeer?: PeerCredential;
   };
 };
 /** A query parameter that looks like a credential: refused on /mcp and /a2a (DOR-3650). */
@@ -218,7 +226,7 @@ export function honoMcpAuth(surface: McpAuthSurface): MiddlewareHandler<McpAuthE
     });
     if (!decision.allowed) return c.json(decision.body, 401);
     if (decision.user) c.set('user', decision.user);
-    if (decision.mcpLocalToken) c.set('mcpLocalToken', true);
+    if (decision.peer) c.set('mcpPeer', decision.peer);
     await next();
   };
 }
@@ -259,7 +267,7 @@ function classifyMcpMessage(msg: unknown): boolean {
       typeof params === 'object' && params !== null
         ? (params as { name?: unknown }).name
         : undefined;
-    return typeof name === 'string' && READ_ONLY_MCP_TOOL_NAMES.has(name);
+    return typeof name === 'string' && readOnlyMcpToolNames().has(name);
   }
   return false;
 }

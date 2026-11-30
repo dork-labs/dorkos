@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
+import { pendingApprovalIds } from './pending-approvals';
 
 /**
  * Where this helper's agents live — inside the repo's gitignored `.temp`, and
@@ -315,21 +316,23 @@ export class TeamRoomApi {
   }
 
   /**
-   * Create an agent through the route the cockpit's own "Add agent" uses, which
-   * is also the route that seats it in #team.
+   * Create an agent through the route the app's own "New agent" flow uses,
+   * `POST /api/agents`, which also seats it in #team.
    *
-   * **Deliberately `POST /api/agents` and not `POST /api/mesh/agents`.** Only the
-   * former notifies the `agent-created` seam that calls `joinTeamRoom`, so only
-   * the former puts the new agent in the room without a restart. See this file's
-   * spec for the note about the other route.
+   * **Deliberately not `POST /api/mesh/agents`.** Both seat the agent in #team,
+   * but registering a folder is DorkOS catching up on its own records and is
+   * not announced as a moment; only a creation is (DOR-1042), and the moments
+   * test in `team-room.spec.ts` needs that announcement.
    *
    * @param name - Display name, which is also the `@handle` a mention uses.
    */
   async createAgent(name: string): Promise<TeamAgent> {
-    const path = join(this.agentRoot, name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
-    await mkdir(path, { recursive: true });
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const path = join(this.agentRoot, slug);
+    // The parent only: creation makes the agent's own folder.
+    await mkdir(this.agentRoot, { recursive: true });
     const res = await this.request.post('/api/agents', {
-      data: { path, name, runtime: 'claude-code' },
+      data: { name: slug, displayName: name, directory: path, runtime: 'claude-code' },
     });
     if (!res.ok()) {
       // A 403 is always the boundary — see `rooms-api.ts`'s registerAgent for
@@ -413,10 +416,7 @@ export class TeamRoomApi {
 
   /** The ids still waiting on a person. */
   async pendingApprovalIds(): Promise<string[]> {
-    const res = await this.request.get('/api/approvals/pending');
-    if (!res.ok()) throw new Error(`Could not read approvals: ${await res.text()}`);
-    const { approvals } = (await res.json()) as { approvals: { approvalId: string }[] };
-    return approvals.map((approval) => approval.approvalId);
+    return pendingApprovalIds(this.request);
   }
 
   /**
@@ -450,9 +450,14 @@ export class TeamRoomApi {
     );
     // Tasks can be switched off on a server, and then the app reads no
     // schedules at all — so a refused read here is "none waiting", not an error.
-    const tasksRes = await this.request.get('/api/tasks');
+    // One page of 200 (DOR-4982) holds every schedule a test install makes.
+    const tasksRes = await this.request.get('/api/tasks?limit=200');
     const tasks = tasksRes.ok()
-      ? ((await tasksRes.json()) as { status: string; enabled: boolean; origin: string | null }[])
+      ? (
+          (await tasksRes.json()) as {
+            tasks: { status: string; enabled: boolean; origin: string | null }[];
+          }
+        ).tasks
       : [];
     // The app's own rule (`isScheduleAwaitingApproval`): a shipped-off file
     // schedule parked for approval is not asking to run.
@@ -636,7 +641,7 @@ export class TeamRoomApi {
     }
     for (const approvalId of this.seededApprovalIds) {
       await this.request
-        .post(`/api/approvals/${approvalId}/deny`, { data: { reason: 'e2e teardown' } })
+        .post(`/api/approvals/${approvalId}/decision`, { data: { answer: 'deny' } })
         .catch(() => {});
     }
     for (const id of this.agentIds) {

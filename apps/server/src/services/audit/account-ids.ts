@@ -12,6 +12,8 @@
  * | An agent the mesh does not know        | `unregistered:` + 16 hex of sha256(path)           |
  * | A caller that presented an agent token DorkOS could not resolve | `unidentified`             |
  * | A signed-in person                     | their account id                                   |
+ * | A program (a per-user API key)         | its owner's account id, with the key's id as `programId` |
+ * | A peer credential (the MCP override key, the local MCP token, the legacy MCP key) | `peer:<credential>` |
  * | The owner at this computer, login off  | the owner account's id when one exists, else `install:<install id>` |
  * | DorkOS itself                          | `system`                                           |
  *
@@ -28,8 +30,9 @@
  */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { agents, eq, type Db } from '@dorkos/db';
+import { agents, apikey, eq, type Db } from '@dorkos/db';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import type { PeerCredential } from '../core/capabilities/context/caller.js';
 
 /** The account id DorkOS itself acts under. */
 export const SYSTEM_ACCOUNT_ID = 'system';
@@ -49,6 +52,24 @@ export interface AccountIdDeps {
 
 /** The name the log gives the owner when no account names them. */
 const OWNER_NAME = 'Owner';
+
+/** What the log calls each peer credential (spec `send-to-an-agent` §6.2). */
+const PEER_NAMES: Readonly<Record<PeerCredential, string>> = {
+  'override-key': 'MCP override key',
+  'local-token': 'Local MCP token',
+  'legacy-key': 'Legacy MCP key',
+};
+
+/**
+ * A program's name as the owner sees it: the key's own name, else
+ * "Program <start>" from the key's stored first characters.
+ *
+ * @param key - The key's stored name and first characters.
+ */
+export function programName(key: { name: string | null; start: string | null }): string {
+  if (key.name?.trim()) return key.name.trim();
+  return key.start ? `Program ${key.start}` : 'Program';
+}
 
 /**
  * Resolves who acted into a stable {@link AuditActor}.
@@ -104,6 +125,37 @@ export class AccountIds {
     return owner && owner.id === userId
       ? this.owner()
       : { accountId: userId, kind: 'person', name: 'Person' };
+  }
+
+  /**
+   * A program: a call made with one of a person's API keys, named as the
+   * program and never as the person (spec `send-to-an-agent` §8.4). The
+   * account is the key's owner; the key's id is `programId`.
+   *
+   * @param userId - The account that owns the key.
+   * @param keyId - The key's record id.
+   */
+  program(userId: string, keyId: string): AuditActor {
+    const key = this.deps.db
+      .select({ name: apikey.name, start: apikey.start })
+      .from(apikey)
+      .where(eq(apikey.id, keyId))
+      .get();
+    return {
+      accountId: userId,
+      kind: 'program',
+      name: programName(key ?? { name: null, start: null }),
+      programId: keyId,
+    };
+  }
+
+  /**
+   * A peer credential, named for what it is (spec `send-to-an-agent` §6.2).
+   *
+   * @param credential - Which one.
+   */
+  peer(credential: PeerCredential): AuditActor {
+    return { accountId: `peer:${credential}`, kind: 'external', name: PEER_NAMES[credential] };
   }
 
   /**

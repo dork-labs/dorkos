@@ -1,11 +1,76 @@
 /**
  * The sample input each capability gets in the conformance suite
  * (`capability-conformance.test.ts`): one per id whose input `{}` would not
- * parse, chosen so the call reaches its gate or its handler. Kept beside the
- * suite so the suite file stays under its line budget.
+ * parse, chosen so the call reaches its gate or its handler, and the deps of
+ * the domains its boot registry carries only for their REST paths. Kept beside
+ * the suite so the suite file stays under its line budget.
  *
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
+import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
+
+/**
+ * Fake operator service handles: only the methods the invoked handlers call.
+ * Relay and a chat-connection manager run, so the trace and chat-connection
+ * tools, which `require` them (C9b), are composed, listed and checked like
+ * every other capability.
+ *
+ * @param sandboxCwd - The sandbox folder the operator tools may touch.
+ */
+export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
+  return {
+    defaultCwd: sandboxCwd,
+    transcriptReader: {},
+    activityService: { list: async () => ({ items: [], nextCursor: null }) },
+    runtimeRegistry: { listRuntimes: () => [] },
+    meshCore: {
+      listWithPaths: () => [],
+      getStatus: () => ({ totalAgents: 0, byProject: {} }),
+      getTopology: () => ({ callerNamespace: '*', namespaces: [], accessRules: [] }),
+    },
+    adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
+    relayCore: {},
+    traceStore: {
+      getSpanByMessageId: () => undefined,
+      getMetrics: () => ({ totalMessages: 0 }),
+    },
+  } as unknown as AgentToolDeps;
+}
+
+import type { CapabilityDeps } from '../capability-definition.js';
+
+/**
+ * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
+ * parity check sees them. Kept here so the suite file stays under its line budget.
+ *
+ * @returns The chat, audit and pause domains' deps, each answering on its own.
+ */
+export function conformanceRestDeps(): Pick<
+  CapabilityDeps,
+  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps'
+> {
+  return {
+    // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
+    chatMessageDeps: { service: {} as never, read: {} as never },
+    // `GET /api/audit/integrity` (spec `audit-trail`).
+    auditDeps: {
+      log: {
+        verify: () => ({ ok: true, checked: 0, lastSeq: 0, lastHash: '0'.repeat(64) }),
+        query: () => ({ events: [], more: false }),
+        getWithLinks: () => undefined,
+        timeline: () => ({ events: [], more: false }),
+      },
+    },
+    // `/api/agents/{agentId}/pause|resume` and `/api/agents/pauses` (spec `audit-trail` PR5).
+    agentPauseDeps: {
+      pauses: {
+        pause: async () => ({ agentId: 'a', paused: true, changed: true }),
+        resume: () => ({ agentId: 'a', paused: false, changed: true }),
+        list: () => [],
+      },
+    },
+  };
+}
 
 /** What the samples need from the suite's own world. */
 export interface ConformanceSampleWorld {
@@ -28,6 +93,24 @@ export function conformanceSampleInputs(
 ): Record<string, Record<string, unknown>> {
   return {
     'operator.update_agent': { cwd: fixture.sandboxCwd, displayName: 'Conformance' },
+    // The tasks tools (C9a): the smallest valid call of each; the registry composes no task
+    // store here, so each answers that Tasks is off, or its gate refuses it first.
+    'tasks.create_task': { name: 'Conformance', prompt: 'x', reason: 'conformance' },
+    'tasks.update_task': { id: 'conformance-task' },
+    'tasks.delete_task': { id: 'conformance-task' },
+    'tasks.get_run_history': { schedule_id: 'conformance-task' },
+    // The chat-connection tools (C9b): the registry composes no chat-connection manager,
+    // so each answers that chat connections are off.
+    'relay.enable_adapter': { id: 'conformance-connection' },
+    'relay.disable_adapter': { id: 'conformance-connection' },
+    // The trace tools (C9b): the stub store holds no trace, so the read answers that.
+    'relay.get_trace': { messageId: 'conformance-message' },
+    // The agent directory tools (C9b): the smallest valid call of each.
+    'mesh.discover_agents': { roots: [fixture.sandboxCwd] },
+    'mesh.register_folder': { path: fixture.sandboxCwd },
+    'mesh.deny_path': { path: fixture.sandboxCwd },
+    'mesh.unregister_agent': { agentId: 'conformance-agent' },
+    'mesh.inspect_agent': { agentId: 'conformance-agent' },
     // Destructive, and `nopeContent` is REQUIRED — a fixture without it fails the
     // Zod parse before the gate ever runs, which would read as "the gate did not
     // refuse this" (DOR-1698).
@@ -93,6 +176,9 @@ export function conformanceSampleInputs(
     // `CHAT_ID_INVALID` without reading a store.
     'sessions.get_runtime_type': { id: 'conformance-not-a-chat-id' },
     'sessions.get_settings': { id: 'conformance-not-a-chat-id' },
+    'sessions.interrupt': { id: 'conformance-not-a-chat-id' },
+    'sessions.stop_task': { id: 'conformance-not-a-chat-id', taskId: 'conformance-task' },
+    'sessions.queue': { id: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.
@@ -102,6 +188,8 @@ export function conformanceSampleInputs(
     'todos.confirm_promise': { id: 'conformance-no-such-promise', answer: 'yes' },
     // A folder that is not there, so the handler answers its own `FOLDER_MISSING`.
     'directory.browse': { path: '/conformance-no-such-folder' },
+    // Valid input; the person bar refuses the anonymous call before it runs.
+    'directory.create': { parentPath: '/conformance-no-such-folder', folderName: 'conformance' },
     // Paths outside the boundary, so each answers its own path refusal.
     'diff.baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
     'diff.advance_baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
@@ -136,6 +224,8 @@ export function conformanceSampleInputs(
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },
     'runtimes.key_status': { type: 'claude-code' },
+    // A chat id that does not parse, so the debug read answers its own `DEBUG_CHAT_ID_INVALID`.
+    'debug.chat_spine': { sessionId: 'conformance-not-a-chat-id' },
     // One agent's reads and a persona move on `/api/agents/*` (DOR-4978). The person-only
     // ones refuse the anonymous call before they run; the permission reads answer that
     // DorkOS is still starting (no reader set).
@@ -157,6 +247,10 @@ export function conformanceSampleInputs(
       connection: { transport: 'stdio', command: 'npx', args: ['-y', 'conformance-mcp@1.0.0'] },
     },
     'mcp.remove_global_server': { name: 'conformance-srv' },
+    // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
+    'program.create': { name: 'Conformance' },
+    'program.update': { programId: 'conformance-key', name: 'Conformance' },
+    'program.revoke': { programId: 'conformance-key' },
     // Behind the account-decision bar: refused before the handler without the mount's proof.
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },
@@ -181,6 +275,10 @@ export function conformanceSampleInputs(
     'connectors.list_session_connections': { sessionId: 'conformance-session' },
     'connectors.list_reviews': {},
     'connectors.list_exclusions': { connectionId: 'conformance-connection' },
+    'connectors.list_connections': {},
+    'connectors.get_connection': { connectionId: 'conformance-connection' },
+    'connectors.disconnect_connection': { connectionId: 'conformance-connection' },
+    'connectors.pause_connection': { connectionId: 'conformance-connection' },
     // Behind the person bar: refused before the handler without the mount's pass.
     'extensions.dismiss_approval': {
       id: 'conformance-ext',
@@ -201,6 +299,11 @@ export function conformanceSampleInputs(
     'runs.chat_runs': { id: '00000000-0000-4000-8000-0000000c0a55' },
     // An agent or chat is required. No agent is registered and no work graph is
     // installed here, so each answers its own `WORK_GRAPH_AGENT_NOT_FOUND` or `NOT_READY`.
+    // The chat domain (DOR-3040): no calling chat here, so each one refuses.
+    'chat.send': { to: 'conformance-chat', message: 'A probe.' },
+    'chat.read': { chat: 'conformance-chat' },
+    'chat.stop': { chat: 'conformance-chat' },
+    'chat.view_received_message': { messageId: 'conformance-message' },
     'work-graph.agent_chats': { agentId: '01JCONFORMANCEAGENT0000000' },
     'work-graph.agent_work': { agentId: '01JCONFORMANCEAGENT0000000' },
     'work-graph.chat_tree': { chatId: 'conformance-chat' },

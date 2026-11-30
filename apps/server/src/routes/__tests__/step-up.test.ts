@@ -60,7 +60,6 @@ import { holdForStepUp } from '../step-up-guard.js';
 import { createStepUpRoutes, extensionRiskError, type StepUpRouteDeps } from '../step-up.js';
 import { StepUpRiskLedger } from '../../services/extensions/step-up/step-up-risk-ledger.js';
 import { mintPageStamp } from '../../services/extensions/step-up/page-stamp.js';
-import { sheetAfterRead0140 } from './fixtures/step-up-sheet-0.140.1.js';
 import {
   currentStepUpExtensionRisks,
   setStepUpExtensionRiskInputs,
@@ -423,20 +422,15 @@ describe('while a loaded mini app is in an agent’s folder or changed', () => {
     deps.extensionRisks = () => [];
     const res = await confirm(id, PASSWORD);
     expect(res.status).toBe(409);
-    // Named for what it is (DOR-5086). With no page stamp, in the shape a page
-    // from before the names reads, whose "Sign in again" reloads it.
-    expect(res.body).toMatchObject({
-      code: 'extension-risk',
-      blockedBy: [],
-      stale: 'stale-sign-in',
-    });
-    expect(res.body.error).toMatch(/Sign in again/);
+    // Named for what it is (DOR-5086), with or without a page stamp.
+    expect(res.body).toMatchObject({ code: 'stale_sign_in', stale: 'stale-sign-in' });
+    expect(res.body.detail).toMatch(/Sign in again/);
     const view = await request(app({ user: SESSION_A })).get(`/api/step-up/${id}`);
     expect(view.body).toMatchObject({
-      passwordUnavailable: 'extension-risk',
-      blockedBy: [],
+      passwordUnavailable: 'stale-sign-in',
       stale: 'stale-sign-in',
     });
+    expect(view.body).not.toHaveProperty('blockedBy');
     expect(commit).not.toHaveBeenCalled();
     expect(deps.checkPassword).not.toHaveBeenCalled();
   });
@@ -876,7 +870,7 @@ describe('a page from before a mini app risk cleared (DOR-5026)', () => {
   it('refuses a confirm with no stamp, the desktop window’s included, and a forged one', async () => {
     riskCleared(deps.riskLedger as StepUpRiskLedger);
     const none = await confirmFrom(await hold({ user: SESSION_NEW }), COOKIE_NEW);
-    expect(none.body).toMatchObject({ code: 'extension-risk', stale: 'stale-page' });
+    expect(none.body).toMatchObject({ code: 'stale_page', stale: 'stale-page' });
     const forged = await confirmFrom(
       await hold({ user: SESSION_NEW }),
       COOKIE_NEW,
@@ -949,42 +943,19 @@ describe('a confirm on a ledger that opened with a clear, no mini app risk ever 
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it('refuses the read of a page with no stamp (open across the update) with words that say reload', async () => {
+  it('answers a call with no page stamp as it answers a page from before the clear (DOR-5089)', async () => {
     const id = await hold({ user: SESSION_NEW });
     const view = await request(app({ user: SESSION_NEW }))
       .get(`/api/step-up/${id}`)
       .set('Cookie', COOKIE);
-    // A refused read is the one answer whose words that page's sheet shows, with only Close.
-    expect(view.status).toBe(409);
-    expect(view.body).toEqual({
-      error: 'DorkOS changed after this page opened. Reload it, then try again.',
-      code: 'extension-risk',
-      stale: 'stale-page',
-    });
+    expect(view.status).toBe(200);
+    expect(view.body).toMatchObject({ methods: [], passwordUnavailable: 'stale-page' });
     const res = await confirmFrom(id);
     expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({ code: 'extension-risk', blockedBy: [], stale: 'stale-page' });
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(res.body).toMatchObject({ code: 'stale_page', stale: 'stale-page' });
+    expect(res.body).not.toHaveProperty('error');
     expect(commit).not.toHaveBeenCalled();
-  });
-
-  it('shows a 0.140.1 tab the reload words, with only Close, and never its "Sign in again" (DOR-5086)', async () => {
-    const id = await hold({ user: SESSION_NEW });
-    const read = await request(app({ user: SESSION_NEW }))
-      .get(`/api/step-up/${id}`)
-      .set('Cookie', COOKIE);
-    expect(sheetAfterRead0140(read.status, read.body)).toEqual({
-      kind: 'ended',
-      message: 'DorkOS changed after this page opened. Reload it, then try again.',
-    });
-    // The 200 answer 0.141.0 gave first drew that page's "Sign in again" card,
-    // which signs in without reloading and comes back here: the loop this ends.
-    expect(
-      sheetAfterRead0140(200, {
-        passwordUnavailable: 'extension-risk',
-        blockedBy: [],
-        stale: 'stale-page',
-      })
-    ).toEqual({ kind: 'view', passwordUnavailable: 'extension-risk', blockedBy: [] });
   });
 
   // The Mac app's window sends the app window's page stamp on every call

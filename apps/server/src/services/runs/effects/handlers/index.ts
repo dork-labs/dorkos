@@ -8,6 +8,7 @@
 import type { EffectHandlers } from '../worker.js';
 import { notifyPersonHandler, type NotifyPersonDeps } from './notify-person.js';
 import type { WakeChatDeps } from './wake-chat.js';
+import { roomOutboxHandlers } from './room-outboxes.js';
 
 /**
  * What the handlers need from the rest of the server, handed in at startup.
@@ -21,5 +22,5 @@ export type EffectHandlerDeps = NotifyPersonDeps & Pick<WakeChatDeps, 'chatExist
  * @param deps - What the handlers need from the rest of the server.
  */
 export function effectHandlers(deps: EffectHandlerDeps = {}): EffectHandlers {
-  return { notify_person: notifyPersonHandler(deps) };
+  return { notify_person: notifyPersonHandler(deps), ...roomOutboxHandlers() };
 }

@@ -1,9 +1,9 @@
 /**
- * The work graph's composition (DOR-5264): what `work-graph.record-pr` reads
- * from the rest of the server, the process token port that tells it which
- * chat a token's process runs, the worktrees the workspace service makes for a
- * chat (DOR-5265), the to-dos agents make in a chat (DOR-5266), and each
- * claim and end of one (DOR-4972). All are
+ * The work graph's composition (DOR-5264): what `work-graph.record-pr` and the
+ * `chat-turn` caller bar (DOR-3040) read from the rest of the server, the
+ * process token port that tells them which chat a token's process runs, the
+ * worktrees the workspace service makes for a chat (DOR-5265), the to-dos
+ * agents make in a chat (DOR-5266), and each claim and end of one (DOR-4972). All are
  * composed here, at the root, so the work graph, the workspace service, the
  * to-dos and the runtimes import none of the domains they read (the services
  * import boundary, DOR-4924, and the computer wall, spec
@@ -74,18 +74,19 @@ export function wireClaimLinks(): () => void {
 }
 
 /**
- * What `work-graph.record-pr` reads, over the live server: the run record, the
- * chat's projector, the chat's recorded agent and the running turn's marks.
- * Every read happens at call time.
+ * What the chat-turn check reads, over the live server: the run record, the
+ * chat's projector and the chat's recorded agent. `work-graph.record-pr` and
+ * the `chat-turn` caller bar both run it (DOR-5264, DOR-3040), and
+ * `work-graph.record-pr` reads the link store and the running turn's marks
+ * besides. Every read happens at call time.
  *
  * @param meshCore - The agent registry, read at call time since it starts later in boot.
- * @returns The `workGraphDeps` the capability registry is composed with.
+ * @returns The `chatTurnDeps` and `workGraphDeps` the capability registry is composed with.
  */
-export function workGraphCapabilityDeps(
+export function chatTurnCapabilityDeps(
   meshCore: () => MeshCore | undefined
-): NonNullable<CapabilityDeps['workGraphDeps']> {
-  return {
-    store: getWorkLinkStore,
+): Required<Pick<CapabilityDeps, 'chatTurnDeps' | 'workGraphDeps'>> {
+  const chatTurnDeps: NonNullable<CapabilityDeps['chatTurnDeps']> = {
     agentIdForPath: (agentPath) => meshCore()?.getByPath(agentPath)?.id,
     resolveChat: (chatId) => getWorkLinkStore()?.resolveRekey(chatId) ?? chatId,
     liveRun: (chatId) => {
@@ -97,6 +98,9 @@ export function workGraphCapabilityDeps(
       return lifecycle === 'streaming' || lifecycle === 'blocked';
     },
     chatAgentPath: sessionAgentById,
-    marksOf,
+  };
+  return {
+    chatTurnDeps,
+    workGraphDeps: { ...chatTurnDeps, store: getWorkLinkStore, marksOf },
   };
 }

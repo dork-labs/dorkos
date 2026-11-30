@@ -210,12 +210,24 @@ export function bindingChanged(c: Context<ApiEnv>): Response {
   });
 }
 
+/** The refusal for a move sent with other changes. */
+const MOVE_ALONE = 'Send agentId on its own to move a chat route, with no other change.';
+
+/**
+ * Whether a body asks to point the route at another agent.
+ *
+ * @param body - The request body, before validation.
+ */
+function isMoveBody(body: unknown): body is Record<string, unknown> {
+  return typeof body === 'object' && body !== null && Object.hasOwn(body, 'agentId');
+}
+
 /**
  * Mount the chat-route writes, each run at once or held for the owner when it raises.
  *
  * @param router - The adapter routes' router.
  * @param adapterManager - Where the stored route is read for a change's direction.
- * @param writes - The create, move and update handlers.
+ * @param writes - The create, move and update handlers. A move is `PATCH {agentId}`.
  */
 export function registerBindingWrites(
   router: Hono<ApiEnv>,
@@ -235,21 +247,25 @@ export function registerBindingWrites(
       () => createBinding(c)
     )
   );
-  // Pointing a chat at another agent is always held: it decides who answers that chat.
-  router.post('/bindings/:id/move', (c) =>
-    holdBindingRaise(
-      c,
-      true,
-      {
-        target: c.req.param('id'),
-        input: readJsonBody(c),
-        reason: 'Point this chat connection at another agent.',
-      },
-      () => moveBinding(c)
-    )
-  );
   router.patch('/bindings/:id', (c) => {
     const body = readJsonBody(c);
+    // `{ agentId }` points the chat at another agent, and is always held: it
+    // decides who answers that chat. It is the whole body, never mixed with a change.
+    if (isMoveBody(body)) {
+      if (Object.keys(body).length !== 1) {
+        return problem(c, 'invalid_request', { detail: MOVE_ALONE });
+      }
+      return holdBindingRaise(
+        c,
+        true,
+        {
+          target: c.req.param('id'),
+          input: body,
+          reason: 'Point this chat connection at another agent.',
+        },
+        () => moveBinding(c)
+      );
+    }
     const existing = adapterManager.getBindingStore()?.getById(c.req.param('id'));
     const raises = bindingUpdateRaises(existing, body);
     return holdBindingRaise(

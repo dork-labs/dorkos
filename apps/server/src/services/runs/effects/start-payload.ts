@@ -4,40 +4,52 @@
  * handler can build the computer face's request after a restart. References,
  * settings and DorkOS copy only: the words stay where their caller keeps them
  * (`turn-port.ts`), and who the turn is for, what started it, where its words wait and
- * its deadline are the run's own columns.
+ * its deadline are the run's own columns. The one exception is a composer's
+ * words that have no row yet, kept as `content` for a while (`composer-words.ts`,
+ * §3.7): the schema reads past them and strips them, so no parse ever sees them.
  *
  * @module services/runs/effects/start-payload
  */
 import { z } from 'zod';
-import { StartTurnInputSchema, type StartTurnInput } from '@dorkos/shared/turn-port';
+import {
+  RoomTurnSchema,
+  StartTurnInputSchema,
+  type StartTurnInput,
+} from '@dorkos/shared/turn-port';
 
 const fields = StartTurnInputSchema.shape;
 
-/** The payload, parsed with the port's own field schemas. */
-export const StartPayloadSchema = z.strictObject({
-  cwd: fields.cwd,
-  tier: fields.tier,
-  originRef: fields.originRef,
-  permissionCeiling: fields.permissionCeiling,
-  systemPromptAppend: fields.systemPromptAppend,
-  additionalDirectories: fields.additionalDirectories,
-  prepare: fields.prepare,
-  settings: fields.settings,
-  seedContext: fields.seedContext,
-  accountHint: fields.accountHint,
-  runtime: fields.runtime,
-  unattended: fields.unattended,
-  carriedMarks: fields.carriedMarks,
-  task: fields.task,
-  continuationHold: fields.continuationHold,
-  approvalVerdict: fields.approvalVerdict,
-  relay: fields.relay,
-  launcher: fields.launcher,
-  newDirectChat: fields.newDirectChat,
-});
+/** The payload, parsed with the port's own field schemas; kept words are stripped. */
+export const StartPayloadSchema = z
+  .strictObject({
+    cwd: fields.cwd,
+    tier: fields.tier,
+    originRef: fields.originRef,
+    permissionCeiling: fields.permissionCeiling,
+    systemPromptAppend: fields.systemPromptAppend,
+    additionalDirectories: fields.additionalDirectories,
+    prepare: fields.prepare,
+    settings: fields.settings,
+    seedContext: fields.seedContext,
+    accountHint: fields.accountHint,
+    runtime: fields.runtime,
+    unattended: fields.unattended,
+    carriedMarks: fields.carriedMarks,
+    task: fields.task,
+    continuationHold: fields.continuationHold,
+    approvalVerdict: fields.approvalVerdict,
+    relay: fields.relay,
+    launcher: fields.launcher,
+    newDirectChat: fields.newDirectChat,
+    // A room turn's fields, saved without its context, which stays in this process (T10).
+    room: RoomTurnSchema.omit({ context: true }).optional(),
+    endIfBusy: StartTurnInputSchema.shape.endIfBusy,
+    content: fields.content.optional(),
+  })
+  .transform(({ content: _content, ...payload }) => payload);
 
 /** A `start_turn` effect's payload. See {@link StartPayloadSchema}. */
-export type StartPayload = z.infer<typeof StartPayloadSchema>;
+export type StartPayload = z.output<typeof StartPayloadSchema>;
 
 /**
  * The payload a start saves: every turn option the run's columns do not hold.
@@ -54,7 +66,10 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
     notAfter: _notAfter,
     startKey: _startKey,
     askedByRef: _askedByRef,
+    room,
     ...payload
   } = start;
-  return payload;
+  if (!room) return payload;
+  const { context: _context, ...saved } = room;
+  return { ...payload, room: saved };
 }

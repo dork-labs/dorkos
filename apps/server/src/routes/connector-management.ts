@@ -1,5 +1,4 @@
 /** Owner review and exact permission-reconciliation HTTP boundary for connectors. */
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
@@ -20,7 +19,6 @@ import {
   invalidCursor,
   isInvalidCursor,
 } from '../services/core/capabilities/capability-definition.js';
-import { verifyRequestAuth, type RequestUser } from '../services/core/auth/session-gate.js';
 import {
   ConnectorManagementReviewError,
   type ConnectorManagementReviewRequester,
@@ -89,10 +87,6 @@ export interface ConnectorManagementRouterDeps extends ConnectorOwnerBoundaryDep
    * ledger rows (Security M1 on #3575).
    */
   readonly agentApprovals?: (requestId: string) => { approvedBy?: ConnectorAgentApproval };
-  /** Request verifier used when login-off middleware did not populate an API-key user. */
-  readonly verifyUser?: (
-    req: Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>
-  ) => Promise<RequestUser | null>;
 }
 
 /** The 401 for a program that did not prove a verified API key. */
@@ -121,18 +115,15 @@ async function resolveReviewRequester(
       'Agents and approval tokens can’t make account decisions.'
     );
   }
-  const existing = requestUser(c);
-  const { headers } = c.env.incoming;
-  if (headers.authorization !== undefined) {
-    const verifier = deps.verifyUser ?? verifyRequestAuth;
-    const user =
-      existing?.credential === 'api-key' ? existing : await verifier(honoRequestFacts(c));
-    if (user?.credential !== 'api-key' || !user.credentialId) return programKeyRequired(c);
+  // The session gate verified any key in every posture (DOR-5313): a request
+  // that carries one and reaches here is the program it names.
+  const user = requestUser(c);
+  if (user?.credential === 'api-key') {
+    if (!user.credentialId) return programKeyRequired(c);
     const owner = deps.resolveOwner(user);
     if (!owner) return ownerUnverified(c);
     return { kind: 'program', requesterId: user.credentialId, owner };
   }
-  if (existing?.credential === 'api-key') return programKeyRequired(c);
   const owner = resolveConnectorOperator(c, deps);
   if (owner instanceof Response) return owner;
   return { kind: 'operator', requesterId: ownerId(owner), owner };
@@ -305,7 +296,7 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
     }
   });
 
-  router.post('/reconciliation/apply', async (c) => {
+  router.post('/reconciliation/revisions', async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
     const input = ConnectorReconciliationApplyRequestSchema.safeParse(

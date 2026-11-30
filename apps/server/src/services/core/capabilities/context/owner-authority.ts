@@ -30,13 +30,21 @@
  * instance of a class this module keeps, so a look-alike object is not one.
  * Only `routes/capability-dispatch.ts` mints one (pinned by a test).
  *
+ * ## `chat-turn`: the calling chat
+ *
+ * No pass from the mount: the registry runs the bar itself, from the verified
+ * agent token, and hands the handler the chat it resolved as `context.chatTurn`
+ * (`chat-turn-bar.ts`).
+ *
  * @module services/core/capabilities/context/owner-authority
  */
 import { PERSON_ONLY_CODE, PERSON_ONLY_MESSAGE } from '@dorkos/shared/capabilities';
 
 import type { ConnectorOwnerAuthority } from '../../connections-lease/index.js';
-import type { CapabilityDefinition } from '../capability-definition.js';
+import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
+import type { CallerChatFacts } from './caller-chat.js';
+import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
 
 declare module '../registry.js' {
   interface CapabilityInvocationContext {
@@ -121,24 +129,30 @@ export function personBarPassed(caller: PersonBarCaller): PersonBarPass {
 export interface CallerBarContext {
   readonly ownerAuthority?: Readonly<ConnectorOwnerAuthority>;
   readonly personBar?: PersonBarPass;
+  readonly chatTurn?: ChatTurn;
 }
 
 /**
  * The bar's half of the handler context, for a capability behind a caller bar.
  *
  * @param capability - The capability being invoked.
- * @param supplied - The call's proofs, if any.
- * @returns The frozen owner or the person bar's pass; empty for a capability
- *   without a bar.
- * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a bar
- *   and the call carries no genuine proof for it.
+ * @param supplied - The call's proofs, if any, and what its surface verified.
+ * @param deps - The registry's deps, for the `chat-turn` bar's reads.
+ * @returns The frozen owner, the person bar's pass or the calling chat; empty
+ *   for a capability without a bar.
+ * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
+ *   person's bar and the call carries no genuine proof for it, and
+ *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
+ *   chat's own live turn.
  */
-export function callerBarContext(
+export async function callerBarContext(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
-  supplied: { readonly accountDecision?: unknown; readonly personBar?: unknown }
-): CallerBarContext {
+  supplied: CallerChatFacts & { readonly accountDecision?: unknown; readonly personBar?: unknown },
+  deps: Pick<CapabilityDeps, 'chatTurnDeps'>
+): Promise<CallerBarContext> {
   const bar = capability.surfaces.http?.callerBar;
   if (bar === undefined) return {};
+  if (bar === 'chat-turn') return { chatTurn: await chatTurnOf(deps, supplied) };
   if (bar === 'person') {
     if (supplied.personBar instanceof PersonBarPassMarker) return { personBar: supplied.personBar };
     throw new CapabilityToolError({ error: PERSON_ONLY_MESSAGE, code: PERSON_ONLY_CODE });

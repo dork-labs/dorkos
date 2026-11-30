@@ -58,10 +58,17 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // +1 each for `list_paused_agents`' page size (DOR-4982);
         // +1 each for `work_item_chats` (DOR-4972), and +1 for its page size;
         // +3 each for the page sizes of the two marketplace lists and mcp.list (DOR-4982).
-        relevant: 137,
-        ordinary: 125,
-        inSession: 124,
-        external: 92,
+        // +5 relevant/ordinary/inSession/external for the five tasks tools, moved off the hand
+        // gate onto the registry (C9a, DOR-5482); none has a default.
+        // +4 relevant/ordinary/inSession/external for the four core tools, likewise (C9b-2,
+        // DOR-5483); none has a default.
+        // +4 relevant/ordinary/inSession/external for the four chat-connection tools, likewise
+        // (C9b-3), +2 for the two trace tools (C9b-4) and +8 for the eight agent directory
+        // tools (C9b-5); none has a default.
+        relevant: 160,
+        ordinary: 148,
+        inSession: 147,
+        external: 115,
         private: 12,
         defaultNodes: 38,
         topDefaultFields: 24,

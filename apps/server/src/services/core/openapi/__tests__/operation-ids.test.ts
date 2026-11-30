@@ -7,7 +7,7 @@ describe('deriveOperationId', () => {
     ['post', '/api/agents/{id}/pause', false, 'agents.pause'],
     ['post', '/api/local-browser/handoff/stop', false, 'localBrowser.stopHandoff'],
     ['post', '/api/devices/sign-out-all', false, 'devices.signOutAll'],
-    ['post', '/api/tunnel/start', false, 'tunnel.start'],
+    ['post', '/api/remote-access/close', false, 'remoteAccess.close'],
     ['post', '/api/local-browser/sign-in', false, 'localBrowser.signIn'],
     ['post', '/api/workbench/sign', false, 'workbench.sign'],
     // A hyphenated last segment led by a command word is the verb too...

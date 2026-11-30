@@ -29,6 +29,8 @@ import {
   wakeChat as wakeChatQueue,
   wakeChatForLostWork,
   watchRunEvents,
+  watchRunSessionEvents,
+  runTurnWaitsOnPerson,
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
@@ -189,8 +191,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     ...storeOpts,
     // A run with nothing to follow it settles on the worker's next pass.
     onEnded: () => effects.announceWork(),
-    // Its `start_turn` settles, goes back to `pending`, or wakes the waiting.
-    // Read at call time: nothing moves a run before the record is built.
+    // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
     onMoved: (run, from) => {
       scheduleCap.onRunMoved(run, from);
       webChatCap.onRunMoved(run, from);
@@ -208,6 +209,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     }),
     scheduleFull: () => scheduleCap.full(),
     webChatsFull: () => webChatCap.full(),
+    opensChat: (runId: string) => starts.opensChat(runId),
   };
   const admitRun = admission?.admit ?? admit;
   const port: SpaceTurnPort = new SpaceTurnPort({
@@ -217,6 +219,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     computer: computer ?? getComputerTurnPort,
     queueRowExists,
     events: watchRunEvents,
+    sessionEvents: watchRunSessionEvents,
+    waitsOnPerson: runTurnWaitsOnPerson,
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {
@@ -234,6 +238,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     effects,
     port,
     now,
+    // A dead boot's `once` effect ended at boot is recorded by its kind, as on the worker's pass.
+    onUnknown: (effect) => worker.endedUnknown(effect),
     chat: {
       keyOf: chatKeyOf,
       restoreDraft: restoreDraftRow,
@@ -330,7 +336,7 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   const { store } = record;
   setTurnFactsSink(createRunFactsSink(store, record.notices, record.starts));
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
-  setLaunchGate({ holds: (chatKey, runId) => record.recovery.holds(chatKey, runId) });
+  setLaunchGate(record.recovery);
   const renew = setInterval(() => {
     try {
       store.renewLeases();

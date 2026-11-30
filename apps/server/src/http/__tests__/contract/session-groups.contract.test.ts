@@ -485,47 +485,43 @@ contractSuite('the session routes, login off, nothing started', [
   },
 
   // ---- answering a prompt ----------------------------------------------------
-  ...(['approve', 'deny', 'submit-answers', 'submit-elicitation'] as const).map((route) => ({
-    name: `POST /api/sessions/:id/${route} with a body it cannot read is a 400`,
+  ...(
+    ['approve', 'deny', 'approve-batch', 'deny-batch', 'answer', 'elicitation', 'none'] as const
+  ).map((kind) => ({
+    name: `POST /api/sessions/:id/answers with a ${kind} body it cannot read is a 400`,
     method: 'POST',
-    path: `${S}/${UNKNOWN}/${route}`,
-    body: {},
+    path: `${S}/${UNKNOWN}/answers`,
+    body: { kind },
     expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   })),
-  ...(['batch-approve', 'batch-deny'] as const).map((route) => ({
-    name: `POST /api/sessions/:id/${route} with a body it cannot read is a 400`,
+  ...(
+    [
+      [{ kind: 'approve', toolCallId: 't1' }, 'No request is waiting for an answer here.'],
+      [
+        { kind: 'deny', toolCallId: 't1', reason: '  ' },
+        'No request is waiting for an answer here.',
+      ],
+      [
+        { kind: 'answer', toolCallId: 't1', answers: {} },
+        'No question is waiting for an answer here.',
+      ],
+      [
+        { kind: 'elicitation', interactionId: 'i1', action: 'decline' },
+        'No form is waiting for an answer here.',
+      ],
+    ] as const
+  ).map(([body, detail]) => ({
+    name: `POST /api/sessions/:id/answers (${body.kind}) with nothing pending is a 404`,
     method: 'POST',
-    path: `${S}/${UNKNOWN}/${route}`,
-    body: {},
-    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
+    path: `${S}/${UNKNOWN}/answers`,
+    body,
+    expect: { status: 404, headers: PROBLEM_TYPE, body: problemBody('not_found', { detail }) },
   })),
   {
-    name: 'POST /api/sessions/:id/approve with nothing pending is a 404',
+    name: 'POST /api/sessions/:id/answers (approve-batch) reports each call',
     method: 'POST',
-    path: `${S}/${UNKNOWN}/approve`,
-    body: { toolCallId: 't1' },
-    expect: {
-      status: 404,
-      headers: PROBLEM_TYPE,
-      body: problemBody('not_found', { detail: 'No request is waiting for an answer here.' }),
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/deny with nothing pending is a 404',
-    method: 'POST',
-    path: `${S}/${UNKNOWN}/deny`,
-    body: { toolCallId: 't1', reason: '  ' },
-    expect: {
-      status: 404,
-      headers: PROBLEM_TYPE,
-      body: problemBody('not_found', { detail: 'No request is waiting for an answer here.' }),
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/batch-approve reports each call',
-    method: 'POST',
-    path: `${S}/${UNKNOWN}/batch-approve`,
-    body: { toolCallIds: ['t1', 't2'] },
+    path: `${S}/${UNKNOWN}/answers`,
+    body: { kind: 'approve-batch', toolCallIds: ['t1', 't2'] },
     expect: {
       status: 200,
       headers: JSON_TYPE,
@@ -538,10 +534,10 @@ contractSuite('the session routes, login off, nothing started', [
     },
   },
   {
-    name: 'POST /api/sessions/:id/batch-deny reports each call',
+    name: 'POST /api/sessions/:id/answers (deny-batch) reports each call',
     method: 'POST',
-    path: `${S}/${UNKNOWN}/batch-deny`,
-    body: { toolCallIds: ['t1'] },
+    path: `${S}/${UNKNOWN}/answers`,
+    body: { kind: 'deny-batch', toolCallIds: ['t1'] },
     expect: {
       status: 200,
       headers: JSON_TYPE,
@@ -549,32 +545,10 @@ contractSuite('the session routes, login off, nothing started', [
     },
   },
   {
-    name: 'POST /api/sessions/:id/submit-answers with nothing pending is a 404',
+    name: 'POST /api/sessions/:id/answers with a bad id is a 400',
     method: 'POST',
-    path: `${S}/${UNKNOWN}/submit-answers`,
-    body: { toolCallId: 't1', answers: {} },
-    expect: {
-      status: 404,
-      headers: PROBLEM_TYPE,
-      body: problemBody('not_found', { detail: 'No question is waiting for an answer here.' }),
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/submit-elicitation with nothing pending is a 404',
-    method: 'POST',
-    path: `${S}/${UNKNOWN}/submit-elicitation`,
-    body: { interactionId: 'i1', action: 'decline' },
-    expect: {
-      status: 404,
-      headers: PROBLEM_TYPE,
-      body: problemBody('not_found', { detail: 'No form is waiting for an answer here.' }),
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/approve with a bad id is a 400',
-    method: 'POST',
-    path: `${S}/nope/approve`,
-    body: { toolCallId: 't1' },
+    path: `${S}/nope/answers`,
+    body: { kind: 'approve', toolCallId: 't1' },
     expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
 
@@ -901,7 +875,12 @@ contractSuite('the session routes, login off, nothing started', [
     name: 'POST /api/sessions/:id/tasks/:taskId/stop of a session nobody started is a 404',
     method: 'POST',
     path: `${S}/${fresh()}/tasks/t1/stop`,
-    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
+    // On the mount (DOR-4978): its refusals repeat the title as their detail.
+    expect: {
+      status: 404,
+      headers: PROBLEM_TYPE,
+      body: { ...SESSION_NOT_FOUND, detail: SESSION_NOT_FOUND.title },
+    },
   },
   {
     name: 'POST /api/sessions/:id/process/switch with no agent running switches nothing',
@@ -1327,7 +1306,6 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       `${S}/${person}`,
       `${S}/${person}/messages`,
       `${S}/${person}/tasks`,
-      `${S}/${person}/queue`,
       `${S}/${person}/canvas`,
       `${S}/${person}/continue-options`,
       `${S}/${person}/limit-history`,
@@ -1336,7 +1314,7 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       expect(answer.status, url).toBe(404);
       expect(answer.json, url).toEqual(SESSION_NOT_FOUND);
     }
-    for (const route of ['approve', 'process/switch', 'interrupt', 'opened']) {
+    for (const route of ['answers', 'process/switch', 'opened']) {
       const answer = await call(
         server,
         'POST',
@@ -1435,10 +1413,16 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     });
 
     expect(
-      await call(server, 'POST', `${S}/${asked}/approve`, { toolCallId: 'gated-edit-1' })
+      await call(server, 'POST', `${S}/${asked}/answers`, {
+        kind: 'approve',
+        toolCallId: 'gated-edit-1',
+      })
     ).toMatchObject({ status: 200, json: { ok: true } });
     expect(
-      await call(server, 'POST', `${S}/${asked}/approve`, { toolCallId: 'gated-edit-1' })
+      await call(server, 'POST', `${S}/${asked}/answers`, {
+        kind: 'approve',
+        toolCallId: 'gated-edit-1',
+      })
     ).toMatchObject({
       status: 409,
       json: { code: 'already_resolved' },
@@ -1452,15 +1436,15 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       code: 'person_only',
     };
     for (const [route, body] of [
-      ['approve', { toolCallId: 'gated-edit-1' }],
-      ['deny', { toolCallId: 'gated-edit-1' }],
-      ['batch-approve', { toolCallIds: ['gated-edit-1'] }],
-      ['batch-deny', { toolCallIds: ['gated-edit-1'] }],
-      ['submit-answers', { toolCallId: 'gated-edit-1', answers: {} }],
-      ['submit-elicitation', { interactionId: 'gated-edit-1', action: 'decline' }],
+      ['approve', { kind: 'approve', toolCallId: 'gated-edit-1' }],
+      ['deny', { kind: 'deny', toolCallId: 'gated-edit-1' }],
+      ['approve-batch', { kind: 'approve-batch', toolCallIds: ['gated-edit-1'] }],
+      ['deny-batch', { kind: 'deny-batch', toolCallIds: ['gated-edit-1'] }],
+      ['answer', { kind: 'answer', toolCallId: 'gated-edit-1', answers: {} }],
+      ['elicitation', { kind: 'elicitation', interactionId: 'gated-edit-1', action: 'decline' }],
     ] as const) {
       expect(
-        await call(server, 'POST', `${S}/${agents}/${route}`, body, AGENT),
+        await call(server, 'POST', `${S}/${agents}/answers`, body, AGENT),
         route
       ).toMatchObject({
         status: 403,
@@ -1468,7 +1452,8 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       });
     }
     expect(
-      await call(server, 'POST', `${S}/${agents}/deny`, {
+      await call(server, 'POST', `${S}/${agents}/answers`, {
+        kind: 'deny',
         toolCallId: 'gated-edit-1',
         reason: 'not now',
       })
@@ -1744,7 +1729,7 @@ describe('contract: the session routes with login on', { timeout: 60_000 }, () =
       ['GET', `${S}/${sessionId}/nonexistent`],
       ['PATCH', `${S}/${sessionId}`, { title: 'x' }],
       ['POST', `${S}/${sessionId}/messages`, { content: 'hi' }],
-      ['POST', `${S}/${sessionId}/approve`, { toolCallId: 't' }],
+      ['POST', `${S}/${sessionId}/answers`, { kind: 'approve', toolCallId: 't' }],
       ['POST', `${S}/${sessionId}/interrupt`],
       ['POST', `${S}/${sessionId}/devtools/recording`],
     ] as const) {
@@ -1787,7 +1772,13 @@ describe('contract: the session routes with login on', { timeout: 60_000 }, () =
 
     // Answering is the person's, by cookie; there is nothing pending here.
     expect(
-      await call(server, 'POST', `${S}/${sessionId}/approve`, { toolCallId: 't' }, cookie)
+      await call(
+        server,
+        'POST',
+        `${S}/${sessionId}/answers`,
+        { kind: 'approve', toolCallId: 't' },
+        cookie
+      )
     ).toMatchObject({ status: 409, json: { code: 'already_resolved' } });
   });
 });

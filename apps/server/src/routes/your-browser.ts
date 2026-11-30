@@ -4,7 +4,8 @@ import type { YourBrowserScan } from '@dorkos/shared/your-browser';
 import { problem } from '@dorkos/http-kit';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { presentsProgramCredential, requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { scanBrowserProfiles } from '../services/browser/profile-scan.js';
 import { env } from '../env.js';
 

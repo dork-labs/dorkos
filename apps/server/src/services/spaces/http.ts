@@ -118,6 +118,16 @@ export function handleError(error: unknown, c: Context): Response {
       400
     );
   }
+  if (isPoolWaitTimeout(error)) {
+    c.header('Retry-After', String(POOL_BUSY_RETRY_SECONDS));
+    return c.json(
+      CommunityWireErrorSchema.parse({
+        code: 'UNAVAILABLE',
+        message: 'The space is busy. Try again in a moment.',
+      }),
+      503
+    );
+  }
   console.error(
     'Community request failed',
     error instanceof Error ? error.message : 'Unknown error'
@@ -129,6 +139,23 @@ export function handleError(error: unknown, c: Context): Response {
     }),
     503
   );
+}
+
+/**
+ * How long a request waits for a free connection from the space server's pool before it fails.
+ * Without a limit a request that cannot get one waits forever, and every request behind it too;
+ * with it, the request is answered `503` with `Retry-After` ({@link handleError}) and the client
+ * can try again. Long enough that a busy burst (each sign-up holds a connection for about a tenth
+ * of a second) drains before anyone is refused (DOR-5514).
+ */
+export const POOL_WAIT_MS = 10_000;
+
+/** How long a request the pool could not serve is told to wait before it tries again. */
+const POOL_BUSY_RETRY_SECONDS = 2;
+
+/** Whether `pg`'s pool gave up waiting for a free connection ({@link POOL_WAIT_MS}). */
+function isPoolWaitTimeout(error: unknown): boolean {
+  return error instanceof Error && error.message === 'timeout exceeded when trying to connect';
 }
 
 /** How long a streamed upload (a file or an export) may go without a byte before it is dropped. */

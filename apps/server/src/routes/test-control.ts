@@ -819,8 +819,8 @@ export function createTestControlRoutes(deps: TestControlDeps = {}): Hono<ApiEnv
    * manifest already on disk), and it still fires
    * `notifyAgentCreated` — whose reaction seats the agent in #team. On a server
    * the `chromium-team-room` project also drives, that is a cross-project side
-   * effect nobody asked for. `syncFromDisk` is the same path `POST /api/agents`
-   * uses for a manifest already written by hand: it adopts the id on disk, adds
+   * effect nobody asked for. `syncFromDisk` is the same path the create pipeline
+   * (`POST /api/agents`) uses for the manifest it just wrote: it adopts the id on disk, adds
    * exactly one registry row, and announces nothing.
    *
    * **No cleanup is owed, because little accumulates.** Each of the four slots maps
@@ -873,7 +873,7 @@ export function createTestControlRoutes(deps: TestControlDeps = {}): Hono<ApiEnv
     // spec about the sidebar. Say it here, where the cause is.
     //
     // Deliberately NOT the best-effort `try { ... } catch { /* non-fatal */ }`
-    // that `POST /api/agents` wraps its own `syncFromDisk` in. There, swallowing
+    // that `createAgentWorkspace` wraps its own `syncFromDisk` in. There, swallowing
     // is right: the agent was really created and the DB cache reconciles itself
     // within five minutes. Here, registration IS the product of the call, so a
     // swallowed throw would hand back the same `{ ok: true }` as a working seed

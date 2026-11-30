@@ -141,9 +141,7 @@ describe('isolated app host', () => {
   it('refuses core commands and raw host fetch operations', async () => {
     await start();
     expect(await call('executeCommand', [{ action: 'open_settings' }])).toHaveProperty('error');
-    expect(await call('fetch', ['/api/connectors/mini-app-access/quill/revoke'])).toHaveProperty(
-      'error'
-    );
+    expect(await call('fetch', ['/api/connectors/mini-app-access/quill'])).toHaveProperty('error');
     expect(api.executeCommand).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });

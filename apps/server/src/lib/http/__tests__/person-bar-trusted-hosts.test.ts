@@ -98,7 +98,7 @@ describe('a listed host', () => {
     configManager.set('auth', { enabled: true });
     const refused = verdict(
       { origin: 'https://dorkos.example.com', authorization: 'Bearer made-up-key' },
-      { userId: 'owner', credential: 'api-key' }
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' }
     );
     expect(refused?.code).toBe('person_only');
     expect(refused?.detail).toMatch(/^Only a person signed in to DorkOS/);
@@ -127,5 +127,27 @@ describe('the boot line', () => {
     expect(lines[0]).toContain('"nas.example.org:4242": host:4242 never matches');
     expect(lines[1]).toContain('"[fd00::1]:4242"');
     warn.mockRestore();
+  });
+});
+
+describe('what a refusal logs', () => {
+  it('logs only { code }, never a value the caller sent', () => {
+    const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(logger, level).mockImplementation(() => undefined)
+    );
+    verdict({ origin: 'https://evil-origin.example' });
+    verdict({ 'x-dorkos-agent': 'secret-agent-token' });
+    verdict({ 'x-dorkos-approval': 'secret-approval-token' });
+    configManager.set('auth', { enabled: true });
+    verdict(
+      { origin: 'https://dorkos.example.com', authorization: 'Bearer secret-api-key' },
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' }
+    );
+    const calls = spies.flatMap((spy) => spy.mock.calls);
+    const refusals = calls.filter(([line]) => line === '[person-bar] refused');
+    expect(refusals).toHaveLength(4);
+    for (const [, fields] of refusals) expect(Object.keys(fields as object)).toEqual(['code']);
+    expect(JSON.stringify(calls)).not.toMatch(/evil-origin|secret-|dorkos\.example\.com/);
+    for (const spy of spies) spy.mockRestore();
   });
 });

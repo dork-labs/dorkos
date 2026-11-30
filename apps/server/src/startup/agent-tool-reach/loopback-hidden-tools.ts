@@ -1,0 +1,28 @@
+/**
+ * The converted agent tools the loopback runtimes (Codex, OpenCode, Doe) do not
+ * see yet. Each group stays with Claude Code and the external server, whatever
+ * runtime is asking, until its C12 step shows it on the loopback listener.
+ * Boot code may import every domain, so the list lives here rather than in one
+ * domain (C9b).
+ *
+ * @module startup/agent-tool-reach/loopback-hidden-tools
+ */
+import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
+import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
+import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/relay/agent-tools/relay-settings-capabilities.js';
+import { TRACE_TOOL_NAMES } from '../../services/relay/agent-tools/trace-capabilities.js';
+import { MESH_AGENT_TOOL_NAMES } from '../../services/mesh/agent-tools/mesh-agent-capabilities.js';
+
+/** Tool names hidden from the loopback runtimes until each group's C12 step. */
+export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
+  // The tasks tools until C12d (C9a).
+  ...TASKS_AGENT_TOOL_NAMES,
+  // The four core tools until C12a.
+  ...CORE_AGENT_TOOL_NAMES,
+  // The four chat-connection tools until C12f.
+  ...RELAY_SETTINGS_TOOL_NAMES,
+  // The two trace tools until C12g.
+  ...TRACE_TOOL_NAMES,
+  // The eight agent directory tools until C12i.
+  ...MESH_AGENT_TOOL_NAMES,
+];

@@ -5,6 +5,7 @@
  * `/mcp` server. The resolution runs the real resolver over the real composed
  * registry; only the two sources (config, the agent's overrides) move.
  */
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -28,6 +29,9 @@ import { composeCapabilityRegistryForDocs } from '../../../core/self-description
 import { registerCapabilitiesAsMcpTools } from '../../../core/external-mcp/capability-mcp-tools.js';
 import { createDorkOsToolServer } from '../../claude-code/mcp-tools/index.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+
+/** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
+const SEES_ALL = { kind: 'member', sees: () => true } as const;
 
 /** The tools in the Rooms area, in-session or not. */
 const ROOM_AREA_TOOLS = [
@@ -78,19 +82,19 @@ async function listed(server: McpServer): Promise<string[]> {
 
 describe('resolveToolVisibility', () => {
   it('hides every Rooms tool and names the area when Rooms is Blocked', () => {
-    const visibility = resolveToolVisibility({ areas: { rooms: 'blocked' } });
+    const visibility = resolveToolVisibility({ areas: { rooms: 'blocked' } }, {}, SEES_ALL);
     expect([...visibility.hiddenToolNames].sort()).toEqual([...ROOM_AREA_TOOLS].sort());
     expect(visibility.blockedAreas).toEqual(['rooms']);
   });
 
   it('hides nothing when Rooms is Allowed', () => {
-    const visibility = resolveToolVisibility({ areas: { rooms: 'allowed' } });
+    const visibility = resolveToolVisibility({ areas: { rooms: 'allowed' } }, {}, SEES_ALL);
     expect(visibility.hiddenToolNames.size).toBe(0);
     expect(visibility.blockedAreas).toEqual([]);
   });
 
   it('keeps an Ask area listed, since a card follows a call', () => {
-    const visibility = resolveToolVisibility({ areas: { rooms: 'ask' } });
+    const visibility = resolveToolVisibility({ areas: { rooms: 'ask' } }, {}, SEES_ALL);
     expect(visibility.hiddenToolNames.size).toBe(0);
   });
 
@@ -99,23 +103,23 @@ describe('resolveToolVisibility', () => {
     // named: a line saying an area is blocked while nothing in it is hidden
     // would be false.
     preset = 'careful';
-    expect(resolveToolVisibility(undefined).blockedAreas).toEqual([]);
-    const visibility = resolveToolVisibility({ areas: { rooms: 'blocked' } });
+    expect(resolveToolVisibility(undefined, {}, SEES_ALL).blockedAreas).toEqual([]);
+    const visibility = resolveToolVisibility({ areas: { rooms: 'blocked' } }, {}, SEES_ALL);
     expect(visibility.blockedAreas).toEqual(['rooms']);
   });
 
   it('hides nothing on an install that never chose, which resolves as Trusted', () => {
     preset = null;
-    const visibility = resolveToolVisibility(undefined);
+    const visibility = resolveToolVisibility(undefined, {}, SEES_ALL);
     expect(visibility.blockedAreas).toEqual([]);
     expect(visibility.hiddenToolNames.size).toBe(0);
   });
 
   it("reads an agent's overrides fresh by path", async () => {
     agent = { areas: { rooms: 'blocked' } };
-    expect((await resolveToolVisibilityFor('/agents/a')).blockedAreas).toEqual(['rooms']);
+    expect((await resolveToolVisibilityFor('/agents/a', {}, {})).blockedAreas).toEqual(['rooms']);
     agent = undefined;
-    expect((await resolveToolVisibilityFor('/agents/a')).blockedAreas).toEqual([]);
+    expect((await resolveToolVisibilityFor('/agents/a', {}, {})).blockedAreas).toEqual([]);
   });
 });
 
@@ -133,7 +137,11 @@ describe('the context line', () => {
 
 describe('the builders', () => {
   it('the registry projection (runtime listener and external /mcp) leaves hidden tools out', async () => {
-    const hidden = resolveToolVisibility({ areas: { rooms: 'blocked' } }).hiddenToolNames;
+    const hidden = resolveToolVisibility(
+      { areas: { rooms: 'blocked' } },
+      {},
+      SEES_ALL
+    ).hiddenToolNames;
     const blockedServer = new McpServer({ name: 'probe', version: '0' });
     registerCapabilitiesAsMcpTools(blockedServer, registry, 'external', undefined, hidden);
     const allowedServer = new McpServer({ name: 'probe', version: '0' });
@@ -154,6 +162,7 @@ describe('the builders', () => {
       defaultCwd: '/tmp/permission-filter',
       dorkHome: '/tmp/permission-filter-home',
       taskStore: stub,
+      tasksReach: createTaskToolReach(),
       relayCore: stub,
       adapterManager: stub,
       traceStore: stub,
@@ -164,7 +173,11 @@ describe('the builders', () => {
       runtimeRegistry: stub,
       activityService: stub,
     };
-    const hidden = resolveToolVisibility({ areas: { rooms: 'blocked' } }).hiddenToolNames;
+    const hidden = resolveToolVisibility(
+      { areas: { rooms: 'blocked' } },
+      {},
+      SEES_ALL
+    ).hiddenToolNames;
     const blocked = createDorkOsToolServer(deps, undefined, undefined, undefined, registry, hidden);
     const allowed = createDorkOsToolServer(deps, undefined, undefined, undefined, registry);
 

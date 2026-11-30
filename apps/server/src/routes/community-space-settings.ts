@@ -30,6 +30,7 @@ import {
   SpaceReadRefusedError,
   type SpaceSettingsReader,
 } from '../services/communities/remote/settings/index.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 
 /**
  * The problem code a space's own refusal goes out as, by its status. Its
@@ -65,7 +66,7 @@ export function refuseNonPerson(c: Context<ApiEnv>): PersonRefusal | null {
   const facts = honoRequestFacts(c);
   const refusal = assessPerson(facts, PERSON_BAR);
   if (refusal) return refusal;
-  if (facts.user?.credential === 'api-key' || facts.headers.authorization !== undefined)
+  if (facts.user?.credential === 'api-key' || presentsProgramCredential(facts))
     return {
       status: 403,
       body: problemBody(PERSON_BAR.code, {

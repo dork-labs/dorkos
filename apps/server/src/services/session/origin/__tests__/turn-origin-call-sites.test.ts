@@ -101,7 +101,12 @@ const DECLARATIONS = new Set([
  * direct `persistSessionRuntime(` call is. The case at the bottom pins that the
  * doorway forwards its caller's origin and never names one of its own.
  */
-const PASS_THROUGH = 'services/session/launch/launch-session.ts';
+const PASS_THROUGH = new Set([
+  'services/session/launch/launch-session.ts',
+  // A room turn's launch on the computer side binds the chat with the run's own
+  // origin, which the room runner declared at its `handOver` (T10a).
+  'services/session/turn-port/room-launch.ts',
+]);
 
 /**
  * Helpers that choose between named origins on one fact, and the origins each
@@ -121,7 +126,7 @@ const ORIGIN_HELPERS: Readonly<Record<string, readonly string[]>> = {
  * (T6) names it at `handOverTurn({` or, for a spin-off, `startSpinOffTurn({`.
  */
 const BINDING_CALL =
-  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|wakeChat|\bwake)\(\s*\{/g;
+  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|wakeChat|\bwake)\(\s*\{/g;
 
 /**
  * A wake (spec `turns-survive-restarts` §6.3) names its run's origin where its
@@ -176,12 +181,13 @@ describe('every session-binding call site declares what it is', () => {
       !source.includes('dispatchSessionMessage(') &&
       !source.includes('door.start(') &&
       !source.includes('handOverTurn(') &&
+      !source.includes('port.handOver(') &&
       !source.includes('startSpinOffTurn(') &&
       !WAKE_CALL.test(source)
     )
       continue;
     const rel = relative(SRC, file);
-    if (rel === PASS_THROUGH) continue;
+    if (PASS_THROUGH.has(rel)) continue;
     const kinds = originsPassedIn(source, DECLARATIONS.has(rel));
     if (kinds.length > 0) found[rel] = [...new Set(kinds)].sort();
   }
@@ -198,11 +204,18 @@ describe('every session-binding call site declares what it is', () => {
   });
 
   it("the launch service forwards its caller's origin and names none of its own", () => {
-    const source = readFileSync(join(SRC, PASS_THROUGH), 'utf8');
+    const source = readFileSync(join(SRC, 'services/session/launch/launch-session.ts'), 'utf8');
     const call = source.indexOf('persistSessionRuntime(');
     expect(call).toBeGreaterThan(-1);
     const window = source.slice(call, call + 200);
     expect(window).toMatch(/runtimeType,\s*origin,/);
+    expect(source).not.toMatch(/\bkind: '[a-z-]+'/);
+  });
+
+  it("a room turn's launch forwards the run's origin and names none of its own (T10a)", () => {
+    const source = readFileSync(join(SRC, 'services/session/turn-port/room-launch.ts'), 'utf8');
+    expect(source).toMatch(/persistSessionRuntime\(\s*id,\s*runtimeType,\s*request\.origin,/);
+    expect(source).toMatch(/origin: request\.origin,/);
     expect(source).not.toMatch(/\bkind: '[a-z-]+'/);
   });
 

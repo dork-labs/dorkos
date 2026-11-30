@@ -70,7 +70,6 @@ import { createConfigBackupsRoutes } from '../routes/config-backups.js';
 import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
 import { createDebugRoutes, type DebugDeps } from '../routes/debug.js';
 import diffRoutes from '../routes/diff.js';
-import directoryRoutes from '../routes/directory.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
 import errorRoutes from '../routes/errors.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
@@ -84,12 +83,10 @@ import {
 } from '../routes/extension-decisions.js';
 import feedbackRoutes, { feedbackBodyRule } from '../routes/feedback.js';
 import { createFileRoutes } from '../routes/files.js';
-import gitRoutes from '../routes/git.js';
 import { createHarnessRoutes, type HarnessRouterDeps } from '../routes/harness.js';
 import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
 import { createHubComputerRoutes } from '../routes/hub-computers.js';
 import { createHubLinkRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
-import keepAwakeRoutes from '../routes/keep-awake.js';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/marketplace.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
 import mcpConfigRoutes from '../routes/mcp-config.js';
@@ -272,8 +269,8 @@ export interface ComposedGroupDeps {
    */
   testControl?: TestControlDeps;
   /**
-   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`, its
-   * legacy alias, `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
+   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`,
+   * `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
    * `/a2a`. Not under `/api`, but behind the same chain. Only handed over when
    * A2A is on, Relay and the mesh started, and the exposure guard allowed it.
    */
@@ -378,10 +375,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/commands', commandRoutes);
   app.route('/api/subagents', subagentRoutes);
   app.route('/api/system', createSystemRoutes());
-  app.route('/api/keep-awake', keepAwakeRoutes);
   app.route('/api/errors', errorRoutes);
-  app.route('/api/directory', directoryRoutes);
-  app.route('/api/git', gitRoutes);
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
   app.route('/api/read-cursors', readCursorRoutes);

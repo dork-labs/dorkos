@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/monorepo",
   "private": true,
-  "version": "0.141.0",
+  "version": "0.143.0",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
@@ -45,6 +45,7 @@
     "check:own-mocks": "node scripts/check-own-mocks.ts",
     "check:turn-port": "node scripts/turn-port/check-turn-port-boundary.ts",
     "check:computer-wall": "node scripts/computer-wall/check-computer-wall.ts",
+    "check:owner-checks": "node scripts/owner-checks/check-owner-checks.ts",
     "check:import-boundary": "node scripts/import-boundary/check-import-boundary.ts",
     "check:api-lint": "node scripts/api-lint/check-api-lint.ts",
     "check:test-ratio": "node scripts/test-ratio/check-test-ratio.ts",

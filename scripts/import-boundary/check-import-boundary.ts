@@ -31,7 +31,8 @@
  * WHAT FAILS (exit 1): new (a pair the baseline does not hold); grew (a pair
  * past its count); stale (a pair below its count, or gone: run `--update`,
  * which only lowers or removes, so the gain cannot be spent later); raised
- * (with `--base <ref>`, a pair added or a count higher than the base's).
+ * (with `--base <ref>`, a pair added or a count higher than the base's); root
+ * (a composition root re-exports a binding it imported from `services/`).
  *
  * Exit 2 means it could not run (an unreadable baseline, a bad `--base`): a
  * gate that cannot measure must not pass.
@@ -47,7 +48,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { isTestPath } from '../../apps/server/eslint-rules/computer-wall.js';
@@ -80,10 +81,10 @@ export interface Baseline {
 /** One reason the check fails. */
 export interface Finding {
   /** Which rule of the ratchet was broken. */
-  kind: 'new' | 'grew' | 'stale' | 'raised' | 'port' | 'list';
-  /** The pair, `from -> to`, or the listed path for a `list` finding. */
+  kind: 'new' | 'grew' | 'stale' | 'raised' | 'port' | 'list' | 'root';
+  /** The pair, `from -> to`, or the listed path for a `list` or `root` finding. */
   pair: string;
-  /** The port file that leaks, or what is wrong with a list entry. */
+  /** The port file that leaks, what is wrong with a list entry, or what a root re-exports. */
   detail?: string;
   /** Its count now, when it has one. */
   count?: number;
@@ -304,6 +305,80 @@ export function checkExceptions(root: string): Finding[] {
 }
 
 /**
+ * What a composition root re-exports: every binding it imported from a module
+ * under `services/` and exports again (`export { x }` of an import), and every
+ * `export … from` or `export *` of one. Type-only ones carry no code and are
+ * left out. A composition root re-exports no domain (`import-boundary.js`), so
+ * this must be empty for each of them.
+ *
+ * @param absolutePath - The root's file, absolute, so its specifiers resolve against it.
+ * @param text - Its source.
+ */
+export function rootReExports(absolutePath: string, text: string): string[] {
+  const source = ts.createSourceFile(absolutePath, text, ts.ScriptTarget.Latest, false);
+  const intoServices = (specifier: ts.Expression | undefined): specifier is ts.StringLiteral =>
+    specifier !== undefined &&
+    ts.isStringLiteral(specifier) &&
+    specifier.text.startsWith('.') &&
+    domainOf(resolve(dirname(absolutePath), specifier.text)) !== null;
+  const imported = new Map<string, string>();
+  for (const node of source.statements) {
+    if (!ts.isImportDeclaration(node) || !intoServices(node.moduleSpecifier)) continue;
+    const clause = node.importClause;
+    if (!clause || clause.isTypeOnly) continue;
+    const from = node.moduleSpecifier.text;
+    if (clause.name) imported.set(clause.name.text, from);
+    const named = clause.namedBindings;
+    if (named && ts.isNamespaceImport(named)) imported.set(named.name.text, from);
+    if (named && ts.isNamedImports(named))
+      for (const element of named.elements)
+        if (!element.isTypeOnly) imported.set(element.name.text, from);
+  }
+  const found: string[] = [];
+  for (const node of source.statements) {
+    if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
+      const clause = node.exportClause;
+      if (node.moduleSpecifier) {
+        if (intoServices(node.moduleSpecifier)) {
+          const names =
+            clause && ts.isNamedExports(clause)
+              ? clause.elements.filter((e) => !e.isTypeOnly).map((e) => e.name.text)
+              : ['*'];
+          for (const name of names) found.push(`${name} (from ${node.moduleSpecifier.text})`);
+        }
+        continue;
+      }
+      if (clause && ts.isNamedExports(clause))
+        for (const element of clause.elements) {
+          const local = (element.propertyName ?? element.name).text;
+          const from = imported.get(local);
+          if (!element.isTypeOnly && from) found.push(`${element.name.text} (from ${from})`);
+        }
+    } else if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
+      const from = imported.get(node.expression.text);
+      if (from) found.push(`default (from ${from})`);
+    }
+  }
+  return found;
+}
+
+/**
+ * Each composition root's re-exports, one finding per root that has any.
+ *
+ * @param root - The tree whose roots to read.
+ */
+export function checkRoots(root: string): Finding[] {
+  const findings: Finding[] = [];
+  for (const entry of COMPOSITION_ROOTS) {
+    const file = join(root, SERVER, 'src/services', `${entry.path}.ts`);
+    if (!existsSync(file)) continue;
+    const names = rootReExports(file, readFileSync(file, 'utf8'));
+    if (names.length) findings.push({ kind: 'root', pair: entry.path, detail: names.join(', ') });
+  }
+  return findings;
+}
+
+/**
  * One line a person can act on.
  *
  * @param f - The finding.
@@ -324,6 +399,8 @@ export function describe(f: Finding, files: Record<string, string[]> = {}): stri
       return `${f.detail}: makes ${f.pair}, and it is a port. A port imports no other domain (PORTS in apps/server/eslint-rules/import-boundary.js).`;
     case 'list':
       return `apps/server/eslint-rules/import-boundary.js: the port or composition root ${f.pair} has ${f.detail}.`;
+    case 'root':
+      return `${f.pair}: re-exports ${f.detail}. A composition root re-exports no domain: import it from its own module (apps/server/eslint-rules/import-boundary.js).`;
     case 'raised':
       return f.baseline === undefined
         ? `${f.pair}: added to the baseline. A pair is never added by hand.`
@@ -406,7 +483,7 @@ function main(argv: string[]): number {
   };
   const root = resolve(value('--root') ?? process.cwd());
   const { edges, files, domains, leaks } = measure(root);
-  const problems = [...leaks, ...checkExceptions(root)];
+  const problems = [...leaks, ...checkExceptions(root), ...checkRoots(root)];
 
   if (flag('--init')) {
     writeBaseline(root, edges);

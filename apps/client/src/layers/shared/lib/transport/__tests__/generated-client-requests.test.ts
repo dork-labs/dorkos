@@ -5,21 +5,26 @@
  * where one was sent.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAccountMethods } from '../account-methods';
 import { createAccountSigninMethods } from '../account-signin-methods';
 import { createCloudMethods } from '../cloud-methods';
 import { createComputerMethods } from '../computer-methods';
 import { createConnectorMethods } from '../connector-methods';
 import { createFrameBridgeMethods } from '../frame-bridge-methods';
 import { createGlobalMcpMethods } from '../global-mcp-methods';
+import { createMarketplaceMethods } from '../marketplace-methods';
 import { createMcpMethods } from '../mcp-methods';
+import { createMeshMethods } from '../mesh-methods';
 import { createOnboardingMethods } from '../onboarding-methods';
 import { createPermissionMethods } from '../permission-methods';
 import { createProfileMethods } from '../profile-methods';
 import { createProjectMethods } from '../project-methods';
+import { createPushMethods } from '../push-methods';
 import { createQueuedChatMethods } from '../queued-chat-methods';
 import { createRelayMethods } from '../relay-methods';
 import { createRemoteAccessMethods } from '../remote-access-methods';
 import { createSessionLocationMethods } from '../session-location-methods';
+import { createSessionMethods } from '../session-methods';
 import { createSystemMethods } from '../system-methods';
 import { createTasksMethods } from '../task-methods';
 import { createTeamMethods } from '../team-methods';
@@ -42,6 +47,28 @@ const system = createSystemMethods(base);
 const conn = createConnectorMethods(base);
 const relay = createRelayMethods(base, window1);
 const mcp = createMcpMethods(base);
+const accounts = createAccountMethods(base);
+const market = createMarketplaceMethods(base);
+const mesh = createMeshMethods(base);
+const target = {
+  installPath: '/x',
+  latestVersion: '2.0.0',
+  disclosed: null,
+  contentHash: 'sha256:a',
+};
+const chats = createSessionMethods(base, window1, new Map(), new Map());
+const A = 'POST /api/sessions/s1/answers';
+const documentSave = {
+  documentId: 'doc-1',
+  eventId: '10000000-0000-4000-8000-000000000001',
+  incarnation: {
+    v: 1 as const,
+    documentId: 'doc-1',
+    physicalOpenedAt: '2026-10-15T00:00:00.000Z',
+    channelCreatedAt: '2026-10-15T00:00:00.000Z',
+    generation: 'a'.repeat(64),
+  },
+};
 const stdio = { transport: 'stdio' as const, command: 'npx', args: [], env: {} };
 const input = {
   leaseId: 'l1',
@@ -70,10 +97,23 @@ const ownHeader: Record<string, () => Promise<unknown>> = {
 };
 
 const plain: Record<string, () => Promise<unknown>> = {
-  'GET /api/projects': () => createProjectMethods(base).listProjects(),
+  // Every answer to a prompt is one door, by kind (DOR-4982).
+  [`${A} {"kind":"approve","toolCallId":"t1","alwaysAllow":true,"alwaysAllowBreadth":"server"}`]:
+    () => chats.approveTool('s1', 't1', 'server'),
+  [`${A} {"kind":"deny","toolCallId":"t1","reason":"no"}`]: () =>
+    chats.denyTool('s1', 't1', ' no '),
+  [`${A} {"kind":"approve-batch","toolCallIds":["t1"]}`]: () => chats.batchApprove('s1', ['t1']),
+  [`${A} {"kind":"deny-batch","toolCallIds":["t1"]}`]: () => chats.batchDeny('s1', ['t1']),
+  [`${A} {"kind":"answer","toolCallId":"t1","answers":{"0":"x"}}`]: () =>
+    chats.submitAnswers('s1', 't1', { 0: 'x' }),
+  [`${A} {"kind":"elicitation","interactionId":"i1","action":"decline"}`]: () =>
+    chats.submitElicitation('s1', 'i1', 'decline'),
+  'POST /api/sessions/s1/interrupt': () => chats.interruptSession('s1'),
+  'POST /api/sessions/s1/tasks/t1/stop': () => chats.stopTask('s1', 't1'),
+  'GET /api/projects?limit=200': () => createProjectMethods(base).listProjects(),
   'GET /api/projects/lookup?cwd=%2Fmy+repo%2B2': () =>
     createProjectMethods(base).resolveProject('/my repo+2'),
-  'GET /api/team': () => createTeamMethods(base).getTeamRoster(),
+  'GET /api/team?limit=200': () => createTeamMethods(base).getTeamRoster(),
   'GET /api/team/a%2Fb%20c/rooms': () => createTeamMethods(base).listMemberRooms('a/b c'),
   'POST /api/onboarding/first-run {"path":"none"}': () =>
     createOnboardingMethods(base).chooseFirstRunPath({ path: 'none' }),
@@ -100,7 +140,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     signin.changeClaudeSigninPolicy({ action: 'exclude-folder', accountId: 'acc' }),
   'DELETE /api/runtimes/claude-code/signins/folders/a%2Fc': () =>
     signin.changeClaudeSigninPolicy({ action: 'allow-folder', accountId: 'a/c' }),
-  'POST /api/runtimes/claude-code/signins/a%2Fc/accept': () =>
+  'PUT /api/runtimes/claude-code/signins/a%2Fc/confirmation': () =>
     signin.changeClaudeSigninPolicy({ action: 'accept', accountId: 'a/c' }),
   // Profile.
   'PATCH /api/profile {"displayName":"Sam"}': () => profile.updateProfile('Sam'),
@@ -120,15 +160,15 @@ const plain: Record<string, () => Promise<unknown>> = {
   'PATCH /api/agents/a%201/work-queue/items/i%2F1 {"status":"queued"}': () =>
     queue.requeueWorkItem('a 1', 'i/1'),
   // Tasks. `null` clears a schedule's effort, so it must reach the server as `null`.
-  'GET /api/tasks': () => tasks.listTasks(),
+  'GET /api/tasks?limit=200': () => tasks.listTasks(),
   // The task id is escaped now; the hand-written call sent it raw.
   'PATCH /api/tasks/task%20a {"effort":null}': () => tasks.updateTask('task a', { effort: null }),
   'DELETE /api/tasks/t1': () => tasks.deleteTask('t1'),
   'POST /api/tasks/t1/approve-file {"hash":"h1"}': () => tasks.approveTaskFile('t1', null, 'h1'),
   'POST /api/tasks/t1/approve-file {"capAt":"2026-01-01T00:00:00Z","hash":"h1"}': () =>
     tasks.approveTaskFile('t1', '2026-01-01T00:00:00Z', 'h1'),
-  'GET /api/tasks/runs?scheduleId=t1&status=failed&limit=5&offset=10': () =>
-    tasks.listTaskRuns({ scheduleId: 't1', status: 'failed', limit: 5, offset: 10 }),
+  'GET /api/tasks/runs?scheduleId=t1&status=failed&limit=5&cursor=c1': () =>
+    tasks.listTaskRuns({ scheduleId: 't1', status: 'failed', limit: 5, cursor: 'c1' }),
   'GET /api/tasks/runs': () => tasks.listTaskRuns(),
   'GET /api/tasks/runs/r1': () => tasks.getTaskRun('r1'),
   'POST /api/tasks/t1/trigger': () => tasks.triggerTask('t1', {}),
@@ -154,21 +194,21 @@ const plain: Record<string, () => Promise<unknown>> = {
     perms.getPermissionHistory({ agentId: '', cursor: 'c', limit: 0 }),
   'GET /api/permissions/history?agentId=a+1&cursor=c&limit=5': () =>
     perms.getPermissionHistory({ agentId: 'a 1', cursor: 'c', limit: 5 }),
-  'POST /api/permissions/history/e%2F1/undo {}': () => perms.undoPermissionChange('e/1'),
+  'POST /api/permissions/history/e%2F1/reversal {}': () => perms.undoPermissionChange('e/1'),
   // Cloud. The bodyless writes send no body, as they always have.
-  'POST /api/cloud/link/start': () => cloud.startCloudLink(),
-  'GET /api/cloud/link/status': () => cloud.getCloudLinkStatus(),
+  'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
+  'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),
   'POST /api/cloud/link/cancel': () => cloud.cancelCloudLink(),
-  'POST /api/cloud/unlink': () => cloud.unlinkCloud(),
+  'DELETE /api/cloud/account-link': () => cloud.unlinkCloud(),
   'GET /api/cloud/status': () => cloud.getCloudStatus(),
-  'POST /api/cloud/link/check': () => cloud.checkCloudLink(),
+  'POST /api/cloud/account-link/checks': () => cloud.checkCloudLink(),
   'GET /api/cloud/offers': () => cloud.getCloudOffers(),
   'POST /api/cloud/seats/s%2F1/assign {"subject":{"kind":"user","id":"u1"}}': () =>
     cloud.assignCloudSeat('s/1', { kind: 'user', id: 'u1' }),
   'POST /api/cloud/billing/portal {}': () => cloud.createCloudBillingSession('portal'),
   'POST /api/cloud/billing/checkout {"skuId":"k1"}': () =>
     cloud.createCloudBillingSession('checkout', 'k1'),
-  'POST /api/cloud/account/export': () => cloud.requestCloudAccountExport(),
+  'POST /api/cloud/account/exports': () => cloud.requestCloudAccountExport(),
   'POST /api/cloud/account/deletion': () => cloud.requestCloudAccountDeletion(),
   'PUT /api/cloud/credits/default {"runtime":"codex","useCredits":true}': () =>
     cloud.setCloudCreditsDefault('codex', true),
@@ -176,9 +216,8 @@ const plain: Record<string, () => Promise<unknown>> = {
     cloud.startHostedCommunity({ idempotencyKey: 'k', name: 'Team' }),
   'POST /api/cloud/communities/c%2F1/keep {"expectedHeldCommunityIds":["c2"]}': () =>
     cloud.keepHostedCommunity('c/1', ['c2']),
-  'POST /api/cloud/communities/c%2F1/restore': () => cloud.restoreHostedCommunity('c/1'),
-  'POST /api/cloud/communities/moves/m%2F1/upload': () =>
-    cloud.retryHostedCommunityMoveUpload('m/1'),
+  'POST /api/cloud/communities/c%2F1/restorations': () => cloud.restoreHostedCommunity('c/1'),
+  'PUT /api/cloud/communities/moves/m%2F1/file': () => cloud.retryHostedCommunityMoveUpload('m/1'),
   // Connectors. A paged list asks for its first page at the full page size.
   'GET /api/connectors/providers': () => conn.getConnectorProviders(),
   'PUT /api/connectors/providers/a%2Fb/credential {"secret":"s"}': () =>
@@ -218,10 +257,6 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.getSessionConnectorConnections('s/1'),
   'PUT /api/connectors/sessions/s%2F1/connections/c%2F1 {"on":false}': () =>
     conn.setSessionConnectorAccess('s/1', 'c/1', { on: false }),
-  'GET /api/connectors/accessible?agentId=a%2F1': () =>
-    conn.getAccessibleConnectorConnections('a/1'),
-  'GET /api/connectors/accessible/c%2F1/operations?agentId=a%2F1': () =>
-    conn.getAccessibleConnectorOperations('a/1', 'c/1' as never),
   'POST /api/connectors/executions {"agentId":"a"}': () =>
     conn.executeConnector({ agentId: 'a' } as never),
   'GET /api/connectors/usage/agent?agentId=a&cursor=c&limit=5': () =>
@@ -230,7 +265,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.getOperatorConnectorUsage({ connectionId: 'c' as never }),
   'POST /api/connectors/reconciliation/previews {"connectionId":"c"}': () =>
     conn.previewConnectorReconciliation({ connectionId: 'c' } as never),
-  'POST /api/connectors/reconciliation/apply {"previewId":"p"}': () =>
+  'POST /api/connectors/reconciliation/revisions {"previewId":"p"}': () =>
     conn.applyConnectorReconciliation({ previewId: 'p' } as never),
   'DELETE /api/connectors/connections/c%2F1/every-agent': () =>
     conn.stopSharingConnectorWithEveryAgent('c/1'),
@@ -249,8 +284,9 @@ const plain: Record<string, () => Promise<unknown>> = {
     conn.pollConnectorAgentRequestAuthentication('q/1', 'f/1'),
   'GET /api/connectors/access-changes/x%2F1': () => conn.getAccessChange('x/1'),
   // Files, diffs and system reads. A flag goes out only when it is on.
-  'GET /api/directory?path=%2Fa+b&showHidden=true': () => system.browseDirectory('/a b', true),
-  'GET /api/directory': () => system.browseDirectory(undefined, false),
+  'GET /api/directory?path=%2Fa+b&showHidden=true&limit=200': () =>
+    system.browseDirectory('/a b', true),
+  'GET /api/directory?limit=200': () => system.browseDirectory(undefined, false),
   'GET /api/directory/default': () => system.getDefaultCwd(),
   'GET /api/files/content?cwd=%2Fr&path=a+b.md': () => system.readFileContent('/r', 'a b.md'),
   'GET /api/diff/baseline?cwd=%2Fr&path=a&sessionId=s1&mode=head': () =>
@@ -269,14 +305,47 @@ const plain: Record<string, () => Promise<unknown>> = {
   'POST /api/files/rename {"cwd":"/r","from":"a","to":"b"}': () =>
     system.renameEntry('/r', 'a', 'b'),
   'POST /api/files/reveal {"cwd":"/r","path":"a"}': () => system.revealEntry('/r', 'a'),
-  'GET /api/commands?refresh=true&cwd=%2Fr&sessionId=s1&runtime=codex': () =>
+  'GET /api/commands?refresh=true&cwd=%2Fr&sessionId=s1&runtime=codex&limit=200': () =>
     system.getCommands(true, '/r', { sessionId: 's1', runtime: 'codex' }),
-  'GET /api/commands': () => system.getCommands(),
+  'GET /api/commands?limit=200': () => system.getCommands(),
   'GET /api/health': () => system.health(),
   'GET /api/keep-awake': () => system.getKeepAwake(),
   'GET /api/templates': () => system.getTemplates(),
   'POST /api/config/mcp/rotate-token': () => system.rotateMcpLocalToken(),
   'POST /api/config/mcp/reveal-token': () => system.revealMcpLocalToken(),
+  // Workbench, capabilities, runtime setup and activity. A flag or filter goes out only when set.
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r","path":"a b.html"}': () =>
+    system.createServeUrl('/r', 'a b.html'),
+  'POST /api/workbench/sign {"kind":"serve","cwd":"/r"}': () => system.createServeUrl('/r'),
+  'POST /api/workbench/sign {"kind":"proxy","port":5173}': () => system.createProxyUrl(5173),
+  'POST /api/workbench/port-checks {"port":5173}': () => system.probeLoopbackPort(5173),
+  'PUT /api/files/content {"cwd":"/r","path":"a.md","content":"x","expectedHash":"h1"}': () =>
+    system.writeFile('/r', 'a.md', 'x', { expectedHash: 'h1' }),
+  // A save that names its document sends both preconditions and `documentSave`, in this order.
+  [`PUT /api/files/content ${JSON.stringify({ cwd: '/r', path: 'a.md', content: 'x', expectedContent: 'old', documentSave })}`]:
+    () => system.writeFile('/r', 'a.md', 'x', { expectedContent: 'old', documentSave }),
+  'PATCH /api/config {"a":{"b":1}}': () => system.updateConfig({ a: { b: 1 } }),
+  'GET /api/models': () => system.getModels(),
+  'GET /api/models?sessionId=s1&runtime=codex&account=a+1&cwd=%2Fr': () =>
+    system.getModels({ sessionId: 's1', runtime: 'codex', account: 'a 1', cwd: '/r' }),
+  'GET /api/capabilities': () => system.getCapabilities(),
+  'GET /api/capabilities/catalog?detail=full&limit=200': () => system.getCapabilityCatalog(),
+  'GET /api/capabilities/catalog?detail=full&limit=200&area=rooms': () =>
+    system.getCapabilityCatalog({ area: 'rooms' }),
+  'GET /api/runtimes/doe/inference': () => system.getDoeInference(),
+  'GET /api/runtimes/opencode/provider': () => system.getOpenCodeDirectSetup(),
+  'GET /api/runtimes/a%2Fb/credential': () => system.getRuntimeKeyStatus('a/b'),
+  'GET /api/activity': () => system.listActivityEvents(),
+  'GET /api/activity?limit=5&before=2026-01-02T00%3A00%3A00Z&categories=a%2Cb&actorType=agent&actorId=a+1&since=2026-01-01T00%3A00%3A00Z':
+    () =>
+      system.listActivityEvents({
+        limit: 5,
+        before: '2026-01-02T00:00:00Z',
+        categories: 'a,b',
+        actorType: 'agent',
+        actorId: 'a 1',
+        since: '2026-01-01T00:00:00Z',
+      }),
   // Relay connections. A paged list asks for its first page at the full page size.
   'GET /api/relay/adapters?limit=200': () => relay.listRelayAdapters(),
   'GET /api/relay/adapters/catalog?limit=200': () => relay.getAdapterCatalog(),
@@ -285,24 +354,131 @@ const plain: Record<string, () => Promise<unknown>> = {
     relay.addRelayAdapter('telegram', 't 1', { token: 'x' }),
   'PATCH /api/relay/adapters/t%2F1/config {"config":{"token":"x"}}': () =>
     relay.updateRelayAdapterConfig('t/1', { token: 'x' }),
-  // Managed MCP servers. The path-only verbs have always sent `{}`, and still do.
+  // Claude Code accounts. A folder with a space in it goes out as `+` now, not `%20`.
+  'GET /api/runtimes/codex/accounts/usage': () => accounts.getAccountUsage('codex'),
+  'GET /api/runtimes/claude-code/accounts/found': () => accounts.getFoundClaudeFolders(),
+  'POST /api/runtimes/claude-code/accounts/found/dismiss {"path":"/Users/me/.claude2"}': () =>
+    accounts.dismissFoundClaudeFolder('/Users/me/.claude2'),
+  'GET /api/runtimes/claude-code/account-eligibility': () => accounts.getAccountEligibility(),
+  'GET /api/runtimes/claude-code/account-eligibility?project=%2Fwork%2Frepo': () =>
+    accounts.getAccountEligibility('/work/repo'),
+  'PUT /api/runtimes/claude-code/project-accounts {"project":"/work/repo","allow":["a","b"]}': () =>
+    accounts.setProjectAccounts('/work/repo', ['a', 'b']),
+  'PUT /api/runtimes/claude-code/project-accounts {"project":"/work/repo","allow":null}': () =>
+    accounts.setProjectAccounts('/work/repo', null),
+  'POST /api/runtimes/claude-code/project-accounts/without-credits {"sessionId":"s1"}': () =>
+    accounts.keepCreditsOutOfProject('s1'),
+  'PUT /api/runtimes/claude-code/accounts/a%2F1/only-projects {"projects":["/p"]}': () =>
+    accounts.setAccountOnlyProjects('a/1', ['/p']),
+  'PUT /api/runtimes/claude-code/accounts/a%2F1/only-projects {"projects":null}': () =>
+    accounts.setAccountOnlyProjects('a/1', null),
+  'PUT /api/runtimes/claude-code/accounts/a%2F1/no-auto-move {"noAutoMove":true}': () =>
+    accounts.setAccountNoAutoMove('a/1', true),
+  'PUT /api/runtimes/claude-code/accounts/a%2F1/agents-may-pick {"agentsMayPick":false}': () =>
+    accounts.setAccountAgentsMayPick('a/1', false),
+  // Relay messages and endpoints. A subject or id with a slash in it is escaped now.
+  'GET /api/relay/messages/m1': () => relay.getRelayMessage('m1'),
+  'GET /api/relay/messages/m1/status': () => relay.getRelayDeliveryReceipt('m1'),
+  'POST /api/relay/messages {"subject":"relay.agent.a","payload":{"x":1},"from":"relay.human.console","replyTo":"relay.human.r"}':
+    () =>
+      relay.sendRelayMessage({
+        subject: 'relay.agent.a',
+        payload: { x: 1 },
+        from: 'relay.human.console',
+        replyTo: 'relay.human.r',
+      }),
+  'GET /api/relay/endpoints': () => relay.listRelayEndpoints(),
+  'DELETE /api/relay/endpoints/relay.agent.a': () => relay.unregisterRelayEndpoint('relay.agent.a'),
+  'GET /api/relay/endpoints/relay.agent.a/inbox': () => relay.readRelayInbox('relay.agent.a'),
+  'GET /api/relay/endpoints/relay.agent.a/inbox?status=failed&cursor=c&limit=5': () =>
+    relay.readRelayInbox('relay.agent.a', { status: 'failed', cursor: 'c', limit: 5 }),
+  // Web push. The list pages; the read-all loop asks for the largest page.
+  'GET /api/push/subscriptions?limit=200': () => createPushMethods(base).listPushSubscriptions(),
+  // Managed MCP servers. The path-only verbs send no body: the route reads none.
   'GET /api/agents/a%2F1/mcp-servers?limit=200': () => mcp.listAgentMcpServers('a/1'),
   [`POST /api/agents/a%2F1/mcp-servers {"name":"fs","connection":${JSON.stringify(stdio)}}`]: () =>
     mcp.addAgentMcpServer({ agentId: 'a/1', name: 'fs', connection: stdio }),
-  'POST /api/agents/a/mcp-servers/s%2F1/import {}': () =>
+  'POST /api/agents/a/mcp-servers/s%2F1/import': () =>
     mcp.importAgentMcpServer({ agentId: 'a', name: 's/1' }),
   'PATCH /api/agents/a/mcp-servers/s%2F1 {"enabled":false}': () =>
     mcp.updateAgentMcpServer({ agentId: 'a', name: 's/1', enabled: false }),
   'DELETE /api/agents/a/mcp-servers/s%2F1': () => mcp.removeAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/enable {}': () => mcp.enableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/disable {}': () => mcp.disableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/test {}': () => mcp.testAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/enable': () => mcp.enableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/disable': () => mcp.disableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/test': () => mcp.testAgentMcpServer('a', 's/1'),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: '' }),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c","clientSecret":"k"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: 'k' }),
   'POST /api/mcp-servers/s%2F1/tools': () =>
     createGlobalMcpMethods(base).checkGlobalMcpServerTools('s/1'),
+  // Marketplace. A package name with a slash in it goes out escaped; a space in a query goes out as `+`.
+  'GET /api/marketplace/packages/%40org%2Fname?marketplace=mk': () =>
+    market.getMarketplacePackage('@org/name', 'mk'),
+  'POST /api/marketplace/packages/%40org%2Fname/preview {"marketplace":"mk"}': () =>
+    market.previewMarketplacePackage('@org/name', { marketplace: 'mk' }),
+  'POST /api/marketplace/packages/n/preview {}': () => market.previewMarketplacePackage('n'),
+  'POST /api/marketplace/packages/n/install {"force":true}': () =>
+    market.installMarketplacePackage('n', { force: true }),
+  'POST /api/marketplace/packages/n/uninstall {"purge":true,"projectPath":"/p"}': () =>
+    market.uninstallMarketplacePackage('n', { purge: true, projectPath: '/p' }),
+  'GET /api/marketplace/updates': () => market.checkMarketplaceUpdates(),
+  'GET /api/marketplace/updates?projectPath=%2Fmy+repo%2B2': () =>
+    market.checkMarketplaceUpdates('/my repo+2'),
+  [`POST /api/marketplace/updates {"apply":true,"targets":[${JSON.stringify(target)}]}`]: () =>
+    market.applyMarketplaceUpdates({ targets: [target] }),
+  // Each target goes back as it was shown.
+  [`POST /api/marketplace/updates {"apply":true,"targets":[${JSON.stringify(target)}],"projectPath":"/p"}`]:
+    () => market.applyMarketplaceUpdates({ targets: [target], projectPath: '/p' }),
+  'POST /api/marketplace/held-back/%40o%2Fn/review': () => market.reviewHeldBackPackage('@o/n'),
+  'GET /api/marketplace/held-back?limit=200': () => market.listHeldBackPackages(),
+  'GET /api/marketplace/dev-links?limit=200': () => market.listDevLinks(),
+  'POST /api/marketplace/dev-links/previews {"path":"/w","scope":"global"}': () =>
+    market.previewDevLink({ path: '/w', scope: 'global' }),
+  'POST /api/marketplace/dev-links {"path":"/w","scope":"global","via":"app"}': () =>
+    market.linkDevLink({ path: '/w', scope: 'global', via: 'app' }),
+  'DELETE /api/marketplace/dev-links/flow?scope=project&projectPath=%2Fw': () =>
+    market.unlinkDevLink('flow', { scope: 'project', projectPath: '/w' }),
+  'GET /api/marketplace/installed?limit=200': () => market.listInstalledPackages(),
+  'GET /api/marketplace/installed?projectPath=%2Fp&verify=true&limit=200': () =>
+    market.listInstalledPackages('/p', { verify: true }),
+  'GET /api/marketplace/installed/%40o%2Fn': () => market.listPackageInstallations('@o/n'),
+  'POST /api/marketplace/packages/n/check-files {}': () => market.checkPackageFiles('n'),
+  'POST /api/marketplace/packages/n/check-files {"projectPath":"/p"}': () =>
+    market.checkPackageFiles('n', { projectPath: '/p' }),
+  'POST /api/marketplace/packages/n/keep-files {"keepKey":"k"}': () =>
+    market.keepPackageFiles('n', { keepKey: 'k' }),
+  'GET /api/marketplace/sources?limit=200': () => market.listMarketplaceSources(),
+  'POST /api/marketplace/sources {"name":"s","source":"github.com/o/r"}': () =>
+    market.addMarketplaceSource({ name: 's', source: 'github.com/o/r' }),
+  'POST /api/marketplace/sources/refreshes {"name":"a/b"}': () =>
+    market.refreshMarketplaceSource('a/b'),
+  'DELETE /api/marketplace/sources?name=a+b%2Fc': () => market.removeMarketplaceSource('a b/c'),
+  // Mesh. An id goes out escaped now (the hand-written calls sent it raw); a space in a query goes out as `+`.
+  'GET /api/mesh/agents?limit=200': () => mesh.listMeshAgents(),
+  'GET /api/mesh/agents?runtime=codex&capability=x+y&limit=200': () =>
+    mesh.listMeshAgents({ runtime: 'codex', capability: 'x y' }),
+  'GET /api/mesh/agents/ag1': () => mesh.getMeshAgent('ag1'),
+  'POST /api/mesh/agents {"path":"/p"}': () => mesh.registerMeshAgent('/p'),
+  'POST /api/mesh/agents {"path":"/p","overrides":{"name":"n"},"approver":"me","scanRoot":"/r"}':
+    () => mesh.registerMeshAgent('/p', { name: 'n' }, 'me', '/r'),
+  'PATCH /api/mesh/agents/ag1 {"name":"x"}': () => mesh.updateMeshAgent('ag1', { name: 'x' }),
+  'DELETE /api/mesh/agents/a%2F1': () => mesh.unregisterMeshAgent('a/1'),
+  'DELETE /api/mesh/agents/ag1/data': () => mesh.deleteAgentData('ag1'),
+  'POST /api/mesh/denied {"path":"/p"}': () => mesh.denyMeshAgent('/p'),
+  'POST /api/mesh/denied {"path":"/p","reason":"why","denier":"me"}': () =>
+    mesh.denyMeshAgent('/p', 'why', 'me'),
+  'GET /api/mesh/denied?limit=200': () => mesh.listDeniedMeshAgents(),
+  'DELETE /api/mesh/denied?path=%2Fa+b': () => mesh.clearMeshDenial('/a b'),
+  'GET /api/agents/pauses?limit=200': () => mesh.listAgentPauses(),
+  'POST /api/agents/a%2F1/pause {"reason":"why"}': () => mesh.pauseAgent('a/1', 'why'),
+  'POST /api/agents/a%2F1/pause {}': () => mesh.pauseAgent('a/1'),
+  'POST /api/agents/a%2F1/resume {}': () => mesh.resumeAgent('a/1'),
+  'GET /api/mesh/status': () => mesh.getMeshStatus(),
+  'GET /api/mesh/topology': () => mesh.getMeshTopology(),
+  'GET /api/mesh/topology?namespace=ns+1': () => mesh.getMeshTopology('ns 1'),
+  'PUT /api/mesh/topology/access {"sourceNamespace":"a","targetNamespace":"b","action":"deny"}':
+    () => mesh.updateMeshAccessRule({ sourceNamespace: 'a', targetNamespace: 'b', action: 'deny' }),
 };
 
 describe('calls on the generated client', () => {

@@ -568,7 +568,7 @@ export class ExtensionDiscovery {
    *
    * `ensureCoreExtensions` deletes such a symlink before staging, but that runs
    * once, at boot (`index.ts`). {@link ExtensionManager.reload} re-runs discovery
-   * with no re-staging, and it is reachable from `POST /api/extensions/reload` and
+   * with no re-staging, and it is reachable from `POST /api/extensions/rescans` and
    * the `reload_extensions` tool — so the repair sat on the wrong side of the check
    * it was protecting, and a symlink planted after boot re-derived as `core` until
    * the next restart. Both defenses are kept: this one refuses, that one heals.

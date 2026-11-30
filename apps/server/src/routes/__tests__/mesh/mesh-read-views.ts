@@ -8,6 +8,7 @@ import {
   projectComputerPlacementById,
 } from '../../computer-placement.js';
 import { enrichTopology } from '../../mesh-topology.js';
+import { seedHeartbeatFile } from '../../../services/heartbeats/heartbeat-file.js';
 
 /** What the doors shape their answers with. */
 export const meshReadViews: MeshReadViews = {
@@ -15,3 +16,6 @@ export const meshReadViews: MeshReadViews = {
   projectPlacement: projectComputerPlacement,
   projectPlacementById: projectComputerPlacementById,
 };
+
+/** What boot hands the doors beside the registry: the read views and the heartbeat seed. */
+export const meshDoorPorts = { views: meshReadViews, seedHeartbeatFile };

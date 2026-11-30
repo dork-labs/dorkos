@@ -5,8 +5,8 @@
  * (`max-lines` in `packages/eslint-config/base.js`), mirroring
  * `session-events-handler.ts`.
  *
- * A click on an `agent`-kind widget action lands here. Unlike `/submit-answers`
- * (which resolves a runtime interaction the agent is already blocked on), a
+ * A click on an `agent`-kind widget action lands here. Unlike an `answer` on
+ * `/answers` (which resolves a runtime interaction the agent is already blocked on), a
  * widget action starts a FRESH turn — so this mirrors `/messages` exactly: it
  * validates, formats a runtime-neutral `<ui_action>` block as the user message,
  * and hands it to the message dispatcher (trigger-only, 202; the turn streams over

@@ -151,30 +151,8 @@ export interface McpToolTier {
  */
 export const MCP_TOOL_TIERS = {
   // ── Core ────────────────────────────────────────────────────────────────
-  ping: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Check that DorkOS is answering',
-  },
-  get_server_info: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read server information',
-  },
-  get_session_count: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: "Count an agent's chats",
-  },
-  get_agent: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: "Read an agent's setup file",
-  },
+  // The four core tools are capabilities now, gated by these same names
+  // (`core/operator/agent-tools/core-agent-capabilities.ts`, C9b).
 
   // ── Accounts ────────────────────────────────────────────────────────────
   accounts_usage: {
@@ -208,45 +186,8 @@ export const MCP_TOOL_TIERS = {
   },
 
   // ── Tasks ───────────────────────────────────────────────────────────────
-  tasks_list: {
-    tier: 'observe',
-    area: 'tasks',
-    title: 'List scheduled tasks',
-  },
-  // Creates the schedule already parked at `pending_approval`, so a person has to
-  // approve it before it ever runs. A second card here would ask the same question
-  // twice.
-  tasks_create: {
-    tier: 'act',
-    area: 'tasks',
-    approvalDisplayFields: ['name', 'cron', 'target'],
-    title: 'Create a scheduled task',
-  },
-  // Can overwrite a schedule's prompt and cron with no history, which is real. The
-  // answer to "no history" is an audit trail, not a card on every edit.
-  tasks_update: {
-    tier: 'act',
-    area: 'tasks',
-    approvalDisplayFields: ['id', 'name', 'cron', 'enabled'],
-    approvalSubject: { field: 'id', kind: 'task' },
-    title: 'Change a scheduled task',
-  },
-  // `deleteTask` is a bare DELETE with no trash and no undo (`tasks/task-store.ts`).
-  // The person rebuilds the prompt, the schedule, and the timezone from memory.
-  tasks_delete: {
-    tier: 'destructive',
-    area: 'tasks',
-    title: 'Delete a scheduled task',
-    approvalDisplayFields: ['id'],
-    // Without this the card said `id: "01K…"`, which names nothing a person
-    // recognizes — the same defect `mesh_unregister` was reported for.
-    approvalSubject: { field: 'id', kind: 'task' },
-  },
-  tasks_get_run_history: {
-    tier: 'observe',
-    area: 'tasks',
-    title: "Read a scheduled task's run history",
-  },
+  // The five `tasks_*` tools are capabilities now, gated by these same names
+  // (`tasks/agent-tools/task-agent-capabilities.ts`, C9a).
 
   // ── Relay: messaging ────────────────────────────────────────────────────
   // Agent-to-agent sends are the chat tools now (`chat_send`, `chat_read`,
@@ -279,41 +220,12 @@ export const MCP_TOOL_TIERS = {
   },
 
   // ── Relay: chat connections ─────────────────────────────────────────────
-  relay_list_adapters: {
-    tier: 'observe',
-    area: 'connections',
-    title: 'List chat connections',
-  },
-  relay_enable_adapter: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['id'],
-    title: 'Turn a chat connection on',
-  },
-  relay_disable_adapter: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['id'],
-    title: 'Turn a chat connection off',
-  },
-  relay_reload_adapters: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: [],
-    title: 'Reload chat connections',
-  },
+  // The four chat-connection tools are capabilities now, gated by these same
+  // names (`relay/agent-tools/relay-settings-capabilities.ts`, C9b).
 
   // ── Relay: traces and counters ──────────────────────────────────────────
-  relay_get_trace: {
-    tier: 'observe',
-    area: 'messages',
-    title: 'Read a message trace',
-  },
-  relay_get_metrics: {
-    tier: 'observe',
-    area: 'messages',
-    title: 'Read messaging counters',
-  },
+  // The two trace tools are capabilities now, gated by these same names
+  // (`relay/agent-tools/trace-capabilities.ts`, C9b).
 
   // ── Chat routes ─────────────────────────────────────────────────────────
   binding_list: {
@@ -344,64 +256,8 @@ export const MCP_TOOL_TIERS = {
   },
 
   // ── Mesh ────────────────────────────────────────────────────────────────
-  // Not `observe`: the scan auto-imports every agent file it walks past.
-  mesh_discover: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['roots', 'includeRegistered'],
-    title: 'Scan for agents',
-  },
-  mesh_register: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['path', 'name'],
-    title: 'Register an agent',
-  },
-  mesh_list: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'List registered agents',
-  },
-  mesh_deny: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['path', 'reason'],
-    title: 'Block a path from future scans',
-  },
-  // Worse than its name: it deletes the agent's `.dork/agent.json` from disk, tears
-  // down its Relay endpoint (which removes that endpoint's maildir), and cascades
-  // into disabling the agent's scheduled tasks. One call, three kinds of the
-  // person's own data. It already refuses system agents, which is the domain
-  // saying out loud that it knew.
-  mesh_unregister: {
-    tier: 'destructive',
-    area: 'agents',
-    // The title is the sentence a person reads before clicking Allow, so it says
-    // "turns off" rather than "deletes": the task cascade sets `enabled: false,
-    // status: 'paused'`, it does not remove the schedules. Overstating the loss on
-    // a card is its own kind of dishonest.
-    title: 'Remove an agent and its setup file, and turn off its scheduled tasks',
-    approvalDisplayFields: ['agentId'],
-    // The reported defect (DOR-1929): four of these arrived reading only
-    // `agentId: "01KXQ3P7ADJY9DSXMZW1XGWCV4"`, and a person was asked to approve
-    // four irreversible deletions they had no way to tell apart.
-    approvalSubject: { field: 'agentId', kind: 'agent' },
-  },
-  mesh_status: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'Read mesh health',
-  },
-  mesh_inspect: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'Inspect one agent',
-  },
-  mesh_query_topology: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'Read the agent network layout',
-  },
+  // The eight agent directory tools are capabilities now, gated by these same
+  // names (`mesh/agent-tools/mesh-agent-capabilities.ts`, C9b).
 
   // ── Agents ──────────────────────────────────────────────────────────────
   create_agent: {

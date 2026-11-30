@@ -119,7 +119,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // `approvedToRun` are all `operator-only` in `config-write-policy.ts` and
     // the extensions manager writes them straight through here — true, and by
     // design, but nothing anywhere could tell that from a check. The real
-    // defect that shape hides is at the DOOR: `POST /api/extensions/:id/enable`
+    // defect that shape hides is at the DOOR: `PUT /api/extensions/:id/enabled`
     // and `/disable` ran no bar at all, so an agent could flip an operator-only
     // setting through a plain HTTP call while the config route refused it the
     // same write. Exactly the DOR-1738 tunnel shape, one router over.
@@ -132,7 +132,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'configManager.set(',
     allowed: {
       'services/extensions/removal/extension-removal.ts':
-        'drops the "Not now" and on/off choice recorded for one extension id, only from removeExtension and forgetStaleApproval, whose only callers are POST /api/extensions/:id/remove and /:id/forget in routes/extensions-removal.ts: both run the id check and refusedNotAPerson (agents 403, other sites refused, pinned in extensions-load-approval.test.ts) before it, and each leaves a config.extension_updated Activity row; it only ever forgets (logConfigWrite: "removing an extension" / "forgetting the approval of an extension that is gone")',
+        'drops the "Not now" and on/off choice recorded for one extension id, only from removeExtension and forgetStaleApproval, whose only callers are DELETE /api/extensions/:id/installation and POST /:id/forget in routes/extensions-removal.ts: both run the id check and refusedNotAPerson (agents 403, other sites refused, pinned in extensions-load-approval.test.ts) before it, and each leaves a config.extension_updated Activity row; it only ever forgets (logConfigWrite: "removing an extension" / "forgetting the approval of an extension that is gone")',
       'services/extensions/pin/path-trust-edits.ts':
         'pins or unpins one path-trust approval from what the scan read, never from a caller: only the digest moves, on a copy already approved, and it follows the agent’s own level (logConfigWrite: "an extension following its agent")',
       'services/core/operator/config-patch.ts':
@@ -150,9 +150,9 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/tunnel.ts':
         'start/stop — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here; stop runs neither on purpose, because stopping only narrows exposure (DOR-1738)',
       'routes/remote-access.ts':
-        '`POST /api/remote-access/mode` with `off` writes `tunnel.enabled: false`, exactly as `POST /api/tunnel/stop` does, and only after the cookie, trusted-caller and local-caller bars; it only ever narrows (logConfigWrite: "turning remote access off")',
+        '`POST /api/remote-access/mode` with `off` writes `tunnel.enabled: false`, exactly as `DELETE /api/tunnel` does, and only after the cookie, trusted-caller and local-caller bars; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':
-        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `/api/tunnel/stop`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Wi-Fi access"',
+        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Wi-Fi access"',
       'routes/runtimes-doe-setup.ts':
         'PUT /api/runtimes/doe/inference writes only the fixed DorkOS inference metadata leaf after the loopback and refuseUnlessAccountOwner bars: identified agents and approval-token requesters are refused in every posture; under login an install-owner cookie is required. logConfigWrite records the before/after runtimes section as the DorkOS model setup. Moved with its routes from services/runtimes/connect/doe-setup-router.ts when they left Express (DOR-2802); the bars run on the request facts the Hono chain resolved, the same ones the Express pair carried',
       'services/core/agent-creator.ts':
@@ -737,7 +737,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/runtimes.ts':
         "two person bars on this router, each for a person in their own app. (1) `POST /claude-code/accounts/:id/probe`: checking an idle Claude account's usage (DOR-2381). Gated: the cookie bar under login, then this one, because the route starts the Claude binary in a registered account's folder; agents check usage with the `accounts_probe` MCP tool, which runs through the tool gate at the act tier. (2) `POST /claude-code/accounts/found/dismiss`: hiding a found Claude account folder, which writes the operator-only `runtimes.claudeCode.dismissedFolders`, so it runs both bars from `PATCH /api/config` for such a leaf, in the same order: the cookie bar under login, then this one. It writes only that fixed leaf (see its `configManager.setDot(` entry) and takes a JSON body, so a plain cross-site form POST cannot reach the write (it is refused at parsing)",
       'routes/tunnel.ts':
-        'a person turning Remote Access on in their own cockpit, which publishes this machine and writes `tunnel.enabled` (DOR-1738). Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because `tunnel.*` IS operator-only in config-write-policy and this route writes the flag straight through `configManager`, around the door that enforces that. `POST /api/tunnel/stop` deliberately runs neither bar and reaches no effect on this list: stopping only ever narrows exposure, and gating it stranded a running tunnel once already (DOR-574)',
+        'a person turning Remote Access on in their own cockpit, which publishes this machine and writes `tunnel.enabled` (DOR-1738). Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because `tunnel.*` IS operator-only in config-write-policy and this route writes the flag straight through `configManager`, around the door that enforces that. `DELETE /api/tunnel` deliberately runs neither bar and reaches no effect on this list: stopping only ever narrows exposure, and gating it stranded a running tunnel once already (DOR-574)',
       'routes/remote-access.ts':
         'a person starting DorkOS remote access setup or choosing a remote access mode on this computer (DOR-2086). Gated: the cookie bar under login, then this one, then `isLocalCaller` (a phone over a tunnel or managed access is not at this computer), then `canExpose` for anything managed. `POST /withdraw` runs the cookie, trusted-caller and local-caller bars but never `canExpose`, so it works with login or Cloud down; `POST /close` runs no bar on purpose: it only narrows',
       'routes/lan-access.ts':
@@ -789,7 +789,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         '`writeTaskRow`, the PATCH row write moved out of `routes/tasks.ts` (DOR-3969): its only caller is the PATCH handler in `routes/tasks-update-http.ts` (DOR-4355), after the operator-only refusal and the file step have run, so it writes exactly the row the route wrote before, plus the declared-reader record (anyone turns it on, only a person off)',
       'services/tasks/lifecycle/create-task.ts':
         'the shared create sequence, which parks a proposal and lifts the permission clamp for a trusted caller only — reached through a door that already refused operator-only fields (DOR-1568)',
-      'services/runtimes/claude-code/mcp-tools/tasks/task-tools.ts':
+      'services/tasks/agent-tools/task-tools.ts':
         'the tasks_update handler shared by both MCP servers — refuses operator-only fields unconditionally (DOR-504) unless `tasks.agentModeControl` is on, when the mode and the approval are decided as `tasks.set_mode` / `tasks.approve` by the tool gate and again before the write (DOR-3703)',
       'services/tasks/agent-mode/agent-mode-record.ts':
         "two writes (DOR-3703). `armAgentApproval` arms a waiting schedule — status 'active', with the mode the approval names, possibly looser than the current one — only for a grant `settleAgentModeCall` made from the tool gate's own note for `tasks.approve` (Allowed by that action's own setting, or a person's yes on its card; self-, chain- and unreadable-lineage approvals refused before), after the snapshot check finds the task, its SKILL file and its last editor unchanged, the audit row is stored, and inside one transaction that re-checks the snapshot. The parks (`reparkIfAgentApprovalBroken`, and at dispatch a mode an agent set above Don't ask on content no person approved) only ever take running away",
@@ -797,11 +797,11 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         "a person's Undo of a mode an agent set (DOR-3703): reached only through `routes/task-mode-undo.ts`, which refuses any caller that does not clear the agent bar, and it only writes back the mode the agent's own recorded change replaced, while the task still runs at the agent's mode. The same path undoes an agent's change the person could not be told about (condition 4), and parks the task when even that fails: it only takes power away",
       'services/tasks/agent-mode/file-cap/file-cap-person.ts':
         "a person's Approve file on a capped SKILL file (DOR-3703, M4): reached only through `routes/task-file-approve.ts`, which refuses any caller that does not clear the agent bar and refuses Wi-Fi, and it writes only `prompt`, set to the exact file body whose hash the person's diff showed: never a mode or a status",
-      'services/runtimes/claude-code/mcp-tools/tasks/task-tool-file-cap.ts':
+      'services/tasks/agent-tools/task-tool-file-cap.ts':
         "the task's own agent lifting its file cap (DOR-3703, M4): runs only after `mayAttestFile` passes every same-agent condition (own agent and proposer, a home-vouched chat, an unmarked turn, not a scheduled run), and it writes only `prompt`, set to the body it just attested from the same read its diff came from (M-D): never a mode or a status",
-      'services/runtimes/claude-code/mcp-tools/tasks/task-tool-mode.ts':
+      'services/tasks/agent-tools/task-tool-mode.ts':
         'parks a schedule at pending_approval after an agent edit when its agent-set mode above Don’t ask has no person approval of the current content (DOR-3703, the run rule): it only ever takes running away, never grants a mode or an approval',
-      'services/runtimes/claude-code/mcp-tools/tasks/task-tool-narrow-bypass.ts':
+      'services/tasks/agent-tools/task-tool-narrow-bypass.ts':
         "one write (DOR-4315 PR 2, Security's ruling of Nov 18): `permissionMode: 'dontAsk'`, with the agent's pinned allow list, on a task that is `active` at a mode that runs every command without asking, so it only narrows. Gated by `settleToolModeCall` (`tasks.set_mode`) and `settleAllowListCall` (its own chat, own task, unmarked, not a scheduled run, a level that runs any command unasked, Claude Code, exact pinned entries); both audited first; the SKILL file is written only while `agentModeSnapshotOf` still matches, and the row inside one transaction that re-checks the mode, status, work, agent and last editor. Never sets a status, an approval or any other mode",
       'services/tasks/task-store.ts': 'the definition itself',
     },
@@ -846,7 +846,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'extensionManager.enable(',
     allowed: {
       'routes/extensions.ts':
-        "`POST /api/extensions/:id/enable`: waits for the owner to confirm it's them (DOR-4355)",
+        "`PUT /api/extensions/:id/enabled`: waits for the owner to confirm it's them (DOR-4355)",
       'services/marketplace/flows/install-plugin.ts':
         "the install flow; the person's install request is held at `POST /api/marketplace/packages/:name/install` (DOR-4355), an agent's asks on a card",
       'services/shapes/apply-shape.ts':
@@ -858,7 +858,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'approveToRun(',
     allowed: {
       'routes/extensions-approval.ts':
-        '`POST /api/extensions/:id/approve`: held in DOR-3648 (remote approval step-up), which merges first or in the same release',
+        '`PUT /api/extensions/:id/run-approval`: held in DOR-3648 (remote approval step-up), which merges first or in the same release',
       'services/extensions/groups/extension-approval-set.ts':
         '`POST /api/extensions/approve-set`: held in DOR-3648, which merges first or in the same release',
       'services/extensions/extension-manager.ts': 'the definition itself',
@@ -871,7 +871,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/relay-adapters.ts':
         "`POST /api/relay/bindings`: a route that starts looser than the defaults waits for the owner to confirm it's them (DOR-4355)",
       'routes/unclaimed-chats.ts':
-        "`POST /api/relay/unclaimed-chats/:id/claim`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
+        "`POST /api/relay/unclaimed-chats/:id/binding`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
     },
   },
   {
@@ -879,7 +879,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'moveToAgent(',
     allowed: {
       'routes/relay-adapters.ts':
-        "`POST /api/relay/bindings/:id/move`: always waits for the owner to confirm it's them (DOR-4355)",
+        "`PATCH /api/relay/bindings/:id` with `{ agentId }`: a move always waits for the owner to confirm it's them (DOR-4355)",
       'services/relay/binding-store.ts': 'the definition itself',
     },
   },
@@ -983,8 +983,6 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "writes an agent's `.dork/agent.json` directly, beneath every field policy",
     call: 'writeManifest(',
     allowed: {
-      'routes/agents.ts':
-        '`POST /api/agents`, which only CREATES: it answers 409 when the folder already has a manifest, so no existing agent or schedule is moved',
       'services/core/agent-creator.ts':
         'creates a new agent workspace; a fresh id has no schedules following it',
       'services/core/operator/agent-updater.ts':
