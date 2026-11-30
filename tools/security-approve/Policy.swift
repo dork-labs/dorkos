@@ -71,6 +71,8 @@ let gatePathEntries = #"""
 ^ci/required-checks\.json$
 ^scripts/security-paths-check
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|pr-gates-check|security-findings)\.sh$
+^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
+^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
 ^scripts/design-tokens/
@@ -78,6 +80,8 @@ let gatePathEntries = #"""
 ^scripts/owner-checks/
 ^scripts/ratchets/(registry|ratchet)\.ts$
 ^apps/server/src/services/core/member-checks/
+^apps/server/src/services/work-queue/
+^apps/server/src/services/todos/
 ^apps/server/src/startup/steps/computer-owner\.ts$
 ^apps/server/src/services/rooms/(author-registry|operator-author|room-trigger/turn-starter|service/room-caller-author)\.ts$
 ^tools/security-approve/

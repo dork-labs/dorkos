@@ -11,16 +11,6 @@
         }
       ]
     },
-    "routes/direct-chats.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G7",
-          "reason": "a member check of space data: Direct chats are the owner's"
-        }
-      ]
-    },
     "routes/local-browser-profile-removal.ts": {
       "requirePersonAtThisComputer": [
         {
@@ -115,16 +105,6 @@
         }
       ]
     },
-    "routes/relay-delivery-receipts.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G7",
-          "reason": "a member check of space data: delivery receipts scoped to owner"
-        }
-      ]
-    },
     "routes/room-route.ts": {
       "isOwnerCaller": [
         {
@@ -132,32 +112,6 @@
           "n": 1,
           "step": "G8b",
           "reason": "a member check of space data: every room route: the error detail the owner sees"
-        }
-      ]
-    },
-    "routes/search.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G7",
-          "reason": "a member check of space data: search scope over sessions and rooms (owner sees all)"
-        }
-      ],
-      "isOwnerRecord": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G7",
-          "reason": "a member check of space data: search scope over sessions and rooms (owner sees all)"
-        }
-      ],
-      "readOwnerAccount": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G7",
-          "reason": "a member check of space data: search scope over sessions and rooms (owner sees all)"
         }
       ]
     },
@@ -418,36 +372,6 @@
           "n": 2,
           "step": "G8a",
           "reason": "a member check of space data: room visibility"
-        }
-      ]
-    },
-    "services/todos/todo-http-capabilities.ts": {
-      "callerIsOwner": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G7",
-          "reason": "a member check of space data: who may see a promise's source chat (275); the owner's own promise writes (305)"
-        }
-      ]
-    },
-    "services/work-queue/work-queue-person-capabilities.ts": {
-      "isOwner": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G7",
-          "reason": "a member check of space data: the owner-only work-queue actions"
-        }
-      ]
-    },
-    "services/work-queue/work-queue-wiring.ts": {
-      "isInstallOwner": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G7",
-          "reason": "a member check of space data: isOwner"
         }
       ]
     }

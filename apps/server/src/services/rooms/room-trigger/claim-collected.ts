@@ -34,13 +34,15 @@ import type { RoomTriggerDispatcher } from '../room-trigger.js';
  * @param collection - What this agent has been asked and not yet answered.
  * @param chosen - The trigger the run picked, with the guard's verdict and its place.
  * @param sessionId - The run's chat: the member's seat.
+ * @param chainId - The run's chain, which its answers are saved under.
  * @returns What to run, or `null` when the budget refused it (its line written).
  */
 export function claimPicked(
   self: RoomTriggerDispatcher,
   collection: RoomCollection,
   chosen: NonNullable<ReturnType<RoomTriggerDispatcher['chooseTrigger']>>,
-  sessionId: string | null
+  sessionId: string | null,
+  chainId?: string
 ): { room: Room; entry: RoomEntry; target: TriggerTarget } | null {
   const { room, authorId, agentPath, displayName } = collection;
   const entry = chosen.held.entry;
@@ -89,6 +91,7 @@ export function claimPicked(
     aside: false,
     spokeViaTool: false,
     reactedViaTool: false,
+    ...(chainId !== undefined ? { chainId } : {}),
     claimedAt: new Date().toISOString(),
     pastDeadline: false,
     activityPublishedAt: 0,

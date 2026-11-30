@@ -882,15 +882,11 @@ describe('createSessionRoomTurnRunner', () => {
       expect(interruptsDeliveredTo).toEqual([]);
 
       releaseConventions();
-      await settle();
-      turn.produce();
-      await settle();
-      // The runtime is chosen at hand-over now, after the conventions read, so
-      // this first turn runs on the manifest it then reads; the owed stop goes to
-      // exactly that runtime, the one the turn is running on.
-      expect(interruptsDeliveredTo).toEqual(['codex']);
-      turn.close();
       await turn.answered;
+      // Stop came before the hand-over, so nothing is handed over: no runtime takes
+      // the turn at all, and there is no turn to stop (DOR-5555).
+      expect(triggered.some((call) => call.sessionId === 'sess-pre-acceptance')).toBe(false);
+      expect(interruptsDeliveredTo).toEqual([]);
     });
 
     it('answers a halt that asks with the CANONICAL id the runtime renamed the turn to', async () => {

@@ -398,14 +398,25 @@ const AGENT_HALT_LINES: Record<AgentHaltOutcome, (agentName: string) => string> 
  * @param outOfUsageUntil - Set when the agent's account ran out of usage.
  * @param refusal - Why the runtime refused the turn before it started, if it did.
  * @param noOtherAccount - Set when no other account had usage to move the agent to.
+ * @param cut - The turn was cut before it finished, as its saved record says (T10b-2).
  */
 export function buildTurnFailedNotice(
   agentName: string,
   subjectAuthorId: string,
   outOfUsageUntil?: string | null,
   refusal?: string,
-  noOtherAccount?: boolean
+  noOtherAccount?: boolean,
+  cut?: TurnCut
 ): RoomEntryBody {
+  // Nothing went wrong in the agent's chat, so this line points at none.
+  if (cut !== undefined) {
+    return {
+      text: turnCutText(agentName, cut),
+      notice: 'turn_failed',
+      subjectAuthorId,
+      turnCut: cut,
+    };
+  }
   // A usage limit is not a problem to go and look at: it says when it ends
   // (DOR-2823). `undefined` is an ordinary failure; `null` is a limit with no
   // known reset. When the room tried to move the agent to another account and
@@ -513,6 +524,24 @@ function clockTime(iso: string): string {
   const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const sameDay = at.toDateString() === new Date().toDateString();
   return sameDay ? time : `${at.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+}
+
+/** Why a turn was cut before it finished: DorkOS restarted, or the record does not say. */
+export type TurnCut = 'restart' | 'stopped';
+
+/**
+ * The line for a turn that was cut before it finished (T10b-2), in the room and in a bridged
+ * chat alike. Said only from the turn's saved record: `restart` when DorkOS restarted under it,
+ * and a plain true sentence otherwise. Never the "ran into a problem" words: the agent did
+ * nothing wrong, and its chat holds nothing to see.
+ *
+ * @param agentName - Display name of the agent whose turn was cut.
+ * @param cut - What the record says cut it.
+ */
+export function turnCutText(agentName: string, cut: TurnCut): string {
+  return cut === 'restart'
+    ? `DorkOS restarted while ${agentName} was working here, so ${agentName} couldn’t finish answering.`
+    : `${agentName} stopped before finishing an answer here.`;
 }
 
 /**

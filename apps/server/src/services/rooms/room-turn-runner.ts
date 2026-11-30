@@ -308,6 +308,15 @@ export function createSessionRoomTurnRunner(
     // A stamp, not a limit (`outside-words.ts`): a stranger's or a mini app's
     // words (DOR-4023). A clean turn clears it only once it is accepted.
     if (request.externalAuthor || request.outsideWords) noteRoomTurnWords(sessionId, true);
+    // Stop landed before the hand-over (in an await above): nothing is handed over, so
+    // the stopped turn does no work at all. A trigger's run is taken back (DOR-5555).
+    if (turn.stopOwed) {
+      collecting.cancel();
+      forgetTurn();
+      releaseFiles();
+      if (request.handOver) port.withdraw(runId, 'halted');
+      return { sessionId, text: null, unanswered: 'busy' };
+    }
     let answer: HandOverNowAnswer;
     // The run exists from here: a stop is asked of it, and owed when nothing was there yet.
     turn.handed = true;
