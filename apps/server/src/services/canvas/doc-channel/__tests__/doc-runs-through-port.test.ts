@@ -258,6 +258,45 @@ describe('every way a page’s receipt ends, ends its run', () => {
     expect(getRunRecord()!.effects.openStartOf(runId)).toBeUndefined();
   });
 
+  it('the boot pass ends a dead boot’s claimed receipt before its run’s end is wired; the run ends when it comes back in line (F84)', async () => {
+    // Purpose: names the order this depends on (§4.7, "Built in step 2"). At boot the receipts'
+    // pass (`DocBatchAdmission.initializeBoot`, in `connector-services`) runs before
+    // `wireProtectedStarts` (in `doc-delivery`) sets `protectedEndRun`, so the pass cannot end the
+    // run itself. If that order changes, the first block below turns red: update F84 and §4.7.
+    const w = pageWorld();
+    const receipt = w.admitted();
+    const runId = receipt.queueMessageId;
+    await w.build(runId);
+    expect(turnFacts()!.dispatcher.launchBegins(runId)).toEqual({ kind: 'starting' });
+    // The process dies. The next boot, in startup's order: the run record, the receipts' boot pass
+    // (inside the admission's construction), and only then the wiring.
+    installRunRecord(w.f.db, { epoch: LATER_EPOCH, ownerHolds: () => false });
+    const reboot = batchFixture(
+      ':memory:',
+      null,
+      { db: w.f.db, documentId: w.f.documentId, grantId: w.f.grantId },
+      'boot-2'
+    );
+    expect(reboot.admission.acceptance.protectedEndRun).toBeUndefined();
+    // The boot pass ended the receipt first, and could not reach the run.
+    expect(w.receipt(receipt.id)?.state).toBe('outcome_unknown');
+    expect(getRunRecord()!.store.get(runId)?.status).toBe('starting');
+    wireProtectedStarts({
+      db: w.f.db,
+      acceptance: reboot.admission.acceptance,
+      port: getRunRecord()!.port,
+      queue: reboot.queue,
+    });
+    // Back in line, its receipt already ended: cancelled, never handed over.
+    await getRunRecord()!.worker.runOnce();
+    expect(getRunRecord()!.store.get(runId)).toMatchObject({
+      status: 'cancelled',
+      endingDetail: { cancelledBecause: 'outcome_unknown' },
+    });
+    expect(w.requests).toEqual([]);
+    expect(getRunRecord()!.effects.openStartOf(runId)).toBeUndefined();
+  });
+
   it('the integrity pass cancels an accepted receipt and its run in one write (F77)', async () => {
     const w = pageWorld();
     const receipt = w.admitted();
