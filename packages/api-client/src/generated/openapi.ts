@@ -7591,7 +7591,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/session-relay/link": {
+    "/api/session-relay/hub-link": {
         parameters: {
             query?: never;
             header?: never;
@@ -7604,7 +7604,7 @@ export interface paths {
          * Link this computer to a hub
          * @description Sends a signed link request to the hub the code names (https only, no redirects, 15 s), checks the hub's signed answer, and pins the hub's key. Needs an owner account and the owner's confirmation in a separate sheet. A code naming this computer or a private address is refused, and a computer linked to a DorkOS account accepts only a hub naming that account as its owner.
          */
-        post: operations["sessionRelay.link"];
+        post: operations["sessionRelay.link_hub"];
         /**
          * Unlink this computer from its hub
          * @description Forget the link and close the live relay. Works with the network off; the hub learns when the relay stops. A person’s only.
@@ -7655,7 +7655,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/session-relay/passkeys/start": {
+    "/api/session-relay/passkeys/options": {
         parameters: {
             query?: never;
             header?: never;
@@ -7668,7 +7668,7 @@ export interface paths {
          * Begin adding an approvals passkey
          * @description Needs confirmation in the app and a linked computer. Writes a single-use enrol statement (two minutes, one live at a time; a new start replaces it) for the approve page (`https://approve.dorkos.ai` unless a self-hoster names their own https origin, and always the one already pinned once a passkey exists; never the hub itself, and only DorkOS's own for a DorkOS Cloud account). Answers the approve page to open: `<origin>/enrol#<base64url statement>`. The statement sends the browser back to the loopback address this request arrived on (`127.0.0.1`, or `[::1]` for `::1`) at this server's port, `/relay-passkey`. Only a direct request on this computer passes, so a container install cannot add a passkey.
          */
-        post: operations["sessionRelay.startPasskeys"];
+        post: operations["sessionRelay.start_passkey_enrolment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7686,7 +7686,7 @@ export interface paths {
         put?: never;
         /**
          * Pin the approvals passkey just made
-         * @description Takes the live enrol statement whether it passes or not. Accepts only the same bytes `/start` issued, unexpired, and a registration over `SHA-256` of them from the statement's origin and relying party, with the person verified, signing with ES256, EdDSA or RS256, and not already pinned. Sent by the loopback page `GET /relay-passkey`. Needs no session even when this computer asks for a password; instead a direct loopback caller with no forwarding header, an `Origin` that is exactly the return page's, and a JSON body. The single-use statement is the credential. Open like this only on a computer: on a hub this path needs a sign-in like any other.
+         * @description Takes the live enrol statement whether it passes or not. Accepts only the same bytes `/passkeys/options` issued, unexpired, and a registration over `SHA-256` of them from the statement's origin and relying party, with the person verified, signing with ES256, EdDSA or RS256, and not already pinned. Sent by the loopback page `GET /relay-passkey`. Needs no session even when this computer asks for a password; instead a direct loopback caller with no forwarding header, an `Origin` that is exactly the return page's, and a JSON body. The single-use statement is the credential. Open like this only on a computer: on a hub this path needs a sign-in like any other.
          */
         post: operations["sessionRelay.finishPasskeys"];
         delete?: never;
@@ -7899,7 +7899,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/owner-factors/passkeys/finish": {
+    "/api/owner-factors/passkeys": {
         parameters: {
             query?: never;
             header?: never;
@@ -7912,14 +7912,14 @@ export interface paths {
          * Finish adding a passkey
          * @description Stores the new passkey, writes an Activity line and raises a notice. Each challenge works once.
          */
-        post: operations["ownerFactors.finishPasskeys"];
+        post: operations["ownerFactors.add_passkey"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/owner-factors/authenticator/start": {
+    "/api/owner-factors/authenticator-setups": {
         parameters: {
             query?: never;
             header?: never;
@@ -7930,16 +7930,16 @@ export interface paths {
         put?: never;
         /**
          * Start adding an authenticator app
-         * @description After a passkey check when this computer has a passkey, then "Confirm it’s you": a new secret and the address an authenticator app scans. It counts only once one of its codes is confirmed.
+         * @description After a passkey check when this computer has a passkey, then "Confirm it’s you": a new secret and the address an authenticator app scans. It counts only once one of its codes is confirmed at `POST /api/owner-factors/authenticators`, with the `id` answered here as its `setupId`.
          */
-        post: operations["ownerFactors.startAuthenticator"];
+        post: operations["ownerFactors.start_authenticator_setup"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/owner-factors/authenticator/confirm": {
+    "/api/owner-factors/authenticators": {
         parameters: {
             query?: never;
             header?: never;
@@ -7950,9 +7950,9 @@ export interface paths {
         put?: never;
         /**
          * Confirm an authenticator app
-         * @description One good code from the app confirms it.
+         * @description One good code from the app confirms the setup `setupId` names, and it becomes a sign-in check.
          */
-        post: operations["ownerFactors.confirmAuthenticator"];
+        post: operations["ownerFactors.add_authenticator"];
         delete?: never;
         options?: never;
         head?: never;
@@ -61436,7 +61436,7 @@ export interface operations {
             };
         };
     };
-    "sessionRelay.link": {
+    "sessionRelay.link_hub": {
         parameters: {
             query?: never;
             header?: never;
@@ -61819,7 +61819,7 @@ export interface operations {
             };
         };
     };
-    "sessionRelay.startPasskeys": {
+    "sessionRelay.start_passkey_enrolment": {
         parameters: {
             query?: never;
             header?: never;
@@ -62774,7 +62774,7 @@ export interface operations {
             };
         };
     };
-    "ownerFactors.finishPasskeys": {
+    "ownerFactors.add_passkey": {
         parameters: {
             query?: never;
             header?: never;
@@ -62830,7 +62830,7 @@ export interface operations {
             };
         };
     };
-    "ownerFactors.startAuthenticator": {
+    "ownerFactors.start_authenticator_setup": {
         parameters: {
             query?: never;
             header?: never;
@@ -62898,7 +62898,7 @@ export interface operations {
             };
         };
     };
-    "ownerFactors.confirmAuthenticator": {
+    "ownerFactors.add_authenticator": {
         parameters: {
             query?: never;
             header?: never;
@@ -62908,7 +62908,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    id: string;
+                    setupId: string;
                     code: string;
                 };
             };
@@ -62925,7 +62925,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The code did not match (`invalid_request`) */
+            /** @description Not `{ setupId, code }`, or the code did not match (`invalid_request`) */
             400: {
                 headers: {
                     [name: string]: unknown;

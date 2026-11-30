@@ -44,7 +44,7 @@ export function createHubMethods(baseUrl: string) {
     },
     // The computer waits up to 15 s for its hub; the usual 30 s leaves room past that.
     async linkSessionRelay(body: SessionRelayLinkBody): Promise<SessionRelayStatus> {
-      return (await api.call('sessionRelay.link', { body })) as SessionRelayStatus;
+      return (await api.call('sessionRelay.link_hub', { body })) as SessionRelayStatus;
     },
     async setSessionRelayLevel(level: SessionRelayLevel): Promise<SessionRelayStatus> {
       return (await api.call('sessionRelay.updateLevel', {
@@ -75,7 +75,9 @@ export function createHubMethods(baseUrl: string) {
     async startSessionRelayPasskey(
       body: SessionRelayPasskeyStartBody
     ): Promise<SessionRelayPasskeyStart> {
-      return (await api.call('sessionRelay.startPasskeys', { body })) as SessionRelayPasskeyStart;
+      return (await api.call('sessionRelay.start_passkey_enrolment', {
+        body,
+      })) as SessionRelayPasskeyStart;
     },
     async removeSessionRelayPasskey(
       credentialId: string,
