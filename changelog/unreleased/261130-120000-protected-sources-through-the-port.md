@@ -3,6 +3,7 @@ covers:
   - "feat(runs): a connection's event, a decided request and a hand-off's ending start through the turn port (DOR-5500)"
   - 'fix(runs): the wake hands a protected run over once while it stays in line; tests for the line, a clean stop and the wake (DOR-5500)'
   - 'fix(runs): a protected turn a restart cut is never carried on; a stop or limit settles ok, as before (DOR-5500)'
+  - 'feat(runs): source_deferred and account_out as wait reasons (DOR-5500)'
 ---
 
 ### Changed
