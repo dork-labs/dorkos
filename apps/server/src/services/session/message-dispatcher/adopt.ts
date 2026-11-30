@@ -18,6 +18,7 @@ import { logger } from '../../../lib/logger.js';
 import { runInDispatch } from '../../../lib/dispatch-context.js';
 import { recordDispatchEnd, recordDispatchStart } from '../../observability/dispatch-buffers.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
+import { isPrivateSourceRow } from './private-source-row.js';
 import { launching, pending } from './state.js';
 import { parkDispatch, unwatchedSettle } from './park.js';
 import { schedulePump } from './pump.js';
@@ -138,6 +139,10 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
       !(opts.orFromApps && isExtensionClientId(row.enqueuedBy))
     )
       continue;
+    // A protected source's row (T11b, F85) is an earlier version's placeholder, left only when the
+    // boot upgrade stopped before moving it to a run: it waits for the next boot's upgrade, and
+    // its placeholder text never runs as an ordinary turn.
+    if (isPrivateSourceRow(row.enqueuedBy)) continue;
     // **A row a ROOM left behind is swept, never adopted** (DOR-1242). A room's
     // trigger gets no row any more, but rows written by earlier builds are still
     // on disk, and adoption would re-arm one as an ordinary `whenBusy: 'queue'`
