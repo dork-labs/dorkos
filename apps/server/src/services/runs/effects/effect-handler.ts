@@ -70,6 +70,13 @@ export interface EffectHandler {
    */
   onExpired?(effect: TurnEffect): void;
   /**
+   * The effect reached a terminal state through the worker (done, dropped or
+   * unknown). Runs inside that transaction.
+   *
+   * @param effect - The effect, as it was held.
+   */
+  onEnded?(effect: TurnEffect): void;
+  /**
    * The effect was `once`, and the boot that held it died: it is now `unknown`
    * and never runs again (§6.2, rule 2). Runs inside that transaction, so
    * what it records (a room outbox row's `interrupted`) commits with it.
