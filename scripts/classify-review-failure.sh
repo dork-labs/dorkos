@@ -20,6 +20,8 @@
 #   scripts/classify-review-failure.sh reported <execution-file>
 #   scripts/classify-review-failure.sh limit    <execution-file>
 #   scripts/classify-review-failure.sh stands   <execution-file> <verdict-posted>
+#   scripts/classify-review-failure.sh fallback <execution-file> <have-second-oauth> <have-api-key>
+#   scripts/classify-review-failure.sh resets   <execution-file> [<execution-file>...]
 #
 # `class` prints exactly one word:
 #   no         The review never started: the run named no cause of its own, took
@@ -106,6 +108,24 @@
 #     reports `quota_unknown` instead of naming the window — a worse message, not
 #     a wrong decision.
 #
+# `fallback` decides whether the review runs again, in the same job, on the
+# second credential (DOR-5189, decision 261124-174220). It prints `oauth` (the
+# second subscription sign-in), `api_key` (the opt-in metered key) or `none`.
+# Anything but `none` needs BOTH: this run's `limit` is not empty, and the
+# workflow passed the literal `true` for that credential being configured (the
+# value of a `${{ secrets.X != '' }}` expression, never the secret). The sign-in
+# wins when both are set. It inherits every bound `limit` has, which is the point:
+# a PR's own text cannot buy itself a second, differently-billed review, and an
+# unrecognised error is `none`, which is today's behaviour exactly.
+#
+# `resets` prints when the limit resets, as `YYYY-MM-DDTHH:MM:SSZ` in UTC, or
+# nothing. Given several logs (the first credential's and the second's), it
+# prints the EARLIEST, because that is when a review can next run. It reads only
+# logs whose `limit` is not empty, and only the text `limit` is allowed to read,
+# so a reset time can never come from model text. Two shapes are recognised: the
+# SDK's `usage limit reached|<epoch>` and an ISO time ending in `Z`. The output is
+# rebuilt from digits, so it is safe to put in a public comment.
+#
 # `stands` answers the question every review outcome must pass (DOR-1665,
 # DOR-1877): did the review finish, and is its verdict really on the PR? It
 # prints `yes` only when both halves hold — the class is `completed`, and the
@@ -134,6 +154,8 @@ set -uo pipefail
 usage() {
   echo "usage: $(basename "$0") class|reported|limit <execution-file>" >&2
   echo "       $(basename "$0") stands <execution-file> <verdict-posted>" >&2
+  echo "       $(basename "$0") fallback <execution-file> <have-second-oauth> <have-api-key>" >&2
+  echo "       $(basename "$0") resets <execution-file> [<execution-file>...]" >&2
   exit 2
 }
 
@@ -216,11 +238,56 @@ readonly LIMIT_SOURCE_PROGRAM='
     end
 '
 
-error_text() {
+# The text `limit` may read, on one line, case preserved (`resets` needs the
+# `T` and `Z` of an ISO time). `error_text` is the lowercased form.
+limit_source() {
   [ -f "$1" ] || return 0
   LC_ALL=C jq -r "$LIMIT_SOURCE_PROGRAM" "$1" 2>/dev/null |
-    LC_ALL=C tr '\n\r\t' '   ' |
-    LC_ALL=C tr '[:upper:]' '[:lower:]'
+    LC_ALL=C tr '\n\r\t' '   '
+}
+
+error_text() {
+  limit_source "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]'
+}
+
+# One code path for the limit, so `limit`, `fallback` and `resets` can never
+# disagree about whether a run hit one.
+limit_of() {
+  # Clause 2 of the header: on a clean run `.result` is the model's own text,
+  # so it is never consulted. Print nothing — "no limit seen" is an answer, not
+  # an error.
+  [ "$(classify "$1")" = completed ] && return 0
+  local text
+  text=$(error_text "$1")
+  case "$text" in
+    *'weekly limit'*) echo weekly ;;
+    *'5-hour limit'* | *'5 hour limit'* | *'session limit'*) echo session ;;
+    # A limit that did not say which. Still worth separating from a broken
+    # reviewer: the remedy is to wait, not to fix anything.
+    *'usage limit'*) echo unknown ;;
+    # Everything else, INCLUDING an API "rate limit": that is throughput, not
+    # the subscription's quota, and calling it a quota stall would excuse a
+    # failure nobody should be waiting out.
+    *) ;;
+  esac
+}
+
+# Every reset time one log names, one per line, as `YYYY-MM-DDTHH:MM:SSZ`.
+# Epochs are converted by jq (`todate`), which behaves the same on GNU and BSD,
+# unlike `date -d` / `date -r`. Ten digits only: a plausible epoch, and nothing
+# longer that could be a token fragment.
+reset_times_of() {
+  [ -n "$(limit_of "$1")" ] || return 0
+  local text epoch
+  text=$(limit_source "$1")
+  for epoch in $(printf '%s\n' "$text" |
+    LC_ALL=C grep -oE 'limit reached\|[0-9]{10}([^0-9]|$)' |
+    LC_ALL=C sed -E 's/^limit reached\|([0-9]{10}).*$/\1/'); do
+    jq -rn --argjson n "$epoch" '$n | todate' 2>/dev/null
+  done
+  printf '%s\n' "$text" |
+    LC_ALL=C grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+  return 0
 }
 
 case "$mode" in
@@ -228,22 +295,33 @@ case "$mode" in
     classify "$file"
     ;;
   limit)
-    # Clause 2 of the header: on a clean run `.result` is the model's own text,
-    # so it is never consulted. Print nothing and exit 0 — "no limit seen" is an
-    # answer, not an error.
-    [ "$(classify "$file")" = completed ] && exit 0
-    text=$(error_text "$file")
-    case "$text" in
-      *'weekly limit'*) echo weekly ;;
-      *'5-hour limit'* | *'5 hour limit'* | *'session limit'*) echo session ;;
-      # A limit that did not say which. Still worth separating from a broken
-      # reviewer: the remedy is to wait, not to fix anything.
-      *'usage limit'*) echo unknown ;;
-      # Everything else, INCLUDING an API "rate limit": that is throughput, not
-      # the subscription's quota, and calling it a quota stall would excuse a
-      # failure nobody should be waiting out.
-      *) ;;
-    esac
+    limit_of "$file"
+    ;;
+  fallback)
+    # `true` and nothing else, for the same reason `stands` takes only `yes`:
+    # a typo, an empty argument or a missing one lands on `none`, which is the
+    # behaviour before DOR-5189.
+    have_oauth=${3:-}
+    have_key=${4:-}
+    if [ -z "$(limit_of "$file")" ]; then
+      echo none
+    elif [ "$have_oauth" = true ]; then
+      echo oauth
+    elif [ "$have_key" = true ]; then
+      echo api_key
+    else
+      echo none
+    fi
+    ;;
+  resets)
+    shift
+    for log in "$@"; do
+      reset_times_of "$log"
+    done |
+      LC_ALL=C grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' |
+      LC_ALL=C sort |
+      LC_ALL=C sed -n 1p
+    exit 0
     ;;
   stands)
     # Both halves, and nothing less. The literal `yes` is the caller's assertion

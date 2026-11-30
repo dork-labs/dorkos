@@ -158,7 +158,85 @@ no-result-message.json
 empty-array.json
 malformed.json
 does-not-exist.json
+limit-no-reset.json         unknown
+rate-limit-with-time.json
 LIMITS
+
+# ─────────────────────────────────────────────────────────────────────────────
+# `fallback` — the second credential runs only on a spent first one (DOR-5189)
+#
+# The workflow passes two `true`/`false` words (expressions over the secrets,
+# never the secrets) and runs the review again on whatever this prints. Three
+# properties, each a row group below:
+#   1. NOTHING CONFIGURED IS TODAY. `false false` is `none` on every log, which
+#      is what keeps the step dormant until the operator adds a secret.
+#   2. ONLY A USAGE LIMIT. It shares `limit`'s bounds, so a clean run, model
+#      prose quoting the phrases, a mid-run log whose limit sits in model text,
+#      an API rate limit and a broken run are all `none`: a PR cannot buy itself
+#      a second, differently-billed review.
+#   3. THE SIGN-IN WINS, and only the literal `true` counts.
+fallback() { bash "$classifier" fallback "$1" "${2:-}" "${3:-}"; }
+
+while read -r fixture oauth key expected; do
+  [ -n "${fixture:-}" ] || continue
+  check "fallback($fixture, $oauth, $key)" "$expected" "$(fallback "$fixtures/$fixture" "$oauth" "$key")"
+done <<'FALLBACK'
+never-started.json          false false none
+limit-weekly.json           false false none
+limit-session.json          false false none
+never-started.json          true  false oauth
+never-started.json          false true  api_key
+never-started.json          true  true  oauth
+limit-weekly.json           true  true  oauth
+limit-session.json          false true  api_key
+limit-no-reset.json         true  false oauth
+clean-success.json          true  true  none
+limit-model-prose.json      true  true  none
+died-mid-run.json           true  true  none
+rate-limit-with-time.json   true  true  none
+error-during-execution.json true  true  none
+max-turns.json              true  true  none
+malformed.json              true  true  none
+does-not-exist.json         true  true  none
+never-started.json          TRUE  yes   none
+never-started.json          1     1     none
+FALLBACK
+check "fallback(arguments omitted)" none "$(bash "$classifier" fallback "$fixtures/never-started.json")"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# `resets` — when the PR can be reviewed again, from trusted text only
+#
+# The workflow puts this time into a public PR comment, so it is pinned to the
+# exact shape `YYYY-MM-DDTHH:MM:SSZ` and to the same reading bounds as `limit`:
+# `died-mid-run` carries a real `|<epoch>` in model text after 24 turns and must
+# name no time, and an API rate limit that names one is not a reset.
+resets() { bash "$classifier" resets "$@"; }
+
+while read -r fixture expected; do
+  [ -n "${fixture:-}" ] || continue
+  check "resets($fixture)" "${expected:-}" "$(resets "$fixtures/$fixture")"
+done <<'RESETS'
+never-started.json          2025-07-26T03:20:00Z
+limit-session.json          2026-09-20T18:00:00Z
+limit-weekly.json           2026-09-22T00:00:00Z
+limit-no-reset.json
+rate-limit-with-time.json
+died-mid-run.json
+limit-model-prose.json
+clean-success.json
+malformed.json
+does-not-exist.json
+RESETS
+
+# Both credentials out: the earliest reset is when a review can next run,
+# whichever log it came from and in whichever order they are passed.
+check "resets(earliest of two)" 2026-09-20T18:00:00Z \
+  "$(resets "$fixtures/limit-weekly.json" "$fixtures/limit-session.json")"
+check "resets(earliest of two, other order)" 2026-09-20T18:00:00Z \
+  "$(resets "$fixtures/limit-session.json" "$fixtures/limit-weekly.json")"
+check "resets(one log names none)" 2026-09-22T00:00:00Z \
+  "$(resets "$fixtures/limit-no-reset.json" "$fixtures/limit-weekly.json")"
+check "resets(no arguments after the first)" "" "$(resets "$fixtures/clean-success.json")"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # `stands` — both facts required before any review outcome may pass
@@ -636,7 +714,7 @@ check "workflow: the prompt tells the reviewer that path" yes \
 # than an interval expression, because awk interval support is not universal.
 claude_args=$(
   awk '
-    /^[[:space:]]*claude_args: \|[[:space:]]*$/ { inblock = 1; next }
+    /^[[:space:]]*claude_args: (&review-claude-args )?\|[[:space:]]*$/ { inblock = 1; next }
     inblock {
       if ($0 !~ /^            [^ ]/) exit
       print
@@ -778,7 +856,7 @@ check "workflow: the helper is materialized under runner.temp, not the checkout"
 # by label and is therefore the ACTOR of the run it causes.
 check "workflow: allowed_bots is exactly these two bots" \
   "dependabot[bot],dorkos-merge-tail[bot]" \
-  "$(sed -n "s/^ *allowed_bots: *'\(.*\)'$/\1/p" "$workflow")"
+  "$(sed -n "s/^ *allowed_bots: *\(&review-bots \)\{0,1\}'\(.*\)'$/\2/p" "$workflow")"
 
 # THE TURN BUDGET AND THE JOB TIMEOUT ARE ONE DECISION, and nothing but this
 # check ties them together. `--max-turns` bounds a runaway loop; `timeout-minutes`
@@ -793,8 +871,10 @@ max_turns_ceiling=$(sed -n "s/^ *REVIEW_MAX_TURNS_MAX: *'\([0-9]*\)'$/\1/p" "$wo
 job_timeout=$(sed -n 's/^ *timeout-minutes: *\([0-9]*\)$/\1/p' "$workflow")
 check "workflow: the turn ceiling was found" yes \
   "$([ -n "$max_turns_ceiling" ] && [ -n "$job_timeout" ] && echo yes || echo no)"
-check "workflow: the job timeout covers the turn ceiling at 10s a turn" yes \
-  "$([ $(( max_turns_ceiling * 10 / 60 + 5 )) -le "${job_timeout:-0}" ] && echo yes || echo no)"
+# Twice over since DOR-5189: the second credential's run can follow a first
+# run that went most of the way before its account ran out, in the same job.
+check "workflow: the job timeout covers the turn ceiling twice at 10s a turn" yes \
+  "$([ $(( 2 * (max_turns_ceiling * 10 / 60) + 5 )) -le "${job_timeout:-0}" ] && echo yes || echo no)"
 
 # Defence in depth for the `diff.external` route, asserted so it is not dropped by
 # accident. NOT the control — the control is that the set above grants no `git`.
@@ -835,13 +915,94 @@ done
 # that currently implements it. Every check below names which mutation it stops.
 workflow_text=$(cat "$workflow")
 
-check "workflow: exactly one step's failure is survivable" 1 \
+# Two since DOR-5189, and both are the review: the first attempt and the same
+# review on the second credential. Nothing else may be survivable.
+check "workflow: exactly two steps' failures are survivable" 2 \
   "$(grep -c '^        continue-on-error: true$' "$workflow")"
 
 check "workflow: the survivable step is the review itself" present \
   "$(presence "$(printf '%s\n' '      - name: Claude Code review' \
     '        id: claude-review' \
     '        continue-on-error: true')" "$workflow_text")"
+
+# ── the second credential is the same review, and only on a spent first one ──
+#
+# DOR-5189. The second attempt is a second copy of the most security-sensitive
+# step in the repo, so the fence above has to cover it too, and it does so by
+# construction rather than by a second set of expected values: every value but
+# the credential is a YAML alias of the first attempt's (GitHub and actionlint
+# both resolve aliases; merge keys are not supported, so the step cannot
+# override one key of an aliased map). Pinning the step's whole text pins that.
+# A sixth tool, a second `env:` key, a different `uses:` or a dropped alias
+# fails here, and the claude_args fence above stays the one place the powers
+# themselves are written down.
+fallback_step=$(
+  awk '
+    /^      - name: Claude Code review, on the second credential$/ { instep = 1; print; next }
+    instep {
+      if ($0 ~ /^      - name: / || $0 ~ /^      # /) exit
+      print
+    }
+  ' "$workflow" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+)
+# shellcheck disable=SC2016
+expected_fallback_step=$(
+  printf '%s\n' \
+    '      - name: Claude Code review, on the second credential' \
+    '        id: claude-review-fallback' \
+    "        if: steps.review-fallback.outputs.use == 'oauth' || steps.review-fallback.outputs.use == 'api_key'" \
+    '        continue-on-error: true' \
+    "$(grep -m1 '^        uses: anthropics/claude-code-action@' "$workflow")" \
+    '        env: *review-env' \
+    '        with:' \
+    "          claude_code_oauth_token: \${{ steps.review-fallback.outputs.use == 'oauth' && secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK || '' }}" \
+    "          anthropic_api_key: \${{ steps.review-fallback.outputs.use == 'api_key' && secrets.CLAUDE_REVIEW_API_KEY || '' }}" \
+    '          allowed_bots: *review-bots' \
+    '          prompt: *review-prompt' \
+    '          claude_args: *review-claude-args'
+)
+check "workflow: the second attempt is exactly the first by alias, plus a credential" \
+  "$expected_fallback_step" "$fallback_step"
+check "workflow: both attempts run the same pinned action" 2 \
+  "$(grep -c "^        uses: $(grep -m1 '^        uses: anthropics/claude-code-action@' "$workflow" |
+    sed 's/^ *uses: //; s/[][\.*^$/]/\\&/g')$" "$workflow")"
+
+# Each alias has exactly one anchor, on the first attempt. An anchor moved to
+# another value, or a second anchor of the same name, would silently change
+# what the second attempt runs with.
+for name in review-env review-bots review-prompt review-claude-args; do
+  check "workflow: anchor &$name is defined once" 1 "$(grep -c "&$name\( \|$\)" "$workflow")"
+  check "workflow: alias *$name is used once" 1 "$(grep -c "\*$name$" "$workflow")"
+done
+check "workflow: the anchors sit on the first attempt's values" present \
+  "$(presence "$(printf '%s\n' '        env: &review-env')" "$workflow_text")"
+check "workflow: claude_args appears on the two attempts only" 2 \
+  "$(grep -c '^ *claude_args:' "$workflow")"
+
+# The decision that starts it: only after a failed first run, only the trusted
+# classifier's answer, and the secrets reach it only as `true`/`false`.
+# shellcheck disable=SC2016
+check "workflow: the retry is decided only after a failed first run" present \
+  "$(presence "$(printf '%s\n' '      - name: Decide whether to retry on the second credential' \
+    '        id: review-fallback' \
+    "        if: steps.claude-review.outcome == 'failure'")" "$workflow_text")"
+# shellcheck disable=SC2016
+check "workflow: the retry is the trusted classifier's call" present \
+  "$(presence 'use=$(bash "$classifier" fallback "$exec_file" "$HAVE_SECOND_OAUTH" "$HAVE_API_KEY" 2>/dev/null) || use=none' "$workflow_text")"
+# shellcheck disable=SC2016
+check "workflow: the retry's answer is one of three words" present \
+  "$(presence 'case "$use" in oauth | api_key) ;; *) use=none ;; esac' "$workflow_text")"
+# shellcheck disable=SC2016
+check "workflow: the decision sees only whether each secret is set" present \
+  "$(presence "$(printf '%s\n' \
+    "          HAVE_SECOND_OAUTH: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK != '' }}" \
+    "          HAVE_API_KEY: \${{ secrets.CLAUDE_REVIEW_API_KEY != '' }}")" "$workflow_text")"
+# Each secret appears once as the credential of the second attempt and once as
+# the `!= ''` test above, nowhere else.
+for secret in CLAUDE_CODE_OAUTH_TOKEN_FALLBACK CLAUDE_REVIEW_API_KEY; do
+  check "workflow: secrets.$secret is read in exactly two places" 2 \
+    "$(grep -c "secrets\.$secret\b" "$workflow")"
+done
 
 # Mutation 3: a JOB-level `continue-on-error` (four-space indent) makes the whole
 # job survivable, so the gate's `exit 1` stops meaning anything. The count above
@@ -869,6 +1030,25 @@ check "workflow: the verdict probe covers every non-skipped review outcome" pres
     '        id: verdict' \
     "        if: always() && steps.claude-review.outcome != 'skipped'")" "$workflow_text")"
 
+# The verdict and the gate read WHICHEVER ATTEMPT RAN LAST. Reading the first
+# attempt alone after a second one ran would judge a run that is not the one
+# whose verdict is on the PR. With no second run, each expression falls through
+# to the first attempt, which is the wiring before DOR-5189.
+last_outcome="\${{ steps.claude-review-fallback.outcome != 'skipped' && steps.claude-review-fallback.outcome || steps.claude-review.outcome }}"
+check "workflow: the verdict reads the last attempt's outcome" present \
+  "$(presence "          REVIEW_OUTCOME: $last_outcome" "$workflow_text")"
+# shellcheck disable=SC2016
+check "workflow: the verdict reads the last attempt's log" present \
+  "$(presence '          EXECUTION_FILE: ${{ steps.claude-review-fallback.outputs.execution_file || steps.claude-review.outputs.execution_file }}' "$workflow_text")"
+# shellcheck disable=SC2016
+check "workflow: the verdict window restarts with the second attempt" present \
+  "$(presence '          SINCE: ${{ steps.review-fallback.outputs.since || steps.review-start.outputs.time }}' "$workflow_text")"
+check "workflow: REVIEW_OUTCOME is wired to the last attempt everywhere" 2 \
+  "$(grep -cF "REVIEW_OUTCOME: $last_outcome" "$workflow")"
+# shellcheck disable=SC2016
+check "workflow: nothing reads the first attempt's outcome as the result" 0 \
+  "$(grep -cF 'REVIEW_OUTCOME: ${{ steps.claude-review.outcome }}' "$workflow")"
+
 # That verdict comes from the TRUSTED classifier materialized out of the default
 # branch, never from this file's own arithmetic — same rule as the classification
 # beside it, and for the same reason (nothing executed in that job may come from
@@ -895,6 +1075,7 @@ check "workflow: the verdict is the trusted classifier's call" present \
 #   3. It is asked on `pull_request` only. A dispatch runs the DEFAULT BRANCH's
 #      workflow, so validation passes and the review really happens; the same
 #      comparison would answer "yes" while everything worked.
+# shellcheck disable=SC2016
 check "workflow: the verdict step reads the self-edit answer" present \
   "$(presence 'SELF_EDIT: ${{ steps.self-edit.outputs.edits }}' "$workflow_text")"
 check "workflow: the self-edit probe is pull_request-only" present \
@@ -969,9 +1150,11 @@ check "workflow: the final gate always runs" present \
   "$(presence "$(printf '%s\n' '      - name: Decide the check' \
     '        if: always()')" "$workflow_text")"
 
-# shellcheck disable=SC2016
-check "workflow: the gate reads the review step's real outcome" present \
-  "$(presence 'REVIEW_OUTCOME: ${{ steps.claude-review.outcome }}' "$workflow_text")"
+check "workflow: the gate reads the last attempt's real outcome" present \
+  "$(presence "$(printf '%s\n' '      - name: Decide the check' \
+    '        if: always()' \
+    '        env:' \
+    "          REVIEW_OUTCOME: $last_outcome")" "$workflow_text")"
 
 # The gate itself, verbatim. Red is the default AND the fallthrough: the only way
 # out with status 0 is an explicit `yes`, so every unanticipated state — an empty
