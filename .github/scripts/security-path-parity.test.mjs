@@ -473,6 +473,11 @@ for (const [match, miss] of [
     'apps/server/src/services/rooms/room-turn-runner.ts',
     'apps/server/src/services/rooms/room-turn-runners.ts',
   ],
+  // The room turn door (DOR-5470, #4710): every file in the folder.
+  [
+    'apps/server/src/services/rooms/turn-door/door.ts',
+    'apps/server/src/services/rooms/turn-doors/door.ts',
+  ],
   // C9a (DOR-5482): what the tasks tools reach, wired at boot, in the reach folder since C9b-3.
   [
     'apps/server/src/startup/agent-tool-reach/task-tool-reach.ts',
