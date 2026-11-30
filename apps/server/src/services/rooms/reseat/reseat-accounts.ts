@@ -20,6 +20,7 @@ import {
   IMPLICIT_ACCOUNT_ID,
   type AccountUsage,
 } from '@dorkos/shared/account-usage';
+import type { AccountFact, AccountRoom } from '@dorkos/shared/turn-account';
 import { mayAutoPick, type RankedAccount } from '../../core/usage/account-ranking.js';
 import { mayAutoPickClaudeRoot } from '../../runtimes/claude-code/accounts/account-login-metadata.js';
 
@@ -166,4 +167,59 @@ export function pickReseatAccount(
     .filter((at): at is string => at !== null)
     .sort((a, b) => Date.parse(a) - Date.parse(b));
   return { kind: 'none', earliestResetAt: resets[0] ?? null };
+}
+
+/**
+ * An account's room, as the turn account rule reads it (DOR-5190): signed out
+ * (or not usable for its sign-in), out, nearly out, unmeasured or fine.
+ *
+ * @param row - The ranked account.
+ */
+export function accountRoomOf(row: RankedAccount): AccountRoom {
+  if (row.signedOut === true) return 'signed-out';
+  if (row.usage.state === 'limited') return 'out';
+  // Not eligible for a reason other than its limit: its sign-in cannot take work.
+  if (!row.eligible) return 'signed-out';
+  if (nearlyOut(row.usage)) return 'nearly-out';
+  return row.usage.state === 'unknown' ? 'unknown' : 'ok';
+}
+
+/**
+ * A ranked account as plain data for the turn account rule.
+ *
+ * @param row - The ranked account.
+ * @param liveRuns - How many turns run on it now.
+ */
+export function accountFactOf(row: RankedAccount, liveRuns: number): AccountFact {
+  return {
+    id: row.id,
+    label: row.label,
+    main: isMainAccount(row),
+    room: accountRoomOf(row),
+    usableAgainAt: usableAgainAt(row.usage),
+    liveRuns,
+  };
+}
+
+/**
+ * The accounts a turn on this runtime could move to, best first, as plain
+ * data: {@link reseatCandidates} (never credits, never kept out, never one the
+ * project does not allow, never one whose sign-in is unhealthy), without one
+ * last seen signed out, and without the run's own. An account that is out
+ * stays in the list, so the rule can say when the soonest is usable again.
+ *
+ * @param ranking - Core's ranking for the folder's project, best first.
+ * @param runtime - The run's runtime.
+ * @param currentId - The account the run would use.
+ * @param liveRunsOn - How many turns run on an account now.
+ */
+export function moveTargetFacts(
+  ranking: readonly RankedAccount[],
+  runtime: string,
+  currentId: string,
+  liveRunsOn: (accountId: string) => number
+): AccountFact[] {
+  return reseatCandidates(ranking, runtime)
+    .filter((row) => row.id !== currentId && row.signedOut !== true)
+    .map((row) => accountFactOf(row, liveRunsOn(row.id)));
 }

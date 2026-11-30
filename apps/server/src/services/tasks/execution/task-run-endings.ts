@@ -16,7 +16,9 @@
  * @module services/tasks/execution/task-run-endings
  */
 import { RUN_LINE } from '@dorkos/shared/schedule-notice-copy';
-import type { TurnRun } from '../../runs/index.js';
+import type { TaskRunAccountMove } from '@dorkos/shared/types';
+import { formatShortLocalTime } from '../../core/usage/account-ranking.js';
+import type { AccountMove, RunEndingDetail, TurnRun } from '../../runs/index.js';
 import type { RunEndingFields } from '../history/update-run-row.js';
 import type { TaskStore } from '../task-store.js';
 
@@ -40,7 +42,34 @@ const NOT_STARTED: Readonly<Record<string, string>> = {
  */
 export function notStartedLine(run: Pick<TurnRun, 'endingDetail'>): string {
   const why = run.endingDetail.cancelledBecause;
+  if (why === 'account_pinned' && run.endingDetail.account) {
+    return pinnedLine(run.endingDetail.account);
+  }
   return (why && NOT_STARTED[why]) ?? 'The run did not start.';
+}
+
+/**
+ * The sentence a task pinned to its account fails with when that account
+ * cannot take it (DOR-5097): the account, why, and the pin.
+ */
+function pinnedLine(account: NonNullable<RunEndingDetail['account']>): string {
+  const until = account.until ? formatShortLocalTime(account.until) : null;
+  const why =
+    account.why === 'signed-out'
+      ? `${account.name} is signed out.`
+      : until
+        ? `${account.name} is out of usage until ${until}.`
+        : `${account.name} is out of usage.`;
+  return `${why} This task runs only on ${account.name}.`;
+}
+
+/**
+ * A move admission made, as the task's run row records it (DOR-5190).
+ *
+ * @param move - The move.
+ */
+export function taskRunAccountMove(move: AccountMove): TaskRunAccountMove {
+  return { from: move.from, to: move.to, reason: move.why === 'out' ? 'limited' : move.why };
 }
 
 /**

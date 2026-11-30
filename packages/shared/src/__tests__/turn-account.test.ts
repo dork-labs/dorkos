@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACCOUNT_RETRY_MS,
-  decideTurnAccount,
   type AccountFact,
   type TurnAccountFacts,
+  ACCOUNT_RETRY_MS,
+  decideTurnAccount,
   type TurnAccountQuestion,
 } from '../turn-account.js';
 
@@ -17,10 +17,9 @@ function account(id: string, extra: Partial<AccountFact> = {}): AccountFact {
 
 function facts(
   current: Partial<AccountFact>,
-  others: AccountFact[] = [account('orchard')],
-  pin: 'task' | 'person' | null = null
+  others: AccountFact[] = [account('orchard')]
 ): TurnAccountFacts {
-  return { ledger: true, current: account('meadow', current), others, pin };
+  return { ledger: true, chatOpen: false, current: account('meadow', current), others };
 }
 
 const agentTurn: TurnAccountQuestion = {
@@ -29,6 +28,7 @@ const agentTurn: TurnAccountQuestion = {
   protectedStart: false,
   afterLimit: false,
   mainForAgents: false,
+  pin: null,
   now: NOW,
 };
 
@@ -50,6 +50,26 @@ describe('decideTurnAccount', () => {
     expect(
       decideTurnAccount(facts({ room: 'nearly-out' }), { ...agentTurn, opensChat: true })
     ).toEqual({ kind: 'start-on', to: orchard, from: meadow, why: 'nearly-out' });
+  });
+
+  it.each([
+    [
+      'the task pins it',
+      { ...agentTurn, opensChat: true, pin: 'task' as const },
+      facts({ room: 'nearly-out' }),
+    ],
+    [
+      "it is a person's own",
+      { ...agentTurn, opensChat: true, personsOwn: true },
+      facts({ room: 'nearly-out' }),
+    ],
+    [
+      'no other account has room',
+      { ...agentTurn, opensChat: true },
+      facts({ room: 'nearly-out' }, [account('orchard', { room: 'out' })]),
+    ],
+  ])('keeps a new chat on a nearly-out account when %s', (_, question, given) => {
+    expect(decideTurnAccount(given, question)).toEqual({ kind: 'stay' });
   });
 
   it.each([
@@ -77,7 +97,7 @@ describe('decideTurnAccount', () => {
     ['the task', 'task'],
     ['a person', 'person'],
   ] as const)('refuses to move a run %s pinned to its account', (_, pin) => {
-    expect(decideTurnAccount(facts(OUT, [account('orchard')], pin), agentTurn)).toEqual({
+    expect(decideTurnAccount(facts(OUT), { ...agentTurn, pin })).toEqual({
       kind: 'refuse',
       why: 'out',
       pin,

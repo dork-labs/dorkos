@@ -8,7 +8,12 @@
 import { describe, expect, it } from 'vitest';
 import { CREDITS_ACCOUNT_ID, type AccountUsage } from '@dorkos/shared/account-usage';
 import type { RankedAccount } from '../../../core/usage/account-ranking.js';
-import { nearlyOut, pickReseatAccount } from '../reseat-accounts.js';
+import {
+  accountRoomOf,
+  moveTargetFacts,
+  nearlyOut,
+  pickReseatAccount,
+} from '../reseat-accounts.js';
 
 type Window = AccountUsage['windows'][number];
 
@@ -172,5 +177,36 @@ describe('pickReseatAccount', () => {
       currentAccountId: 'claude4',
     });
     expect(pick).toEqual({ kind: 'none', earliestResetAt: null });
+  });
+});
+
+describe('the turn account rule’s facts (DOR-5190)', () => {
+  it('reads each account’s room', () => {
+    expect(accountRoomOf(row('a'))).toBe('ok');
+    expect(accountRoomOf(row('a', { fiveHour: 96 }))).toBe('nearly-out');
+    expect(accountRoomOf(row('a', { limited: null }))).toBe('out');
+    expect(accountRoomOf({ ...row('a'), signedOut: true })).toBe('signed-out');
+  });
+
+  it('offers the accounts a run could move to, keeping out ones for their reset time', () => {
+    const facts = moveTargetFacts(
+      [
+        row('meadow'),
+        row(CREDITS_ACCOUNT_ID),
+        row('kept', { noAutoMove: true }),
+        row('barred', { notAllowed: true }),
+        { ...row('gone'), signedOut: true },
+        row('orchard', { limited: '2026-10-20T16:10:00.000Z' }),
+        row('quarry'),
+      ],
+      'claude-code',
+      'meadow',
+      (id) => (id === 'quarry' ? 2 : 0)
+    );
+    expect(facts.map((fact) => [fact.id, fact.room, fact.liveRuns])).toEqual([
+      ['orchard', 'out', 0],
+      ['quarry', 'ok', 2],
+    ]);
+    expect(facts[0]!.usableAgainAt).toBe('2026-10-20T16:10:00.000Z');
   });
 });

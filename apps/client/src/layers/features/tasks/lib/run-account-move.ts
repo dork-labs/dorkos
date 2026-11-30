@@ -15,6 +15,11 @@ function nameOf(account: NonNullable<TaskRun['accountMove']>['from']): string {
 export function runAccountMoveLine(run: TaskRun): string | null {
   const move = run.accountMove;
   if (!move) return null;
-  const why = move.reason === 'signed-out' ? 'was signed out' : 'was out of usage';
+  const why =
+    move.reason === 'signed-out'
+      ? 'was signed out'
+      : move.reason === 'nearly-out'
+        ? 'was nearly out of usage'
+        : 'was out of usage';
   return `Ran on ${nameOf(move.to)}: ${nameOf(move.from)} ${why}.`;
 }

@@ -33,6 +33,7 @@
 import type { RunStatus } from '@dorkos/shared/turn-port';
 import type { HandedStarts } from '../run-facts-sink.js';
 import type { RunStore, TurnRun } from '../run-store.js';
+import type { RunEndingDetail } from '../run-types.js';
 import type { SpaceTurnPort } from '../turn-port.js';
 import type { EffectStore, TurnEffect } from './effect-store.js';
 import { retryDelayMs } from './worker.js';
@@ -267,9 +268,10 @@ export class StartTurns implements HandedStarts {
    *
    * @param runId - The run.
    * @param why - What ended it, kept in `ending_detail`.
+   * @param detail - What else its caller's line needs, kept beside it.
    * @returns Whether it was cancelled here.
    */
-  cancel(runId: string, why: string): boolean {
+  cancel(runId: string, why: string, detail: Pick<RunEndingDetail, 'account'> = {}): boolean {
     return this.runs.transaction(() => {
       const run = this.runs.get(runId);
       if (run?.status !== 'queued' && run?.status !== 'starting') return false;
@@ -278,7 +280,7 @@ export class StartTurns implements HandedStarts {
         leaseUntil: null,
         waitReason: null,
         endedAt: this.runs.stamp(),
-        endingDetail: { ...run.endingDetail, cancelledBecause: why },
+        endingDetail: { ...run.endingDetail, cancelledBecause: why, ...detail },
       });
       return true;
     });

@@ -63,6 +63,11 @@ import {
   type TurnStartRequest,
 } from '@dorkos/shared/turn-port';
 import { EXTENSION_CLIENT_PREFIX } from '@dorkos/shared/extension-id';
+import {
+  NO_ACCOUNT_LEDGER,
+  type TurnAccountFacts,
+  type TurnAccountFactsQuestion,
+} from '@dorkos/shared/turn-account';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
 import { relayClientId } from '@dorkos/shared/session-relay';
@@ -108,6 +113,15 @@ export interface ComputerTurnPortDeps {
    * default): what a protected start's binding is checked against (T11b).
    */
   boundRuntimeOf?: (sessionId: string) => string | undefined;
+  /**
+   * How this Mac reads the accounts a run could use (DOR-5190), given how many
+   * turns run on an account now; startup composes it. Without it nothing is
+   * known and every run stays where it was going.
+   */
+  accountFacts?: (
+    question: TurnAccountFactsQuestion,
+    liveRunsOn: (accountId: string) => number
+  ) => Promise<TurnAccountFacts>;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -214,6 +228,17 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
   const inFlight = new Set<string>();
   const holds = (runId: string): boolean =>
     inFlight.has(runId) || pending.has(runId) || launching.has(runId) || isRunHeld(runId);
+  // The account each run was handed, while this computer holds it: how many
+  // turns run on an account, so two runs let go close together spread out.
+  const accountOfRun = new Map<string, string>();
+  const liveRunsOn = (accountId: string): number => {
+    let count = 0;
+    for (const [runId, account] of accountOfRun) {
+      if (!holds(runId)) accountOfRun.delete(runId);
+      else if (account === accountId) count += 1;
+    }
+    return count;
+  };
   async function handOver(input: unknown): Promise<HandOverResult> {
     const request = TurnStartRequestSchema.parse(input);
     if (holds(request.runId)) return { answer: { refused: 'already_held' } };
@@ -248,6 +273,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     const box = chatBoxLaunchOf(request);
     const clientId = box?.clientId ?? clientIdOf(request.runId, request.origin, request.askedByRef);
     const birth = freshDmBirthOf(request);
+    if (request.accountRef !== undefined) accountOfRun.set(request.runId, request.accountRef);
     // Nothing awaits between admission's cap check and the launch path's own
     // claim of a slot, which it takes before its first await.
     inFlight.add(request.runId);
@@ -383,5 +409,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       return handed.answer;
     },
     handOver,
+    async accountFacts(question) {
+      if (!deps.accountFacts) return NO_ACCOUNT_LEDGER;
+      return deps.accountFacts(question, liveRunsOn).catch(() => NO_ACCOUNT_LEDGER);
+    },
   };
 }
