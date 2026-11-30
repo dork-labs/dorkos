@@ -286,6 +286,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'instructions.',
       'capabilities.list',
       'operator.feedback_draft',
+      // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
+      // own: each refuses every agent.
+      'profile.',
+      'read-cursors.',
       // The app's runtime setup reads (DOR-4978) ride here with no words of their own: each is
       // person-only, so no agent can call one.
       'runtimes.account_usage',

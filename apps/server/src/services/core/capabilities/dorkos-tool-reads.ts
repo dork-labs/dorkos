@@ -267,6 +267,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'remote-access.report': 'local',
   // The Inbox (DOR-4978): an agent reads it empty.
   'notifications.list': 'local',
+  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
+  // answers a name the person typed, nothing, or a read position.
+  'profile.update': 'local',
+  'profile.remove_photo': 'local',
+  'profile.link_identity': 'local',
+  'profile.unlink_identity': 'local',
+  'read-cursors.advance': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',

@@ -83,6 +83,8 @@ import {
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
+import { readStateDoorDeps } from '../../routes/read-cursors.js';
+import { profileDoorDeps } from '../../routes/profile.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
 import {
@@ -234,6 +236,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
       ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
+      // The person's profile writes, on `/api/profile` beside its photo routes (DOR-4978).
+      ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
+      // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
+      // route reached, read at call time.
+      readStateDoorDeps,
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),

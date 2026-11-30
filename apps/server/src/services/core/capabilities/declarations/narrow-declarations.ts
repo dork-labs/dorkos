@@ -46,6 +46,13 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
+  // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
+  // handlers keep no rule, each acting on the caller's room author.
+  ['profile.update', 'handler-rules'],
+  ['profile.remove_photo', 'handler-rules'],
+  ['profile.link_identity', 'handler-rules'],
+  ['profile.unlink_identity', 'handler-rules'],
+  ['read-cursors.advance', 'handler-rules'],
 ]);
 
 /**

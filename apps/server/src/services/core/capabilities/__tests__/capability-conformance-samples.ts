@@ -288,6 +288,10 @@ export function conformanceSampleInputs(
     'extensions.remove': { id: 'conformance-ext' },
     'extensions.forget_approval': { id: 'conformance-ext' },
     'extensions.restart': { id: 'conformance-ext' },
+    // The profile and read-state doors refuse a call with no room author (DOR-4978).
+    'profile.link_identity': { authorId: 'conformance-author' },
+    'profile.unlink_identity': { authorId: 'conformance-author' },
+    'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',

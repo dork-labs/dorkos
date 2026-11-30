@@ -565,7 +565,7 @@ The membership column survives Phase 3 unchanged as the RP3 delivery cursor (roo
 
 ### One write path
 
-`PUT /api/read-cursors/:kind/:id` (`apps/server/src/routes/read-cursors.ts`), plus `GET` of the same address, is the only way a cursor moves. Its own router rather than more surface on `rooms.ts`, because two of the three kinds are not rooms.
+`PUT /api/read-cursors/:kind/:id` (`read-cursors.advance` on the capability mount, `apps/server/src/services/identity/doors/read-state-capability.ts`), plus `GET` of the same address (`apps/server/src/routes/read-cursors.ts`), is the only way a cursor moves. Its own router rather than more surface on `rooms.ts`, because two of the three kinds are not rooms.
 
 - **People only, in two answers.** A caller whose `X-DorkOS-Agent` token this machine cannot verify never reaches the route: `resolveCaller` refuses it with `401 AGENT_IDENTITY_UNVERIFIED` (DOR-1361), because a revoked agent used to fall through to "no agent presented" and act as the person. Past that, the check is on the resolved caller's `kind` rather than on the header, so a fourth `resolveCaller` branch keeps the boundary rather than quietly widening it. An agent that IS named gets `403 PEOPLE_ONLY`.
 - **The cursor written is always the caller's.** No request names a user, so no client can move (and therefore read back) anyone else's read state.

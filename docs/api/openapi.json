@@ -18195,8 +18195,22 @@
           "entry"
         ]
       },
-      "ReadCursor": {
+      "ReadCursorResponse": {
         "type": "object",
+        "properties": {
+          "cursor": {
+            "$ref": "#/components/schemas/ReadCursor"
+          }
+        },
+        "required": [
+          "cursor"
+        ]
+      },
+      "ReadCursor": {
+        "type": [
+          "object",
+          "null"
+        ],
         "properties": {
           "userId": {
             "type": "string"
@@ -18230,36 +18244,6 @@
           "session",
           "inbox",
           "room-thread"
-        ]
-      },
-      "SetReadCursorPositionRequest": {
-        "type": "object",
-        "properties": {
-          "lastReadSeq": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "lastReadSeq"
-        ]
-      },
-      "ReadCursorResponse": {
-        "type": "object",
-        "properties": {
-          "cursor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadCursor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "cursor"
         ]
       },
       "AgentHealthStatus": {
@@ -76613,95 +76597,6 @@
       }
     },
     "/api/read-cursors/{kind}/{id}": {
-      "put": {
-        "tags": [
-          "Read state"
-        ],
-        "summary": "Advance the caller's read cursor in one thread",
-        "description": "**Preview.** This operation may change in any release.\n\nThe one write path onto read state, for every kind of thread there is: a room, an agent session, or the inbox. Monotonic — a value at or below the stored one is ignored, so a stale client on a second device cannot un-read a thread for the first one. The response is always the cursor as it now stands, which is the higher of the stored value and the requested one, so a refused write answers with what still holds rather than with an error. **Every write that actually moves the cursor broadcasts `read_cursor` on `GET /api/events`**, carrying the user, the kind, the thread and the new position, to the caller's own streams only and never to an agent; a write that changes nothing broadcasts nothing. The cursor written is always the caller's own — there is no way to name a user in this request, and therefore no way to read or move anybody else's read state. **Only people have read state here** — a caller the server resolves as an agent (one presenting a valid `X-DorkOS-Agent`) is refused with 403 `person_only`, and one whose token does not verify is refused with 401, because what an agent has been shown is the room-MEMBERSHIP cursor and not this one — advanced by the ambient participation loop as entries are delivered to it, and reachable through no route at all. **A `room` cursor is written through the rooms domain**, so the caller must be able to see the room (404 `room_not_found` / `not_found` otherwise), and the broadcast carries the unread count the room list redraws from. A `session` or `inbox` cursor names a thread this server cannot check and is stored as given.",
-        "parameters": [
-          {
-            "schema": {
-              "$ref": "#/components/schemas/ReadCursorThreadKind"
-            },
-            "required": true,
-            "name": "kind",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetReadCursorPositionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The cursor as it now stands",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadCursor"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Unknown `kind`, empty `id`, missing body, or a `lastReadSeq` that is not a non-negative integer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller resolved to an agent, which has no read state here (`person_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Only for `kind: room` — no such room, or the caller is not a member of it. A `session` or `inbox` thread is never checked for existence, so those kinds cannot answer 404",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "readCursors.update",
-        "x-stability": "preview"
-      },
       "get": {
         "tags": [
           "Read state"
@@ -76770,6 +76665,169 @@
           }
         },
         "operationId": "readCursors.get",
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "read-cursors.advance",
+        "tags": [
+          "Read-cursors"
+        ],
+        "summary": "Mark a thread read",
+        "description": "**Preview.** This operation may change in any release.\n\nMove the person’s read position in one thread (a room, a chat or an Inbox item) to `lastReadSeq`. It only moves forward: a lower value changes nothing, so a stale second device cannot un-read a thread. Answers the cursor as it now stands. A write that moves it broadcasts `read_cursor` on `GET /api/events` to the person’s own streams. A `room` cursor goes through the room, so the person must be able to see it and be a member. The cursor is always the caller’s own. Only people have read state: an agent is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ReadCursorThreadKind"
+                },
+                {
+                  "description": "What kind of thread `id` is."
+                }
+              ]
+            },
+            "required": true,
+            "description": "What kind of thread `id` is.",
+            "name": "kind",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The thread’s id within its kind."
+            },
+            "required": true,
+            "description": "The thread’s id within its kind.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lastReadSeq": {
+                    "description": "The position read up to: a whole number, 0 or more."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mark a thread read result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadCursor"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the path or `lastReadSeq` is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only people have read state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`room_not_found` or `not_found`: no such room, or not a member.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "x-stability": "preview"
       }
     },

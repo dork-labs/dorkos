@@ -67,26 +67,6 @@
         }
       ]
     },
-    "routes/profile.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: the owner's own profile and linked identities; the error detail the owner sees (229, 248)"
-        }
-      ]
-    },
-    "routes/read-cursors.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8b",
-          "reason": "a member check of space data: a room read cursor: the error detail the owner sees"
-        }
-      ]
-    },
     "routes/relay-adapter-http.ts": {
       "problemRefusalUnlessOwner": [
         {
@@ -885,7 +865,7 @@
       "ownerAccount": [
         {
           "class": "e",
-          "n": 4,
+          "n": 2,
           "reason": "who is calling, or names the owner: the owner's own profile and linked identities; the error detail the owner sees (229, 248)"
         }
       ]

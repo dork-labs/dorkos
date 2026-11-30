@@ -48,6 +48,7 @@ import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
 import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-escalation.js';
 import type { LegacyGateActionId } from './declarations/gate-action.js';
 import type { CapabilityService } from './declarations/requires.js';
+import type { RoomAuthorAccess } from './context/room-author.js';
 
 /**
  * The service-dependency bag threaded into every capability's `invoke` at boot,
@@ -441,6 +442,14 @@ export interface CapabilityDefinition<
    */
   confirmFirst?: CapabilityConfirmFirst<z.infer<In>>;
   /**
+   * Whether this capability's handler reads or writes as the caller's room
+   * author (`context.roomAuthor`), fixed here and never chosen at call time or
+   * from the HTTP method. Left out, it is a write: the stricter rung, so a new
+   * capability fails closed. `PUT /api/read-cursors/{kind}/{id}` is a read, as
+   * its hand route resolved it (ADR 261125-114705, amendment 13).
+   */
+  roomAuthorAccess?: RoomAuthorAccess;
+  /**
    * The refusals this capability's HTTP route documents beyond the dispatcher's
    * standard ones, by status: what each means and, when the problem carries more
    * than the standard members, its schema (a stale save's file as it is now).
@@ -620,3 +629,4 @@ export function isInvalidCursor(error: unknown): boolean {
 export { sealHeldState } from './declarations/held-state.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
+export type { RoomAuthor, RoomAuthorAccess } from './context/room-author.js';
