@@ -228,48 +228,33 @@ describe('checkOpenCodeDependencies', () => {
     expect(auth.installHint).not.toBe(INSTALL_HINT);
   });
 
-  it('treats env-var-only auth (0 credentials + active environment variables) as satisfied', async () => {
+  it.each([
+    [
+      'env-var-only auth (0 credentials, 1 environment variable)',
+      'Credentials /home/u/.local/share/opencode/auth.json\n\n0 credentials\n\n' +
+        'Environment\n\nANTHROPIC_API_KEY\n\n1 environment variable\n',
+      'satisfied',
+    ],
+    [
+      'several environment variables (plural outro)',
+      '0 credentials\n\nEnvironment\n\nANTHROPIC_API_KEY\nOPENAI_API_KEY\n\n2 environment variables\n',
+      'satisfied',
+    ],
+    [
+      'zero credentials and zero environment variables',
+      '0 credentials\n\nEnvironment\n\n0 environment variables\n',
+      'missing',
+    ],
+  ])('reads %s as auth %s', async (_case, stdout, status) => {
     mockRuntimesConfig({ enabled: true, binaryPath: null, port: 0 });
     vi.mocked(existsSync).mockImplementation((p) => p === PATH_OPENCODE);
-    pathProbes({
-      auth: () => ({
-        stdout:
-          'Credentials /home/u/.local/share/opencode/auth.json\n\n0 credentials\n\n' +
-          'Environment\n\nANTHROPIC_API_KEY\n\n1 environment variable\n',
-      }),
-    });
+    pathProbes({ auth: () => ({ stdout }) });
 
     const [cli, auth] = await checkOpenCodeDependencies();
 
     expect(cli.status).toBe('satisfied');
-    expect(auth.status).toBe('satisfied');
-  });
-
-  it('treats multiple environment variables as satisfied (plural outro)', async () => {
-    mockRuntimesConfig({ enabled: true, binaryPath: null, port: 0 });
-    vi.mocked(existsSync).mockImplementation((p) => p === PATH_OPENCODE);
-    pathProbes({
-      auth: () => ({
-        stdout:
-          '0 credentials\n\nEnvironment\n\nANTHROPIC_API_KEY\nOPENAI_API_KEY\n\n2 environment variables\n',
-      }),
-    });
-
-    const [, auth] = await checkOpenCodeDependencies();
-
-    expect(auth.status).toBe('satisfied');
-  });
-
-  it('reports auth missing when both credentials and environment counts are zero', async () => {
-    mockRuntimesConfig({ enabled: true, binaryPath: null, port: 0 });
-    vi.mocked(existsSync).mockImplementation((p) => p === PATH_OPENCODE);
-    pathProbes({
-      auth: () => ({ stdout: '0 credentials\n\nEnvironment\n\n0 environment variables\n' }),
-    });
-
-    const [, auth] = await checkOpenCodeDependencies();
-
-    expect(auth).toMatchObject({ status: 'missing', installHint: LOGIN_HINT, infoUrl: INFO_URL });
+    // The login hint a missing sign-in carries is pinned by the case above.
+    expect(auth.status).toBe(status);
   });
 
   it('reports auth missing when the auth probe fails to run', async () => {
