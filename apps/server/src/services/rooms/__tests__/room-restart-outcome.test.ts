@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { RUN_LEASE_MS } from '../../runs/index.js';
+import { RUNS } from '../../../config/constants.js';
 import { gatedRunner, outcomeRunner, settleUntil } from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
 
@@ -29,7 +30,14 @@ function linesAboutAna(w: World, room: RoomWithRoster): Array<{ notice?: string;
  * ends the turn first (its frame never writes the line); `posted` has her post
  * an answer through the tool before that.
  */
-async function dieMidTurn(opts: { ending?: 'completed' | 'failed'; posted?: boolean }) {
+async function dieMidTurn(opts: {
+  ending?: 'completed' | 'failed';
+  posted?: boolean;
+  /** How much longer the server stays down, past the lease. */
+  downMs?: number;
+  /** Read the new boot before recovery runs. */
+  beforeRecovery?: (after: World) => void;
+}) {
   let skew = 0;
   const clock = (): number => Date.now() + skew;
   const runner = gatedRunner();
@@ -47,11 +55,12 @@ async function dieMidTurn(opts: { ending?: 'completed' | 'failed'; posted?: bool
   before.h.record.worker.stop();
   const next = (): World => boot(gatedRunner(), { db: before.h.db, rooms: [room], runNow: clock });
   const after = next();
-  skew += RUN_LEASE_MS + 1_000;
+  skew += RUN_LEASE_MS + 1_000 + (opts.downMs ?? 0);
+  opts.beforeRecovery?.(after);
   await after.h.record.worker.runOnce();
   await after.h.record.worker.runOnce();
   await hops();
-  return { room, after, next };
+  return { room, after, next, run, second: after };
 }
 
 describe('K7: a turn that ended before its frame wrote its line', () => {
@@ -86,6 +95,28 @@ describe('a turn DorkOS restarted under, carried on by nothing', () => {
         text: 'DorkOS restarted while Ana was working here, so Ana couldn’t finish answering.',
       },
     ]);
+  });
+
+  it('past the age bound still writes its line once, starts and notifies nothing, and counts as unread', async () => {
+    const summaryOf = (w: World) =>
+      w.h.service.listRooms(w.h.human).find((r) => r.id === w.rooms[0]!.id)!;
+    let before = { unread: 0, mentions: 0 };
+    const { room, after, run } = await dieMidTurn({
+      downMs: RUNS.RESTART_AGE_BOUND_MS,
+      beforeRecovery: (w) => {
+        const s = summaryOf(w);
+        before = { unread: s.unreadCount ?? 0, mentions: s.mentionCount ?? 0 };
+      },
+    });
+    const summary = () => summaryOf(after);
+    expect(linesAboutAna(after, room).map((line) => line.notice)).toEqual(['turn_failed']);
+    expect(after.h.record.store.runsInChain(run.chainId)).toHaveLength(1);
+    const kinds = after.h.record.effects.listForRun(run.id).map((effect) => effect.kind);
+    expect(kinds).not.toContain('notify_person');
+    expect(kinds).not.toContain('continue_after_restart');
+    // Unread like any line, and no mention of anyone.
+    expect(summary().unreadCount).toBe(before.unread + 1);
+    expect(summary().mentionCount ?? 0).toBe(before.mentions);
   });
 
   it('says nothing when the cut attempt had already answered', async () => {
