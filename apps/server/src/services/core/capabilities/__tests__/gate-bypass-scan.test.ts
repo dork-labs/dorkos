@@ -137,7 +137,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'startup/marketplace.ts':
         'the dev-link approvals writer: records what a person approved on the link card for a linked folder, behind the link flow (logConfigWrite: "linking a folder"). Moved out of index.ts unchanged (DOR-2821)',
       'routes/config.ts':
-        'PUT /agents/defaultAgent — a name, not a posture, and the operator-only paths on this router go through the guarded step instead (logConfigWrite: "the default-agent route")',
+        'writeDefaultAgent, behind `config.set_default_agent` on PUT /agents/defaultAgent (DOR-4978) — a name, not a posture, and the operator-only paths on this router go through the guarded step instead (logConfigWrite: "the default-agent route")',
       'routes/tunnel.ts':
         'start/stop — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here; stop runs neither on purpose, because stopping only narrows exposure (DOR-1738)',
       'routes/remote-access.ts':

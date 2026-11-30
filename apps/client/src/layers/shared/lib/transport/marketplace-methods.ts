@@ -136,7 +136,7 @@ export function createMarketplaceMethods(baseUrl: string) {
     },
 
     async reviewHeldBackPackage(name: string): Promise<void> {
-      await api.call('marketplace.createHeldBackReview', { path: { name } });
+      await api.call('marketplace.review_held_back', { path: { name } });
     },
 
     // --- Dev links (DOR-2696) ---
@@ -202,7 +202,7 @@ export function createMarketplaceMethods(baseUrl: string) {
     },
 
     async checkPackageFiles(name: string, opts?: CheckFilesOptions): Promise<CheckFilesResult> {
-      return (await api.call('marketplace.checkFilesPackages', {
+      return (await api.call('marketplace.check_files', {
         path: { name },
         body: opts ?? {},
       })) as CheckFilesResult;

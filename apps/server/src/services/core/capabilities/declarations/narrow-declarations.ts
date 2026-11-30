@@ -61,6 +61,12 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['profile.link_identity', 'handler-rules'],
   ['profile.unlink_identity', 'handler-rules'],
   ['read-cursors.advance', 'handler-rules'],
+  // Wi-Fi batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['marketplace.clear_cache', 'handler-rules'],
+  ['marketplace.prune_cache', 'handler-rules'],
+  ['marketplace.review_held_back', 'handler-rules'],
+  ['marketplace.check_files', 'handler-rules'],
+  ['config.set_default_agent', 'handler-rules'],
 ]);
 
 /**

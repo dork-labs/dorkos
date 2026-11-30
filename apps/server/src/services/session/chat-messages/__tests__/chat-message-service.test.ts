@@ -409,9 +409,10 @@ describe('send — refusals', () => {
 
   const capFull = async () =>
     ({
-      refused: 'LAUNCH_CAP_FULL',
+      capFull: true,
       message: 'Too many spin-off chats are running (8). Try again when one finishes.',
-    }) as DispatchSessionMessageResult;
+      // The launch path's cap answer (`LaunchCapFull`), which only the computer face reads.
+    }) as never;
 
   // The port holds it and starts it when a slot frees (`runs/__tests__/hand-over-now-chat.test.ts`).
   it('a brand-new chat at a full machine waits for a slot, keeping its message and its chat', async () => {

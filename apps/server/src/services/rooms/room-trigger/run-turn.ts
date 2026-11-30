@@ -109,6 +109,13 @@ export async function runOneInDispatch(
     // The seat this turn runs on: moved first when its transcript expired or
     // its account is nearly out, and carrying a move's one-shot launch.
     const launch = await prepareSeat(self, room, entry, target);
+    // Stop landed while this turn was being placed: the runner had no turn yet to
+    // interrupt, so none is started now, and its run is taken back (DOR-5555).
+    if (self.wasHalted(target.dispatchId)) {
+      if (target.port) self.line?.withdraw(target.port.runId, 'halted');
+      outcome = 'halted';
+      return outcome;
+    }
     if (target.sessionId)
       noteRoomTurnWakers(
         target.sessionId,
@@ -235,6 +242,12 @@ export async function runOneInDispatch(
       // the room's patience would otherwise hold a room dispatch open for up
       // to `rooms.lateReplyCeilingMinutes` to post nothing at the end of it.
       outcome = 'halted';
+      // Stop landed while this turn was being launched, and the chat turned out busy: its
+      // run went back in line, where the halt no longer looks. Take it back, so the room
+      // starts no later turn from what was asked before Stop (DOR-5555).
+      if (result.unanswered === 'busy' && target.port) {
+        self.line?.withdraw(target.port.runId, 'halted');
+      }
       // The runner's contract is resolve-or-reject, so a promise nobody reads
       // is still a rejection somebody must catch — the room simply is not
       // listening to this one any more. The turn itself keeps streaming into

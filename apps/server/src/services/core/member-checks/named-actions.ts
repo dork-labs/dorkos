@@ -25,8 +25,9 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
  * - `account`: with no signed-in account the call passes as today; a signed-in
  *   account must be the Owner member.
  * - `in-person`: today's `accountOwner` fact (`lib/caller-authority.ts`), not an agent.
- * - `receipts`: with login off every caller sees all; with login on a verified
- *   account is needed, and the Owner member sees every sender's receipts.
+ * - `receipts`: a signed-in account must be the Owner member, whatever the login
+ *   setting, to see the receipts with no owner beside its own, never another
+ *   user's; with no account, login off sees all (the operator) and login on is refused.
  */
 export type CallerRule = 'ladder' | 'account' | 'in-person' | 'receipts';
 

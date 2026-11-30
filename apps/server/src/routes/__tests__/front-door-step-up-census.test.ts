@@ -81,7 +81,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Consumes the one-use enrol statement from confirmed /start.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
   'session-relay-passkeys DELETE /:credentialId': 'Existing password check removes a passkey.',
-  'config PUT /agents/defaultAgent': 'Changes a preference.',
   'devices POST /sign-in-requests/:id/decision':
     'Approve is held by a fresh passkey check here instead of a password (DOR-4744); decline grants nothing.',
   'devices PUT /sessions/:id/runs-agents':
@@ -101,15 +100,11 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
   'marketplace/package-actions POST /packages/:name/preview':
     'Shows what an install would do; installs nothing.',
-  'marketplace/package-actions POST /packages/:name/check-files':
-    'Checks installed files against the record; changes nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
   'marketplace/package-actions POST /packages/:name/update-checks':
     'Checks for a newer version; applying one is held in updates.ts.',
   'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
-  'marketplace/held-back POST /held-back/:name/review':
-    'Asks the person about a held-back package on a card; allows nothing.',
   'marketplace/sources DELETE /sources': 'Removes a package source.',
   'marketplace/sources POST /sources/refreshes':
     'Re-reads a source a person already added; adds none.',

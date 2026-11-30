@@ -93,7 +93,7 @@ describe('toolRefusalProblem', () => {
     ['MESH_DISABLED', 'temporarily_unavailable', 503],
     ['ENABLE_NEEDS_YES', 'needs_approval', 403],
     ['SYSTEM_AGENT', 'forbidden', 403],
-    ['LAUNCH_CAP_FULL', 'conflict', 409],
+    ['SLOTS_FULL', 'conflict', 409],
   ] as const)('answers %s as %s (%i)', (toolCode, code, status) => {
     const body = toolRefusalProblem({ error: 'whatever the handler said', code: toolCode });
     expect(isProblem(body)).toBe(true);

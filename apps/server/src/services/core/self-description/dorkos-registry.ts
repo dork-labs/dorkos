@@ -34,6 +34,8 @@ import { operatorDomain } from '../operator/operator-capabilities.js';
 import { operatorActivityDomain } from '../../activity/activity-capability.js';
 import { marketplaceDomain } from '../../marketplace-mcp/marketplace-capabilities.js';
 import { marketplaceReadsDomain } from '../../marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../marketplace/doors/marketplace-door-capabilities.js';
+import { defaultAgentDomain } from '../config/default-agent/default-agent-capability.js';
 import { connectorDomain } from '../../connectors/connector-capabilities.js';
 import { connectorExecutionDomain } from '../../connectors/execution/execution-capabilities.js';
 import { connectorHoldDomain } from '../../connectors/execution/hold-capabilities.js';
@@ -217,8 +219,11 @@ export function composeDorkOsCapabilityRegistry(
   // The feed is on every server; `operatorDomain` carries it when it starts.
   if (deps.operatorDeps) domains.push(operatorDomain);
   else if (deps.activityDeps) domains.push(operatorActivityDomain);
-  // The tools, and the reads on `/api/marketplace/*` over the same services (DOR-4978).
-  if (deps.marketplaceDeps) domains.push(marketplaceDomain, marketplaceReadsDomain);
+  // The tools, and the reads and bookkeeping doors on `/api/marketplace/*` over the same
+  // services (DOR-4978).
+  if (deps.marketplaceDeps) {
+    domains.push(marketplaceDomain, marketplaceReadsDomain, marketplaceDoorsDomain);
+  }
   if (deps.connectorDeps) domains.push(connectorDomain);
   if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
@@ -347,6 +352,8 @@ export function composeDorkOsCapabilityRegistry(
   // The crash-report intake and the dev-server port check (DOR-4978).
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
+  // The default agent, on every server as its hand route was (DOR-4978).
+  if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
 
@@ -406,6 +413,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relayMessageAgentToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
+    marketplaceDoorsDomain,
     connectorDomain,
     connectorExecutionDomain,
     connectorHoldDomain,
@@ -465,6 +473,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     diffDomain,
     workspacesDomain,
     filesDomain,
+    defaultAgentDomain,
     templatesDomain,
     clientErrorDomain,
     workbenchPortCheckDomain,
@@ -473,6 +482,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     logger: noopLogger,
     operatorDeps: {} as CapabilityDeps['operatorDeps'],
     marketplaceDeps: {} as CapabilityDeps['marketplaceDeps'],
+    defaultAgentDeps: {} as CapabilityDeps['defaultAgentDeps'],
     connectorDeps: {} as CapabilityDeps['connectorDeps'],
     connectorExecutionDeps: {} as CapabilityDeps['connectorExecutionDeps'],
     mcpDeps: {} as CapabilityDeps['mcpDeps'],

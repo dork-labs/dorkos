@@ -49,7 +49,6 @@ import {
   type QueueAgent,
   type StartResult,
 } from './work-queue-runner.js';
-import { isInstallOwner } from '../core/auth/install-owner.js';
 import { WorkQueueService } from './work-queue-service.js';
 import { WorkQueueStore } from './work-queue-store.js';
 
@@ -263,7 +262,6 @@ export function wireWorkQueue(deps: WorkQueueWiringDeps): WorkQueueWiring {
     personDeps: {
       service,
       agentExists: (agentId) => deps.meshCore()?.get(agentId) !== undefined,
-      isOwner: (userId) => isInstallOwner({ userId }),
     },
     stop() {
       clearInterval(passTimer);

@@ -1,5 +1,5 @@
 /**
- * Marketplace routes: `/held-back`: global packages held back from sessions, raising their card again, and a person's decision.
+ * Marketplace routes: `/held-back/:name/decision`: a person's decision on a global package held back from sessions. Raising its card again is `marketplace.review_held_back` on the capability mount.
  *
  * @module routes/marketplace/held-back
  */
@@ -9,9 +9,7 @@ import { DisclosedEffectsSchema } from '../../services/marketplace/preview/discl
 import {
   decideHeldBackPackage,
   HeldBackDecisionError,
-  HeldBackReviewError,
   listHeldBackPackages,
-  reviewHeldBackPackage,
 } from '../../services/marketplace/consent/ask-withheld-global-plugins.js';
 import { trustedCaller } from '../../services/core/capabilities/index.js';
 import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
@@ -47,28 +45,6 @@ export function mountHeldBackRoutes(
   _ctx: MarketplaceRouteContext
 ): void {
   const { dorkHome, heldBackCards } = deps;
-
-  // POST /held-back/:name/review -- raise the approval card for a held-back
-  // package again, because a person asked. Raising a card only ever asks a
-  // person, so any caller may; deciding it is the person's.
-  app.post('/held-back/:name/review', async (c) => {
-    const name = c.req.param('name');
-    try {
-      await reviewHeldBackPackage({ dorkHome, ...heldBackCards }, name);
-      return c.json({ status: 'asked' }, 202);
-    } catch (err) {
-      if (err instanceof HeldBackReviewError) {
-        logger.info(`[Marketplace] No card raised for ${name}`, { error: err.message });
-        return problem(c, 'conflict', {
-          detail: 'This package has nothing to review right now.',
-        });
-      }
-      logger.error(`[Marketplace] Failed to raise a card for ${name}`, err);
-      return problem(c, 'internal_error', {
-        detail: "Couldn't raise the approval card. Try again.",
-      });
-    }
-  });
 
   // POST /held-back/:name/decision -- a person's allow or refuse, made in the
   // terminal after seeing everything the package runs, bound to what they saw.

@@ -33,9 +33,10 @@ import { configManager } from '../../core/config-manager.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { heldBoundFor } from '../../core/turn-power/continuation-hold.js';
+import { CarryOverError } from './carry-over-error.js';
+import { startCarriedTurn, type CarryOverTurns } from './carry-over-launch.js';
 import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
-import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
 import { getStartWorkService, type StartReservation } from '../../extensions/start-work.js';
 import { gatherCarryOverSummary, runGitForSummary } from './carry-over-summary.js';
 import { claudeCodeFacts } from '../resolution/claude-code-facts.js';
@@ -54,30 +55,10 @@ import { episodeKey } from './continue-in-flight.js';
 export const CARRY_OVER_PROMPT =
   'Continue the work from the previous session. The background says where it stopped.';
 
-/** The client id a carry-over's first message is sent as. */
-const CARRY_OVER_CLIENT_ID = 'account-handoff';
-
 /** The runtime whose sessions carry usage limits, and so are carried over. */
 const SOURCE_RUNTIME = 'claude-code';
 
-/** Why a carry-over could not start, with the status a route answers. */
-export class CarryOverError extends Error {
-  /**
-   * Build a refusal.
-   *
-   * @param status - The HTTP status a route answers.
-   * @param code - A stable machine-readable code.
-   * @param message - The sentence shown to a person.
-   */
-  constructor(
-    readonly status: 400 | 409,
-    readonly code: string,
-    message: string
-  ) {
-    super(message);
-    this.name = 'CarryOverError';
-  }
-}
+export { CarryOverError } from './carry-over-error.js';
 
 /** Who moved the work: a person, or the account advisor. */
 export type CarryOverActor = 'person' | 'advisor';
@@ -103,6 +84,8 @@ export interface CarryOverRequest {
     roomSessionPlace: RoomSessionPlacePort | undefined;
     /** The new session's first turn's ceiling; see `CarryOverLaunchDeps.permissionCeiling`. */
     permissionCeiling?: TurnPermissionCeiling;
+    /** The turn port the new chat starts through (T6e); absent on a bare server. */
+    turns?: CarryOverTurns;
   };
   /** The Activity feed writer, when the server has one. */
   activity: ActivityService | undefined;
@@ -168,20 +151,19 @@ async function seedFor(
   return { seedContext, prompt: CARRY_OVER_PROMPT };
 }
 
-/** The source's agent path, when Mesh still knows it as a registered agent. */
-async function verifiedAgentPath(
+/** The source's agent, by Mesh id and home, when Mesh still knows it as a registered agent. */
+async function verifiedAgent(
   sessionId: string,
   meshCore: MeshCore | undefined
-): Promise<string | undefined> {
+): Promise<{ id: string; path: string } | undefined> {
   // The recorded agent, else its folder's: a chat started in an agent's folder
   // from the command line records none (DOR-5038). A failed read carries none.
   const agentPath = await sessionAgentFacts()
     .ofChat(sessionId)
     .catch(() => undefined);
   if (!agentPath || !meshCore) return undefined;
-  return meshCore.listWithPaths().some((agent) => agent.projectPath === agentPath)
-    ? agentPath
-    : undefined;
+  const agent = meshCore.listWithPaths().find((known) => known.projectPath === agentPath);
+  return agent ? { id: agent.id, path: agentPath } : undefined;
 }
 
 /**
@@ -432,57 +414,37 @@ async function launchCarriedSession(
     })
   );
   const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
-  const agentPath = await verifiedAgentPath(source.sessionId, launch.meshCore);
-  // Nobody is watching a move the advisor's plan made: it runs like a timer-
-  // fired schedule, and counts against the cap on sessions nobody typed into.
+  const agent = await verifiedAgent(source.sessionId, launch.meshCore);
+  // Nobody is watching a move the advisor's plan made: it runs unattended, like
+  // a timer-fired schedule, and counts against the cap on sessions nobody typed into.
   const automatic = by === 'advisor';
   // The seed carries the old chat's words, strangers' included, so the new chat starts with every
   // mark the old one carried, as a moved room seat does (DOR-3204, Security).
   carrySessionMarks(source.sessionId, newId);
-  const result = await dispatchSessionMessage({
-    origin: { kind: 'account-handoff' },
-    sessionId: newId,
-    request: {
-      content: prompt,
-      cwd,
-      runtime: targetRuntime,
-      // A runtime without accounts runs on this computer's own sign-in.
-      ...(!crossRuntime || capabilities[targetRuntime]?.supportsAccounts
-        ? { account: targetAccountId }
-        : {}),
-      seedContext,
-      ...(agentPath ? { agentPath } : {}),
-    },
-    clientId: CARRY_OVER_CLIENT_ID,
-    meshCore: launch.meshCore,
-    roomSessionPlace: launch.roomSessionPlace,
-    ...(automatic ? { countsTowardLaunchCap: true, unattended: true } : {}),
-    ...(reservation ? { onSettled: () => reservation.settle() } : {}),
-    // Held to the default when asked from Wi-Fi, or, for the advisor's own move,
-    // when the chat's latest turn was (DOR-3037): nobody asked, and the seed
-    // carries that turn's words on. A person's own continue here runs as asked.
-    // A plain hold, never a continuation's: this turn READS those words in its
-    // seed, so it is marked and recorded as held like the turn that read them.
-    // A chat that only carried outside words on moves marked, at its own level (DOR-3390).
-    ...(launch.permissionCeiling !== undefined
-      ? { permissionCeiling: launch.permissionCeiling }
-      : automatic && heldBoundFor(source.sessionId) !== undefined
-        ? { permissionCeiling: heldBoundFor(source.sessionId)! }
-        : {}),
+  // Held to the default when asked from Wi-Fi, or, for the advisor's own move,
+  // when the chat's latest turn was (DOR-3037): nobody asked, and the seed
+  // carries that turn's words on. A person's own continue here runs as asked.
+  // A plain hold, never a continuation's: this turn READS those words in its
+  // seed, so it is marked and recorded as held like the turn that read them.
+  // A chat that only carried outside words on moves marked, at its own level (DOR-3390).
+  const ceiling =
+    launch.permissionCeiling ?? (automatic ? heldBoundFor(source.sessionId) : undefined);
+  const newSessionId = await startCarriedTurn({
+    newId,
+    byPerson: !automatic,
+    prompt,
+    seedContext,
+    cwd,
+    runtime: targetRuntime,
+    // A runtime without accounts runs on this computer's own sign-in.
+    ...(!crossRuntime || capabilities[targetRuntime]?.supportsAccounts
+      ? { account: targetAccountId }
+      : {}),
+    ...(agent ? { agent } : {}),
+    ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
+    reservation,
+    launch,
   });
-  if (isSessionLaunchRefusal(result)) {
-    if (result.accountError) throw result.accountError;
-    throw new CarryOverError(409, result.refused, result.message);
-  }
-  if (!result.accepted || !result.canonicalId) {
-    throw new CarryOverError(
-      409,
-      'NOT_STARTED',
-      'The new chat couldn’t start, so the work didn’t move.'
-    );
-  }
-  const newSessionId = result.canonicalId;
-  if (newSessionId !== newId) reservation?.rekey(newSessionId);
   // The new session is running: from here on nothing may reject, or a caller
   // that retries (the automatic handoff's re-fire, a person's second click)
   // would start a second one. A failed pointer is logged; the session stands.

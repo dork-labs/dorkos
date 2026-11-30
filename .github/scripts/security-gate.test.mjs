@@ -504,7 +504,7 @@ test('a PR still waiting for its label does not read required checks', async () 
   });
   assert.match(
     await runPullRequest(f.api, prEvent, pattern, { botUserId: '0', deepPattern }),
-    /^Waiting for Security:/
+    /^security-review is waiting:/
   );
   assert.deepEqual(f.requiredReads, []);
 });
@@ -699,6 +699,9 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'packages/shared/src/program-schemas.ts',
     // The programs' composition root: whose programs, the audit and the owner reader (DOR-5313 PR2).
     'apps/server/src/startup/programs.ts',
+    // The work queue's and the to-dos' owner checks ask memberMay (member checks G7, DOR-5337).
+    'apps/server/src/services/work-queue/a.ts',
+    'apps/server/src/services/todos/a.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
@@ -848,6 +851,8 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     // Its old home, which it left for `services/relay/` (a security path already, C9b).
     'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools.ts',
     'apps/server/src/services/session/history/history-window.ts',
+    'apps/server/src/services/work-queue-notes.ts',
+    'apps/server/src/services/todos-archive/a.ts',
   ]) {
     assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
   }
@@ -1014,6 +1019,45 @@ test('initializer audits only observed state changes, without rendering target_u
   assert.equal(f.comments.length, 2);
   assert.match(f.comments[1].body, /head1.*@dorkos-security-review/);
   assert.doesNotMatch(f.comments[1].body, /untrusted|FAKE_APPROVAL/);
+});
+
+test('the audit comment says pr-gates decides, not a label (Nov 30)', async () => {
+  const f = fixture();
+  await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
+  assert.equal(f.comments.length, 1);
+  const [body] = f.comments.map((c) => c.body);
+  assert.match(body, /Not a merge requirement: `pr-gates` decides/);
+  assert.match(body, /cloud Security lens \(`security-verdict`\) or on Security's signed review/);
+  assert.doesNotMatch(body, /approvals require/i);
+  assert.ok(
+    body.indexOf('Not a merge requirement') < body.indexOf('For the record'),
+    'what decides the merge comes first'
+  );
+});
+
+test('label-at-head: the audit comment says pr-gates decides, then the label rule', async () => {
+  const f = fixture();
+  await checkPullRequest(f.api, prEvent, pattern, {
+    write: true,
+    requireApproval: false,
+    botUserId: '0',
+  });
+  assert.equal(f.comments.length, 1);
+  const [body] = f.comments.map((c) => c.body);
+  assert.match(body, /^Security gate: .*\n.*\n\nNot a merge requirement: `pr-gates` decides/s);
+  assert.match(
+    body,
+    /For the record, the `security-review` status itself turns success only on a security-reviewed label/
+  );
+  assert.doesNotMatch(body, /approvals require/i);
+});
+
+test('a sensitive head gets a pending security-review that says it is not required', async () => {
+  const f = fixture({ labels: [] });
+  await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
+  const review = (f.statuses.head1 ?? []).find((s) => s.context === 'security-review');
+  assert.equal(review?.state, 'pending');
+  assert.equal(review?.description, 'Not required: pr-gates decides (cloud lens or signed review)');
 });
 
 /** Local model of GitHub selecting main's workflow, followed by base checkout.

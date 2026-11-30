@@ -107,7 +107,6 @@
     "system-methods.ts#readFileTree": "GET /files/tree",
     "system-methods.ts#resetAllData": "POST /admin/reset",
     "system-methods.ts#restartServer": "POST /admin/restart",
-    "system-methods.ts#setDefaultAgent": "PUT /config/agents/defaultAgent",
     "system-methods.ts#setDoeInference": "PUT /runtimes/doe/inference",
     "system-methods.ts#stopTunnel": "DELETE /tunnel",
     "task-methods.ts#getTaskTemplates": "GET /tasks/templates",

@@ -42,15 +42,19 @@ export function broadcastApprovalPending(approval: PendingApproval): void {
 
 /**
  * Broadcast that a pending approval ended — granted, denied, spent, or expired —
- * so connected cockpits retire its card.
+ * so every connected app retires its card.
  *
  * @param approvalId - ULID of the approval that ended.
  * @param outcome - How it ended.
  */
-export function broadcastApprovalResolved(approvalId: string, outcome: ApprovalOutcome): void {
+export function broadcastApprovalResolved(
+  approvalId: string,
+  outcome: ApprovalOutcome | 'action_renamed'
+): void {
   eventFanOut.broadcast('approval_resolved', {
     approvalId,
-    outcome,
+    outcome: outcome === 'action_renamed' ? 'expired' : outcome,
+    ...(outcome === 'action_renamed' ? { retirement: outcome } : {}),
     resolvedAt: new Date().toISOString(),
   });
 }

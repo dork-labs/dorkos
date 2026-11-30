@@ -2211,20 +2211,6 @@ const AddMarketplaceSourceBodySchema = z.object({
   enabled: z.boolean().optional(),
 });
 
-const PruneMarketplaceCacheBodySchema = z.object({}).strict();
-
-const PrunedCachedPackageSchema = z.object({
-  packageName: z.string(),
-  commitSha: z.string(),
-  path: z.string(),
-  lastUsedAt: z.string(),
-});
-
-const PruneMarketplaceCacheResponseSchema = z.object({
-  removed: z.array(PrunedCachedPackageSchema),
-  freedBytes: z.number().int().nonnegative(),
-});
-
 registry.registerPath({
   method: 'post',
   path: '/api/marketplace/sources',
@@ -2327,37 +2313,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/cache',
-  tags: ['Marketplace'],
-  summary: 'Clear the marketplace cache',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    204: { description: 'Cache cleared' },
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/cache/prune',
-  tags: ['Marketplace'],
-  summary: 'Remove cached packages no install needs',
-  description:
-    'Runs the same sweep the server runs after every fetch and at startup. Keeps every tree an installation records, the most recently used tree of each installed package, and anything used in the last 15 minutes. Takes no options.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: PruneMarketplaceCacheBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Prune result',
-      content: { 'application/json': { schema: PruneMarketplaceCacheResponseSchema } },
-    },
-    400: problemResponse('`invalid_request`: validation error'),
-  },
-});
+// `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
+// `marketplace.clear_cache` and `marketplace.prune_cache`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -2481,56 +2438,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/check-files',
-  tags: ['Marketplace'],
-  summary: 'Check the files of a package an older DorkOS installed',
-  description:
-    "Give an install made before DorkOS recorded a package's files its installed-files record, " +
-    'from the exact commit it was installed at, only when that commit matches the installed ' +
-    'files byte for byte. Otherwise nothing is written and the answer says why (DOR-2320).',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({
-            projectPath: z.string().optional(),
-            installRoot: z
-              .string()
-              .optional()
-              .describe(
-                'One installation the caller already sees; narrows, never widens, the lookup.'
-              ),
-          }),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What the check did, and one sentence saying so',
-      content: {
-        'application/json': {
-          schema: z.object({
-            outcome: z.enum([
-              'rebuilt',
-              'sorted',
-              'not-needed',
-              'no-source',
-              'fetch-failed',
-              'mismatch',
-            ]),
-            message: z.string(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: validation error or an invalid package name'),
-    404: problemResponse('`not_found`: package not installed'),
-  },
-});
+// `POST /api/marketplace/packages/{name}/check-files` is `marketplace.check_files`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -2730,22 +2639,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/held-back/{name}/review',
-  tags: ['Marketplace'],
-  summary: 'Raise the approval card for a held-back package again',
-  request: { params: z.object({ name: z.string() }) },
-  responses: {
-    202: {
-      description: 'The card is raised; a person decides on it',
-      content: { 'application/json': { schema: z.object({ status: z.literal('asked') }) } },
-    },
-    409: problemResponse(
-      '`conflict`: not held back, or cannot be shown on a card (`detail` says what to do)'
-    ),
-  },
-});
+// `POST /api/marketplace/held-back/{name}/review` is `marketplace.review_held_back`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
