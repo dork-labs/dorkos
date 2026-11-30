@@ -124,28 +124,35 @@ const NOT_STARTED = 'The new chat couldn’t start, so the work didn’t move.';
  * @throws {CarriedAccountRefusal} When the account may not work in the folder's project.
  */
 export async function startCarriedTurn(turn: CarriedTurn): Promise<string> {
-  const handed = turn.launch.turns?.handOver({
-    sessionId: turn.newId,
-    content: turn.prompt,
-    origin: { kind: 'account-handoff' },
-    tier: 'owner',
-    cwd: turn.cwd,
-    runtime: turn.runtime,
-    seedContext: turn.seedContext,
-    ...(turn.account !== undefined ? { accountHint: turn.account } : {}),
-    ...(turn.agent ? { agentId: turn.agent.id } : {}),
-    ...(turn.permissionCeiling !== undefined ? { permissionCeiling: turn.permissionCeiling } : {}),
-    // Nobody is watching a move a person did not ask for: it runs like a
-    // timer-fired schedule, and counts toward the cap (`personsOwnStart`).
-    ...(turn.byPerson ? {} : { unattended: true as const }),
-  });
-  if (!handed) return startDirectly(turn);
-  const answer = await handed;
+  // The space face first: the hand-over and the face come from the same run
+  // record, so with no face there is no hand-over either, and the move takes
+  // the direct path. With one, a run that waits can always be taken back.
   const port = turn.launch.turns?.port();
+  const handed =
+    port &&
+    turn.launch.turns?.handOver({
+      sessionId: turn.newId,
+      content: turn.prompt,
+      origin: { kind: 'account-handoff' },
+      tier: 'owner',
+      cwd: turn.cwd,
+      runtime: turn.runtime,
+      seedContext: turn.seedContext,
+      ...(turn.account !== undefined ? { accountHint: turn.account } : {}),
+      ...(turn.agent ? { agentId: turn.agent.id } : {}),
+      ...(turn.permissionCeiling !== undefined
+        ? { permissionCeiling: turn.permissionCeiling }
+        : {}),
+      // Nobody is watching a move a person did not ask for: it runs like a
+      // timer-fired schedule, and counts toward the cap (`personsOwnStart`).
+      ...(turn.byPerson ? {} : { unattended: true as const }),
+    });
+  if (!port || !handed) return startDirectly(turn);
+  const answer = await handed;
   if (answer.kind === 'refused') throw refusalOf(answer);
   if (answer.kind === 'waiting' && !turn.byPerson) {
     // The automatic move does not wait (§3.9): the person decides instead.
-    if (port?.withdraw(answer.runId, 'account_move_waiting') !== false) {
+    if (port.withdraw(answer.runId, 'account_move_waiting')) {
       throw new CarryOverError(409, 'NOT_STARTED', NOT_STARTED);
     }
     // The launch had begun: it goes on as handed.
@@ -174,9 +181,8 @@ function refusalOf(answer: Extract<HandOverNowAnswer, { kind: 'refused' }>): Err
 }
 
 /** The chat a run whose launch began starts in, once it leaves `queued`. */
-function startedChatOf(port: MoveRunPort | undefined, runId: string): Promise<string> {
+function startedChatOf(port: MoveRunPort, runId: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (!port) return reject(new CarryOverError(409, 'NOT_STARTED', NOT_STARTED));
     const decide = (run: MoveRun | undefined): boolean => {
       if (!run || run.status === 'queued') return false;
       if (run.status === 'cancelled' || run.status === 'superseded') {
@@ -201,7 +207,7 @@ function startedChatOf(port: MoveRunPort | undefined, runId: string): Promise<st
  * run's chat id differs from the one the move minted.
  */
 function settleWithRun(
-  port: MoveRunPort | undefined,
+  port: MoveRunPort,
   runId: string,
   reservation: MoveReservation | null,
   newId: string,
@@ -209,7 +215,6 @@ function settleWithRun(
 ): void {
   if (!reservation) return;
   if (sessionId !== newId) reservation.rekey(sessionId);
-  if (!port) return;
   let settled = false;
   const settle = (run: MoveRun | undefined): boolean => {
     if (settled || !run || !RUN_DONE.has(run.status)) return settled;

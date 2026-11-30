@@ -4,9 +4,10 @@
  *
  * `personsOwnStart` widens "a person typed it" to a move a person asked for,
  * so it is read only where that decides the cap and a pause: admission and
- * the computer face. `LAUNCH_CAP_FULL` left `SessionLaunchRefusal` once every
- * caller that could meet it started through the port; a source file naming
- * it again fails here.
+ * the computer face. Only the move's own launch (`startCarriedTurn`) builds an
+ * `account-handoff` start, and it sets `unattended` unless a person asked.
+ * `LAUNCH_CAP_FULL` left `SessionLaunchRefusal` once every caller that could
+ * meet it started through the port; a source file naming it again fails here.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -40,6 +41,14 @@ describe('a person’s own start (§3.9)', () => {
       path.join('services', 'runs', 'admission.ts'),
       path.join('services', 'session', 'turn-port', 'computer-turn-port.ts'),
     ]);
+  });
+
+  it('has one writer of an account move: the move’s own launch', () => {
+    // Purpose: fails if another path builds `account-handoff`, which a missing `unattended` makes a person's.
+    const writers = ALL.filter((file) =>
+      /\{\s*kind:\s*'account-handoff'/u.test(readFileSync(file, 'utf8'))
+    ).map((file) => path.relative(SERVER, file));
+    expect(writers).toEqual([path.join('services', 'session', 'fleet', 'carry-over-launch.ts')]);
   });
 
   it('leaves no caller that can meet the cap’s refusal', () => {

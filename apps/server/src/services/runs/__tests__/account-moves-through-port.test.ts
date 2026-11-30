@@ -15,12 +15,13 @@ import {
   type CarriedTurn,
   type MoveReservation,
 } from '../../session/fleet/carry-over-launch.js';
+import { ACCOUNT_RESUME_SOURCE, sendResume } from '../../session/fleet/resume-launch.js';
 import {
-  ACCOUNT_RESUME_SOURCE,
-  sendResume,
-  withdrawResume,
-} from '../../session/fleet/resume-launch.js';
-import { resumeMarks, resumeWords } from '../../session/fleet/resume-service.js';
+  installResumeService,
+  resumeMarks,
+  resumeWords,
+} from '../../session/fleet/resume-service.js';
+import { writePlan } from '../../session/fleet/limit-plans.js';
 import {
   SessionLimitStore,
   setSessionLimitStore,
@@ -38,6 +39,7 @@ import {
   fillMachine,
   freeMachine,
   inner,
+  installRecord,
   launched,
   pass,
   record,
@@ -231,25 +233,91 @@ describe('an account’s resume through the port (§3.9)', () => {
     });
   });
 
-  it('a resume whose plan stopped waiting never starts, and its mark is rolled back', async () => {
-    // Purpose: fails if a resume outlives its plan, or a reset whose run never ran is never tried again.
-    record.port.registerSource(ACCOUNT_RESUME_SOURCE, resumeWords);
+  /**
+   * The resume service as startup installs it, over this record's port, and a
+   * waiting chat's resume saved at a full machine (the service's own send gates
+   * on a Claude Code limit; what this proves is its listeners).
+   */
+  async function resumeWaitingUnderTheService(): Promise<{
+    stored: StoredSessionLimit;
+    stop: () => void;
+  }> {
+    const stop = installResumeService({
+      launchDeps: () => ({ meshCore: undefined, roomSessionPlace: undefined }),
+      port: () => record.port,
+    });
     const stored = waitingChat();
     fillMachine();
-    await resume(stored);
-    // The person's own continue ends the wait before the slot frees; the
-    // service hears the plan change and takes the run back.
-    new SessionLimitStore(db, () => new Date()).update(stored.sessionId, SINCE, {
-      plan: { mode: 'ask' },
-      state: 'limited',
-    });
-    withdrawResume(record.port, stored.sessionId);
-    await freeMachine();
-    expect(record.store.listForChat(stored.sessionId)).toEqual([
-      expect.objectContaining({ status: 'cancelled' }),
-    ]);
-    expect(answered).toEqual([]);
+    expect(await resume(stored)).toBe(true);
+    return { stored, stop };
+  }
+
+  /** The chat's resume run never ran, and its reset is marked as not resumed. */
+  function neverRan(stored: StoredSessionLimit, prompt = ACCOUNT_RESUME_PROMPT): void {
+    const runs = record.store.listForChat(stored.sessionId);
+    const resumeRun = runs.find((run) => run.origin?.kind === 'account-resume');
+    expect(resumeRun).toMatchObject({ status: 'cancelled' });
+    expect(answered).not.toContain(prompt);
     expect(runtimeRegistry.getLastAutoResumeFor(stored.sessionId)).toBeNull();
+  }
+
+  it('a plan written past the wait takes the resume back before it starts (the service’s listener)', async () => {
+    // Purpose: fails if a resume outlives its plan in this process, or its reset's mark stays set.
+    const { stored, stop } = await resumeWaitingUnderTheService();
+    try {
+      // The person's own continue ends the wait before the slot frees.
+      await writePlan(stored, { mode: 'ask' });
+      await freeMachine();
+      neverRan(stored);
+    } finally {
+      stop();
+    }
+  });
+
+  it('the person’s own turn in the chat takes the resume back before it starts', async () => {
+    // Purpose: fails if the streaming listener stops taking a waiting resume back.
+    const { stored, stop } = await resumeWaitingUnderTheService();
+    try {
+      // A person's own message goes straight in, full machine or not, and streams.
+      expect(
+        await record.handOver({
+          sessionId: stored.sessionId,
+          content: 'never mind, I am here',
+          origin: { kind: 'interactive' },
+          tier: 'owner',
+          cwd: AGENT.home,
+        })
+      ).toMatchObject({ kind: 'handed' });
+      await vi.waitFor(() => expect(answered).toEqual(['never mind, I am here']));
+      await freeMachine();
+      neverRan(stored);
+    } finally {
+      stop();
+    }
+  });
+
+  it('after a boot, a plan that stopped in this process cancels the resume by its source', async () => {
+    // Purpose: fails if a waiting resume a restart left runs once its plan no longer waits.
+    const { stored, stop } = await resumeWaitingUnderTheService();
+    stop();
+    // The next process: no copy of the words, and no run the service remembers.
+    installRecord();
+    const restarted = installResumeService({
+      launchDeps: () => ({ meshCore: undefined, roomSessionPlace: undefined }),
+      port: () => record.port,
+    });
+    try {
+      await writePlan(new SessionLimitStore(db, () => new Date()).get(stored.sessionId)!, {
+        mode: 'ask',
+      });
+      expect(record.store.listForChat(stored.sessionId)).toEqual([
+        expect.objectContaining({ status: 'queued' }),
+      ]);
+      await freeMachine();
+      neverRan(stored);
+    } finally {
+      restarted();
+    }
   });
 
   it('a resume taken back rolls its mark back', async () => {

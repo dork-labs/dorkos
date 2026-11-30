@@ -386,8 +386,9 @@ export function personTyped(origin: TurnOrigin): boolean {
  * ({@link personTyped}), or a move to another account a person asked for (an
  * `account-handoff` that is not `unattended`). Such a start never counts
  * toward the launch cap, and a paused agent refuses it rather than holding
- * it. Only `launchCarriedSession` writes `account-handoff`, and it sets
- * `unattended` whenever the move is not a person's. Read by admission and by
+ * it. Only a move's own launch (`startCarriedTurn`, `fleet/carry-over-launch.ts`)
+ * writes `account-handoff`, and it sets `unattended` whenever the move is not
+ * a person's. Read by admission and by
  * the computer face, and by nothing else.
  *
  * @param start - What is starting the turn, and whether nobody is watching it.
