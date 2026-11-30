@@ -91,7 +91,10 @@ describe('the census', () => {
   it('pairs every call of personHereRefusal with an identity test in the same file', () => {
     // Purpose: fails if a file asks the place, person and session halves without the owner.
     const callers = sources(fileURLToPath(new URL('../../', import.meta.url))).flatMap((path) => {
-      const { code, parseErrors } = lexWithoutComments(readFileSync(path, 'utf8'), path);
+      const text = readFileSync(path, 'utf8');
+      // Lexing every file is slow; a file whose raw text never names the bar cannot call it.
+      if (!text.includes('personHereRefusal(')) return [];
+      const { code, parseErrors } = lexWithoutComments(text, path);
       expect(parseErrors, `${path} did not parse`).toBe(0);
       const calls =
         count(code, /personHereRefusal\(/g) - count(code, /function personHereRefusal\(/g);
