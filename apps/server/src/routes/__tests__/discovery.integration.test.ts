@@ -419,7 +419,8 @@ describe('Discovery SSE Integration', () => {
 
       // Default root (boundary) is still validated
       expect(mockIsWithinBoundary).toHaveBeenCalledWith('/home/user');
-      expect(mockDiscover).toHaveBeenCalled();
+      // The scan runs on the root the boundary check validated.
+      expect(mockDiscover).toHaveBeenCalledWith(['/home/user'], expect.anything());
     });
   });
 
