@@ -109,6 +109,11 @@ import {
   setDeclaredReaders,
 } from '../../services/core/turn-power/declared-readers.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
+import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 taskRuntimeCapabilitiesFixture();
 
@@ -135,7 +140,7 @@ describe('operator-only task fields on the REST routes', () => {
   let existing: Task;
   let scheduler: TaskSchedulerService;
   /** Stands in for `sessionGate`'s resolved user, when login is on. */
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
   /**
    * Stands in for what the chain's agent-identity step leaves on `c.var` when a
    * caller presents a token that resolves to a live agent. Set directly rather
@@ -586,7 +591,7 @@ describe('operator-only task fields on the REST routes', () => {
 
       expect(res.status).toBe(403);
       // The front-door hold's own refusal (`front-door-step-up.ts`), still in its old spelling.
-      expect(res.body.code).toBe('NEEDS_PERSON_AT_THIS_COMPUTER');
+      expect(res.body.code).toBe('operator_only');
       expect(res.body.heldActionId).toBeUndefined();
       expect(store.getTask(existing.id)!.permissionMode).toBe('acceptEdits');
     });
@@ -595,7 +600,7 @@ describe('operator-only task fields on the REST routes', () => {
       // A per-user API key satisfies `sessionGate` exactly as a cookie does
       // (DOR-474), so the agent header is what separates an honest agent holding
       // a credential from the person. Both checks have to hold, not either one.
-      signedInUser = { userId: 'user_cockpit', credential: 'api-key' };
+      signedInUser = { userId: 'user_cockpit', credential: 'api-key', credentialId: 'key-1' };
       const res = await request(fixtureServer)
         .patch(`/api/tasks/${existing.id}`)
         .set('x-dorkos-agent', 'agent-token-abc')
@@ -614,7 +619,7 @@ describe('operator-only task fields on the REST routes', () => {
        * so these two are byte-for-byte indistinguishable and MUST get the same
        * answer: the untrusted one.
        */
-      const API_KEY_CALLER = { userId: 'user_cli', credential: 'api-key' as const };
+      const PROGRAM = { userId: 'user_cli', credential: 'api-key' as const, credentialId: 'key-1' };
 
       // The hole this closes: `clearsTheAgentBar` used to rest on
       // `resolveDecisionAuthority` alone, which an API key clears exactly as a
@@ -633,7 +638,7 @@ describe('operator-only task fields on the REST routes', () => {
       // documented DOR-505 one, closed only by turning login on.
 
       it('is refused an operator-only field on PATCH, exactly as a named agent is', async () => {
-        signedInUser = API_KEY_CALLER;
+        signedInUser = PROGRAM;
         const res = await request(fixtureServer)
           .patch(`/api/tasks/${existing.id}`)
           .send({ permissionMode: 'bypassPermissions' });
@@ -644,7 +649,7 @@ describe('operator-only task fields on the REST routes', () => {
       });
 
       it('cannot approve a parked task by setting status through an API key', async () => {
-        signedInUser = API_KEY_CALLER;
+        signedInUser = PROGRAM;
         const parked = store.updateTask(existing.id, { status: 'pending_approval' })!;
         const res = await request(fixtureServer)
           .patch(`/api/tasks/${parked.id}`)
@@ -659,7 +664,7 @@ describe('operator-only task fields on the REST routes', () => {
         // The strongest outcome, and the most direct read of the exploit: naming
         // an operator-only field un-clamped a live cron before. Now the whole
         // create is refused at the field gate and nothing is written.
-        signedInUser = API_KEY_CALLER;
+        signedInUser = PROGRAM;
         const before = store.getTasks().length;
         const res = await request(fixtureServer).post('/api/tasks').send({
           name: 'from-a-stolen-key',
@@ -681,7 +686,7 @@ describe('operator-only task fields on the REST routes', () => {
         // that names no operator-only field still cannot arm its own schedule — it
         // parks at `pending_approval` for a person to see, and is never handed to
         // the scheduler.
-        signedInUser = API_KEY_CALLER;
+        signedInUser = PROGRAM;
         const res = await request(fixtureServer).post('/api/tasks').send({
           name: 'from-a-stolen-key',
           description: 'fires later, unattended',
@@ -703,7 +708,7 @@ describe('operator-only task fields on the REST routes', () => {
       });
 
       it('cannot trigger a run on demand through an API key', async () => {
-        signedInUser = API_KEY_CALLER;
+        signedInUser = PROGRAM;
         const res = await request(fixtureServer).post(`/api/tasks/${existing.id}/trigger`);
 
         expect(res.status).toBe(403);

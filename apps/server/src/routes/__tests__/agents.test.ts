@@ -100,11 +100,9 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { createAgentsRoutes } from '../agents.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { runWithAuditActor } from '../../services/audit/audit-context.js';
-import { setOnAgentCreated } from '../../services/core/agent-created-hook.js';
+import { personaMoveGroup } from './persona-move-group.js';
 import { validateBoundary, validateBoundaryOrDorkHome, BoundaryError } from '../../lib/boundary.js';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
-import { seedAgentFace } from '@dorkos/shared/agent-face';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -126,7 +124,7 @@ afterEach(() => clearTestHomes());
 
 // Build a minimal Express app with just the agents router
 const testServer = listeningServer(
-  honoGroupListener({ path: '/api/agents', routes: createAgentsRoutes() })
+  honoGroupListener([{ path: '/api/agents', routes: createAgentsRoutes() }, personaMoveGroup()])
 );
 
 const mockManifest: AgentManifest = {
@@ -160,9 +158,7 @@ describe('Agents Routes', () => {
     it('returns 200 with null when no manifest found', async () => {
       mockReadManifest.mockResolvedValue(null);
 
-      const res = await request(testServer)
-        .get('/api/agents/current')
-        .query({ path: '/home/user/project' });
+      const res = await request(testServer).get('/api/agents/current').query({ path: '/p' });
 
       expect(res.status).toBe(200);
       expect(res.body).toBeNull();
@@ -171,9 +167,7 @@ describe('Agents Routes', () => {
     it('returns 200 with manifest when found', async () => {
       mockReadManifest.mockResolvedValue(mockManifest);
 
-      const res = await request(testServer)
-        .get('/api/agents/current')
-        .query({ path: '/home/user/project' });
+      const res = await request(testServer).get('/api/agents/current').query({ path: '/p' });
 
       expect(res.status).toBe(200);
       expect(res.body.id).toBe('test-agent-id');
@@ -332,200 +326,6 @@ describe('Agents Routes', () => {
     });
   });
 
-  describe('POST /api/agents', () => {
-    it('creates agent with defaults (name from basename, ULID id)', async () => {
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project' });
-
-      expect(res.status).toBe(201);
-      expect(res.body.id).toBe('MOCK_ULID_001');
-      expect(res.body.name).toBe('my-project');
-      expect(res.body.runtime).toBe('claude-code');
-      expect(res.body.registeredBy).toBe('dorkos-ui');
-      expect(res.body.personaEnabled).toBe(true);
-      expect(mockWriteManifest).toHaveBeenCalledWith(
-        '/home/user/my-project',
-        expect.objectContaining({
-          id: 'MOCK_ULID_001',
-          name: 'my-project',
-        })
-      );
-    });
-
-    it('gives the registered agent a face from the curated sets (DOR-949)', async () => {
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project' });
-
-      expect(res.status).toBe(201);
-      expect({ color: res.body.color, icon: res.body.icon }).toEqual(seedAgentFace(res.body.id));
-      // On disk too, not just in the response — the manifest is the source of
-      // truth every other reader resolves the face from (ADR-0043).
-      expect(mockWriteManifest).toHaveBeenCalledWith(
-        '/home/user/my-project',
-        expect.objectContaining(seedAgentFace(res.body.id))
-      );
-    });
-
-    it('creates agent with provided name and description', async () => {
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project', name: 'custom-agent', description: 'Does things' });
-
-      expect(res.status).toBe(201);
-      expect(res.body.name).toBe('custom-agent');
-      expect(res.body.description).toBe('Does things');
-    });
-
-    // DOR-2054. The request schema has accepted `displayName` all along and this
-    // route dropped it, and it wrote `name` through unslugified — so a person
-    // naming an agent "Custom Agent" got that string as the immutable slug its
-    // `@handle` derives from, and no display name at all.
-    it('slugifies a display-style name and keeps the original as the display name', async () => {
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project', name: 'Custom Agent' });
-
-      expect(res.status).toBe(201);
-      expect(res.body.name).toBe('custom-agent');
-      expect(res.body.displayName).toBe('Custom Agent');
-      expect(mockWriteManifest).toHaveBeenCalledWith(
-        '/home/user/my-project',
-        expect.objectContaining({ name: 'custom-agent', displayName: 'Custom Agent' })
-      );
-    });
-
-    it('keeps an explicit displayName instead of dropping it', async () => {
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project', name: 'custom-agent', displayName: 'The Custom' });
-
-      expect(res.status).toBe(201);
-      expect(res.body.displayName).toBe('The Custom');
-    });
-
-    it('refuses a blank name rather than writing one nobody chose', async () => {
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project', name: '   ' });
-
-      expect(res.status).toBe(400);
-      expect(res.body.code).toBe('invalid_request');
-      expect(mockWriteManifest).not.toHaveBeenCalled();
-    });
-
-    it('leaves a name that is an address, not a label, exactly as it came', async () => {
-      // `slugifyAgentName` would make this `doriancollier-com`, and `mintHandle`
-      // reads `name` first — so rewriting it moves an address somebody types.
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project', name: 'doriancollier.com' });
-
-      expect(res.status).toBe(201);
-      expect(res.body.name).toBe('doriancollier.com');
-      expect(res.body.displayName).toBeUndefined();
-    });
-
-    it('returns 409 when agent already exists', async () => {
-      mockReadManifest.mockResolvedValue(mockManifest);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/project' });
-
-      expect(res.status).toBe(409);
-      expect(res.body.code).toBe('conflict');
-      expect(res.body.agent.id).toBe('test-agent-id');
-    });
-
-    it('returns 400 for missing path', async () => {
-      const res = await request(testServer).post('/api/agents').send({});
-
-      expect(res.status).toBe(400);
-      expect(res.body.code).toBe('invalid_request');
-    });
-
-    it('validates boundary and returns 403 for out-of-bounds path', async () => {
-      vi.mocked(validateBoundaryOrDorkHome).mockRejectedValueOnce(
-        new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
-      );
-
-      const res = await request(testServer).post('/api/agents').send({ path: '/etc/shadow' });
-
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('outside_boundary');
-    });
-  });
-
-  describe('agent-created seam (POST /api/agents)', () => {
-    afterEach(() => {
-      setOnAgentCreated(null);
-    });
-
-    it('notifies the seam after a successful registration', async () => {
-      const listener = vi.fn().mockResolvedValue(undefined);
-      setOnAgentCreated(listener);
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project' });
-
-      expect(res.status).toBe(201);
-      expect(listener).toHaveBeenCalledTimes(1);
-      expect(listener).toHaveBeenCalledWith({
-        id: 'MOCK_ULID_001',
-        name: 'my-project',
-        displayName: undefined,
-        // The directory rides along because the rooms domain keys on it: a
-        // reaction that had to look it back up could silently do nothing.
-        path: '/home/user/my-project',
-        // The New Agent flow creates; only a creation is announced as a moment.
-        origin: 'created',
-      });
-    });
-
-    it('still returns 201 when the seam listener throws (never-500 guarantee)', async () => {
-      setOnAgentCreated(vi.fn().mockRejectedValue(new Error('shape re-bind exploded')));
-      mockReadManifest.mockResolvedValue(null);
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/my-project' });
-
-      expect(res.status).toBe(201);
-      expect(res.body.id).toBe('MOCK_ULID_001');
-    });
-
-    it('does not notify the seam when registration fails (409 conflict)', async () => {
-      const listener = vi.fn().mockResolvedValue(undefined);
-      setOnAgentCreated(listener);
-      mockReadManifest.mockResolvedValue(mockManifest); // already exists
-
-      const res = await request(testServer)
-        .post('/api/agents')
-        .send({ path: '/home/user/project' });
-
-      expect(res.status).toBe(409);
-      expect(listener).not.toHaveBeenCalled();
-    });
-  });
-
   describe('PATCH /api/agents/current', () => {
     it('returns 400 when path query is missing', async () => {
       const res = await request(testServer).patch('/api/agents/current').send({ name: 'new-name' });
@@ -613,8 +413,8 @@ describe('Agents Routes', () => {
           .send({ displayName: 'Also this', [field]: value });
 
         expect(res.status).toBe(403);
-        expect(res.body.code).toBe('NEEDS_APPROVAL');
-        expect(res.body.error).toContain('update_agent_execution');
+        expect(res.body.code).toBe('needs_approval');
+        expect(res.body.detail).toContain('update_agent_execution');
         expect(mockWriteManifest).not.toHaveBeenCalled();
       }
     );
@@ -940,43 +740,6 @@ describe('Agents Routes', () => {
 });
 
 // ---------------------------------------------------------------------------
-// createdBy: the account that made the agent (spec `heartbeats` §4.1)
-// ---------------------------------------------------------------------------
-
-describe('POST /api/agents records who created it (DOR-2788)', () => {
-  // Stands in for the audit-actor step: the person at the app.
-  const attributed = honoGroupListener(
-    { path: '/api/agents', routes: createAgentsRoutes() },
-    {
-      before: (_c, next) =>
-        runWithAuditActor(
-          { actor: { accountId: 'acct-owner', kind: 'person', name: 'Dorian' }, surface: 'app' },
-          next
-        ),
-    }
-  );
-  const attributedServer = listeningServer(attributed);
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockReadManifest.mockResolvedValue(null);
-    mockWriteManifest.mockResolvedValue(undefined);
-  });
-
-  it('writes createdBy from the caller, never from the body', async () => {
-    const res = await request(attributedServer)
-      .post('/api/agents')
-      .send({ path: '/home/user/new-project', createdBy: 'forged' });
-
-    expect(res.status).toBe(201);
-    expect(mockWriteManifest).toHaveBeenCalledWith(
-      '/home/user/new-project',
-      expect.objectContaining({ createdBy: 'acct-owner' })
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
 // ADR-0043: MeshCore sync integration
 // ---------------------------------------------------------------------------
 
@@ -997,15 +760,6 @@ describe('Agents Routes with MeshCore (ADR-0043)', () => {
     mockWriteManifest.mockResolvedValue(undefined);
   });
 
-  it('POST calls syncFromDisk after creating agent', async () => {
-    const res = await request(meshTestServer)
-      .post('/api/agents')
-      .send({ path: '/home/user/new-project' });
-
-    expect(res.status).toBe(201);
-    expect(mockSyncFromDisk).toHaveBeenCalledWith('/home/user/new-project');
-  });
-
   it('PATCH calls syncFromDisk after updating agent', async () => {
     mockReadManifest.mockResolvedValue(mockManifest);
 
@@ -1016,16 +770,6 @@ describe('Agents Routes with MeshCore (ADR-0043)', () => {
 
     expect(res.status).toBe(200);
     expect(mockSyncFromDisk).toHaveBeenCalledWith('/home/user/project');
-  });
-
-  it('POST succeeds even if syncFromDisk fails', async () => {
-    mockSyncFromDisk.mockRejectedValueOnce(new Error('sync failed'));
-
-    const res = await request(meshTestServer)
-      .post('/api/agents')
-      .send({ path: '/home/user/failing-sync' });
-
-    expect(res.status).toBe(201);
   });
 
   it('PATCH succeeds even if syncFromDisk fails', async () => {

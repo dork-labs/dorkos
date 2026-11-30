@@ -1,16 +1,22 @@
 /** Approval route contracts, including individual person-requested hook reviews. */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { ErrorResponseSchema } from '@dorkos/shared/schemas';
+import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../openapi/problem-openapi.js';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
+import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
-  PendingApprovalsResponseSchema,
+  PendingApprovalsPageSchema,
   ApprovalFullDetailResponseSchema,
-  DenyApprovalBodySchema,
-  GrantApprovalBodySchema,
+  ApprovalDecisionBodySchema,
   ApprovalDecisionResponseSchema,
-  DeclinedHookApprovalsResponseSchema,
+  DeclinedHookApprovalsPageSchema,
 } from '@dorkos/shared/approval-schemas';
+
+/** A page query the list can't page by. */
+const PAGE_REFUSED = problemResponse(
+  '`invalid_request`: `limit` is out of range, the query has another field, or the cursor was ' +
+    'not given by this list'
+);
 
 /** Register approval reads and person-only answers. */
 export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
@@ -21,11 +27,15 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
     summary: 'List approvals waiting on a person',
     description:
       'Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests ' +
-      'are excluded, and no response here ever carries token material.',
+      'are excluded, and no response here ever carries token material. A page at a time: pass ' +
+      '`nextCursor` back as `cursor` for the next page; null on the last one.',
+    request: { query: PageQuerySchema },
     responses: {
+      400: PAGE_REFUSED,
+      500: INTERNAL_ERROR_RESPONSE,
       200: {
-        description: 'Pending approvals',
-        content: { 'application/json': { schema: PendingApprovalsResponseSchema } },
+        description: 'One page of the pending approvals',
+        content: { 'application/json': { schema: PendingApprovalsPageSchema } },
       },
     },
   });
@@ -45,17 +55,19 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
         description: 'The full list',
         content: { 'application/json': { schema: ApprovalFullDetailResponseSchema } },
       },
-      404: { description: 'No pending card with a full list' },
+      404: problemResponse('`not_found`: no pending card with a full list'),
     },
   });
 
   registry.registerPath({
     method: 'post',
-    path: '/api/approvals/{id}/grant',
+    path: '/api/approvals/{id}/decision',
+    operationId: 'approvals.answer_approval',
     tags: ['Approvals'],
-    summary: 'Allow the requested action',
+    summary: 'Allow or refuse the requested action',
     description:
-      'Grants a pending approval so the requester can spend its token once, on exactly the ' +
+      "One person's answer to a pending approval. `answer: 'once'` or `'always'` grants it so " +
+      'the requester can spend its token once, on exactly the ' +
       'capability and input the approval is bound to. Deciding is the human half of the gate, and it ' +
       'needs proof of a person rather than the absence of proof of a machine: a caller presenting an ' +
       'agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in ' +
@@ -66,96 +78,55 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
       'through the same permission service Settings uses, before the agent is told the answer, so ' +
       'the resumed call and the new setting agree. It records its own `permission.changed` event ' +
       'beside the `permission.answered` event every answer records. It is refused (409 ' +
-      '`ALWAYS_NOT_OFFERED`) when DorkOS does not know which agent asked, the action has no ' +
+      '`always_not_offered`) when DorkOS does not know which agent asked, the action has no ' +
       'permission area, or the area is one that is never Allowed (Safety limits, Permissions, Reach ' +
       '& secrets). The pending card says so in advance as `alwaysOffered`. A refusal comes before ' +
-      'anything is granted. Away from this computer, a yes needs fresh confirmation for this request. ' +
-      'Denying does not ask for confirmation.',
+      'anything is granted. Away from this computer, a yes needs fresh confirmation for this request.\n\n' +
+      "`answer: 'deny'` refuses it, with an optional `reason` the requester sees. Who may deny is " +
+      'exactly as for a yes, and denying does not ask for confirmation. From another device on ' +
+      'the network, only a deny with no reason is taken.',
     request: {
       params: z.object({ id: z.string() }),
-      body: { content: { 'application/json': { schema: GrantApprovalBodySchema } } },
+      body: {
+        required: true,
+        content: { 'application/json': { schema: ApprovalDecisionBodySchema } },
+      },
     },
     responses: {
       200: {
-        description: 'Approval granted',
+        description: 'Approval granted or denied',
         content: { 'application/json': { schema: ApprovalDecisionResponseSchema } },
       },
-      403: {
-        description:
-          'Refused: an agent cannot decide (`AGENT_CANNOT_DECIDE`), and neither can the caller ' +
-          'holding the approval token (`REQUESTER_CANNOT_DECIDE`). With login on, only a person ' +
-          'signed in to the DorkOS app can decide (`person_only`)',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      401: {
-        description: 'Login is enabled and the caller is not signed in (`AUTH_REQUIRED`)',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      404: {
-        description: 'No such approval',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      409: {
-        description:
-          "Already decided; or `answer: 'always'` on an approval that does not offer it " +
-          '(`ALWAYS_NOT_OFFERED`). Nothing is granted in that case',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
+      403: problemResponse(
+        '`person_only`: an agent cannot decide, nor can the caller holding the approval token, ' +
+          'and with login on only a person signed in to the DorkOS app can. `owner_only`: a paid ' +
+          'run, and the caller is not the owner. `not_from_wifi`: a yes from Wi-Fi'
+      ),
+      401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
+      404: problemResponse('`not_found`: no such approval'),
+      409: problemResponse(
+        "`already_resolved`: already decided. `always_not_offered`: `answer: 'always'` on an " +
+          'approval that does not offer it, or a paid run. `spend_limit_reached`: the monthly ' +
+          'limit stopped a paid run. `conflict`: a card that can only be declined. Nothing is granted'
+      ),
       428: {
         description: 'Confirm this approval with the held step-up action; nothing granted yet',
         content: { 'application/json': { schema: StepUpRequiredBodySchema } },
       },
-      410: {
-        description: 'Expired before it was decided',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-    },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/approvals/{id}/deny',
-    tags: ['Approvals'],
-    summary: 'Refuse the requested action',
-    description:
-      'Denies a pending approval, with an optional reason the requester sees. Who may decide is ' +
-      'exactly as for grant: no agent identity, no approval token, and an authenticated user when ' +
-      'local login is enabled.',
-    request: {
-      params: z.object({ id: z.string() }),
-      body: { content: { 'application/json': { schema: DenyApprovalBodySchema } } },
-    },
-    responses: {
-      200: {
-        description: 'Approval denied',
-        content: { 'application/json': { schema: ApprovalDecisionResponseSchema } },
-      },
-      403: {
-        description:
-          'Refused: an agent cannot decide (`AGENT_CANNOT_DECIDE`), and neither can the caller ' +
-          'holding the approval token (`REQUESTER_CANNOT_DECIDE`)',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      401: {
-        description: 'Login is enabled and the caller is not signed in (`AUTH_REQUIRED`)',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      400: {
-        description: 'Invalid body',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      404: {
-        description: 'No such approval',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      409: {
-        description: 'Already decided',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      410: {
-        description: 'Expired before it was decided',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
+      410: problemResponse('`expired`: it expired before it was decided'),
+      400: problemResponse(
+        '`invalid_request`: the body failed its checks (an `answer` other than `once`, `always` ' +
+          'or `deny`, or a `reason` on a yes), or the permission service refused the ' +
+          "setting `answer: 'always'` would write (an unknown action, or one never Allowed)"
+      ),
+      412: problemResponse(
+        '`precondition_failed`: an agent-raise card no longer counts, because the agent read ' +
+          'outside words since it asked'
+      ),
+      500: problemResponse(
+        "`internal_error`: Always allow couldn't be saved, so nothing was allowed; or another " +
+          "answer won and the saved Always allow couldn't be taken back"
+      ),
     },
   });
 
@@ -167,7 +138,7 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
     description:
       '"Not now" on a card that suggests Always allow: the suggestion never comes back for this ' +
       'agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may ' +
-      'call it is exactly as for grant.',
+      'call it is exactly as for a decision.',
     request: { params: z.object({ id: z.string() }) },
     responses: {
       200: {
@@ -178,24 +149,12 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
           },
         },
       },
-      401: {
-        description: 'Login is enabled and the caller is not signed in (`AUTH_REQUIRED`)',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      403: {
-        description:
-          'Refused: an agent cannot decide (`AGENT_CANNOT_DECIDE`), and neither can the caller ' +
-          'holding the approval token (`REQUESTER_CANNOT_DECIDE`)',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      404: {
-        description: 'No such approval',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
-      409: {
-        description: 'This request never suggests Always allow (`SUGGESTION_NOT_OFFERED`)',
-        content: { 'application/json': { schema: ErrorResponseSchema } },
-      },
+      401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
+      403: problemResponse(
+        '`person_only`: an agent cannot decide, nor can the caller holding the approval token'
+      ),
+      404: problemResponse('`not_found`: no such approval'),
+      409: problemResponse('`always_not_offered`: this request never suggests Always allow'),
     },
   });
   registry.registerPath({
@@ -203,14 +162,19 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
     path: '/api/approvals/declined-hooks',
     tags: ['Approvals'],
     summary: 'Read individual declined hook requests',
-    description: 'Person-only history. No tokens or saved full request objects are returned.',
+    description:
+      'Person-only history, newest decision first: the latest decline of each package in each ' +
+      'folder. No tokens or saved full request objects are returned. A page at a time: pass ' +
+      '`nextCursor` back as `cursor` for the next page; null on the last one.',
+    request: { query: PageQuerySchema },
     responses: {
       200: {
-        description: 'Declined hook requests',
-        content: { 'application/json': { schema: DeclinedHookApprovalsResponseSchema } },
+        description: 'One page of the declined hook requests',
+        content: { 'application/json': { schema: DeclinedHookApprovalsPageSchema } },
       },
-      401: { description: 'Sign-in required' },
-      403: { description: 'A person must read this history' },
+      400: PAGE_REFUSED,
+      401: problemResponse('`unauthenticated`: sign-in required'),
+      403: problemResponse('`person_only`: a person must read this history'),
     },
   });
   registry.registerPath({
@@ -228,9 +192,11 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
           'application/json': { schema: z.object({ ok: z.literal(true), approvalId: z.string() }) },
         },
       },
-      401: { description: 'Sign-in required' },
-      403: { description: 'Only a person may ask again' },
-      409: { description: 'Already asked again, or the request cannot be rebuilt' },
+      401: problemResponse('`unauthenticated`: sign-in required'),
+      403: problemResponse('`person_only`: only a person may ask again'),
+      409: problemResponse(
+        '`already_resolved`: already asked again. `conflict`: the request cannot be rebuilt'
+      ),
     },
   });
 }

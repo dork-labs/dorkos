@@ -27,8 +27,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, rmSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -48,6 +46,7 @@ import {
   confirmSetupAt,
 } from './harness.js';
 import { problemBody } from '@dorkos/http-kit';
+import { startOllamaStub } from './task-groups.fixtures.js';
 
 /** The repository root: the composed server's directory boundary. */
 const REPO_ROOT = realpathSync(
@@ -72,29 +71,6 @@ const NO_OLLAMA = { DORKOS_OLLAMA_URL: 'http://127.0.0.1:9' };
 /** Scripted execution with the declared modes the schedule file can hold. */
 const TASK_SERVER = fileURLToPath(new URL('./fixtures/task-runtime-server.ts', import.meta.url));
 
-/**
- * A stand-in for Ollama's pull endpoint: two progress lines, then the error
- * Ollama gives for a model it cannot find.
- */
-async function startOllamaStub(): Promise<{ url: string; close: () => Promise<void> }> {
-  const stub: Server = createServer((req, res) => {
-    if (req.method !== 'POST' || req.url !== '/api/pull') {
-      res.writeHead(404).end();
-      return;
-    }
-    req.resume();
-    res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
-    res.write('{"status":"pulling manifest"}\n');
-    res.write('{"status":"downloading","completed":1,"total":2}\n');
-    res.end('{"error":"pull model manifest: file does not exist"}\n');
-  });
-  await new Promise<void>((resolve) => stub.listen(0, '127.0.0.1', resolve));
-  return {
-    url: `http://127.0.0.1:${(stub.address() as AddressInfo).port}`,
-    close: () => new Promise((resolve) => stub.close(() => resolve())),
-  };
-}
-
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
 const NOT_FOUND = problemBody('not_found', {
   detail: 'This server has no API route at that path.',
@@ -114,7 +90,8 @@ const VALIDATION_FAILED = z
   .loose();
 const MALFORMED_JSON = z.object({ code: z.literal('malformed_request') }).loose();
 const TASK = TaskSchema.loose();
-const TASK_LIST = z.array(TASK);
+const RUNS = z.object({ runs: z.array(TaskRunSchema.loose()), nextCursor: z.string().nullable() });
+const TASK_LIST = z.object({ tasks: z.array(TASK), nextCursor: z.string().nullable() });
 const OPERATOR_ONLY_TASK = (fields: string[]) =>
   z
     .object({
@@ -206,7 +183,7 @@ contractSuite(
     {
       name: 'GET /api/tasks/runs lists no runs',
       path: '/api/tasks/runs',
-      expect: { status: 200, headers: JSON_TYPE, schema: z.array(TaskRunSchema.loose()) },
+      expect: { status: 200, headers: JSON_TYPE, schema: RUNS },
     },
     {
       name: 'GET /api/tasks/runs refuses a limit that is not a number',
@@ -227,11 +204,6 @@ contractSuite(
     {
       name: 'GET /api/tasks/:id is the /api 404 (there is no single-task read)',
       path: `/api/tasks/${UNKNOWN_ID}`,
-      expect: { status: 404, body: NOT_FOUND },
-    },
-    {
-      name: 'GET /api/tasks/runs/:id/cancel is the /api 404',
-      path: `/api/tasks/runs/${UNKNOWN_ID}/cancel`,
       expect: { status: 404, body: NOT_FOUND },
     },
 
@@ -339,16 +311,17 @@ contractSuite(
       expect: { status: 404, body: TASK_NOT_FOUND },
     },
     {
-      name: 'POST /api/tasks/runs/:id/cancel answers 404 for an unknown run',
-      method: 'POST',
-      path: `/api/tasks/runs/${UNKNOWN_ID}/cancel`,
+      name: 'PATCH /api/tasks/runs/:id answers 404 for an unknown run',
+      method: 'PATCH',
+      path: `/api/tasks/runs/${UNKNOWN_ID}`,
+      body: { status: 'cancelled' },
       expect: { status: 404, body: RUN_NOT_FOUND },
     },
     {
       name: 'GET /api/tasks refuses a foreign Host',
       path: '/api/tasks',
       headers: { host: 'evil.example.com' },
-      expect: { status: 403, schema: z.object({ error: z.string() }).loose() },
+      expect: { status: 403, schema: z.object({ code: z.literal('host_not_allowed') }).loose() },
     },
     {
       name: 'GET /api/tasks answers a same-origin browser with its CORS headers',
@@ -376,12 +349,18 @@ contractSuite(
       expect: { status: 404, body: NOT_FOUND },
     },
     {
-      name: 'GET /api/runtimes/:runtime/accounts/usage refuses a runtime with no ledger',
+      name: 'GET /api/runtimes/:type/accounts/usage refuses a runtime with no ledger',
       path: '/api/runtimes/not-a-runtime/accounts/usage',
       expect: {
         status: 400,
         headers: PROBLEM_TYPE,
-        body: problemBody('invalid_request', { detail: 'Unknown runtime "not-a-runtime".' }),
+        // The mount's input check names the field and the runtimes it accepts (DOR-4978).
+        schema: z
+          .object({
+            code: z.literal('invalid_request'),
+            detail: z.string().startsWith('`runtime`: Invalid option'),
+          })
+          .loose(),
       },
     },
     {
@@ -496,9 +475,9 @@ contractSuite(
       expect: { status: 400, schema: INVALID('An OpenRouter key is required.') },
     },
     {
-      name: 'POST /api/runtimes/opencode/openrouter/oauth/start names the callback by the forwarded scheme',
+      name: 'POST /api/runtimes/opencode/openrouter/oauth-flows names the callback by the forwarded scheme',
       method: 'POST',
-      path: '/api/runtimes/opencode/openrouter/oauth/start',
+      path: '/api/runtimes/opencode/openrouter/oauth-flows',
       headers: { 'x-forwarded-proto': 'https' },
       expect: {
         status: 200,
@@ -525,9 +504,9 @@ contractSuite(
       expect: { status: 400, schema: INVALID('That is not a valid Ollama model name.') },
     },
     {
-      name: 'POST /api/runtimes/claude-code/accounts/:id/probe refuses an agent',
+      name: 'POST /api/runtimes/claude-code/accounts/:id/usage-checks refuses an agent',
       method: 'POST',
-      path: '/api/runtimes/claude-code/accounts/default/probe',
+      path: '/api/runtimes/claude-code/accounts/default/usage-checks',
       headers: AGENT,
       expect: {
         status: 403,
@@ -538,9 +517,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/runtimes/claude-code/accounts/:id/probe answers 404 for an unknown account',
+      name: 'POST /api/runtimes/claude-code/accounts/:id/usage-checks answers 404 for an unknown account',
       method: 'POST',
-      path: '/api/runtimes/claude-code/accounts/no-such-account/probe',
+      path: '/api/runtimes/claude-code/accounts/no-such-account/usage-checks',
       expect: {
         status: 404,
         body: problemBody('not_found', {
@@ -809,7 +788,7 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
     });
     await check(server, {
       path: '/api/tasks',
-      expect: { status: 200, schema: TASK_LIST.refine((tasks) => tasks.some((t) => t.id === id)) },
+      expect: { status: 200, schema: TASK_LIST.refine((l) => l.tasks.some((t) => t.id === id)) },
     });
     await check(server, {
       method: 'PATCH',
@@ -939,14 +918,12 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
     });
     await check(server, {
       path: `/api/tasks/runs?scheduleId=${id}`,
-      expect: {
-        status: 200,
-        schema: z.array(TaskRunSchema.loose()).refine((runs) => runs.some((r) => r.id === runId)),
-      },
+      expect: { status: 200, schema: RUNS.refine((p) => p.runs.some((r) => r.id === runId)) },
     });
     await check(server, {
-      method: 'POST',
-      path: `/api/tasks/runs/${runId}/cancel`,
+      method: 'PATCH',
+      path: `/api/tasks/runs/${runId}`,
+      body: { status: 'cancelled' },
       expect: {
         status: 200,
         schema: z
@@ -1093,7 +1070,7 @@ describe('contract: the loopback-only routes, reached by a name that is not this
       ['POST', '/api/runtimes/opencode/provider/credential', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/opencode/provider/credential/check', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/opencode/openrouter/key', CONNECT_LOCAL_ONLY],
-      ['POST', '/api/runtimes/opencode/openrouter/oauth/start', CONNECT_LOCAL_ONLY],
+      ['POST', '/api/runtimes/opencode/openrouter/oauth-flows', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/openrouter/oauth/status', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/ollama', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/ollama/models', CONNECT_LOCAL_ONLY],
@@ -1244,8 +1221,8 @@ describe('contract: the same groups with login on', () => {
       },
     });
     await check(server, {
-      method: 'POST',
-      path: `/api/tasks/runs/${UNKNOWN_ID}/cancel`,
+      method: 'PATCH',
+      path: `/api/tasks/runs/${UNKNOWN_ID}`,
       headers: apiKey,
       expect: {
         status: 403,
@@ -1301,9 +1278,15 @@ describe('contract: the same groups with login on', () => {
       body: { inference: LOCAL_INFERENCE, secret: 'sk-contract' },
       expect: { status: 403, body: DOE_NOT_A_PERSON },
     });
+    // The model setup read is the person's own (DOR-4978): a key is not a person.
     await check(server, {
       path: '/api/runtimes/doe/inference',
       headers: apiKey,
+      expect: { status: 403, schema: PERSON_ONLY_HERE },
+    });
+    await check(server, {
+      path: '/api/runtimes/doe/inference',
+      headers: cookie,
       expect: { status: 200, body: { inference: null, hasKey: false, autoProtocol: null } },
     });
     await check(server, {
@@ -1329,7 +1312,7 @@ describe('contract: the same groups with login on', () => {
     });
     await check(server, {
       method: 'POST',
-      path: '/api/runtimes/claude-code/accounts/default/probe',
+      path: '/api/runtimes/claude-code/accounts/default/usage-checks',
       headers: apiKey,
       expect: { status: 403, schema: PERSON_ONLY_HERE },
     });

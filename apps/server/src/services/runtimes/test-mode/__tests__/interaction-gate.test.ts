@@ -95,7 +95,7 @@ describe('interactionGate — reporting what was NOT waiting', () => {
   });
 
   it('refuses a SECOND answer to the same ask', async () => {
-    // What the `/approve` route turns into a 409. A gate that answered twice
+    // What an `approve` answer turns into a 409. A gate that answered twice
     // would let a double-click resolve the NEXT interaction to reuse the id.
     const ctx = interactionGate.open(SESSION);
     const waiting = ctx.awaitApproval('tool-1');

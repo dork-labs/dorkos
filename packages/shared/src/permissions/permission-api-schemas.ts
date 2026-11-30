@@ -10,6 +10,8 @@
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from '../zod-openapi.js';
 import { CAPABILITY_TIERS } from '../capabilities.js';
+import { ProblemSchema } from '../problem.js';
+import { nextCursorOutput, pageCursorInput, pageLimitInput, retiredPageParam } from '../paging.js';
 import {
   AgentPermissionsSchema,
   PermissionAreaIdSchema,
@@ -186,7 +188,7 @@ export const PermissionsResponseSchema = z
 /** `GET /api/permissions` response. */
 export type PermissionsResponse = z.infer<typeof PermissionsResponseSchema>;
 
-/** `GET /api/agents/:id/permissions`: one agent's resolved state, with its source. */
+/** `GET /api/agents/:agentId/permissions`: one agent's resolved state, with its source. */
 export const AgentPermissionsResponseSchema = z
   .object({
     agentId: z.string(),
@@ -211,11 +213,11 @@ export const AgentPermissionsResponseSchema = z
   })
   .openapi('AgentPermissionsResponse');
 
-/** `GET /api/agents/:id/permissions` response. */
+/** `GET /api/agents/:agentId/permissions` response. */
 export type AgentPermissionsResponse = z.infer<typeof AgentPermissionsResponseSchema>;
 
 /**
- * `GET /api/agents/:id/level`: the level a new chat of this agent actually
+ * `GET /api/agents/:agentId/level`: the level a new chat of this agent actually
  * starts at, before any per-chat limit. Read-only; there is no write path.
  */
 export const AgentLevelResponseSchema = z
@@ -231,7 +233,7 @@ export const AgentLevelResponseSchema = z
   })
   .openapi('AgentLevelResponse');
 
-/** `GET /api/agents/:id/level` response. */
+/** `GET /api/agents/:agentId/level` response. */
 export type AgentLevelResponse = z.infer<typeof AgentLevelResponseSchema>;
 
 /** `PUT /api/permissions/preset` body. */
@@ -259,7 +261,7 @@ export const PatchPermissionDefaultsBodySchema = z
 /** `PATCH /api/permissions/defaults` body. */
 export type PatchPermissionDefaultsBody = z.infer<typeof PatchPermissionDefaultsBodySchema>;
 
-/** `PATCH /api/agents/:id/permissions` body. `null` = back to the default. */
+/** `PATCH /api/agents/:agentId/permissions` body. `null` = back to the default. */
 export const PatchAgentPermissionsBodySchema = z
   .object({
     areas: z.record(z.string(), NullableStateSchema).optional(),
@@ -270,16 +272,20 @@ export const PatchAgentPermissionsBodySchema = z
   })
   .openapi('PatchAgentPermissionsBody');
 
-/** `PATCH /api/agents/:id/permissions` body. */
+/** `PATCH /api/agents/:agentId/permissions` body. */
 export type PatchAgentPermissionsBody = z.infer<typeof PatchAgentPermissionsBodySchema>;
 
-/** `GET /api/permissions/history` query. */
+/** `GET /api/permissions/history` query: an optional agent, and the page. */
 export const PermissionHistoryQuerySchema = z
   .object({
-    agentId: z.string().min(1).optional(),
-    /** ISO 8601 cursor: events older than this. */
-    before: z.string().datetime({ offset: true }).optional(),
-    limit: z.coerce.number().int().min(1).max(100).optional().default(50),
+    agentId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Only the changes that touched this agent, bulk changes included.'),
+    cursor: pageCursorInput,
+    before: retiredPageParam('before'),
+    limit: pageLimitInput(),
   })
   .openapi('PermissionHistoryQuery');
 
@@ -317,8 +323,8 @@ export type PermissionHistoryEntry = z.infer<typeof PermissionHistoryEntrySchema
 /** `GET /api/permissions/history` response. */
 export const PermissionHistoryResponseSchema = z
   .object({
-    items: z.array(PermissionHistoryEntrySchema),
-    nextCursor: z.string().nullable(),
+    entries: z.array(PermissionHistoryEntrySchema),
+    nextCursor: nextCursorOutput,
   })
   .openapi('PermissionHistoryResponse');
 
@@ -327,12 +333,12 @@ export type PermissionHistoryResponse = z.infer<typeof PermissionHistoryResponse
 
 // === Undo (spec `agent-permissions` D14) ===
 
-/** `POST /api/permissions/history/:eventId/undo` body. */
+/** `POST /api/permissions/history/:eventId/reversal` body. */
 export const UndoPermissionChangeBodySchema = z
   .object({
     /**
      * Set a key back even when it changed since the recorded change. Without it,
-     * a key that moved on is a conflict: refused (409 `UNDO_CONFLICT`) for a
+     * a key that moved on is a conflict: refused (412 `precondition_failed`, with `conflicts`) for a
      * change to one agent or to the defaults alone, or left alone and reported
      * for a change that reached several.
      */
@@ -340,7 +346,7 @@ export const UndoPermissionChangeBodySchema = z
   })
   .openapi('UndoPermissionChangeBody');
 
-/** `POST /api/permissions/history/:eventId/undo` body. */
+/** `POST /api/permissions/history/:eventId/reversal` body. */
 export type UndoPermissionChangeBody = z.infer<typeof UndoPermissionChangeBodySchema>;
 
 /**
@@ -370,7 +376,7 @@ export const PermissionUndoSkipSchema = z
 /** One recorded change an Undo did not set back, and why. */
 export type PermissionUndoSkip = z.infer<typeof PermissionUndoSkipSchema>;
 
-/** `POST /api/permissions/history/:eventId/undo` response. */
+/** `POST /api/permissions/history/:eventId/reversal` response. */
 export const UndoPermissionChangeResponseSchema = z
   .object({
     /** Every change the Undo made, recorded as one new `permission.changed` event. */
@@ -382,17 +388,17 @@ export const UndoPermissionChangeResponseSchema = z
   })
   .openapi('UndoPermissionChangeResponse');
 
-/** `POST /api/permissions/history/:eventId/undo` response. */
+/** `POST /api/permissions/history/:eventId/reversal` response. */
 export type UndoPermissionChangeResponse = z.infer<typeof UndoPermissionChangeResponseSchema>;
 
-/** The 409 `UNDO_CONFLICT` body: what changed since, so the person can decide. */
-export const UndoConflictResponseSchema = z
-  .object({
-    error: z.string(),
-    code: z.literal('UNDO_CONFLICT'),
-    conflicts: z.array(PermissionUndoSkipSchema),
-  })
-  .openapi('UndoConflictResponse');
+/**
+ * The 412 `precondition_failed` problem a refused Undo carries: the problem's
+ * own members and `conflicts`, what changed since, so the person can decide.
+ */
+export const UndoConflictResponseSchema = ProblemSchema.extend({
+  code: z.literal('precondition_failed'),
+  conflicts: z.array(PermissionUndoSkipSchema),
+}).openapi('UndoConflictResponse');
 
-/** The 409 `UNDO_CONFLICT` body. */
+/** The 412 problem a refused Undo carries. */
 export type UndoConflictResponse = z.infer<typeof UndoConflictResponseSchema>;

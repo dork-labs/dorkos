@@ -21,6 +21,8 @@ import {
 } from './lib/error-reporter.js';
 import { defaultDorkHome } from './lib/dork-home.js';
 import { stampCliLaunch } from './lib/distribution.js';
+import { loadProjectEnv } from './lib/project-env.js';
+import { openInBrowser } from './lib/open-browser.js';
 import { parseCliArgs } from './parse-cli-args.js';
 import { recordInstallRef } from '@dorkos/shared/install-ref';
 
@@ -58,6 +60,7 @@ const knownCommands = new Set([
   'task',
   'room',
   'activity',
+  'program',
   'permissions',
   'connections',
   'capabilities',
@@ -368,7 +371,7 @@ if (process.argv[2] === 'telemetry') {
   process.exit(await runTelemetryDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
 }
 
-// Operator verbs (`agent`, `task`, `activity`, `connections`, `version`). Each has its own flag
+// Operator verbs (`agent`, `task`, `activity`, `program`, `connections`, `version`). Each has its own flag
 // namespace (`--json` plus per-verb fields), so intercept before the top-level
 // parseArgs call. They call the running server's HTTP API via the shared
 // api-client (server-discovery + local port resolution) — the CLI is the only
@@ -376,20 +379,16 @@ if (process.argv[2] === 'telemetry') {
 // DorkOS through these. `version --check` degrades to the local update-check
 // cache when no server is running. Setting DORK_HOME lets the api-client resolve
 // the configured port and the version cache read the right data directory.
-if (
-  process.argv[2] === 'agent' ||
-  process.argv[2] === 'task' ||
-  process.argv[2] === 'room' ||
-  process.argv[2] === 'activity' ||
-  process.argv[2] === 'permissions' ||
-  process.argv[2] === 'connections' ||
-  process.argv[2] === 'capabilities' ||
-  process.argv[2] === 'call' ||
-  process.argv[2] === 'debug' ||
-  process.argv[2] === 'version'
-) {
+const operatorVerbs = new Set(
+  'agent task room activity program permissions connections capabilities call debug version'.split(
+    ' '
+  )
+);
+if (operatorVerbs.has(process.argv[2] ?? '')) {
   process.env.DORK_HOME = DORK_HOME;
   const subArgs = process.argv.slice(3);
+  if (process.argv[2] === 'program')
+    process.exit(await (await import('./commands/program.js')).runProgramDispatcher(subArgs));
   if (process.argv[2] === 'agent') {
     const { runAgentDispatcher } = await import('./commands/agent.js');
     process.exit(await runAgentDispatcher(subArgs));
@@ -515,6 +514,7 @@ Commands:
   browser <sub>        Inspect older saved sign-ins (status|forget)
   agent <sub>          Manage agents (list|show|create|update|permissions) — add --json for machine output
   permissions <sub>    See and change what agents may do (list|set|reset|history)
+  program list         List your programs: your API keys and what each may do
   task <sub>           Manage scheduled tasks (list|create|trigger|runs)
   room export <room>   Save a channel or DM's history as a file (--out|--force)
   activity             Show the activity feed (--actor|--category|--type|--limit)
@@ -816,22 +816,18 @@ if (resolvedDir !== effectiveBoundary && !resolvedDir.startsWith(effectiveBounda
   process.env.DORKOS_DEFAULT_CWD = effectiveBoundary;
 }
 
-// Log level: CLI flag > env var > config > default
+// The project .env (lib/project-env.ts): only its allowed settings, held in memory
+// and handed to the server; no project value enters process.env.
+const projectSettings = loadProjectEnv(process.env.DORKOS_DEFAULT_CWD!, console.warn);
+
+// Log level: CLI flag > env var > project .env > config > default
 const logLevelName =
   values['log-level'] ||
   env.LOG_LEVEL ||
+  projectSettings.LOG_LEVEL ||
   (cfgMgr.getDot('logging.level') as string | null) ||
   (env.NODE_ENV === 'production' ? 'info' : 'debug');
 process.env.DORKOS_LOG_LEVEL = String(LOG_LEVEL_MAP[logLevelName] ?? 3);
-
-// Load .env from user's cwd (project-local, optional).
-// override:false (the default) ensures CLI flags and config values set above
-// are never overwritten by .env file values — preserving the precedence chain.
-const envPath = path.join(process.env.DORKOS_DEFAULT_CWD!, '.env');
-if (fs.existsSync(envPath)) {
-  const dotenv = await import('dotenv');
-  dotenv.config({ path: envPath, override: false });
-}
 
 // Hand off error handling to the server, which installs its own reporter and
 // process handlers once imported — avoids double-reporting on the cockpit path.
@@ -913,14 +909,11 @@ void import('./commands/marketplace-held-back.js').then(({ printHeldBackNotice }
 
 // Open browser automatically (skipped in non-TTY or when --no-open)
 if (shouldOpenBrowser && process.stdin.isTTY) {
-  const { exec } = await import('node:child_process');
-  const openCmd =
-    process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
-  exec(`${openCmd} ${localUrl}`);
+  openInBrowser(localUrl);
 }
 
 // Non-blocking update check (fire-and-forget)
-checkForUpdate(__CLI_VERSION__)
+checkForUpdate(__CLI_VERSION__, projectSettings)
   .then((latestVersion) => {
     if (latestVersion) {
       const msg = `Update available: ${__CLI_VERSION__} → ${latestVersion}`;

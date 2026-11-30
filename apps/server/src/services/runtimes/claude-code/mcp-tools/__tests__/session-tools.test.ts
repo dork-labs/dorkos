@@ -165,8 +165,8 @@ import {
   registerAccountAdvisor,
 } from '../../../../core/usage/account-advisor.js';
 import { ADVISOR_FAILED_REASON } from '../../../../core/usage/account-ranking.js';
+import { getRunRecord } from '../../../../runs/index.js';
 import {
-  agentLaunchCapMessage,
   AGENT_LAUNCH_MAX_LIVE,
   dispatchSessionMessage,
   isSessionLaunchRefusal,
@@ -176,6 +176,7 @@ import {
   isProtectedLaunchFolder,
   NOT_THE_CALLER_MESSAGE,
   OTHER_AGENTS_HOME_MESSAGE,
+  PROTECTED_CHAT_MESSAGE,
   PROTECTED_DEFAULT_FOLDER_MESSAGE,
   PROTECTED_FOLDER_MESSAGE,
 } from '../../../../session/launch/launch-caller.js';
@@ -184,7 +185,7 @@ import {
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { resolveLaunchAccountRoot as resolveLaunch } from '../../claude-config-dir.js';
-import type { McpToolDeps } from '../types.js';
+import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import type { ToolRegistrar } from '../../../../core/mcp-tool-gate.js';
 import type { AgentIdentity } from '../../../../core/agent-identity/index.js';
 import { registerSessionTools } from '../../../../core/external-mcp/session-tools.js';
@@ -204,11 +205,13 @@ import {
 } from '../../../../audit/session-visibility.js';
 import { handRegisteredInSessionTools } from '../index.js';
 import { SessionStore } from '../../sessions/session-store.js';
-import {
-  SESSION_START_CLIENT_ID,
-  UNKNOWN_CALLER_MESSAGE,
-  createSessionStartHandler,
-} from '../session-tools.js';
+import { UNKNOWN_CALLER_MESSAGE, createSessionStartHandler } from '../session-tools.js';
+import { installSpinOffPort } from './session-tools-port.fixture.js';
+import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 /**
  * The ladder's folder for a launch in no project (where no account rule
@@ -240,7 +243,7 @@ let meshAgents: MeshAgent[] = [];
 
 const mesh = { listWithPaths: () => meshAgents } as unknown as MeshCore;
 
-type Deps = McpToolDeps & { activityService: { emit: ReturnType<typeof vi.fn> } };
+type Deps = AgentToolDeps & { activityService: { emit: ReturnType<typeof vi.fn> } };
 
 function makeDeps(): Deps {
   return {
@@ -322,15 +325,27 @@ const BASE = { prompt: 'Fix the flaky test', cwd: '/work/project' };
 
 let claude: FakeAgentRuntime;
 let codex: FakeAgentRuntime;
+let uninstallPort: () => void;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  uninstallPort = installSpinOffPort(() => meshAgents);
   startFacts.value = { personSetStop: null, fullUnnamedAllowed: true };
   __resetAccountAdvisorForTests();
   registerTestHomes([AGENT_HOME, OTHER_HOME], { roomsDir: ROOMS_DIR });
   meshAgents = [
-    { id: 'a1', name: 'scout', displayName: 'Scout', projectPath: AGENT_HOME },
-    { id: 'a2', name: 'dorkbot', displayName: 'DorkBot', projectPath: OTHER_HOME },
+    {
+      id: '01KSCVTAGENT00000000000001',
+      name: 'scout',
+      displayName: 'Scout',
+      projectPath: AGENT_HOME,
+    },
+    {
+      id: '01KDRKBTAGENT0000000000002',
+      name: 'dorkbot',
+      displayName: 'DorkBot',
+      projectPath: OTHER_HOME,
+    },
   ];
   boundaryRoots.splice(0, boundaryRoots.length, '/work');
   runtimes.clear();
@@ -356,6 +371,7 @@ beforeEach(() => {
 afterEach(() => {
   // Free every launch slot a test took.
   for (const [opts] of vi.mocked(dispatchMessage).mock.calls) opts.onSettled?.('ok');
+  uninstallPort();
   setAccountUsageStore(undefined);
   clearTestHomes();
   vi.useRealTimers();
@@ -373,13 +389,14 @@ describe('session_start', () => {
     expect(runtimeRegistry.persistSessionRuntime).toHaveBeenCalledWith(
       expect.any(String),
       'claude-code',
-      { kind: 'agent-launch', launchedBy: 'a1' },
+      { kind: 'agent-launch', launchedBy: '01KSCVTAGENT00000000000001' },
       AGENT_HOME
     );
     const sent = vi.mocked(dispatchMessage).mock.calls[0]![0];
     expect(sent.content).toBe(BASE.prompt);
     expect(sent.cwd).toBe('/work/project');
-    expect(sent.clientId).toBe(SESSION_START_CLIENT_ID);
+    // Through the turn port (T6): the lock is held under its run's id.
+    expect(sent.clientId).toBe(`turn-port:${sent.messageId}`);
     // Omitted, the ladder decides: no hint rides the send.
     expect(sent.accountHint).toBeUndefined();
     expect(runtimeRegistry.discardSessionSettings).not.toHaveBeenCalled();
@@ -642,7 +659,7 @@ describe('session_start', () => {
       expect(runtimeRegistry.persistSessionRuntime).toHaveBeenCalledWith(
         expect.any(String),
         'claude-code',
-        { kind: 'agent-launch', launchedBy: 'a1' },
+        { kind: 'agent-launch', launchedBy: '01KSCVTAGENT00000000000001' },
         AGENT_HOME
       );
     });
@@ -793,61 +810,39 @@ describe('session_start', () => {
       expect(runtimeRegistry.discardSessionSettings).toHaveBeenCalledWith(sessionId);
     });
 
-    it('when the launch is not accepted', async () => {
+    it('when the dispatcher does not take the launch', async () => {
       vi.mocked(dispatchMessage).mockResolvedValueOnce({
         accepted: false,
         outcome: { kind: 'started', messageId: 'm' },
         queued: false,
         queuePosition: 0,
       } as never);
-      const result = await asScout()(BASE);
-      expect(payloadOf(result)).toMatchObject({ code: 'NOT_STARTED' });
+      await expect(asScout()(BASE)).rejects.toThrow(/did not take a run/u);
       const [sessionId] = vi.mocked(runtimeRegistry.saveSessionSettings).mock.calls[0]!;
       expect(runtimeRegistry.discardSessionSettings).toHaveBeenCalledWith(sessionId);
     });
-
-    it('when a launch loses the race for the last slot', async () => {
-      // All nine pass the early cap check together; the launch service then
-      // hands out eight slots and refuses the ninth after its row was saved.
-      const handler = asScout();
-      const results = await Promise.all(
-        Array.from({ length: AGENT_LAUNCH_MAX_LIVE + 1 }, () =>
-          handler({ ...BASE, model: 'claude-opus' })
-        )
-      );
-      const refused = results.filter((r) => r.isError);
-      expect(refused).toHaveLength(1);
-      expect(payloadOf(refused[0]!)).toMatchObject({ code: 'LAUNCH_CAP_FULL' });
-      expect(runtimeRegistry.saveSessionSettings).toHaveBeenCalledTimes(AGENT_LAUNCH_MAX_LIVE + 1);
-      const dispatched = new Set(
-        vi.mocked(dispatchMessage).mock.calls.map(([opts]) => opts.sessionId)
-      );
-      const lost = vi
-        .mocked(runtimeRegistry.saveSessionSettings)
-        .mock.calls.map(([id]) => id)
-        .find((id) => !dispatched.has(id));
-      expect(runtimeRegistry.discardSessionSettings).toHaveBeenCalledTimes(1);
-      expect(runtimeRegistry.discardSessionSettings).toHaveBeenCalledWith(lost);
-    });
   });
 
-  it(`refuses the ${AGENT_LAUNCH_MAX_LIVE + 1}th live launch, and starts again once one settles`, async () => {
+  it(`makes the ${AGENT_LAUNCH_MAX_LIVE + 1}th live launch wait for a slot, with its place, and starts it once one settles`, async () => {
+    // Purpose: fails if a full machine refuses a spin-off again (LAUNCH_CAP_FULL, T6).
     const handler = asScout();
     for (let i = 0; i < AGENT_LAUNCH_MAX_LIVE; i++) {
       expect((await handler(BASE)).isError).toBeUndefined();
     }
-    vi.mocked(runtimeRegistry.saveSessionSettings).mockClear();
-    const refused = await handler({ ...BASE, model: 'claude-opus' });
-    expect(payloadOf(refused)).toMatchObject({
-      error: agentLaunchCapMessage(),
-      code: 'LAUNCH_CAP_FULL',
+    const waiting = await handler({ ...BASE, model: 'claude-opus' });
+    expect(waiting.isError).toBeUndefined();
+    expect(payloadOf(waiting)).toMatchObject({
+      status: 'waiting',
+      waiting: { reason: 'machine_full', place: 1 },
     });
     expect(dispatchMessage).toHaveBeenCalledTimes(AGENT_LAUNCH_MAX_LIVE);
-    // Nothing is written for the refused launch either.
-    expect(runtimeRegistry.saveSessionSettings).not.toHaveBeenCalled();
-
+    // Its chat is kept: it starts by itself once a slot frees.
+    expect(runtimeRegistry.discardSessionSettings).not.toHaveBeenCalled();
     vi.mocked(dispatchMessage).mock.calls[0]![0].onSettled?.('ok');
-    expect((await handler(BASE)).isError).toBeUndefined();
+    await getRunRecord()!.worker.runOnce();
+    await vi.waitFor(() =>
+      expect(dispatchMessage).toHaveBeenCalledTimes(AGENT_LAUNCH_MAX_LIVE + 1)
+    );
   });
 
   describe('the chat title and link (DOR-2824)', () => {
@@ -861,7 +856,9 @@ describe('session_start', () => {
 
       const body = payloadOf(result);
       expect(body.title).toBe('Rooms: always answer people');
-      expect(body.link).toBe(`[Rooms: always answer people](/session?session=${body.sessionId})`);
+      expect(body.link).toBe(`[Rooms: always answer people](/r/dork:chat:${body.sessionId})`);
+      // Its reference too, the target of a `/r/` link (DOR-5046).
+      expect(body.ref).toBe(`dork:chat:${body.sessionId}`);
       expect(claude.renameSession).toHaveBeenCalledWith(
         body.sessionId,
         'Rooms: always answer people',
@@ -1174,22 +1171,23 @@ describe('session_start records who started the new session (spec flow-multiproj
     }
   });
 
-  // DOR-3753: a seat's old session, reopened after the seat moved, is still known to the seat
-  // reports (so spin-offs it started before the move report in), but it holds no seat now. A
-  // spin-off started from it now is always after the move, so no report can reach that chat.
-  it('promises no report to a reopened chat whose room seat moved on (DOR-3753)', async () => {
-    wireChats(false);
+  // DOR-3753: a seat's old session, reopened after the seat moved, holds no seat now. A spin-off
+  // started from it now is after the move, so its reports come into that chat as chat messages,
+  // which the chat service answers for (`takesReportsAsChat`); the seat itself takes them only
+  // through the room.
+  it('promises reports to a reopened chat whose room seat moved on, as to any chat (DOR-3753)', async () => {
+    wireChats(true);
     setRoomSeatReports({
-      seatOf: (id: string) =>
-        id === 'former-seat' || id === 'parent-chat' ? { roomId: 'r', authorId: 'a' } : null,
+      seatOf: () => ({ roomId: 'r', authorId: 'a' }),
       holdsSeat: (id: string) => id === 'parent-chat',
       deliver: () => true,
     });
     try {
       const former = payloadOf(await fromChat('former-seat')(BASE)) as { sessionId: string };
-      expect(store.get(former.sessionId)?.reportBack).toBe(false);
+      expect(store.get(former.sessionId)?.reportBack).toBe(true);
       const seed = vi.mocked(dispatchMessage).mock.calls.at(-1)![0].seedContext as string;
-      expect(seed).not.toContain('goes back to that chat on its own');
+      expect(seed).toContain('goes back to that chat on its own');
+      wireChats(false); // The seat's current chat takes reports only through the room.
       const current = payloadOf(await fromChat('parent-chat')(BASE)) as { sessionId: string };
       expect(store.get(current.sessionId)?.reportBack).toBe(true);
     } finally {
@@ -1252,14 +1250,8 @@ describe('session_start records who started the new session (spec flow-multiproj
   });
 
   it('forgets the start when the launch does not go through', async () => {
-    vi.mocked(dispatchMessage).mockResolvedValueOnce({
-      accepted: false,
-      outcome: { kind: 'refused', messageId: 'm-1' },
-      queued: false,
-      queuePosition: 0,
-    } as never);
-    const result = await fromChat('parent-chat')(BASE);
-    expect(result.isError).toBe(true);
+    vi.mocked(dispatchMessage).mockRejectedValueOnce(new Error('spawn failed'));
+    await expect(fromChat('parent-chat')(BASE)).rejects.toThrow('spawn failed');
     const minted = vi.mocked(dispatchMessage).mock.calls[0]![0].sessionId;
     expect(store.get(minted)).toBeNull();
   });
@@ -2123,9 +2115,26 @@ describe('session_start refuses a protected folder (DOR-4060, QA row A)', () => 
     );
   });
 
-  it('a message into a chat that already stands there still reaches it', () => {
-    const place = { cwd: DORK, chatAgent: null };
+  it("a message into the agent's own chat that already stands there still reaches it", () => {
+    const place = { cwd: DORK, chatAgent: AGENT_HOME };
     expect(launchPlaceRefusal(mesh, { kind: 'agent', agentPath: AGENT_HOME }, place)).toBeNull();
+  });
+
+  it('a message into a chat there that no agent runs is refused for every caller but the person', () => {
+    const place = { cwd: DORK, chatAgent: null };
+    const refused = { code: 'PROTECTED_FOLDER', message: PROTECTED_CHAT_MESSAGE };
+    expect(launchPlaceRefusal(mesh, { kind: 'agent', agentPath: AGENT_HOME }, place)).toEqual(
+      refused
+    );
+    expect(launchPlaceRefusal(mesh, { kind: 'unidentified' }, place)).toEqual(refused);
+    expect(
+      launchPlaceRefusal(
+        mesh,
+        { kind: 'agent', agentPath: AGENT_HOME },
+        { ...place, defaulted: true }
+      )
+    ).toEqual(refused);
+    expect(launchPlaceRefusal(mesh, { kind: 'person' }, place)).toBeNull();
   });
 
   describe('controls', () => {
@@ -2236,13 +2245,13 @@ describe('session_start claims the work it starts (DOR-4019)', () => {
     const result = await asScout()({ ...BASE, claim: 'dor-1' });
     expect(result.isError).toBeFalsy();
     const minted = vi.mocked(dispatchMessage).mock.calls[0]![0].sessionId;
-    expect(claims.check('a1')).toEqual([
+    expect(claims.check('01KSCVTAGENT00000000000001')).toEqual([
       expect.objectContaining({ key: 'DOR-1', sessionId: `canon-${minted}` }),
     ]);
   });
 
   it('refuses a key another chat holds without naming it when the caller cannot read it, and nothing starts', async () => {
-    claims.claim('a1', 'other-chat', 'DOR-1');
+    claims.claim('01KSCVTAGENT00000000000001', 'other-chat', 'DOR-1');
     const result = await asScout()({ ...BASE, claim: 'DOR-1' });
     expect(result.isError).toBe(true);
     const payload = payloadOf(result);
@@ -2255,22 +2264,18 @@ describe('session_start claims the work it starts (DOR-4019)', () => {
   });
 
   it('starts anyway when told to, and leaves the claim with its holder', async () => {
-    claims.claim('a1', 'other-chat', 'DOR-1');
+    claims.claim('01KSCVTAGENT00000000000001', 'other-chat', 'DOR-1');
     const result = await asScout()({ ...BASE, claim: 'DOR-1', startAnyway: true });
     expect(result.isError).toBeFalsy();
-    expect(claims.check('a1')).toEqual([expect.objectContaining({ sessionId: 'other-chat' })]);
+    expect(claims.check('01KSCVTAGENT00000000000001')).toEqual([
+      expect.objectContaining({ sessionId: 'other-chat' }),
+    ]);
   });
 
   it('frees the claim when the launch does not go through', async () => {
-    vi.mocked(dispatchMessage).mockResolvedValueOnce({
-      accepted: false,
-      outcome: { kind: 'refused', messageId: 'm-1' },
-      queued: false,
-      queuePosition: 0,
-    } as never);
-    const result = await asScout()({ ...BASE, claim: 'DOR-2' });
-    expect(result.isError).toBe(true);
-    expect(claims.check('a1')).toEqual([]);
+    vi.mocked(dispatchMessage).mockRejectedValueOnce(new Error('spawn failed'));
+    await expect(asScout()({ ...BASE, claim: 'DOR-2' })).rejects.toThrow('spawn failed');
+    expect(claims.check('01KSCVTAGENT00000000000001')).toEqual([]);
   });
 
   it('lets exactly one of two racing starts on one key through', async () => {
@@ -2296,14 +2301,15 @@ describe('session_start gives back a claim when the chat never runs (DOR-4019)',
   it('frees the claim when the launch fails before its first turn', async () => {
     const result = await asScout()({ ...BASE, claim: 'DOR-5' });
     expect(result.isError).toBeFalsy();
-    expect(claims.check('a1')).toHaveLength(1);
+    expect(claims.check('01KSCVTAGENT00000000000001')).toHaveLength(1);
     const [opts] = vi.mocked(dispatchMessage).mock.calls[0]!;
     opts.onSettled?.('failed', 'The runtime ended before its first turn started.');
-    expect(claims.check('a1')).toEqual([]);
+    // Heard from its run, once the write that ended it commits.
+    await vi.waitFor(() => expect(claims.check('01KSCVTAGENT00000000000001')).toEqual([]));
   });
 
   it('hands the calling chat’s own claim to the lane it starts for that work', async () => {
-    claims.claim('a1', 'coordinator', 'DOR-6');
+    claims.claim('01KSCVTAGENT00000000000001', 'coordinator', 'DOR-6');
     const fromCoordinator = createSessionStartHandler(makeDeps(), () => ({
       agentPath: AGENT_HOME,
       sessionId: 'coordinator',
@@ -2311,7 +2317,7 @@ describe('session_start gives back a claim when the chat never runs (DOR-4019)',
     const result = await fromCoordinator({ ...BASE, claim: 'DOR-6' });
     expect(result.isError).toBeFalsy();
     const minted = vi.mocked(dispatchMessage).mock.calls[0]![0].sessionId;
-    expect(claims.check('a1')).toEqual([
+    expect(claims.check('01KSCVTAGENT00000000000001')).toEqual([
       expect.objectContaining({ key: 'DOR-6', sessionId: `canon-${minted}` }),
     ]);
   });
@@ -2338,7 +2344,7 @@ describe('session_start hands back the chat already on the work (DOR-3690)', () 
   });
 
   it('returns the running chat for a named key instead of starting a second one', async () => {
-    claims.claim('a1', 'other-chat', 'DOR-10');
+    claims.claim('01KSCVTAGENT00000000000001', 'other-chat', 'DOR-10');
     const result = await fromCoordinator()({ ...BASE, claim: 'DOR-10' });
     expect(result.isError).toBeFalsy();
     const payload = payloadOf(result);
@@ -2347,8 +2353,9 @@ describe('session_start hands back the chat already on the work (DOR-3690)', () 
       sessionId: 'other-chat',
       claim: 'DOR-10',
     });
-    expect(payload.link).toContain('other-chat');
-    expect(payload.note).toMatch(/^Already running: \[/);
+    expect(payload.link).toMatch(/\]\(\/r\/dork:chat:other-chat\)$/);
+    expect(payload.ref).toBe('dork:chat:other-chat');
+    expect(payload.note).toContain(`Already running: ${payload.link},`);
     expect(payload.note).toMatch(/startAnyway: true/);
     expect(dispatchMessage).not.toHaveBeenCalled();
     expect(runtimeRegistry.saveSessionSettings).not.toHaveBeenCalled();
@@ -2356,7 +2363,7 @@ describe('session_start hands back the chat already on the work (DOR-3690)', () 
 
   it('refuses without naming the chat when the caller may not read it', async () => {
     resetSessionVisibility();
-    claims.claim('a1', 'other-chat', 'DOR-18');
+    claims.claim('01KSCVTAGENT00000000000001', 'other-chat', 'DOR-18');
     const result = await fromCoordinator()({ ...BASE, title: 'DOR-18 lane' });
     expect(result.isError).toBe(true);
     const payload = payloadOf(result);

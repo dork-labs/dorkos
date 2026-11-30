@@ -2,6 +2,60 @@
   "$comment": "Scoped exceptions for banned-terms.json. Each entry suppresses hits on files whose repo-relative path CONTAINS `path` (a plain substring, not a glob). Omit `terms` to allowlist every banned term at that path; scope it to specific terms when the file is legitimate for one wave's word but would be a real hit for a later wave's. Keep entries file- or directory-scoped and explain the domain reason — this file is the audit trail for every 'connection' the gate lets through.",
   "entries": [
     {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "A connection with that name already exists",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "That connection doesn’t exist.",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "DorkOS doesn’t know that kind of connection.",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "This kind of connection can be added only once.",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "A built-in connection can’t be removed.",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "Check this connection’s settings",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "DorkOS couldn’t start this connection.",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-adapter-http.ts",
+      "terms": ["connection"],
+      "contains": "This connection changed since you looked.",
+      "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/routes/relay-webhooks.ts",
+      "terms": ["connection"],
+      "contains": "This connection posts to an address DorkOS keeps",
+      "reason": "The webhook receiver's refusal for a webhook connection aimed at an address DorkOS keeps (DOR-4979): the connection is the Connections-domain entity whose settings need changing."
+    },
+    {
       "path": "docs/self-hosting/securing-your-instance.mdx",
       "terms": ["wi-fi"],
       "contains": "a phone or tablet on the same Wi-Fi",
@@ -68,6 +122,16 @@
       "path": "apps/server/src/services/core/mcp-tool-tiers.ts",
       "terms": ["connection"],
       "reason": "MCP tool titles \"List/Turn a chat connection on/off/Reload chat connections\" describe relay adapters (Telegram/Slack) — the same Connections-domain entity as RelayHealthBar, surfaced to the agent rather than the human."
+    },
+    {
+      "path": "apps/server/src/services/relay/agent-tools/relay-settings-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "The same MCP tool titles as the mcp-tool-tiers.ts entry (\"Turn a chat connection on/off\"), moved with the chat-connection tools onto their capabilities (C9b-3) and kept byte for byte: a chat connection is the Connections-domain entity the person set up (Telegram, Slack)."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-setup-read-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "The chat-connection setup reads' titles and documented refusals (DOR-4978), worded as the hand routes' OpenAPI summaries were: a chat connection is the Connections-domain entity the person set up (Telegram, Slack)."
     },
     {
       "path": "apps/server/src/services/mesh/mcp-capabilities.ts",
@@ -1020,6 +1084,84 @@
       "terms": ["session"],
       "contains": "Session in",
       "reason": "DOR-3074. With the DM view on, a chat with one agent is the DM, and \"session\" names something else: the working layer behind that chat (its model, account, permissions and context). The Show sessions setting, the header's session chip and the session view's own header name that layer on purpose, for the people who turn it on. The chat itself is still never called a session."
+    },
+    {
+      "path": "apps/client/src/layers/features/auth/ui/OwnerFactorsSection.tsx",
+      "terms": ["Confirm"],
+      "contains": "Confirm",
+      "reason": "Seeded from the hits on the day wave 11 joined the gate (DOR-4943), so the gate started green and the list only shrinks. Name the exact action on the button, then delete this entry."
+    },
+    {
+      "path": "apps/client/src/layers/features/auth/ui/PersonStepUpHost.tsx",
+      "terms": ["I"],
+      "contains": "I’ve set one",
+      "reason": "Seeded from the hits on the day wave 10 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: say the action or talk to \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/client/src/layers/features/cloud-plan/ui/CreditsNotices.tsx",
+      "terms": ["OK"],
+      "contains": "OK",
+      "reason": "Seeded from the hits on the day wave 11 joined the gate (DOR-4943), so the gate started green and the list only shrinks. Name the exact action on the button, then delete this entry."
+    },
+    {
+      "path": "apps/client/src/layers/features/community-hosting/ui/MoveCommunityDialog.tsx",
+      "terms": ["I"],
+      "contains": "I have the file",
+      "reason": "Seeded from the hits on the day wave 10 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: say the action or talk to \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/client/src/layers/features/community-hosting/ui/claim-connect-step.tsx",
+      "terms": ["I"],
+      "contains": "I’ve finished",
+      "reason": "Seeded from the hits on the day wave 10 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: say the action or talk to \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/client/src/layers/features/relay/ui/ConfigFieldInput.tsx",
+      "terms": ["I"],
+      "contains": "Where do I find this?",
+      "reason": "Seeded from the hits on the day wave 10 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: say the action or talk to \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/client/src/layers/features/todos/ui/TodoPromiseRow.tsx",
+      "terms": ["Yes"],
+      "contains": "Yes",
+      "reason": "Seeded from the hits on the day wave 11 joined the gate (DOR-4943), so the gate started green and the list only shrinks. Name the exact action on the button, then delete this entry."
+    },
+    {
+      "path": "apps/client/src/layers/shared/ui/filter-bar/FilterBarAddFilter.tsx",
+      "terms": ["Yes"],
+      "contains": "Yes",
+      "reason": "Seeded from the hits on the day wave 11 joined the gate (DOR-4943), so the gate started green and the list only shrinks. These two buttons are the values of a yes-or-no filter, not actions, so they may stay until the filter shows its value another way (a switch, or the field name with on and off)."
+    },
+    {
+      "path": "apps/client/src/layers/shared/ui/filter-bar/FilterBarAddFilter.tsx",
+      "terms": ["No"],
+      "contains": "No",
+      "reason": "Seeded from the hits on the day wave 11 joined the gate (DOR-4943), so the gate started green and the list only shrinks. These two buttons are the values of a yes-or-no filter, not actions, so they may stay until the filter shows its value another way (a switch, or the field name with on and off)."
+    },
+    {
+      "path": "apps/client/src/space/CommunityApp.tsx",
+      "terms": ["we"],
+      "contains": "We could not open this space.",
+      "reason": "Seeded from the hits on the day wave 9 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: rewrite it with a named actor or \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/client/src/space/components/Erasure.tsx",
+      "terms": ["we"],
+      "contains": "In 72 hours, we’ll remove your name, messages, files, and yo",
+      "reason": "Seeded from the hits on the day wave 9 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: rewrite it with a named actor or \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/client/src/space/components/Erasure.tsx",
+      "terms": ["we"],
+      "contains": "In 72 hours, we’ll delete your account on this server and er",
+      "reason": "Seeded from the hits on the day wave 9 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: rewrite it with a named actor or \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/client/src/space/sign-up/CheckYourEmail.tsx",
+      "terms": ["we"],
+      "contains": "We sent a link to",
+      "reason": "Seeded from the hits on the day wave 9 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: rewrite it with a named actor or \"you\", then delete this entry."
     }
   ]
 }

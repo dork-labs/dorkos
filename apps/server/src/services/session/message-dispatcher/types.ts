@@ -20,9 +20,12 @@ import type {
   RoomContextData,
 } from '@dorkos/shared/additional-context';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
+import type { TurnOrigin } from '@dorkos/shared/turn-port';
+import type { SessionLaunchWarning } from '@dorkos/shared/schemas';
 import type { SessionStateProjector } from '../session-state-projector.js';
 import type { TriggerTurnOpts, TriggerTurnResult } from '../trigger-turn.js';
 import type { CompactionBoundaryTag } from '../trigger-command-intent.js';
+import type { RelayTurnOptions, TaskTurnOptions } from './turn-deps.js';
 
 /** The turn a session currently has open, and who owns it. */
 export interface InFlightTurn {
@@ -50,6 +53,8 @@ export interface PendingDispatch {
   privateDispatchSignal?: AbortSignal;
   /** The server-minted message id; the same id the queue row is keyed by. */
   messageId: string;
+  /** Its run (spec `turns-survive-restarts` §4.7): what the launch gate passes for a continuation. */
+  runId?: string;
   /** The session key it is queued under (canonical where one is known). */
   sessionKey: string;
   /** Who asked for it — the lock identity its turn will run under. */
@@ -65,8 +70,12 @@ export interface PendingDispatch {
   runtime: AgentRuntime;
   /** Run it now. Idempotent — the wait bound and the pump can both reach it. */
   launch: (opts: { budgetExhausted: boolean }) => void;
-  /** The wait bound's timer, cleared when the dispatch launches. */
-  timer: ReturnType<typeof setTimeout>;
+  /**
+   * The wait bound's timer, cleared when the dispatch launches. Absent for a
+   * launch re-parked behind a live run with its bound spent: only that run's
+   * settle starts it again (spec `turns-survive-restarts` §4.7).
+   */
+  timer?: ReturnType<typeof setTimeout>;
   /**
    * True for a message whose launch the write-lock has already refused.
    *
@@ -171,6 +180,36 @@ export interface DispatchMessageOpts {
   /** Display-only source of this send, carried through queuing to the runtime. */
   turnStarter?: MessageOpts['turnStarter'];
   sessionId: string;
+  /**
+   * What is starting this turn. Required: the run record keeps it (spec
+   * `turns-survive-restarts` §4.1), so every caller says which surface it is.
+   */
+  origin: TurnOrigin;
+  /**
+   * The run the turn port already saved for this message (spec
+   * `turns-survive-restarts` §4.7, write 1): its queue row, when it gets one,
+   * is recorded on that run rather than a new run being written.
+   */
+  runId?: string;
+  /**
+   * The key the run is made under, when its source minted one (spec
+   * `turns-survive-restarts` §6.4, `start_key`): a lost-work wake after a
+   * restart, so a boot that dies mid-wake never makes the run twice.
+   */
+  startKey?: string;
+  /**
+   * The words stay at their source, not in the queue (a turn-port run whose
+   * words are not a composer's, §3.5): no queue row is written, the wait bound
+   * never forces its launch, and a launch that starts no turn hands it back to
+   * the space side (transition 8, its `start_turn` back to `pending`).
+   * Otherwise it waits as a queued message does.
+   */
+  wordsAtSource?: true;
+  /**
+   * What the launch path found a person is owed to know about this chat
+   * (`sessionToolWarnings`), reported on the run's `started` fact.
+   */
+  launchWarnings?: SessionLaunchWarning[];
   /** Lock identity of whoever is sending; a message waits only behind its own client. */
   clientId: string;
   /** The person's words, passed through pristine. */
@@ -242,6 +281,10 @@ export interface DispatchMessageOpts {
    * authority on the one condition it may be sent under.
    */
   newSessionPermissionMode?: PermissionModeId;
+  /** A scheduled task's own level and rules; see {@link TaskTurnOptions}. */
+  taskTurn?: TaskTurnOptions;
+  /** A relay delivery's own level; see {@link RelayTurnOptions}. */
+  relayTurn?: RelayTurnOptions;
   /**
    * The loosest level this turn may run at. Passed straight through;
    * `MessageOpts.permissionCeiling` is the authority on what it means.
@@ -303,8 +346,11 @@ export interface DispatchMessageOpts {
    *   waits.
    * - `'refuse'` — answer `{ accepted: false }` and write nothing, while the
    *   agent is still producing. For a trigger a machine generated on somebody's
-   *   behalf (an MCP sign-in resume, a UI action), where the reason it was sent
-   *   may not survive the wait and firing it late is worse than not firing it.
+   *   behalf (the cut-short-work wake), where the reason it was sent may not
+   *   survive the wait and firing it late is worse than not firing it. A caller
+   *   on the turn port says the same with a deadline (`notAfter`, spec
+   *   `turns-survive-restarts` §3.2): a widget click and a sign-in resume moved
+   *   there in T7.
    *   Once the turn has ENDED there is nothing to fire late into, so the message
    *   is accepted and runs as the stream finishes closing — with no queue row
    *   behind it, and dropped rather than deferred if that stream outlasts the
@@ -396,6 +442,13 @@ export interface DispatchPlan {
   content: string;
   /** The server-minted id shared by the queue row, the turn, and the outcome. */
   messageId: string;
+  /**
+   * The run record's run for this message (spec `turns-survive-restarts`
+   * §4.7). Absent when no run record is wired.
+   */
+  runId?: string;
+  /** Its words stay at their source; see {@link DispatchMessageOpts.wordsAtSource}. */
+  wordsAtSource?: true;
   projector: SessionStateProjector;
   runtime: AgentRuntime;
   /** The whole budget this message may spend waiting for the turns ahead of it. */
@@ -459,7 +512,7 @@ export interface DispatchPlan {
    *
    * **`'refuse-foreign'` is deliberately NOT this**, though it can wait in the
    * same window. What the two carry is different: a `'refuse'` trigger is
-   * machine-generated (a widget click, a sign-in nudge) and belongs to nobody,
+   * machine-generated (a cut-short-work wake) and belongs to nobody,
    * while a `'refuse-foreign'` message is a person's words in a room, which
    * DOR-1230 accepts precisely so the room answers them. Those keep their PLACE
    * IN LINE — bounded by what is left of their original wait — rather than being
@@ -493,6 +546,8 @@ export interface DispatchPlan {
     | 'accountHint'
     | 'settings'
     | 'newSessionPermissionMode'
+    | 'taskTurn'
+    | 'relayTurn'
     | 'permissionCeiling'
     | 'continuationHold'
     | 'carriedMarks'
@@ -503,7 +558,11 @@ export interface DispatchPlan {
     | 'privateReceiptId'
     | 'privateDispatchSignal'
     | 'unattended'
-  >;
+    | 'launchWarnings'
+  > & {
+    /** What started it; absent for a row adopted after a restart, whose run already has it. */
+    origin?: TurnOrigin;
+  };
 }
 
 /** Inputs for {@link dispatchCommandIntent}. */

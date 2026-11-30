@@ -26,7 +26,9 @@ export const DORK_SCHEME = 'dork:';
  *
  * The first eight are ADR 261122-124821's. `todo` (a to-do's ULID) and `run`
  * (a task run's ULID) are the work graph's (DOR-4967), recorded as an
- * amendment on that ADR. Every kind names an opaque id, never a name: a
+ * amendment on that ADR. `program` (a program's id: its API key's record id,
+ * never the key) holds a claim on work from outside DorkOS (DOR-5463), a
+ * second amendment. Every kind names an opaque id, never a name: a
  * project gets a kind once it has an opaque id of its own. New kinds are
  * added, never reinterpreted.
  */
@@ -41,6 +43,7 @@ export const DORK_KINDS = [
   'turn',
   'todo',
   'run',
+  'program',
 ] as const;
 
 /** A kind DorkOS mints ids for. */
@@ -166,6 +169,24 @@ export function formatDorkReference(ref: DorkReference<string>): string {
   if (!DORK_KIND_PATTERN.test(ref.kind)) throw new TypeError('Not a dork: reference kind');
   if (!isDorkId(ref.id)) throw new TypeError(`Not a dork: reference id for ${ref.kind}`);
   return `${DORK_SCHEME}${ref.kind}:${ref.id}`;
+}
+
+/**
+ * Spell the reference of a thing this server holds, or `null` when its id does
+ * not fit {@link DORK_ID_PATTERN} (an agent's must also be a mesh ULID,
+ * {@link AGENT_ID_PATTERN}, the only agent id a link opens). For a tool result
+ * or a Copy link that carries a reference beside a thing's name (DOR-5046): a
+ * thing whose id cannot be one still comes back, without the reference, rather
+ * than failing the whole answer the way {@link formatDorkReference} would.
+ *
+ * @param kind - A kind DorkOS mints ids for.
+ * @param id - The thing's id, exactly as held.
+ * @returns `dork:<kind>:<id>`, or `null`.
+ */
+export function dorkReferenceOrNull(kind: DorkKind, id: string): string | null {
+  if (!isDorkKind(kind) || !isDorkId(id)) return null;
+  if (kind === 'agent' && !AGENT_ID_PATTERN.test(id)) return null;
+  return `${DORK_SCHEME}${kind}:${id}`;
 }
 
 /**

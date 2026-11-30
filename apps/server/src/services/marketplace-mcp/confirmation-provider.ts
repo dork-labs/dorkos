@@ -21,7 +21,7 @@
  * consent gate off is a second code path nobody watches, and it made every test
  * that used it evidence about the switch rather than about the product.
  * Automation now answers the approval through the same routes a person uses —
- * `GET /api/approvals/pending` then `POST /api/approvals/:id/grant` — which is
+ * `GET /api/approvals/pending` then `POST /api/approvals/:id/decision` — which is
  * both honest and a stronger test. Do not add one back.
  *
  * ## These are wrappers, not a mechanism
@@ -784,7 +784,7 @@ function staleApprovalReason(req: ConfirmationRequest, binding: MarketplaceBindi
  * 1. The agent calls `marketplace_install`; the provider records an approval and
  *    returns `{ status: 'pending', token }`.
  * 2. The approval appears on the operator's approval card, and they decide it by
- *    approval id through `POST /api/approvals/:id/grant|deny`. There is
+ *    approval id through `POST /api/approvals/:id/decision`. There is
  *    deliberately no decide-by-token path: the agent holds the token, so one
  *    would let a requester approve its own request.
  * 3. The agent re-calls the tool, which calls {@link resolveToken}; the first

@@ -19,12 +19,20 @@ import { credentialRef } from '../../audit/account-ids.js';
 import { readManifest } from '@dorkos/shared/manifest';
 
 import { logger } from '../../../lib/logger.js';
-import { getAgentIdentityService, type AgentIdentity } from './agent-identity-service.js';
+import {
+  forgetAgentTokens,
+  getAgentIdentityService,
+  holdTokenChat,
+  type AgentIdentity,
+} from './agent-identity-service.js';
 import type { CapabilityInvocationContext } from '../capabilities/index.js';
-import { homeOf, type HomeResolution } from './agent-home.js';
+import {
+  AGENT_TOKEN_ENV_VAR,
+  createInSessionContextResolver as resolveInSessionContext,
+  type HomeResolution,
+} from '@dorkos/shared/agent-facts';
 
-/** The env var a spawned agent reads its identity token from. */
-export const AGENT_TOKEN_ENV_VAR = 'DORKOS_AGENT_TOKEN';
+export { AGENT_TOKEN_ENV_VAR };
 
 /**
  * Mint a fresh identity token for the agent rooted at `agentPath` and return it
@@ -88,6 +96,37 @@ export async function resolveAgentTokenEnv(
 }
 
 /**
+ * A process launched with `env` has started for `chatId`: its token names that
+ * chat until the process ends (DOR-5264). The space side's half of the process
+ * token port (`runtimes/shared/references/process-token-port.ts`), which
+ * `startup/steps/work-graph.ts` wires; pair it with {@link forgetTokenChatOf}.
+ * Never throws.
+ *
+ * @param env - The environment the process is launched with.
+ * @param chatId - The chat it runs.
+ */
+export function holdTokenChatOf(
+  env: Readonly<Record<string, string | undefined>> | undefined,
+  chatId: string
+): void {
+  const token = env?.[AGENT_TOKEN_ENV_VAR];
+  if (token) holdTokenChat(token, chatId);
+}
+
+/**
+ * The process launched with `env` has ended: its token names its chat no more,
+ * unless another live process holds it too (DOR-5264). Never throws.
+ *
+ * @param env - The environment the ended process was launched with.
+ */
+export function forgetTokenChatOf(
+  env: Readonly<Record<string, string | undefined>> | undefined
+): void {
+  const token = env?.[AGENT_TOKEN_ENV_VAR];
+  if (token) forgetAgentTokens(token);
+}
+
+/**
  * Resolve the structurally known identity for an agent session.
  *
  * Revocation from the trusted identity store wins. Otherwise, the manifest
@@ -138,7 +177,7 @@ export async function ensureInSessionAgentIdentity(
  * {@link HomeResolution}: the registered home its working directory resolves
  * to — the folder itself, a room working copy's agent (DOR-2091), or the agent
  * whose repo a worktree or managed checkout belongs to (DOR-2355). This is the same reasoning
- * `resolveSenderIdentity` uses for Relay.
+ * `senderIdentityOf` uses for Relay.
  *
  * The lookup is memoized for the life of the server instance (one per SDK
  * query), so a session that makes twenty tool calls performs one indexed read,
@@ -159,29 +198,30 @@ export async function ensureInSessionAgentIdentity(
 export function createInSessionContextResolver(
   anchor: HomeResolution | undefined
 ): () => Promise<CapabilityInvocationContext | undefined> {
-  let pending: Promise<CapabilityInvocationContext | undefined> | undefined;
+  return resolveInSessionContext(anchor, describeInSessionAgent);
+}
 
-  return () => {
-    pending ??= (async () => {
-      if (anchor?.kind === 'refused') return { agentIdentityPresented: true };
-      const agentPath = anchor ? homeOf(anchor) : undefined;
-      if (!agentPath) return undefined;
-
-      const service = getAgentIdentityService();
-      if (!service) return undefined;
-
-      try {
-        const identity = await service.describeAgent(agentPath);
-        return identity ? { identity } : undefined;
-      } catch (err) {
-        // Attribution is a side channel: never fail the agent's tool call.
-        logger.debug('[agent-identity] In-session identity lookup failed', {
-          agentPath,
-          err: String(err),
-        });
-        return undefined;
-      }
-    })();
-    return pending;
-  };
+/**
+ * Who an agent is, from the identity service, or `undefined` when there is no
+ * service. A lookup that fails rejects, so the session's resolver reads that
+ * call as nobody's and asks again on the next one, rather than keeping a
+ * passing failure as "nobody" (C9b-5). It never fails the agent's tool call:
+ * the resolver answers it.
+ *
+ * @param agentPath - The agent's home.
+ */
+export async function describeInSessionAgent(
+  agentPath: string
+): Promise<AgentIdentity | undefined> {
+  const service = getAgentIdentityService();
+  if (!service) return undefined;
+  try {
+    return await service.describeAgent(agentPath);
+  } catch (err) {
+    logger.debug('[agent-identity] In-session identity lookup failed', {
+      agentPath,
+      err: String(err),
+    });
+    throw err;
+  }
 }

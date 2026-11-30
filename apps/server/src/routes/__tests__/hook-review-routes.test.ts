@@ -1,19 +1,24 @@
 /** @vitest-environment node */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { approvals } from '@dorkos/db';
+import { approvals, eq } from '@dorkos/db';
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { createApprovalsRoutes } from '../approvals.js';
-import { hookProjectionBinding } from '../../services/harness/hook-approval.js';
+import { hookProjectionBinding } from '../../services/core/approvals/computer-asks/index.js';
 import {
   describeHookProjection,
   HOOK_CARD_PRESENTATION,
   summariseHookProjection,
 } from '../../services/harness/hook-card.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
+import { wireTestConsent } from '../../services/core/approvals/computer-asks/__tests__/wire-test-asks.js';
+
+// The space side's consent writes reach a config store, as at startup.
+beforeAll(() => wireTestConsent());
 
 const harnessConfig = vi.hoisted(() => ({
   value: { autoSync: true, approvedHooks: [] as string[], refusedHooks: [] as string[] },
@@ -76,15 +81,24 @@ function app(login: boolean, credential?: 'cookie' | 'api-key') {
       },
       {
         before: async (c, next) => {
-          if (credential) c.set('user', { userId: 'test-owner', credential });
+          if (credential) {
+            const keyId = credential === 'api-key' ? { credentialId: 'key-1' } : {};
+            c.set('user', { userId: 'test-owner', credential, ...keyId });
+          }
           await next();
         },
       }
     )
   );
 }
-function decline() {
-  const ticket = service.request(input());
+function decline(packageName = full.packageName) {
+  const request = { ...full, packageName };
+  const base = input();
+  const ticket = service.request({
+    ...base,
+    ...hookProjectionBinding(request, true),
+    packageRequest: { ...base.packageRequest, request },
+  });
   service.deny(ticket.approvalId);
   return ticket.approvalId;
 }
@@ -129,6 +143,127 @@ describe('person-only individual hook reviews', () => {
     }
   );
 
+  it('pages the history newest first, never brings back a replaced decline, and refuses a foreign cursor', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const at = (minute: number) => vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+    at(1);
+    decline();
+    at(2);
+    const solar = decline('solar-hooks');
+    at(3);
+    const newest = decline();
+    vi.useRealTimers();
+    const server = app(true, 'cookie');
+    const read = (query: string) => request(server).get(`/api/approvals/declined-hooks${query}`);
+    const first = await read('?limit=1');
+    expect(
+      first.body.approvals.map(
+        (row: { approval: { approvalId: string } }) => row.approval.approvalId
+      )
+    ).toEqual([newest]);
+    const second = await read(`?limit=1&cursor=${first.body.nextCursor}`);
+    expect(
+      second.body.approvals.map(
+        (row: { approval: { approvalId: string } }) => row.approval.approvalId
+      )
+    ).toEqual([solar]);
+    expect(second.body.nextCursor).toBeNull();
+    const refused = await read('?cursor=not-ours');
+    expect(refused.status).toBe(400);
+    expect(refused.body.detail).toBe(INVALID_CURSOR_DETAIL);
+  });
+
+  it('keys a row whose stored request fails the shape check on its own: it shows, and hides nothing', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 1)));
+    const valid = decline();
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 2)));
+    const shapeless = decline();
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 3)));
+    const unreadable = decline();
+    vi.useRealTimers();
+    // Same folder and package as `valid`, but no hooks list: the shape check refuses it.
+    const stored = {
+      kind: 'hooks',
+      request: { projectPath: full.projectPath, packageName: full.packageName },
+    };
+    db.update(approvals)
+      .set({ packageRequest: JSON.stringify(stored) })
+      .where(eq(approvals.id, shapeless))
+      .run();
+    db.update(approvals)
+      .set({ packageRequest: 'not json' })
+      .where(eq(approvals.id, unreadable))
+      .run();
+    const history = await request(app(true, 'cookie')).get('/api/approvals/declined-hooks');
+    const ids = history.body.approvals.map(
+      (row: { approval: { approvalId: string } }) => row.approval.approvalId
+    );
+    expect(ids).toEqual([unreadable, shapeless, valid]);
+  });
+
+  it('stops a page at the scan cap with a cursor that reaches the rows past it', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const at = (minute: number) => vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+    at(0);
+    const solar = decline('solar-hooks');
+    for (const minute of [1, 2]) {
+      at(minute);
+      decline();
+    }
+    at(3);
+    const newest = decline();
+    vi.useRealTimers();
+    const ids = (page: ReturnType<typeof service.declinedHooks>) =>
+      page.approvals.map((row) => row.approval.approvalId);
+    // Two rows read: the newest lunar decline, then one it replaces. The cap ends the page short.
+    const first = service.declinedHooks({ limit: 2, scanCap: 2 });
+    expect([ids(first), first.next === null]).toEqual([[newest], false]);
+    const second = service.declinedHooks({ after: first.next!, limit: 2 });
+    expect([ids(second), second.next]).toEqual([[solar], null]);
+  });
+
+  it('pages the pending approvals in the order the app always showed, oldest first', async () => {
+    const now = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const second of [3, 2, 1]) {
+      vi.setSystemTime(now - second * 1000);
+      service.request({ capabilityId: 'files.write', inputHash: `h${second}`, summary: 'Save' });
+    }
+    vi.useRealTimers();
+    const server = app(false);
+    const ids: string[] = [];
+    let cursor = '';
+    do {
+      const page = await request(server).get(`/api/approvals/pending?limit=1${cursor}`);
+      ids.push(...page.body.approvals.map((card: { approvalId: string }) => card.approvalId));
+      cursor = page.body.nextCursor ? `&cursor=${page.body.nextCursor}` : '';
+    } while (cursor);
+    expect(ids).toEqual(service.listPending().map((card) => card.approvalId));
+    expect(ids).toHaveLength(3);
+    expect((await request(server).get('/api/approvals/pending?cursor=nope')).status).toBe(400);
+  });
+
+  it('keeps approvals asked in one millisecond in the order they were asked, across pages', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() - 1000);
+    const asked = [1, 2, 3, 4, 5, 6].map(
+      (n) =>
+        service.request({ capabilityId: 'files.write', inputHash: `same-${n}`, summary: 'Save' })
+          .approvalId
+    );
+    vi.useRealTimers();
+    const server = app(false);
+    const ids: string[] = [];
+    let cursor = '';
+    do {
+      const page = await request(server).get(`/api/approvals/pending?limit=2${cursor}`);
+      ids.push(...page.body.approvals.map((card: { approvalId: string }) => card.approvalId));
+      cursor = page.body.nextCursor ? `&cursor=${page.body.nextCursor}` : '';
+    } while (cursor);
+    expect(ids).toEqual(asked);
+  });
+
   it('has no bulk re-ask route', async () => {
     decline();
     const result = await request(app(false))
@@ -144,7 +279,9 @@ describe('person-only individual hook reviews', () => {
       inputHash: 'legacy',
       summary: 'old cut card',
     });
-    const result = await request(app(false)).post(`/api/approvals/${ticket.approvalId}/deny`);
+    const result = await request(app(false))
+      .post(`/api/approvals/${ticket.approvalId}/decision`)
+      .send({ answer: 'deny' });
     expect(result.body).toMatchObject({ outcome: 'incomplete' });
     expect(db.select().from(approvals).all()[0]).toMatchObject({
       state: 'denied',

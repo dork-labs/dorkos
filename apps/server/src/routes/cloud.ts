@@ -10,7 +10,7 @@
  *
  * ## The plan-aware half (DOR-2027)
  *
- * The routes below `/status` read the `/v1` contract through
+ * The organization and seat routes read the `/v1` contract through
  * `services/core/cloud`. They sit BESIDE the legacy link routes above rather
  * than replacing them, and every one of them answers `{ available: false }`
  * — never an error — when this instance holds no cloud credential or the
@@ -24,7 +24,9 @@
  * holds, so every write is for the owner of this DorkOS and nobody
  * else: never an agent, and with login on never an API key or another signed-in
  * account (`routes/cloud-owner-bar.ts`). The reads stay open to any caller that
- * passed the session gate; they carry no credential and change nothing.
+ * passed the session gate; they carry no credential and change nothing. The
+ * account's plain reads (status, plan, usage, nudge, offers) are
+ * capabilities the mount serves (`services/core/cloud/cloud-read-capabilities.ts`).
  *
  * Nothing here names a plan or prints a price. Plan-shaped strings are the
  * service's `displayName` fields and amounts are its micro-unit decimal
@@ -42,13 +44,9 @@ import type {
   CloudBillingPage,
   CloudBillingSessionResponse,
   CloudMembersResponse,
-  CloudNudgeResponse,
-  CloudOffersResponse,
   CloudOrgsResponse,
-  CloudPlanResponse,
   CloudSeatActionResponse,
   CloudSeatsResponse,
-  CloudUsageResponse,
 } from '@dorkos/shared/cloud-schemas';
 import { getCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import {
@@ -56,16 +54,11 @@ import {
   listMembers,
   listOrgs,
   listSeats,
-  readNudge,
-  readPlanOverview,
-  readUsage,
   releaseSeat,
-  type UsageGrouping,
 } from '../services/core/cloud/plan.js';
 import { isAbsent, isCloudLinked, problemOf } from '../services/core/cloud/v1-client.js';
 import {
   openBillingPage,
-  readOffers,
   requestAccountDeletion,
   requestAccountExport,
 } from '../services/core/cloud/billing-pages.js';
@@ -79,15 +72,13 @@ import { creditsKilled } from '../services/core/cloud/credits-availability.js';
 import { creditsRuntimeViews, creditsStatus } from '../services/core/cloud/credits-runtimes.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import {
-  envelopeRefusalUnlessOwner,
+  problemRefusalUnlessOwner,
   runAccountWrite,
-  errorRefusalUnlessOwner,
   type AccountOwnerWording,
 } from './cloud-owner-bar.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { readQuery } from '../http/request-query.js';
 import { refuseFrontDoorChange, refuseUnlessAccountOwner } from '../lib/caller-authority.js';
 import { logger, logError } from '../lib/logger.js';
 import { createCloudCommunitiesRoutes } from './cloud-communities.js';
@@ -162,27 +153,26 @@ router.route('/communities', createCloudCommunitiesRoutes());
  * account the way a person's computer is: nobody links or unlinks it from
  * here. Reads, and the link check, stay open and report it unlinked.
  */
-const HUB_LINKED_BY_CLOUD = {
-  error: 'DorkOS Cloud manages this DorkOS. It can’t be linked or unlinked here.',
-  code: 'HUB_LINKED_BY_CLOUD',
-} as const;
+const HUB_LINKED_BY_CLOUD =
+  'DorkOS Cloud manages this DorkOS. It can’t be linked or unlinked here.';
 /** Hub assignment is managed by Cloud; pass every other request to its route. */
 const hubLinkWriteBar: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  if (currentServerRole() === 'hub') return c.json(HUB_LINKED_BY_CLOUD, 409);
+  if (currentServerRole() === 'hub')
+    return problem(c, 'hub_linked_by_cloud', { detail: HUB_LINKED_BY_CLOUD });
   await next();
 };
-router.post('/link/start', hubLinkWriteBar);
+router.post('/link-flows', hubLinkWriteBar);
 router.post('/link/cancel', hubLinkWriteBar);
-router.post('/unlink', hubLinkWriteBar);
+router.delete('/account-link', hubLinkWriteBar);
 
-/** POST /api/cloud/link/start — begin the device flow; returns codes to display. */
-router.post('/link/start', async (c) => {
-  const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkStart);
-  if (refusal) return c.json(refusal, 403);
+/** POST /api/cloud/link-flows — begin the device flow; returns codes to display. */
+router.post('/link-flows', async (c) => {
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkStart);
+  if (refusal) return sendProblem(c, refusal);
   // Linking mints, and unlinking clears, the account key this computer holds:
   // a front-door change, made by the owner at this computer (DOR-2969).
   const frontDoor = refuseFrontDoorChange(honoRequestFacts(c), 'the DorkOS account link');
-  if (frontDoor) return c.json({ error: frontDoor.error, code: frontDoor.code }, 403);
+  if (frontDoor) return problem(c, 'operator_only', { detail: frontDoor.error });
   return runAccountWrite(c, {
     kind: 'cloud.link',
     target: 'account-link',
@@ -194,23 +184,22 @@ router.post('/link/start', async (c) => {
         return c.json(result);
       } catch (err) {
         logger.error('[Cloud] Failed to start device link', logError(err));
-        return c.json(
-          { error: 'Could not reach the DorkOS cloud to start linking. Try again shortly.' },
-          502
-        );
+        return problem(c, 'upstream_unavailable', {
+          detail: 'Couldn’t reach DorkOS to start linking. Try again shortly.',
+        });
       }
     },
   });
 });
 
 /**
- * GET /api/cloud/link/status — the live link-flow state machine.
+ * GET /api/cloud/account-link — the live link-flow state machine.
  *
  * Open to every caller, like the other reads, except for the code itself: a
  * code waiting for approval links this computer to whichever account approves
  * it, so only the person who may start a link (the owner bar) is shown it.
  */
-router.get('/link/status', (c) => {
+router.get('/account-link', (c) => {
   const { pending, ...status } = getCloudLinkManager().getStatus();
   const mayLink = refuseUnlessAccountOwner(honoRequestFacts(c)) === undefined;
   return c.json(pending && mayLink ? { ...status, pending } : status);
@@ -223,42 +212,41 @@ router.get('/link/status', (c) => {
  * `linked` while this computer holds a key, else `idle`.
  */
 router.post('/link/cancel', async (c) => {
-  const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkCancel);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkCancel);
+  if (refusal) return sendProblem(c, refusal);
   return c.json(await getCloudLinkManager().cancelLink());
 });
 
-/** POST /api/cloud/unlink — withdraw locally before best-effort server-side revoke. */
-router.post('/unlink', async (c) => {
-  const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.unlink);
-  if (refusal) return c.json(refusal, 403);
+/** DELETE /api/cloud/account-link — withdraw locally before best-effort server-side revoke. */
+router.delete('/account-link', async (c) => {
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.unlink);
+  if (refusal) return sendProblem(c, refusal);
   // Linking mints, and unlinking clears, the account key this computer holds:
   // a front-door change, made by the owner at this computer (DOR-2969).
   const frontDoor = refuseFrontDoorChange(honoRequestFacts(c), 'the DorkOS account link');
-  if (frontDoor) return c.json({ error: frontDoor.error, code: frontDoor.code }, 403);
+  if (frontDoor) return problem(c, 'operator_only', { detail: frontDoor.error });
   try {
     await getCloudLinkManager().unlink();
     return c.json({ ok: true });
   } catch (err) {
     logger.error('[Cloud] Unlink failed', logError(err));
-    return c.json({ error: 'Failed to unlink this instance' }, 500);
+    return problem(c, 'internal_error', { detail: 'Couldn’t unlink this computer. Try again.' });
   }
 });
 
-/** GET /api/cloud/status — settled linked/unlinked summary for Settings. */
-router.get('/status', (c) => c.json(getCloudLinkManager().getSummary()));
+// GET /api/cloud/status is `cloud.link_summary` on the capability mount (DOR-4978).
 
 /**
- * POST /api/cloud/link/check — ask the DorkOS account, now, whether it still
+ * POST /api/cloud/account-link/checks — ask the DorkOS account, now, whether it still
  * accepts this computer, and answer the settled summary that results. A
  * computer whose account was deleted comes back unlinked with its key cleared;
  * a service that cannot be reached keeps the link. Never an error.
  */
-router.post('/link/check', async (c) => {
+router.post('/account-link/checks', async (c) => {
   // Owner-only, like the deletion it follows: it reaches the service on this
   // computer's key, and nothing an agent does needs it.
-  const refusal = envelopeRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkCheck);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkCheck);
+  if (refusal) return sendProblem(c, refusal);
   return c.json(await getCloudLinkManager().checkLink());
 });
 
@@ -274,60 +262,19 @@ router.post('/link/check', async (c) => {
  * @param what - What was being read, for the log line.
  */
 function cloudReadFailed(c: Context<ApiEnv>, error: unknown, what: string) {
-  const problem = problemOf(error);
+  const cause = problemOf(error);
   logger.warn(`[Cloud] Could not read ${what}`, {
     ...logError(error),
-    code: problem?.code,
-    status: problem?.status,
+    code: cause?.code,
+    status: cause?.status,
   });
-  return c.json({ error: 'Could not reach the DorkOS cloud. Try again shortly.' }, 502);
+  return problem(c, 'upstream_unavailable', {
+    detail: 'Couldn’t reach your DorkOS account. Try again shortly.',
+  });
 }
 
-/** GET /api/cloud/plan — the plan card's entitlements + credit position. */
-router.get('/plan', async (c) => {
-  try {
-    const overview = await readPlanOverview();
-    const body: CloudPlanResponse =
-      overview === null
-        ? { available: false }
-        : { available: true, entitlements: overview.entitlements, balance: overview.balance };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'the plan');
-  }
-});
-
-/** The groupings `GET /v1/usage` accepts, restated so a query string cannot widen them. */
-const UsageGroupingSchema = z.enum(['seat', 'model', 'day']).default('seat');
-
-/** GET /api/cloud/usage — one grouped usage window for the credits gauge. */
-router.get('/usage', async (c) => {
-  const grouping = UsageGroupingSchema.safeParse(readQuery(c).groupBy);
-  if (!grouping.success) return c.json({ error: 'Unknown grouping' }, 400);
-  try {
-    const usage = await readUsage(grouping.data as UsageGrouping);
-    const body: CloudUsageResponse =
-      usage === null ? { available: false } : { available: true, usage };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'usage');
-  }
-});
-
-/** GET /api/cloud/nudge — the already-reduced comparison, when there is one. */
-router.get('/nudge', async (c) => {
-  try {
-    const nudge = await readNudge();
-    const body: CloudNudgeResponse =
-      nudge === null ? { available: false } : { available: true, nudge };
-    return c.json(body);
-  } catch (err) {
-    // A nudge is an optional affordance; an unwell service hides it rather than
-    // turning the settings page red.
-    logger.warn('[Cloud] Could not read the nudge', logError(err));
-    return c.json({ available: false } satisfies CloudNudgeResponse);
-  }
-});
+// GET /api/cloud/plan, /usage and /nudge are `cloud.plan`, `cloud.usage` and
+// `cloud.nudge` on the capability mount (DOR-4978).
 
 /** GET /api/cloud/orgs — the organizations this account belongs to. */
 router.get('/orgs', async (c) => {
@@ -372,12 +319,13 @@ const SeatAssignBodySchema = z.object({
 
 /** POST /api/cloud/seats/:seatId/assign — give a seat to a person or an agent. */
 router.post('/seats/:seatId/assign', async (c) => {
-  const refusal = envelopeRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.seats);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.seats);
+  if (refusal) return sendProblem(c, refusal);
   // 200 with a refusal envelope, for the reason {@link cloudWriteFailed} gives.
   if (!isCloudLinked()) return c.json(NOT_LINKED);
   const parsed = SeatAssignBodySchema.safeParse(readJsonBody(c));
-  if (!parsed.success) return c.json({ ok: false, message: 'Unknown subject' }, 400);
+  if (!parsed.success)
+    return validationProblem(c, parsed.error, { detail: 'Choose a person or an agent.' });
   return runAccountWrite(c, {
     kind: 'cloud.seats',
     target: c.req.param('seatId'),
@@ -396,8 +344,8 @@ router.post('/seats/:seatId/assign', async (c) => {
 
 /** POST /api/cloud/seats/:seatId/release — hand a seat back. */
 router.post('/seats/:seatId/release', async (c) => {
-  const refusal = envelopeRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.seats);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.seats);
+  if (refusal) return sendProblem(c, refusal);
   if (!isCloudLinked()) return c.json(NOT_LINKED);
   try {
     await releaseSeat(c.req.param('seatId'));
@@ -407,17 +355,7 @@ router.post('/seats/:seatId/release', async (c) => {
   }
 });
 
-/** GET /api/cloud/offers — what the service will sell this account, as it sent it. */
-router.get('/offers', async (c) => {
-  try {
-    const offers = await readOffers();
-    const body: CloudOffersResponse =
-      offers === null ? { available: false } : { available: true, offers };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'offers');
-  }
-});
+// GET /api/cloud/offers is `cloud.offers` on the capability mount (DOR-4978).
 
 /** The pages `POST /api/cloud/billing/:page` opens. */
 const BillingPageSchema = z.enum(['portal', 'checkout', 'topup']);
@@ -444,14 +382,14 @@ const BILLING_ABSENT: Record<CloudBillingPage, string> = {
  * the reason {@link cloudWriteFailed} gives.
  */
 router.post('/billing/:page', async (c) => {
-  const refusal = envelopeRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.billing);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.billing);
+  if (refusal) return sendProblem(c, refusal);
   const page = BillingPageSchema.safeParse(c.req.param('page'));
-  if (!page.success) return c.json({ ok: false, message: 'Unknown billing page' }, 404);
+  if (!page.success) return problem(c, 'not_found', { detail: 'That billing page doesn’t exist.' });
   let skuId: string | undefined;
   if (page.data === 'checkout') {
     const parsed = CheckoutBodySchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return c.json({ ok: false, message: 'Choose an offer' }, 400);
+    if (!parsed.success) return validationProblem(c, parsed.error, { detail: 'Choose an offer.' });
     skuId = parsed.data.skuId;
   }
   // A short-lived page address is not something to keep in any cache.
@@ -477,14 +415,14 @@ router.post('/billing/:page', async (c) => {
 });
 
 /**
- * POST /api/cloud/account/export — ask for a copy of everything the account
+ * POST /api/cloud/account/exports — ask for a copy of everything the account
  * holds. When the answer already carries a download link, it is here; until
  * then, asking again is how to get it. Sent `no-store`.
  */
-router.post('/account/export', async (c) => {
+router.post('/account/exports', async (c) => {
   c.header('Cache-Control', 'no-store');
-  const refusal = envelopeRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.export);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.export);
+  if (refusal) return sendProblem(c, refusal);
   if (!isCloudLinked()) return c.json(NOT_LINKED);
   return runAccountWrite(c, {
     kind: 'cloud.export',
@@ -518,7 +456,7 @@ router.post('/account/export', async (c) => {
  * POST /api/cloud/account/deletion — ask for the DorkOS account to be
  * deleted. Nothing is deleted here: the service emails the account a
  * confirmation link, and the account goes only when the person follows it.
- * Once it has, `POST /api/cloud/link/check` finds this computer unlinked.
+ * Once it has, `POST /api/cloud/account-link/checks` finds this computer unlinked.
  * A refusal answers 200, for the reason {@link cloudWriteFailed} gives.
  */
 router.post('/account/deletion', async (c) => {
@@ -527,8 +465,8 @@ router.post('/account/deletion', async (c) => {
   // agent: not one that names itself, not one holding an approval token, and,
   // with login on, not one presenting the person's API key instead of a
   // browser session, nor a person signed in to some other account.
-  const refusal = envelopeRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.deletion);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.deletion);
+  if (refusal) return sendProblem(c, refusal);
   if (!isCloudLinked()) return c.json(NOT_LINKED);
   return runAccountWrite(c, {
     kind: 'cloud.delete',
@@ -584,11 +522,13 @@ const CreditsDefaultBodySchema = z.object({
  * so nothing is ever set that would refuse every turn.
  */
 router.put('/credits/default', async (c) => {
-  const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.credits);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.credits);
+  if (refusal) return sendProblem(c, refusal);
   const parsed = CreditsDefaultBodySchema.safeParse(readJsonBody(c));
   if (!parsed.success) {
-    return c.json({ error: 'Name a runtime and whether to use credits.' }, 400);
+    return validationProblem(c, parsed.error, {
+      detail: 'Name a runtime and whether to use credits.',
+    });
   }
   const { runtime, useCredits } = parsed.data;
   // A runtime whose credits choice moves the whole runtime (OpenCode: one
@@ -604,26 +544,22 @@ router.put('/credits/default', async (c) => {
     live?.getCapabilities().credits?.scope === 'runtime' &&
     live.hasRunningTurns?.() === true
   ) {
-    return c.json(
-      {
-        error: `${runtimeDisplayName(runtime)} is in the middle of a reply. Switch once it finishes, so nothing it is doing is cut off.`,
-      },
-      409
-    );
+    return problem(c, 'runtime_busy', {
+      detail: `${runtimeDisplayName(runtime)} is in the middle of a reply. Switch once it finishes.`,
+    });
   }
   if (useCredits) {
     const view = creditsRuntimeViews().find((candidate) => candidate.type === runtime);
     if (!view?.wired) {
-      return c.json(
-        { error: `${runtimeDisplayName(runtime)} can't run on DorkOS credits yet.` },
-        400
-      );
+      return problem(c, 'invalid_request', {
+        detail: 'That runtime can’t run on DorkOS credits yet.',
+      });
     }
     if (creditsKilled()) {
-      return c.json({ error: 'DorkOS credits are turned off on this computer.' }, 409);
+      return problem(c, 'credits_off', { detail: 'DorkOS credits are off on this computer.' });
     }
     if (!isCloudLinked()) {
-      return c.json({ error: 'Sign in to your DorkOS account first.' }, 409);
+      return problem(c, 'cloud_not_linked', { detail: 'Sign in to your DorkOS account first.' });
     }
   }
   const run = async () => {
@@ -645,8 +581,8 @@ router.put('/credits/default', async (c) => {
  * credits on a new link, leaving the person's own picks alone ("Undo all").
  */
 router.post('/credits/undo-filled', async (c) => {
-  const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.credits);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.credits);
+  if (refusal) return sendProblem(c, refusal);
   undoFilledDefaults();
   return c.json(await creditsStatus());
 });
@@ -658,10 +594,11 @@ const CreditsNoticeDismissBodySchema = z.object({
 
 /** POST /api/cloud/credits/notices/dismiss — settle one notice without changing any choice. */
 router.post('/credits/notices/dismiss', async (c) => {
-  const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.creditsNotice);
-  if (refusal) return c.json(refusal, 403);
+  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.creditsNotice);
+  if (refusal) return sendProblem(c, refusal);
   const parsed = CreditsNoticeDismissBodySchema.safeParse(readJsonBody(c));
-  if (!parsed.success) return c.json({ error: 'Name the notice to dismiss.' }, 400);
+  if (!parsed.success)
+    return validationProblem(c, parsed.error, { detail: 'Name the notice to dismiss.' });
   dismissCreditsNotice(parsed.data);
   return c.json(await creditsStatus());
 });

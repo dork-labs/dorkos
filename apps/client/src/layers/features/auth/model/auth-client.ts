@@ -12,8 +12,8 @@
  * mismatch would break `--frozen-lockfile` for CI and every other checkout). So
  * this module implements the exact same REST contract with the existing fetch
  * stack. The public {@link AuthClient} shape mirrors Better Auth's client
- * (`signIn.email`, `signUp.email`, `signOut`, `getSession`, `apiKey.*`, all
- * returning `{ data, error }`) so swapping the internals to `createAuthClient`
+ * (`signIn.email`, `signUp.email`, `signOut`, `getSession`, all returning
+ * `{ data, error }`; a person's API keys are programs, on `/api/programs`) so swapping the internals to `createAuthClient`
  * later is a one-file change behind the hooks.
  *
  * @module features/auth/model/auth-client
@@ -63,35 +63,6 @@ export interface AuthResult<T> {
   error: AuthError | null;
 }
 
-/** A per-user API key as listed by the `apiKey` plugin (never includes the secret). */
-export interface ApiKeyRecord {
-  /** The device and encrypted route where this key was made, when recorded. */
-  createdFrom?: string | null;
-  id: string;
-  name: string | null;
-  /** First few characters of the key, for recognition (the full key is never re-shown). */
-  start: string | null;
-  prefix: string | null;
-  createdAt: string;
-  expiresAt: string | null;
-  enabled: boolean;
-  /** Remote MCP use recorded by the server; absent on create responses and older servers. */
-  lastUsedRemotelyAt?: string | null;
-}
-
-/** A freshly created API key — the only time the plaintext `key` is ever returned. */
-export interface CreatedApiKey extends ApiKeyRecord {
-  key: string;
-}
-
-/** Paginated API-key list returned by Better Auth's API-key plugin. */
-export interface ApiKeyList {
-  apiKeys: ApiKeyRecord[];
-  total: number;
-  limit?: number;
-  offset?: number;
-}
-
 /** The auth client surface consumed by this slice's hooks. Mirrors `better-auth/client`. */
 export interface AuthClient {
   signIn: {
@@ -126,11 +97,6 @@ export interface AuthClient {
   };
   signOut(): Promise<AuthResult<{ success: boolean }>>;
   getSession(): Promise<AuthResult<AuthSession | null>>;
-  apiKey: {
-    create(input: { name?: string; expiresIn?: number | null }): Promise<AuthResult<CreatedApiKey>>;
-    list(): Promise<AuthResult<ApiKeyList>>;
-    delete(input: { keyId: string }): Promise<AuthResult<{ success: boolean }>>;
-  };
 }
 
 /** Parse a Better Auth error body + headers into a normalized {@link AuthError}. */
@@ -212,11 +178,6 @@ export function createAuthRestClient(baseUrl: string): AuthClient {
     },
     signOut: () => request('POST', '/sign-out'),
     getSession: () => request('GET', '/get-session'),
-    apiKey: {
-      create: (input) => request('POST', '/api-key/create', input),
-      list: () => request('GET', '/api-key/list'),
-      delete: (input) => request('POST', '/api-key/delete', input),
-    },
   };
 }
 

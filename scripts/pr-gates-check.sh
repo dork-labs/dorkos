@@ -4,6 +4,18 @@
 #   scripts/pr-gates-check.sh run <pr-number>
 #   scripts/pr-gates-check.sh payload <pr-number>
 #   scripts/pr-gates-check.sh decide <arm-door verdict line>
+#   scripts/pr-gates-check.sh signoff <pr-number> <head-sha>
+#
+# --help
+# Purpose: are the sign-off gates met at this PR's head (Security's signed review
+#          or passing cloud verdict; QA's and the designer's notes print only)?
+# Runs in: the required `pr-gates` check.
+# To fix:  get Security's sign-off at the current head; any push needs a new one.
+#          The reasons it prints name what is missing.
+# Usage:   scripts/pr-gates-check.sh run|payload <pr-number>
+#          scripts/pr-gates-check.sh decide <arm-door verdict line>
+#          scripts/pr-gates-check.sh signoff <pr-number> <head-sha>
+# --help end
 #
 # The decision behind .github/workflows/pr-gates.yml (DOR-5107's prerequisite,
 # under DOR-5098: every merge gate in the cloud, then auto-merge at PR open).
@@ -52,6 +64,10 @@
 #         signature counts.
 #       - the cloud Security lens's passing `security-verdict` status (below).
 #     A `security-reviewed` label with neither is printed as a note.
+#     Outside contributions: a pull request from another repository that
+#     changes workflows, scripts, package manifests or lockfiles (the paths in
+#     OUTSIDE_REVIEW_PATHS) needs Security's signed review; the cloud verdict
+#     alone does not count for it. Same-repository PRs are unchanged.
 #
 # Fails closed: any read that fails is exit 2, and so is an `unreadable`
 # verdict. (arm-door fails open because it must never jam the queue; a required
@@ -65,6 +81,12 @@
 # Exit codes: 0 gates met; 1 a gate is missing (the reasons are printed);
 # 2 usage, or something could not be read or decided.
 # Fixtures: scripts/test-pr-gates-check.sh.
+
+# --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
+gate_help="$(dirname "$0")/lib/gate-help.sh"
+# shellcheck source=lib/gate-help.sh
+[ ! -r "$gate_help" ] || . "$gate_help"
+
 set -uo pipefail
 
 GH=${GH:-gh}
@@ -76,7 +98,7 @@ SIG_NAMESPACE=dorkos-security-review
 SIG_PRINCIPAL=security@dorkos
 
 usage() {
-  sed -n '4,6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -88,6 +110,7 @@ err() {
 explain() {
   case "$1" in
     no-security-signoff) echo "Security has not signed off at this head: no signed review marker that verifies against main's key, and no passing cloud security-verdict." ;;
+    outside-contribution-needs-signed-review) echo "this pull request comes from another repository and changes workflows, scripts, package manifests or lockfiles, so it needs Security's signed review marker at this head; the cloud security-verdict alone does not count for it." ;;
     no-qa-label) echo "this PR touches config or migration code and has no qa-real-data label from QA." ;;
     qa-label-older-than-head) echo "qa-real-data was added before the latest push; QA re-checks this head." ;;
     no-design-ok) echo "this PR changes something a person sees and has no design-ok from the designer." ;;
@@ -106,9 +129,36 @@ cloud_security() { # <payload.json> -> pass | none
          | if . != null and .state == "success" then "pass" else "none" end' "$1" 2>/dev/null || echo none
 }
 
+# Outside contributions (review policy): a pull request from another repository
+# that changes any of these needs Security's signed review; the cloud verdict
+# alone does not count for it. A rename counts under both its old and new name,
+# and names match without regard to case. The directories are the ones whose
+# files the workflows run (`bash`, `node`, `python3` and `pnpm` steps, including
+# any `scripts/` directory), what pnpm reads when it installs, what the Docker
+# image build reads (publish-docker.yml), and the desktop packaging config and
+# resources that desktop-release.yml builds and signs with.
+OUTSIDE_REVIEW_PATHS='^\.github/|(^|/)scripts/|^tools/|^\.claude/|^ci/|^patches/|^packages/ci-steward/|(^|/)package\.json$|(^|/)pnpm-lock\.yaml$|(^|/)pnpm-workspace\.yaml$|(^|/)\.npmrc$|(^|/)\.pnpmfile\.c?js$|(^|/)lefthook(-local)?\.ya?ml$|(^|/)turbo\.json$|(^|/)dockerfile[^/]*$|^docker/|^apps/desktop/build/|^apps/desktop/electron-builder\.[^/]+$|^apps/desktop/electron\.vite\.config\.[^/]+$'
+
+# outside_review <payload.json>: prints the paths (one JSON string per line) that
+# need Security's signed review because the PR comes from another repository;
+# nothing for a same-repository PR or one that changes none of them. Fails
+# closed: an unreadable base repository or an incomplete file list is exit 2,
+# and a head repository that no longer exists counts as another repository.
+outside_review() {
+  jq -r --arg re "$OUTSIDE_REVIEW_PATHS" '
+    if (.baseRepo | type) != "string" or .baseRepo == "" then error("base repository")
+    elif (.headRepo | type) == "string" and .headRepo == .baseRepo then empty
+    elif (.files | type) != "array" or (.changedFiles | type) != "number"
+      or (.files | length) != .changedFiles or .changedFiles == 0 then error("file list")
+    else [.files[] | (.filename, .previous_filename) | select(type == "string")
+          | select(test($re; "i"))] | unique | .[] | tojson
+    end' "$1" 2>/dev/null || return 2
+}
+
 # SECURITY_SIGNOFF (signed | cloud | none) says whether Security signed off at
-# the head; anything else is none. arm-door's own Security-label reasons never
-# count either way.
+# the head; anything else is none. SIGNED_REVIEW_ONLY=yes (an outside
+# contribution, above) means only `signed` counts. arm-door's own Security-label
+# reasons never count either way.
 decide() {
   local line=$1 reasons="" r out=() later=() list=()
   case "$line" in
@@ -119,9 +169,11 @@ decide() {
       ;;
     *) err "unexpected verdict '$line'" ;;
   esac
-  case "${SECURITY_SIGNOFF:-none}" in
-    signed | cloud) ;;
-    *) out+=(no-security-signoff) ;;
+  case "${SECURITY_SIGNOFF:-none}:${SIGNED_REVIEW_ONLY:-no}" in
+    signed:*) ;;
+    cloud:no) ;;
+    *:no) out+=(no-security-signoff) ;;
+    *) out+=(outside-contribution-needs-signed-review) ;;
   esac
   [ -n "$reasons" ] && IFS=, read -r -a list <<<"$reasons"
   for r in ${list[@]+"${list[@]}"}; do
@@ -231,6 +283,44 @@ check_marker() {
   return 1
 }
 
+# security_signoff <pr> <head> <payload.json> <workdir>: Security's sign-off at
+# <head>, the one decision both `run` (pr-gates) and `signoff` (the merge queue's
+# security-gate, per queued PR) use. Sets SECURITY_SIGNOFF (signed | cloud | none)
+# and SIGNED_REVIEW_ONLY (yes | no) and prints why. The payload needs .statuses
+# for <head>, and .files, .changedFiles, .headRepo and .baseRepo for the PR.
+security_signoff() {
+  local pr=$1 head=$2 payload=$3 w=$4 outside n
+  signed_review "$pr" "$head" "$w"
+  SECURITY_SIGNOFF=none
+  if [ "$SIGNED" = pass ]; then
+    SECURITY_SIGNOFF=signed
+    echo "Security's signed review for this head verifies against main's key ($SIGNED_WHY), which counts as Security's sign-off."
+  elif [ "$SIGNED" = bad ]; then
+    echo "Signed review not counted: $SIGNED_WHY."
+  fi
+  outside=$(outside_review "$payload") ||
+    err "could not tell whether #$pr comes from another repository and what it changes. Re-run this check."
+  SIGNED_REVIEW_ONLY=no
+  if [ -n "$outside" ]; then
+    SIGNED_REVIEW_ONLY=yes
+    echo "Outside contribution: this pull request comes from another repository and changes these paths, so only Security's signed review counts:"
+    head -n 20 <<<"$outside" | sed 's/^/  changed: /'
+    n=$(wc -l <<<"$outside" | tr -d ' ')
+    [ "$n" -gt 20 ] && echo "  changed: ...and $((n - 20)) more"
+  fi
+  if [ "$(cloud_security "$payload")" = pass ]; then
+    if [ "$SIGNED_REVIEW_ONLY" = yes ]; then
+      echo "The cloud Security lens passed this head (security-verdict), but for an outside contribution like this one only Security's signed review counts."
+    else
+      [ "$SECURITY_SIGNOFF" = none ] && SECURITY_SIGNOFF=cloud
+      echo "The cloud Security lens passed this head (security-verdict), which counts as Security's sign-off."
+    fi
+  fi
+  if [ "$SIGNED" != pass ] && jq -e '.labels | any(. == "security-reviewed")' "$payload" >/dev/null 2>&1; then
+    echo "Note: the security-reviewed label is on this PR, but a label alone is not Security's sign-off. Security signs off with a signed review marker in a comment (or the cloud verdict passes)."
+  fi
+}
+
 # Prints arm-door's payload for <pr>, built from the same reads as
 # .github/workflows/arm-door.yml, but any failed read is exit 2.
 payload() {
@@ -239,7 +329,9 @@ payload() {
   trap 'rm -rf "$w"' RETURN
   head=$("$GH" api "repos/$REPO/pulls/$pr" --jq .head.sha) || err "could not read #$pr"
   [[ "$head" =~ ^[0-9a-f]{40}$ ]] || err "unexpected head '$head' for #$pr"
-  "$GH" api "repos/$REPO/pulls/$pr" --jq '{title, changed_files, branch: .head.ref}' >"$w/pull" ||
+  "$GH" api "repos/$REPO/pulls/$pr" \
+    --jq '{title, changed_files, branch: .head.ref, headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name}' \
+    >"$w/pull" ||
     err "could not read #$pr"
   committed=$("$GH" api "repos/$REPO/commits/$head" --jq '.commit.committer.date') ||
     err "could not read the head commit"
@@ -280,7 +372,31 @@ payload() {
      designLabelEvents: [$events[] | select(.name == "design-ok") | .at],
      statuses: $statuses, checkRuns: $runs, required: $required[0],
      files: [$files[] | {filename, previous_filename}], changedFiles: $pull[0].changed_files,
-     labels: $labels, patches: $patches, title: $pull[0].title}' || err "could not build the payload"
+     labels: $labels, patches: $patches, title: $pull[0].title,
+     headRepo: $pull[0].headRepo, baseRepo: $pull[0].baseRepo}' || err "could not build the payload"
+}
+
+# signoff_payload <pr> <head> <workdir>: the reads security_signoff needs, for
+# <head> only. The PR's head must still be <head>, so its file list is that
+# head's; anything else is exit 1 (the queue's entry is stale), a failed read 2.
+signoff_payload() {
+  local pr=$1 head=$2 w=$3 now
+  "$GH" api "repos/$REPO/pulls/$pr" \
+    --jq '{head: .head.sha, changedFiles: .changed_files, headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name}' \
+    >"$w/pull" || err "could not read #$pr"
+  now=$(jq -r .head "$w/pull") || err "could not read #$pr"
+  if [ "$now" != "$head" ]; then
+    echo "SIGNOFF none: #$pr's head is now ${now:0:10}, not ${head:0:10}" >&2
+    exit 1
+  fi
+  "$GH" api --paginate "repos/$REPO/commits/$head/statuses?per_page=100" --jq '.[] | tojson' >"$w/statuses" ||
+    err "could not read the head's statuses"
+  "$GH" api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" \
+    --jq '.[] | {filename, previous_filename} | tojson' >"$w/files" ||
+    err "could not read #$pr's files"
+  jq -n --slurpfile pull "$w/pull" --slurpfile statuses "$w/statuses" --slurpfile files "$w/files" '
+    {statuses: $statuses, files: $files, changedFiles: $pull[0].changedFiles,
+     headRepo: $pull[0].headRepo, baseRepo: $pull[0].baseRepo}' || err "could not build the payload"
 }
 
 mode=${1:-}
@@ -303,23 +419,24 @@ case "$mode" in
     line=$(bash "$here/arm-door.sh" verdict "$tmp/door.json" | head -n 1)
     echo "arm-door verdict for #$2: ${line:-<none>}"
     head=$(jq -r .head "$tmp/payload.json")
-    signed_review "$2" "$head" "$tmp"
-    SECURITY_SIGNOFF=none
-    if [ "$SIGNED" = pass ]; then
-      SECURITY_SIGNOFF=signed
-      echo "Security's signed review for this head verifies against main's key ($SIGNED_WHY), which counts as Security's sign-off."
-    elif [ "$SIGNED" = bad ]; then
-      echo "Signed review not counted: $SIGNED_WHY."
-    fi
-    if [ "$(cloud_security "$tmp/payload.json")" = pass ]; then
-      [ "$SECURITY_SIGNOFF" = none ] && SECURITY_SIGNOFF=cloud
-      echo "The cloud Security lens passed this head (security-verdict), which counts as Security's sign-off."
-    fi
-    if [ "$SIGNED" != pass ] && jq -e '.labels | any(. == "security-reviewed")' "$tmp/payload.json" >/dev/null 2>&1; then
-      echo "Note: the security-reviewed label is on this PR, but a label alone is not Security's sign-off. Security signs off with a signed review marker in a comment (or the cloud verdict passes)."
-    fi
-    export SECURITY_SIGNOFF
+    security_signoff "$2" "$head" "$tmp/payload.json" "$tmp"
+    export SECURITY_SIGNOFF SIGNED_REVIEW_ONLY
     decide "$line"
+    ;;
+  signoff)
+    # One queued PR at one exact head: exit 0 when Security signed off there, by
+    # the same rule as `run` (pr-gates); 1 when not; 2 when it cannot tell.
+    [ $# -eq 3 ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] || usage
+    tmp=$(mktemp -d) || err "no temp dir"
+    trap 'rm -rf "$tmp"' EXIT
+    signoff_payload "$2" "$3" "$tmp" >"$tmp/payload.json" || exit $?
+    security_signoff "$2" "$3" "$tmp/payload.json" "$tmp"
+    case "$SECURITY_SIGNOFF:$SIGNED_REVIEW_ONLY" in
+      signed:*) echo "SIGNOFF pass: Security's signed review for #$2 at ${3:0:10}" ;;
+      cloud:no) echo "SIGNOFF pass: the cloud Security lens passed #$2 at ${3:0:10}" ;;
+      *:yes) echo "SIGNOFF none: #$2 at ${3:0:10} is an outside contribution and has no signed review"; exit 1 ;;
+      *) echo "SIGNOFF none: #$2 at ${3:0:10} has no signed review and no passing cloud verdict"; exit 1 ;;
+    esac
     ;;
   *) usage ;;
 esac

@@ -7,7 +7,7 @@
  * is installed, what is connected and what is scheduled are the hub's to
  * decide, and a deny-list of those routes misses each one added after it was
  * written. So the gate keeps the other list: the writes an agent's own work
- * needs (its sessions, files, documents, rooms, terminal and to-dos),
+ * needs (its sessions, uploads, documents, rooms, terminal and to-dos),
  * each named by its exact method and route with the reason it is open.
  * Reads stay open to agents.
  *
@@ -41,18 +41,12 @@ import { HUB_OWNED_CODE } from './hub-owned.js';
 export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   // Sessions: the turns an agent's work is made of.
   ['POST /api/sessions/:id/messages', 'sends a message, which starts a turn'],
-  ['POST /api/sessions/:id/interrupt', 'stops a turn'],
-  ['POST /api/sessions/:id/submit-answers', 'answers a question a session asked'],
-  ['POST /api/sessions/:id/submit-elicitation', 'answers a question an MCP server asked'],
   ['PATCH /api/sessions/:id/queue/:messageId', 'edits a message waiting its turn'],
   ['DELETE /api/sessions/:id/queue/:messageId', 'drops a message waiting its turn'],
-  ['POST /api/sessions/:id/tasks/:taskId/stop', 'stops a background task of a turn'],
-  // Files: the work itself.
-  ['POST /api/files', 'creates a file or folder'],
+  // Files: the work itself. An agent changes its folder with its own runtime's tools; the
+  // file browser's writes on `/api/files` are a person's (DOR-4978), all but the copy, which
+  // stays a hand route until its path names a resource.
   ['POST /api/files/copy', 'copies a file'],
-  ['POST /api/files/rename', 'renames or moves a file'],
-  ['PUT /api/files/content', 'writes a file'],
-  ['DELETE /api/files', 'deletes a file'],
   ['POST /api/uploads', 'uploads a file for a message'],
   // Shared documents.
   ['POST /api/canvas/docs/:id/events', 'edits a shared document'],
@@ -67,22 +61,19 @@ export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   ['DELETE /api/rooms/:id/canvas/:documentId', 'takes a document off a room canvas'],
   ['POST /api/rooms/:id/canvas/:documentId/thread', 'discusses a room canvas document'],
   ['POST /api/rooms/:id/canvas/:documentId/editing', 'says who is editing a document'],
-  ['POST /api/rooms/:id/files/upload', 'adds a file to a room'],
-  ['POST /api/rooms/:id/files/move', 'moves a room file'],
-  ['POST /api/rooms/:id/files/delete', 'deletes a room file'],
+  ['POST /api/rooms/:id/files', 'adds a file to a room'],
+  ['PATCH /api/rooms/:id/files', 'moves a room file'],
+  ['DELETE /api/rooms/:id/files', 'deletes a room file'],
   ['POST /api/rooms/:id/files/from-attachment', 'keeps an attachment as a room file'],
   ['POST /api/rooms/:id/halt', 'stops the agents in a room; anyone may'],
   ['POST /api/rooms/:id/halt/:authorId', 'stops one agent in a room; anyone may'],
   // The terminal: an agent already has a shell here.
   ['POST /api/terminal', 'opens a terminal'],
   ['DELETE /api/terminal/:id', 'closes a terminal'],
-  // An agent's own promises, and stopping one.
-  ['POST /api/agents/:id/todo-promises', 'records a to-do'],
-  ['PATCH /api/todo-promises/:id', 'updates a to-do'],
+  // Stopping an agent.
   ['POST /api/agents/:agentId/pause', 'pauses an agent; anyone may stop any agent'],
   // Finding agents, and saying this one is alive.
   ['POST /api/agents/resolve', 'reads agents by path; a read sent as a POST'],
-  ['POST /api/mesh/discover', 'lists agents on disk without registering them'],
   ['POST /api/mesh/agents/:id/heartbeat', 'says an agent is alive'],
   // Capabilities run through `registry.invoke`, which refuses the hub's own.
   ['POST /api/capabilities/:id/invoke', 'runs a capability; the hub-owned ones refuse'],

@@ -75,9 +75,7 @@ class AnswerRefused extends Error {
 
 /** A failed request's own sentence, or the status when it sent none. */
 async function failureOf(res: Response): Promise<AnswerRefused> {
-  const body = await readResponseError(res, `The server answered ${res.status}`, {
-    oldMessageFirst: true,
-  });
+  const body = await readResponseError(res, `The server answered ${res.status}`);
   return new AnswerRefused(body.message, body.code);
 }
 
@@ -144,8 +142,8 @@ export function useExtensionApprovalActions(): ExtensionApprovalActions {
 
   const approve = useMutation<void, Error, ApproveExtensionInput>({
     mutationFn: async ({ id, path, version, plugin, permissions, expectedDigest }) => {
-      const res = await fetch(`${resolveApiBaseUrl()}/extensions/${id}/approve`, {
-        method: 'POST',
+      const res = await fetch(`${resolveApiBaseUrl()}/extensions/${id}/run-approval`, {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           path,

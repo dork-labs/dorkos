@@ -1,8 +1,9 @@
 /**
  * Shape routes (DOR-355, spec §9) — list, apply, and fork installed Shapes.
  *
- * - `GET  /api/shapes` — installed Shapes (name, displayName, active flag, lineage).
- * - `POST /api/shapes/:name/apply` — apply a Shape; returns the exact §5 value
+ * - `GET  /api/shapes` — installed Shapes (name, displayName, active flag, lineage),
+ *   a page at a time, A to Z by name as the list always came (DOR-4982).
+ * - `POST /api/shapes/:name/applications` — apply a Shape; returns the exact §5 value
  *   `{ ok, applied, warnings[], offeredAgents[] }` so the client restores the
  *   chrome (`applied.layout`) without a second fetch.
  * - `POST /api/shapes/:name/fork` — fork a Shape (body
@@ -32,6 +33,7 @@ import { readCallerAuthority } from '../lib/caller-authority.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
+import { gateResponse } from './capability-refusals.js';
 import { APPROVAL_TOKEN_HEADER, trustedCaller } from '../services/core/capabilities/index.js';
 import {
   enforceCapabilityTier,
@@ -46,6 +48,8 @@ import {
 import { forkShape, ShapeForkConflictError, type ForkShapeDeps } from '../services/shapes/fork.js';
 import { listInstalledShapes } from '../services/shapes/shape-services.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
+import { answerPage } from '../lib/paging/hand-route-page.js';
+import { listPosition } from '../lib/paging/keyset-page.js';
 
 /** Constructor dependencies for {@link createShapesRoutes}. */
 export interface ShapesRouterDeps {
@@ -200,29 +204,25 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
     });
   };
 
-  /**
-   * Turn a non-`allowed` gate decision into this router's HTTP answer: `202` when
-   * a person has been asked and the caller should retry with the token, `403`
-   * when no retry can change the answer.
-   *
-   * @param c - The request being answered.
-   * @param decision - The refusing decision to render.
-   * @returns The response.
-   */
-  const gateResponse = (
-    c: Context<ApiEnv>,
-    decision: Exclude<TierEnforcementDecision, { outcome: 'allowed' }>
-  ): Response => c.json(decision.payload, decision.outcome === 'approval_required' ? 202 : 403);
-
   // GET /api/shapes — installed Shapes, active flag resolved from config.
-  router.get('/', async (c) => {
-    const active = deps.applyDeps.configStore.getShapePrefs().active;
-    const shapes = await listInstalledShapes(deps.dorkHome, active);
-    return c.json({ shapes });
-  });
+  // Every reader sees the same Shapes, so the cursor is plain. The key is each
+  // Shape's place in the A-to-Z list, so every page read in turn keeps that order.
+  router.get('/', (c) =>
+    answerPage(c, {
+      list: 'shapes',
+      noun: 'shapes',
+      read: async () => {
+        const active = deps.applyDeps.configStore.getShapePrefs().active;
+        const shapes = await listInstalledShapes(deps.dorkHome, active);
+        return shapes.map((shape, index) => ({ shape, index }));
+      },
+      keyOf: ({ shape, index }) => [listPosition(index), shape.name],
+      show: ({ shape }) => shape,
+    })
+  );
 
-  // POST /api/shapes/:name/apply — apply a Shape. Only "not installed" is fatal.
-  router.post('/:name/apply', async (c) => {
+  // POST /api/shapes/:name/applications — apply a Shape. Only "not installed" is fatal.
+  router.post('/:name/applications', async (c) => {
     const name = c.req.param('name');
     const malformed = refuseNonSlug(c, name);
     if (malformed) return malformed;

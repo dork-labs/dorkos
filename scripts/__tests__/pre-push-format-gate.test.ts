@@ -24,9 +24,13 @@
  * `261101-191731`), each front-running a ratchet CI enforces, and on
  * 2026-11-12 a fifth (`own-mocks`, ledger `261111-184639`), and on 2026-11-15 a
  * sixth (`ci-midrun`, which asks GitHub whether CI from the last push is still
- * running, under a 4 s limit), and on 2026-11-24 a seventh (`test-ratio`, ledger
- * `261123-220533`). All seven are independent, so still no ordering.
- * The assertions below pin exactly those seven commands; `local-gate-shape.test.ts` beside this one pins that no test
+ * running, under a 4 s limit), on 2026-11-24 a seventh (`test-ratio`, ledger
+ * `261123-220533`), on 2026-11-25 an eighth (`turn-port`, ledger
+ * `261125-065516`) and a ninth (`computer-wall`, ledger `261125-191359`),
+ * and a tenth (`import-boundary`, ledger `261125-233242`), and an eleventh
+ * (`copy-spec-drift`, DOR-4937).
+ * All eleven are independent, so still no ordering.
+ * The assertions below pin exactly those eleven commands; `local-gate-shape.test.ts` beside this one pins that no test
  * command has come back without a ledger entry.
  *
  * WHY A VITEST TEST RATHER THAN A SHELL FIXTURE — the same reasoning its
@@ -105,16 +109,15 @@ const priorities = commandPriorities(prePush);
 /** Every command the pre-push hook runs, sorted by name. */
 const PRE_PUSH_COMMANDS = [
   'ci-midrun',
+  'copy-spec-drift',
   'formatting',
   'fragments',
   'ledger-coverage',
-  'max-lines',
-  'own-mocks',
-  'test-ratio',
+  'ratchets',
 ];
 
 describe('the pre-push formatting check is wired beside its sibling checks', () => {
-  it('finds the pre-push hook and its seven commands at all', () => {
+  it('finds the pre-push hook and its six commands at all', () => {
     // Without this, every assertion below passes vacuously the day the hook is
     // renamed or the scanner stops matching — the exact way a guard dies
     // quietly. `fragments` joined on 2026-10-30
@@ -122,14 +125,20 @@ describe('the pre-push formatting check is wired beside its sibling checks', () 
     // `ledger-coverage` on 2026-11-01 (ci/ledger/261101-191731-pre-push-ratchets.md);
     // `own-mocks` on 2026-11-12 (ci/ledger/261111-184639-own-mocks-ratchet.md);
     // `ci-midrun` on 2026-11-15 (ci/ledger/261115-173750.md); `test-ratio` on
-    // 2026-11-24 (ci/ledger/261123-220533-test-ratio-ceiling.md).
+    // 2026-11-24 (ci/ledger/261123-220533-test-ratio-ceiling.md); `turn-port` on
+    // 2026-11-25 (ci/ledger/261125-065516-turn-port-ratchet.md); `computer-wall`
+    // the same day (ci/ledger/261125-191359-computer-wall.md); `import-boundary`
+    // after it (ci/ledger/261125-233242-import-boundary.md); `copy-spec-drift`
+    // for DOR-4937, the ledger entry that moved it into `typecheck`. DOR-4948
+    // folded the six ratchets (max-lines, own-mocks, test-ratio, turn-port,
+    // computer-wall, import-boundary) into one `ratchets` command, `pnpm ratchet`.
     expect(prePush).not.toBe('');
     expect([...priorities.keys()].sort()).toEqual(PRE_PUSH_COMMANDS);
   });
 
-  it('declares no ordering, because the seven checks are independent', () => {
+  it('declares no ordering, because the six checks are independent', () => {
     // `piped` and `priority` earned their lines when a two-second check had to
-    // preempt a six-minute sweep. These seven are all quick and answer
+    // preempt a six-minute sweep. These six are all quick and answer
     // different questions, so each should report on the same push rather than
     // one hiding the other. Adding a slow command means deciding ordering
     // deliberately and putting them back — this is the line that makes you.
@@ -139,16 +148,17 @@ describe('the pre-push formatting check is wired beside its sibling checks', () 
     }
   });
 
-  it('compares max-lines with the branch point, not with whatever main is today (DOR-3643)', () => {
+  it('compares the ratchets with the branch point, not with whatever main is today (DOR-3643)', () => {
     // A baseline main lowered after the branch was cut read as this branch
     // RAISING it, so a push touching none of those files was refused (twice on
     // 2026-11-02). The branch point is what the ledger check beside it uses.
-    const start = prePush.indexOf('\n    max-lines:');
+    const start = prePush.indexOf('\n    ratchets:');
     const rest = prePush.slice(start + 1);
     const next = rest.slice(1).search(/\n {4}[A-Za-z0-9_-]+:\s*\n/);
     const command = next === -1 ? rest : rest.slice(0, next + 1);
-    expect(start, 'pre-push has no max-lines command').toBeGreaterThan(-1);
+    expect(start, 'pre-push has no ratchets command').toBeGreaterThan(-1);
     expect(command).toMatch(/\$\(git merge-base origin\/main HEAD\) \|\| exit 1/);
+    expect(command).toMatch(/pnpm ratchet --pre-push --base "\$ratchet_base"/);
     expect(command).not.toMatch(/--base origin\/main\b/);
   });
 

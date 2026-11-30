@@ -77,6 +77,13 @@
     "offSwitch": "Leave remote access off"
   },
   {
+    "file": "apps/client/src/layers/shared/lib/app-version-guard.ts",
+    "destination": "The DorkOS server this app is connected to",
+    "class": "feature",
+    "reason": "Wraps the page's own requests so a page older than its server holds its changes.",
+    "offSwitch": "Not outbound: the app's own server"
+  },
+  {
     "file": "apps/client/src/layers/shared/lib/font-config.ts",
     "destination": "Google Fonts",
     "class": "feature",
@@ -717,6 +724,13 @@
     "class": "feature",
     "reason": "Lists connector tools from the listener this server runs.",
     "offSwitch": "Never leaves the computer"
+  },
+  {
+    "file": "packages/api-client/src/client.ts",
+    "destination": "The DorkOS server the caller names (its base URL)",
+    "class": "feature",
+    "reason": "Calls the DorkOS API by operation for the app, scripts and tests.",
+    "offSwitch": "Not outbound: the caller's own DorkOS server"
   },
   {
     "file": "packages/browser/src/network/fixture-proxy.ts",

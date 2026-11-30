@@ -117,11 +117,26 @@ describe('watchSessionList across Claude accounts', () => {
     await rm(tmp, { recursive: true, force: true });
   });
 
-  /** Let pending fs I/O (the detached initial-inventory scans) settle. */
-  async function flushIoUntil(settled: () => boolean, turns = 500): Promise<void> {
-    for (let i = 0; i < turns && !settled(); i++) {
+  /**
+   * Let pending fs I/O (the detached initial-inventory scans) settle, and fail if
+   * it never does. The wait is wall time, not a count of event-loop turns: on a
+   * loaded CI runner a real `fs.readdir` can outlast hundreds of turns, and a wait
+   * that gave up quietly let a late first scan land after `mockClear()`, where it
+   * read as a rescan (DOR-5531). `Date.now` is real here; only the timers are fake.
+   * The deadline sits under vitest's 5 s test timeout so this message is the one seen.
+   */
+  async function flushIoUntil(settled: () => boolean, timeoutMs = 4_000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    while (!settled()) {
+      if (Date.now() > deadline) throw new Error(`fs I/O did not settle within ${timeoutMs} ms`);
       await new Promise((resolve) => setImmediate(resolve));
     }
+  }
+
+  /** Both accounts' first scans have run: one per slug directory, by name. */
+  function firstScansDone(): boolean {
+    const scanned = new Set(listSessionsInDir.mock.calls.map(([dir]) => dir));
+    return scanned.has(slugInA) && scanned.has(slugInB);
   }
 
   function start(): AsyncIterator<SessionListEvent> {
@@ -193,7 +208,7 @@ describe('watchSessionList across Claude accounts', () => {
     // brand-new project — lost, not late, because chokidar attaches a new dir's
     // own watch only after scanning it.
     const iterator = start();
-    await flushIoUntil(() => listSessionsInDir.mock.calls.length >= 2);
+    await flushIoUntil(firstScansDone);
     listSessionsInDir.mockClear();
 
     const freshSlug = join(rootB, '-work-brand-new');
@@ -210,7 +225,7 @@ describe('watchSessionList across Claude accounts', () => {
     // file at the top of this one looks like it sits in a slug dir, and the root
     // itself gets rescanned as though it were a project.
     const iterator = start();
-    await flushIoUntil(() => listSessionsInDir.mock.calls.length >= 2);
+    await flushIoUntil(firstScansDone);
     listSessionsInDir.mockClear();
 
     handlerFor(rootB, 'add')(join(rootB, 'stray.jsonl'));
@@ -235,7 +250,7 @@ describe('watchSessionList across Claude accounts', () => {
   // the second account's session list would freeze with nothing in the log.
   it('scopes the watcher-error latch per account — each root logs its own first error', async () => {
     const iterator = start();
-    await flushIoUntil(() => listSessionsInDir.mock.calls.length >= 2);
+    await flushIoUntil(firstScansDone);
 
     const onErrorA = handlerFor(rootA, 'error') as unknown as (err: unknown) => void;
     const onErrorB = handlerFor(rootB, 'error') as unknown as (err: unknown) => void;

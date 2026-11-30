@@ -44,6 +44,7 @@ import { createInstructionsMethods } from './instructions-methods';
 import { createTodoPromiseMethods } from './todo-promise-methods';
 import { createTodoMethods } from './todo-methods';
 import { createGlobalMcpMethods } from './global-mcp-methods';
+import { createProgramMethods } from './program-methods';
 import { createWorkQueueMethods } from './work-queue-methods';
 import { createHeartbeatMethods } from './heartbeat-methods';
 import { createNotificationMethods } from './notification-methods';
@@ -60,10 +61,12 @@ import { createHubMethods } from './hub-methods';
 import { createDeviceMethods } from './device-methods';
 import { createSignInLandingMethods } from './sign-in-landing-methods';
 import { createDocLinkMethods } from './doc-link-methods';
+import { createDorkLinkMethods } from './dork-link-methods';
 import { createFrameBridgeMethods } from './frame-bridge-methods';
 import { createMiniAppAccessMethods } from './mini-app-access-methods';
 import { createExtensionRestartMethods } from './extension-restart-methods';
 import { createBackupsMethods } from './backups-methods';
+import { createWorkGraphMethods } from './work-graph-methods';
 
 // ---------------------------------------------------------------------------
 // Declaration merging
@@ -111,6 +114,7 @@ export interface HttpTransport
     ReturnType<typeof createTodoPromiseMethods>,
     ReturnType<typeof createTodoMethods>,
     ReturnType<typeof createGlobalMcpMethods>,
+    ReturnType<typeof createProgramMethods>,
     ReturnType<typeof createWorkQueueMethods>,
     ReturnType<typeof createHeartbeatMethods>,
     ReturnType<typeof createNotificationMethods>,
@@ -127,10 +131,12 @@ export interface HttpTransport
     ReturnType<typeof createDeviceMethods>,
     ReturnType<typeof createSignInLandingMethods>,
     ReturnType<typeof createDocLinkMethods>,
+    ReturnType<typeof createDorkLinkMethods>,
     ReturnType<typeof createFrameBridgeMethods>,
     ReturnType<typeof createMiniAppAccessMethods>,
     ReturnType<typeof createExtensionRestartMethods>,
-    ReturnType<typeof createBackupsMethods> {}
+    ReturnType<typeof createBackupsMethods>,
+    ReturnType<typeof createWorkGraphMethods> {}
 
 // ---------------------------------------------------------------------------
 // Class
@@ -181,6 +187,7 @@ export class HttpTransport implements Transport {
       createTodoPromiseMethods(baseUrl),
       createTodoMethods(baseUrl),
       createGlobalMcpMethods(baseUrl),
+      createProgramMethods(baseUrl),
       createWorkQueueMethods(baseUrl),
       createHeartbeatMethods(baseUrl),
       createNotificationMethods(baseUrl),
@@ -197,10 +204,12 @@ export class HttpTransport implements Transport {
       createDeviceMethods(baseUrl),
       createSignInLandingMethods(baseUrl),
       createDocLinkMethods(baseUrl),
+      createDorkLinkMethods(baseUrl),
       createFrameBridgeMethods(baseUrl),
       createMiniAppAccessMethods(baseUrl),
       createExtensionRestartMethods(baseUrl),
-      createBackupsMethods(baseUrl)
+      createBackupsMethods(baseUrl),
+      createWorkGraphMethods(baseUrl)
     );
   }
 }

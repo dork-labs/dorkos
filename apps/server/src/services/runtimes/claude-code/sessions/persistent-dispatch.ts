@@ -176,6 +176,8 @@ import {
 } from './launch-fingerprint.js';
 import { extensionSkillPluginsDir } from '@dorkos/harness';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
+import { observePumpToolTurnState, publishPumpToolTurn } from '../tool-turn/pump-tool-turn.js';
+import { reconcileQueryMode } from '../tool-turn/query-mode.js';
 import { createPumpLaunchOptions, pumpLaunchPlanOf, waitingOnFor } from './pump-launch.js';
 import type { PumpLaunchPlan } from './pump-launch.js';
 import { recordPumpTurnContext } from '../messaging/turn-context/turn-context-record.js';
@@ -205,49 +207,9 @@ import { keySourceBillsPerToken } from '../messaging/per-token-billing.js';
 import type { SessionBundle, PersistentDispatchArgs } from './dispatch/state.js';
 export type { PersistentDispatchArgs } from './dispatch/state.js';
 import { drainUnprojected } from './dispatch/unprojected-window.js';
+import { openTurnsForAsks } from './dispatch/asks-between-turns.js';
+import { resetPerTurnState } from './dispatch/per-turn-state.js';
 import { endSessionTimers } from './dispatch/session-timers.js';
-
-/**
- * Clear what one turn leaves on the session, so the next starts clean. Run when
- * a turn really starts, never for an attempt held for background work.
- *
- * @param session - The session about to run a turn
- */
-function resetPerTurnState(session: AgentSession): void {
-  session.eventQueue = [];
-  // Clear last turn's breakdown so a failed fetch this turn never shows stale
-  // data, and a stop stamped in a PREVIOUS turn must not blind this turn's
-  // phantom detector (DOR-1087).
-  session.contextBreakdown = undefined;
-  // The turn's own background work starts empty too, for a Stop to end (DOR-3285).
-  Object.assign(session, { interruptRequestedAt: undefined, turnTaskIds: new Map() });
-  // A usage limit is reported once per turn (spec claude-account-fleet D4).
-  session.priorServerFailure = undefined;
-  session.serverErrorEvidence = undefined;
-  session.limitReportedThisTurn = false;
-  session.rejectedLimitThisTurn = undefined;
-  // And a Stop belongs to the turn it was pressed during, which the stop
-  // RECORD only gets right if this path says so (DOR-1320). On the resume
-  // path one query is one turn, so `stoppedQueries` is per-turn by
-  // construction; a pump runs many turns on ONE query object, so a single
-  // Stop would otherwise mark every later turn on that warm process as
-  // stopped — and the error-frame suppression it gates would swallow a
-  // genuine failure three turns later. Both slots, because the pump's
-  // `running` edge moves the live query between them (see below).
-  //
-  // The blast radius of getting this wrong GREW with DOR-1681. The record no
-  // longer only suppresses an error frame: it now rides the wire as
-  // `stopWasRequested` and settles the turn's LIFECYCLE, so a stale `true`
-  // three turns later would report a genuinely failed turn as one the operator
-  // stopped, which is the exact confusion that work removed. This loop is what
-  // keeps it per-turn, and the session write-lock is what makes the clearing
-  // safe to do here: one dispatch drives a session at a time and holds the
-  // lock for the whole of its stream, so no other turn's `result` can be
-  // reading the record while this clears it.
-  for (const spent of [session.activeQuery, session.lastQuery]) {
-    if (spent !== undefined) session.stoppedQueries?.delete(spent);
-  }
-}
 
 /**
  * Every claude-code session that holds its process open, and the one path a
@@ -407,17 +369,15 @@ export class PersistentDispatch {
    * A settled background helper's report arrives as a segment of its own, and a
    * queued message launched into the gap before it would share a turn with it.
    * Bounded by the pump's owed-delivery clock, so a delivery that never arrives
-   * releases the queue after thirty seconds rather than holding it forever.
+   * releases the queue after thirty seconds rather than holding it forever. A
+   * segment that has opened but not spoken yet is on its way too, bounded by
+   * the segment-start clock (DOR-5490).
    *
    * @param sessionId - The session whose queue head is waiting, in any id it
    *   answers to
    */
   isSegmentPending(sessionId: string): boolean {
-    const key = this.sessionKeyOf(sessionId);
-    const pump = this.registry.peek(key);
-    if (pump === undefined) return false;
-    const quietness = pump.quietness();
-    return !quietness.quiet && quietness.because === 'delivery-owed';
+    return this.registry.peek(this.sessionKeyOf(sessionId))?.isSegmentOnItsWay() === true;
   }
 
   /**
@@ -649,7 +609,7 @@ export class PersistentDispatch {
       yield refusal;
       return;
     }
-    const plan = pumpLaunchPlanOf(resolved, effectiveCwd);
+    const plan = pumpLaunchPlanOf(resolved, effectiveCwd, opts.toolTurnOwner);
 
     let bundle = this.acquire(key, session, opts);
     // Nothing pinned to the live process may be stale by the time the turn
@@ -668,6 +628,7 @@ export class PersistentDispatch {
     // owed (DOR-2685; the DOR-2705 class). It waits, and the stored fingerprint
     // keeps the old list, so the next dispatch asks again. Any other pin that
     // moved still relaunches as it always did.
+    const modeConfirmed = reconcileQueryMode(bundle);
     const live = bundle.fingerprint;
     // The same for a running extension's skills going away (DOR-2685): its
     // generated plugin root holds skills only, so a working process keeps it
@@ -731,6 +692,7 @@ export class PersistentDispatch {
       }
     }
     const reuse = decideCeilingedReuse(session, bundle.pump, bundle.fingerprint, compared, {
+      toolModeUncertain: opts.toolTurnOwner !== undefined && !modeConfirmed,
       holdPluginReloadWhenCacheWarm: pluginReloadIsWorthHolding(contextTokens),
       sessionId,
       ...(contextTokens !== undefined ? { contextTokens } : {}),
@@ -879,6 +841,7 @@ export class PersistentDispatch {
       bundle.booting = false;
       bundle.slotWait = undefined;
     }
+    bundle.retireToolTurn ??= publishPumpToolTurn(session, bundle.live, bundle.fingerprint, plan);
     // The prompt is in the process now: record what this turn was handed.
     recordPumpTurnContext(session, sessionId, messageId, plan, messageOpts);
     // Told once the window is open, so a turn the process refused never ends
@@ -1335,27 +1298,7 @@ export class PersistentDispatch {
         this.clearBackgroundWork(key, bundle);
       },
       onStateChange: (change) => {
-        // `session.activeQuery` means "a turn is in flight", and on the resume
-        // path it is cleared in every turn's `finally`. A pump has no such
-        // frame, so the pump's own `running` edge is what arms and disarms it —
-        // one rule, driven by the state machine, so every exit is covered: the
-        // turn ending, the idle reap, a warm-ceiling reclaim, an eviction, a
-        // crash and shutdown, including the three the registry takes without
-        // telling this class.
-        //
-        // Leaving it armed between turns is not a cosmetic lie. `interruptQuery`
-        // escalates to `close()` when `interrupt()` rejects, so a Stop pressed
-        // on a warm IDLE session would answer "interrupted", destroy a perfectly
-        // healthy subprocess, and leave the session reporting `crashed`.
-        if (change.to === 'running') {
-          session.activeQuery = bundle.live;
-        } else if (session.activeQuery !== undefined) {
-          // Preserved as `lastQuery` exactly as the resume path preserves it, so
-          // post-turn control calls (`reloadPlugins`, the model probe) still
-          // have something to talk to.
-          session.lastQuery = session.activeQuery;
-          session.activeQuery = undefined;
-        }
+        observePumpToolTurnState(session, bundle, change);
         // A process DorkOS ends on purpose never reaches `onCrash`, so a turn
         // still open on it is closed here, at the edge, rather than left dark
         // for the stall watchdog (DOR-2681). Read through the bundle, not
@@ -1417,6 +1360,8 @@ export class PersistentDispatch {
     bundle.windows = new SessionTurnWindows({
       sessionId: key,
       pump: bundle.pump,
+      // An ask window closes once nobody is waited on (DOR-2698).
+      waitingOnPerson: () => isWaitingOnPerson(session, Date.now()),
       // A closing `result` naming a prompt DorkOS never sent is the CLI having
       // consumed one of its own, which is what a folded notification delivery
       // looks like from outside (spec `warm-process-lifecycle` D1). Clearing the
@@ -1473,6 +1418,11 @@ export class PersistentDispatch {
       pump: bundle.pump,
       windows: bundle.windows,
     });
+    // An ask raised with no turn open opens one, while this wiring is live (DOR-2698).
+    openTurnsForAsks(
+      session,
+      () => this.bundles.get(key) === bundle && bundle.windows.openForAsk()
+    );
 
     this.bundles.set(key, bundle);
     return bundle;

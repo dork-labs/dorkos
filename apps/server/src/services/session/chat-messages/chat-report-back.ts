@@ -27,7 +27,8 @@
  * waits too. It is not given up on: "holding" does not promise a later turn. A
  * delivery owed can expire with nothing following it, and a process can be
  * reclaimed with its shell inside it (DOR-3720: every such report was lost, and
- * nobody heard). So the report is checked on every {@link DEFER_RECHECK_MS}:
+ * nobody heard). So the report is checked on every {@link DEFER_RECHECK_MS}, a look the outbox
+ * worker hands back when the report is saved (its effect's `available_at`, DOR-5217):
  *
  * - a later turn ends first: that turn reports, and this one is dropped, falling
  *   back to its words only if the later turn said nothing;
@@ -58,6 +59,11 @@
  * once the seat is free. Nothing is posted into the room unless the seat's turn
  * posts one of the three project updates or an answer (DOR-4469).
  *
+ * A seat's old chat, after the seat moved to a fresh session, still answers for
+ * spin-offs started by the move. A spin-off started there later is that chat's
+ * own work: the seat refuses it, and it reports into the old chat as a chat
+ * message, like any spin-off (`takesReportsAsChat`, DOR-3753).
+ *
  * ## A report that cannot be delivered
  *
  * It is logged and tried again on {@link DELIVERY_RETRY_MS}, with the parent read
@@ -72,19 +78,23 @@ import type { HistoryMessage } from '@dorkos/shared/types';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
 import { logError, logger } from '../../../lib/logger.js';
 import { mergeMarks, NO_MARKS, type TurnMarks } from '../../core/turn-power/turn-marks.js';
-import type { ChatCaller, ChatMessageService } from './chat-message-service.js';
+import type { ChatMessageService } from './chat-message-service.js';
 import type { ChatMessageStore } from './chat-message-store.js';
 import type { HandoffOutboxStore } from '../../rooms/handoff/outbox/handoff-outbox-store.js';
+import type { ReportOutboxRow } from '../../rooms/handoff/outbox/report-outbox-store.js';
 import { lastTurnText } from './report-back/report-text.js';
 import { reasonOf } from './report-back/report-reason.js';
 import type { NotificationStoredWitness } from '../../notifications/notification-store.js';
 import { DurableReportBack } from './report-back/durable-report-back.js';
 import {
+  LOST_MESSAGE,
   SUMMARY,
   composeReport,
   type ReportNotice,
   type ReportReason,
 } from './report-back/report-words.js';
+import { deliverReport } from './report-back/deliver-report.js';
+import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-state.js';
 
 export { lastTurnText } from './report-back/report-text.js';
 export { reasonOf } from './report-back/report-reason.js';
@@ -100,9 +110,6 @@ export {
 
 /** How long after a turn ends the report reads the chat's words, so the runtime has written them. */
 export const REPORT_SETTLE_MS = 750;
-
-/** A stop the parent made within this long of a turn ending is the parent's own, not news. */
-const OWN_STOP_WINDOW_MS = 60_000;
 
 /** How often a report waiting on background work looks again. */
 export const DEFER_RECHECK_MS = 5_000;
@@ -237,6 +244,8 @@ export class ChatReportBack {
   stop(): void {
     this.stopped = true;
     this.deferred.clear();
+    // Waiting reports this boot holds go to the next boot (or the next producer) at once.
+    this.deps.outbox?.reports.letGo();
   }
 
   constructor(private readonly deps: ChatReportBackDeps) {
@@ -261,70 +270,89 @@ export class ChatReportBack {
     if (!journal || this.stopped) return;
     const rows = journal.recover(this.now());
     await this.durable.flushNotices();
-    await Promise.all(
-      rows.map(async (row) => {
-        if (this.stopped) return;
-        const saved = journal.decode(row);
-        const target = this.deps.reportTargetOf(row.sourceSessionId);
-        if (!target) {
-          journal.finish(row.id, 'declined', this.now(), 'The report has no parent.');
-          return;
-        }
-        if (row.state === 'ready' && saved.message !== undefined) {
-          if (saved.retryAt !== undefined)
-            await this.delay(Math.max(0, saved.retryAt - this.now()));
-          if (this.stopped) return;
-          await this.durable.deliverSaved(row, saved, target.parentSessionId);
-        } else if (saved.kind === 'startup') {
-          await this.report(
-            row.sourceSessionId,
-            target,
-            saved.reason,
-            saved.marks,
-            '',
-            saved.detail,
-            row.id
-          );
-        } else if (saved.kind === 'waiting') {
-          // The old ask may have been answered while the server was down.
-          if (this.deps.statusOf(row.sourceSessionId)?.lifecycle !== 'blocked') {
-            journal.finish(row.id, 'delivered', this.now());
-          } else
-            await this.report(
-              row.sourceSessionId,
-              target,
-              'needs-you',
-              saved.marks,
-              lastTurnText(await this.deps.history(row.sourceSessionId).catch(() => [])),
-              saved.detail,
-              row.id
-            );
-        } else if (row.state === 'deferred' || saved.reason === 'finished') {
-          const entry: DeferredReport = { ...saved, jobId: row.id };
-          this.deferred.set(row.sourceSessionId, entry);
-          await this.recheck(row.sourceSessionId, entry);
-        } else {
-          await this.completeTurn(
-            row.sourceSessionId,
-            target,
-            saved.reason,
-            saved.window,
-            saved.marks,
-            saved.earliestFrom !== undefined
-              ? {
-                  window: saved.window,
-                  earliestFrom: saved.earliestFrom,
-                  marks: saved.marks,
-                  since: saved.since,
-                }
-              : undefined,
-            row.id,
-            saved.detail
-          );
-        }
-      })
-    );
+    await Promise.all(rows.map((row) => this.replaySaved(row)));
     await this.durable.flushNotices();
+  }
+
+  /**
+   * Carry out a saved, waiting report this boot now holds: one recovery found, or one the outbox
+   * worker handed back (`report-lease-owner.ts`, DOR-5217).
+   */
+  async replaySaved(row: ReportOutboxRow): Promise<void> {
+    const journal = this.deps.outbox?.reports;
+    if (!journal || this.stopped) return;
+    const saved = journal.decode(row);
+    const target = this.deps.reportTargetOf(row.sourceSessionId);
+    if (!target) {
+      journal.finish(row.id, 'declined', this.now(), 'The report has no parent.');
+      return;
+    }
+    if (row.state === 'ready' && saved.message !== undefined) {
+      if (saved.retryAt !== undefined) await this.delay(Math.max(0, saved.retryAt - this.now()));
+      if (this.stopped) return;
+      await this.durable.deliverSaved(row, saved, target.parentSessionId);
+    } else if (saved.kind === 'startup') {
+      await this.report(
+        row.sourceSessionId,
+        target,
+        saved.reason,
+        saved.marks,
+        '',
+        saved.detail,
+        row.id
+      );
+    } else if (saved.kind === 'waiting') {
+      // The old ask may have been answered while the server was down.
+      if (this.deps.statusOf(row.sourceSessionId)?.lifecycle !== 'blocked') {
+        journal.finish(row.id, 'delivered', this.now());
+      } else
+        await this.report(
+          row.sourceSessionId,
+          target,
+          'needs-you',
+          saved.marks,
+          lastTurnText(await this.deps.history(row.sourceSessionId).catch(() => [])),
+          saved.detail,
+          row.id
+        );
+    } else if (row.state === 'deferred' || saved.reason === 'finished') {
+      const entry: DeferredReport = { ...saved, jobId: row.id };
+      this.deferred.set(row.sourceSessionId, entry);
+      await this.recheck(row.sourceSessionId, entry);
+    } else {
+      await this.completeTurn(
+        row.sourceSessionId,
+        target,
+        saved.reason,
+        saved.window,
+        saved.marks,
+        saved.earliestFrom !== undefined
+          ? {
+              window: saved.window,
+              earliestFrom: saved.earliestFrom,
+              marks: saved.marks,
+              since: saved.since,
+            }
+          : undefined,
+        row.id,
+        saved.detail
+      );
+    }
+  }
+
+  /** Send the Inbox notices of reports that ended undelivered. */
+  flushNotices(): Promise<void> {
+    return this.durable.flushNotices();
+  }
+
+  /** Look again now at a report this boot keeps waiting, when the worker's look fell due. */
+  recheckSaved(row: ReportOutboxRow): boolean {
+    const entry = this.deferred.get(row.sourceSessionId);
+    if (this.stopped || entry?.jobId !== row.id) return false;
+    void this.recheck(row.sourceSessionId, entry).catch((err: unknown) =>
+      logger.warn('[chat report-back] a waiting report could not be checked', logError(err))
+    );
+    return true;
   }
 
   /**
@@ -389,7 +417,7 @@ export class ChatReportBack {
     ended: SessionStatus | null = null
   ): Promise<ReportReason | null> {
     const earliestFrom = earlier?.earliestFrom ?? earlier?.window.from;
-    const holding = reason === 'finished' && (await this.isHolding(sessionId, ended));
+    const holding = reason === 'finished' && (await isHolding(this.deps, sessionId, ended));
     if (this.stopped) return null;
     if (holding) {
       this.defer(sessionId, {
@@ -401,7 +429,10 @@ export class ChatReportBack {
       });
       return null;
     }
-    if (reason === 'stopped' && this.stoppedByParent(sessionId, target.parentSessionId)) {
+    if (
+      reason === 'stopped' &&
+      stoppedByParent(this.deps, this.now(), sessionId, target.parentSessionId)
+    ) {
       if (jobId) this.deps.outbox?.reports.finish(jobId, 'delivered', this.now());
       return null;
     }
@@ -460,22 +491,45 @@ export class ChatReportBack {
       );
   }
 
+  /**
+   * A message another chat sent here was lost to a restart before this chat
+   * read it (spec `turns-survive-restarts` §7.3, step 4): its sender gets one
+   * report, through the same delivery and retry path. Saved to the outbox when
+   * the sender is this chat's parent, the one relation the outbox holds; sent
+   * live to any other sender.
+   *
+   * @param sessionId - The chat the message was sent to.
+   * @param senderSessionId - The chat that sent it.
+   * @param messageId - The message, by its queue row's id: the saved report's key.
+   */
+  async onMessageLost(
+    sessionId: string,
+    senderSessionId: string,
+    messageId: string
+  ): Promise<void> {
+    if (this.stopped) return;
+    const target = { parentSessionId: senderSessionId };
+    const marks = this.marksOfTurn(sessionId);
+    const parent = this.deps.reportTargetOf(sessionId)?.parentSessionId === senderSessionId;
+    const job = parent
+      ? this.durable.save(
+          sessionId,
+          target,
+          'failed',
+          marks,
+          {},
+          'startup',
+          LOST_MESSAGE,
+          `lost:${messageId}`
+        )
+      : undefined;
+    if (job && job.state !== 'collecting') return;
+    await this.report(sessionId, target, 'failed', marks, '', LOST_MESSAGE, job?.id, true);
+  }
+
   /** The marks the chat's latest turn carries. */
   private marksOfTurn(sessionId: string): TurnMarks {
     return this.deps.marksOfTurn?.(sessionId) ?? NO_MARKS;
-  }
-
-  /** Whether the chat still holds a helper or background work. */
-  private async isHolding(sessionId: string, status: SessionStatus | null): Promise<boolean> {
-    if ((status?.runningSubagentCount ?? 0) > 0) return true;
-    return this.deps.holdsBackgroundWork(sessionId).catch(() => false);
-  }
-
-  /** Whether more may still come on this chat: a turn open, or work held. */
-  private async isBusy(sessionId: string): Promise<boolean> {
-    const status = this.deps.statusOf(sessionId);
-    if (status?.lifecycle === 'streaming' || status?.lifecycle === 'blocked') return true;
-    return this.isHolding(sessionId, status);
   }
 
   /** Make a report wait, and start looking again. */
@@ -499,8 +553,10 @@ export class ChatReportBack {
     this.recheckLater(sessionId, entry);
   }
 
-  /** Look at a waiting report again after {@link DEFER_RECHECK_MS}. */
+  /** Look at a waiting report again after {@link DEFER_RECHECK_MS}: the worker's, when it is saved. */
   private recheckLater(sessionId: string, entry: DeferredReport): void {
+    const at = this.now() + DEFER_RECHECK_MS;
+    if (entry.jobId && this.deps.outbox?.reports.later(entry.jobId, at)) return;
     this.later(DEFER_RECHECK_MS, () => {
       void this.recheck(sessionId, entry).catch((err: unknown) =>
         logger.warn('[chat report-back] a waiting report could not be checked', {
@@ -520,13 +576,13 @@ export class ChatReportBack {
   private async recheck(sessionId: string, entry: DeferredReport): Promise<void> {
     if (this.stopped || this.deferred.get(sessionId) !== entry) return;
     const overdue = this.now() - entry.since >= DEFER_MAX_MS;
-    let busy = await this.isBusy(sessionId);
+    let busy = await isBusy(this.deps, sessionId);
     if (busy && !overdue) return this.recheckLater(sessionId, entry);
     // A delivery segment clears the debt a moment before its turn shows as open,
     // so "released" is only believed once it has stayed true through the settle.
     await this.delay(REPORT_SETTLE_MS);
     if (this.stopped || this.deferred.get(sessionId) !== entry) return;
-    busy = await this.isBusy(sessionId);
+    busy = await isBusy(this.deps, sessionId);
     // A turn can end during that await too.
     if (this.stopped || this.deferred.get(sessionId) !== entry) return;
     if (busy && !overdue) return this.recheckLater(sessionId, entry);
@@ -601,21 +657,10 @@ export class ChatReportBack {
   }
 
   /**
-   * Whether the parent itself stopped this chat just now: with `chat_stop`,
-   * or by sending it a message with `delivery: 'interrupt'`.
-   */
-  private stoppedByParent(sessionId: string, parentSessionId: string): boolean {
-    const recent = (iso: string) => this.now() - Date.parse(iso) < OWN_STOP_WINDOW_MS;
-    const stop = this.deps.store.listStopsOf(sessionId).at(-1);
-    if (stop && stop.fromSessionId === parentSessionId && recent(stop.createdAt)) return true;
-    const interrupt = this.deps.store.latestInterruptFrom(parentSessionId, sessionId);
-    return interrupt !== undefined && recent(interrupt.createdAt);
-  }
-
-  /**
    * Send one report, from the spin-off to its parent, trying again when it
    * cannot be delivered. Never throws. Every try carries the marks read when the
    * turn ended: the chat's next turn may have none, and these words are still marked.
+   * `toTarget` keeps every try on `target` rather than reading the chat's parent afresh.
    */
   private async report(
     sessionId: string,
@@ -624,7 +669,8 @@ export class ChatReportBack {
     marks: TurnMarks,
     text: string,
     detail?: string,
-    jobId?: string
+    jobId?: string,
+    toTarget = false
   ): Promise<void> {
     if (this.stopped) return;
     const message = composeReport(reason, text, detail);
@@ -640,9 +686,17 @@ export class ChatReportBack {
     }
     for (let attempt = 0; !this.stopped; attempt += 1) {
       // Read afresh: a parent carried to another account while this waited gets it there.
-      const parent = (this.deps.reportTargetOf(sessionId) ?? target).parentSessionId;
+      const parent = (toTarget ? target : (this.deps.reportTargetOf(sessionId) ?? target))
+        .parentSessionId;
       try {
-        await this.deliver(sessionId, parent, reason, marks, message);
+        await deliverReport(this.deps, {
+          sessionId,
+          parent,
+          reason,
+          marks,
+          message,
+          outsideWords: this.durable.fallbackOutsideWords(),
+        });
         return;
       } catch (err) {
         const wait = DELIVERY_RETRY_MS[attempt];
@@ -668,43 +722,5 @@ export class ChatReportBack {
         await this.delay(wait);
       }
     }
-  }
-
-  /** One try at a report. Throws when it did not land. */
-  private async deliver(
-    sessionId: string,
-    parent: string,
-    reason: ReportNotice,
-    marks: TurnMarks,
-    message: string
-  ): Promise<void> {
-    const agentPath = await this.deps.agentPathOf(sessionId).catch(() => null);
-    if (!agentPath) throw new Error('The chat has no agent home to report as.');
-    // A room's seat gets the report as a turn of its own, never through chat_send's seat path,
-    // which leaves a note in the room and is refused in a bridged room (DOR-4472).
-    const toSeat = this.deps.toRoomSeat;
-    if (
-      toSeat &&
-      (await toSeat(parent, {
-        fromSessionId: sessionId,
-        fromAgentPath: agentPath,
-        text: message,
-        marks,
-        ...(this.durable.fallbackOutsideWords() ? { outsideWords: true } : {}),
-      }))
-    ) {
-      return;
-    }
-    const caller: ChatCaller = {
-      sessionId,
-      agentPath,
-      marksAtTurnEnd: marks,
-      ...(this.durable.fallbackOutsideWords() ? { outsideWordsAtTurnEnd: true } : {}),
-    };
-    await this.deps.service.send(
-      caller,
-      { to: parent, message, summary: SUMMARY[reason] },
-      'report'
-    );
   }
 }

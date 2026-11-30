@@ -2,9 +2,10 @@
  * The one error shape the DorkOS API answers a failed request with: an RFC 9457
  * problem document, served as `application/problem+json`.
  *
- * This file holds the shape and the stable list of failure codes, and nothing
- * that sends a response, so the web client and the desktop shell can read a
- * refusal without pulling in a server framework. The server sends one through
+ * This file holds the shape and the stable list of failure codes (the codes
+ * themselves are in `./problem-codes/`), and nothing that sends a response,
+ * so the web client and the desktop shell can read a refusal without pulling
+ * in a server framework. The server sends one through
  * `problem()` and `validationProblem()` in `@dorkos/http-kit`.
  *
  * The fields follow the DorkOS Cloud contract's `ProblemSchema`
@@ -21,6 +22,7 @@
  * @module shared/problem
  */
 import { z } from 'zod';
+import { ALL_PROBLEM_CODES, type ProblemCodeDefinition } from './problem-codes/index.js';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
@@ -28,15 +30,7 @@ extendZodWithOpenApiOnce();
 /** The media type a problem document is served as (RFC 9457 §3). */
 export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
 
-/** One failure code, with the status and title a response carries by default. */
-export interface ProblemCodeDefinition {
-  /** The machine-readable code, `lower_snake`. */
-  readonly code: string;
-  /** The HTTP status a response with this code carries unless the sender says otherwise. */
-  readonly status: number;
-  /** A short summary, safe to show a person. The same for every occurrence of the code. */
-  readonly title: string;
-}
+export type { ProblemCodeDefinition } from './problem-codes/index.js';
 
 /**
  * Every failure code the API can answer with, each with its default status and
@@ -45,205 +39,10 @@ export interface ProblemCodeDefinition {
  * Seeded from the codes the server's routes answer with today (most of them in
  * `SCREAMING_CASE` until DOR-4979 moves the routes to this shape). Codes the
  * DorkOS Cloud contract also names keep its spelling.
+ *
+ * The codes live in `./problem-codes/`, one file per group.
  */
-export const PROBLEM_CODE_LIST = [
-  // Who is asking.
-  { code: 'unauthenticated', status: 401, title: 'Sign in to DorkOS to continue.' },
-  {
-    code: 'person_session_required',
-    status: 401,
-    title: 'Enter your password to confirm it’s you.',
-  },
-  {
-    code: 'agent_identity_unverified',
-    status: 401,
-    title: 'DorkOS couldn’t confirm which agent sent this.',
-  },
-  { code: 'step_up_required', status: 428, title: 'Confirm it’s you to continue.' },
-  { code: 'forbidden', status: 403, title: 'This account isn’t allowed to do that.' },
-  /** The caller is signed in, as an account that does not own this DorkOS. */
-  { code: 'owner_only', status: 403, title: 'Only the owner of this DorkOS can do that.' },
-  /**
-   * Only the operator may: the owner, in person, at the computer DorkOS runs
-   * on. An agent, another device (the tunnel, a remote link) or another
-   * member is refused. Doing it there, as the owner, fixes it.
-   */
-  { code: 'operator_only', status: 403, title: 'Only the person at this computer can do that.' },
-  /**
-   * Any person may, and the caller is not one: an agent, a page from another
-   * site, or a caller without a person's sign-in while login is on. A person
-   * in the app fixes it.
-   */
-  { code: 'person_only', status: 403, title: 'Only a person can do that, not an agent.' },
-  {
-    code: 'not_from_wifi',
-    status: 403,
-    title: 'This can’t be done from another device on your network.',
-  },
-  { code: 'origin_not_allowed', status: 403, title: 'This page isn’t allowed to call DorkOS.' },
-  { code: 'host_not_allowed', status: 403, title: 'This address isn’t allowed to reach DorkOS.' },
-  {
-    code: 'outside_boundary',
-    status: 403,
-    title: 'That path is outside the folders DorkOS may use.',
-  },
-  // The request itself.
-  /** The body could not be parsed at all: broken JSON, a cut-off form. */
-  { code: 'malformed_request', status: 400, title: 'The request body couldn’t be read.' },
-  /**
-   * The body was read, and failed the route's checks (its schema). `detail`
-   * names the first field and what was wrong with it; `issues` lists them all.
-   */
-  { code: 'invalid_request', status: 400, title: 'The request didn’t pass its checks.' },
-  { code: 'request_too_large', status: 413, title: 'The request is over the size limit.' },
-  { code: 'unsupported_media_type', status: 415, title: 'DorkOS can’t read that kind of content.' },
-  { code: 'not_found', status: 404, title: 'That doesn’t exist here.' },
-  { code: 'session_not_found', status: 404, title: 'That chat wasn’t found.' },
-  { code: 'unknown_capability', status: 404, title: 'That action doesn’t exist.' },
-  // The state it met.
-  { code: 'conflict', status: 409, title: 'That clashes with a change made meanwhile.' },
-  { code: 'session_locked', status: 409, title: 'This chat is busy with another reply.' },
-  /**
-   * Refused until a person approves. A refusal, so 403: the capability gate's
-   * `approval_required` is a held request (a `202` body), never a problem.
-   */
-  { code: 'needs_approval', status: 403, title: 'This waits for a person to approve it.' },
-  /**
-   * What the caller was shown (a card, a review, a disclosure, a folder's
-   * description) changed before its answer arrived. Look again, then answer.
-   */
-  { code: 'precondition_failed', status: 412, title: 'Something changed since you last looked.' },
-  /**
-   * The question, approval or offer was answered, withdrawn or closed before
-   * this answer arrived. Nothing to do: treat it as settled.
-   */
-  { code: 'already_resolved', status: 409, title: 'This was already settled.' },
-  /** Look at what this brings (a template, a workspace's commands) first, then confirm. */
-  { code: 'needs_review', status: 409, title: 'Look at what this brings first.' },
-  { code: 'rate_limited', status: 429, title: 'Too many requests. Wait a moment, then try again.' },
-  // The server's own faults.
-  { code: 'internal_error', status: 500, title: 'DorkOS hit an error on its side.' },
-  /** A chat pinned to an agent program this computer is not running. */
-  {
-    code: 'runtime_not_available',
-    status: 503,
-    title: 'This chat’s program isn’t running on this computer.',
-  },
-  {
-    code: 'temporarily_unavailable',
-    status: 503,
-    title: 'That’s not available right now. Try again soon.',
-  },
-  /** The path exists, and does not answer that HTTP method. */
-  { code: 'method_not_allowed', status: 405, title: 'That method isn’t allowed here.' },
-  /** A person was asked, and said no. */
-  { code: 'declined', status: 403, title: 'A person said no to this.' },
-  /** A remote DorkOS fetches from (a git host, a package feed) failed or didn’t answer. */
-  { code: 'upstream_unavailable', status: 502, title: 'A remote source didn’t answer. Try again.' },
-  /** Something an agent's running turn blocks: asked before that turn ended. */
-  { code: 'outside_turn', status: 403, title: 'Wait until the agent’s turn ends.' },
-  // Mini apps (extensions) and their calls.
-  /** The mini app is turned off, or stopped: turn it on first. */
-  { code: 'not_running', status: 409, title: 'That mini app isn’t running.' },
-  /** A mini app asked for a room the person did not pick for it: pick it in Settings. */
-  { code: 'room_not_allowed', status: 403, title: 'This mini app may not use that room.' },
-  /** A forward named no agent the person allowed: pick one first. */
-  { code: 'no_agent', status: 409, title: 'Pick an agent for this mini app first.' },
-  /** A call between apps carried a token this server no longer knows: ask for a new one. */
-  { code: 'caller_token_invalid', status: 403, title: 'Ask for a new caller token.' },
-  /** The server is gone, and its saved key could not be deleted. */
-  { code: 'secret_left', status: 500, title: 'The server is gone, but its saved key stayed.' },
-  // The person's own browser.
-  /** A sign-in is open in the browser: finish it first. */
-  { code: 'signing_in', status: 409, title: 'Finish signing in first.' },
-  /** A Back or Forward would open a page DorkOS doesn't open here, so the browser stayed. */
-  { code: 'history_refused', status: 409, title: 'DorkOS doesn’t open that page here.' },
-  // Chats: messages, questions, recordings and the chat's canvas.
-  { code: 'agent_paused', status: 409, title: 'This agent is paused.' },
-  {
-    code: 'room_session_moved',
-    status: 409,
-    title: 'This conversation runs in the room’s files now.',
-  },
-  { code: 'desk_not_own', status: 409, title: 'That place isn’t yours to run a chat in.' },
-  { code: 'protected_folder', status: 403, title: 'That folder is protected. Choose another one.' },
-  { code: 'queued_message_not_found', status: 404, title: 'That message isn’t waiting anymore.' },
-  { code: 'queued_message_launching', status: 409, title: 'That message is already starting.' },
-  { code: 'task_not_running', status: 409, title: 'That task isn’t running.' },
-  { code: 'not_supported', status: 501, title: 'This chat’s program can’t do that.' },
-  {
-    code: 'account_not_allowed_here',
-    status: 409,
-    title: 'That account can’t work in this project.',
-  },
-  { code: 'expired', status: 410, title: 'That took too long. Start again.' },
-  // Rooms, direct chats, read state and profiles.
-  { code: 'room_not_found', status: 404, title: 'That room doesn’t exist, or you’re not in it.' },
-  { code: 'room_archived', status: 409, title: 'This room is archived.' },
-  { code: 'slug_taken', status: 409, title: 'That channel name is taken.' },
-  { code: 'handle_taken', status: 409, title: 'That handle is taken.' },
-  { code: 'handle_reserved', status: 409, title: 'That handle is kept for someone else.' },
-  { code: 'handle_lookalike', status: 409, title: 'That handle looks too much like another one.' },
-  { code: 'invalid_handle', status: 400, title: 'That handle can’t be used.' },
-  {
-    code: 'identity_not_external',
-    status: 400,
-    title: 'Only an account on another chat platform can be linked.',
-  },
-  { code: 'chat_already_bound', status: 409, title: 'Another agent already answers that chat.' },
-  { code: 'avatar_missing', status: 400, title: 'No photo came through.' },
-  { code: 'avatar_type_unsupported', status: 415, title: 'That file isn’t a PNG, JPEG or WebP.' },
-  { code: 'attachment_not_found', status: 404, title: 'That file isn’t in this room.' },
-  { code: 'room_repo_exists', status: 409, title: 'This room already has files of its own.' },
-  { code: 'room_repos_disabled', status: 409, title: 'Room files are turned off here.' },
-  {
-    code: 'room_repo_git_unavailable',
-    status: 409,
-    title: 'Room files need git, and it isn’t installed.',
-  },
-  { code: 'room_has_no_repo', status: 409, title: 'This room has no files of its own.' },
-  { code: 'room_file_path_invalid', status: 400, title: 'That name can’t be used in room files.' },
-  { code: 'room_file_not_found', status: 404, title: 'That isn’t in the room’s files.' },
-  { code: 'room_file_not_readable', status: 400, title: 'That can’t be opened or changed here.' },
-  { code: 'room_file_not_text', status: 400, title: 'That file isn’t plain text.' },
-  {
-    code: 'room_file_exists',
-    status: 409,
-    title: 'Something in the room’s files already has that name.',
-  },
-  { code: 'room_upload_too_many_files', status: 400, title: 'Too many files in one upload.' },
-  {
-    code: 'file_changed',
-    status: 409,
-    title: 'Somebody changed these files since you opened them.',
-  },
-  {
-    code: 'main_checkout_dirty',
-    status: 409,
-    title: 'The room’s files were changed outside DorkOS.',
-  },
-  {
-    code: 'room_repo_config_unsafe',
-    status: 409,
-    title: 'The room’s git settings could run a program.',
-  },
-  { code: 'file_too_large', status: 409, title: 'A file is bigger than this room allows.' },
-  { code: 'repo_cap_exceeded', status: 409, title: 'This room’s files are full.' },
-  { code: 'merge_in_flight', status: 429, title: 'Another merge is running here. Try again soon.' },
-  // Agents, the team, workspaces, terminals, diffs and the rest.
-  { code: 'reports_to_cycle', status: 400, title: 'That would make someone report to themselves.' },
-  { code: 'terminal_limit', status: 429, title: 'Too many terminals are open.' },
-  { code: 'too_large', status: 413, title: 'That file is too large to open here.' },
-  { code: 'not_a_file', status: 400, title: 'That path is a folder, not a file.' },
-  { code: 'binary_file', status: 415, title: 'That file isn’t text.' },
-  // Tasks, to-dos, the work queue and settings.
-  {
-    code: 'schedule_package_owned',
-    status: 409,
-    title: 'A package owns this scheduled task, so it can’t be changed here.',
-  },
-  { code: 'past_due', status: 400, title: 'That time has already passed.' },
-] as const satisfies readonly ProblemCodeDefinition[];
+export const PROBLEM_CODE_LIST = ALL_PROBLEM_CODES;
 
 /** A failure code from {@link PROBLEM_CODE_LIST}. */
 export type ProblemCode = (typeof PROBLEM_CODE_LIST)[number]['code'];
@@ -370,17 +169,25 @@ export interface ErrorBodyReading {
   retryAfterMs?: number;
 }
 
-/** Whether a value is a validation failure in Zod's flattened form. */
-function isFlattenedIssues(value: unknown): value is ProblemIssues {
-  return ProblemIssuesSchema.safeParse(value).success;
-}
+/**
+ * The codes of the few failed answers that are not problem documents on
+ * purpose, and that every client still reads (ADR 261123-170831): the login
+ * gate's `401` (`AUTH_REQUIRED`), and the `428`s that hold an action for a
+ * person, a step-up (`step_up_required`, `./step-up.ts`) and a passkey check
+ * (`PASSKEY_CHECK_REQUIRED`, `./signed-in-devices.ts`). Each says its sentence
+ * in `error` and names itself in `code`.
+ */
+const HELD_AND_GATE_CODES: ReadonlySet<string> = new Set([
+  'AUTH_REQUIRED',
+  'step_up_required',
+  'PASSKEY_CHECK_REQUIRED',
+]);
 
 /**
- * Read a failed response's parsed JSON body: a problem document first
- * (`detail`, else `title`), then the old `{ error, code, details }` shape.
- *
- * The old shape is read only while DOR-4979 moves the routes over, folder by
- * folder; the series' last change removes that branch.
+ * Read a failed response's parsed JSON body: a problem document (`detail`,
+ * else `title`), or one of the few answers that are not problems on purpose
+ * (the login gate, a held step-up or passkey check). Any other body says
+ * nothing a client may rely on, so it reads as the fallback.
  *
  * @param body - The parsed body, of unknown shape (or nothing, when it was not JSON).
  * @param fallbackMessage - The message when the body says none, such as `HTTP 500`.
@@ -396,17 +203,10 @@ export function readErrorBody(body: unknown, fallbackMessage: string): ErrorBody
       ...(body.retryAfterMs === undefined ? {} : { retryAfterMs: body.retryAfterMs }),
     };
   }
-  if (typeof body !== 'object' || body === null) return { message: fallbackMessage };
-  const old = body as { error?: unknown; message?: unknown; code?: unknown; details?: unknown };
-  const message =
-    typeof old.error === 'string' && old.error !== ''
-      ? old.error
-      : typeof old.message === 'string' && old.message !== ''
-        ? old.message
-        : fallbackMessage;
-  return {
-    message,
-    ...(typeof old.code === 'string' ? { code: old.code } : {}),
-    ...(isFlattenedIssues(old.details) ? { issues: old.details } : {}),
-  };
+  const held = body as { error?: unknown; code?: unknown } | null | undefined;
+  if (typeof held?.code !== 'string' || !HELD_AND_GATE_CODES.has(held.code)) {
+    return { message: fallbackMessage };
+  }
+  const said = typeof held.error === 'string' && held.error !== '' ? held.error : fallbackMessage;
+  return { message: said, code: held.code };
 }

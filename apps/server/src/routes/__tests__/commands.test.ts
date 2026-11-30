@@ -101,6 +101,8 @@ vi.mock('../../services/core/runtime-registry.js', () => ({
   runtimeRegistry: {
     computerRuntimeForAgentPath: () => undefined,
     getNativeSessionCwd: vi.fn(() => null),
+    // The agent the server recorded for a chat (`sessionAgentById` before the database is wired).
+    getSessionAgentPath: vi.fn(async () => null),
     getDefault: vi.fn(() => mockRuntime),
     has: vi.fn((type: string) => type in RUNTIMES),
     get: vi.fn((type: string) => RUNTIMES[type] ?? mockRuntime),
@@ -170,7 +172,29 @@ describe('Commands Routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.commands).toHaveLength(1);
       expect(res.body.commands[0].fullCommand).toBe('/daily:plan');
-      expect(mockGetCommands).toHaveBeenCalledWith(false, undefined);
+      expect(mockGetCommands).toHaveBeenCalledWith(false, undefined, undefined);
+    });
+
+    it('pages in the registry’s own order, and refuses a cursor from another folder', async () => {
+      const entry = (name: string) => ({ fullCommand: `/${name}`, description: name });
+      mockGetCommands.mockResolvedValue({
+        commands: ['zeta', 'alpha', 'mid'].map(entry),
+        lastScanned: '2024-01-01T00:00:00.000Z',
+      });
+      const first = await request(testServer).get('/api/commands?limit=2');
+      expect(first.body.lastScanned).toBe('2024-01-01T00:00:00.000Z');
+      const next = await request(testServer)
+        .get('/api/commands')
+        .query({ limit: 2, cursor: first.body.nextCursor });
+      const names = [...first.body.commands, ...next.body.commands].map(
+        (c: { fullCommand: string }) => c.fullCommand
+      );
+      expect(names).toEqual(['/zeta', '/alpha', '/mid']);
+      expect(next.body.nextCursor).toBeNull();
+      const elsewhere = await request(testServer)
+        .get('/api/commands')
+        .query({ cwd: '/mock/home/other', cursor: first.body.nextCursor });
+      expect(elsewhere.status).toBe(400);
     });
 
     it('passes refresh=true to registry', async () => {
@@ -178,7 +202,7 @@ describe('Commands Routes', () => {
 
       const res = await request(testServer).get('/api/commands?refresh=true');
       expect(res.status).toBe(200);
-      expect(mockGetCommands).toHaveBeenCalledWith(true, undefined);
+      expect(mockGetCommands).toHaveBeenCalledWith(true, undefined, undefined);
     });
 
     it('returns empty when no commands exist', async () => {
@@ -244,7 +268,7 @@ describe('Commands Routes', () => {
       const res = await request(testServer).get('/api/commands').query({ cwd: '/etc/shadow' });
 
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('OUTSIDE_BOUNDARY');
+      expect(res.body.code).toBe('outside_boundary');
     });
   });
 
@@ -268,6 +292,29 @@ describe('Commands Routes', () => {
       expect(runtimeRegistry.resolveForSession).toHaveBeenCalledWith(CLAUDE_SESSION);
       expect(mockGetCommands).toHaveBeenCalled();
       expect(mockTestModeGetCommands).not.toHaveBeenCalled();
+    });
+
+    it('hands the runtime the agent the server recorded for the session, never one the request names (DOR-5250)', async () => {
+      mockGetCommands.mockResolvedValue({ commands: [], lastScanned: '2024-01-01' });
+      vi.mocked(runtimeRegistry.getSessionAgentPath).mockResolvedValueOnce('/agents/ana');
+
+      const res = await request(testServer)
+        .get('/api/commands')
+        .query({ sessionId: CLAUDE_SESSION, cwd: '/work/site', agentPath: '/agents/bo' });
+      expect(res.status).toBe(200);
+      expect(runtimeRegistry.getSessionAgentPath).toHaveBeenCalledWith(CLAUDE_SESSION);
+      expect(mockGetCommands).toHaveBeenCalledWith(false, '/work/site', '/agents/ana');
+    });
+
+    it('still lists the folder’s commands when the session’s agent can’t be read', async () => {
+      mockGetCommands.mockResolvedValue({ commands: [], lastScanned: '2024-01-01' });
+      vi.mocked(runtimeRegistry.getSessionAgentPath).mockRejectedValueOnce(new Error('db gone'));
+
+      const res = await request(testServer)
+        .get('/api/commands')
+        .query({ sessionId: CLAUDE_SESSION, cwd: '/work/site' });
+      expect(res.status).toBe(200);
+      expect(mockGetCommands).toHaveBeenCalledWith(false, '/work/site', undefined);
     });
 
     it('resolves the test-mode runtime for a test-mode session', async () => {
@@ -317,7 +364,8 @@ describe('Commands Routes', () => {
         .get('/api/commands')
         .query({ runtime: 'bogus-runtime' });
       expect(res.status).toBe(400);
-      expect(res.body.error).toMatch(/unknown runtime/i);
+      expect(res.body.code).toBe('invalid_request');
+      expect(res.body.detail).toBe('No agent program by that name runs here.');
       expect(runtimeRegistry.get).not.toHaveBeenCalled();
       expect(runtimeRegistry.resolveForSession).not.toHaveBeenCalled();
     });

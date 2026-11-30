@@ -14,7 +14,7 @@ import { AccountsAccessContext } from '../shared/accounts-access-context.js';
  *
  * @module services/runtimes/claude-code/claude-code-runtime
  */
-import { runtimeEnvironment } from '../shared/runtime-environment-config.js';
+import { childEnvironment } from '../shared/runtime-environment-config.js';
 import { setAccountProbeBinaryResolver } from './accounts/account-probe.js';
 import path from 'path';
 import { renameSession as sdkRenameSession, query } from '@anthropic-ai/claude-agent-sdk';
@@ -84,7 +84,6 @@ import {
   resolveActiveClaudeRoot,
   resolveLaunchAccountRoot,
   accountIdForRoot,
-  type LaunchAccountResolution,
 } from './claude-config-dir.js';
 import { isCreditsClaudeRoot } from './credits-root.js';
 import {
@@ -110,18 +109,17 @@ import { attachTranscriptImages } from './media-capture.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
 import { SessionPumpRegistry } from './sessions/session-pump-registry.js';
 import { CommandRegistryService } from './tooling/command-registry.js';
+import { commandsKeyFor, commandsWithHome, knownCommands } from './tooling/home-skills-folder.js';
 import { executeSdkQuery } from './messaging/message-sender.js';
 import type { McpServerFactory, MessageSenderOpts } from './messaging/message-sender-shared.js';
 import { PersistentDispatch } from './sessions/persistent-dispatch.js';
 import { BackgroundWorkLedger } from './messaging/background-work-ledger.js';
 import { watchSessionList } from './sessions/session-list-watcher.js';
-import {
-  homeOf,
-  readHomeManifest,
-  resolveAgentHome,
-  turnAgentOf,
-} from '../../core/agent-identity/index.js';
+import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
+import type { RelayConnectionsSource as RelayFacts } from '@dorkos/shared/agent-facts';
+import { runtimeFacts } from '../agent-facts.js';
 import { projectOfFolder } from '../../core/usage/account-eligibility.js';
+import type { LaunchAccountResolution } from '../../core/usage/account-eligibility.js';
 import { accountUnlessHeld, checkClaudeLaunchAccount } from './launch-account-check.js';
 import { getOrCreateProjector, streamGenerationOf } from '../../session/index.js';
 import { peekLiveProjector } from './live-projector.js';
@@ -138,7 +136,7 @@ import type { McpAuthEvidencePort } from '../../mesh/mcp-revocation.js';
 export type PluginReloadActivityPort = (entry: PaidPluginReload) => void;
 import type { SessionStateProjector } from '../../session/index.js';
 import type { ConnectorRuntimeTools } from '../connector-tools.js';
-import type { RevokeConnectorTurnReason } from '../../connectors/runtime-principal-port.js';
+import type { RevokeConnectorTurnReason } from '../../core/connections-lease/index.js';
 import { claudeConnectorTurn } from './connector-turn-context.js';
 import { broadcastCommandsChanged } from './tooling/commands-changed-broadcast.js';
 import { overlayClaudeCodeHistory } from './history/claude-code-history-overlays.js';
@@ -242,9 +240,9 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   private readonly accountsAccess = new AccountsAccessContext();
   private mcpAuthEvidence: McpAuthEvidencePort | undefined;
   private pluginReloadActivity: PluginReloadActivityPort | undefined;
-  private bindingRouter: import('../../relay/binding-router.js').BindingRouter | undefined;
-  private bindingStore: import('../../relay/binding-store.js').BindingStore | undefined;
-  private adapterManager: import('../../relay/adapter-manager.js').AdapterManager | undefined;
+  private bindingRouter: RelayFacts['sessions'] | undefined;
+  private bindingStore: RelayFacts['bindings'] | undefined;
+  private adapterManager: RelayFacts['adapters'] | undefined;
 
   /**
    * Cached Claude Agent SDK `options.plugins` array for the current set of
@@ -466,9 +464,9 @@ export class ClaudeCodeRuntime implements AgentRuntime {
 
   /** Inject relay binding context for outbound awareness. */
   setRelayBindingContext(
-    bindingRouter: import('../../relay/binding-router.js').BindingRouter,
-    bindingStore: import('../../relay/binding-store.js').BindingStore,
-    adapterManager: import('../../relay/adapter-manager.js').AdapterManager
+    bindingRouter: RelayFacts['sessions'],
+    bindingStore: RelayFacts['bindings'],
+    adapterManager: RelayFacts['adapters']
   ): void {
     this.bindingRouter = bindingRouter;
     this.bindingStore = bindingStore;
@@ -563,7 +561,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     | { agentPath: string; meshAgent: NonNullable<ReturnType<AgentRegistryPort['getByPath']>> }
     | undefined {
     if (!this.connectorRuntimeTools) return undefined;
-    const agentPath = homeOf(resolveAgentHome(cwdKey, turnAgent));
+    const agentPath = homeOf(runtimeFacts().home(cwdKey, turnAgent));
     const meshAgent = agentPath ? this.meshCore?.getByPath(agentPath) : undefined;
     return agentPath && meshAgent ? { agentPath, meshAgent } : undefined;
   }
@@ -590,7 +588,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     // Resolve the selected model's capabilities once: thinking config + whether it
     // supports auto permission mode (undefined when the model isn't cached yet).
     const modelCapability = this.cache.resolveModelCapability(session.model);
-    const cacheCallbacks = this.cache.buildSendCallbacks(cwdKey);
+    const commandsKey = commandsKeyFor(cwdKey, turnAgent);
+    const cacheCallbacks = this.cache.buildSendCallbacks(cwdKey, commandsKey);
 
     return {
       requiredLaunches: this.requiredLaunches,
@@ -635,14 +634,10 @@ export class ClaudeCodeRuntime implements AgentRuntime {
       lookupModel: (value) => this.cache.resolveModelCapability(value),
       rememberSessionModel: (model) => this.sessionStore.rememberModel(session, sessionId, model),
       plugins: this.activatedPlugins,
-      getKnownCommands: async () => {
-        // Cold SDK cache → null: built-ins are unknowable before the first
-        // query for this cwd, so the sender passes command-shaped content
-        // through unverified (DOR-107).
-        if (!this.cache.hasSdkCommands(cwdKey)) return null;
-        const { commands } = await this.cache.getCommands(this.getOrCreateRegistry(cwdKey), cwdKey);
-        return commands.map((c) => c.fullCommand);
-      },
+      // Cold SDK cache → null: built-ins are unknowable before the first query for this cwd,
+      // so the sender passes command-shaped content through unverified (DOR-107).
+      getKnownCommands: () =>
+        knownCommands(this.cache, this.getOrCreateRegistry(cwdKey), commandsKey),
     };
   }
 
@@ -680,7 +675,6 @@ export class ClaudeCodeRuntime implements AgentRuntime {
       sessionId,
       cwd: cwdKey,
     });
-    session.connectorTurn = connectorTurn;
     // Who may be asked, how far the turn reaches, and which room a teammate's
     // turn is fenced to: all per turn, all assigned on every send.
     assignTurnBounds(session, opts);
@@ -707,6 +701,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     let sawRuntimeError = false;
     try {
       const senderOpts = this.buildSenderOpts(sessionId, session, cwdKey, turnAgentOf(opts));
+      senderOpts.toolTurnOwner = connectorTurn;
       const persistent = this.persistent.shouldDispatch(sessionId);
       // The resume path keeps no process between turns, so a turn there can
       // never end background work by restarting one (DOR-2065).
@@ -836,14 +831,12 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     let packages: Array<{ type: 'local'; path: string }>;
     try {
       const { resolveDorkHome } = await import('../../../lib/dork-home.js');
-      const { listConsentedPluginNames } =
-        await import('../../marketplace/consent/global-plugin-consent.js');
       const { buildClaudeAgentSdkPluginsArray } = await import('./messaging/plugin-activation.js');
       const { logger } = await import('../../../lib/logger.js');
       const dorkHome = resolveDorkHome();
       // Only packages a person approved (or that run nothing on their own):
       // a global package's hooks and servers start in every session (DOR-2306).
-      const enabledNames = await listConsentedPluginNames(dorkHome);
+      const enabledNames = await runtimeFacts().consentedGlobalPackages(dorkHome);
       packages =
         enabledNames.length === 0
           ? []
@@ -867,7 +860,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     try {
       const { resolveDorkHome } = await import('../../../lib/dork-home.js');
       const { extensionSkillPluginRoots } =
-        await import('../../extensions/agent-skills/running-skills-ledger.js');
+        await import('../../core/skills-ledger/skill-plugin-roots.js');
       const loaded = new Set(packages.map((plugin) => path.basename(plugin.path)));
       const roots = await extensionSkillPluginRoots(resolveDorkHome(), loaded);
       skillRoots = roots.map((root) => ({ type: 'local' as const, path: root }));
@@ -1124,7 +1117,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
       projectDir
     );
     if (settled) return settled;
-    const home = homeOf(resolveAgentHome(projectDir));
+    const home = homeOf(runtimeFacts().home(projectDir));
     const manifest = home ? await readHomeManifest(home).catch(() => null) : null;
     // Keeps to the accounts that may work in this folder's project; a launch
     // that would be refused predicts no account at all (spec
@@ -1867,20 +1860,17 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   // ---------------------------------------------------------------------------
 
   /** @inheritdoc */
-  async getCommands(forceRefresh?: boolean, cwd?: string): Promise<CommandRegistry> {
+  async getCommands(force?: boolean, cwd?: string, agentPath?: string): Promise<CommandRegistry> {
     const root = cwd || this.cwd;
     const registry = this.getOrCreateRegistry(root);
-    // Plugin commands (e.g. `/flow:*`) live in the SDK, not on the filesystem,
-    // so the cold-cache fallback (`command-registry` scans `.claude/commands/`
-    // only) can't surface them. When this cwd has no SDK command list yet, warm
-    // it in the background so the palette shows those commands before the
-    // session's first message. Whether any plugins actually apply (global OR
-    // project-scoped under `<cwd>/.dork/plugins/`) is decided inside
-    // `warmCommands` — it exits before booting a probe when none do.
-    // Fire-and-forget: the probe broadcasts `commands_changed` on completion,
-    // which re-fetches the palette.
+    // Plugin commands (e.g. `/flow:*`) live in the SDK, not on the filesystem, so the cold-cache
+    // fallback (`command-registry` scans `.claude/commands/` only) can't surface them. When this
+    // cwd has no SDK command list yet, warm it in the background so the palette shows those
+    // commands before the session's first message. Whether any plugins apply (global OR
+    // project-scoped under `<cwd>/.dork/plugins/`) is decided inside `warmCommands`, which exits
+    // before booting a probe when none do. The probe broadcasts `commands_changed` when done.
     if (!this.cache.hasSdkCommands(root)) void this.warmCommands(root);
-    return this.cache.getCommands(registry, root, forceRefresh);
+    return commandsWithHome(this.cache, registry, root, agentPath, force);
   }
 
   /**
@@ -1939,7 +1929,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
           // plugins' commands; the repo's own commands come from the file scan.
           settingSources: ['user'],
           ...(this.spawnBinaryPath ? { pathToClaudeCodeExecutable: this.spawnBinaryPath } : {}),
-          env: runtimeEnvironment('claude-code', 'warmup', {
+          env: childEnvironment('claude-code', 'warmup', {
             // The probe gets the same explicit account pin a turn does, for two
             // reasons. `settingSources` includes `'user'`, which resolves under
             // the config dir — an inherited root would warm this cwd's palette

@@ -76,7 +76,7 @@ import request from '@dorkos/test-utils/supertest';
 import { subscribeRuntimeTurns } from '../../services/session/runtime-turns/runtime-turn.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import {
   getOrCreateProjector,
   disposeProjector,
@@ -98,7 +98,7 @@ import {
 } from '../../services/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withTurnControls()));
 
 const SESSION_ID = '00000000-0000-4000-8000-0000000000cc';
 const OTHER_SESSION_ID = '00000000-0000-4000-8000-0000000000cd';
@@ -530,6 +530,7 @@ describe('a row this process ADOPTED after a restart (task 2.5)', () => {
     // entry left armed would fire before the witness instead of slipping past a
     // timing sample.
     const witness = await dispatchMessage({
+      origin: { kind: 'interactive' },
       sessionId: SESSION_ID,
       clientId: 'client-a',
       content: QUIESCENCE_WITNESS,

@@ -6,8 +6,9 @@
  *
  * - **The receipt.** An agent picked to answer a person's message gets 👀 on
  *   it at once, and it comes off when that agent's turn ends.
- * - **Busy is a wait, not a drop.** A launch the runtime refuses as busy is
- *   tried again on its own, and the room's one line about it says so.
+ * - **Busy is a wait, not a drop.** A launch the runtime refuses as busy waits
+ *   its turn as a saved run (T10b), and the room says nothing unless the wait
+ *   runs out.
  * - **The reason, when nobody can answer.** A message that reached no agent
  *   because there was nobody to reach writes no entry (the app shows the hint
  *   above the composer), but the server logs why.
@@ -24,16 +25,18 @@ import {
 } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
 import type { RoomService } from '../room-service.js';
-import { BUSY_RETRY_DELAYS_MS } from '../receipts/turn-receipts.js';
+import { EFFECT_RETRY_BACKOFF_MS } from '../../runs/effects/worker.js';
 import {
   agentLookupFor,
   createRoomHarness,
   gatedRunner,
   outcomeRunner,
   scriptedRunner,
-  speakingRunner,
+  settleUntil,
   type ScriptedTurnRunner,
 } from './room-test-harness.js';
+import type { HarnessComputer } from './room-test-record.js';
+import type { TurnRun } from '../../runs/index.js';
 
 const AGENTS = agentLookupFor({
   '/agents/ana': { name: 'ana' },
@@ -46,6 +49,10 @@ afterEach(() => {
 });
 
 interface Wired {
+  /** The harness's computer face, which can refuse a hand-over as busy. */
+  computer: HarnessComputer;
+  /** Ana's newest run in the room. */
+  run(): TurnRun | undefined;
   setHandle(authorId: string, handle: string): void;
   service: RoomService;
   human: string;
@@ -75,12 +82,15 @@ function open(
     },
     harness.human
   );
+  const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
   return {
+    computer: harness.computer!,
+    run: () => harness.record.line.latestFor(room.id, ana),
     setHandle: (authorId, handle) => harness.authors.setHandle(authorId, handle),
     service: harness.service,
     human: harness.human,
     room,
-    ana: harness.authors.resolveAgent('/agents/ana', 'ana').id,
+    ana,
     bo: harness.authors.resolveAgent('/agents/bo', 'bo').id,
   };
 }
@@ -135,85 +145,51 @@ describe('the 👀 receipt', () => {
   });
 });
 
-describe('a busy agent is tried again', () => {
-  it('answers once it is free, and says so once while it waits', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let calls = 0;
-    const runner = speakingRunner(() => {
-      calls += 1;
-      return calls === 1 ? { text: null, unanswered: 'busy' } : { text: 'done' };
-    });
+describe('a busy chat is a wait, not a retry (T10b)', () => {
+  it('answers once its chat is free, and says nothing while it waits', async () => {
+    const runner = scriptedRunner(() => 'done');
     const w = open(runner, { agentPaths: ['/agents/ana'] });
+    w.computer.refuseAsBusy(1);
     w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    await settleUntil(() => waiting(w), 'the run waiting');
+    expect(runner.turns).toHaveLength(0);
+    // Its next try is the worker's backoff away; nothing is said meanwhile.
+    await new Promise((resolve) => setTimeout(resolve, EFFECT_RETRY_BACKOFF_MS[0] + 300));
     await w.service.triggersIdle();
-    expect(calls).toBe(1);
-    expect(notices(w)).toEqual([
-      expect.stringContaining("is busy in its own chat. It will answer here when it's free."),
-    ]);
-
-    await vi.advanceTimersByTimeAsync(BUSY_RETRY_DELAYS_MS[0]! + 1_000);
-    await w.service.triggersIdle();
-    expect(calls).toBe(2);
-    expect(notices(w)).toHaveLength(1);
+    expect(runner.turns).toHaveLength(1);
+    expect(notices(w)).toEqual([]);
   });
 
   it('keeps the receipt on while it waits for the agent', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const runner = outcomeRunner(() => ({ text: null, unanswered: 'busy' }));
+    const runner = scriptedRunner(() => 'done');
     const w = open(runner, { agentPaths: ['/agents/ana'] });
+    w.computer.refuseAsBusy(Number.POSITIVE_INFINITY);
     const asked = w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
-    await w.service.triggersIdle();
+    await settleUntil(() => waiting(w), 'the run waiting');
     expect(receiptsOn(w, asked)).toEqual([w.ana]);
   });
 
-  it('is cancelled by Stop, receipt and all', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const runner = outcomeRunner(() => ({ text: null, unanswered: 'busy' }));
+  it('is taken back by Stop, receipt and all', async () => {
+    const runner = scriptedRunner(() => 'done');
     const w = open(runner, { agentPaths: ['/agents/ana'] });
+    w.computer.refuseAsBusy(Number.POSITIVE_INFINITY);
     const asked = w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
-    await w.service.triggersIdle();
+    await settleUntil(() => waiting(w), 'the run waiting');
     await w.service.haltRoom(w.room.id, w.human);
+    await w.service.triggersIdle();
     expect(receiptsOn(w, asked)).toEqual([]);
-    await vi.advanceTimersByTimeAsync(BUSY_RETRY_DELAYS_MS[0]! + 1_000);
-    await w.service.triggersIdle();
-    expect(runner.turns).toHaveLength(1);
-  });
-
-  it('drops a retry once a later turn has read the message', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let calls = 0;
-    const runner = speakingRunner(() => {
-      calls += 1;
-      return calls === 1 ? { text: null, unanswered: 'busy' } : { text: 'both answered' };
+    expect(w.run()).toMatchObject({
+      status: 'cancelled',
+      endingDetail: { cancelledBecause: 'halted' },
     });
-    const w = open(runner, { agentPaths: ['/agents/ana'] });
-    const first = w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
-    await w.service.triggersIdle();
-    w.service.post(w.room.id, { authorId: w.human, text: '@ana and after that?' });
-    await w.service.triggersIdle();
-    expect(calls).toBe(2);
-    // That turn read the first message too, so its 👀 comes off now, not when
-    // the waiting retry would have fired.
-    expect(receiptsOn(w, first)).toEqual([]);
-    await vi.advanceTimersByTimeAsync(BUSY_RETRY_DELAYS_MS[0]! + 1_000);
-    await w.service.triggersIdle();
-    expect(calls).toBe(2);
-  });
-
-  it('stops after its last try, and says so honestly', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const runner = outcomeRunner(() => ({ text: null, unanswered: 'busy' }));
-    const w = open(runner, { agentPaths: ['/agents/ana'] });
-    w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
-    await w.service.triggersIdle();
-    for (const delay of BUSY_RETRY_DELAYS_MS) {
-      await vi.advanceTimersByTimeAsync(delay + 1_000);
-      await w.service.triggersIdle();
-    }
-    expect(runner.turns).toHaveLength(BUSY_RETRY_DELAYS_MS.length + 1);
-    expect(notices(w).at(-1)).toContain('stayed busy for about two hours');
+    expect(runner.turns).toHaveLength(0);
   });
 });
+
+/** Whether Ana's run in the room waits on its busy chat. */
+function waiting(w: Wired): boolean {
+  return w.run()?.waitReason === 'chat_busy';
+}
 
 describe('when nobody can answer', () => {
   it('stays quiet in a channel whose person chose no lead', async () => {

@@ -20,6 +20,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createDb, runMigrations } from '@dorkos/db';
+import { isSealedTurnLimits, withoutCarriedTurnLimits } from '@dorkos/relay';
 import type { AgentRuntimeLike, RelayCore, RelayPublisher } from '@dorkos/relay';
 import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -27,6 +28,7 @@ import { PERSON_APP_HEADER, PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/
 import { handleAgentMessage } from '../../../../../packages/relay/src/adapters/claude-code/agent-handler.js';
 import { initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import { countWhileRunning } from '../../services/core/turn-power/live-outsider-turns.js';
 import { honoRequestFacts } from '../../http/request-facts.js';
@@ -36,6 +38,7 @@ import { relayRoutesListener } from './relay-routes-listener.js';
 const target = swappableServer();
 const SUBJECT = 'relay.agent.default.scout';
 const PORTER = '/made-up/agents/porter';
+const SCOUT = '/made-up/agents/scout';
 const PORTER_SUBJECT = 'relay.agent.default.porter';
 const NOW = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ZW = '​';
@@ -63,6 +66,15 @@ function mount(): void {
     {
       relayCore,
       agentSubjectOf: (agentPath) => (agentPath === PORTER ? PORTER_SUBJECT : undefined),
+      // Mesh knows both addresses as agents, as it does in production (DOR-5200).
+      chatMesh: () =>
+        ({
+          listWithPaths: () => [
+            { id: 'scout', name: 'scout', projectPath: SCOUT },
+            { id: 'porter', name: 'porter', projectPath: PORTER },
+          ],
+          getProjectPath: (id: string) => ({ scout: SCOUT, porter: PORTER })[id],
+        }) as never,
     },
     {
       before: async (c, next) => {
@@ -156,6 +168,8 @@ beforeAll(async () => {
   initConfigManager(tmpDir);
   const db = createDb(path.join(tmpDir, 'auth.db'));
   runMigrations(db);
+  // The chat place rule asks the registry whether a subject names a chat it holds (DOR-5200).
+  runtimeRegistry.setDb(db);
   const auth = initAuth(db, tmpDir);
   const signUp = await auth.api.signUpEmail({
     body: { email: 'owner' + '@' + 'dork.test', password: 'a-long-password-1', name: 'Owner' },
@@ -185,7 +199,7 @@ describe('a relay message from someone other than the person', () => {
   it('is refused a person’s address at this computer without a session, and nothing is sent', async () => {
     const res = await send({ from: 'relay.human.console' });
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_required');
+    expect(res.body.code).toBe('person_only');
     expect(relayCore.publish).not.toHaveBeenCalled();
   });
 
@@ -211,7 +225,7 @@ describe('a relay message from someone other than the person', () => {
     configManager.set('auth', { enabled: true });
     const res = await send({ from: 'relay.human.console' }, { authorization: `Bearer ${apiKey}` });
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_required');
+    expect(res.body.code).toBe('person_only');
     expect(relayCore.publish).not.toHaveBeenCalled();
   });
 
@@ -228,9 +242,48 @@ describe('a relay message from someone other than the person', () => {
       },
     });
     expect(res.status).toBe(200);
-    expect(published()).toEqual([
-      { subject: SUBJECT, from: 'relay.external.http', payload: { content: 'hello' } },
-    ]);
+    const [sent] = published();
+    expect(sent).toMatchObject({ subject: SUBJECT, from: 'relay.external.http' });
+    const { __carriedTurnLimits: stamp, ...words } = sent!.payload as Record<string, unknown>;
+    expect(words).toEqual({ content: 'hello' });
+    expect(stamp).toEqual({ carriedMarks: { outsider: true }, seal: expect.any(String) });
+  });
+
+  it('spells out the outsider mark on a message from the outside address (DOR-5201)', async () => {
+    await send({ from: 'relay.agent.default.someone' });
+    const stamp = (published()[0]!.payload as Record<string, unknown>).__carriedTurnLimits as {
+      carriedMarks?: unknown;
+    };
+    expect(stamp.carriedMarks).toEqual({ outsider: true });
+    const { opts } = await runPublishedTurn();
+    expect(opts.carriedMarks).toEqual({ outsider: true });
+    expect(opts.permissionCeiling).toBe('runtime-default');
+  });
+
+  it('seals the limits it stamps for the address it sends from, and only that one', async () => {
+    await send({ from: 'relay.agent.default.someone' });
+    const [sent] = published();
+    const stamp = (sent!.payload as Record<string, unknown>).__carriedTurnLimits as Record<
+      string,
+      unknown
+    >;
+    expect(isSealedTurnLimits(sent!.from, stamp)).toBe(true);
+    expect(isSealedTurnLimits(PORTER_SUBJECT, stamp)).toBe(false);
+    expect(isSealedTurnLimits(sent!.from, { ...stamp, carriedMarks: undefined })).toBe(false);
+  });
+
+  it('can’t name who is talking or the chat it is in (DOR-5201)', async () => {
+    await send(
+      {
+        from: 'relay.human.console',
+        payload: { content: 'hello', senderName: 'Avery Example', channelName: 'Owners only' },
+      },
+      { [AGENT_HEADER]: 'token', 'x-test-agent-path': PORTER }
+    );
+    expect(published()[0]!.payload).toEqual({ content: 'hello' });
+    const { prompt } = await runPublishedTurn();
+    expect(prompt).not.toContain('Avery Example');
+    expect(prompt).not.toContain('Owners only');
   });
 
   it('runs like any outside message: held to the runtime’s default, its words defused', async () => {
@@ -304,7 +357,7 @@ describe('a relay message from someone other than the person', () => {
       },
     });
     expect(res.status).toBe(200);
-    expect(published()[0]!.payload).toEqual({ content: 'hello' });
+    expect(withoutCarriedTurnLimits(published()[0]!.payload)).toEqual({ content: 'hello' });
     const { opts } = await runPublishedTurn();
     expect(opts.systemPromptAppend).toBeUndefined();
   });
@@ -320,6 +373,13 @@ describe('a relay message from the person', () => {
     const res = await send({ from: 'relay.human.console', payload }, { cookie: ownerCookie });
     expect(res.status).toBe(200);
     expect(published()).toEqual([{ subject: SUBJECT, from: 'relay.human.console', payload }]);
+  });
+
+  it('keeps the display name and chat title the person’s payload names', async () => {
+    configManager.set('auth', { enabled: true });
+    const payload = { content: 'hello', senderName: 'Avery Example', channelName: 'Team chat' };
+    await send({ from: 'relay.human.console', payload }, { cookie: ownerCookie });
+    expect(published()[0]!.payload).toEqual(payload);
   });
 
   it('asks an app window with no session for the password before it sends', async () => {

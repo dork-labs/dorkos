@@ -4,7 +4,6 @@ import {
   AgentManifestSchema,
   UpdateAgentRequestSchema,
   ResolveAgentsRequestSchema,
-  CreateAgentRequestSchema,
 } from '../mesh-schemas.js';
 
 // Minimal valid manifest fixture
@@ -34,12 +33,6 @@ describe('ResolveAgentsRequestSchema', () => {
   it('rejects more than 100 paths (max 100)', () => {
     const paths = Array.from({ length: 101 }, (_, i) => `/agent/${i}`);
     expect(() => ResolveAgentsRequestSchema.parse({ paths })).toThrow();
-  });
-});
-
-describe('CreateAgentRequestSchema', () => {
-  it('rejects an empty path', () => {
-    expect(() => CreateAgentRequestSchema.parse({ path: '' })).toThrow();
   });
 });
 

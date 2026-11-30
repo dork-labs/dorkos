@@ -24,8 +24,10 @@
  *   unattended, under the `account-resume` origin. At most one automatic
  *   resume per session per window reset (`session_metadata.last_auto_resume_for`,
  *   which outlives the `session_limits` row). Automatic resumes count against
- *   `AGENT_LAUNCH_MAX_LIVE`; one that finds the cap full is retried a minute
- *   later, so a reset that frees many sessions staggers them.
+ *   `AGENT_LAUNCH_MAX_LIVE`: from T6e (spec `turns-survive-restarts` §3.9) one
+ *   is saved as a run through the turn port, which waits for a slot and starts
+ *   by itself, so a reset that frees many sessions staggers them
+ *   (`resume-launch.ts`). It is taken back when the plan stops waiting.
  * - **At boot** every stored `waiting` row is armed again, and a time already
  *   past is checked at once.
  *
@@ -38,16 +40,11 @@
  * @module services/session/fleet/resume-service
  */
 import type { LimitPlan } from '@dorkos/shared/schemas';
-import { ACCOUNT_RESUME_PROMPT, type AccountUsage } from '@dorkos/shared/account-usage';
+import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { logger } from '../../../lib/logger.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { notifyAccountReset } from '../../notifications/emitters/session-lifecycle.js';
-import {
-  dispatchSessionMessage,
-  isAgentLaunchCapFull,
-  isSessionLaunchRefusal,
-} from '../launch/launch-session.js';
 import { onProjectorStatusChange } from '../session-state-projector.js';
 import type { CarryOverLaunchDeps } from './continue-service.js';
 import {
@@ -64,6 +61,25 @@ import {
 } from './limit-plans.js';
 import { getSessionLimitStore, type StoredSessionLimit } from './session-limit-store.js';
 import { ceilingForContinuation } from '../../core/turn-power/continuation-hold.js';
+import {
+  ACCOUNT_RESUME_SOURCE,
+  clearPendingResumes,
+  resumeKeyOf,
+  resumeWordsOver,
+  sendResume,
+  withdrawResume,
+  type ResumeMarks,
+  type ResumeRunPort,
+} from './resume-launch.js';
+
+/** The one-resume-per-reset mark, where the runtime registry keeps it. */
+export const resumeMarks: ResumeMarks = {
+  last: (sessionId) => runtimeRegistry.getLastAutoResumeFor(sessionId),
+  mark: (sessionId, reset) => runtimeRegistry.markAutoResumed(sessionId, reset),
+};
+
+/** The resume's word source, over {@link resumeMarks} (§3.9). */
+export const resumeWords = resumeWordsOver(resumeMarks);
 
 /** The soonest a newly written wait may fire, so an advisor's past time never fires at once. */
 export const RESUME_MIN_DELAY_MS = 60_000;
@@ -77,14 +93,8 @@ export const RESET_MAX_RECHECKS = 6;
 /** How long past its time an account that cannot be probed waits for a store reading. */
 export const UNPROBED_RESET_GRACE_MS = 15 * 60_000;
 
-/** How long an automatic resume that found the launch cap full waits to try again. */
-export const RESUME_CAP_RETRY_MS = 60_000;
-
 /** A reading at or above this share of the window does not confirm a reset. */
 const CONFIRM_BELOW_PCT = 90;
-
-/** The client an automatic resume is sent as; it keys the session's write lock. */
-const RESUME_CLIENT_ID = 'account-resume';
 
 /** One window reading, as the confirmation rule reads it. */
 export type ResetReading = Pick<
@@ -130,6 +140,8 @@ export type ResetProbe = (accountId: string, opts: { resumeAt: string }) => Prom
 export interface ResumeServiceDeps {
   /** Mesh and the room port, read when a resume is sent. */
   launchDeps: () => CarryOverLaunchDeps;
+  /** The turn port a resume is saved through (T6e); absent, or `undefined`, on a bare server. */
+  port?: () => ResumeRunPort | undefined;
   /**
    * The probe, when the runtime offers one. Without it every account is
    * confirmed from store readings alone (the 15-minute fallback).
@@ -145,7 +157,7 @@ interface Watch {
   resumeAt: string;
   /** When it was due, in ms: the clamped `resumeAt`. */
   dueAt: number;
-  /** The one pending timer: the check, a re-check, or a resume retry. */
+  /** The one pending timer: the check or a re-check. */
   timer?: NodeJS.Timeout;
   /** Past its due time and still unconfirmed: a store reading may confirm it. */
   confirming: boolean;
@@ -238,6 +250,9 @@ function syncWatch(stored: StoredSessionLimit): void {
   // Another runtime's wait is armed too, but only for the unconfirmed fallback.
   if (plan.mode !== 'waiting' || stored.claimedBy || plan.resumeAt === null) {
     clearWatch(stored.sessionId);
+    // The plan stopped waiting: a resume not begun yet is taken back (§3.9).
+    if (plan.mode !== 'waiting' || stored.claimedBy)
+      withdrawResume(deps?.port?.(), stored.sessionId);
     return;
   }
   const watch = watches.get(stored.sessionId);
@@ -396,11 +411,6 @@ async function confirm(stored: StoredSessionLimit, watch: Watch): Promise<void> 
   await resume(confirmed, watch);
 }
 
-/** The episode an automatic resume is recorded against: its reset, else its start. */
-function resumeKeyOf(stored: StoredSessionLimit): string {
-  return stored.limit.resetsAt ?? stored.limit.since;
-}
-
 function lastAutoResumeFor(sessionId: string): string | null | undefined {
   try {
     return runtimeRegistry.getLastAutoResumeFor(sessionId);
@@ -440,63 +450,19 @@ async function resume(stored: StoredSessionLimit, watch: Watch): Promise<void> {
     clearWatch(sessionId);
     return;
   }
-  if (isAgentLaunchCapFull()) {
-    retryResume(sessionId, watch);
-    return;
-  }
   const launch = deps?.launchDeps() ?? { meshCore: undefined, roomSessionPlace: undefined };
-  const cwd = cwdOf(stored);
-  // Recorded before the send, in the same synchronous step as the cap check
-  // inside the dispatch, so the resumed turn's own limit reads it.
-  runtimeRegistry.markAutoResumed(sessionId, key);
-  let sent = false;
-  try {
-    const result = await dispatchSessionMessage({
-      // The session is already bound: its own row is its power.
-      origin: { kind: 'account-resume' },
-      sessionId,
-      request: { content: ACCOUNT_RESUME_PROMPT, ...(cwd ? { cwd } : {}) },
-      clientId: RESUME_CLIENT_ID,
-      meshCore: launch.meshCore,
-      roomSessionPlace: launch.roomSessionPlace,
-      // Nobody typed it: it counts against the cap on such sessions, and runs
-      // like a timer-fired schedule, so an approval card never waits on nobody.
-      countsTowardLaunchCap: true,
-      unattended: true,
-      // Nobody asked for it: held when the chat's latest turn was (DOR-3037).
-      ...ceilingForContinuation(sessionId),
-    });
-    if (isSessionLaunchRefusal(result)) {
-      if (result.refused === 'LAUNCH_CAP_FULL') {
-        runtimeRegistry.markAutoResumed(sessionId, last);
-        retryResume(sessionId, watch);
-        return;
-      }
-      logger.warn('[resume] the automatic resume was refused; the session is ready', {
-        sessionId,
-        refused: result.refused,
-      });
-    } else {
-      sent = result.accepted;
-    }
-  } catch (err) {
-    logger.warn('[resume] could not send the automatic resume; the session is ready', {
-      sessionId,
-      err: err instanceof Error ? err.message : String(err),
-    });
-  }
-  if (!sent) runtimeRegistry.markAutoResumed(sessionId, last);
-  else logger.info('[resume] resumed the session after its account’s reset', { sessionId });
-  clearWatch(sessionId);
-}
-
-/** The cap is full: try again in a minute, while the session still waits, confirmed. */
-function retryResume(sessionId: string, watch: Watch): void {
-  schedule(sessionId, watch, RESUME_CAP_RETRY_MS, () => {
-    const stored = currentWait(sessionId, watch);
-    if (!stored) return;
-    void resume(stored, watch).catch((err) => logCheckFailure(sessionId, err));
+  const sent = await sendResume({
+    stored,
+    previous: last,
+    cwd: cwdOf(stored),
+    // Nobody asked for it: held when the chat's latest turn was (DOR-3037).
+    hold: ceilingForContinuation(sessionId),
+    port: deps?.port?.(),
+    marks: resumeMarks,
+    launch,
   });
+  if (sent) logger.info('[resume] resumed the session after its account’s reset', { sessionId });
+  clearWatch(sessionId);
 }
 
 /** A new store reading: every wait past its time may be confirmed by it. */
@@ -573,15 +539,23 @@ export function installResumeService(opts: ResumeServiceDeps): () => void {
   // backup for that turn_start delete, which the fire-time recheck already sees.
   stops.push(
     onProjectorStatusChange(({ sessionId, status }) => {
-      if (status.lifecycle === 'streaming') clearWatch(sessionId);
+      if (status.lifecycle !== 'streaming') return;
+      clearWatch(sessionId);
+      // The person's own turn ended the wait: a resume not begun is taken back.
+      withdrawResume(deps?.port?.(), sessionId);
     })
   );
+  // Registered before recovery's first pass, so a resume a restart left
+  // waiting reads its words back (§3.9).
+  const port = opts.port?.();
+  if (port) stops.push(port.registerSource(ACCOUNT_RESUME_SOURCE, resumeWords));
   const usageStore = getAccountUsageStore();
   if (usageStore) stops.push(usageStore.onChange(onUsageChanged));
   rearmAtBoot();
   return () => {
     for (const stop of stops) stop();
     for (const id of [...watches.keys()]) clearWatch(id);
+    clearPendingResumes();
     deps = undefined;
   };
 }

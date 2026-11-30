@@ -1,5 +1,4 @@
 /** Explicit session settings and title route. */
-import type { Db } from '@dorkos/db';
 import { UpdateSessionRequestSchema } from '@dorkos/shared/schemas';
 import type { Hono } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -23,7 +22,7 @@ import {
 } from './session-model-gate.js';
 import {
   isPersonChatWriteRefusal,
-  observeOwnerRoomSeat,
+  observePersonRoomSeat,
   observePersonChat,
   preparePersonChat,
   personChatMissing,
@@ -34,6 +33,7 @@ import {
   sessionNotFound,
   wifiModeRaiseReply,
 } from './session-route-replies.js';
+import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import type { SessionRouteDeps } from './sessions.js';
 
 const PREPARED_SETTINGS_RUNTIMES = new Set([
@@ -50,12 +50,12 @@ const PREPARED_SETTINGS_RUNTIMES = new Set([
  *
  * @param router - The guarded session router.
  * @param deps - The session's live registration lookup.
- * @param personBirthDb - The mounted database that owns person allocations.
+ * @param personBirth - The saved folders and person allocations, when mounted.
  */
 export function mountSessionSettingsPatch(
   router: Hono<ApiEnv>,
-  deps: Pick<SessionRouteDeps, 'personBirthDb' | 'meshCore' | 'roomSessionPlace'>,
-  personBirthDb?: Db
+  deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace'>,
+  personBirth?: SessionLocationStore
 ): void {
   // PATCH /api/sessions/:id - Update session settings
   router.patch('/:id', personOnlyModeChange(), async (c) => {
@@ -77,19 +77,23 @@ export function mountSessionSettingsPatch(
       runtime: runtimeHint,
       account: accountHint,
     } = parsed.data;
-    const db = personBirthDb ?? deps.personBirthDb;
-    const source = db && observePersonChat(db, sessionId);
+    const store = personBirth ?? deps.personBirth;
+    const source = store && observePersonChat(store, sessionId);
     const facts = honoRequestFacts(c);
-    const roomSeat = source
+    const seat = source
       ? undefined
-      : observeOwnerRoomSeat(sessionId, facts, deps.roomSessionPlace);
+      : observePersonRoomSeat(sessionId, facts, deps.roomSessionPlace);
+    // Anyone but a person gets the same missing chat a person-chat birth gives (DOR-1692).
+    if (seat === 'refused') return sendProblem(c, personChatMissing.body);
+    const roomSeat = seat;
     const prepared =
-      db && source
-        ? await preparePersonChat(db, sessionId, facts, source, deps.meshCore, requestedCwd)
+      store && source
+        ? await preparePersonChat(store, sessionId, facts, source, deps.meshCore, requestedCwd)
         : undefined;
     if (prepared && 'refusal' in prepared) return sendProblem(c, prepared.refusal.body);
     const settingsSource = roomSeat ? { birth: roomSeat } : prepared?.binding;
-    const cwd = prepared?.cwd ?? (requestedCwd || roomSeat?.agentPath || DEFAULT_CWD);
+    // A seat's place is its agent's, whatever folder the request names.
+    const cwd = prepared?.cwd ?? roomSeat?.agentPath ?? (requestedCwd || DEFAULT_CWD);
     // The registration establishes who owns the draft. The normal folder
     // boundary still governs the effective place named for the settings read.
     if (prepared?.registeredAgentPath || roomSeat) {

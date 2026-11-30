@@ -23,7 +23,7 @@ vi.mock('@/layers/entities/attention', () => ({
 // The status line now also asks where NEW sessions start, so it reads config and
 // can write it (spec `trust-dial`, decision 6C). Stubbed to "nothing configured,
 // writes go nowhere" — the offer is its own suite's subject
-// (`ChatStatusSection-make-default.test.tsx`), and every case below is about
+// (`ChatStatusSection-permission-mode.test.tsx`), and every case below is about
 // something else.
 vi.mock('@/layers/entities/config/model/use-config', () => ({
   useConfig: () => ({ data: undefined }),
@@ -199,16 +199,14 @@ vi.mock('@/layers/features/composer', async (importActual) => {
       // is a single positioned div with nothing to stub.
       Root: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
       OverlayLane: actual.Composer.OverlayLane,
-      Input: React.forwardRef<unknown, Record<string, unknown>>(
-        function MockComposerInput(_p, ref) {
-          React.useImperativeHandle(ref, () => ({
-            focus: chatInputFocus,
-            focusUnlessTouch: chatInputFocusIfDesktop,
-            focusAt: vi.fn(),
-          }));
-          return <div data-testid="chat-input">Composer.Input</div>;
-        }
-      ),
+      Input: function MockComposerInput({ ref }: { ref?: React.Ref<unknown> }) {
+        React.useImperativeHandle(ref, () => ({
+          focus: chatInputFocus,
+          focusUnlessTouch: chatInputFocusIfDesktop,
+          focusAt: vi.fn(),
+        }));
+        return <div data-testid="chat-input">Composer.Input</div>;
+      },
       Attachments: actual.Composer.Attachments,
       ClearArmedHint: actual.Composer.ClearArmedHint,
     },

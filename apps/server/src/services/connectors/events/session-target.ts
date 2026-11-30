@@ -3,12 +3,12 @@ import { createHash } from 'node:crypto';
 import { eq, sessionMetadata, type Db } from '@dorkos/db';
 import { readManifest } from '@dorkos/shared/manifest';
 import { stableStringify } from '@dorkos/shared/capabilities';
-import type { ConnectorOwnerAuthority } from '../principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import type {
   ConnectorEventSessionOrigin,
   ConnectorEventSessionTargetPort,
 } from './session-source-adapter.js';
-import type { TurnOrigin } from '../../session/index.js';
+import type { TurnOrigin } from '@dorkos/shared/turn-port';
 
 /** Exact persisted agent snapshot; a changed registration cannot inherit an old notification. */
 export function readConnectorEventSessionOrigin(

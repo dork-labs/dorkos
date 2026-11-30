@@ -1,9 +1,9 @@
 /**
  * A person's review of a canvas document's unfinished work, under `/api/canvas/docs`.
  *
- * - `GET  /:id/work` — work that expired or ended in doubt, waiting on a person
+ * - `GET  /:id/work` — work that expired or ended in doubt, waiting on a person, a page at a time
  * - `POST /:id/work/:batchId/replay` — run it again as new work (`confirmRepeat` for in-doubt)
- * - `POST /:id/work/:batchId/clear` — set it aside without running it
+ * - `PATCH /:id/work/:batchId` `{ status: 'set-aside' }` — set it aside without running it
  *
  * The same bars as the route controls beside it (`canvas-doc-route-controls.ts`):
  * the operator principal for every route, and for the writes the person bars an
@@ -15,32 +15,53 @@
  *
  * Wi-Fi keeps both writes: a replay is one run under a route that is already
  * allowed (by a person, or the opener's own route), clearing only narrows, and
- * allowing a route stays refused there.
+ * allowing a route stays refused there. Both are network-reachable by design
+ * (`http/hand-routes/allowlist.ts`, Security's ruling, DOR-5267). A replay from
+ * a held device (the owner's sign-in on a device not let run agents,
+ * `heldWifiOwner`) is refused `person_only` ({@link HELD_DEVICE_REPLAY}): it
+ * never proves the person, and a replay asks an agent to run.
  *
  * @module routes/canvas-doc-work-review
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { INVALID_CURSOR_DETAIL, pageCursorInput, pageLimitInput } from '@dorkos/shared/paging';
 import {
+  CANVAS_DOC_WORK_PAGE_MAX,
   DOC_WORK_REVIEWED_EVENT,
   type CanvasDocWorkChange,
   type DocWorkReviewedMetadata,
 } from '@dorkos/shared/canvas-doc-routes';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
+import { heldWifiOwner } from '../services/todos/caller.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import {
   decideAsPerson,
   type DocRoutePersonDecision,
 } from '../services/canvas/doc-channel/route-controls/person-decision.js';
 import { logger } from '../lib/logger.js';
+import { encodePageCursor, openPageCursor } from '../lib/paging/keyset-page.js';
 import { writerFor } from './canvas-doc-route-controls.js';
 import type { DocChannelHttpSource } from './canvas-doc-events.js';
 import { docRefusalProblem } from './canvas-doc-refusal.js';
 
 const IdSchema = z.string().min(1).max(200);
+
+/** The work list's query: a page of at most {@link CANVAS_DOC_WORK_PAGE_MAX}, nothing else. */
+const WorkPageQuerySchema = z
+  .object({ cursor: pageCursorInput, limit: pageLimitInput(CANVAS_DOC_WORK_PAGE_MAX) })
+  .strict();
+
+/** A cursor the work list did not give. */
+class BadCursorError extends Error {}
+const badCursor = () => new BadCursorError();
+
+/** What a held device reads when it asks to run document work again. */
+export const HELD_DEVICE_REPLAY =
+  'Run this work again at this computer, or from a device allowed to run agents.';
 
 /** One honest sentence per refusal code; a code not listed falls back by status. */
 const CODE_MESSAGES: Record<string, string> = {
@@ -164,40 +185,56 @@ export function createCanvasDocWorkReviewRoutes(
     });
   }
 
+  // A page at a time, oldest first by when each item last changed (a key that
+  // can move, so an item can repeat across pages), cut in SQL (DOR-4982). Only
+  // the operator reads it, so the cursor is plain, bound to its document.
   router.get('/:id/work', async (c) => {
     c.header('Cache-Control', 'no-store');
     try {
-      if (Object.keys(readQuery(c)).length) throw new z.ZodError([]);
+      const { cursor, limit } = WorkPageQuerySchema.parse(readQuery(c));
       const id = IdSchema.parse(c.req.param('id'));
+      const list = `canvas-doc-work:${id}`;
+      const after = cursor === undefined ? undefined : openPageCursor(list, cursor, badCursor);
       const { review: service, actor } = review();
-      return c.json(await service.list(id, actor(honoRequestFacts(c))));
+      const { next, ...work } = await service.list(id, actor(honoRequestFacts(c)), {
+        ...(after && { after }),
+        limit,
+      });
+      return c.json({ ...work, nextCursor: next ? encodePageCursor(list, next) : null });
     } catch (error) {
+      if (error instanceof BadCursorError)
+        return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
       return failure(c, error);
     }
   });
 
-  for (const action of ['replay', 'clear'] as const) {
-    router.post(`/:id/work/:batchId/${action}`, async (c) => {
-      c.header('Cache-Control', 'no-store');
-      const person = personOrRefuse(c);
-      if (person instanceof Response) return person;
-      try {
-        const { id, batchId } = params(c);
-        const { review: service, actor } = review();
-        const change = await service[action](
-          id,
-          batchId,
-          readJsonBody(c, { emptyAs: {} }),
-          actor(honoRequestFacts(c)),
-          person
-        );
-        audit(person, id, change);
-        return c.json(change);
-      } catch (error) {
-        return failure(c, error);
-      }
-    });
-  }
+  const reviewWork = (action: 'replay' | 'clear') => async (c: Context<ApiEnv>) => {
+    c.header('Cache-Control', 'no-store');
+    // A held device never proves the person, and a replay asks an agent to run (Security, t1j).
+    if (action === 'replay' && heldWifiOwner(honoRequestFacts(c))) {
+      return problem(c, 'person_only', { detail: HELD_DEVICE_REPLAY });
+    }
+    const person = personOrRefuse(c);
+    if (person instanceof Response) return person;
+    try {
+      const { id, batchId } = params(c);
+      const { review: service, actor } = review();
+      const change = await service[action](
+        id,
+        batchId,
+        readJsonBody(c, { emptyAs: {} }),
+        actor(honoRequestFacts(c)),
+        person
+      );
+      audit(person, id, change);
+      return c.json(change);
+    } catch (error) {
+      return failure(c, error);
+    }
+  };
+  // Replay asks for a new run; setting aside changes the work's own status.
+  router.post('/:id/work/:batchId/replay', reviewWork('replay'));
+  router.patch('/:id/work/:batchId', reviewWork('clear'));
 
   return router;
 }

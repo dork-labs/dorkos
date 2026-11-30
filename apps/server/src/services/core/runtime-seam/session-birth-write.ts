@@ -17,7 +17,7 @@ import {
   type DbTransaction,
   type SessionBirthAllocation,
 } from '@dorkos/db';
-import { chatClientId } from '../../session/chat-messages/chat-client-id.js';
+import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 
 /** The exact pending source for a newly inserted room seat. */
@@ -28,8 +28,8 @@ export interface RoomSeatBirthWriteContext {
   authorId: string;
   agentPath: string;
   seatCreatedAt: string;
-  /** Set only after the ordinary HTTP route verifies the person and install owner. */
-  delivery?: 'owner-http';
+  /** Set only after the ordinary HTTP route verifies a person, as a person-chat birth does. */
+  delivery?: 'person-http';
 }
 
 /** Prepared server inputs. These values describe an admitted owner and never grant admission themselves. */
@@ -202,7 +202,7 @@ function assertSource(
   }
   if (
     source?.kind !== 'room-seat' ||
-    (context.delivery === 'owner-http' && primaryOf(sessionId) !== sessionId) ||
+    (context.delivery === 'person-http' && primaryOf(sessionId) !== sessionId) ||
     source.roomId !== context.roomId ||
     source.authorId !== context.authorId ||
     source.boundSessionId !== sessionId ||
@@ -251,7 +251,7 @@ function writeWithin<T>(
   const prepared = context === undefined ? undefined : structuredClone(context);
   const roomSeat = prepared?.kind === 'room-seat' ? prepared : undefined;
   const retainRoomSeat = purpose === 'room-seat-settings';
-  if (retainRoomSeat && roomSeat?.delivery !== 'owner-http')
+  if (retainRoomSeat && roomSeat?.delivery !== 'person-http')
     throw new SessionBirthWriteError('source');
   const allocation = tx
     .select()
@@ -325,7 +325,7 @@ function runSync<T>(write: SyncWrite<T>, tx: DbTransaction, fields: InsertBirthF
   return result;
 }
 
-/** Run a standalone birth transaction. Owner settings retain the pending room source until binding. */
+/** Run a standalone birth transaction. A person's settings keep the pending room source until binding. */
 export function withSessionBirthWrite<T>(
   db: Db,
   sessionId: string,

@@ -31,7 +31,7 @@ import { ReadCursorSchema } from '@dorkos/shared/read-cursor-schemas';
 import { TemplateCatalogSchema } from '@dorkos/shared/template-catalog';
 import { HarnessStatusResponseSchema } from '@dorkos/shared/harness-schemas';
 import { WorktreeScanResultSchema } from '@dorkos/shared/workspace';
-import { contractSuite } from './harness.js';
+import { contractSuite, type ContractCase } from './harness.js';
 import { problemBody, validationProblemBody } from '@dorkos/http-kit';
 
 /** The repository root: the composed server's directory boundary. */
@@ -66,11 +66,6 @@ const JSON_TYPE = { 'content-type': /^application\/json\b/ };
 const NOT_FOUND = problemBody('not_found', {
   detail: 'This server has no API route at that path.',
 });
-const OUTSIDE = {
-  error: 'Access denied: path outside directory boundary',
-  code: 'OUTSIDE_BOUNDARY',
-};
-const NULL_BYTE = { error: 'Invalid path: null bytes not allowed', code: 'NULL_BYTE' };
 const GIT_OUTSIDE = problemBody('outside_boundary', {
   detail: 'Pick a folder inside the ones DorkOS may use.',
 });
@@ -148,27 +143,33 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
   {
     name: 'GET /api/directory refuses a folder outside the boundary',
     path: '/api/directory?path=/etc',
-    expect: { status: 403, body: OUTSIDE },
+    expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
     name: 'GET /api/directory refuses a walk out of the boundary',
     path: `/api/directory?path=${q(`${REPO_ROOT}/../../..`)}`,
-    expect: { status: 403, body: OUTSIDE },
+    expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
     name: 'GET /api/directory refuses a NUL byte',
     path: `/api/directory?path=${q(`${REPO_ROOT}/a\0b`)}`,
-    expect: { status: 400, body: NULL_BYTE },
+    expect: { status: 400, body: GIT_NULL_BYTE },
   },
   {
     name: 'GET /api/directory answers 404 for a folder that does not exist',
     path: `/api/directory?path=${q(path.join(REPO_ROOT, 'no-such-folder'))}`,
-    expect: { status: 404, body: { error: 'Directory not found' } },
+    expect: {
+      status: 404,
+      body: problemBody('not_found', { detail: 'That folder doesn’t exist.' }),
+    },
   },
   {
     name: 'GET /api/directory refuses a file',
     path: `/api/directory?path=${q(path.join(REPO_ROOT, 'package.json'))}`,
-    expect: { status: 400, body: { error: 'Not a directory' } },
+    expect: {
+      status: 400,
+      body: problemBody('not_a_folder', { detail: 'That path is a file, not a folder.' }),
+    },
   },
   {
     name: 'GET /api/directory refuses an empty path',
@@ -203,34 +204,25 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     path: '/api/directory/default',
     expect: { status: 200, headers: JSON_TYPE, body: '' },
   },
-  {
-    name: 'POST /api/directory refuses a body without its fields',
-    method: 'POST',
-    path: '/api/directory',
-    body: {},
-    expect: {
-      status: 400,
-      body: validationProblemBody({
-        formErrors: [],
-        fieldErrors: {
-          parentPath: ['Invalid input: expected string, received undefined'],
-          folderName: ['Invalid input: expected string, received undefined'],
-        },
-      }),
-    },
-  },
-  {
-    name: 'POST /api/directory refuses a request with no body',
-    method: 'POST',
-    path: '/api/directory',
-    expect: {
-      status: 400,
-      body: validationProblemBody({
-        formErrors: ['Invalid input: expected object, received undefined'],
-        fieldErrors: {},
-      }),
-    },
-  },
+  // The mount reads a missing body as `{}` (DOR-4978), so both name the missing fields.
+  ...(['a body without its fields', 'a request with no body'] as const).map(
+    (what): ContractCase => ({
+      name: `POST /api/directory refuses ${what}`,
+      method: 'POST',
+      path: '/api/directory',
+      ...(what === 'a request with no body' ? {} : { body: {} }),
+      expect: {
+        status: 400,
+        body: validationProblemBody({
+          formErrors: [],
+          fieldErrors: {
+            parentPath: ['Invalid input: expected string, received undefined'],
+            folderName: ['Invalid input: expected string, received undefined'],
+          },
+        }),
+      },
+    })
+  ),
   {
     name: 'POST /api/directory refuses a folder name that is not kebab-case',
     method: 'POST',
@@ -238,10 +230,9 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     body: { parentPath: SCRATCH, folderName: 'Not Kebab' },
     expect: {
       status: 400,
-      body: {
-        error:
-          'Invalid folder name. Lowercase letters, numbers, and hyphens only. Must start with a letter.',
-      },
+      body: problemBody('invalid_request', {
+        detail: 'Use lowercase letters, numbers and hyphens, starting with a letter.',
+      }),
     },
   },
   {
@@ -249,14 +240,14 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     method: 'POST',
     path: '/api/directory',
     body: { parentPath: '/tmp', folderName: 'contract-escape' },
-    expect: { status: 403, body: OUTSIDE },
+    expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
     name: 'POST /api/directory refuses a NUL byte in the parent',
     method: 'POST',
     path: '/api/directory',
     body: { parentPath: `${SCRATCH}\0`, folderName: 'contract-nul' },
-    expect: { status: 400, body: NULL_BYTE },
+    expect: { status: 400, body: GIT_NULL_BYTE },
   },
   {
     name: 'POST /api/directory makes a missing parent inside the boundary on the way',
@@ -277,7 +268,10 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     method: 'POST',
     path: '/api/directory',
     body: { parentPath: SCRATCH, folderName: NEW_FOLDER },
-    expect: { status: 409, body: { error: 'Directory already exists' } },
+    expect: {
+      status: 409,
+      body: problemBody('already_exists', { detail: 'A folder with that name is already there.' }),
+    },
   },
   {
     name: 'PUT /api/directory is not a route',
@@ -373,8 +367,8 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     },
   },
   {
-    name: 'GET /api/workspaces/scan scans the workspace root',
-    path: '/api/workspaces/scan',
+    name: 'GET /api/workspaces/disk-checkouts scans the workspace root',
+    path: '/api/workspaces/disk-checkouts',
     expect: { status: 200, headers: JSON_TYPE, schema: WorktreeScanResultSchema },
   },
   {
@@ -498,8 +492,8 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     expect: { status: 200, headers: JSON_TYPE, body: '' },
   },
   {
-    name: 'GET /api/projects/resolve names the project a folder belongs to',
-    path: `/api/projects/resolve?cwd=${q(path.join(NESTED_REPO, 'src'))}`,
+    name: 'GET /api/projects/lookup names the project a folder belongs to',
+    path: `/api/projects/lookup?cwd=${q(path.join(NESTED_REPO, 'src'))}`,
     expect: {
       status: 200,
       headers: JSON_TYPE,
@@ -509,28 +503,28 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     },
   },
   {
-    name: 'GET /api/projects/resolve/ answers with a trailing slash',
-    path: `/api/projects/resolve/?cwd=${q(NESTED_REPO)}`,
+    name: 'GET /api/projects/lookup/ answers with a trailing slash',
+    path: `/api/projects/lookup/?cwd=${q(NESTED_REPO)}`,
     expect: { status: 200, schema: ProjectResolveResponseSchema },
   },
   {
-    name: 'GET /api/projects/resolve refuses a folder outside the boundary',
-    path: '/api/projects/resolve?cwd=/etc',
+    name: 'GET /api/projects/lookup refuses a folder outside the boundary',
+    path: '/api/projects/lookup?cwd=/etc',
     expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
-    name: 'GET /api/projects/resolve refuses a walk out of the boundary',
-    path: `/api/projects/resolve?cwd=${q(`${REPO_ROOT}/../..`)}`,
+    name: 'GET /api/projects/lookup refuses a walk out of the boundary',
+    path: `/api/projects/lookup?cwd=${q(`${REPO_ROOT}/../..`)}`,
     expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
-    name: 'GET /api/projects/resolve refuses a NUL byte with a 400',
-    path: `/api/projects/resolve?cwd=${q(`${REPO_ROOT}\0`)}`,
+    name: 'GET /api/projects/lookup refuses a NUL byte with a 400',
+    path: `/api/projects/lookup?cwd=${q(`${REPO_ROOT}\0`)}`,
     expect: { status: 400, body: GIT_NULL_BYTE },
   },
   {
-    name: 'GET /api/projects/resolve refuses a missing cwd',
-    path: '/api/projects/resolve',
+    name: 'GET /api/projects/lookup refuses a missing cwd',
+    path: '/api/projects/lookup',
     expect: {
       status: 400,
       body: validationProblemBody({
@@ -543,16 +537,16 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     // A page on another site names itself in `Referer`, which makes the request
     // another device (ADR 261015-125850 rule 1): the session gate asks it for a
     // person session, with login off, before the route reads anything.
-    name: 'GET /api/projects/resolve refuses a cross-site request at the session gate before reading anything',
-    path: `/api/projects/resolve?cwd=${q(REPO_ROOT)}`,
+    name: 'GET /api/projects/lookup refuses a cross-site request at the session gate before reading anything',
+    path: `/api/projects/lookup?cwd=${q(REPO_ROOT)}`,
     headers: { ...CROSS_SITE, Referer: 'https://elsewhere.example/page' },
     expect: { status: 401, body: { error: 'Unauthorized', code: 'AUTH_REQUIRED' } },
   },
   {
     // The route's own refusal still stands for a cross-site request the gate
     // cannot tell apart from this computer: one that names no page.
-    name: 'GET /api/projects/resolve refuses a cross-site request that names no page before reading anything',
-    path: `/api/projects/resolve?cwd=${q(REPO_ROOT)}`,
+    name: 'GET /api/projects/lookup refuses a cross-site request that names no page before reading anything',
+    path: `/api/projects/lookup?cwd=${q(REPO_ROOT)}`,
     headers: CROSS_SITE,
     expect: {
       status: 403,
@@ -560,8 +554,8 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     },
   },
   {
-    name: 'GET /api/projects/resolve refuses an agent',
-    path: `/api/projects/resolve?cwd=${q(REPO_ROOT)}`,
+    name: 'GET /api/projects/lookup refuses an agent',
+    path: `/api/projects/lookup?cwd=${q(REPO_ROOT)}`,
     headers: AGENT,
     expect: {
       status: 403,
@@ -743,7 +737,7 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     headers: CROSS_SITE,
     expect: {
       status: 403,
-      body: problemBody('person_only', { detail: 'Open DorkOS to choose a chat folder.' }),
+      body: problemBody('person_only', { detail: 'Open this from the DorkOS app.' }),
     },
   },
   {
@@ -908,46 +902,50 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
   {
     name: 'GET /api/harness/status refuses a folder outside the boundary',
     path: '/api/harness/status?projectPath=/etc',
-    expect: { status: 403, body: OUTSIDE },
+    expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
     name: 'GET /api/harness/status refuses a walk out of the boundary',
     path: `/api/harness/status?projectPath=${q(`${REPO_ROOT}/../..`)}`,
-    expect: { status: 403, body: OUTSIDE },
+    expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
     name: 'GET /api/harness/status refuses a NUL byte',
     path: `/api/harness/status?projectPath=${q(`${REPO_ROOT}\0`)}`,
-    expect: { status: 400, body: NULL_BYTE },
+    expect: { status: 400, body: GIT_NULL_BYTE },
   },
   {
     name: 'GET /api/harness/status refuses a file',
     path: `/api/harness/status?projectPath=${q(path.join(REPO_ROOT, 'package.json'))}`,
-    expect: { status: 400, body: { error: 'Not a directory' } },
+    expect: {
+      status: 400,
+      body: problemBody('not_a_folder', { detail: 'Pick a folder, not a file.' }),
+    },
   },
   {
     name: 'GET /api/harness/status answers 404 for a folder that does not exist',
     path: `/api/harness/status?projectPath=${q(path.join(REPO_ROOT, 'no-such-folder'))}`,
-    expect: { status: 404, body: { error: 'Project directory not found' } },
-  },
-  {
-    name: 'POST /api/harness/sync refuses a folder with nothing set up',
-    method: 'POST',
-    path: '/api/harness/sync',
-    body: { projectPath: NO_MANIFEST },
     expect: {
-      status: 409,
-      body: {
-        error: 'DorkOS isn’t sharing agent files for this folder yet',
-        code: 'harness_not_set_up',
-        message: 'Run `dorkos harness sync --fix` in this folder to set it up.',
-      },
+      status: 404,
+      body: problemBody('not_found', { detail: 'That folder doesn’t exist.' }),
     },
   },
   {
-    name: 'POST /api/harness/sync refuses a request with no body',
+    name: 'POST /api/harness/syncs refuses a folder with nothing set up',
     method: 'POST',
-    path: '/api/harness/sync',
+    path: '/api/harness/syncs',
+    body: { projectPath: NO_MANIFEST },
+    expect: {
+      status: 409,
+      body: problemBody('conflict', {
+        detail: 'Run `dorkos harness sync --fix` in this folder to set it up.',
+      }),
+    },
+  },
+  {
+    name: 'POST /api/harness/syncs refuses a request with no body',
+    method: 'POST',
+    path: '/api/harness/syncs',
     expect: {
       status: 400,
       body: validationProblemBody({
@@ -957,26 +955,22 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     },
   },
   {
-    name: 'POST /api/harness/sync refuses a folder outside the boundary',
+    name: 'POST /api/harness/syncs refuses a folder outside the boundary',
     method: 'POST',
-    path: '/api/harness/sync',
+    path: '/api/harness/syncs',
     body: { projectPath: '/etc' },
-    expect: { status: 403, body: OUTSIDE },
+    expect: { status: 403, body: GIT_OUTSIDE },
   },
   {
-    name: 'POST /api/harness/sync refuses an agent before reading the body',
+    name: 'POST /api/harness/syncs refuses an agent before reading the body',
     method: 'POST',
-    path: '/api/harness/sync',
+    path: '/api/harness/syncs',
     headers: AGENT,
     expect: {
       status: 403,
-      body: {
-        error: 'Only a person can sync agent files',
-        code: 'operator_only_harness_sync',
-        message:
-          'This writes into your project and removes files DorkOS put there, so it is a ' +
-          'decision a person makes in DorkOS rather than something an agent does on your behalf.',
-      },
+      body: problemBody('person_only', {
+        detail: 'Only a person can sync agent files, in DorkOS.',
+      }),
     },
   },
   {
@@ -984,14 +978,14 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     method: 'POST',
     path: '/api/harness/adopt',
     body: { projectPath: NO_MANIFEST, name: 'some-skill' },
-    expect: { status: 409, schema: z.object({ code: z.literal('harness_not_set_up') }).loose() },
+    expect: { status: 409, schema: z.object({ code: z.literal('conflict') }).loose() },
   },
   {
     name: 'POST /api/harness/adopt refuses a NUL byte',
     method: 'POST',
     path: '/api/harness/adopt',
     body: { projectPath: `${REPO_ROOT}\0`, name: 'some-skill' },
-    expect: { status: 400, body: NULL_BYTE },
+    expect: { status: 400, body: GIT_NULL_BYTE },
   },
   {
     name: 'POST /api/harness/adopt refuses an agent',
@@ -1001,12 +995,12 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     body: { projectPath: NO_MANIFEST, name: 'some-skill' },
     expect: {
       status: 403,
-      schema: z.object({ code: z.literal('operator_only_harness_adopt') }).loose(),
+      schema: z.object({ code: z.literal('person_only') }).loose(),
     },
   },
   {
-    name: 'GET /api/harness/sync is not a route',
-    path: '/api/harness/sync',
+    name: 'GET /api/harness/syncs is not a route',
+    path: '/api/harness/syncs',
     expect: { status: 404, body: NOT_FOUND },
   },
 
@@ -1027,9 +1021,9 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     expect: { status: 200, headers: JSON_TYPE, body: '' },
   },
   {
-    name: 'POST /api/shapes/:name/apply refuses a name that decodes to a traversal',
+    name: 'POST /api/shapes/:name/applications refuses a name that decodes to a traversal',
     method: 'POST',
-    path: '/api/shapes/..%2F..%2Fsecret/apply',
+    path: '/api/shapes/..%2F..%2Fsecret/applications',
     expect: {
       status: 400,
       body: problemBody('invalid_request', {
@@ -1038,9 +1032,9 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     },
   },
   {
-    name: 'POST /api/shapes/:name/apply answers 404 for a Shape that is not installed',
+    name: 'POST /api/shapes/:name/applications answers 404 for a Shape that is not installed',
     method: 'POST',
-    path: '/api/shapes/ghost/apply',
+    path: '/api/shapes/ghost/applications',
     expect: {
       status: 404,
       body: problemBody('not_found', { detail: "No Shape called 'ghost' is installed." }),

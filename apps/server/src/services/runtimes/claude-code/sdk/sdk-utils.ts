@@ -1,10 +1,11 @@
-import { runtimeEnvironment } from '../../shared/runtime-environment-config.js';
+import { childEnvironment } from '../../shared/runtime-environment-config.js';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { UUID } from 'node:crypto';
 import { resolveAsarUnpacked } from '../../shared/asar-path.js';
 import { logLocatorFailure } from '../../shared/run-probe.js';
+import { resolveRuntimeBinarySync } from '../../shared/resolve-binary.js';
 import { claudePlatformPackages, resolveProvisionedClaudePath } from '../tooling/provision.js';
 
 /** Resolve modules relative to this file — ESM has no ambient `require`. */
@@ -377,7 +378,7 @@ function findClaudeOnPath(): string | null {
   const locator = process.platform === 'win32' ? 'where' : 'which';
   try {
     const found = execFileSync(locator, ['claude'], {
-      env: runtimeEnvironment('claude-code', 'locator'),
+      env: childEnvironment('claude-code', 'locator'),
       encoding: 'utf-8',
       timeout: CLI_LOCATE_TIMEOUT_MS,
     })
@@ -411,9 +412,11 @@ function findClaudeOnPath(): string | null {
  * @returns The first existing binary from those three rungs, or `null`.
  */
 export function resolveClaudeBinaryBeforePath(): string | null {
-  return (
-    resolveClaudeBinaryFromEnv() ?? resolveBundledClaudeBinary() ?? resolveProvisionedClaudePath()
-  );
+  return resolveRuntimeBinarySync([
+    { resolve: resolveClaudeBinaryFromEnv, verified: true },
+    { resolve: resolveBundledClaudeBinary, verified: true },
+    { resolve: () => resolveProvisionedClaudePath(), verified: true },
+  ]);
 }
 
 /**
@@ -441,5 +444,10 @@ export function resolveClaudeBinaryBeforePath(): string | null {
  * so resolving it always failed.
  */
 export function resolveClaudeCliPath(): string | undefined {
-  return resolveClaudeBinaryBeforePath() ?? findClaudeOnPath() ?? undefined;
+  return (
+    resolveRuntimeBinarySync([
+      { resolve: resolveClaudeBinaryBeforePath, verified: true },
+      { resolve: findClaudeOnPath, verified: true },
+    ]) ?? undefined
+  );
 }

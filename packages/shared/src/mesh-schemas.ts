@@ -817,10 +817,11 @@ export const AgentPauseSchema = z
 /** One paused agent. */
 export type AgentPause = z.infer<typeof AgentPauseSchema>;
 
-/** Every agent paused right now. */
-export const AgentPauseListSchema = z
-  .object({ pauses: z.array(AgentPauseSchema) })
-  .openapi('AgentPauseList');
+/**
+ * Every agent paused right now, every page read (what the transport hands the
+ * app). The API answers it a page at a time, with `nextCursor`.
+ */
+export const AgentPauseListSchema = z.object({ pauses: z.array(AgentPauseSchema) });
 
 /** Every agent paused right now. */
 export type AgentPauseList = z.infer<typeof AgentPauseListSchema>;
@@ -938,16 +939,6 @@ export type TopologyView = z.infer<typeof TopologyViewSchema>;
 
 // === HTTP Request/Response Schemas ===
 
-/** Request body for POST /api/mesh/discover */
-export const DiscoverRequestSchema = z
-  .object({
-    roots: z.array(z.string().min(1)).min(1),
-    maxDepth: z.number().int().min(1).optional(),
-  })
-  .openapi('DiscoverRequest');
-
-export type DiscoverRequest = z.infer<typeof DiscoverRequestSchema>;
-
 /** Request body for POST /api/mesh/agents */
 export const RegisterAgentRequestSchema = z
   .object({
@@ -972,7 +963,7 @@ export const RegisterAgentRequestSchema = z
 
 export type RegisterAgentRequest = z.infer<typeof RegisterAgentRequestSchema>;
 
-/** Request body for POST /api/mesh/deny */
+/** Request body for POST /api/mesh/denied */
 export const DenyRequestSchema = z
   .object({
     path: z.string().min(1),
@@ -1183,7 +1174,7 @@ export const CreateAgentOptionsSchema = z
 export type CreateAgentOptions = z.infer<typeof CreateAgentOptionsSchema>;
 
 /**
- * What `POST /api/agents/create` accepts on top of {@link CreateAgentOptions}
+ * What `POST /api/agents` accepts on top of {@link CreateAgentOptions}
  * (DOR-2325): the route reads these itself and never passes them to the
  * creator.
  *
@@ -1209,19 +1200,6 @@ export interface CreateAgentRequestBody extends Omit<CreateAgentOptions, 'skipTe
   approvedTemplateHash?: string;
   confirmationToken?: string;
 }
-
-/** Request body for POST /api/mesh/agents/create */
-export const CreateAgentRequestSchema = z
-  .object({
-    path: z.string().min(1),
-    name: z.string().min(1).optional(),
-    displayName: z.string().max(100).optional(),
-    description: z.string().optional(),
-    runtime: AgentRuntimeSchema.optional().default('claude-code'),
-  })
-  .openapi('CreateAgentRequest');
-
-export type CreateAgentRequest = z.infer<typeof CreateAgentRequestSchema>;
 
 /** Query params for GET /api/mesh/agents */
 export const AgentListQuerySchema = z

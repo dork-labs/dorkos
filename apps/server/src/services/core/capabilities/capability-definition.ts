@@ -44,22 +44,67 @@ import type { InSessionCardKind } from './in-session-card.js';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { ApprovalSubjectDeclaration } from '../approvals/approval-subject.js';
 import type { GrantedApproval } from './tier-enforcement.js';
+import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
+import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-escalation.js';
+import type { LegacyGateActionId } from './declarations/gate-action.js';
+import type { CapabilityService } from './declarations/requires.js';
 
 /**
  * The service-dependency bag threaded into every capability's `invoke` at boot,
- * following the existing pattern (`McpToolDeps`, `MarketplaceMcpDeps`): a flat
+ * following the existing pattern (`AgentToolDeps`, `MarketplaceMcpDeps`): a flat
  * interface of service handles constructed once in `index.ts` and captured by
  * {@link composeRegistry}.
  *
  * The spine declares only the boot infra every domain shares. Migrating domains
  * (task 2.2) EXTEND this interface with the service handles they need — the same
- * way `McpToolDeps` grew — and each capability's `invoke` narrows to the subset
+ * way `AgentToolDeps` grew — and each capability's `invoke` narrows to the subset
  * it actually reads. It is deliberately not generic: a single concrete bag keeps
  * every call site and every downstream projection uniform.
  */
 export interface CapabilityDeps {
   /** Structured logger threaded at boot; any capability may log through it. */
   logger: Logger;
+  /**
+   * Which services this server runs, read at call time (C9b): the one fact a
+   * capability's `requires` is decided by on every surface. Absent, none runs.
+   */
+  runningServices?: () => ReadonlySet<CapabilityService>;
+}
+
+/**
+ * How a capability may run from a sign-in on the network (ADR 261125-114705,
+ * decision 3):
+ *
+ * - `lowers-power`: the action only lowers an agent's power, like stopping it,
+ *   so the stop button works from any device. Never on one that raises it:
+ *   `agent.resume` stays refused.
+ * - `person-held`: a person's own action they may take from another device on
+ *   purpose. Only a person-only capability (`surfaces.http.audience: 'person'`)
+ *   may declare it, and the mount holds it to the Wi-Fi hold: from a device
+ *   the owner did not let run agents, the request never proves the owner
+ *   (`context.request.ownerProven` is false) and says so
+ *   (`context.request.heldWifiOwner`), so the handler can give no more than its
+ *   no-owner allowance.
+ * - `handler-rules`: a hand route that answered Wi-Fi on purpose, moved onto
+ *   the mount (DOR-4978). The mount lets the call through and the handler's
+ *   own Wi-Fi rules decide: no raise, no standing yes, the turn limit, no
+ *   reason on a held Deny, each read from `context.request.fromWifi` or
+ *   `context.request.wifiTurnHeld`. It grants nothing the hand route did not:
+ *   each moved route's reach and rules are pinned by method and path in
+ *   `http/hand-routes/wifi-reach.baseline.json`. Behind a caller bar it is the
+ *   only mode allowed, and only on the routes that baseline marks barred.
+ */
+export type CapabilityWifiMode = 'lowers-power' | 'person-held' | 'handler-rules';
+
+/** A refusal status a capability's HTTP route may document on its own. */
+export type CapabilityHttpErrorStatus = 400 | 403 | 404 | 409 | 412 | 413 | 415 | 500 | 503;
+
+/** One documented refusal: what it means, and the problem's schema when it carries more. */
+export interface CapabilityHttpError {
+  /** Which problem codes answer with this status, and when. */
+  readonly description: string;
+  /** The problem document's schema, when it has members beyond the standard ones. */
+  readonly schema?: z.ZodType;
 }
 
 /**
@@ -297,6 +342,50 @@ export interface CapabilityDefinition<
     context: CapabilityInvocationContext
   ) => Promise<string | undefined>;
   /**
+   * Decide a call whose ARGUMENTS reach a permission action of their own as
+   * that action (DOR-3703): the capability form of a hand-registered tool's
+   * escalator (`tool-call-escalation.ts`), asked with the same call and
+   * answering the same way. `registry.invoke` asks it after the permission is
+   * resolved and before the tier decides, and notes how an escalated call got
+   * through, for the handler to read back with `escalatedGrantFor(input)`.
+   *
+   * `null` leaves the call to the capability's own permission. An answer is
+   * held to "never looser": the tier never drops, and a call decided as
+   * another action keeps at least the capability's own permission. Only a call
+   * left as the capability's own action may be let through, to a handler that
+   * refuses it whole. A trusted caller (a person) is never asked about, and an
+   * escalator that throws decides the call as Blocked, with no card.
+   */
+  escalate?: (
+    deps: CapabilityDeps,
+    call: ToolCallEscalatorCall<z.infer<In>>
+  ) => Promise<ToolCallEscalation | null>;
+  /**
+   * The audit log's action name for this capability's calls, kept for a tool
+   * that moved onto the registry from the hand-registered gate, which records
+   * `mcp.<tool name>` (`mcp-tool-gate.ts`) and which people may filter on.
+   *
+   * With it, the registry's observer records each `act` or `destructive` call
+   * the way that gate did: one audit row under this name, as the calling
+   * agent, with the outcome, the subject and the approval spent, and no
+   * Activity row; reads are not recorded. Without it, nothing changes.
+   */
+  auditAction?: `mcp.${string}`;
+  /**
+   * The hand-registered tool name this capability is gated by: its stored
+   * permissions, approvals, card and refusals keep that id (C9a). Only a name on
+   * the frozen list in `declarations/gate-action.ts`, and only the capability's
+   * own MCP tool name; `registry.invoke` decides every call through
+   * `gateViewOf`, never the capability's own id.
+   */
+  gateActionId?: LegacyGateActionId;
+  /**
+   * The services this capability needs running (`declarations/requires.ts`,
+   * C9b). When one is not, it is listed on no MCP server and in no catalog, and
+   * a call answers one named refusal. Only names on the closed list.
+   */
+  requires?: readonly CapabilityService[];
+  /**
    * Draw an inline CARD in the conversation this capability was called from
    * (DOR-1004) — a surface the person acts on, in the chat, instead of a link
    * pasted into the agent's reply.
@@ -335,14 +424,29 @@ export interface CapabilityDefinition<
     context: CapabilityInvocationContext
   ) => Promise<CapabilityPreflightResult>;
   /**
-   * Whether a person signed in over Wi-Fi may run this `act` or `destructive`
-   * capability over HTTP. A Wi-Fi sign-in reads, and acts at the computer
-   * (DOR-2969); set this only on an action that lowers an agent's power, like
-   * stopping it, so the stop button works from any device. Never on one that
-   * raises it: `agent.resume` stays refused. The registry allows it only on
-   * the ids in `WIFI_ALLOWED_CAPABILITY_IDS`.
+   * Whether a sign-in on the network (Wi-Fi) may run this `act` or
+   * `destructive` capability over HTTP, and on what terms. A Wi-Fi sign-in
+   * reads, and acts at the computer (DOR-2969), unless the capability declares
+   * a mode (ADR 261125-114705, decision 3); see {@link CapabilityWifiMode}.
+   * The registry allows each mode only on the ids `WIFI_MODE_CAPABILITY_IDS`
+   * lists for it.
    */
-  allowFromWifi?: true;
+  wifi?: CapabilityWifiMode;
+  /**
+   * A confirm-first hold (ADR 261125-114705, decision 4): the call runs only
+   * after the person confirms it's them on the "Confirm it's you" sheet. The
+   * registry refuses it otherwise, and the HTTP mount holds it for the sheet;
+   * see {@link CapabilityConfirmFirst}. Only a person-only capability may
+   * declare one, and only the ids `CONFIRM_FIRST_CAPABILITY_IDS` lists.
+   */
+  confirmFirst?: CapabilityConfirmFirst<z.infer<In>>;
+  /**
+   * The refusals this capability's HTTP route documents beyond the dispatcher's
+   * standard ones, by status: what each means and, when the problem carries more
+   * than the standard members, its schema (a stale save's file as it is now).
+   * Only the OpenAPI document reads it (`openapi-projection.ts`).
+   */
+  httpErrors?: Readonly<Partial<Record<CapabilityHttpErrorStatus, CapabilityHttpError>>>;
   /**
    * A cancel window this call may wait out INSTEAD of the approval card (spec
    * `trusted-by-default-flip` §5.6). Only `connectors.execute_destructive`
@@ -438,3 +542,96 @@ export interface CapabilityDomain {
    */
   assertDeps?(deps: CapabilityDeps): void;
 }
+
+/**
+ * A capability handler outcome that must surface to the MCP client as an `isError` result. Carries
+ * the plain payload the handler produced (already the structured `{ error, code, ... }` shape) so
+ * the transport adapter re-wraps it verbatim.
+ *
+ * A capability's `invoke` throws this (via {@link unwrapMcpEnvelope}) instead of
+ * returning it, so the registry's plain-data contract holds while the exact
+ * error payload and the `isError` flag are preserved for the wire.
+ */
+export class CapabilityToolError extends Error {
+  /**
+   * Wrap an error payload a capability handler returned.
+   *
+   * @param payload - The plain error payload the handler produced.
+   */
+  constructor(public readonly payload: unknown) {
+    super('Capability invocation returned an error result.');
+    this.name = 'CapabilityToolError';
+  }
+}
+
+/**
+ * A capability result that is plain text, not JSON: the MCP adapters emit it as
+ * the one text block, word for word, as a hand tool that answered with text did
+ * (`get_extension_api`'s reference, C9b). A class, as {@link CapabilityToolError}
+ * is one, so no wire payload can claim to be one.
+ */
+export class CapabilityTextResult {
+  /**
+   * Wrap the text a capability answers with.
+   *
+   * @param text - The text, emitted as it is.
+   */
+  constructor(readonly text: string) {}
+}
+
+/**
+ * The MCP text-content envelope a hand-written tool handler returns: one or
+ * more text blocks carrying the JSON-encoded payload, flagged on failure.
+ */
+export interface McpTextEnvelope {
+  /** One or more text blocks carrying the JSON-encoded payload. */
+  content: { type: 'text'; text: string }[];
+  /** Set by the handler on failure paths. */
+  isError?: boolean;
+}
+
+/**
+ * Unwrap a handler's MCP text envelope to its plain JSON payload: the first
+ * text block, parsed. A flagged envelope throws a {@link CapabilityToolError}
+ * carrying that payload, so the transport reproduces the `isError` envelope.
+ * Here, in the port, so any domain's capability can wrap its own handlers.
+ *
+ * @param envelope - The handler's MCP text-content result.
+ * @returns The plain JSON payload (success path).
+ * @throws {CapabilityToolError} When the envelope is flagged `isError`.
+ */
+export function unwrapMcpEnvelope(envelope: McpTextEnvelope): unknown {
+  const payload = JSON.parse(envelope.content[0].text) as unknown;
+  if (envelope.isError) throw new CapabilityToolError(payload);
+  return payload;
+}
+
+/**
+ * The refusal for a page cursor a list can't go on from (`INVALID_CURSOR`,
+ * answered `400` with `INVALID_CURSOR_DETAIL` from `@dorkos/shared/paging`):
+ * never read as the first page.
+ */
+export function invalidCursor(): CapabilityToolError {
+  return new CapabilityToolError({
+    code: 'INVALID_CURSOR',
+    error: 'That cursor was not given by this list. Leave it out to start again.',
+  });
+}
+
+/**
+ * Whether an error is the refusal {@link invalidCursor} makes, for a hand
+ * route to answer it as the mount does.
+ *
+ * @param error - What was thrown.
+ */
+export function isInvalidCursor(error: unknown): boolean {
+  return (
+    error instanceof CapabilityToolError &&
+    (error.payload as { code?: unknown } | null)?.code === 'INVALID_CURSOR'
+  );
+}
+
+/** Seal server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`), for a handler to compare. */
+export { sealHeldState } from './declarations/held-state.js';
+/** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
+export { callerChatOf } from './context/caller-chat.js';

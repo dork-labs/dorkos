@@ -84,6 +84,12 @@ vi.mock('../../lib/boundary.js', async (importOriginal) => ({
 import { writeManifest } from '@dorkos/mesh';
 import { folderAllowEntry } from '../../services/runtimes/claude-code/folder-settings/folder-allow-consent.js';
 import { createTasksRoutes } from '../tasks.js';
+import { taskViewReader } from '../task-view-reader.js';
+import {
+  setTaskViewReader,
+  taskViewDomain,
+} from '../../services/tasks/view/task-view-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { pickIsStricter } from '../task-trial-mode.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
@@ -92,6 +98,15 @@ import type { TaskFileSync } from '../../services/tasks/sync/task-file-sync.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
 import type { ActivityService } from '../../services/activity/activity-service.js';
 import type { MeshCore } from '@dorkos/mesh';
+import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
+
+/** One schedule's row in a `GET /api/tasks` page. */
+const rowOf = (res: { body: { tasks: Record<string, unknown>[] } }, id: string) =>
+  res.body.tasks.find((value) => value.id === id)!;
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -164,22 +179,22 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
 
     scheduler = createMockScheduler();
 
+    const deps = {
+      store,
+      scheduler,
+      registrar: new TaskRegistrar({ store, scheduler }),
+      defaultTimezone: () => 'UTC',
+      dorkHome,
+      meshCore: {
+        getProjectPath: (id: string) => (id === AGENT_ID ? meshProjectPath : null),
+      } as unknown as MeshCore,
+      activity: { emit } as unknown as ActivityService,
+    };
+    // The list is served by the capability mount (DOR-4978), the writes by hand.
+    setTaskViewReader(taskViewReader(deps));
     fixtureTarget.mount(
       honoGroupListener(
-        {
-          path: '/api/tasks',
-          routes: createTasksRoutes({
-            store,
-            scheduler,
-            registrar: new TaskRegistrar({ store, scheduler }),
-            defaultTimezone: () => 'UTC',
-            dorkHome,
-            meshCore: {
-              getProjectPath: (id: string) => (id === AGENT_ID ? meshProjectPath : null),
-            } as unknown as MeshCore,
-            activity: { emit } as unknown as ActivityService,
-          }),
-        },
+        [capabilityGroup(taskViewDomain), { path: '/api/tasks', routes: createTasksRoutes(deps) }],
         {
           before: async (c, next) => {
             if (c.req.header('x-test-person'))
@@ -193,6 +208,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
 
   afterEach(() => {
     store.close();
+    setTaskViewReader(undefined);
     fs.rmSync(dorkHome, { recursive: true, force: true });
   });
 
@@ -332,7 +348,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
     const task = await proposedByAgent();
     const person = await request(fixtureServer).get('/api/tasks');
     expect(person.status).toBe(200);
-    expect(person.body.find((value: { id: string }) => value.id === task.id).folderRules).toEqual({
+    expect(rowOf(person, task.id).folderRules).toEqual({
       status: 'none',
       applied: [],
       pending: [],
@@ -341,9 +357,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
       .get('/api/tasks')
       .set('x-dorkos-agent', 'agent-token-abc');
     expect(agent.status).toBe(200);
-    expect(agent.body.find((value: { id: string }) => value.id === task.id)).not.toHaveProperty(
-      'folderRules'
-    );
+    expect(rowOf(agent, task.id)).not.toHaveProperty('folderRules');
   });
 
   it("tells only a person where a parked schedule's runs would stand (DOR-4067)", async () => {
@@ -351,7 +365,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
     // the checkout, a folder the run's guard keeps.
     const task = await proposedByAgent();
     const person = await request(fixtureServer).get('/api/tasks');
-    expect(person.body.find((value: { id: string }) => value.id === task.id).runPlace).toEqual({
+    expect(rowOf(person, task.id).runPlace).toEqual({
       kind: 'folder',
       path: process.cwd(),
       of: 'server',
@@ -359,9 +373,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
     const agent = await request(fixtureServer)
       .get('/api/tasks')
       .set('x-dorkos-agent', 'agent-token-abc');
-    expect(agent.body.find((value: { id: string }) => value.id === task.id)).not.toHaveProperty(
-      'runPlace'
-    );
+    expect(rowOf(agent, task.id)).not.toHaveProperty('runPlace');
   });
 
   it('approves Don’t ask and records exactly that mode in the row, file and audit event (DOR-3651)', async () => {
@@ -392,7 +404,7 @@ describe('approving a proposed schedule can carry the operator’s trust stop', 
       .run();
     const preview = await request(fixtureServer).get('/api/tasks');
     expect(preview.status).toBe(200);
-    expect(preview.body.find((value: { id: string }) => value.id === task.id).folderRules).toEqual({
+    expect(rowOf(preview, task.id).folderRules).toEqual({
       status: 'approved',
       applied: [rule],
       pending: [],

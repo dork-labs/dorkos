@@ -10,9 +10,12 @@ export {
   type CapabilityDefinition,
   type CapabilityDeps,
   type CapabilityDomain,
+  type CapabilityWifiMode,
 } from './capability-definition.js';
 export {
+  capabilityListFilter,
   composeRegistry,
+  memberListFilter,
   serializeCapability,
   computeCatalogVersion,
   type CapabilityRegistry,
@@ -23,7 +26,33 @@ export {
   type CapabilityInvocationObserver,
   type CapabilityPreflightResult,
 } from './registry.js';
-export { isTrustedCaller, trustedCaller, type TrustedCaller } from './trusted-caller.js';
+export {
+  spaceInCall,
+  SPACE_NOT_FOUND,
+  type CapabilityRequestFacts,
+} from './context/request-facts.js';
+export {
+  listShows,
+  viewOfCatalog,
+  type CapabilityCallerFacts,
+  type MemberListFilter,
+} from './context/member-list-filter.js';
+export {
+  ConfirmFirstRequired,
+  personConfirmed,
+  type CapabilityConfirmFirst,
+  type ConfirmFirstBar,
+  type ConfirmFirstOwnerWording,
+  type ConfirmFirstSheet,
+} from './declarations/confirm-first.js';
+export {
+  isPersonCaller,
+  isTrustedCaller,
+  personCaller,
+  trustedCaller,
+  type PersonCaller,
+  type TrustedCaller,
+} from './trusted-caller.js';
 // What a running extension hands `registry.contribute` (DOR-2685). The builder
 // and its constants stay off the barrel: only the registry builds definitions.
 export type { ExtensionContribution, ExtensionToolSpec } from './extension-contribution.js';
@@ -62,10 +91,12 @@ export {
   type TierDeniedPayload,
   type TierDeniedReason,
   type TierEnforcementAttempt,
+  type AuthorizeDecision,
   type TierEnforcementDecision,
   type TierEnforcementRequest,
 } from './tier-enforcement.js';
 export { readOnlyCarveOutToolNames } from './mcp-projection.js';
+export { movedToolOf } from './declarations/gate-action.js';
 // The in-session hold seam. On the barrel because BOTH halves of the tool
 // surface now compose it — the registry projection here, and the hand-registered
 // gate next door (DOR-1930) — so it is no longer private to this directory.

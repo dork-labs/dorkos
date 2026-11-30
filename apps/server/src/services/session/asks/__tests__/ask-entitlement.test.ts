@@ -41,7 +41,7 @@ describe('askEntitlement', () => {
   });
 
   it('lets the person’s own program see, and never answer', () => {
-    const program: CallerPrincipal = { kind: 'program', userId: 'user_owner' };
+    const program: CallerPrincipal = { kind: 'program', userId: 'user_owner', keyId: 'key-1' };
     expect(askEntitlement(program, unbound)).toBe('see');
     expect(askEntitlement(program, roomBound)).toBe('see');
   });

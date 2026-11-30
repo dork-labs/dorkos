@@ -27,7 +27,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { closeResponseWithSignIn } from '../http/raw-node-stream.js';
 import { readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { honoMcpAuth } from '../middleware/mcp-auth.js';
 import { requireMcpEnabled } from '../middleware/mcp-enabled.js';
 import { validateMcpOrigin } from '../middleware/mcp-origin.js';
@@ -172,14 +172,17 @@ export function createMcpEndpoint(serverFactory: McpServerFactory): Hono<ApiEnv>
       return await transport.handleRequest(c.req.raw, { parsedBody: readJsonBody(c) });
     } catch (err) {
       logger.error('[MCP] Request handling error', err);
+      // eslint-disable-next-line problem-only/no-error-body -- MCP answers in JSON-RPC, not problem documents.
       return c.json(INTERNAL_ERROR, 500);
     }
   });
 
   // GET: Server-initiated SSE stream — not needed in stateless mode
+  // eslint-disable-next-line problem-only/no-error-body -- MCP answers in JSON-RPC, not problem documents.
   router.get('/', (c) => c.json(STATELESS_REFUSAL, 405));
 
   // DELETE: Session termination — not applicable in stateless mode
+  // eslint-disable-next-line problem-only/no-error-body -- MCP answers in JSON-RPC, not problem documents.
   router.delete('/', (c) => c.json(STATELESS_REFUSAL, 405));
 
   return router;

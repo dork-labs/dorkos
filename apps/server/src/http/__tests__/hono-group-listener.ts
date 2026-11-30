@@ -13,6 +13,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { createApiApp, type ApiEnv } from '../api-chain.js';
 import type { BodyRule } from '@dorkos/http-kit';
 import { frontDoorListener } from '../front-door.js';
+import '../../__tests__/wire-member-directory.js';
 
 /** One group to mount: where, and its routes. */
 export interface MountedGroup {

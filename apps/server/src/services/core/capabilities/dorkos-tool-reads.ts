@@ -46,16 +46,71 @@ const anyFromPackage =
     return list.some((entry) => (entry as { fromPackage?: unknown } | null)?.fromPackage === true);
   };
 
-/** Whether any installed package came from somewhere but the person's own marketplace. */
-const anyInstalledFromOutside: ReturnsOutsideText = (returned) => {
-  const installed = (returned as { installed?: unknown } | null)?.installed;
+/**
+ * Whether any mini app under `key` came inside a plugin: what `list_extensions` marks as
+ * `fromPackage`, read off the records the mount's list answers (`sourcePlugin`).
+ */
+const anyExtensionFromPlugin =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const list = (returned as Record<string, unknown> | null)?.[key];
+    return (
+      Array.isArray(list) &&
+      list.some((entry) => typeof (entry as { sourcePlugin?: unknown })?.sourcePlugin === 'string')
+    );
+  };
+
+/**
+ * Whether any kind of chat connection on a page came with a plugin, not with DorkOS: its setup
+ * words (descriptions, help, guides) are the plugin author's.
+ */
+const anyConnectionKindFromPlugin: ReturnsOutsideText = (returned) => {
+  const entries = (returned as { entries?: unknown } | null)?.entries;
   return (
-    Array.isArray(installed) &&
-    installed.some(
-      (entry) => (entry as { installedFrom?: unknown }).installedFrom !== PERSONAL_MARKETPLACE_NAME
+    Array.isArray(entries) &&
+    entries.some(
+      (entry) => (entry as { manifest?: { builtin?: unknown } } | null)?.manifest?.builtin !== true
     )
   );
 };
+
+/** Whether a page holds any row under `key`: each one a plugin's own display text. */
+const anyRow =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const list = (returned as Record<string, unknown> | null)?.[key];
+    return Array.isArray(list) && list.length > 0;
+  };
+
+/**
+ * Whether any source's last fetch carries a `reason`: git's or the remote's own words when a
+ * fetch failed.
+ */
+const anySourceFetchReason: ReturnsOutsideText = (returned) => {
+  const sources = (returned as { sources?: unknown } | null)?.sources;
+  return (
+    Array.isArray(sources) &&
+    sources.some(
+      (source) =>
+        typeof (source as { lastFetch?: { reason?: unknown } } | null)?.lastFetch?.reason ===
+        'string'
+    )
+  );
+};
+
+/** Whether any installed package under `key` came from somewhere but the person's own marketplace. */
+const anyInstalledFromOutside =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const installed = (returned as Record<string, unknown> | null)?.[key];
+    return (
+      Array.isArray(installed) &&
+      installed.some(
+        (entry) =>
+          (entry as { installedFrom?: unknown }).installedFrom !== PERSONAL_MARKETPLACE_NAME
+      )
+    );
+  };
 
 /** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
@@ -78,6 +133,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.search': 'outside',
   'marketplace.get': 'outside',
   'marketplace.recommend': 'outside',
+  // A source's listing, a newer version's disclosure and a held-back package's effects are
+  // the package's own text (DOR-4978).
+  'marketplace.browse': 'outside',
+  'marketplace.check_updates': 'outside',
+  'marketplace.list_held_back': 'outside',
   'connector.list_toolkits': 'outside',
   'connector.recommend': 'outside',
   'connectors.list_granted_operations': 'outside',
@@ -85,6 +145,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.execute_write': 'outside',
   'connectors.execute_destructive': 'outside',
   'mcp.test': 'outside',
+  // A server's own tool names and descriptions, which its publisher wrote.
+  'mcp.check_global_tools': 'outside',
+  // A person's Heartbeat page: each beat's summary can quote what the beat read (agents are refused).
+  'heartbeat.view_page': 'outside',
   mesh_discover: 'outside',
   test_extension: 'outside',
   // ── What other turns read or said ──────────────────────────────────────────
@@ -95,6 +159,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'audit.account_timeline': 'outside',
   'rooms.read_canvas': 'outside',
   tasks_get_run_history: 'outside',
+  // The app's run reads (DOR-4978): a run's summary is its own words, which quote what it read.
+  'tasks.view_runs': 'outside',
+  'tasks.view_run': 'outside',
   relay_get_trace: 'outside',
   // ── Marks itself, when what it returned holds outside words ────────────────
   'rooms.read_history': 'self',
@@ -105,8 +172,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
   'chat.read': 'self',
+  'chat.view_received_message': 'self',
   // A listed chat that holds outside words, whose title may quote them.
   'audit.running_chats': 'self',
+  // The same for an agent's chats, ended ones too (DOR-4970).
+  'work-graph.agent_chats': 'self',
   // An opened note marks when a line of it was saved while reading outside words.
   'memory.read': 'self',
   // Every to-do tool marks when a to-do it hands back carries a stranger's words, never for the
@@ -118,12 +188,36 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todo_promises.add': 'self',
   'todo_promises.update': 'self',
   'todo_promises.list': 'self',
+  // The app's to-do and promise doors (DOR-4978) mark the same way.
+  'todos.view_list': 'self',
+  'todos.view_card': 'self',
+  'todos.view_promises': 'self',
+  'todos.add_promise_for_agent': 'self',
+  'todos.add_as_person': 'self',
+  'todos.change_as_person': 'self',
+  'todos.change_promise': 'self',
+  'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
-  'marketplace.list_installed': anyInstalledFromOutside,
+  'marketplace.list_installed': anyInstalledFromOutside('installed'),
+  // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
+  'marketplace.list_installations': anyInstalledFromOutside('packages'),
+  'marketplace.read_installed': anyInstalledFromOutside('installations'),
+  // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
+  'marketplace.list_sources': anySourceFetchReason,
+  'marketplace.list_marketplaces': anySourceFetchReason,
   mesh_list: anyFromPackage('agents'),
   mesh_inspect: anyFromPackage('agent'),
+  // The registry's doors on `/api/mesh/*` (DOR-4978): an agent a package brought marks, as
+  // `mesh_list` does.
+  'mesh.list_agents': anyFromPackage('agents'),
   list_extensions: anyFromPackage('extensions'),
+  // The mini app lists on `/api/extensions` (DOR-4978): one a plugin brought marks, as
+  // `list_extensions` does, and every waiting set is a plugin's.
+  'extensions.list': anyExtensionFromPlugin('extensions'),
+  'extensions.list_approval_sets': anyRow('sets'),
+  // The kinds of chat connection on `/api/relay` (DOR-4978): one a plugin brought marks.
+  'relay.list_connection_kinds': anyConnectionKindFromPlugin,
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
   'operator.activity_list': 'local',
   'operator.config_get': 'local',
@@ -137,12 +231,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.config_patch': 'local',
   'operator.sidebar_add_to_group': 'local',
   'operator.sidebar_remove_from_group': 'local',
-  'marketplace.list_marketplaces': 'local',
   'marketplace.install': 'local',
   'marketplace.update': 'local',
   'marketplace.uninstall': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',
+  'marketplace.cache_status': 'local',
+  'marketplace.list_dev_links': 'local',
   'connectors.list_granted_connections': 'local',
   'connectors.request_connection': 'local',
   'connectors.get_connection_request': 'local',
@@ -152,6 +247,57 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.undo_access_change': 'local',
   'connectors.list_access_changes': 'local',
   'connectors.cancel_held_action': 'local',
+  // The owner's connection doors (DOR-4978): agents are refused; counts and lifecycle states only.
+  'connectors.disconnect_impact': 'local',
+  'connectors.rename_connection': 'local',
+  'connectors.remove_connection': 'local',
+  'connectors.get_sign_in': 'local',
+  // A program's requested change carries the program's words and the app's own action text.
+  'connectors.get_review': 'outside',
+  'connectors.get_agent_request_sign_in': 'local',
+  'connectors.stop_every_agent_share': 'local',
+  'connectors.leave_agent_out': 'local',
+  'connectors.list_usage': 'local',
+  'connectors.let_agent_back_in': 'local',
+  // An agent's request carries its own words and the app's own action text.
+  'connectors.answer_agent_request': 'outside',
+  'connectors.start_agent_request_sign_in': 'local',
+  'connectors.list_every_agent_grants': 'local',
+  'connectors.list_agent_connections': 'local',
+  'connectors.list_session_connections': 'local',
+  // A program's requested changes carry the program's words and the app's own action text.
+  'connectors.list_reviews': 'outside',
+  'connectors.list_exclusions': 'local',
+  'connectors.list_connections': 'local',
+  'connectors.get_connection': 'local',
+  'connectors.disconnect_connection': 'local',
+  'connectors.pause_connection': 'local',
+  // The person's extension doors (DOR-4978): agents are refused; extension records only.
+  'extensions.dismiss_approval': 'local',
+  'extensions.remove': 'local',
+  'extensions.forget_approval': 'local',
+  'extensions.restart': 'local',
+  // The chat-connection setup reads (DOR-4978): settings with secrets masked, statuses and
+  // routes, as `relay_list_adapters` reads them.
+  'relay.list_connections': 'local',
+  'relay.get_connection': 'local',
+  'relay.list_chat_routes': 'local',
+  'relay.get_chat_route': 'local',
+  // Where network access stands (DOR-4978): this computer's own setting and addresses.
+  'lan-access.status': 'local',
+  // Where remote access stands (DOR-4978): this computer's own setting and address.
+  'remote-access.report': 'local',
+  // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
+  // devices; each answers counts and device rows only.
+  'notifications.list': 'local',
+  'notifications.mark_all_read': 'local',
+  'notifications.mark_read': 'local',
+  'push.save_subscription': 'local',
+  'push.remove_subscription': 'local',
+  // The crash-report intake and the port check (DOR-4978): each answers `ok`, or a yes or no
+  // about a port.
+  'errors.report': 'local',
+  'workbench.check_port': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',
@@ -163,6 +309,18 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.poll_signin': 'local',
   'mcp.set_client': 'local',
   'mcp.browser_preset': 'local',
+  // A person's MCP servers for every agent: agents are refused, and all but the tool check
+  // return what the person typed or the team's own settings.
+  'mcp.check_global_args': 'local',
+  'mcp.add_global_server': 'local',
+  'mcp.replace_global_server': 'local',
+  'mcp.remove_global_server': 'local',
+  'mcp.undo_global_allow': 'local',
+  // A person's own API keys (DOR-5313): agents are refused, and each returns the owner's own settings.
+  'program.create': 'local',
+  'program.list': 'local',
+  'program.update': 'local',
+  'program.revoke': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',
@@ -178,6 +336,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.reseat': 'local',
   'rooms.handoff_status': 'local',
   'session.compact': 'local',
+  // A link's kind and ids only, never the thing's text (DOR-5046).
+  'link.resolve': 'local',
   'chat.send': 'local',
   'chat.stop': 'local',
   'work-queue.add': 'local',
@@ -187,13 +347,41 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'work-queue.configure': 'local',
   'work-queue.reorder': 'local',
   'work-queue.requeue': 'local',
+  // A person's own queue doors: agents are refused, and the queue is the team's own words.
+  'work-queue.view_queue': 'local',
+  'work-queue.change_settings': 'local',
+  'work-queue.stop_all': 'local',
+  'work-queue.set_order': 'local',
+  'work-queue.add_item': 'local',
+  'work-queue.remove_item': 'local',
+  'work-queue.requeue_item': 'local',
   'work-claims.claim': 'local',
   'work-claims.check': 'local',
   'work-claims.release': 'local',
+  // A program's own claims (DOR-5463): no agent reaches them (the program bar), and they answer
+  // with refs, times, the program's own note and other holders as days only.
+  'work-claims.create_program_claim': 'local',
+  'work-claims.delete_program_claim': 'local',
+  'work-claims.list_program_claims': 'local',
+  // Writes links between ids; it hands back only the refs it was sent.
+  'work-graph.record-pr': 'local',
   'audit.verify': 'local',
   'agent.pause': 'local',
   'agent.resume': 'local',
   'agent.list_paused': 'local',
+  // A person's move of an old persona into SOUL.md (DOR-4978).
+  'agent.migrate_persona': 'local',
+  // The agent a folder belongs to: the team's own agent files; another agent gets no instructions.
+  'agent.current': 'local',
+  // Chat from the web (DOR-4978): a status, browser labels and passkey labels. Only the status
+  // reaches an agent, without the hub's address or the linked name.
+  'session-relay.status': 'local',
+  'session-relay.presence': 'local',
+  'session-relay.devices': 'local',
+  'session-relay.passkeys': 'local',
+  'session-relay.pause': 'local',
+  'session-relay.end_presence': 'local',
+  'session-relay.unlink': 'local',
   'approvals.withdraw': 'local',
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
@@ -211,8 +399,64 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'permissions.request_access': 'local',
   'permissions.list': 'local',
   'permissions.change': 'local',
+  // Settings, the same an agent reads on the permissions page (DOR-4978).
+  'permissions.view_agent': 'local',
+  'permissions.view_agent_level': 'local',
+  // The history: DorkOS's own summaries of each change, and who made it (DOR-4982).
+  'permissions.view_history': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
+  'heartbeat.wakers_off': 'local',
+  'heartbeat.choose_triage_credits': 'local',
+  // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
+  // turn's words stay in its queue row and its runtime's transcript (§4.1).
+  'runs.chat_runs': 'local',
+  // The work graph's tree and work reads (DOR-4970): ids, states, relations, PR and ticket
+  // references and dates, never a title or a chat's words.
+  'work-graph.chat_tree': 'local',
+  'work-graph.agent_work': 'local',
+  'work-graph.chat_work': 'local',
+  // Who claimed a ticket or PR, and when (DOR-4972): chat ids, times and fixed end words.
+  'work-graph.work_item_chats': 'local',
+  // A chat's runtime id and its stored settings: DorkOS's own values, never a chat's words (DOR-4978).
+  'sessions.get_runtime_type': 'local',
+  'sessions.get_settings': 'local',
+  // A person's stop hands back the messages that waited, and the queue read lists them: words
+  // another chat may have sent (DOR-4978). A task's stop answers a receipt only.
+  'sessions.interrupt': 'outside',
+  'sessions.queue': 'outside',
+  'sessions.stop_task': 'local',
+  // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
+  'mesh.status': 'local',
+  'mesh.topology': 'local',
+  'mesh.list_denied': 'local',
+  'mesh.register_agent': 'local',
+  'mesh.remove_agent': 'local',
+  'mesh.delete_agent_data': 'local',
+  'mesh.deny_folder': 'local',
+  'mesh.clear_denial': 'local',
+  'mesh.set_access_rule': 'local',
+  // Folder names, workspaces and the template catalog: what is on this
+  // computer, written by the team.
+  'directory.browse': 'local',
+  'directory.default': 'local',
+  'directory.create': 'local',
+  // Any file's text inside a folder the caller names, a cloned repo's included.
+  'diff.baseline': 'outside',
+  'diff.advance_baseline': 'local',
+  'diff.pending': 'local',
+  'diff.revert': 'local',
+  'workspaces.list': 'local',
+  'workspaces.scan': 'local',
+  'workspaces.pin': 'local',
+  // The file browser (DOR-4978): a file's text can come from anywhere.
+  'files.read_text': 'outside',
+  'files.save': 'local',
+  'files.create': 'local',
+  'files.delete': 'local',
+  'files.rename': 'local',
+  'files.reveal': 'local',
+  'templates.list': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',
@@ -224,6 +468,31 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   tasks_create: 'local',
   tasks_update: 'local',
   tasks_delete: 'local',
+  'tasks.view_list': 'local',
+  // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
+  'runtimes.account_usage': 'local',
+  'runtimes.found_accounts': 'local',
+  'runtimes.account_eligibility': 'local',
+  'runtimes.key_status': 'local',
+  'runtimes.opencode_key_setup': 'local',
+  'runtimes.doe_model_setup': 'local',
+  // This computer's own reads (DOR-4978): counts, statuses and settings DorkOS wrote. The
+  // OpenRouter sign-in's error is one of DorkOS's own sentences, never OpenRouter's words.
+  'runtimes.openrouter_sign_in_status': 'local',
+  'debug.auto_mode_stops': 'local',
+  'debug.chat_spine': 'local',
+  'system.requirements': 'local',
+  'system.memory': 'local',
+  'system.shell_check': 'local',
+  'keep-awake.status': 'local',
+  'git.status': 'local',
+  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
+  'cloud.link_summary': 'local',
+  'cloud.plan': 'local',
+  'cloud.usage': 'local',
+  'cloud.nudge': 'local',
+  'cloud.offers': 'local',
+  'cloud.check_community_name': 'local',
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',

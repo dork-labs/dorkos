@@ -15,6 +15,7 @@
  * | 4 | CORS, `hono/cors` over `http/cors-policy.ts`                             |
  * | 5 | `X-Content-Type-Options: nosniff`, also carried onto the raw response    |
  * | 6 | the `Host` allowlist on `/api` (`host-guard.ts`), then the Wi-Fi level   |
+ * | 6b| the server's version on `/api`, and an old page's change refused (`app-version.ts`) |
  * | 7 | Better Auth, signed webhook ingress ({@link ApiChainOptions.beforeBodyParsing}) |
  * | 8 | body parsing (`http/request-body.ts`)                                    |
  * | 9 | the request log line                                                     |
@@ -39,6 +40,7 @@
  *
  * @module http/api-chain
  */
+import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
 import type { HttpBindings } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
@@ -59,8 +61,12 @@ import {
   MANAGED_HOST_REFUSAL_BODY,
 } from '../middleware/managed-host-guard.js';
 import { logRequest } from '../middleware/request-logger.js';
-import { SERVER_STOPPING_BODY, SERVER_STOPPING_HEADERS } from '../middleware/terminal-admission.js';
+import {
+  SERVER_STOPPING_HEADERS,
+  SERVER_STOPPING_PROBLEM,
+} from '../middleware/terminal-admission.js';
 import { corsAllowsOrigin, corsRefusal, warnOnWildcardCorsOrigin } from './cors-policy.js';
+import { logPersonBarTrustedHosts } from '../lib/http/person-bar.js';
 import { createFirstContactMarker } from './first-contact.js';
 import { honoRequestFacts, type RequestFactsVariables } from './request-facts.js';
 import { classifyRequest, noteForeignOrigin } from '../lib/request-classifier.js';
@@ -71,13 +77,16 @@ import {
 } from '../services/core/auth/oauth-callback-arrival.js';
 import { currentServerRole } from '../lib/server-role.js';
 import type { ClientFilesHandler } from './client-files.js';
-import { sendProblem, underMount, type BodyRule } from '@dorkos/http-kit';
+import { problem, sendProblem, underMount, type BodyRule } from '@dorkos/http-kit';
+import { PROBLEM_CONTENT_TYPE } from '@dorkos/shared/problem';
 import { apiRequestBody } from './request-body.js';
 import { answerUnclaimed } from './unclaimed.js';
 import { wifiLevelMiddleware } from '../services/core/auth/sessions/wifi-level.js';
 import { personSessionRefusal } from './person-session-refusal.js';
 import { buildMcpAuthThrottle } from '../middleware/mcp-auth-throttle.js';
 import { refuseWhileRemoteAccessOff } from '../middleware/remote-access-switch.js';
+import { appVersionStep } from '../middleware/app-version.js';
+import { SERVER_VERSION } from '../lib/version.js';
 
 /** What the chain puts on `c.var` for the routes behind it. */
 export interface ApiVariables extends RequestFactsVariables {
@@ -86,10 +95,11 @@ export interface ApiVariables extends RequestFactsVariables {
   /** The request's audit scope, entered by the audit-actor step. */
   auditScope?: AuditActorContext;
   /**
-   * Set by the `/mcp` authorizer when the caller presented the per-install
-   * local token. The audit actor reads it lazily, after that authorizer ran.
+   * Set by the `/mcp` authorizer when a peer credential admitted the call (the
+   * override key, the legacy key, the local token). The audit actor reads it
+   * lazily, after that authorizer ran.
    */
-  mcpLocalToken?: boolean;
+  mcpPeer?: PeerCredential;
 }
 
 /** The Hono environment of every route behind this chain. */
@@ -171,7 +181,7 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
   // any route sees it (`middleware/managed-host-guard.ts`), and logged like any
   // other refusal.
   app.use(async (c, next) => {
-    if (bypassesManagedIngress(c.env.incoming)) return c.json(MANAGED_HOST_REFUSAL_BODY, 403);
+    if (bypassesManagedIngress(c.env.incoming)) return sendProblem(c, MANAGED_HOST_REFUSAL_BODY);
     await next();
   });
   // With Remote Access off, another device is refused here, ahead of sign-in,
@@ -185,6 +195,7 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
     await next();
   });
   warnOnWildcardCorsOrigin();
+  logPersonBarTrustedHosts();
   app.use(keepEachVaryFieldOnce);
   app.use(
     cors({
@@ -204,13 +215,15 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
   app.use(async (c, next) => {
     if (!underMount(c.req.path, '/api')) return next();
     const refusal = refuseUntrustedHost(c.env.incoming.headers.host, c.req.method, rawUrl(c));
-    if (refusal) return c.json(refusal, 403);
+    if (refusal) return sendProblem(c, refusal);
     await next();
   });
 
   // The Wi-Fi level (`services/core/auth/sessions/wifi-level.ts`), ahead of Better Auth
   // so its API key and sign-out endpoints are covered too.
   app.use(wifiLevelMiddleware());
+  // A change from a page older than this server is refused before any route runs (DOR-5515).
+  app.use(appVersionStep(SERVER_VERSION));
 
   options.beforeBodyParsing?.(app);
 
@@ -230,10 +243,17 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
       isOAuthCallbackArrival(c.req.method, c.req.path) && requestClass.kind === 'this-computer'
         ? 'open'
         : decideGateAccess(requestClass, readGatePosture());
-    const decision = await decideSessionGate(c.req.method, c.req.path, facts, access);
+    const decision = await decideSessionGate(
+      c.req.method,
+      c.req.path,
+      { ...facts, rawHeaders: c.env.incoming.rawHeaders },
+      access
+    );
     if (!decision.allowed) {
+      // An agent computer's hub-owned write is `403 forbidden`. The 401 keeps the
+      // login gate's own `AUTH_REQUIRED` body, which every sign-in surface reads.
       return decision.refusal
-        ? c.json(decision.refusal, 403)
+        ? problem(c, 'forbidden', { detail: decision.refusal.error })
         : c.json(authRequiredBody(facts.ingress), 401);
     }
     if (decision.user) c.set('user', decision.user);
@@ -313,7 +333,10 @@ const keepEachVaryFieldOnce: MiddlewareHandler<ApiEnv> = async (c, next) => {
 function admit(admission: MainRequestAdmission): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     if (!admission.isClosed) return next();
-    return c.json(SERVER_STOPPING_BODY, 503, SERVER_STOPPING_HEADERS);
+    return c.body(JSON.stringify(SERVER_STOPPING_PROBLEM), 503, {
+      ...SERVER_STOPPING_HEADERS,
+      'Content-Type': PROBLEM_CONTENT_TYPE,
+    });
   };
 }
 
@@ -333,8 +356,8 @@ const enterAuditScope: MiddlewareHandler<ApiEnv> = async (c, next) => {
     get agentIdentity() {
       return c.get('agentIdentity');
     },
-    get mcpLocalToken() {
-      return c.get('mcpLocalToken');
+    get mcpPeer() {
+      return c.get('mcpPeer');
     },
   });
   if (!scope) return next();

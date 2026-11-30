@@ -45,7 +45,7 @@
 import path from 'node:path';
 import type { ActorType } from '@dorkos/shared/activity-schemas';
 import type { AgentIdentity } from '../core/agent-identity/agent-identity-service.js';
-import { presentsAgentIdentity } from '../../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../../lib/http/agent-identity-header.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 
 /** What the feed says about a caller DorkOS cannot name. */
@@ -97,4 +97,14 @@ export function readActivityActor(
     return { actorType: 'user', actorLabel: OPERATOR_ACTOR_LABEL };
   }
   return activityActorForIdentity(caller.agentIdentity);
+}
+
+/**
+ * The actor for a person-only action (`http.audience: 'person'`): the registry
+ * refused every agent and program before it ran, so the person is who acted.
+ *
+ * @returns The actor fields to spread into an `ActivityService.emit()` call.
+ */
+export function personActivityActor(): ActivityActor {
+  return { actorType: 'user', actorLabel: OPERATOR_ACTOR_LABEL };
 }

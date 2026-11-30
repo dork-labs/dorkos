@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { exportedHandler, unguardedWrites } from './front-door-write-flow.js';
+import { CONFIRM_FIRST_ROUTES, exportedHandler, unguardedWrites } from './front-door-write-flow.js';
 import { HELD_WRITES } from '../../services/core/auth/step-up/front-door-openapi.js';
+import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 
 const ROUTES = path.resolve(__dirname, '..');
 /** The groups DOR-4355 M3 held, each write route judged on its own. */
@@ -51,7 +52,6 @@ const GROUPS = [
   'session-relay',
   'session-relay-passkeys',
   'config',
-  'heartbeat-triage',
   'tasks',
   'mesh',
   'session-send-message',
@@ -59,42 +59,31 @@ const GROUPS = [
   ...M3_GROUPS,
 ];
 const EXCEPTIONS: Record<string, string> = {
-  'mesh POST /discover': 'Reads agent candidates; grants no account access.',
-  'mesh POST /agents': 'Registers an agent without recording credits consent.',
-  'mesh PUT /topology/access':
-    'Changes agent-to-agent visibility without granting credentials or spending consent.',
+  // The other mesh writes are person-only capabilities the mount serves (DOR-4978); none
+  // records a credits choice or grants access, so none waits for a step-up.
   'mesh POST /agents/:id/heartbeat': 'Records agent health.',
-  'mesh DELETE /agents/:id/data': 'Removes an agent and its data.',
-  'mesh DELETE /agents/:id': 'Removes an agent.',
-  'mesh POST /deny': 'Prevents agent discovery.',
-  'mesh DELETE /denied':
-    'Removes a discovery denial without granting credentials or spending consent.',
   'tasks DELETE /:id': 'Removes a scheduled task.',
   'tasks POST /:id/trigger':
     'Runs once under its existing owner bar without changing any lasting credits choice.',
-  'tasks POST /runs/:id/cancel': 'Stops a run.',
+  'tasks PATCH /runs/:id': 'Stops a run.',
   'remote-access POST /close': 'Only closes access.',
   'remote-access POST /withdraw': 'Withdraws access.',
-  'tunnel POST /stop': 'Only closes access.',
+  'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'cloud POST /link/cancel': 'Cancels a link.',
-  'cloud POST /unlink': 'Removes the account link.',
-  'cloud POST /link/check': 'Checks an existing link; can only remove it.',
+  'cloud DELETE /account-link': 'Removes the account link.',
+  'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
   'cloud POST /seats/:seatId/release': 'Releases a seat.',
   'cloud POST /credits/undo-filled': 'Removes credits choices.',
   'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
   'cloud-communities POST /moves/:moveId/cancel': 'Cancels a move.',
-  'session-relay POST /pause': 'Only closes access.',
-  'session-relay POST /presence/end': 'Only closes access.',
-  'session-relay DELETE /link': 'Removes a link.',
   'session-relay-passkeys POST /finish':
     'Consumes the one-use enrol statement from confirmed /start.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
   'session-relay-passkeys DELETE /:credentialId': 'Existing password check removes a passkey.',
   'config PUT /agents/defaultAgent': 'Changes a preference.',
-  'devices POST /sign-in-requests/:id/approve':
-    'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
-  'devices POST /sign-in-requests/:id/decline': 'Turns a device away; grants nothing.',
+  'devices POST /sign-in-requests/:id/decision':
+    'Approve is held by a fresh passkey check here instead of a password (DOR-4744); decline grants nothing.',
   'devices PUT /sessions/:id/runs-agents':
     'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
   'owner-factors POST /passkeys/finish':
@@ -105,13 +94,6 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'connector-management POST /reconciliation/previews':
     'Builds a review of current access to read; writes no grant.',
-  'connector-management DELETE /connections/:connectionId/every-agent':
-    'Stops sharing an account with every agent.',
-  'connector-management PUT /connections/:connectionId/exclusions/:agentId':
-    'Leaves one agent out of an account.',
-  'connector-resources PATCH /connections/:connectionId': 'Renames an account.',
-  'connector-resources POST /connections/:connectionId/remove': 'Removes an account.',
-  'connector-resources DELETE /connections/:connectionId': 'Disconnects an account.',
   'connector-resources PUT /sessions/:sessionId/connections/:connectionId':
     'Turns an app the chat’s agent already holds on or off for one chat; never more than the agent’s own access.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
@@ -122,21 +104,17 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/package-actions POST /packages/:name/check-files':
     'Checks installed files against the record; changes nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
-  'marketplace/package-actions POST /packages/:name/update':
+  'marketplace/package-actions POST /packages/:name/update-checks':
     'Checks for a newer version; applying one is held in updates.ts.',
-  'marketplace/dev-links POST /dev-links/preview': 'Shows what a link would run; links nothing.',
-  'marketplace/dev-links POST /dev-links/:name/unlink': 'Removes a linked folder.',
+  'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
+  'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
   'marketplace/held-back POST /held-back/:name/review':
     'Asks the person about a held-back package on a card; allows nothing.',
-  'marketplace/sources DELETE /sources': 'Removes package sources.',
-  'marketplace/sources DELETE /sources/:name': 'Removes a package source.',
-  'marketplace/sources POST /sources/refresh':
-    'Re-reads the sources a person already added; adds none.',
-  'marketplace/sources POST /sources/:name/refresh':
+  'marketplace/sources DELETE /sources': 'Removes a package source.',
+  'marketplace/sources POST /sources/refreshes':
     'Re-reads a source a person already added; adds none.',
   'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',
   'workspaces POST /ports': 'Reads a workspace’s ports.',
-  'workspaces POST /:id/pin': 'Pins a workspace in the list.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -146,7 +124,7 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
   'runtimes POST /opencode/provider/credential/check': 'Tries a key; saves nothing.',
-  'runtimes POST /claude-code/accounts/:id/probe': 'Checks an account signs in; saves nothing.',
+  'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
   'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
   'runtimes POST /:type/credential/check': 'Tries a key; saves nothing.',
   'runtimes POST /:type/login':
@@ -161,11 +139,10 @@ const EXCEPTIONS: Record<string, string> = {
   'community-connections DELETE /:ref': 'Removes a space connection.',
   'canvas-doc-route-controls POST /:id/routes/:routeId/review':
     'Marks a page route reviewed; grants nothing.',
-  'canvas-doc-route-controls POST /:id/routes/:routeId/revoke': 'Stops a page route.',
-  'extensions POST /:id/disable': 'Turns an extension off.',
+  'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
   'extensions POST /:id/init-server':
     'Starts the server of an extension that is already on; turns nothing on.',
-  'extensions POST /reload': 'Reloads the extensions that are already on.',
+  'extensions POST /rescans': 'Reloads the extensions that are already on.',
   'extensions POST /cwd-changed': 'Loads the extensions of the folder the person opened.',
   'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
   'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
@@ -175,7 +152,8 @@ const EXCEPTIONS: Record<string, string> = {
   'relay-adapters POST /adapters/reload':
     'Re-reads the chat connections a person already saved; adds none.',
   'relay-adapters DELETE /adapters/:id': 'Removes a chat connection.',
-  'relay-adapters POST /adapters/:id/disable': 'Turns a chat connection off.',
+  'extensions DELETE /:id/enabled': 'Turns an extension off.',
+  'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
   'relay-adapters DELETE /bindings/:id': 'Removes a chat route.',
   'relay-adapters POST /bindings/:id/test': 'Sends a test message on a saved chat route.',
   'unclaimed-chats POST /:id/ignore': 'Ignores a chat nobody answers yet.',
@@ -190,11 +168,13 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'Short-lived video link for one path of one app, as no person; no lasting credential (N).',
   'workbench-serve.ts':
     'Scoped serve/proxy URLs are transient preview grants, not front-door credentials (N).',
-  'mcp-servers.ts': 'Already holds add, replace and widen; mcp-servers-step-up.test.ts covers it.',
+  'mcp-servers.ts': 'Holds widen; add and replace are confirm-first capabilities, checked below.',
   'runtimes-http.ts':
     'Shared runtime bars and the key-save hold (HOLD_HELPERS); runtimes.ts routes are checked.',
   'runtimes-doe-setup.ts': 'Runtime sign-in and model settings are N.',
   'cloud-owner-bar.ts': 'Shared account owner bar; writes are classified in its callers.',
+  'community-problems.ts':
+    'The space connection owner check and failure answers; writes are classified in callers.',
   'config-backups.ts':
     "Removes or moves the person's own older database copies; grants nothing (N).",
   'approval-person-bars.ts':
@@ -202,7 +182,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'cloud-community-move-http.ts': 'Delegated cloud-communities POST /moves hold, checked below.',
   'account-signin.ts': 'Runtime account sign-in is N.',
   'computers.ts': 'Computer naming and removal; own separate owner checks.',
-  'heartbeats.ts': 'Beat preferences and schedule ownership; no front-door credentials.',
   'local-browser.ts':
     'Browser controls and handoff-state reads are local owner-only; actions retain their person checks.',
   'browser-viewers.ts':
@@ -223,6 +202,10 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'mesh-agent-patch-http.ts':
     'Delegated mesh PATCH holds credits-on and rechecks the agent and manifest; mesh-credits-step-up.test.ts covers it.',
   'front-door-step-up.ts': 'The shared helper itself rechecks the bar.',
+  'capability-dispatch.ts':
+    'Reads the person bar only to open the person-only door (audience person, or the declared person bar) on a capability, and runs a confirm-first capability’s declared bar (account owner, or front door) before anything is held; it grants nothing, and the tier and permission gate still run inside registry.invoke (N). Confirm-first capabilities are checked below.',
+  'capability-confirm-first.ts':
+    'Holds a confirm-first capability call through its declared bar, runAccountWrite or runFrontDoorWrite; every such capability is checked below.',
   // Shared bars and helpers: their callers are classified here one by one.
   'agent-instructions.ts': 'Reads an agent’s instructions; no write route.',
   'extension-write-binding.ts': 'Shared extension write bar; its callers are classified here.',
@@ -241,9 +224,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
   'connector-mini-app-access.ts': 'Only revokes a mini app’s account access (N).',
-  'extensions-removal.ts': 'Only removes or forgets an extension (N).',
-  'extensions-restart.ts':
-    'Restarts one extension that is already on and approved; turns nothing on and approves nothing, like POST /reload (N).',
+  'extensions-removal.ts':
+    'Lists approvals left behind; removing and forgetting are on the mount (N).',
   'extensions-start-work.ts': 'Starts one chat, capped from Wi-Fi; grants nothing lasting (N).',
   'extensions-step-up.ts': 'Moves an extension out; the moved copy is never re-trusted (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
@@ -338,7 +320,6 @@ const NARROWING: Record<string, string[]> = {
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
   'cloud PUT /credits/default': ['!useCredits'],
-  'heartbeat-triage PUT /': ['!useCredits'],
   // Not narrowing: an agent's link, which the tool gate already carded and decided.
   'marketplace/dev-links POST /dev-links': ['!person'],
   // Main's DOR-4204 routes: lowering the limit, or raising a price, answers at once.
@@ -592,7 +573,6 @@ describe('front-door write census', () => {
       'extensions-trusted-sources': '/api/extensions',
       'cloud-communities': '/api/cloud/communities',
       'session-relay-passkeys': '/api/session-relay/passkeys',
-      'heartbeat-triage': '/api/heartbeats/triage-credits',
       // DOR-4355 M3: where each group is mounted.
       'connector-management': '/api/connectors',
       'connector-resources': '/api/connectors',
@@ -636,6 +616,15 @@ describe('front-door write census', () => {
       if (!HELD_WRITES.has(key)) missing.push(key);
     }
     expect(missing).toEqual([]);
+  });
+
+  // ADR 261125-114705, decision 4: a confirm-first capability is held by the mount, not a route file.
+  it('documents every confirm-first capability’s route with a 428 response', () => {
+    const held = composeCapabilityRegistryForDocs()
+      .capabilities.filter((capability) => capability.confirmFirst !== undefined)
+      .map(({ surfaces }) => `${surfaces.http?.method} ${surfaces.http?.path}`);
+    expect(held.sort()).toEqual(CONFIRM_FIRST_ROUTES);
+    expect(held.filter((key) => !HELD_WRITES.has(key))).toEqual([]);
   });
 
   // Security S4 on DOR-4355 M3: a file judged per route is never also excused as a whole.

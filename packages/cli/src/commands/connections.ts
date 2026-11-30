@@ -9,8 +9,10 @@
  */
 import { parseArgs } from 'node:util';
 import {
-  ConnectorAccessibleConnectionsResponseSchema,
-  ConnectorAccessibleOperationsResponseSchema,
+  ConnectorAccessibleConnectionsPageSchema,
+  ConnectorAccessibleOperationsPageSchema,
+} from '@dorkos/shared/connector-accessible-schemas';
+import {
   ConnectorExecutionResponseSchema,
   ConnectorProgramExecutionRequestSchema,
   ConnectorUsagePageSchema,
@@ -18,6 +20,7 @@ import {
 } from '@dorkos/shared/connector-schemas';
 import { z } from 'zod';
 import { apiCall } from '../lib/api-client.js';
+import { readAllPages } from '../lib/read-all-pages.js';
 import { printError, printJson, renderTable } from '../lib/operator-output.js';
 import { rethrowUnknownOption } from '../lib/parse-args-error.js';
 import { readJsonSource, rejectExtraPositionals, requireNonblank } from './connections-args.js';
@@ -236,11 +239,39 @@ function parseUsageArgs(
   };
 }
 
-async function runList(args: AgentArgs): Promise<number> {
-  const query = new URLSearchParams({ agentId: args.agentId });
-  const result = ConnectorAccessibleConnectionsResponseSchema.parse(
-    await apiCall('GET', `/api/connectors/accessible?${query}`)
+/**
+ * Every row of a paged accessible list, in the server's order. A row granted,
+ * removed or renamed while paging can come back twice; the first one stays.
+ */
+async function readAccessible<P extends { nextCursor: string | null }, T>(
+  path: string,
+  agentId: string,
+  parse: (page: unknown) => P,
+  rowsOf: (page: P) => readonly T[],
+  idOf: (row: T) => string
+): Promise<{ first: P; rows: T[] }> {
+  const { first, rows } = await readAllPages(path, { agentId }, (page: unknown) =>
+    rowsOf(parse(page))
   );
+  const seen = new Set<string>();
+  const unique = rows.filter((row) => {
+    const id = idOf(row);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  return { first: parse(first), rows: unique };
+}
+
+async function runList(args: AgentArgs): Promise<number> {
+  const { rows } = await readAccessible(
+    '/api/connectors/accessible',
+    args.agentId,
+    (page) => ConnectorAccessibleConnectionsPageSchema.parse(page),
+    (page) => page.connections,
+    (connection) => connection.connectionId
+  );
+  const result = { connections: rows };
   if (args.json) printJson(result);
   else if (result.connections.length === 0) console.log('No connector access for this agent.');
   else {
@@ -262,13 +293,14 @@ async function runList(args: AgentArgs): Promise<number> {
 }
 
 async function runSchema(args: SchemaArgs): Promise<number> {
-  const query = new URLSearchParams({ agentId: args.agentId });
-  const result = ConnectorAccessibleOperationsResponseSchema.parse(
-    await apiCall(
-      'GET',
-      `/api/connectors/accessible/${encodeURIComponent(args.connectionId)}/operations?${query}`
-    )
+  const { first, rows } = await readAccessible(
+    `/api/connectors/accessible/${encodeURIComponent(args.connectionId)}/operations`,
+    args.agentId,
+    (page) => ConnectorAccessibleOperationsPageSchema.parse(page),
+    (page) => page.operations,
+    (operation) => operation.operationRevisionId
   );
+  const result = { connectionId: first.connectionId, operations: rows };
   if (args.json) printJson(result);
   else if (result.operations.length === 0)
     console.log('No granted operations for this connection.');

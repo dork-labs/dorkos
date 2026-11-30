@@ -31,10 +31,7 @@ import {
 } from '../message-dispatcher.js';
 import { setQueuedChatJoiner } from '../message-dispatcher/state.js';
 import { rememberedChatTitle } from '../origin/started-by-origin-overlay.js';
-import {
-  getSessionStartedByStore,
-  type SessionStartedByStore,
-} from '../origin/session-started-by-store.js';
+import { getSessionStartedByStore } from '../origin/session-started-by-store.js';
 import { auditTrail } from '../../audit/audit-trail.js';
 import {
   canReadSession,
@@ -43,6 +40,7 @@ import {
 } from '../../audit/session-visibility.js';
 import type { AuditReader } from '../../audit/visibility.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
+import { followChatRekey } from '../turn-identity/follow-chat-rekey.js';
 import {
   onProjectorInteractionChange,
   onProjectorStatusChange,
@@ -73,9 +71,16 @@ import { wireSpinOffStartup } from './startup/wire-spin-off-startup.js';
 import { readOperatorDisplayName } from '../../core/config/operator-display-name.js';
 import { setQueuedChatActionsDeps } from './queued/queued-chat-actions.js';
 import { chatUsagePauseOf } from './sending/chat-usage-pause.js';
+import type { ChatTurnPort } from './sending/chat-turn-hand-over.js';
 
-/** How far down a chat's chain of spin-offs a reader may follow. */
-const DESCENDANT_DEPTH = 8;
+/**
+ * An access bound, not a display one: how many levels down its chain of
+ * spin-offs (carried moves included) a chat may read. It is the reach the
+ * hand-written walk had before `childrenOf` took a depth, and it is apart from
+ * the lineage query's `LINEAGE_MAX_DEPTH` on purpose. Widening it changes who
+ * can read what, so it is its own change, with Security's read.
+ */
+const READ_REACH_DEPTH = 8;
 
 /**
  * A chat's title: the one this process last listed, else its runtime's.
@@ -194,7 +199,7 @@ export function mayReadChat(store: ChatMessageStore, caller: ChatCaller, target:
     involvedBy.startedReader ||
     store.sendersTo(caller.sessionId).has(target) ||
     store.agentExchangedWith(caller.agentPath, target) ||
-    (startedBy !== undefined && startedDescendant(startedBy, caller.sessionId, target));
+    startedBy?.childrenOf(caller.sessionId, READ_REACH_DEPTH).includes(target) === true;
   if (!related) return false;
   const visibility = readSessionVisibilities([target]).get(target) ?? 'participants';
   return canReadSession(chatReader(caller), visibility, involvedBy);
@@ -216,30 +221,6 @@ export function maySeeChat(caller: ChatCaller, target: string): boolean {
   return canReadSession(chatReader(caller), visibility, { startedReader });
 }
 
-/** Whether `target` is in the chain of chats `root` started, a few levels down. */
-function startedDescendant(
-  startedBy: SessionStartedByStore,
-  root: string,
-  target: string
-): boolean {
-  let frontier = [root];
-  const seen = new Set(frontier);
-  for (let depth = 0; depth < DESCENDANT_DEPTH && frontier.length > 0; depth += 1) {
-    const next: string[] = [];
-    for (const id of frontier) {
-      for (const child of startedBy.childrenOf(id)) {
-        if (child === target) return true;
-        if (!seen.has(child)) {
-          seen.add(child);
-          next.push(child);
-        }
-      }
-    }
-    frontier = next;
-  }
-  return false;
-}
-
 /** The agent behind a reading chat, as the reader rule names it. */
 function chatReader(caller: ChatCaller): AuditReader {
   const accounts = auditTrail()?.accounts;
@@ -259,6 +240,8 @@ export interface WireChatMessagingDeps {
   meshCore: () => MeshCore | undefined;
   /** The room binding port. */
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
+  /** The turn port a message starts its turn through (T6b). */
+  turns?: ChatTurnPort;
 }
 
 /**
@@ -280,6 +263,7 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     stopSeatMessages: seatMessages.stop,
     meshCore: deps.meshCore,
     roomSessionPlace: deps.roomSessionPlace,
+    ...(deps.turns ? { turns: deps.turns } : {}),
     describeSession: describeSessionFor(deps.roomSessionPlace),
     chatTitle: chatTitleOf,
     sessionCwd: liveSessionCwd,
@@ -309,7 +293,6 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     emitActivity: emitChatActivity,
     operatorName: readOperatorDisplayName,
   });
-  service.startHeldRetries();
   wireChatReportBack(service, deps.store);
   setQueuedChatCeilingResolver((messageId) => service.ceilingForQueuedMessage(messageId));
   setQueuedChatHoldResolver((messageId) => rowsCarryHold(deps.store.listByQueueMessage(messageId)));
@@ -329,6 +312,7 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     mayRead: async (caller, target) => mayReadChat(deps.store, caller, target),
     maySeeTitle: async (caller, target) => maySeeChat(caller, target),
     history: chatHistoryOf,
+    currentId: followChatRekey,
     startupFailure: (sessionId) => getSpinOffStartup()?.failureOf(sessionId) ?? null,
     status: (sessionId) => {
       const projector = peekProjector(sessionId);

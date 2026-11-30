@@ -17,8 +17,7 @@ import { createSignalShutdown } from './lib/shutdown-signal.js';
 import { stopCloudLinkManager } from './services/core/auth/cloud-link.js';
 import { stopCreditsLifecycle } from './services/core/cloud/credits-inference.js';
 import { configManager } from './services/core/config-manager.js';
-import { setGitGuardRoots } from './services/core/agent-identity/index.js';
-import { resolveAgentsDirectory } from './lib/agents-home.js';
+import { agentHomes, registeredAgents, wireGitGuardRoots } from './startup/agent-facts.js';
 import { logger, logError } from './lib/logger.js';
 import {
   captureLiveStandingGrants,
@@ -41,6 +40,7 @@ import {
 } from './services/workspace/index.js';
 import { terminalUpgradeRoute } from './services/terminal/index.js';
 import { attachUpgradeRouter } from './services/core/streams/upgrade-router.js';
+import { upgradeGuards } from './startup/upgrade-guards.js';
 import { tunnelIngressesFor } from './services/core/remote/tunnel-ingresses.js';
 import { durableStreamRoutes } from './routes/stream-sockets.js';
 import {
@@ -62,6 +62,7 @@ import * as heartbeats from './services/heartbeats/index.js';
 import { aggregateSessionList } from './services/session/catalog/aggregate-session-list.js';
 import { env } from './env.js';
 import { claimDataDirectory } from './startup/steps/data-directory.js';
+import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/raise-existing-chats.js';
 import { recordKeptFromAutoMovesOnBoot } from './startup/steps/record-kept-from-auto-moves.js';
@@ -72,6 +73,7 @@ import { wireCoreStores } from './startup/steps/core-stores.js';
 import { wireSessionServices } from './startup/steps/session-services.js';
 import { startTelemetryExtensionsAndRuntimes } from './startup/steps/telemetry-extensions-runtimes.js';
 import { wireRooms } from './startup/steps/rooms.js';
+import { wireMemberDirectory } from './startup/member-directory.js';
 import { startSearchRelayAndMesh } from './startup/steps/search-relay-mesh.js';
 import { wireTeamRoomAndRelayAdapters } from './startup/steps/team-room-relay-adapters.js';
 import { wireConnectorEventsAndApprovals } from './startup/steps/connector-events-approvals.js';
@@ -168,6 +170,10 @@ async function start() {
   // code ran. Each step returns what it built; every `upTo…` object carries all of
   // it into the next step, and `refs` holds what shutdown needs.
   const fromIndex = { PORT, logInstallSweep, shutdownServices, legacyRecordSweep, mountedRouters };
+  // First, before any step that could check a path or start a turn (DOR-4928): until these
+  // are registered the protected-path policy refuses every path and turn code honours no
+  // agent file's runtime.
+  registerClaudeCodeFacts();
   const upToDataDirectory = { ...fromIndex, ...(await claimDataDirectory(refs, fromIndex)) };
   const { dorkHome } = upToDataDirectory;
 
@@ -212,12 +218,7 @@ async function start() {
   // not the managed layer is enabled: which checkouts exist on disk is true
   // either way, and that honesty is the whole point of the /workspaces page.
   setWorkspaceRoot(resolveWorkspaceRoot({ dorkHome, config: workspaceConfig }));
-  // DorkOS never runs git in an agent folder (DOR-3343). Config can move the
-  // agents and workspace directories out of the data dir, so read them per call.
-  setGitGuardRoots(() => [
-    resolveWorkspaceRoot({ dorkHome, config: configManager.get('workspace') }),
-    resolveAgentsDirectory(configManager.get('agents').defaultDirectory),
-  ]);
+  wireGitGuardRoots(dorkHome);
   if (workspaceConfig.enabled) {
     const {
       service: workspaceService,
@@ -258,6 +259,7 @@ async function start() {
     workspaceReconcilerLifecycle.start(workspaceReconciler);
     logger.info('[Workspace] WorkspaceManager registered');
   }
+  wireMemberDirectory();
   const upToRooms = { ...upToRuntimes, ...(await wireRooms(refs, upToRuntimes)) };
   const upToMesh = { ...upToRooms, ...(await startSearchRelayAndMesh(refs, upToRooms)) };
   // The first extension scan ran before the agent registry existed, so the
@@ -286,12 +288,12 @@ async function start() {
   repairAgentHomes();
   // Pin the agents DorkOS already had, once ever, before any turn launches:
   // only agents seen after this first start wait for a person (DOR-3068).
-  await pinRegisteredFolderConfigsOnce(async () => refs.meshCore?.listWithPaths() ?? []);
+  await pinRegisteredFolderConfigsOnce(registeredAgents);
   // Pin the repos DorkOS already knew, once ever, before any turn launches in
   // one: only repos seen after this first start wait for a person (DOR-3298).
   await pinKnownRepoBaselinesOnce(async () => [
     DEFAULT_CWD,
-    ...(refs.meshCore?.listWithPaths().map((agent) => agent.projectPath) ?? []),
+    ...(await agentHomes()),
     ...(await projectRegistry.list()).map((project) => project.root),
     ...(refs.managedWorkspaces?.list().map((workspace) => workspace.path) ?? []),
   ]);
@@ -364,14 +366,15 @@ async function start() {
         terminalUpgradeRoute(refs.terminalManager!),
         hubRelayComputerRoute(),
       ];
-      attachUpgradeRouter(server, upgradeRoutes, mainRequestAdmission);
+      attachUpgradeRouter(server, upgradeRoutes, mainRequestAdmission, upgradeGuards);
       logger.info('[DorkOS] WebSocket upgrade router attached');
       // Wi-Fi access (DOR-2930): a second listener on the network, opened and
       // closed live by its switch, into the same front door and upgrade router.
       void lanAccess.attach({
         port: PORT,
         createServer: () => createFrontDoorServer(frontDoor, { ingress: 'wifi' }),
-        attachUpgrades: (lan) => attachUpgradeRouter(lan, upgradeRoutes, mainRequestAdmission),
+        attachUpgrades: (lan) =>
+          attachUpgradeRouter(lan, upgradeRoutes, mainRequestAdmission, upgradeGuards),
       });
 
       // DorkOS's own https listener: test homes only, for now (DOR-3172).
@@ -379,7 +382,7 @@ async function start() {
         env,
         resolveDorkHome(),
         (tls) => createFrontDoorServer(frontDoor, { tls }),
-        (opened) => attachUpgradeRouter(opened, upgradeRoutes, mainRequestAdmission),
+        (opened) => attachUpgradeRouter(opened, upgradeRoutes, mainRequestAdmission, upgradeGuards),
         logger
       );
 
@@ -560,6 +563,7 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   refs.todoWiring?.stop();
   refs.workQueueWiring?.stop();
   refs.workClaimWiring?.stop();
+  refs.programClaimWiring?.stop();
   heartbeats.stopHeartbeats();
   if (refs.meshCore) {
     refs.meshCore.stopPeriodicReconciliation();

@@ -14,7 +14,6 @@
  * here against a real `Response` rather than a mocked Transport.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { MAX_CAPABILITY_LIMIT } from '@dorkos/shared/capabilities';
 import { createSystemMethods } from '../system-methods';
 
 const BASE = 'http://localhost:4242/api';
@@ -56,27 +55,6 @@ beforeEach(() => {
 });
 
 describe('getCapabilityCatalog', () => {
-  it('asks for full detail and the page ceiling, so the answer is neither compact nor short', async () => {
-    servePage({ catalogVersion: 'v1', generatedAt: 'now', total: 0, capabilities: [] });
-
-    await createSystemMethods(BASE).getCapabilityCatalog();
-
-    const url = new URL(lastUrl());
-    expect(url.pathname).toBe('/api/capabilities/catalog');
-    expect(url.searchParams.get('detail')).toBe('full');
-    expect(url.searchParams.get('limit')).toBe(String(MAX_CAPABILITY_LIMIT));
-    // No filter asked for, so none sent — the caller gets the whole catalog.
-    expect(url.searchParams.get('area')).toBeNull();
-  });
-
-  it('narrows to one area when asked, which is what keeps the page to one request', async () => {
-    servePage({ catalogVersion: 'v1', generatedAt: 'now', total: 0, capabilities: [] });
-
-    await createSystemMethods(BASE).getCapabilityCatalog({ area: 'rooms' });
-
-    expect(new URL(lastUrl()).searchParams.get('area')).toBe('rooms');
-  });
-
   it('unwraps the paging envelope to the catalog the port promises', async () => {
     // The route's envelope — `total`, `returned`, `offset`, `detail` — is its own
     // contract. Leaking it through this seam would make every caller learn a
@@ -95,6 +73,7 @@ describe('getCapabilityCatalog', () => {
       area: 'rooms',
     });
 
+    expect(new URL(lastUrl()).searchParams.get('area')).toBe('rooms');
     expect(catalog).toEqual({
       catalogVersion: 'v1',
       generatedAt: '2026-01-01T00:00:00.000Z',

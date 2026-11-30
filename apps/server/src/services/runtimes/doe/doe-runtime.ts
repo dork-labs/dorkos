@@ -41,10 +41,12 @@ import {
   savePreparedSettings,
 } from '../../core/runtime-seam/prepared-settings-write.js';
 import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
-import { homeOf, resolveAgentHome, readHomeManifest } from '../../core/agent-identity/index.js';
+import { homeOf, readHomeManifest } from '@dorkos/shared/agent-facts';
+import { runtimeFacts } from '../agent-facts.js';
 import { peekProjector } from '../../session/session-state-projector.js';
 import { dorkosToolsPosture } from '../shared/dorkos-mcp-injection.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
+import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../shared/timing/stop-ack.js';
 import { type ConnectorRuntimeTools } from '../connector-tools.js';
 import { executeDoeTurn, type ActiveTurn } from './execute-turn.js';
 import { DoeSessionRuntime } from './session-runtime.js';
@@ -63,6 +65,7 @@ import {
   listDoeCreditsModels,
   peekDoeCreditsPick,
 } from './auto-model.js';
+import { skillCommandsFor } from '../shared/home-skill-commands.js';
 /** Host injection permits real offline fixtures without replacing the adapter's session behavior. */
 export interface DoeRuntimeOptions {
   directory?: string;
@@ -75,6 +78,7 @@ export interface DoeRuntimeOptions {
   defaultModel?: () => string | null;
   assembleHost?: (options: DoeHostOptions) => Promise<DoeHostAssembly>;
   engineFactory?: EngineFactory;
+  /** How long Stop waits for the turn to end (tests); the shared runtime bound otherwise. */
   interruptWaitMs?: number;
 }
 /** In-process business runtime with independent model records and durable app display events. */
@@ -250,7 +254,10 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
       return await Promise.race([
         turn.done.then(() => true),
         new Promise<boolean>((resolve) => {
-          timer = setTimeout(() => resolve(false), this.options.interruptWaitMs ?? 1000);
+          timer = setTimeout(
+            () => resolve(false),
+            this.options.interruptWaitMs ?? RUNTIME_STOP_ACK_TIMEOUT_MS
+          );
         }),
       ]);
     } finally {
@@ -372,9 +379,12 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
   getConnectedProvider(): string | null {
     return this.inference()?.provider ?? null;
   }
-  /** Command intent discovery is handled by the platform rather than vendor slash commands. */
-  async getCommands(): Promise<CommandRegistry> {
-    return { commands: [], lastScanned: new Date().toISOString() };
+  /**
+   * The folder's skills as `/` commands, plus the agent's own outside its home (DOR-5262), as
+   * Codex lists them. A chosen one reaches the model as text, and it loads the skill by name.
+   */
+  async getCommands(_force?: boolean, cwd?: string, agentPath?: string): Promise<CommandRegistry> {
+    return { commands: skillCommandsFor(cwd, agentPath), lastScanned: new Date().toISOString() };
   }
   /** Turns own their cleanup; idle metadata does not expire out of session listing. */
   checkSessionHealth(): void {}
@@ -412,7 +422,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     sessionId: string;
     agentPath?: string;
   }): Promise<boolean> {
-    const home = homeOf(resolveAgentHome(session.cwd, session.agentPath));
+    const home = homeOf(runtimeFacts().home(session.cwd, session.agentPath));
     return (
       home !== undefined &&
       this.mesh?.getByPath(home) !== undefined &&
@@ -435,7 +445,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     if (this.inference()?.source === CREDITS_PROVIDER_ID) return true;
     const bound = await runtimeRegistry.getSessionAgentPath(id).catch(() => null);
     const home = homeOf(
-      resolveAgentHome(
+      runtimeFacts().home(
         record?.session.cwd ?? this.options.defaultCwd ?? DEFAULT_CWD,
         bound ?? undefined
       )

@@ -15,7 +15,7 @@ Claude Code receives DorkOS tools in-process. Agent-bound Codex and OpenCode tur
 
 ### The catalog is a subset, and every doc about it has to say so
 
-The registry carries the capabilities composed by `dorkos-registry.ts`. Their available surfaces depend on the domains and dependencies installed at boot. Alongside them, hand-registered tools from families listed by `UNREGISTERED_TOOL_FAMILIES` have no registry entry. They appear in the relevant MCP tool list and cannot be called by capability id through `dorkos call`.
+The registry carries the capabilities composed by `dorkos-registry.ts`. Their available surfaces depend on the domains and dependencies installed at boot. Alongside them, `session_start` is still registered by hand; every other DorkOS tool is a capability, in the catalog and reachable through `dorkos call`.
 
 **Absent from the catalog does not mean untiered.** Hand-registered tools carry a tier in `core/mcp-tool-tiers.ts`, enforced by the same `enforceCapabilityTier` the registry calls. `gatedActionForMcpTool` rejects a tool with no declaration. Keep catalog membership separate from permission enforcement, and read live definitions rather than copying tool totals.
 
@@ -192,7 +192,7 @@ Every capability declares an `area` (or `null` plus an `areaNote` saying why). `
 
 Three things follow, and each is load-bearing:
 
-- **Permission writes use dedicated surfaces.** Generic manifest and config writers refuse `permissions` / `permissions.*` with `USE_PERMISSIONS_API` or the manifest write policy. People use `/api/permissions/*` and `/api/agents/:id/permissions`, guarded by decision authority and the operator cookie under login. Agents use `permissions.change` (`change_permission`), which writes through the same service. Its current `alwaysAsksForInput` requires a person's decision for every state except `blocked`; the permission gate refuses those person-only requests at Full. Blocking still follows the applicable permission checks. Each write records `permission.changed`. Direct manifest edits remain outside those API checks: `PermissionObserver` notices a changed value and records `attribution: 'outside'`, with the comparison stored under dork-home by agent id. This is an audit mechanism, not file isolation.
+- **Permission writes use dedicated surfaces.** Generic manifest and config writers refuse `permissions` / `permissions.*` with `USE_PERMISSIONS_API` or the manifest write policy. People use `/api/permissions/*` and `/api/agents/:agentId/permissions`, guarded by decision authority and the operator cookie under login. Agents use `permissions.change` (`change_permission`), which writes through the same service. Its current `alwaysAsksForInput` requires a person's decision for every state except `blocked`; the permission gate refuses those person-only requests at Full. Blocking still follows the applicable permission checks. Each write records `permission.changed`. Direct manifest edits remain outside those API checks: `PermissionObserver` notices a changed value and records `attribution: 'outside'`, with the comparison stored under dork-home by agent id. This is an audit mechanism, not file isolation.
 - **Blocked is checked before the read early return or an ordinary approval request.** A direct call mints no card. Its `permission_blocked` refusal reports whether an explicit `request_permission` exception is possible. An inactive identity, unreadable permissions or a Full person-only refusal is not approvable. Ask on an `act` action can raise a card; Always allow is offered only where the action's rules permit it.
 - **An agent's settings are read fresh, from the manifest file, on every call**, never the SQLite `agents` cache. A manifest that cannot be read fails closed.
 
@@ -265,7 +265,7 @@ The retry field is surface-dependent (`approvalToken` as an MCP argument, `x-dor
 
 ### The external mutation gate
 
-The external `/mcp` server is reachable over HTTP, so it enforces a read-only carve-out: in login-off mode, a tool not in `READ_ONLY_MCP_TOOL_NAMES` requires the per-instance local token. That set is now **derived**, not hand-listed: a capability opts in with `surfaces.mcp.readOnlyCarveOut: true` (only valid on `observe`-tier tools), and `readOnlyCarveOutToolNames` reads that flag. `tool-security.ts` unions the derivation with a shrinking list of legacy hand-registered read-only tools from domains that have not migrated onto the registry yet (core, tasks, binding, mesh, relay). The conformance suite asserts the derived portion stays in lock-step, which removes the phase-1 failure mode where a mutating tool could be hand-added to the read-only list.
+The external `/mcp` server is reachable over HTTP, so it enforces a read-only carve-out: in login-off mode, a tool not in the tokenless read set (`readOnlyMcpToolNames()`) requires the per-instance local token. That set is **derived**, not hand-listed: a capability opts in on its own declaration with `surfaces.mcp.readOnlyCarveOut: true` (only valid on `observe`-tier tools), and `readOnlyCarveOutToolNames` reads that flag from the composed registry boot hands `tool-security.ts` (`bindReadOnlyMcpToolRegistry`); before boot binds it the set is empty, so nothing is tokenless. `tool-security.ts` imports no domain, and unions the derivation with a shrinking list of hand-registered read-only tools whose groups have not converted yet (core, binding, mesh, relay, extensions). The conformance suite asserts the derived portion stays in lock-step, which removes the phase-1 failure mode where a mutating tool could be hand-added to the read-only list.
 
 ### Trust boundaries stay in `invoke`
 
@@ -297,7 +297,7 @@ Redaction, confirmation-token flows, and identity guards live inside `invoke` (o
 
 ## The awareness surface
 
-**Upgrade facts.** Add agent-facing changes to `runtimes/shared/awareness/agent-release-notes.ts`
+**Upgrade facts.** Add agent-facing changes to `session/new-since/agent-release-notes.ts`
 with `version: 'next'`, capability/tool ids in `covers`, and their permission areas or a static gate.
 Keep the rendered line under 160 characters. Release stamps the version; unstamped entries never render.
 The first ordinary agent turn after an upgrade takes at most eight facts in `<new_since_last_run>`,
@@ -362,7 +362,7 @@ That is the whole checklist for the generated surfaces: the MCP tools (both serv
 
 **A `cli` surface is the exception, and it is not generated.** Declaring `cli` freezes the verb name and makes the conformance suite demand a matching entry in the CLI verb map; it does not write the handler. Only `agent.pause` and `agent.resume` declare one (`dorkos agent pause|resume`, which call their REST paths); the other curated verbs (`task`, `activity`, `version`) are hand-written commands that predate the registry, and `dorkos call` covers everything else. See [Adding a curated CLI verb](#adding-a-curated-cli-verb) for the manual half.
 
-One more place where "generated" is narrower than it sounds: **21** capabilities declare an `http` surface, against roughly 400 hand-written `registerPath` sites. The mount serves 12 of the 21 (the agent's MCP servers and agent pause); the other 9 are still served by older hand routes, listed in `HAND_SERVED_CAPABILITIES` (`routes/capability-http.ts`) until each moves. Check a claim against the registry before you write it.
+One more place where "generated" is narrower than it sounds: **22** capabilities declare an `http` surface, against roughly 400 hand-written `registerPath` sites. The mount serves 19 of the 22 (the agent's MCP servers, agent pause, links, the activity feed and the audit reads); the other 3 are still served by older hand routes, listed in `HAND_SERVED_CAPABILITIES` (`routes/capability-http.ts`) until each moves. Check a claim against the registry before you write it.
 
 Tiers are the opposite case: they are **not** registry-only. `defineCapability` declares one for a capability and `MCP_TOOL_TIERS` declares one for each hand-registered tool, and both feed the same gate. A count of tiered things is therefore a count over two tables, not one. Getting that wrong produces the specific error of calling `tasks_delete` and `mesh_unregister` "the two destructive actions" when `marketplace.uninstall`, `marketplace.link`, `operator.update_agent_boundaries`, `operator.update_agent_execution` and `operator.update_agent_config` are on the other table.
 
@@ -378,7 +378,7 @@ A `cli` surface declares the verb name, but the curated verb handler is still a 
 - `invoke` is reachable against the domain's deps fixtures;
 - both MCP servers register **exactly** the declared tool surfaces (no orphan in either direction);
 - the CLI verb map covers every declared `cli` surface;
-- `READ_ONLY_MCP_TOOL_NAMES`, restricted to capability tools, equals the registry's own `readOnlyCarveOut` derivation;
+- the tokenless read set (`readOnlyMcpToolNamesOf(registry)`), restricted to capability tools, equals the registry's own `readOnlyCarveOut` derivation;
 - every `readOnlyCarveOut` tool is `observe`-tier;
 - no two capabilities collide on an OpenAPI route;
 - the docs projection serves the same routes as the boot registry;

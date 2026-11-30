@@ -56,7 +56,6 @@
         "services/audit/",
         "schema/audit/",
         "audit-schemas",
-        "routes/audit.ts",
         "services/mesh/pause/",
         "routes/capability-http.ts"
       ]
@@ -548,6 +547,16 @@
         "external-mcp/tool-security",
         "packages/evals/src/suite/governance",
         "packages/cli/src/commands/(agent|task|activity|version)"
+      ]
+    },
+    {
+      "guide": "program-claims.md",
+      "description": "Claims held by a program (a per-user API key) from a session outside DorkOS: getting a key, the three doors, the `program` caller bar, claim spaces, lapse and history",
+      "patterns": [
+        "services/session/claims/program-claim",
+        "context/program-bar",
+        "schema/session/work-program-claims",
+        "services/session/claims/claim-others"
       ]
     },
     {

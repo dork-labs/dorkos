@@ -167,6 +167,9 @@
 #                               line before this lock runs the job alone (60)
 #   DORKOS_LOAD_GATE_IN_TURN    set by the helper on the copy of this script it
 #                               runs inside the turn; not for people
+#   DORKOS_LOAD_GATE_CALLER_NODE_PATH, DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET
+#                               the caller's NODE_PATH, carried past the tsx
+#                               shim and restored for the command; not for people
 #   DORKOS_HEAVY_ORDER_DIR      the folder holding the order file
 #                               ($DORK_HOME/load-gate, else ~/.dork/load-gate)
 #   DORKOS_HEAVY_ORDER_STALE_SECONDS  how long the top label may sit with no
@@ -514,6 +517,17 @@ case "${CI:-}" in '' | 0 | false) ;; *) run_uncapped "$@" ;; esac
 line=0
 if [ -n "${DORKOS_LOAD_GATE_IN_TURN:-}" ]; then
   unset DORKOS_LOAD_GATE_IN_TURN
+  # THE COMMAND GETS ITS CALLER'S NODE_PATH, NOT PNPM'S (DOR-5530). The helper
+  # runs through node_modules/.bin/tsx, pnpm's shim, which exports NODE_PATH as
+  # this checkout's node_modules; the helper hands its environment on to this
+  # copy. Put back exactly what the caller had, unset included, so a missing
+  # dependency never resolves through the shim's path (it reddened dorkos-cloud's
+  # conformance test). A run that did not come through join_line carries neither.
+  case "${DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET:-}" in
+    1) export NODE_PATH="${DORKOS_LOAD_GATE_CALLER_NODE_PATH-}" ;;
+    0) unset NODE_PATH ;;
+  esac
+  unset DORKOS_LOAD_GATE_CALLER_NODE_PATH DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET
   # Nested calls inside the command must not queue behind this run's own turn.
   export DORKOS_HEAVY_SLOT_HELD=1
   run_command "$@"
@@ -545,7 +559,12 @@ join_line() {
   # In the background so the start can be bounded, with this shell's stdin
   # handed on explicitly (a background job's would otherwise be /dev/null).
   { exec 7<&0; } 2>/dev/null || exec 7</dev/null
-  DORKOS_LOAD_GATE_TURN_FILE="$turn_file" "$TSX" "$repo_root/scripts/load-gate/turn.ts" \
+  # The caller's NODE_PATH, set or not, before pnpm's tsx shim replaces it.
+  caller_node_path_set=0
+  [ -n "${NODE_PATH+set}" ] && caller_node_path_set=1
+  DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET=$caller_node_path_set \
+    DORKOS_LOAD_GATE_CALLER_NODE_PATH="${NODE_PATH-}" \
+    DORKOS_LOAD_GATE_TURN_FILE="$turn_file" "$TSX" "$repo_root/scripts/load-gate/turn.ts" \
     --wrap "$self" "$mode" -- "$@" <&7 7<&- &
   turn_pid=$!
   exec 7<&-

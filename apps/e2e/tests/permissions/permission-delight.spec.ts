@@ -146,7 +146,9 @@ test.describe('Undo and the Always allow suggestion @permissions', () => {
         const third = await openCard(page, approvalId);
         await expect(third.getByText(/You’ve allowed this/)).toHaveCount(0);
       }
-      const granted = await request.post(`/api/approvals/${approvalId}/grant`);
+      const granted = await request.post(`/api/approvals/${approvalId}/decision`, {
+        data: { answer: 'once' },
+      });
       expect(granted.ok()).toBe(true);
     }
 

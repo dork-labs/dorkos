@@ -3,13 +3,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTasksRoutes } from '../tasks.js';
+import { taskViewReader } from '../task-view-reader.js';
+import {
+  setTaskViewReader,
+  taskViewDomain,
+} from '../../services/tasks/view/task-view-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import { TaskStore, type CreateTaskStoreInput } from '../../services/tasks/task-store.js';
 import {
   TaskSchedulerService,
   singleRuntimeSource,
-  type SchedulerAgentManager,
 } from '../../services/tasks/task-scheduler-service.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
@@ -28,6 +33,7 @@ import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../services/core/agent-identity/__tests__/agent-home-fixture.js';
+import type { RuntimeDouble } from '../../services/tasks/__tests__/support/runtime-task-turns.js';
 
 // Every scratch folder counts as a registered home here, so this suite's
 // mocked mesh decides who is an agent, as it did before homes (DOR-2355).
@@ -149,6 +155,9 @@ function createMockScheduler(): TaskSchedulerService {
  * `services/tasks/__tests__/task-scheduler-service.test.ts`; what these route
  * tests prove is that the answer is asked for and carried.
  */
+/** The body that stops a run. */
+const CANCEL = { status: 'cancelled' } as const;
+
 const PREVIEWED_RUNS = [
   '2026-04-01T02:00:00.000Z',
   '2026-04-02T02:00:00.000Z',
@@ -185,22 +194,32 @@ describe('Tasks routes', () => {
     db = createTestDb();
     store = new TaskStore(db);
     scheduler = createMockScheduler();
+    const deps = {
+      store,
+      scheduler,
+      registrar: new TaskRegistrar({ store, scheduler }),
+      defaultTimezone: () => 'UTC',
+      dorkHome: DORK_HOME,
+    };
+    // The reads are served by the capability mount (DOR-4978), the writes by hand.
+    setTaskViewReader(taskViewReader(deps));
     fixtureTarget.mount(
-      honoGroupListener({
-        path: '/api/tasks',
-        routes: createTasksRoutes({
-          store,
-          scheduler,
-          registrar: new TaskRegistrar({ store, scheduler }),
-          defaultTimezone: () => 'UTC',
-          dorkHome: DORK_HOME,
-        }),
-      })
+      honoGroupListener([
+        capabilityGroup(taskViewDomain),
+        { path: '/api/tasks', routes: createTasksRoutes(deps) },
+      ])
     );
   });
 
+  /** The review revision the app reads off the list for one schedule. */
+  async function listedRevision(id: string): Promise<string> {
+    const listed = await request(fixtureServer).get('/api/tasks');
+    return listed.body.tasks.find((item: { id: string }) => item.id === id).approvalRevision;
+  }
+
   afterEach(() => {
     store.close();
+    setTaskViewReader(undefined);
     // Whether or not a case wired one, so a ladder never leaks into the next.
     setEscalationService(null);
     // Likewise the identity singleton: a case that minted one must not leave a
@@ -214,10 +233,7 @@ describe('Tasks routes', () => {
       async (field) => {
         const task = store.createTask(taskInput({ name: 'Sample review' }));
         store.updateTask(task.id, { status: 'pending_approval' });
-        const listed = await request(fixtureServer).get('/api/tasks');
-        const revision = listed.body.find(
-          (item: { id: string }) => item.id === task.id
-        ).approvalRevision;
+        const revision = await listedRevision(task.id);
         store.updateTask(
           task.id,
           field === 'prompt' ? { prompt: 'New instructions' } : { permissionMode: 'dontAsk' }
@@ -234,10 +250,7 @@ describe('Tasks routes', () => {
     it('refuses a row edit that lands during the file read, before activation', async () => {
       const task = store.createTask(taskInput({ name: 'Concurrent review' }));
       store.updateTask(task.id, { status: 'pending_approval' });
-      const listed = await request(fixtureServer).get('/api/tasks');
-      const revision = listed.body.find(
-        (item: { id: string }) => item.id === task.id
-      ).approvalRevision;
+      const revision = await listedRevision(task.id);
       const fs = await import('node:fs/promises');
       vi.mocked(fs.default.readFile).mockImplementationOnce(async () => {
         store.updateTask(task.id, { prompt: 'Instructions changed while approval was checked' });
@@ -261,10 +274,7 @@ describe('Tasks routes', () => {
         .patch(`/api/tasks/${task.id}`)
         .send({ status: 'active' });
       expect(missing.status).toBe(412);
-      const listed = await request(fixtureServer).get('/api/tasks');
-      const revision = listed.body.find(
-        (item: { id: string }) => item.id === task.id
-      ).approvalRevision;
+      const revision = await listedRevision(task.id);
       const approved = await request(fixtureServer)
         .patch(`/api/tasks/${task.id}`)
         .send({ status: 'active', expectedApprovalRevision: revision });
@@ -277,7 +287,7 @@ describe('Tasks routes', () => {
     it('returns empty array when no schedules', async () => {
       const res = await request(fixtureServer).get('/api/tasks');
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject([]);
+      expect(res.body.tasks).toMatchObject([]);
     });
 
     it('returns schedules with nextRun', async () => {
@@ -285,9 +295,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(1);
-      expect(res.body[0].name).toBe('Test');
-      expect(res.body[0].nextRun).toBe('2026-03-01T00:00:00.000Z');
+      expect(res.body.tasks).toMatchObject([{ name: 'Test', nextRun: '2026-03-01T00:00:00.000Z' }]);
     });
 
     it('says when each schedule last started a run, and null for one that never ran (DOR-2914)', async () => {
@@ -297,7 +305,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      const byName = new Map(res.body.map((t: { name: string }) => [t.name, t]));
+      const byName = new Map(res.body.tasks.map((t: { name: string }) => [t.name, t]));
       expect((byName.get('Ran') as { lastRunAt: string }).lastRunAt).toBe(run.startedAt);
       expect((byName.get('Never') as { lastRunAt: null }).lastRunAt).toBeNull();
     });
@@ -310,7 +318,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].nextRuns).toEqual(PREVIEWED_RUNS);
+      expect(res.body.tasks[0].nextRuns).toEqual(PREVIEWED_RUNS);
       // Asked with what the task actually says, not with a default — a preview
       // computed from the wrong timezone is worse than none.
       expect(scheduler.previewNextRuns).toHaveBeenCalledWith('0 3 * * *', 'Asia/Tokyo', 3);
@@ -327,8 +335,8 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].nextRun).toBe(PREVIEWED_RUNS[0]);
-      expect(res.body[0].nextRuns).toEqual(PREVIEWED_RUNS);
+      expect(res.body.tasks[0].nextRun).toBe(PREVIEWED_RUNS[0]);
+      expect(res.body.tasks[0].nextRuns).toEqual(PREVIEWED_RUNS);
     });
 
     it('does not read the cron of a task nobody is being asked to approve', async () => {
@@ -340,10 +348,10 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].nextRuns).toEqual([]);
+      expect(res.body.tasks[0].nextRuns).toEqual([]);
       expect(scheduler.previewNextRuns).not.toHaveBeenCalled();
       // The live job still answers, exactly as it always did.
-      expect(res.body[0].nextRun).toBe('2026-03-01T00:00:00.000Z');
+      expect(res.body.tasks[0].nextRun).toBe('2026-03-01T00:00:00.000Z');
     });
 
     it('still says nothing about when a paused schedule runs', async () => {
@@ -357,8 +365,8 @@ describe('Tasks routes', () => {
 
       // Home reads `nextRun` to say what happens next. A time here would be a
       // promise nothing is keeping.
-      expect(res.body[0].nextRun).toBeNull();
-      expect(res.body[0].nextRuns).toEqual([]);
+      expect(res.body.tasks[0].nextRun).toBeNull();
+      expect(res.body.tasks[0].nextRuns).toEqual([]);
     });
 
     it('carries an agent proposal’s reason and provenance through to the operator', async () => {
@@ -375,9 +383,10 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].reason).toBe('The overnight backlog needs sweeping before you start.');
-      expect(res.body[0].proposedBySessionId).toBe('ses-42');
-      expect(res.body[0].proposedByAgentPath).toBe(AGENT_PATH);
+      const [row] = res.body.tasks;
+      expect(row.reason).toBe('The overnight backlog needs sweeping before you start.');
+      expect(row.proposedBySessionId).toBe('ses-42');
+      expect(row.proposedByAgentPath).toBe(AGENT_PATH);
     });
 
     it('names the proposer, resolved from the live agent identity', async () => {
@@ -398,7 +407,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].proposedByName).toBe('Nightly Bot');
+      expect(res.body.tasks[0].proposedByName).toBe('Nightly Bot');
     });
 
     it('says nothing about a proposer whose agent has been revoked', async () => {
@@ -417,7 +426,7 @@ describe('Tasks routes', () => {
       const res = await request(fixtureServer).get('/api/tasks');
 
       // The name is never stored, so switching an agent off stops crediting it.
-      expect(res.body[0].proposedByName).toBeNull();
+      expect(res.body.tasks[0].proposedByName).toBeNull();
     });
   });
 
@@ -697,19 +706,6 @@ describe('Tasks routes', () => {
         effort: null,
       });
     });
-
-    it('does not refuse the three as unknown fields', async () => {
-      // `refuseUnknownTaskUpdateFields` derives its allowlist from
-      // `UpdateTaskRequestSchema.shape`, so this passes for free — and would
-      // start failing the moment the two came apart, which is the point.
-      const sched = store.createTask(taskInput({ name: 'Known', prompt: 'p', cron: '0 * * * *' }));
-
-      const res = await request(fixtureServer)
-        .patch(`/api/tasks/${sched.id}`)
-        .send({ runtime: 'codex' });
-
-      expect(res.status).not.toBe(400);
-    });
   });
 
   describe('DELETE /api/tasks/:id', () => {
@@ -774,7 +770,7 @@ describe('Tasks routes', () => {
     it('returns empty array when no runs', async () => {
       const res = await request(fixtureServer).get('/api/tasks/runs');
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject([]);
+      expect(res.body.runs).toMatchObject([]);
     });
 
     it('returns runs with pagination', async () => {
@@ -785,7 +781,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks/runs?limit=2');
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(2);
+      expect(res.body.runs).toHaveLength(2);
     });
 
     it('filters by scheduleId', async () => {
@@ -796,8 +792,8 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get(`/api/tasks/runs?scheduleId=${s1.id}`);
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(1);
-      expect(res.body[0].scheduleId).toBe(s1.id);
+      expect(res.body.runs).toHaveLength(1);
+      expect(res.body.runs[0].scheduleId).toBe(s1.id);
     });
   });
 
@@ -816,25 +812,24 @@ describe('Tasks routes', () => {
     });
   });
 
-  describe('POST /api/tasks/runs/:id/cancel', () => {
+  describe('PATCH /api/tasks/runs/:id', () => {
     it('returns 404 when there is no such run', async () => {
-      const res = await request(fixtureServer).post('/api/tasks/runs/nope/cancel');
+      const res = await request(fixtureServer).patch('/api/tasks/runs/nope').send(CANCEL);
       expect(res.status).toBe(404);
     });
 
     it('cancels an active run', async () => {
       vi.mocked(scheduler.cancelRun).mockResolvedValue({ state: 'stopping' });
 
-      const res = await request(fixtureServer).post('/api/tasks/runs/run-1/cancel');
+      const res = await request(fixtureServer).patch('/api/tasks/runs/run-1').send(CANCEL);
       expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.state).toBe('stopping');
+      expect(res.body).toEqual({ success: true, state: 'stopping' });
     });
 
     it('answers 200 for a run that had already finished', async () => {
       vi.mocked(scheduler.cancelRun).mockResolvedValue({ state: 'already_finished' });
 
-      const res = await request(fixtureServer).post('/api/tasks/runs/run-1/cancel');
+      const res = await request(fixtureServer).patch('/api/tasks/runs/run-1').send(CANCEL);
       expect(res.status).toBe(200);
       expect(res.body.state).toBe('already_finished');
     });
@@ -846,7 +841,7 @@ describe('Tasks routes', () => {
         reason: 'nothing picked it up',
       });
 
-      const res = await request(fixtureServer).post('/api/tasks/runs/run-1/cancel');
+      const res = await request(fixtureServer).patch('/api/tasks/runs/run-1').send(CANCEL);
       expect(res.status).toBe(502);
       expect(res.body).toMatchObject({
         code: 'upstream_unavailable',
@@ -866,7 +861,7 @@ describe('Tasks routes', () => {
  * "not active" and the route turned that into a 404 on a run that was very
  * much alive.
  */
-describe('POST /api/tasks/runs/:id/cancel — relay-dispatched run', () => {
+describe('PATCH /api/tasks/runs/:id — relay-dispatched run', () => {
   let store: TaskStore;
   let db: Db;
   let relay: { publish: ReturnType<typeof vi.fn> };
@@ -887,7 +882,7 @@ describe('POST /api/tasks/runs/:id/cancel — relay-dispatched run', () => {
         // Nobody else is writing to these sessions, so the write-lock is always free.
         acquireLock: vi.fn(() => true),
         releaseLock: vi.fn(),
-      } as unknown as SchedulerAgentManager),
+      } as unknown as RuntimeDouble),
       config: {
         maxConcurrentRuns: 1,
         retentionCount: 100,
@@ -919,7 +914,7 @@ describe('POST /api/tasks/runs/:id/cancel — relay-dispatched run', () => {
     const task = store.createTask(taskInput({ name: 'Relay Run', prompt: 'p', cron: '0 * * * *' }));
     const run = store.createRun(task.id, 'scheduled');
 
-    const res = await request(fixtureServer).post(`/api/tasks/runs/${run.id}/cancel`);
+    const res = await request(fixtureServer).patch(`/api/tasks/runs/${run.id}`).send(CANCEL);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -934,7 +929,7 @@ describe('POST /api/tasks/runs/:id/cancel — relay-dispatched run', () => {
     const task = store.createTask(taskInput({ name: 'Orphan', prompt: 'p', cron: '0 * * * *' }));
     const run = store.createRun(task.id, 'scheduled');
 
-    const res = await request(fixtureServer).post(`/api/tasks/runs/${run.id}/cancel`);
+    const res = await request(fixtureServer).patch(`/api/tasks/runs/${run.id}`).send(CANCEL);
 
     expect(res.status).toBe(502);
     // The run is left alone: nobody confirmed it stopped, so claiming a
@@ -947,7 +942,7 @@ describe('POST /api/tasks/runs/:id/cancel — relay-dispatched run', () => {
     const run = store.createRun(task.id, 'scheduled');
     store.updateRun(run.id, { status: 'cancelled', finishedAt: new Date().toISOString() });
 
-    const res = await request(fixtureServer).post(`/api/tasks/runs/${run.id}/cancel`);
+    const res = await request(fixtureServer).patch(`/api/tasks/runs/${run.id}`).send(CANCEL);
 
     expect(res.status).toBe(200);
     expect(res.body.state).toBe('already_finished');

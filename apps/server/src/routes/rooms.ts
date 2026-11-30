@@ -255,7 +255,7 @@ router.get('/:id/entries', (c) => {
 });
 
 /**
- * GET /:id/export — this room's whole history as a JSONL file (DOR-1225).
+ * GET /:id/history — this room's whole history as a JSONL file (DOR-1225).
  *
  * **A GET, not a POST that writes a path**, and the alternative is worth naming
  * because it is the one somebody will suggest. A room export exists to be
@@ -277,8 +277,8 @@ router.get('/:id/entries', (c) => {
  * attachment route carries them: this is a file of other people's words, and
  * nothing about it should ever render as a document on the app's own origin.
  */
-router.get('/:id/export', (c) =>
-  roomRoute(c, 'GET /:id/export', (caller) => {
+router.get('/:id/history', (c) =>
+  roomRoute(c, 'GET /:id/history', (caller) => {
     const lines = getRoomService().exportRoom(c.req.param('id'), caller().id);
     const first = lines.next();
     // Checked rather than cast. The generator's contract is that its first line
@@ -628,7 +628,7 @@ router.post('/:id/holds/:authorId/promote', (c) =>
  * The same path is also served over a WebSocket (`room-events-socket.ts`),
  * which is what the app connects to; this SSE route stays as the public
  * integration contract. Both share their sequencing — see
- * `services/rooms/room-stream-delivery.ts`.
+ * `services/core/streams/screen/room-stream-delivery.ts`.
  */
 router.get('/:id/events', roomEventsHandler);
 

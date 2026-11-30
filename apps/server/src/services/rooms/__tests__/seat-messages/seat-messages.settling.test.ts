@@ -8,6 +8,7 @@ import { agentKey } from '../../room-claims.js';
 import type { RoomTriggerDispatcher } from '../../room-trigger.js';
 import type { SeatMessagePending } from '../../handoff/seat-message-types.js';
 import { SEAT_MESSAGE_GLOBAL_MAX } from '../../handoff/seat-messages.js';
+import { SEAT_MESSAGE_WAIT_MS } from '../../handoff/seat-message-settlements.js';
 import {
   currentSeatMessageTarget,
   seatBatchStillCurrent,
@@ -26,6 +27,7 @@ import {
   setSeatInbox,
   turns,
   useSeatMessageRoom,
+  seatClaims,
 } from './seat-messages.fixtures.js';
 
 useSeatMessageRoom();
@@ -37,7 +39,7 @@ it.each(['expiry', 'later-items', 'stop', 'requeue-error'] as const)(
     const { triggers } = harness.service as unknown as { triggers: RoomTriggerDispatcher };
     const key = agentKey(roomId, bo);
     const block = () =>
-      triggers.claimed.set(key, {
+      seatClaims(triggers).set(key, {
         roomId,
         authorId: bo,
         sessionId: 'seat-chat',
@@ -65,7 +67,7 @@ it.each(['expiry', 'later-items', 'stop', 'requeue-error'] as const)(
     };
     if (scenario === 'requeue-error') block();
     if (scenario === 'expiry') {
-      // A full hour of 30-second rechecks over a small bound proves the same rule as 25 (DOR-4722).
+      // The whole busy window of 30-second rechecks over a small bound proves the rule (DOR-4722).
       seatInbox!.stop();
       setSeatInbox(
         harness.service.createSeatMessages(receipts, () => undefined, {
@@ -79,7 +81,7 @@ it.each(['expiry', 'later-items', 'stop', 'requeue-error'] as const)(
     try {
       if (scenario === 'requeue-error') {
         second = await chats.send(caller, { to: 'seat-chat', message: 'BUSY_SECOND' });
-        triggers.claimed.delete(key);
+        seatClaims(triggers).delete(key);
         await vi.advanceTimersByTimeAsync(30_000);
       }
       await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
@@ -115,7 +117,7 @@ it.each(['expiry', 'later-items', 'stop', 'requeue-error'] as const)(
           await expect(
             chats.send(caller, { to: 'seat-chat', message: 'OVERFLOW' })
           ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
-          await vi.advanceTimersByTimeAsync(60 * 60_000 + 1);
+          await vi.advanceTimersByTimeAsync(SEAT_MESSAGE_WAIT_MS + 1);
           await seatInbox!.idle();
           expect(receipts.listSentFrom(caller.sessionId)).toHaveLength(3);
           expect(
@@ -123,7 +125,7 @@ it.each(['expiry', 'later-items', 'stop', 'requeue-error'] as const)(
           ).toBe(true);
           expect((seatInbox as unknown as { count: number }).count).toBe(0);
           expect(attempts).toBe(1);
-          triggers.claimed.delete(key);
+          seatClaims(triggers).delete(key);
         } else {
           expect(receipts.get(second!.messageId)?.status).toBe('queued');
           await vi.advanceTimersByTimeAsync(30_000);
@@ -170,7 +172,7 @@ it.each(['transient', 'persistent', 'stop-flush', 'stop-late', 'expiry'] as cons
       return { sessionId: request.sessionId!, text: null };
     };
     if (scenario === 'expiry')
-      triggers.claimed.set(key, {
+      seatClaims(triggers).set(key, {
         roomId,
         authorId: bo,
         sessionId: 'seat-chat',
@@ -324,7 +326,7 @@ describe('batch target checks (DOR-4722)', () => {
     // Hold the seat through the real claim map so both messages wait in one batch.
     const triggers = (harness.service as unknown as { triggers: { claimed: Map<string, unknown> } })
       .triggers;
-    triggers.claimed.set(agentKey(roomId, bo), {
+    seatClaims(triggers).set(agentKey(roomId, bo), {
       roomId,
       authorId: bo,
       sessionId: 'seat-chat',
@@ -348,7 +350,7 @@ describe('batch target checks (DOR-4722)', () => {
       expect(seatBatchStillCurrent(core(), batch)).toBe(false);
       expect(perItem(batch)).toBe(false);
     }
-    triggers.claimed.clear();
+    seatClaims(triggers).clear();
     await vi.advanceTimersByTimeAsync(30_000);
     await seatInbox?.idle();
     expect(turns).toHaveLength(0);

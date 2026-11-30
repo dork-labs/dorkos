@@ -668,7 +668,7 @@ async function reconcileConnection(
   });
   expect(previewResponse.ok(), await previewResponse.text()).toBe(true);
   const preview = (await previewResponse.json()) as { previewId: string };
-  const applied = await request.post(`${apiUrl}/api/connectors/reconciliation/apply`, {
+  const applied = await request.post(`${apiUrl}/api/connectors/reconciliation/revisions`, {
     data: { previewId: preview.previewId, grants: [] },
   });
   expect(applied.ok(), await applied.text()).toBe(true);
@@ -705,7 +705,7 @@ async function cleanupComposio(request: APIRequestContext, apiUrl: string): Prom
         }
       ).appConnections.ways.find((way) => way.type === PROVIDER)?.providerInstanceId
     : undefined;
-  const list = await request.get(`${apiUrl}/api/connectors/connections`);
+  const list = await request.get(`${apiUrl}/api/connectors/connections?limit=200`);
   if (ownKeyId && list.ok()) {
     const { connections } = (await list.json()) as { connections: ConnectionSummary[] };
     for (const connection of connections) {

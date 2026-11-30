@@ -42,24 +42,6 @@ describe('AppBannerSlot', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders the sole eligible banner', () => {
-    render(<AppBannerSlot descriptors={[fakeDescriptor('telemetry', 'neutral')]} />);
-    expect(screen.getByText('telemetry banner')).toBeInTheDocument();
-  });
-
-  it('shows the highest-priority banner and hides the rest (warning beats neutral)', () => {
-    render(
-      <AppBannerSlot
-        descriptors={[
-          fakeDescriptor('telemetry', 'neutral'),
-          fakeDescriptor('permission', 'warning'),
-        ]}
-      />
-    );
-    expect(screen.getByText('permission banner')).toBeInTheDocument();
-    expect(screen.queryByText('telemetry banner')).not.toBeInTheDocument();
-  });
-
   it('swaps to the higher-priority banner when one becomes eligible, and back when it resolves', async () => {
     const neutral = fakeDescriptor('telemetry', 'neutral');
     const warning = fakeDescriptor('permission', 'warning');

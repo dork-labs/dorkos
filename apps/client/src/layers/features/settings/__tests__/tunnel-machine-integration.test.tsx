@@ -105,7 +105,7 @@ function setup(initial: Partial<TunnelReport> = {}) {
    * Change what the server WOULD answer, without asking it.
    *
    * For the case a real server always produces and a naive fixture never does:
-   * `POST /api/tunnel/start` returns only once the tunnel is up, so the very
+   * `PUT /api/tunnel` returns only once the tunnel is up, so the very
    * next `GET /api/config` reports it on. A fixture whose config stayed `off`
    * through a successful start describes a server contradicting itself, and the
    * shared model is right to correct the optimism rather than leave the dialog
@@ -328,9 +328,10 @@ describe('the dialog paints what the shared model says', () => {
     // "Already running" means the server HAS one, so its config says so too.
     serverNowSays({ connected: true, isRunning: true, url: 'https://abc.ngrok.app' });
     vi.mocked(transport.startTunnel).mockRejectedValue(
-      Object.assign(new Error('Tunnel is already running'), {
+      Object.assign(new Error('Remote access is already on.'), {
         status: 409,
-        body: { error: 'Tunnel is already running', url: 'https://abc.ngrok.app' },
+        code: 'tunnel_running',
+        body: { code: 'tunnel_running', status: 409, url: 'https://abc.ngrok.app' },
       })
     );
 

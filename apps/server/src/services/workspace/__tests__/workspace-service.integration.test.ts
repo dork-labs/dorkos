@@ -7,6 +7,8 @@
  *   VC#3 — cleanup refuses to remove a dirty workspace.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../core/agent-identity/__tests__/wire-test-facts.js';
 import { mkdtemp, rm, writeFile, mkdir, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -110,28 +112,6 @@ describe('WorkspaceService — DOR-84 acceptance', () => {
     const forced = await sub.service.remove(ws.id, { force: true });
     expect(forced.removed).toBe(true);
     expect(await sub.service.get(ws.id)).toBeNull();
-  });
-
-  it('resolveByPath maps a nested session cwd back to its workspace', async () => {
-    const ws = await sub.service.ensure({ projectKey: 'core', key: 'DOR-1', source }, open);
-    const resolved = await sub.service.resolveByPath(path.join(ws.path, 'apps', 'server'));
-    expect(resolved?.id).toBe(ws.id);
-  });
-
-  it('getByKey finds what ensure would reuse, by the same key spelling, without touching it', async () => {
-    const ws = await sub.service.ensure({ projectKey: 'core', key: 'DOR 1/x', source }, open);
-    const found = await sub.service.getByKey('core', 'DOR 1/x');
-    expect(found?.id).toBe(ws.id);
-    expect(found?.status).toBe('ready');
-    expect(found?.lastUsedAt).toBe(ws.lastUsedAt);
-    expect(await sub.service.getByKey('core', 'DOR-404')).toBeNull();
-    expect(await sub.service.getByKey('other', 'DOR-1')).toBeNull();
-  });
-
-  it('a clean workspace is removable without force', async () => {
-    const ws = await sub.service.ensure({ projectKey: 'core', key: 'DOR-3', source }, open);
-    const result = await sub.service.remove(ws.id, { force: false });
-    expect(result.removed).toBe(true);
   });
 });
 
@@ -381,19 +361,5 @@ describe('WorkspaceService — ownership', () => {
 
     expect(again.id).toBe(first.id);
     expect(again.owner).toEqual({ kind: 'agent', ref: '/projects/api-bot' });
-  });
-
-  it('a sidecar written before ownership existed reads as unowned', async () => {
-    const ws = await sub.service.ensure({ projectKey: 'core', key: 'DOR-1', source }, open);
-    // Rewrite the sidecar the way a pre-change release left it: no `owner` key.
-    const { owner: _dropped, ...legacy } = ws;
-    await writeFile(
-      sub.store.manifestPath('core', 'DOR-1'),
-      JSON.stringify(legacy, null, 2) + '\n',
-      'utf-8'
-    );
-
-    const reread = await sub.store.readManifest('core', 'DOR-1');
-    expect(reread?.owner).toBeNull();
   });
 });

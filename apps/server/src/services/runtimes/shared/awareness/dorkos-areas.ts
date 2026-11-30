@@ -63,7 +63,22 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // Work claims ride here with no words of their own: a claim is a chat saying
     // "I have this", and the block has no room left under its token cap.
     can: 'spin off long work; message, read or stop chats; summarize yours.',
-    covers: ['chat.', 'session_start', 'session.compact', 'work-claims.'],
+    // A chat's change review (diff.*), its run list (runs.*, DOR-5212), recording the
+    // pull request it opened (work-graph.record-pr, DOR-5264) and the work graph's reads
+    // of an agent's chats, a chat's tree and the work linked to either (DOR-4970), and
+    // the app's chat reads and a person's stops (sessions.*: a chat's runtime, stored
+    // settings, queue, and stopping it or one of its tasks) ride here with no words of
+    // their own (DOR-4978).
+    covers: [
+      'chat.',
+      'session_start',
+      'session.compact',
+      'work-claims.',
+      'diff.',
+      'runs.',
+      'work-graph.',
+      'sessions.',
+    ],
     areas: ['agents', 'messages', 'own_chat'],
   },
   {
@@ -97,6 +112,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'ui.read_network',
       'ui.record_start',
       'ui.record_stop',
+      // Whether a dev server listens on a port, before the canvas frames it (DOR-4978).
+      'workbench.check_port',
     ],
     areas: [],
     gate: 'always on',
@@ -112,6 +129,19 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
   {
     name: 'Connected apps',
     can: 'use them, ask for one, or give access up.',
+    // `connectors.` also covers the owner's own account doors on `/api/connectors`
+    // (`connectors.disconnect_impact`, `connectors.rename_connection`,
+    // `connectors.remove_connection`, `connectors.get_sign_in`, `connectors.get_review`,
+    // `connectors.get_agent_request_sign_in`, `connectors.stop_every_agent_share`,
+    // `connectors.leave_agent_out`, `connectors.list_usage`, `connectors.let_agent_back_in`,
+    // `connectors.answer_agent_request`, `connectors.start_agent_request_sign_in`, DOR-4978;
+    // and the paged lists `connectors.list_every_agent_grants`, `connectors.list_agent_connections`,
+    // `connectors.list_session_connections`, `connectors.list_reviews`,
+    // `connectors.list_exclusions`, DOR-4982; and `connectors.list_connections`,
+    // `connectors.get_connection`, `connectors.disconnect_connection`,
+    // `connectors.pause_connection`, DOR-4978), behind
+    // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request and start_agent_request_sign_in also
+    // wait for the owner to confirm it's them.
     covers: ['connector.', 'connectors.'],
     areas: ['permissions'],
     gate: 'per-app grant',
@@ -122,7 +152,23 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // The block is at its size budget, so the mini app story (DOR-4854) is not repeated here:
     // `create_extension` and `get_extension_api` carry all of it (`mini-app-story.ts`).
     can: 'add or remove MCP servers and packages; build mini apps a person approves. A change reaches you next turn, in this chat: no restart.',
-    covers: ['mcp.', 'marketplace.', 'create_extension', 'reload_extensions', 'test_extension'],
+    // `mcp.` also covers a person's doors for servers every agent gets
+    // (`mcp.add_global_server`, `mcp.replace_global_server`, which wait on the
+    // owner's "Confirm it's you", `mcp.remove_global_server` and the rest,
+    // DOR-4978), which refuse agents.
+    // `marketplace.` also covers the marketplace's reads on `/api/marketplace/*` (DOR-4978);
+    // the dev links among them are a person's read.
+    // `extensions.` covers a person's doors for mini apps on `/api/extensions` (restart,
+    // remove, forget a yes, "Not now", DOR-4978), behind the person bar, which refuse agents,
+    // and the mini app lists beside them, which any caller reads.
+    covers: [
+      'mcp.',
+      'marketplace.',
+      'extensions.',
+      'create_extension',
+      'reload_extensions',
+      'test_extension',
+    ],
     areas: ['packages'],
     gate: 'adding or changing an MCP server asks, and only a person adds one for all agents',
   },
@@ -130,7 +176,14 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // Telegram and Slack, and reaching the person through them, on one line.
     name: 'Chat apps',
     can: "switch Telegram and Slack, pick each chat's agent, reach the person.",
+    // The setup reads on `/api/relay` ride here too (DOR-4978): no MCP tool, reached through
+    // `dorkos call`.
     covers: [
+      // A prefix on purpose: it covers `relay.list_connections` and `relay.list_connection_kinds`.
+      'relay.list_connection',
+      'relay.get_connection',
+      'relay.list_chat_routes',
+      'relay.get_chat_route',
       'relay_list_adapters',
       'relay_enable_adapter',
       'relay_disable_adapter',
@@ -146,20 +199,31 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
   {
     name: 'Tasks',
     can: 'create, change, delete schedules; read runs; end a heartbeat.',
-    covers: ['tasks_', 'heartbeat.'],
+    // Also the team page's list of what cannot wake (`heartbeat.wakers_off`, DOR-4978), and the
+    // owner's answer to the credits offer (`heartbeat.choose_triage_credits`), person-only, so no
+    // agent can call it. And the app's task and run reads (`tasks.view_*`, DOR-4978), and a
+    // person's Heartbeat page (`heartbeat.view_page`), person-only: agents use heartbeat_status.
+    covers: ['tasks_', 'tasks.', 'heartbeat.'],
     areas: ['tasks'],
   },
   {
     name: 'Agents',
     can: 'find, create, change, pause, resume agents and work queues.',
     covers: [
+      // Also a person's own queue doors (`work-queue.view_queue` and the rest, DOR-4978).
       'work-queue.',
       'mesh_',
+      // The registry's reads on `/api/mesh/*`, and a person's changes to it, person-only (DOR-4978).
+      'mesh.',
       'create_agent',
       'get_agent',
+      // Also a person's move of an old persona into SOUL.md (`agent.migrate_persona`,
+      // person-only, DOR-4978), and the agent a folder belongs to (`agent.current`).
       'agent.',
       'operator.update_agent',
       'operator.sidebar_',
+      // The agent templates a person added ride here with no words of their own (DOR-4978).
+      'templates.',
     ],
     areas: ['agents', 'safety'],
   },
@@ -173,6 +237,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
   {
     name: 'To-dos',
     can: "promises and to-dos: add, assign, read the team's, mark kept or dropped.",
+    // Also the app's to-do reads and a person's to-do writes, "add a promise" among them
+    // (DOR-4978): the writes are person-only, so no agent can call them.
     covers: ['todo_promises.', 'todos.'],
     areas: ['todos'],
   },
@@ -191,6 +257,26 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'list_extensions',
       'get_extension_errors',
       'accounts_',
+      // Opening a /r/ link is a read that names nothing new, so it rides here with no words of its
+      // own (DOR-5046): the block has no room left under its token cap.
+      'link.resolve',
+      // Folder, workspace and file reads ride here with no words of their own (DOR-4978).
+      // The file browser's writes and making a folder are person-only, so no agent can call one.
+      'directory.',
+      'workspaces.',
+      'files.',
+      // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
+      // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
+      'debug.',
+      'system.',
+      'keep-awake.',
+      'git.',
+      // Where network access and remote access stand, and the Inbox an agent reads as empty
+      // (DOR-4978). Marking it read and the push devices refuse every agent.
+      'lan-access.',
+      'remote-access.',
+      'notifications.',
+      'push.',
     ],
     areas: [],
     gate: 'read only',
@@ -204,10 +290,34 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'approvals.withdraw',
       'operator.config_',
       'operator.check_update',
+      // One agent's permissions and level (`permissions.view_agent*`, DOR-4978), any agent's,
+      // and the permission history, a page at a time (`permissions.view_history`, DOR-4982).
       'permissions.',
       'instructions.',
       'capabilities.list',
       'operator.feedback_draft',
+      // The app's crash reports (DOR-4978) ride here with no words of their own.
+      'errors.report',
+      // The app's runtime setup reads (DOR-4978) ride here with no words of their own: each is
+      // person-only, so no agent can call one.
+      'runtimes.account_usage',
+      'runtimes.found_accounts',
+      'runtimes.account_eligibility',
+      'runtimes.key_status',
+      'runtimes.opencode_key_setup',
+      'runtimes.doe_model_setup',
+      // An OpenRouter sign-in's status (DOR-4978) rides here too, with no words of its own. It is
+      // not person-only: any caller at this computer without a program key may read it.
+      'runtimes.openrouter_sign_in_status',
+      // Chat from the web (`session-relay.*`, DOR-4978) rides here with no words of its own:
+      // an agent reads only its status; the rest is person-only.
+      'session-relay.',
+      // A person's own API keys (`program.*`, DOR-5313) ride here with no words of their own:
+      // each is person-only, so no agent can call one.
+      'program.',
+      // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
+      // words of their own: no MCP tool, reached through `dorkos call`.
+      'cloud.',
     ],
     areas: ['settings', 'permissions'],
   },

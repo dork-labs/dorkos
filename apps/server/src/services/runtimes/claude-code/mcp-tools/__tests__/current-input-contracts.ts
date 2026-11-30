@@ -30,9 +30,13 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
 
     it('enumerates the complete current MCP declarations and every default node', () => {
       // These are measured source-census baselines, not a production allowlist.
-      // A declaration change must explain its real census drift here.
-      // +1 total/relevant/ordinary/inSession/external for
+      // An MCP declaration change must explain its real census drift here. A capability
+      // with no MCP surface is not counted: the mounted ids, conformance and the awareness
+      // lines pin those, and counting them made every parallel PR conflict on one line.
+      // +1 relevant/ordinary/inSession/external for
       // `operator.update_agent_config` (DOR-4266), which has no defaults.
+      // +1 relevant/ordinary/inSession/external for `link.resolve`
+      // (DOR-5046), which has no defaults.
       const topDefaults = relevant.map(
         (cap) =>
           Object.values(capabilityInputObject(cap).shape).filter(
@@ -40,7 +44,6 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
           ).length
       );
       expect({
-        total: actual.capabilities.length,
         relevant: relevant.length,
         ordinary: relevant.filter((cap) => cap.surfaces.mcp?.servers.length).length,
         inSession: capabilitiesForMcpServer(actual, 'in-session').length,
@@ -50,15 +53,29 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         topDefaultFields: topDefaults.reduce((a, b) => a + b, 0),
         topDefaultCapabilities: topDefaults.filter(Boolean).length,
       }).toEqual({
-        total: 133,
-        relevant: 131,
-        ordinary: 119,
-        inSession: 118,
-        external: 86,
+        // +4 relevant/ordinary/inSession/external for the work graph's reads (DOR-4970);
+        // +4 defaultNodes/topDefaultFields/topDefaultCapabilities for their page sizes;
+        // +1 each for `list_paused_agents`' page size (DOR-4982);
+        // +1 each for `work_item_chats` (DOR-4972), and +1 for its page size;
+        // +3 each for the page sizes of the two marketplace lists and mcp.list (DOR-4982).
+        // +5 relevant/ordinary/inSession/external for the five tasks tools, moved off the hand
+        // gate onto the registry (C9a, DOR-5482); none has a default.
+        // +4 relevant/ordinary/inSession/external for the four core tools, likewise (C9b-2,
+        // DOR-5483); none has a default.
+        // +4 relevant/ordinary/inSession/external for the four chat-connection tools, likewise
+        // (C9b-3), +2 for the two trace tools (C9b-4) and +8 for the eight agent directory
+        // tools (C9b-5), +3 for the account tools and create_agent (C9b-6) and +6 for the mini
+        // app builder tools (C9b-7); none has a default.
+        // +6 relevant/ordinary/inSession and +4 external for the relay messaging and chat route
+        // tools (C9b-8), two of them in session only; none has a default.
+        relevant: 175,
+        ordinary: 163,
+        inSession: 162,
+        external: 128,
         private: 12,
-        defaultNodes: 29,
-        topDefaultFields: 15,
-        topDefaultCapabilities: 14,
+        defaultNodes: 38,
+        topDefaultFields: 24,
+        topDefaultCapabilities: 23,
       });
       expect(
         relevant
@@ -85,8 +102,8 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
       for (const id of CONNECTOR_RUNTIME_CAPABILITY_IDS) expect(actual.get(id), id).toBeDefined();
     });
 
-    it('preserves omitted and explicit values for all 29 original default nodes through SDK and registry', async () => {
-      expect(defaults).toHaveLength(29);
+    it('preserves omitted and explicit values for all 38 current default nodes through SDK and registry', async () => {
+      expect(defaults).toHaveLength(38);
       const received = new Map<string, unknown[]>();
       const probes = defaults.map((node, index) =>
         defineCapability({
@@ -111,7 +128,7 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
       });
       const { client } = await createCapabilityMcpClient(registry);
       const listed = (await client.listTools()).tools;
-      expect(listed).toHaveLength(29);
+      expect(listed).toHaveLength(38);
       for (const [index, node] of defaults.entries()) {
         const name = `default_node_${index}`;
         const value = node.schema.parse(undefined);
@@ -139,7 +156,7 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         ).toEqual({ value: expected });
         expect(received.get(node.id + node.path)).toEqual([{ value }, { value: expected }]);
       }
-      expect(received.size).toBe(29);
+      expect(received.size).toBe(38);
     });
 
     it('preserves every current numeric coercion and rejects invalid values before the same handler', async () => {
@@ -152,7 +169,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
           )
           .map((node) => ({ id: cap.id, ...node }))
       );
-      expect(nodes).toHaveLength(11);
+      // +5 for the work graph reads' page sizes and tree depth (DOR-4970), +1 for
+      // `list_paused_agents`' page size (DOR-4982), +1 for `work_item_chats`' (DOR-4972);
+      // -2 for the audit reads' `beforeSeq`, replaced by an opaque `cursor` (DOR-4982);
+      // +3 for the marketplace lists' and mcp.list's page sizes (DOR-4982).
+      expect(nodes).toHaveLength(19);
       const handlers = nodes.map(() => vi.fn(async (_deps, input) => input));
       const probes = nodes.map((node, index) =>
         defineCapability({

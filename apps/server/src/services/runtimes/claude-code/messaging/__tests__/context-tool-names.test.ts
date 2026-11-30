@@ -74,9 +74,10 @@
  *
  * @vitest-environment node
  */
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -123,7 +124,7 @@ import {
   _buildRelayConnectionsBlock,
 } from '../context-builder.js';
 import { createDorkOsToolServer } from '../../mcp-tools/index.js';
-import { IN_SESSION_TOOL_PREFIX } from '../../mcp-tools/tool-exposure.js';
+import { IN_SESSION_TOOL_PREFIX } from '../../../../core/tool-names/tool-names.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import { GEN_UI_CONTEXT } from '../../../shared/gen-ui-context.js';
 import { buildRoomToolsBlock } from '../../../shared/room-tools-context.js';
@@ -132,9 +133,9 @@ import type { RoomContextData } from '@dorkos/shared/additional-context';
 import {
   CODEX_DORKOS_TOOL_PREFIX,
   OPENCODE_DORKOS_TOOL_PREFIX,
-} from '../../../shared/dorkos-tool-names.js';
+} from '../../../../core/tool-names/tool-names.js';
 import { buildAgentContextAppend } from '../../../shared/agent-context.js';
-import type { McpToolDeps } from '../../mcp-tools/types.js';
+import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import type { RelayContextDeps } from '../context-builder.js';
 import {
@@ -158,15 +159,16 @@ const CWD = '/tmp/dor-1292-probe-cwd';
  * prose against a fraction of the real surface and let a bare name through. Only
  * registration is exercised, never a handler, so opaque stubs are enough.
  */
-function createFullDeps(): McpToolDeps {
+function createFullDeps(): AgentToolDeps {
   const stub = {} as never;
   return {
     transcriptReader: {
       listSessions: vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: CWD,
     dorkHome: '/tmp/dorkos-test-home',
     taskStore: stub,
+    tasksReach: createTaskToolReach(),
     relayCore: stub,
     adapterManager: stub,
     traceStore: stub,
@@ -532,7 +534,11 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
     // so it stays deferred.
     // 154 -> 157 for `todo_add`, `todo_update` and `todos_list`, on by default since DOR-5071:
     // no prompt block names them, so they stay deferred.
-    expect(advertised.size).toBe(157);
+    // 157 -> 158 for `resolve_link` (DOR-5046): no prompt block names it, so it stays deferred.
+    // 158 -> 162 for the work graph's reads, `agent_chats`, `chat_tree`, `work_for_agent` and
+    // `work_for_chat` (DOR-4970): no prompt block names them, so they stay deferred.
+    // 162 -> 163 for `work_item_chats` (DOR-4972): no prompt block names it, so it stays deferred.
+    expect(advertised.size).toBe(163);
     for (const name of [
       'configure_doc_channel',
       'approve_doc_route',
@@ -730,9 +736,11 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
       'cli-invocation.ts',
       'derive-title.ts',
       'dorkos-mcp-injection.ts',
-      'dorkos-tool-names.ts',
+      'empty-stream-guard.ts',
       'gen-ui-context.ts',
-      'mcp-content.ts',
+      'home-skill-commands.ts',
+      'home-skills-block.ts',
+      'media-capture.ts',
       'permission-tool-filter.ts',
       'resolve-agent-runtime-type.ts',
       'resolve-binary.ts',
@@ -745,12 +753,19 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
       'runtime-environment.ts',
       'seed-context-block.ts',
       'staged-context-block.ts',
-      'ui-tool-contract.ts',
-      'untrusted-fence.ts',
     ]);
+    // Read by every runtime too, from outside this directory (DOR-4928): the `control_ui`
+    // contract beside the capability that serves it, and the fence every block uses, and the names
+    // every block spells (moved to the kernel in C9a).
+    const elsewhere = [
+      '../../../../session/browser-seat/ui-tool-contract.ts',
+      '../../../../core/untrusted-text/untrusted-fence.ts',
+      '../../../../core/tool-names/tool-names.ts',
+    ].map((path) => fileURLToPath(new URL(path, import.meta.url)));
 
     const offenders: string[] = [];
-    for (const name of modules) {
+    for (const file of [...modules.map((name) => join(dir, name)), ...elsewhere]) {
+      const name = basename(file);
       // `room-tools-context.ts` is the one module here whose JOB is to name
       // tools, and it is exempt from the source scan for a reason that is not a
       // weakening: its body is a TEMPLATE, `${t}post_to_room`, which is neither
@@ -771,7 +786,6 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
       // name each one actually emits, which also proves each adapter passes its
       // own prefix rather than defaulting to none.
       if (name === 'room-context-block.ts') continue;
-      const file = join(dir, name);
       const source = stripComments(await readFile(file, 'utf8'), file);
       if (source.includes(IN_SESSION_TOOL_PREFIX)) {
         offenders.push(`${name}: spells ${IN_SESSION_TOOL_PREFIX}`);

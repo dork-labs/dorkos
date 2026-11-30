@@ -10,9 +10,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 
 const state = vi.hoisted(() => ({ authEnabled: false }));
-const launches = vi.hoisted(
-  () => [] as Array<{ sessionId: string; request: { cwd?: string }; permissionCeiling?: unknown }>
-);
 
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: {
@@ -35,18 +32,11 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/session-gate.js')>()),
   decideSessionGate: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock('../../services/session/launch/launch-session.js', () => ({
-  agentLaunchCapMessage: () => 'Too many spin-off chats are running (8).',
-  isSessionLaunchRefusal: (result: object) => 'refused' in result,
-  dispatchSessionMessage: vi.fn(async (opts: (typeof launches)[number]) => {
-    launches.push(opts);
-    return { accepted: true, canonicalId: opts.sessionId, queued: false, queuePosition: 1 };
-  }),
-}));
-
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import { createRunRecord, type RunRecord } from '../../services/runs/index.js';
 import type { ProjectInfo } from '@dorkos/extension-api/server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
@@ -75,17 +65,39 @@ const DORKOS: ProjectInfo = {
 };
 
 let store: SessionStartedByStore;
+let record: RunRecord;
+/** Every start the turn port was asked for. */
+let launches: StartTurnInput[];
 let signedInUser: { userId: string; credential: 'cookie' } | undefined;
 let statusOf: Record<string, string>;
+/** The folder whose agent is paused, when one is (what the pause service would say). */
+let pausedFolder: string | undefined;
 
 beforeEach(() => {
-  launches.length = 0;
+  const db = createTestDb();
+  pausedFolder = undefined;
+  record = createRunRecord(db, {
+    epoch: '01BOOTEPOCHROUTESTART00000',
+    admission: {
+      admission: {
+        pausedAgent: (_agentId, cwd) => (cwd === pausedFolder ? { name: 'Ana' } : undefined),
+        machineFull: () => false,
+      },
+    },
+  });
+  launches = [];
+  const start = record.port.start.bind(record.port);
+  vi.spyOn(record.port, 'start').mockImplementation((input) => {
+    launches.push(input);
+    return start(input);
+  });
   state.authEnabled = false;
   signedInUser = undefined;
   statusOf = { hello: 'compiled', off: 'disabled' };
   store = new SessionStartedByStore(createTestDb());
   setStartWorkService(
     new StartWorkService({
+      port: () => record.port,
       store,
       projects: {
         rootWithin: async (dir: string) => (dir.startsWith('/repos/dorkos') ? DORKOS.root : null),
@@ -144,7 +156,7 @@ describe('POST /api/extensions/:id/start-work', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ sessionId: expect.any(String) });
     expect(launches).toHaveLength(1);
-    expect(launches[0]!.request.cwd).toBe('/repos/dorkos');
+    expect(launches[0]!.cwd).toBe('/repos/dorkos');
     expect(store.get(res.body.sessionId)).toMatchObject({
       kind: 'extension',
       extensionId: 'hello',
@@ -247,6 +259,23 @@ describe('POST /api/extensions/:id/start-work', () => {
     expect(launches).toHaveLength(0);
   });
 
+  it('answers agent_paused with 409 for a paused agent, and keeps nothing for later', async () => {
+    pausedFolder = DORKOS.root;
+    const res = await request(server).post('/api/extensions/hello/start-work').send(BODY);
+
+    expect(res.status).toBe(409);
+    expect(res.headers['content-type']).toBe('application/problem+json');
+    expect(res.body).toMatchObject({
+      code: 'agent_paused',
+      detail: 'The agent is paused. Resume it, then try again.',
+    });
+    // Refused at the door: the spy records the one attempt, but no run is saved
+    // for the chat, and no start row is left to count or hand over.
+    expect(launches).toHaveLength(1);
+    expect(record.port.list(launches[0]!.sessionId)).toEqual([]);
+    expect(store.countSince('hello', '1970-01-01T00:00:00.000Z')).toBe(0);
+  });
+
   it('answers 400 for a body that breaks a length rule', async () => {
     const res = await request(server)
       .post('/api/extensions/hello/start-work')
@@ -260,6 +289,7 @@ describe('POST /api/extensions/:id/start-work', () => {
   it('answers a generic 500, never the error itself, when the server fails', async () => {
     setStartWorkService(
       new StartWorkService({
+        port: () => record.port,
         store,
         projects: {
           rootWithin: async () => DORKOS.root,

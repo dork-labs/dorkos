@@ -10,19 +10,16 @@
  * @module routes/connector-access-changes
  */
 import { Hono } from 'hono';
-import type { Db } from '@dorkos/db';
 import {
   ConnectorAccessChangeListQuerySchema,
   ConnectorAccessChangeListSchema,
   ConnectorAccessChangeSchema,
   ConnectorAccessChangeUndoSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import type { ApiEnv } from '../http/api-chain.js';
 import { readQuery } from '../http/request-query.js';
-import {
-  findAccessChangeForOwner,
-  listAccessChangesForOwner,
-} from '../services/connectors/access/access-change-ledger.js';
+import type { AccessChangeReads } from '../services/connectors/access/access-change-ledger.js';
 import {
   AccessNarrowingError,
   type AccessNarrowingService,
@@ -31,22 +28,27 @@ import {
   resolveConnectorOperator,
   type ConnectorOwnerBoundaryDeps,
 } from './connector-owner-boundary.js';
+import {
+  invalidCursor,
+  isInvalidCursor,
+} from '../services/core/capabilities/capability-definition.js';
 import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
-import { validationProblem } from '@dorkos/http-kit';
+import { problem, validationProblem } from '@dorkos/http-kit';
+import { NARROWING_PROBLEM, sendConnectorProblem } from './connector-problems.js';
 
 /** What the access-change routes read. */
 export interface ConnectorAccessChangeRouterDeps extends ConnectorOwnerBoundaryDeps {
   /** The narrowing service, for Undo. */
   readonly narrowing: Pick<AccessNarrowingService, 'undo'>;
-  /** The connector database, for the list. */
-  readonly db: Db;
+  /** The owner's reads of the access-change ledger. */
+  readonly ledger: AccessChangeReads;
 }
 
 /**
  * Build the access-change routes, for mounting under `/api/connectors`.
  *
- * @param deps - The owner boundary, the narrowing service and the database.
+ * @param deps - The owner boundary, the narrowing service and the ledger.
  * @returns The routes.
  */
 export function createConnectorAccessChangeRoutes(
@@ -59,11 +61,17 @@ export function createConnectorAccessChangeRoutes(
     if (owner instanceof Response) return owner;
     const query = ConnectorAccessChangeListQuerySchema.safeParse(readQuery(c));
     if (!query.success) return validationProblem(c, query.error);
-    return c.json(
-      ConnectorAccessChangeListSchema.parse({
-        changes: listAccessChangesForOwner(deps.db, owner, query.data),
-      })
-    );
+    try {
+      return c.json(
+        ConnectorAccessChangeListSchema.parse(deps.ledger.page(owner, query.data, invalidCursor))
+      );
+    } catch (error) {
+      // A cursor this list did not give is refused, never read as page one.
+      if (isInvalidCursor(error)) {
+        return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
+      }
+      throw error;
+    }
   });
 
   // One change, for the Needs-you item: it reads the agent's reason here,
@@ -71,14 +79,14 @@ export function createConnectorAccessChangeRoutes(
   router.get('/access-changes/:changeId', (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
-    const change = findAccessChangeForOwner(deps.db, owner, c.req.param('changeId'));
+    const change = deps.ledger.find(owner, c.req.param('changeId'));
     if (!change) {
-      return c.json({ error: 'Nothing to show there.', code: 'UNDO_NOT_FOUND' }, 404);
+      return problem(c, 'not_found', { detail: 'Nothing to show there.' });
     }
     return c.json(ConnectorAccessChangeSchema.parse(change));
   });
 
-  router.post('/access-changes/:changeId/undo', async (c) => {
+  router.post('/access-changes/:changeId/reversal', async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
     const changeId = c.req.param('changeId');
@@ -96,10 +104,7 @@ export function createConnectorAccessChangeRoutes(
           return c.json(ConnectorAccessChangeUndoSchema.parse({ changeId, undoId }));
         } catch (error) {
           if (error instanceof AccessNarrowingError) {
-            return c.json(
-              { error: error.message, code: error.code },
-              error.code === 'UNDO_STALE' ? 409 : 404
-            );
+            return sendConnectorProblem(c, NARROWING_PROBLEM[error.code], error);
           }
           throw error;
         }

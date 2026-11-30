@@ -1,28 +1,13 @@
 /**
- * Session services — transcript reading/parsing, locking, projection, and
- * task state management.
+ * Session services — locking, projection, and task state management.
+ *
+ * Runtime-neutral: nothing under `services/session/` imports `services/runtimes/`
+ * (DOR-4928, `eslint-rules/session-runtimes-boundary.js`). Claude Code's transcript
+ * reader and parser are in `runtimes/claude-code/sessions/`.
  *
  * @module services/session
  */
-export { TASK_TOOL_NAMES, buildTaskEvent } from '../runtimes/claude-code/sdk/build-task-event.js';
 export { SessionLockManager } from './session-lock.js';
-export { parseTasks } from '../runtimes/claude-code/sessions/task-reader.js';
-export {
-  extractToolResultContent,
-  extractTextContent,
-  extractCommandMeta,
-  stripSystemTags,
-  parseTranscript,
-} from '../runtimes/claude-code/sessions/transcript-parser.js';
-export type {
-  TranscriptLine,
-  ContentBlock,
-} from '../runtimes/claude-code/sessions/transcript-parser.js';
-export { TranscriptReader } from '../runtimes/claude-code/sessions/transcript-reader.js';
-export type {
-  HistoryMessage,
-  HistoryToolCall,
-} from '../runtimes/claude-code/sessions/transcript-reader.js';
 
 // --- Runtime-neutral session-state projection (ADR-0264) ---
 export {
@@ -49,7 +34,7 @@ export type {
 // The projector's own reading of one tool call, reused rather than re-derived:
 // a room's live lane names the same tool, with the same basename rule and the
 // same truncation, as the session pane two panes away (DOR-1351).
-export { deriveSessionActivity } from './activity/derive-activity.js';
+export { deriveSessionActivity } from '@dorkos/shared/session-activity';
 export { persistenceModeFor } from './projector-persistence.js';
 export { wireSessionEventStore, sweepIdleProjectors } from './replay/projector-idle-sweep.js';
 export type { ProjectorPersistenceMode } from './projector-persistence.js';
@@ -240,7 +225,8 @@ export {
   setAgentSessionSources,
   type AgentSessionSources,
 } from './agent-session-fanout.js';
-export { listRecentSessions } from './catalog/recent-sessions.js';
+export { listRecentSessions, mergeRecentSessions } from './catalog/recent-sessions.js';
+export { recentSessionsPage, sessionListPage } from './catalog/session-list-page.js';
 export { countSessionsPerDay } from './catalog/session-daily-counts.js';
 
 // --- Global session-list discovery → unified SSE fan-out (Task #7, ADR-0265) ---

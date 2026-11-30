@@ -53,7 +53,7 @@ import {
   frontDoorSubjectOf,
 } from '../services/core/operator/front-door-settings.js';
 import { APPROVAL_TOKEN_HEADER, trustedCaller } from '../services/core/capabilities/index.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import {
   clearsTheAgentBar,
   readCallerAuthority,
@@ -115,7 +115,7 @@ router.get('/', async (c) => {
   const tunnel = tunnelManager.status;
   const storedTunnel = configManager.get('tunnel');
   // What a start would actually use, asked of the one resolver both the boot
-  // autostart and POST /api/tunnel/start read (DOR-1738). Asking it — rather
+  // autostart and PUT /api/tunnel read (DOR-1738). Asking it — rather
   // than re-deriving "env or config" here — is what stops this block from
   // describing a tunnel nobody would get.
   const wouldStartWith = resolveTunnelSettings({

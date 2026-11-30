@@ -1,42 +1,41 @@
 /** Preserve optional server receipts through the ordinary conditional file transport. */
 import type { WriteFileOptions, WriteFileResult } from '@dorkos/shared/transport';
 import { FileDocumentSaveReceiptSchema } from '@dorkos/shared/schemas';
-import { fetchResponse } from './http-client';
+import type { ApiClient } from '@dorkos/api-client';
 
 /** Dispatch one original file operation; unknown failures are left visible to its owner. */
 export async function writeFileOverHttp(
-  baseUrl: string,
+  api: ApiClient,
   cwd: string,
   filePath: string,
   content: string,
   options?: WriteFileOptions
 ): Promise<WriteFileResult> {
-  let res: Response;
+  let data: unknown;
   try {
     // Reuse the transport's one normal deadline/auth policy, never a UI retry clock.
-    res = await fetchResponse(baseUrl, '/files/content', {
-      method: 'PUT',
-      body: JSON.stringify({ cwd, path: filePath, content, ...options }),
-    });
+    data = await api.call('files.save', { body: { cwd, path: filePath, content, ...options } });
   } catch (error) {
-    const refusal = error as { status?: number; body?: unknown };
-    if (refusal.status !== 409) throw error;
-    const data = refusal.body;
+    // `412 precondition_failed` with the file as it is now: the file changed
+    // since it was read. Any other 412 (the file was replaced mid-save, a
+    // reused save id) carries no current bytes and stays a thrown refusal.
+    const refusal = error as { status?: number; code?: unknown; body?: unknown };
+    if (refusal.status !== 412 || refusal.code !== 'precondition_failed') throw error;
+    const current = refusal.body;
     if (
-      !data ||
-      typeof data !== 'object' ||
-      !('currentHash' in data) ||
-      typeof data.currentHash !== 'string' ||
-      !('currentContent' in data) ||
-      typeof data.currentContent !== 'string'
+      !current ||
+      typeof current !== 'object' ||
+      !('currentHash' in current) ||
+      typeof current.currentHash !== 'string' ||
+      !('currentContent' in current) ||
+      typeof current.currentContent !== 'string'
     )
-      throw new Error('Invalid file conflict response', { cause: error });
+      throw error;
     return {
       ok: false,
-      conflict: { currentHash: data.currentHash, currentContent: data.currentContent },
+      conflict: { currentHash: current.currentHash, currentContent: current.currentContent },
     };
   }
-  const data: unknown = await res.json();
   if (
     !data ||
     typeof data !== 'object' ||

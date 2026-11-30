@@ -25,6 +25,12 @@ import {
   recoverOriginalDocumentFileSave,
 } from '../installation-file-writes.js';
 import { validateFileSaveIntent } from '../file-save-intents.js';
+import { saved } from './saved-outcome.js';
+import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 it('cold authenticated replay carries the original saved frame birth before receipt discovery', async () => {
   const f = await setup(),
@@ -64,7 +70,7 @@ it('cold authenticated replay carries the original saved frame birth before rece
 it('discovers committed proof without the original draft, UUID knowledge or another outbox effect', async () => {
   const f = await setup(),
     input = f.input();
-  const first = await f.save(input);
+  const first = saved(await f.save(input));
   const unknownReceipt = 'documentReceipt' in first.body ? first.body.documentReceipt : undefined;
   if (!unknownReceipt) throw new Error('Original receipt missing');
   const accepted = FileDocumentSaveReceiptSchema.parse(unknownReceipt);

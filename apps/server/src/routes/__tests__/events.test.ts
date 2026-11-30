@@ -18,6 +18,8 @@ vi.mock('../../services/core/event-fan-out.js', async (importOriginal) => ({
   eventFanOut: {
     hasCapacity: vi.fn(() => true),
     addClient: vi.fn(() => mockUnsubscribe),
+    resumeFor: vi.fn(() => ({ kind: 'snapshot' })),
+    replayTo: vi.fn(),
   },
 }));
 
@@ -100,12 +102,15 @@ describe('GET /api/events (unified SSE stream)', () => {
     expect(body).toContain('event: connected');
     expect(body).toContain('"connectedAt"');
 
-    // Parse the data payload to verify it's valid JSON with a timestamp
+    // The data is a whole envelope: outside the numbering, so seq null and no id.
     const dataLine = body.split('\n').find((line: string) => line.startsWith('data: '));
     expect(dataLine).toBeDefined();
-    const parsed = JSON.parse(dataLine!.replace('data: ', ''));
-    expect(parsed.connectedAt).toBeDefined();
-    expect(() => new Date(parsed.connectedAt)).not.toThrow();
+    const envelope = JSON.parse(dataLine!.replace('data: ', ''));
+    expect(envelope).toMatchObject({ seq: null, type: 'connected' });
+    expect(new Date(envelope.at).toISOString()).toBe(envelope.at);
+    expect(envelope.payload.connectedAt).toBeDefined();
+    expect(() => new Date(envelope.payload.connectedAt)).not.toThrow();
+    expect(body).not.toContain('id: ');
   });
 
   it('states when the session lists were last declared wrong, once they were', async () => {
@@ -117,7 +122,7 @@ describe('GET /api/events (unified SSE stream)', () => {
         .split('\n')
         .find((line: string) => line.startsWith('data: '))!
         .replace('data: ', '')
-    );
+    ).payload;
     expect(before).not.toHaveProperty('sessionListsResetAt');
 
     const at = markSessionListsReset();
@@ -126,7 +131,7 @@ describe('GET /api/events (unified SSE stream)', () => {
         .split('\n')
         .find((line: string) => line.startsWith('data: '))!
         .replace('data: ', '')
-    );
+    ).payload;
     expect(after.sessionListsResetAt).toBe(at);
     resetSessionListResetForTests();
   });
@@ -137,14 +142,15 @@ describe('GET /api/events (unified SSE stream)', () => {
     expect(vi.mocked(eventFanOut.addClient).mock.calls[0]?.[1]).toEqual({ kind: 'operator' });
   });
 
-  it('registers a caller presenting an agent header as an agent', async () => {
-    // The wiring, not the policy: a route that resolved the principal and then
-    // registered a different one would leak every Ask to this connection while
-    // the policy suite stayed green. An unresolvable token is used on purpose —
-    // a revoked agent is still a machine.
-    await collectConnectedEvent({ 'x-dorkos-agent': 'tok_revoked' });
+  it('refuses a caller presenting an agent header, before registering anything', async () => {
+    // An unresolvable token on purpose: a revoked agent is still a machine.
+    const res = await fetch(`${baseUrl}/api/events`, {
+      headers: { 'x-dorkos-agent': 'tok_revoked' },
+    });
 
-    expect(vi.mocked(eventFanOut.addClient).mock.calls[0]?.[1]).toEqual({ kind: 'agent' });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: 'person_only' });
+    expect(eventFanOut.addClient).not.toHaveBeenCalled();
   });
 
   it('unregisters from the fan-out when the client leaves', async () => {

@@ -10,7 +10,7 @@
  * the script as the workflows do, to show every failure answers "not text only".
  *
  * Reads .github/workflows/security-gate.yml through the classifier, so it is on
- * REPO_WIDE_SUITES (scripts/vitest.repo.config.ts).
+ * REPO_WIDE_SUITES (scripts/repo-wide-suites.ts).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -615,7 +615,7 @@ describe('the workflows take the text-only lane on a pull request only', () => {
       expect(out.status).toBe(0);
       expect(outputs).toBe('text_only=false\nvitest_files=[]\nbrowser=full\nspecs=[]\n');
       expect(out.stdout).toContain(
-        'not text only (a merge queue build; the queue runs every suite)'
+        'not text only (a merge queue build; the text-only lane is pull-request only)'
       );
       expect(reached).toBe(false);
     }

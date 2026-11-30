@@ -597,13 +597,15 @@ describe('a room says when a turn has stopped', () => {
         authorId: room.wired.human,
         text: '@ana never mind — one line, please',
       });
+      // The follow-up waits on Ana's hold here until the stopped turn is over
+      // (T10b): the room never runs two turns for one member.
+      stubborn.release(room.agent);
       await settleUntil(() => stubborn.turns.length === 2, 'the follow-up to become a turn');
 
       expect(room.wired.service.toggleReaction(room.roomId, asked, room.agent, '👍').reacted).toBe(
         true
       );
 
-      stubborn.release(room.agent);
       stubborn.release(room.agent);
       await room.wired.service.triggersIdle();
     });
@@ -692,6 +694,8 @@ describe('a room says when a turn has stopped', () => {
         authorId: room.wired.human,
         text: '@ana never mind — one line, please',
       });
+      // The follow-up waits on Ana's hold until the stopped turn is over (T10b).
+      stubborn.release(room.agent);
       await settleUntil(() => stubborn.turns.length === 2, 'the follow-up to become a turn');
 
       const posted = room.wired.service.postFromTool(room.roomId, {
@@ -700,8 +704,6 @@ describe('a room says when a turn has stopped', () => {
       });
       expect(posted.body.text).toBe('one line, as asked');
 
-      // Both turns: the stopped one nothing ever landed, and the live one.
-      stubborn.release(room.agent);
       stubborn.release(room.agent);
       await room.wired.service.triggersIdle();
     });
@@ -843,68 +845,39 @@ describe('a room says when a turn has stopped', () => {
       ).toBe('back, and here it is');
     });
 
-    it('does not let a stopped turn release the claim of the turn that replaced it', async () => {
+    it('does not start the turn that replaces a stopped one until the stopped one is over', async () => {
       // **A claim key is `(room, agent)`; a turn is a DISPATCH — and a halt is
       // the one thing that pulls them apart.** Stop drops the claim, the person
-      // types again, the next turn claims the same key, and then the stopped
-      // turn's runtime finally returns and its `finally` releases whatever it
-      // finds there. Unguarded, that is somebody else's live turn: the room
-      // shows nobody working while an agent is mid-answer, the one-turn-per-
-      // `(room, agent)` ceiling is gone, and the message after that starts a
-      // SECOND concurrent turn in the same working tree — the contention DOR-500
-      // measured. Reproduced on `main` before this guard existed.
+      // types again, and the stopped turn's runtime may still be going. Before
+      // T10b the follow-up took the same key at once, and the stopped turn's
+      // `finally` had to be kept from releasing it. From T10b the member's hold
+      // is a slot its run keeps until its turn is over, so the follow-up waits
+      // for it: never two turns for one member in one working tree (DOR-500).
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
       await room.wired.service.haltRoom(room.roomId, room.wired.human);
 
-      // The follow-up, which claims the same key while the stopped turn is still
-      // out there. Waited for by TURN COUNT rather than by "somebody is mid-turn"
-      // — the stopped turn is still being held, so the latter is already true and
-      // would wait for nothing.
       room.wired.service.post(room.roomId, {
         authorId: room.wired.human,
         text: '@ana never mind — just the summary, please',
       });
+      await settleUntil(
+        () => room.entries().some((entry) => entry.body.text?.includes('just the summary')),
+        'the follow-up to land'
+      );
+      for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(stubborn.turns).toHaveLength(1);
+
+      // NOW the stopped turn comes back, and only then does the follow-up run.
+      stubborn.release(room.agent);
       await settleUntil(() => stubborn.turns.length === 2, 'the follow-up to become a turn');
-      expect(stubborn.holdsFor(room.agent)).toBe(2);
-
-      // NOW the stopped turn comes back. `release` lands the OLDEST held turn,
-      // which is the halted one.
-      stubborn.release(room.agent);
-      await settleUntil(
-        () => stubborn.holdsFor(room.agent) === 1,
-        'the stopped turn to finish and leave the live one holding'
-      );
-
-      // The live turn still holds its claim, and the room still says so.
-      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(1);
-      // And it is still the only turn. A third message is HELD behind it (RP8
-      // parks a message for an agent working here) rather than starting a second
-      // one beside it — which is the ceiling itself, observable: with the claim
-      // stolen, this message would find the agent idle and run concurrently.
-      room.wired.service.post(room.roomId, {
-        authorId: room.wired.human,
-        text: '@ana one more thing',
-      });
-      await settleUntil(
-        () => room.entries().some((entry) => entry.body.text === '@ana one more thing'),
-        'the third message to land'
-      );
-      expect(stubborn.turns).toHaveLength(2);
       expect(stubborn.holdsFor(room.agent)).toBe(1);
+      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(1);
 
-      // The live turn's own terminal releases normally — it answers, and the
-      // parked message becomes its own turn rather than being lost.
-      stubborn.release(room.agent);
-      await settleUntil(
-        () => stubborn.turns.length === 3,
-        'the parked message to run once the claim was free'
-      );
-      expect(room.answers()).toHaveLength(1);
       stubborn.release(room.agent);
       await room.wired.service.triggersIdle();
       expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(0);
-      expect(room.answers()).toHaveLength(2);
+      expect(room.answers()).toHaveLength(1);
     });
 
     it('drops every claim even when the database refuses to say where the work runs', async () => {

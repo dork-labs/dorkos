@@ -64,7 +64,8 @@ import type {
   LoginEnabledLookup,
 } from '../services/core/approvals/index.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsProgramCredential } from './http/program-credential.js';
+import { presentsAgentIdentity } from './http/agent-identity-header.js';
 import { isInstallOwner } from '../services/core/auth/install-owner.js';
 import {
   credentialGated,
@@ -242,13 +243,17 @@ export function requireOperatorCookieUnderLogin(
  * @param facts - The request's facts.
  * @returns True only when a person is positively established — a session cookie
  *   wherever one can exist, or the person at this computer of an install with
- *   no owner yet — with neither
- *   an agent identity nor an approval token presented.
+ *   no owner yet — with no agent identity, no approval token and no API key.
  */
 export function clearsTheAgentBar(
   facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
 ): boolean {
   if (requireOperatorCookieUnderLogin(facts, 'this') !== undefined) return false;
+  // A key is a program, never the person, in every posture (DOR-5313, Security
+  // t2d). A write already needs the person's session wherever a key can exist
+  // (a key has an owner, so an owner exists), but with login off a read asks
+  // for none, so without this a key passed every person-only read.
+  if (facts.user?.credential === 'api-key') return false;
   return resolveDecisionAuthority(readCallerAuthority(facts)).allowed;
 }
 
@@ -367,24 +372,17 @@ export function isPersonTurn(
 export type PersonAtThisComputerRefusal = 'not-at-this-computer' | 'not-a-person';
 
 /**
- * Headers only a program sends: a bearer, an API key (the gate accepts
- * `x-api-key` as one), or a proxy's credential. The app sends none of them, so
- * any one of them, valid or not, means a program rather than the person.
- */
-export const PROGRAM_CREDENTIAL_HEADERS = [
-  'authorization',
-  'x-api-key',
-  'proxy-authorization',
-] as const;
-
-/**
- * Whether a request carries any {@link PROGRAM_CREDENTIAL_HEADERS}: a program,
- * never the app, valid or not. The one definition every person bar reads.
+ * Whether a program or an agent made this request: an agent token, an
+ * approval token or a program credential header (`lib/http/program-credential.ts`). Never the app.
  *
- * @param facts - The request's headers.
+ * @param facts - The request's headers and resolved agent.
  */
-export function presentsProgramCredential(facts: Pick<RequestFacts, 'headers'>): boolean {
-  return PROGRAM_CREDENTIAL_HEADERS.some((name) => facts.headers[name] !== undefined);
+export function presentsProgram(facts: Pick<RequestFacts, 'headers' | 'agentIdentity'>): boolean {
+  return (
+    presentsAgentIdentity(facts) ||
+    facts.headers[APPROVAL_TOKEN_HEADER] !== undefined ||
+    presentsProgramCredential(facts)
+  );
 }
 
 /**
@@ -411,9 +409,10 @@ export function presentsProgramCredential(facts: Pick<RequestFacts, 'headers'>):
  *   must be a browser session (never a per-user API key) of the install's
  *   owner. With none, the request must be at this computer, the gate must have
  *   been open (this computer does not ask for a password) AND the request must
- *   carry no `Authorization`, `X-Api-Key` or `Proxy-Authorization` header: an
- *   API key, an MCP token or a turn's bearer is a program, not the app, even
- *   where the open gate never read it.
+ *   present no program credential (`lib/http/program-credential.ts`): a bearer
+ *   key, an `X-Api-Key`, a `Proxy-Authorization` or any other `Authorization`
+ *   scheme is a program, not the app. A tunnel's Basic auth is no credential,
+ *   so it does not count against the person.
  *
  * With no owner yet, a program on this machine that sends no agent header and
  * no credential header reads as the app (DOR-505); once an owner exists it
@@ -468,8 +467,7 @@ export function refuseFrontDoorChange(
   facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts,
   subject: string
 ): OperatorCookieRefusal | undefined {
-  const refusal =
-    currentServerRole() === 'hub' ? refuseOnHub(facts) : requirePersonAtThisComputer(facts);
+  const refusal = frontDoorRefusal(facts);
   if (!refusal) return undefined;
   return {
     status: 403,
@@ -479,6 +477,19 @@ export function refuseFrontDoorChange(
         ? `Change ${subject} on the computer DorkOS runs on.`
         : `Only the owner can change ${subject}, in the app.`,
   };
+}
+
+/**
+ * Why {@link refuseFrontDoorChange} refuses a caller, or `undefined` when it
+ * may act. For a capability's request facts, which carry the answer, never the
+ * request (`capabilityRequestFacts`).
+ *
+ * @param facts - The request's facts.
+ */
+export function frontDoorRefusal(
+  facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
+): PersonAtThisComputerRefusal | undefined {
+  return currentServerRole() === 'hub' ? refuseOnHub(facts) : requirePersonAtThisComputer(facts);
 }
 
 /** The hub's form of the front-door bar: the owner's own browser session. */

@@ -6,7 +6,7 @@
  *
  * @module startup/steps/connector-events-approvals
  */
-import { describeAgentRaiseCapability } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { describeApprovalCapability } from '../describe-approval-capability.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
 import { ConnectorEventInboxStore } from '../../services/connectors/event-inbox-store.js';
 import { ConnectorEventSettingsService } from '../../services/connectors/events/settings-service.js';
@@ -23,24 +23,18 @@ import {
   startApprovalExpirySweep,
 } from '../../services/core/approvals/index.js';
 import { env } from '../../env.js';
+import { wakeChat } from '../../services/runs/index.js';
 import { createAlwaysSuggestion } from '../../services/core/permissions/index.js';
 import { setMarkedFullActivity } from '../../services/core/turn-power/full-autonomy.js';
 import { setShouldAskActivity } from '../../services/core/prompts/should-ask.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
-import { describeHookProjectionCapability } from '../../services/harness/hook-approval.js';
 import {
-  describeFolderAllowCapability,
-  setFolderAllowApprovalGateway,
-} from '../../services/runtimes/claude-code/folder-settings/folder-allow-approval.js';
-import { describeFolderConfigCapability } from '../../services/runtimes/claude-code/folder-settings/folder-config-approval.js';
-import { describeRepoConfigCapability } from '../../services/runtimes/claude-code/repo-settings/repo-config-approval.js';
-import { describeGlobalActivationCapability } from '../../services/marketplace/consent/ask-withheld-global-plugins.js';
-import {
-  describeTemplateCreationCapability,
-  describeWorkspaceCreationCapability,
-} from '../../services/marketplace-mcp/confirmation-provider.js';
+  createComputerAsks,
+  setAskApprovals,
+} from '../../services/core/approvals/computer-asks/index.js';
 import { DocChannelMetrics } from '../../services/observability/doc-channel-metrics.js';
 import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
+import { resolveCaller } from '../../routes/room-caller.js';
 import { DocChannelLiveBuffer } from '../../services/canvas/doc-channel/streams/live-buffer.js';
 import { subscribeCommittedDocEvents } from '../../services/canvas/doc-channel/committed-events.js';
 import { setDocScopeNotificationsFactory } from '../../services/canvas/doc-channel/streams/registry.js';
@@ -171,32 +165,9 @@ export async function wireConnectorEventsAndApprovals(
     // The project the asking session's folder belongs to, when the registry
     // already knows it (spec `flow-multiproject` §6.2); a card never waits on git.
     projectForFolder: (cwd) => projectRegistry.peek(cwd),
-    describeCapability: (capabilityId) => {
-      const capability = refs.capabilityRegistry?.get(capabilityId);
-      if (capability) {
-        return {
-          title: capability.title,
-          tier: capability.tier,
-          // An extension's tool names its extension, so its card can say so.
-          ...(capability.source ? { source: capability.source } : {}),
-        };
-      }
-      // Two ids that are not capabilities anyone can invoke: the card raised when
-      // an installed package wants to write shell commands into a coding agent's
-      // hook files (DOR-522), and the one a global package raises before its
-      // programs load into every session (DOR-2306). Without these the card
-      // would show the raw id.
-      return (
-        describeHookProjectionCapability(capabilityId) ??
-        describeFolderAllowCapability(capabilityId) ??
-        describeFolderConfigCapability(capabilityId) ??
-        describeRepoConfigCapability(capabilityId) ??
-        describeGlobalActivationCapability(capabilityId) ??
-        describeTemplateCreationCapability(capabilityId) ??
-        describeWorkspaceCreationCapability(capabilityId) ??
-        describeAgentRaiseCapability(capabilityId)
-      );
-    },
+    // Found by its own id or the old tool name it is gated by (C9a), so a card says its title.
+    describeCapability: (capabilityId) =>
+      describeApprovalCapability(refs.capabilityRegistry, capabilityId),
   });
   const docChannelMetrics = new DocChannelMetrics(db);
   const docChannelHttp = createDocChannelHttpComposition({
@@ -211,6 +182,7 @@ export async function wireConnectorEventsAndApprovals(
       docChannelRuntimePrincipals.current?.isPrincipalCurrent(proof) ?? false,
     revalidateRuntime: (proof) =>
       docChannelRuntimePrincipals.current?.revalidatePrincipal(proof) ?? Promise.resolve(false),
+    resolveRoomCaller: resolveCaller,
   });
   const docStreamAuthority = {
     resolveScope: (scope: string) => canvasDocuments.lifecycle.resolveScope(scope),
@@ -253,21 +225,23 @@ export async function wireConnectorEventsAndApprovals(
   // An answer given after the in-session hold gave up has to reach the agent that
   // asked, or a person ends up relaying it by hand — which is the bug DOR-1931
   // reports. The subscription lives for the life of the process; its listener does
-  // nothing but hand off, because `eventFanOut` runs listeners synchronously on
-  // the broadcast write path (spec `approval-verdict-delivery`).
-  startApprovalVerdictDelivery(approvalService);
+  // one write, the claim with its wake, because `eventFanOut` runs listeners
+  // synchronously on the broadcast write path (spec `approval-verdict-delivery`).
+  startApprovalVerdictDelivery(approvalService, wakeChat);
   // The one line a marked turn in a chat set to Full writes when it runs a send or a standing
   // change with no card (DOR-3394).
   setMarkedFullActivity(activityService);
   // And the line a prompt kind writes when it lets an agent act with no card (DOR-4794).
   setShouldAskActivity(activityService);
-  // The card that lets an agent's own folder allow list apply (DOR-3039). The
-  // runtime starts before this step, so the launch is handed the service here.
-  setFolderAllowApprovalGateway(approvalService);
+  // The cards computer-side code asks for through the asks port: a package's
+  // hooks, an agent folder's allow list and settings, a repo's settings (spec
+  // computer-side-starts-alone §5.7). The runtime starts before this step, so
+  // the asks are handed the service here.
+  setAskApprovals(approvalService);
   // A quiet Needs-you row a restart left open is waited on again, so a yes given
   // after it records and projects (DOR-3427). Here, not with the marketplace,
   // because this step runs on every server, relay on or off.
-  resumeQuietRowsAtStartup(approvalService, resolveDorkHome());
+  resumeQuietRowsAtStartup(createComputerAsks(approvalService), resolveDorkHome());
   // Hand back the delivery claims that only a hold in a DEAD process could still
   // hold. A hold lives in process memory and holds a turn open, so none survives
   // a restart — and without this sweep, a restart while somebody was deciding
@@ -354,7 +328,9 @@ export async function wireConnectorEventsAndApprovals(
     const { addTestControlGroup } = await import('../../routes/test-control.js');
     addTestControlGroup('/composio', refs.testComposioFixture.routes);
     const { createTestDocRouteGroup } = await import('../../routes/test-control-doc-routes.js');
-    addTestControlGroup('/doc-routes', createTestDocRouteGroup(docChannelHttp, db));
+    const { testDocOpener } =
+      await import('../../services/canvas/doc-channel/route-controls/test-opener.js');
+    addTestControlGroup('/doc-routes', createTestDocRouteGroup(docChannelHttp, testDocOpener(db)));
   }
   // Built before the ways register: linking the DorkOS account again (seen as
   // early as boot) sends what the old link refused or never applied again.

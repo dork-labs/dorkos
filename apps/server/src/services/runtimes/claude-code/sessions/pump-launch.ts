@@ -40,6 +40,7 @@ import { fireLaunchProbes } from '../messaging/launch-probes.js';
 import { noteLaunchedAppend } from '../messaging/turn-context/turn-context-record.js';
 import { launchQuery } from '../sdk/launch-query.js';
 import { startHeavyJobsProcess } from '../tool-gate/load-gate-hook.js';
+import { processEnded, processStarted } from '../../shared/references/process-token-port.js';
 import type { MessageSenderOpts, ResolvedLaunch } from '../messaging/message-sender-shared.js';
 import { captureLaunchFingerprint } from './launch-fingerprint.js';
 import type { DispatchDecision, LaunchFingerprint } from './launch-fingerprint.js';
@@ -65,6 +66,8 @@ type RecoveryRoute = ReturnType<typeof validatedRecoveryRoute>;
 
 /** What one dispatch resolved: the turn's message, and the launch behind it. */
 export interface PumpLaunchPlan {
+  toolTurnOwner?: AgentSession['connectorTurn'];
+  toolTurnSettings?: ResolvedLaunch['toolTurnSettings'];
   /** The working directory this turn runs in — the gate's value and the launch's. */
   effectiveCwd: string;
   /** The message as it reaches the model, context bag prepended (ADR-0273). */
@@ -88,8 +91,14 @@ export interface PumpLaunchPlan {
  * @param resolved - The resolver's answer for this turn.
  * @param effectiveCwd - The working directory the turn runs in.
  */
-export function pumpLaunchPlanOf(resolved: ResolvedLaunch, effectiveCwd: string): PumpLaunchPlan {
+export function pumpLaunchPlanOf(
+  resolved: ResolvedLaunch,
+  effectiveCwd: string,
+  toolTurnOwner?: AgentSession['connectorTurn']
+): PumpLaunchPlan {
   return {
+    toolTurnOwner,
+    toolTurnSettings: resolved.toolTurnSettings,
     effectiveCwd,
     enrichedContent: resolved.enrichedContent,
     meshAgentId: resolved.meshAgentId,
@@ -141,6 +150,31 @@ export function pumpLaunchCallbacks(slot: LiveProcessSlot): PumpLaunchCallbacks 
 }
 
 /**
+ * A persistent process is starting with `options`, for `chatId`. Its identity
+ * token names that chat from now (DOR-5264): a token minted for a turn that
+ * rode a warm process reaches no process and names nothing. What it holds is
+ * given back when THIS process exits, never when another process of its chat
+ * does: its heavy-job slots (DOR-4209) and its hold on the token's chat, so a
+ * restart's new process keeps its own however late the old one's exit lands.
+ * Never throws.
+ *
+ * @param options - The options the process is launched with.
+ * @param chatId - The chat it runs.
+ * @returns What to call when this process exits.
+ */
+export function startLaunchedProcess(
+  options: Pick<Options, 'hooks' | 'env'>,
+  chatId: string
+): () => void {
+  const releaseHeavyJobs = startHeavyJobsProcess(options);
+  processStarted(options.env, chatId);
+  return () => {
+    releaseHeavyJobs();
+    processEnded(options.env);
+  };
+}
+
+/**
  * Build the launcher for one session's pump.
  *
  * The returned function boots the process around the pump's held prompt and
@@ -185,7 +219,7 @@ export function createPumpLauncher(
       options: {
         ...plan.sdkOptions,
         spawnClaudeCodeProcess: createTrackedSpawn(sharedWarmProcessLedger(), () =>
-          startHeavyJobsProcess(plan.sdkOptions)
+          startLaunchedProcess(plan.sdkOptions, sessionId)
         ),
       },
       session,

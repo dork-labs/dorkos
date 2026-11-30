@@ -18,8 +18,9 @@
  * - **The app's own page:** an `Origin` header that is exactly one of this
  *   server's own origins, port included, and no `Sec-Fetch-Site` but
  *   `same-origin`.
- * - **A person, not a program:** no agent identity, no approval token, no
- *   `Authorization`, `X-Api-Key` or `Proxy-Authorization` header.
+ * - **A person, not a program:** no agent identity, no approval token and no
+ *   program credential (`lib/http/program-credential.ts`). A tunnel's Basic
+ *   auth is not one.
  * - **The browser that asked:** the session that held the action.
  * - **A connection the password may cross:** this computer, or an encrypted
  *   connection from another device. Never plain `http` from another device.
@@ -47,7 +48,7 @@ import {
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, type ProblemStatus } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { raiseRemoteStepUpFailure } from '../services/notifications/emitters/remote-step-up.js';
 import { logger } from '../lib/logger.js';
@@ -56,10 +57,8 @@ import {
   noteRemotePasswordFailure,
 } from '../services/core/auth/step-up/remote-password-failures.js';
 import { requestCodeForHash } from '../services/core/auth/step-up/request-code.js';
-import { errorBody } from '../lib/route-utils.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
-import { presentsProgramCredential } from '../lib/caller-authority.js';
+import { presentsProgram } from '../lib/caller-authority.js';
 import { recordAudit } from '../services/audit/audit-trail.js';
 import { currentStepUpExtensionRisks } from '../services/extensions/step-up/step-up-extension-risk.js';
 import { pageStampsEnforced, staleConfirm } from '../services/extensions/step-up/page-stamp.js';
@@ -69,7 +68,6 @@ import {
 } from '../services/extensions/step-up/step-up-risk-ledger.js';
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import { signInStartedAt } from '../services/core/auth/sessions/signed-in-devices.js';
-import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
 import { getAuth, readOwnerAccount } from '../services/core/auth/index.js';
 import { isAtThisComputer, isOnEncryptedConnection } from '../services/core/auth/gate-policy.js';
 import {
@@ -80,6 +78,7 @@ import {
 } from '../services/core/auth/owner-password.js';
 import {
   cancelHeldStepUp,
+  admitsConfirm,
   peekHeldStepUp,
   spendStepUpTry,
   takeHeldStepUp,
@@ -88,13 +87,6 @@ import {
 
 /** The longest password Better Auth stores. */
 const MAX_PASSWORD_LENGTH = 128;
-
-/**
- * What a page from before 0.141.0 shows when it is too old to confirm from
- * (DOR-5086). Its sheet shows a refused read's own words; this one says how out.
- * Since 0.141, remove in 0.143 with `fromOlderPage` (DOR-5089).
- */
-const OLDER_PAGE_RELOAD_ERROR = 'DorkOS changed after this page opened. Reload it, then try again.';
 
 /** What the routes read, injectable for tests. */
 export interface StepUpRouteDeps {
@@ -156,42 +148,41 @@ function passwordMayCross(facts: RequestFacts): boolean {
   return isAtThisComputer(facts) || isOnEncryptedConnection(facts);
 }
 
-/** The sentence and status for each refusal. */
-const REFUSALS: Record<StepUpRefusalCode, { status: 400 | 403 | 404 | 409 | 429; error: string }> =
-  {
-    expired: { status: 404, error: 'That took too long. Nothing changed.' },
-    'wrong-password': { status: 403, error: 'That’s not your DorkOS password.' },
-    'too-many-tries': { status: 403, error: 'Too many wrong passwords. Nothing changed.' },
-    'too-many-attempts': {
-      status: 429,
-      error: 'Too many wrong passwords. Try again in a few minutes.',
-    },
-    'password-too-short': {
-      status: 409,
-      error: 'Your password is too short. Choose a longer one to go on.',
-    },
-    'new-password-invalid': { status: 400, error: 'Choose a longer password.' },
-    'no-password': { status: 409, error: 'Set a password for this computer’s owner first.' },
-    'insecure-connection': { status: 403, error: 'Confirm this on the computer running DorkOS.' },
-    'extension-risk': {
-      status: 409,
-      error: 'Confirming is off while a mini app can be edited by an agent. Nothing changed.',
-    },
-    'stale-sign-in': {
-      status: 409,
-      error: 'Something changed after you signed in. Sign in again, then try once more.',
-    },
-    'stale-page': {
-      status: 409,
-      error: 'This page opened before a change. Reload it, then try again.',
-    },
-    'not-a-person': { status: 403, error: 'Only you can confirm this, in the DorkOS app.' },
-    'not-your-action': { status: 403, error: 'Confirm this in the window that asked.' },
-    'different-request': {
-      status: 409,
-      error: 'That confirmation was for a different request. Confirm this one.',
-    },
-  };
+/**
+ * The sentence for each refusal, and its status where it differs from the
+ * code's own: an unknown or spent held action is `404`.
+ */
+const REFUSALS: Record<StepUpRefusalCode, { detail: string; status?: ProblemStatus }> = {
+  expired: { detail: 'That took too long. Nothing changed.', status: 404 },
+  wrong_password: { detail: 'That’s not your DorkOS password.' },
+  too_many_tries: { detail: 'Too many wrong passwords. Nothing changed.' },
+  rate_limited: { detail: 'Too many wrong passwords. Try again in a few minutes.' },
+  password_too_short: { detail: 'Your password is too short. Choose a longer one to go on.' },
+  invalid_request: { detail: 'Choose a longer password.' },
+  no_password: { detail: 'Set a password for this computer’s owner first.' },
+  insecure_connection: { detail: 'Confirm this on the computer running DorkOS.' },
+  extension_risk: {
+    detail: 'Confirming is off while a mini app can be edited by an agent. Nothing changed.',
+  },
+  stale_sign_in: {
+    detail: 'Something changed after you signed in. Sign in again, then try once more.',
+  },
+  stale_page: { detail: 'This page opened before a change. Reload it, then try again.' },
+  person_only: { detail: 'Only you can confirm this, in the DorkOS app.' },
+  held_by_another_browser: { detail: 'Confirm this in the window that asked.' },
+  precondition_failed: {
+    detail: 'That confirmation was for a different request. Confirm this one.',
+  },
+};
+
+/** The refusal code for each reason the password can't be used here. */
+const UNAVAILABLE_CODE = {
+  'insecure-connection': 'insecure_connection',
+  'no-password': 'no_password',
+  'extension-risk': 'extension_risk',
+  'stale-sign-in': 'stale_sign_in',
+  'stale-page': 'stale_page',
+} as const satisfies Record<StepUpPasswordUnavailable, StepUpRefusalCode>;
 
 /**
  * Why confirming is off, naming the mini app and the way out (DOR-4906).
@@ -202,7 +193,7 @@ const REFUSALS: Record<StepUpRefusalCode, { status: 400 | 403 | 404 | 409 | 429;
  */
 export function extensionRiskError(risks: readonly StepUpExtensionRisk[]): string {
   const [risk] = risks;
-  if (!risk) return REFUSALS['extension-risk'].error;
+  if (!risk) return REFUSALS.extension_risk.detail;
   const name = quoted(risk.name) ?? quoted(risk.id) ?? 'A mini app';
   if (risks.length > 1) {
     return `${name} and ${risks.length - 1} more need review. Open Settings → Extensions.`;
@@ -229,10 +220,17 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
   function refuse(
     c: Context<ApiEnv>,
     code: StepUpRefusalCode,
-    extra: Record<string, unknown> = {}
+    extensions: Readonly<Record<string, unknown>> = {},
+    retryAfterMs?: number,
+    detail: string = REFUSALS[code].detail
   ): Response {
-    const { status, error } = REFUSALS[code];
-    return c.json({ ...errorBody(error, code), ...extra }, status);
+    const { status } = REFUSALS[code];
+    return problem(c, code, {
+      detail,
+      ...(status === undefined ? {} : { status }),
+      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+      extensions,
+    });
   }
 
   /** Record one confirm, never with the password. */
@@ -283,25 +281,29 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
    */
   function refuseCaller(c: Context<ApiEnv>, write: boolean): Response | undefined {
     const facts = honoRequestFacts(c);
-    const program =
-      presentsAgentIdentity(facts) ||
-      facts.headers[APPROVAL_TOKEN_HEADER] !== undefined ||
-      presentsProgramCredential(facts);
+    const program = presentsProgram(facts);
     const origin = facts.headers.origin;
     const site = facts.headers['sec-fetch-site'];
     const ownPage =
       (origin === undefined ? !write : deps.trustedOrigins().includes(origin)) &&
       (site === undefined || site === 'same-origin');
-    if (program || !ownPage) return refuse(c, 'not-a-person');
+    if (program || !ownPage) return refuse(c, 'person_only');
     return undefined;
   }
 
-  /** The live held action this caller held, or the refusal. */
-  function heldOrRefusal(c: Context<ApiEnv>): HeldStepUp | Response {
-    const entry = peekHeldStepUp(c.req.param('heldActionId') ?? '');
+  /**
+   * The live held action this caller held, or the refusal. On a confirm, the
+   * held call's own bars run first and a refusal reads as no hold, leaving it
+   * held (DOR-4978). A read of the sheet or a cancel runs nothing and grants
+   * nothing, so it skips them.
+   */
+  function heldOrRefusal(c: Context<ApiEnv>, confirming = false): HeldStepUp | Response {
+    const id = c.req.param('heldActionId') ?? '';
+    if (confirming && !admitsConfirm(id, honoRequestFacts(c))) return refuse(c, 'expired');
+    const entry = peekHeldStepUp(id);
     if (!entry) return refuse(c, 'expired');
     const sessionId = honoRequestFacts(c).user?.sessionId ?? null;
-    if (entry.sessionId !== sessionId) return refuse(c, 'not-your-action');
+    if (entry.sessionId !== sessionId) return refuse(c, 'held_by_another_browser');
     return entry;
   }
 
@@ -356,43 +358,18 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     });
   }
 
-  /**
-   * Whether the asking page is from before the named stale reasons (DOR-5086):
-   * every page this server sends carries a stamp, and such a page sends it on
-   * each step-up call. A page left open across the update has none, and its
-   * code reads only `extension-risk`. So it is answered in that shape, with
-   * `stale` naming the reason beside it: a refused confirm, and a
-   * `stale-sign-in` read, whose "Sign in again" signs in in place. Its read
-   * when the page itself is too old (`stale-page`) is refused instead, with
-   * words that say reload, since that sign-in alone never clears it. A script
-   * sends none either, and gets the same. None of it lets anything confirm.
-   *
-   * Since 0.141, remove in 0.143 (DOR-5089), once no supported page needs it.
-   */
-  function fromOlderPage(c: Context<ApiEnv>): boolean {
-    return honoRequestFacts(c).headers[PAGE_STAMP_HEADER] === undefined;
-  }
-
   /** The refusal for `unavailable`, naming the extensions when they are why. */
   function refuseUnavailable(
     c: Context<ApiEnv>,
     unavailable: StepUpPasswordUnavailable,
     risks: readonly StepUpExtensionRisk[]
   ): Response {
+    const code = UNAVAILABLE_CODE[unavailable];
     if (unavailable === 'stale-sign-in' || unavailable === 'stale-page') {
-      const { status, error } = REFUSALS[unavailable];
-      return c.json(
-        fromOlderPage(c)
-          ? { ...errorBody(error, 'extension-risk'), blockedBy: [], stale: unavailable }
-          : { ...errorBody(error, unavailable), stale: unavailable },
-        status
-      );
+      return refuse(c, code, { stale: unavailable });
     }
-    if (unavailable !== 'extension-risk') return refuse(c, unavailable);
-    return c.json(
-      { ...errorBody(extensionRiskError(risks), 'extension-risk'), blockedBy: risks },
-      REFUSALS['extension-risk'].status
-    );
+    if (unavailable !== 'extension-risk') return refuse(c, code);
+    return refuse(c, code, { blockedBy: risks }, undefined, extensionRiskError(risks));
   }
 
   /**
@@ -411,14 +388,13 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
       return undefined;
     }
     if (check === 'too-many-attempts') {
-      const retryAfterSeconds = Math.ceil(ownerPasswordRetryAfterMs() / 1000);
-      c.header('Retry-After', String(retryAfterSeconds));
       await audit(c, entry, 'refused', check);
-      return refuse(c, 'too-many-attempts', { retryAfterSeconds });
+      // `retryAfterMs` also sets the `Retry-After` header.
+      return refuse(c, 'rate_limited', {}, ownerPasswordRetryAfterMs());
     }
-    if (check === 'no-owner' || check === 'no-password') return refuse(c, 'no-password');
+    if (check === 'no-owner' || check === 'no-password') return refuse(c, 'no_password');
     if (check === 'required') {
-      return c.json(errorBody('Enter your password.', 'wrong-password'), 400);
+      return refuse(c, 'invalid_request', {}, undefined, 'Enter your password.');
     }
     // Count before re-reading the hold: cancelling it during a password check
     // cannot hide an actual wrong attempt or reset this device's notice count.
@@ -430,8 +406,8 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     if (peekHeldStepUp(entry.statement.heldActionId) !== entry) return refuse(c, 'expired');
     const triesLeft = spendStepUpTry(entry.statement.heldActionId);
     await audit(c, entry, 'refused', triesLeft === 0 ? 'too-many-tries' : 'wrong-password');
-    if (triesLeft === 0) return refuse(c, 'too-many-tries');
-    return refuse(c, 'wrong-password', { triesLeft });
+    if (triesLeft === 0) return refuse(c, 'too_many_tries');
+    return refuse(c, 'wrong_password', { triesLeft });
   }
 
   /** Take the held action and run it: the one place a held action commits. */
@@ -442,12 +418,15 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     try {
       if (taken.binding && taken.binding.currentHash() !== taken.statement.inputSha256) {
         await audit(c, taken, 'refused', 'different-request');
-        return refuse(c, 'different-request');
+        return refuse(c, 'precondition_failed');
       }
       const { status, body } = await taken.commit(honoRequestFacts(c));
+      // The approvals, tool-approval and extension-decision commits still say
+      // a changed request in their own old body (`409 different-request`);
+      // it is answered here as every other changed request is (DOR-4979).
       if (status === 409 && (body as { code?: string } | null)?.code === 'different-request') {
         await audit(c, taken, 'refused', 'different-request');
-        return refuse(c, 'different-request');
+        return refuse(c, 'precondition_failed');
       }
       // The password matched, but a commit that answers 4xx or 5xx wrote nothing,
       // so the row says so rather than "Confirmed" (DOR-3836).
@@ -461,7 +440,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
         error: (error as Error).name,
       });
       await audit(c, taken, 'failed', 'commit-failed');
-      return c.json(errorBody('That didn’t work. Try again.', 'STEP_UP_COMMIT_FAILED'), 500);
+      return problem(c, 'internal_error', { detail: 'That didn’t work. Try again.' });
     }
   }
 
@@ -478,18 +457,6 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     const { unavailable, risks } = await passwordUnavailable(c);
     const stale =
       unavailable === 'stale-sign-in' || unavailable === 'stale-page' ? unavailable : undefined;
-    // A page from before the named reasons, too old to confirm from: its sheet shows a
-    // refused read's own words with only Close. A 200 view would show its "Sign in again",
-    // which signs in without reloading and lands here again (DOR-5086).
-    if (stale === 'stale-page' && fromOlderPage(c)) {
-      return c.json(
-        { ...errorBody(OLDER_PAGE_RELOAD_ERROR, 'extension-risk'), stale },
-        REFUSALS['extension-risk'].status
-      );
-    }
-    // A page from before the named reasons reads only `extension-risk` (see fromOlderPage);
-    // only its `stale-sign-in` read gets here.
-    const shown = stale && fromOlderPage(c) ? 'extension-risk' : unavailable;
     const view: HeldStepUpView = {
       heldActionId: entry.statement.heldActionId,
       requestCode: requestCodeForHash(entry.statement.inputSha256),
@@ -500,8 +467,8 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
       ...(entry.warnings.length > 0 ? { warnings: [...entry.warnings] } : {}),
       expiresAt: entry.statement.expiresAt,
       methods: unavailable ? [] : ['password'],
-      ...(shown ? { passwordUnavailable: shown } : {}),
-      ...(shown === 'extension-risk' ? { blockedBy: [...risks] } : {}),
+      ...(unavailable ? { passwordUnavailable: unavailable } : {}),
+      ...(unavailable === 'extension-risk' ? { blockedBy: [...risks] } : {}),
       ...(stale ? { stale } : {}),
       triesLeft: entry.triesLeft,
     };
@@ -511,7 +478,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
   router.post('/:heldActionId/password', async (c) => {
     const callerRefusal = refuseCaller(c, true);
     if (callerRefusal) return callerRefusal;
-    const entry = heldOrRefusal(c);
+    const entry = heldOrRefusal(c, true);
     if (entry instanceof Response) return entry;
     const { unavailable, risks } = await passwordUnavailable(c);
     if (unavailable) return refuseUnavailable(c, unavailable, risks);
@@ -524,7 +491,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     const minLength = await deps.minPasswordLength();
     if ((password ?? '').length < minLength) {
       await audit(c, entry, 'refused', 'password-too-short');
-      return refuse(c, 'password-too-short', { minLength });
+      return refuse(c, 'password_too_short', { minLength });
     }
     return commit(c, entry);
   });
@@ -532,28 +499,28 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
   router.post('/:heldActionId/change-password', async (c) => {
     const callerRefusal = refuseCaller(c, true);
     if (callerRefusal) return callerRefusal;
-    const entry = heldOrRefusal(c);
+    const entry = heldOrRefusal(c, true);
     if (entry instanceof Response) return entry;
     const { unavailable, risks } = await passwordUnavailable(c);
     if (unavailable) return refuseUnavailable(c, unavailable, risks);
     const parsed = StepUpChangePasswordBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
-      return c.json(errorBody('Enter your password.', 'wrong-password'), 400);
+      return refuse(c, 'invalid_request', {}, undefined, 'Enter your password.');
     }
     const { currentPassword, newPassword } = parsed.data;
     const passwordRefusal = await refusePassword(c, entry, currentPassword);
     if (passwordRefusal) return passwordRefusal;
     const minLength = await deps.minPasswordLength();
     if (newPassword.length < minLength || newPassword.length > MAX_PASSWORD_LENGTH) {
-      return refuse(c, 'new-password-invalid', { minLength });
+      return refuse(c, 'invalid_request', { minLength });
     }
     const ownerId = deps.ownerId();
-    if (!ownerId) return refuse(c, 'no-password');
+    if (!ownerId) return refuse(c, 'no_password');
     if (peekHeldStepUp(entry.statement.heldActionId) !== entry) return refuse(c, 'expired');
     if (entry.binding && entry.binding.currentHash() !== entry.statement.inputSha256) {
       cancelHeldStepUp(entry.statement.heldActionId);
       await audit(c, entry, 'refused', 'different-request');
-      return refuse(c, 'different-request');
+      return refuse(c, 'precondition_failed');
     }
     await deps.setOwnerPassword(ownerId, newPassword);
     logger.info('[StepUp] The owner chose a longer password before confirming');

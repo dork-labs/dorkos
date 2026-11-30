@@ -26,11 +26,9 @@ import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
 import path from 'node:path';
 import { logger } from '../../../../lib/logger.js';
 import { editBaselineStore } from '../../../diff/index.js';
-import type { HomeResolution } from '../../../core/agent-identity/index.js';
-import type { AdapterManager } from '../../../relay/adapter-manager.js';
-import type { BindingRouter } from '../../../relay/binding-router.js';
-import type { BindingStore } from '../../../relay/binding-store.js';
+import type { HomeResolution, RelayConnectionsSource } from '@dorkos/shared/agent-facts';
 import type { SessionAttachmentStore } from '../../../session/attachments/index.js';
+import type { ClaudeToolLaunchSettings } from '../tool-turn/live-tool-turn.js';
 import type { AgentSession } from '../agent-types.js';
 import type { LaunchParams } from '../sessions/launch-fingerprint.js';
 import type { ClaudeAgentSdkPlugin } from './plugin-activation.js';
@@ -124,6 +122,8 @@ export type McpServerFactory = (
 
 /** Options bundle for executeSdkQuery, grouping runtime dependencies. */
 export interface MessageSenderOpts {
+  /** Logical owner selected before this send's asynchronous setup. */
+  toolTurnOwner?: AgentSession['connectorTurn'];
   /** Exact injected server owner; absence is unknown, never ordinary authority. */
   requiredLaunches?: import('./launch/required-launch.js').RequiredLaunchOwner;
   cwd: string;
@@ -142,9 +142,9 @@ export interface MessageSenderOpts {
    */
   attachments?: SessionAttachmentStore;
   meshCore?: AgentRegistryPort | null;
-  bindingRouter?: BindingRouter;
-  bindingStore?: BindingStore;
-  adapterManager?: AdapterManager;
+  bindingRouter?: RelayConnectionsSource['sessions'];
+  bindingStore?: RelayConnectionsSource['bindings'];
+  adapterManager?: RelayConnectionsSource['adapters'];
   mcpServerFactory?: McpServerFactory | null;
   /** Handed to the tool server factory as {@link McpServerLaunch.connectorTools}. */
   connectorTools?: boolean;
@@ -348,6 +348,8 @@ export function toMcpAppConnection(
 
 /** What one launch resolution produced, for the caller to boot or compare with. */
 export interface ResolvedLaunch {
+  /** Choice and effective mode at the point the launch options were set. */
+  toolTurnSettings?: ClaudeToolLaunchSettings;
   /** Exactly the options to hand `query({ options })`. */
   sdkOptions: Options;
   /**

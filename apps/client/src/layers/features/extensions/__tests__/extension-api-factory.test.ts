@@ -825,11 +825,10 @@ describe('createExtensionAPI', () => {
   });
 
   describe('startWork (spec flow-multiproject §7.7)', () => {
-    it('preserves the no-tools warning from an agentless Codex start', async () => {
-      const response = {
-        sessionId: 'chat-new',
-        warnings: [{ code: 'NO_DORKOS_TOOLS', message: 'This chat has no DorkOS tools.' }],
-      };
+    it('answers the new chat’s id, as the server saved the start', async () => {
+      // A launch warning is known only once the turn starts, so it is not on
+      // this answer: it rides the chat's run and the start's history (DOR-5232).
+      const response = { sessionId: 'chat-new' };
       vi.stubGlobal(
         'fetch',
         vi.fn().mockResolvedValue({
@@ -892,6 +891,26 @@ describe('createExtensionAPI', () => {
         code: 'start_limit',
         message: 'Mine has started a lot of chats in the last hour. Try again later.',
       });
+    });
+
+    it('throws agent_paused for a paused agent, so the page can say why', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 409,
+          json: vi.fn().mockResolvedValue({
+            type: 'urn:dorkos:problem:agent_paused',
+            title: 'This agent is paused.',
+            status: 409,
+            code: 'agent_paused',
+            detail: 'The agent is paused. Resume it, then try again.',
+          }),
+        })
+      );
+      const { api } = createExtensionAPI('my-ext', deps, [], DECLARES_ALL);
+      const err = await api.startWork(input).catch((e: unknown) => e);
+      expect(err).toMatchObject({ name: 'StartWorkError', code: 'agent_paused' });
     });
   });
 

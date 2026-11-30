@@ -21,7 +21,7 @@ import {
 } from '@dorkos/shared/community-space-settings';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { assessPerson, type PersonBarCopy, type PersonRefusal } from './extensions-person-bar.js';
+import { assessPerson, type PersonBarCopy, type PersonRefusal } from '../lib/http/person-bar.js';
 import {
   RemoteConnectionAuthorizationError,
   RemoteConnectionNotFoundError,
@@ -30,6 +30,7 @@ import {
   SpaceReadRefusedError,
   type SpaceSettingsReader,
 } from '../services/communities/remote/settings/index.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 
 /**
  * The problem code a space's own refusal goes out as, by its status. Its
@@ -49,7 +50,6 @@ const CODE_BY_SPACE_STATUS: Readonly<Record<SpaceReadRefusedError['status'], Pro
 const PERSON_BAR: PersonBarCopy = {
   code: 'person_only',
   subject: 'a space’s settings',
-  crossSite: (origin) => `A page on ${origin} tried to read a space’s settings.`,
   agent: 'Only a person can read a space’s settings, not an agent.',
 };
 
@@ -66,7 +66,7 @@ export function refuseNonPerson(c: Context<ApiEnv>): PersonRefusal | null {
   const facts = honoRequestFacts(c);
   const refusal = assessPerson(facts, PERSON_BAR);
   if (refusal) return refusal;
-  if (facts.user?.credential === 'api-key' || facts.headers.authorization !== undefined)
+  if (facts.user?.credential === 'api-key' || presentsProgramCredential(facts))
     return {
       status: 403,
       body: problemBody(PERSON_BAR.code, {

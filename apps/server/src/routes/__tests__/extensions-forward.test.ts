@@ -7,6 +7,7 @@
  * Direct chat afterwards, so "refused" means the message is not there, not
  * just that the status was 403.
  */
+import { testTurnLine } from '../../services/rooms/__tests__/room-test-record.js';
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -59,7 +60,7 @@ import { eq } from 'drizzle-orm';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { scriptedRunner } from '../../services/rooms/__tests__/room-test-harness.js';
+import { recordingRunner } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   createRoomSubsystem,
   setRoomService,
@@ -94,8 +95,7 @@ let service: RoomService;
 let chats: DirectChats;
 let roomStore: ReturnType<typeof createRoomSubsystem>['store'];
 let ownerAuthorId: string;
-let signedInUser:
-  { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 let statusOf: Record<string, string>;
 /** Every turn a post started, with the ceiling it ran under. */
 const turns: RoomTurnRequest[] = [];
@@ -158,14 +158,10 @@ beforeEach(async () => {
   db = createTestDb();
   registerAgent(ANA_ID, 'ana', ANA_PATH);
   registerAgent(BO_ID, 'bo', BO_PATH);
-  const subsystem = createRoomSubsystem({
-    db,
-    turns: scriptedRunner((request) => {
-      turns.push(request);
-      return null;
-    }),
-  });
+  const line = testTurnLine(db, recordingRunner(turns));
+  const subsystem = createRoomSubsystem({ db, turns: line.turns });
   service = subsystem.service;
+  line.connect(service);
   roomStore = subsystem.store;
   setRoomService(service);
   setEntryMarksStore(createEntryMarksStore(db));
@@ -395,7 +391,7 @@ describe('the forward bar', () => {
   });
 
   it('refuses an API key', async () => {
-    signedInUser = { userId: 'acct-owner', credential: 'api-key' };
+    signedInUser = { userId: 'acct-owner', credential: 'api-key', credentialId: 'key-1' };
     await expectRefused(request(server).post(FORWARD).set(APP), 'api key');
   });
 

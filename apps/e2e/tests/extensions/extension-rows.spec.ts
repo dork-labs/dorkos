@@ -75,16 +75,18 @@ async function serveList(page: Page, answer: () => { status: number; body: unkno
     async (route: Route) => {
       if (route.request().method() !== 'GET') return route.continue();
       const { status, body } = answer();
-      await route.fulfill({ status, json: body });
+      // A list answers as its one page (DOR-4982); a refusal as itself.
+      const json = Array.isArray(body) ? { extensions: body, nextCursor: null } : body;
+      await route.fulfill({ status, json });
     }
   );
   await page.route(
     (url) => url.pathname === '/api/extensions/pending-approvals',
-    (route: Route) => route.fulfill({ json: { approvals: [] } })
+    (route: Route) => route.fulfill({ json: { approvals: [], nextCursor: null } })
   );
   await page.route(
     (url) => url.pathname === '/api/extensions/stale-approvals',
-    (route: Route) => route.fulfill({ json: { approvals: [] } })
+    (route: Route) => route.fulfill({ json: { approvals: [], nextCursor: null } })
   );
 }
 
@@ -196,28 +198,6 @@ test.describe('Settings → Extensions rows', () => {
     await search.press('Enter');
     await settingsPage.dialog.waitFor({ state: 'visible' });
     expect(new URL(page.url()).searchParams.get('settingsSection')).toBeNull();
-  });
-
-  test('says it couldn’t load, never "none installed", and tries again', async ({
-    page,
-    settingsPage,
-  }) => {
-    let refuse = true;
-    await serveList(page, () =>
-      refuse ? { status: 500, body: { error: 'boom' } } : { status: 200, body: LIST }
-    );
-    await page.goto('/');
-    await settingsPage.open();
-    await settingsPage.switchTab('Extensions');
-
-    const alert = settingsPage.dialog.getByRole('alert');
-    await expect(alert).toContainText('Couldn’t load your extensions', { timeout: 15_000 });
-    await expect(alert).toContainText('They’re still installed, and nothing was turned off.');
-    await expect(settingsPage.dialog.getByTestId('no-extensions')).toHaveCount(0);
-
-    refuse = false;
-    await alert.getByRole('button', { name: 'Try again' }).click();
-    await expect(settingsPage.dialog.getByTestId('extension-card-field-notes')).toBeVisible();
   });
 
   test('fits a phone: nothing spills sideways', async ({ page, settingsPage }) => {

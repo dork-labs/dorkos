@@ -11,8 +11,8 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import type { ExtensionsConfig } from '../../../extension-enable-resolution.js';
 import { IsolatedExtensionHost } from '../../isolated-host.js';
-import type { McpToolDeps } from '../../../../runtimes/claude-code/mcp-tools/types.js';
-import { createGetExtensionErrorsHandler } from '../../../../runtimes/claude-code/mcp-tools/extension-tools.js';
+import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
+import { createGetExtensionErrorsHandler } from '../../../builder-tools/builder-tools.js';
 import { ExtensionManager } from '../../../extension-manager.js';
 import { grantsDigestOf } from '../../../pin/extension-path-trust.js';
 import { liveDigestOf } from '../../../pin/extension-content-pin.js';
@@ -23,6 +23,8 @@ import {
   resetPathTrustWriters,
 } from '../../../pin/path-trust-writers.js';
 import { createExtensionApiRoutes } from '../../../../../routes/extension-api.js';
+import { assessPerson } from '../../../../../lib/http/person-bar.js';
+import { setExtensionPersonBar } from '../../../inbox/extension-inbox-context.js';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
 import type { ApiEnv } from '../../../../../http/api-chain.js';
 import { setAgentSendService, type AgentSendService } from '../../../agent-send/agent-send.js';
@@ -34,6 +36,9 @@ import {
   NotificationService,
   setNotificationService,
 } from '../../../../notifications/notification-service.js';
+
+// The person bar every extension route runs, wired as boot wires it.
+setExtensionPersonBar(assessPerson);
 
 /** What each test runs against; the hooks below reset it. */
 export const st = {
@@ -272,7 +277,7 @@ export function refuseStarts(refuse: (attempt: number) => boolean) {
 export async function extensionErrors() {
   const result = await createGetExtensionErrorsHandler({
     extensionManager: st.manager,
-  } as McpToolDeps)();
+  } as AgentToolDeps)();
   return JSON.parse(result.content[0].text);
 }
 

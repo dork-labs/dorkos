@@ -1,6 +1,7 @@
 /**
- * What the app reads about DorkOS's check on agents' shell commands, and the person's choice to go
- * on without it until restart (DOR-3300).
+ * The person's choice to go on without DorkOS's check on agents' shell commands until restart
+ * (DOR-3300). What the app reads about the check is `system.shell_check`, a capability the mount
+ * serves (`services/core/runtime-doors/computer-read-capabilities.ts`, DOR-4978).
  *
  * **No agent route, and no file.** The choice lives in `guard-service.ts`'s memory. It takes the
  * three person bars (`extensions-person-bar.ts`) and a caller at this computer, so a phone gets the
@@ -18,19 +19,19 @@ import type { ShellCheckStatus } from '@dorkos/shared/notification-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { classifyRequest } from '../lib/request-classifier.js';
-import { errorBody } from '../lib/route-utils.js';
+import { problem } from '@dorkos/http-kit';
 import { currentServerRole } from '../lib/server-role.js';
 import { recordAudit } from '../services/audit/audit-trail.js';
 import {
   continueWithoutCheck,
   shellCheckStatus,
 } from '../services/runtimes/claude-code/shell-guard/guard-service.js';
-import { refusedNotAPerson, type PersonBarCopy } from './extensions-person-bar.js';
+import { refusedNotAPerson } from './extensions-person-bar.js';
+import type { PersonBarCopy } from '../lib/http/person-bar.js';
 
 const COPY: PersonBarCopy = {
   code: 'person_only',
   subject: 'this check',
-  crossSite: (origin) => `A page from ${origin} tried to turn this check off. Nothing changed.`,
   agent: 'An agent can’t turn this check off. Ask a person to do it in the DorkOS app.',
 };
 
@@ -40,19 +41,16 @@ const COPY: PersonBarCopy = {
  * @param router - The `/api/system` router.
  */
 export function mountShellCheckRoutes(router: Hono<ApiEnv>): void {
-  router.get('/shell-check', (c) => c.json(shellCheckStatus() satisfies ShellCheckStatus));
-
   router.post('/shell-check/continue', (c) => {
     const refused = refusedNotAPerson(c, COPY);
     if (refused) return refused;
     if (classifyRequest(honoRequestFacts(c), currentServerRole()).kind !== 'this-computer') {
-      return c.json(errorBody('Do this at the computer running DorkOS.', 'local_only'), 403);
+      return problem(c, 'operator_only', { detail: 'Do this at the computer running DorkOS.' });
     }
     if (!continueWithoutCheck()) {
-      return c.json(
-        errorBody('The check isn’t down, or a restart hasn’t been tried.', 'conflict'),
-        409
-      );
+      return problem(c, 'conflict', {
+        detail: 'The check isn’t down, or a restart hasn’t been tried.',
+      });
     }
     recordAudit({
       action: 'shell-check.continue-without',

@@ -2,6 +2,110 @@
   "version": 1,
   "specs": [
     {
+      "id": "261130-135314",
+      "slug": "chat-continues-on-another-runtime",
+      "title": "Continue a chat on another runtime: a new chat with a saved link, never a runtime change inside one chat",
+      "created": "2026-11-30",
+      "status": "specified",
+      "linearIssue": "DOR-5552"
+    },
+    {
+      "id": "261126-043205",
+      "slug": "team-spaces-on-cloud",
+      "title": "Team spaces on DorkOS Cloud, re-baselined: a verdict for each of steps C5 to C12, what a team space needs on top of items 12 to 14, the wake that goes to a home, seats at invite, and the space-server half named inside the freeze",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-2932"
+    },
+    {
+      "id": "261126-031049",
+      "slug": "playbooks",
+      "title": "Playbooks: how a team of agents works together, as data a person picks, held the same on every runtime at DorkOS's gate and turn port, with the first three playbooks, levels, a fourth gate outcome that sends an act elsewhere, and work that moves",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-5181"
+    },
+    {
+      "id": "261126-015502",
+      "slug": "publish-and-share",
+      "title": "Publish and share: a published page is a saved copy on its own origin, private until shared, with the store, the copy for each kind, serving apart, the audiences and the yes, the capabilities, and the build steps for docs, browser-only mini apps and web files",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-5302"
+    },
+    {
+      "id": "261126-004719",
+      "slug": "one-message-system",
+      "title": "One message system: every chat's words in one conversation log, a delivery record kept with each run, one way to start a turn, Relay carrying only outside windows, and Maildir counted down and retired",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-2744"
+    },
+    {
+      "id": "261125-235613",
+      "slug": "cloud-agent-computers",
+      "title": "Cloud agent computers: started for work and stopped when idle, linked by the home for its owner, the computer entry they boot, OpenCode on DorkOS's own AI, the first computer and DorkBot, and a verdict for every older step",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-2932"
+    },
+    {
+      "id": "261125-225407",
+      "slug": "your-dorkos-on-the-web",
+      "title": "Your DorkOS on the web, re-baselined: one window onto your homes, the link the Mac controls, one list by home, the notice, search across homes, the cloud home's wake, and a verdict for every step of the three older plans",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-2932"
+    },
+    {
+      "id": "261125-210729",
+      "slug": "member-checks",
+      "title": "Member checks replace the Mac's owner checks: one predicate called by the registry, the space in every call, a member directory, the inventory in five classes, the computer-owner check and a ratchet that only falls",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-5150"
+    },
+    {
+      "id": "261125-193257",
+      "slug": "send-to-an-agent",
+      "title": "Send to an agent: one capability, the seat rule, a program's own identity and level, the reply by id and as a stream, A2A as a projection, and a server with one agent",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-5155"
+    },
+    {
+      "id": "261125-180652",
+      "slug": "one-wake-and-watchers",
+      "title": "One wake, and watchers as mini apps: the registration, the watcher's wake, the author API's gaps and the pull request watcher",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-5154"
+    },
+    {
+      "id": "261125-151223",
+      "slug": "computer-side-starts-alone",
+      "title": "A computer side that starts alone: one tools port, the computer wall and the computer entry",
+      "created": "2026-11-25",
+      "status": "specified",
+      "linearIssue": "DOR-5152"
+    },
+    {
+      "id": "261124-194924",
+      "slug": "turns-survive-restarts",
+      "title": "Turns survive restarts: the turn port, the run record, the outbox and capped recovery",
+      "created": "2026-11-24",
+      "status": "specified",
+      "linearIssue": "DOR-5153"
+    },
+    {
+      "id": "261124-194020",
+      "slug": "space-computer-contract",
+      "title": "The space-computer contract: one contract between the space side and the computer side",
+      "created": "2026-11-24",
+      "status": "specified",
+      "linearIssue": "DOR-5152"
+    },
+    {
       "id": "261119-052319",
       "slug": "canvas-recovery-timeout",
       "title": "Bound the canvas recovery test timeout",
@@ -2515,8 +2619,8 @@
     },
     {
       "id": "261119-021000",
-      "slug": "accounts-l1b-launch",
-      "title": "L1b hardening and the rest of launch",
+      "slug": "accounts-l1b-hardening",
+      "title": "L1b hardening and the rest of the accounts work",
       "created": "2026-11-19",
       "status": "draft",
       "linearIssue": "DOR-2963"

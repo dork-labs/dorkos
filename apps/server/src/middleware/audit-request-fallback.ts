@@ -66,11 +66,20 @@ const NOT_ACTIONS: readonly RegExp[] = [
   /\/previews$/,
   /\/check-files$/,
   /\/check$/,
-  /\/probe$/,
+  /\/usage-checks$/,
+  /\/port-checks$/,
   /\/heartbeat$/,
   /\/read$/,
-  /\/read-all$/,
   /\/read-cursor$/,
+];
+
+/**
+ * Markers of what a person has seen that share a path with real actions, so
+ * only the one method is left out: `PATCH /api/notifications(/:id)` marks read,
+ * and anything else on those paths is still audited.
+ */
+const NOT_ACTIONS_BY_METHOD: readonly { method: string; path: RegExp }[] = [
+  { method: 'PATCH', path: /^\/api\/notifications(?:\/[^/]+)?$/ },
 ];
 
 /** A path segment that names one thing rather than a kind of thing. */
@@ -90,10 +99,16 @@ export function routePatternOf(path: string): string {
     .join('/');
 }
 
+/**
+ * Statuses that are ordinary refusals rather than failures: not signed in,
+ * not allowed, a clash, changed since the caller looked (412), too many.
+ */
+const REFUSAL_STATUSES = new Set([401, 403, 409, 412, 429]);
+
 /** How a response status reads as an outcome. */
 function outcomeOf(status: number): AuditOutcome {
   if (status < 400) return 'ok';
-  if (status === 401 || status === 403 || status === 409 || status === 429) return 'refused';
+  if (REFUSAL_STATUSES.has(status)) return 'refused';
   return 'failed';
 }
 
@@ -121,7 +136,8 @@ export function auditFallbackFor(
     !scope ||
     !path.startsWith('/api/') ||
     CONVERSATION.some((re) => re.test(path)) ||
-    NOT_ACTIONS.some((re) => re.test(path))
+    NOT_ACTIONS.some((re) => re.test(path)) ||
+    NOT_ACTIONS_BY_METHOD.some((rule) => rule.method === method && rule.path.test(path))
   ) {
     return undefined;
   }

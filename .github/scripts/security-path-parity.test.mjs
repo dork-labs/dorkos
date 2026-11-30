@@ -6,12 +6,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { securityDeepPathPattern, securityPathPattern, touchesSecurity } from './security-gate.mjs';
+import {
+  joinPathEntries,
+  securityDeepPathPattern,
+  securityPathPattern,
+  touchesSecurity,
+} from './security-gate.mjs';
 
-const reference = readFileSync(
+// The reviewed list, one entry per line (each a pattern alone), joined with `|`.
+const referenceList = readFileSync(
   new URL('./fixtures/security-path-pattern.regex', import.meta.url),
   'utf8'
-).trim();
+);
+const reference = joinPathEntries(referenceList);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
 test('gate pattern equals Security reference and the installed interim checker', () => {
@@ -30,10 +37,38 @@ test('gate pattern equals Security reference and the installed interim checker',
   }
 });
 
+/** The entries of a list, one per non-empty line, trimmed, in order. */
+const entriesOf = (text) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+/** Policy.swift's raw multi-line list, between `#"""` and `"""#`. */
+const swiftList = () =>
+  /^let gatePathEntries = #"""\n([\s\S]*?)\n"""#$/m.exec(
+    readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8')
+  )?.[1];
+
 test('the approval helper shows Dorian the same gate pattern', () => {
-  const swift = readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8');
-  const copy = /^let gatePathPattern = #"(.+)"#$/m.exec(swift)?.[1];
-  assert.equal(copy, reference, 'tools/security-approve/Policy.swift gatePathPattern differs');
+  const copy = swiftList();
+  assert.ok(copy, 'tools/security-approve/Policy.swift has no gatePathEntries block');
+  assert.equal(joinPathEntries(copy), reference, 'Policy.swift gatePathEntries differs');
+});
+
+test('the three homes hold the same entries, one per line, in the same order', () => {
+  const workflow = readFileSync(resolve(root, '.github/workflows/security-gate.yml'), 'utf8');
+  const block = /^ {2}SECURITY_PATH_PATTERN: \|-\n((?: {4}.*\n)+)/m.exec(workflow)?.[1];
+  assert.ok(block, 'the workflow list is not a literal block');
+  const fixture = entriesOf(referenceList);
+  assert.deepEqual(entriesOf(block), fixture, 'workflow entries differ from the fixture');
+  assert.deepEqual(
+    entriesOf(swiftList() ?? ''),
+    fixture,
+    'Policy.swift entries differ from the fixture'
+  );
+  assert.equal(new Set(fixture).size, fixture.length, 'an entry repeats');
+  for (const entry of fixture) assert.doesNotThrow(() => joinPathEntries(entry), entry);
 });
 
 const additions = [
@@ -109,6 +144,42 @@ const additions = [
   ['scripts/security-findings.sh', 'scripts/test-security-findings.sh'],
   // queue-reentry turns auto-merge back on with a write token (#4273), like queue-repeat-guard.
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
+  // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
+  // the release-branch proof, the CLI publish step and the required set the gate reads.
+  [
+    'packages/cli/scripts/release-gate/ship-proof.ts',
+    'packages/cli/src/__tests__/release-ship-proof.test.ts',
+  ],
+  ['packages/cli/scripts/release-branch/proof.ts', 'packages/cli/scripts/release-branchx/proof.ts'],
+  ['packages/cli/scripts/release-cli.ts', 'packages/cli/scripts/release-cli.tsx'],
+  ['scripts/test-release-gate.sh', 'scripts/test-release-gates.sh'],
+  ['ci/required-checks.json', 'ci/required-checks.md'],
+  // DOR-4972: the work graph's reads decide what a reader sees of a chat, the claim
+  // service writes their history, `namesPerson` in the registry is the owner rule, the
+  // composition root wires the claim recorder, and the shared shapes say what a reader gets.
+  [
+    'apps/server/src/services/work-graph/reads/work-item-chats.ts',
+    'apps/server/src/services/work-graphs/a.ts',
+  ],
+  [
+    'apps/server/src/services/session/claims/work-claim-service.ts',
+    'apps/server/src/services/session/claimsx/a.ts',
+  ],
+  [
+    'apps/server/src/services/core/self-description/dorkos-registry.ts',
+    'apps/server/src/services/core/self-description/dorkos-registry-docs.ts',
+  ],
+  [
+    'apps/server/src/startup/steps/work-graph.ts',
+    'apps/server/src/startup/steps/work-graph-links.ts',
+  ],
+  ['packages/shared/src/work-graph-reads.ts', 'packages/shared/src/work-graph-reads-old.ts'],
+  ['packages/shared/src/wire/features.ts', 'packages/shared/src/wired/features.ts'],
+  ['packages/shared/src/session-relay.ts', 'packages/shared/src/session-relay-link.ts'],
+  [
+    'packages/shared/src/session-relay-agent-computer.ts',
+    'packages/shared/src/session-relay-agent-computers.ts',
+  ],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {
@@ -185,6 +256,36 @@ for (const [match, miss, deep] of [
   [`${S}/marketplace-mcp/tool-install.ts`, `${S}/marketplace-mcpx/tool-install.ts`, false],
   [`${S}/core-extensions/ensure-core-extensions.ts`, `${S}/core-extension/x.ts`, false],
   [`${S}/mcp-apps/mcp-app-resource-service.ts`, `${S}/mcp-app/mcp-app-resource-service.ts`, false],
+  // The capability doors on the front-door side (DOR-4978): chat from the web, runtime setup reads.
+  [
+    `${S}/core/session-relay-doors/session-relay-capabilities.ts`,
+    `${S}/core/session-relay-door/x.ts`,
+    false,
+  ],
+  [`${S}/core/runtime-doors/runtime-read-capabilities.ts`, `${S}/core/runtime-door/x.ts`, false],
+  // The chat reads on the capability mount (DOR-4978): who may read a chat.
+  [`${S}/session/reads/session-read-capabilities.ts`, `${S}/session/readers/x.ts`, false],
+  // C2's new kernel homes (DOR-5303): code moved out of covered folders stays covered.
+  [`${S}/core/child-bundle/child-bundle.ts`, `${S}/core/child-bundles/child-bundle.ts`, false],
+  [`${S}/core/room-turn-ref/room-turn-ref.ts`, `${S}/core/room-turn-refs/room-turn-ref.ts`, false],
+  [`${S}/core/skills-ledger/skill-plugin-roots.ts`, `${S}/core/skills-ledgers/x.ts`, false],
+  [`${S}/core/room-conventions/room-conventions-block.ts`, `${S}/core/room-convention/x.ts`, true],
+  [
+    `${S}/core/room-worktree-name/room-worktree-name.ts`,
+    `${S}/core/room-worktree-names/x.ts`,
+    true,
+  ],
+  // C3's kernel home (DOR-5403): the Connections lease types left services/connectors/.
+  [
+    `${S}/core/connections-lease/runtime-principal-port.ts`,
+    `${S}/core/connections-leases/x.ts`,
+    false,
+  ],
+  // C9a's kernel homes (DOR-5482): the agent tool kit and the tool names left runtimes/.
+  [`${S}/core/agent-tool-kit/agent-tool-kit.ts`, `${S}/core/agent-tool-kits/x.ts`, false],
+  [`${S}/core/tool-names/tool-names.ts`, `${S}/core/tool-name/x.ts`, false],
+  // C6 (DOR-5272): the person gate, which hands core/auth's checks to the computer side.
+  [`${S}/core/person-gate/person-gate.ts`, `${S}/core/person-gates/person-gate.ts`, true],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
@@ -196,6 +297,365 @@ for (const [match, miss, deep] of [
     assert.equal(touchesSecurity([{ filename: match }], deepPattern), deep, 'deep');
     assert.equal(touchesSecurity([{ filename: miss }], reference), false, miss);
     assert.equal(touchesSecurity([{ filename: miss }], deepPattern), false, miss);
+  });
+}
+
+// C6 (DOR-5272): the startup file that composes the person gate from core/auth is on
+// both lists, by name; a look-alike stays off.
+for (const [match, miss] of [
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/person-gates.ts'],
+  ['apps/server/src/startup/person-gate.ts', 'apps/server/src/startup/steps/person-gate.ts'],
+]) {
+  test(`${match} is on the main and deep lists (not ${miss})`, () => {
+    assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
+    const deep = securityDeepPathPattern();
+    for (const pattern of [reference, deep]) {
+      assert.ok(
+        touchesSecurity([{ filename: match }], pattern),
+        pattern === deep ? 'deep' : 'main'
+      );
+      assert.ok(
+        touchesSecurity([{ filename: 'docs/moved.md', previous_filename: match }], pattern)
+      );
+      assert.equal(touchesSecurity([{ filename: miss }], pattern), false, miss);
+    }
+  });
+}
+
+// C2's and C3's shared homes (DOR-5303, DOR-5403): main list only.
+for (const [match, miss] of [
+  ['packages/shared/src/chat-client-id.ts', 'packages/shared/src/chat-client-ids.ts'],
+  ['packages/shared/src/heartbeat-schemas.ts', 'packages/shared/src/heartbeat-schema.ts'],
+  ['packages/shared/src/room-attachment-paths.ts', 'packages/shared/src/room-attachment-path.ts'],
+  // C3 (DOR-5403): the Connections lease's plain values left services/connectors/.
+  ['packages/shared/src/connections-lease.ts', 'packages/shared/src/connections-leases.ts'],
+  // The caller-bar labels (DOR-4978): who a person-bar caller is shown as, and the bars' declarations.
+  ['packages/shared/src/activity-schemas.ts', 'packages/shared/src/activity-schema.ts'],
+  ['packages/shared/src/capabilities.ts', 'packages/shared/src/capabilities-extra.ts'],
+  // C4 (DOR-5444): the test-mode scenario world and its stand-in cloud link left runtimes/test-mode/.
+  [
+    'apps/server/src/startup/test-composition/fake-cloud-link.ts',
+    'apps/server/src/startup/test-compositions/fake-cloud-link.ts',
+  ],
+  // DOR-4931: the secret files (host key, extension secrets) left @dorkos/shared for the server's lib/.
+  [
+    'apps/server/src/lib/secret-store/secret-file.ts',
+    'apps/server/src/lib/secret-stores/secret-file.ts',
+  ],
+  [
+    'apps/server/src/lib/secret-store/extension-secrets.ts',
+    'apps/server/src/lib/secret-store-notes/extension-secrets.ts',
+  ],
+  // C5 (DOR-5457): visibility homes. Whose browser an agent may use, and who sees which chats.
+  [
+    'apps/server/src/services/core/browser-registry/owner/owner-scope-resolver.ts',
+    'apps/server/src/services/core/browser-registry-x/owner-scope-resolver.ts',
+  ],
+  [
+    'apps/server/src/services/session/catalog/session-list-space-view.ts',
+    'apps/server/src/services/session/catalog/session-list-space-views.ts',
+  ],
+  [
+    'apps/server/src/services/session/chat-rows/chat-rows-port.ts',
+    'apps/server/src/services/session/chat-rowsx/chat-rows-port.ts',
+  ],
+  // C14 (DOR-5459): the asks port. What a consent card asks and how a yes is
+  // keyed and bound, and the slots the computer side asks through.
+  ['packages/shared/src/computer-asks.ts', 'packages/shared/src/computer-asks-old.ts'],
+  ['packages/shared/src/approval-text.ts', 'packages/shared/src/approval-texts.ts'],
+  ['packages/shared/src/consent-entries.ts', 'packages/shared/src/consent-entries-old.ts'],
+  ['packages/shared/src/folder-allows-card.ts', 'packages/shared/src/folder-allows-cards.ts'],
+  ['apps/server/src/startup/computer-asks.ts', 'apps/server/src/startup/computer-asks-old.ts'],
+  [
+    'apps/server/src/services/runtimes/computer-asks.ts',
+    'apps/server/src/services/runtimesx/computer-asks.ts',
+  ],
+  [
+    'apps/server/src/services/harness/computer-asks.ts',
+    'apps/server/src/services/harnessx/computer-asks.ts',
+  ],
+  [
+    'apps/server/src/services/core/approvals/computer-asks/consent-config.ts',
+    'apps/server/src/services/core/approvalsx/computer-asks/consent-config.ts',
+  ],
+  // C14 (DOR-5459): the CLI verbs that write or show consent, and the store they write through.
+  ['packages/cli/src/consent-config-store.ts', 'packages/cli/src/consent-config-stores.ts'],
+  ['packages/cli/src/harness-consent.ts', 'packages/cli/src/harness-consent.test.ts'],
+  ['packages/cli/src/harness-sync-command.ts', 'packages/cli/src/harnessx-sync-command.ts'],
+  ['packages/cli/src/harness-global-command.ts', 'packages/cli/src/lib/harness-global-command.ts'],
+  ['packages/cli/src/harness-adopt-command.ts', 'packages/cli/src/harness_adopt-command.ts'],
+  ['packages/cli/src/harness-hooks-command.ts', 'packages/cli/src/harness-hooks-command.tsx'],
+  // C18 (DOR-5462): the agent facts port. Whose home a folder is, where an agent may
+  // work and git may run, and the token a launch hands the agent, through the slots
+  // the computer side reads and the startup step that fills them.
+  ['packages/shared/src/agent-facts.ts', 'packages/shared/src/agent-facts-old.ts'],
+  ['apps/server/src/startup/agent-facts.ts', 'apps/server/src/startup/agent-facts-old.ts'],
+  [
+    'apps/server/src/services/runtimes/agent-facts.ts',
+    'apps/server/src/services/runtimesx/agent-facts.ts',
+  ],
+  [
+    'apps/server/src/services/session/turn-port/agent-facts.ts',
+    'apps/server/src/services/session/turn-portx/agent-facts.ts',
+  ],
+  ['apps/server/src/services/diff/agent-facts.ts', 'apps/server/src/services/diffx/agent-facts.ts'],
+  [
+    'apps/server/src/services/harness/agent-facts.ts',
+    'apps/server/src/services/harness/agent-facts-old.ts',
+  ],
+  // C18 (DOR-5462): moved out of services/marketplace/, which the list holds.
+  [
+    'apps/server/src/services/harness/marketplace-repo-key.ts',
+    'apps/server/src/services/harness/marketplace-repo-keys.ts',
+  ],
+  // C18 (DOR-5462), at Security's ask: the step that hands the turn-context record the
+  // local /mcp token to sweep for, and the record's install that takes it.
+  [
+    'apps/server/src/startup/steps/core-stores.ts',
+    'apps/server/src/startup/steps/core-stores-old.ts',
+  ],
+  [
+    'apps/server/src/services/session/turn-context/index.ts',
+    'apps/server/src/services/session/turn-context/record-turn-context.ts',
+  ],
+  // C18 (DOR-5462): git status holds git's kill switch for the files directly in core/.
+  [
+    'apps/server/src/services/core/git-status.ts',
+    'apps/server/src/services/core/git-status-old.ts',
+  ],
+  // The bars in lib/ every door asks (DOR-4978, Security t1j): who the caller is, and who may
+  // make an account decision. Each file by name; a look-alike stays off.
+  ['apps/server/src/lib/caller-authority.ts', 'apps/server/src/lib/caller-authority-extra.ts'],
+  ['apps/server/src/lib/caller-principal.ts', 'apps/server/src/lib/caller-principals.ts'],
+  ['apps/server/src/lib/file-route-guards.ts', 'apps/server/src/lib/file-route-guard.ts'],
+  [
+    'apps/server/src/lib/person-without-session.ts',
+    'apps/server/src/lib/person-without-sessions.ts',
+  ],
+  [
+    'apps/server/src/lib/http/account-decision-bar.ts',
+    'apps/server/src/lib/http/account-decision-bars.ts',
+  ],
+  ['apps/server/src/lib/http/own-origin-write.ts', 'apps/server/src/lib/http/own-origin-writes.ts'],
+  ['apps/server/src/lib/http/person-bar.ts', 'apps/server/src/lib/http/person-bars.ts'],
+  // Security's pending paths (t2d, 2026-11-29): the approval card's words, the browser viewer's
+  // person, two shared shapes the person surfaces read, every drizzle folder, the agents' view
+  // of DorkOS's areas, the Auto-mode classifier's context, and the effects that start turns.
+  [
+    'apps/server/src/startup/describe-approval-capability.ts',
+    'apps/server/src/startup/describe-approval-capabilities.ts',
+  ],
+  [
+    'apps/server/src/services/session/browser-viewers/viewer-person.ts',
+    'apps/server/src/services/session/browser-viewers/viewer-persons.ts',
+  ],
+  ['packages/shared/src/signed-in-devices.ts', 'packages/shared/src/signed-in-device.ts'],
+  ['packages/shared/src/canvas-doc-routes.ts', 'packages/shared/src/canvas-doc-route.ts'],
+  ['apps/site/drizzle/0000_silly_magik.sql', 'apps/site/drizzles/0000_silly_magik.sql'],
+  [
+    'apps/server/src/services/runtimes/shared/awareness/dorkos-areas.ts',
+    'apps/server/src/services/runtimes/shared/awareness-old/dorkos-areas.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/messaging/classifier-context.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/classifier-contexts.ts',
+  ],
+  ['apps/server/src/services/runs/admission.ts', 'apps/server/src/services/runsx/admission.ts'],
+  [
+    'apps/server/src/services/runs/effects/effect-store.ts',
+    'apps/server/src/services/runs-old/effects/effect-store.ts',
+  ],
+  [
+    'apps/server/src/services/session/turn-port/computer-turn-port.ts',
+    'apps/server/src/services/session/turn-ports/computer-turn-port.ts',
+  ],
+  [
+    'apps/server/src/services/rooms/room-turn-runner.ts',
+    'apps/server/src/services/rooms/room-turn-runners.ts',
+  ],
+  // The capabilities step's split-out wiring (#4736): every file in the folder.
+  [
+    'apps/server/src/startup/steps/capability-wiring/mcp-capability-deps.ts',
+    'apps/server/src/startup/steps/capability-wirings/mcp-capability-deps.ts',
+  ],
+  // The room turn door (DOR-5470, #4710): every file in the folder.
+  [
+    'apps/server/src/services/rooms/turn-door/door.ts',
+    'apps/server/src/services/rooms/turn-doors/door.ts',
+  ],
+  // C9a (DOR-5482): what the tasks tools reach, wired at boot, in the reach folder since C9b-3.
+  [
+    'apps/server/src/startup/agent-tool-reach/task-tool-reach.ts',
+    'apps/server/src/startup/task-tool-reach.ts',
+  ],
+  [
+    'apps/server/src/startup/member-directory.ts',
+    'apps/server/src/startup/member-directory-old.ts',
+  ],
+  // C9b (DOR-5483): what every converted tool group reaches, wired at boot, one folder.
+  [
+    'apps/server/src/startup/agent-tool-reach/core-tool-reach.ts',
+    'apps/server/src/startup/agent-tool-reaches/core-tool-reach.ts',
+  ],
+  // Owner-scoped session locations and person draft settings, moved out of routes/ (DOR-4923).
+  [
+    'apps/server/src/services/core/runtime-seam/session-location-store.ts',
+    'apps/server/src/services/core/runtime-seam/session-location-stores.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/person-draft-settings.ts',
+    'apps/server/src/services/core/runtime-seam/person-draft-setting.ts',
+  ],
+  // Which chat a report reaches, and the turn windows, frames and ceiling around helper turns (DOR-3753, DOR-2698, DOR-2829).
+  [
+    'apps/server/src/services/rooms/handoff/outbox/report-outbox-store.ts',
+    'apps/server/src/services/rooms/handoff/outboxes/report-outbox-store.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/warm-ceiling.ts',
+    'apps/server/src/services/runtimes/claude-code/warm-ceilings.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/persistent-dispatch.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/persistent-dispatches.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/dispatch/asks-between-turns.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/dispatch/ask-between-turns.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/session-turn-windows.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/session-turn-window.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/frames/frame-kinds.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/frame/frame-kinds.ts',
+  ],
+  [
+    'apps/server/src/services/session/runtime-turns/runtime-turn.ts',
+    'apps/server/src/services/session/runtime-turn/runtime-turn.ts',
+  ],
+  [
+    'apps/server/src/services/core/mcp-tool-tiers.ts',
+    'apps/server/src/services/core/mcp-tool-tier.ts',
+  ],
+  ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
+  // The owner-checks ratchet: its rule, its classed baseline and its checker (DOR-5331).
+  ['apps/server/eslint-rules/owner-checks.js', 'apps/server/eslint-rules/owner-checks.jsx'],
+  [
+    'apps/server/eslint-rules/owner-checks.baseline.json',
+    'apps/server/eslint-rules/owner-checks.baseline.json.bak',
+  ],
+  ['scripts/owner-checks/check-owner-checks.ts', 'scripts/owner-check/check-owner-checks.ts'],
+  // The ratchet registry and runner: dropping the entry turns the ratchet off (DOR-5331).
+  ['scripts/ratchets/registry.ts', 'scripts/ratchets/registry.tsx'],
+  ['scripts/ratchets/ratchet.ts', 'scripts/ratchets/ratchets.ts'],
+  // Who the owner is for rooms, and the room turn labelled as the person's (DOR-5331).
+  [
+    'apps/server/src/services/rooms/author-registry.ts',
+    'apps/server/src/services/rooms/author-registry.tsx',
+  ],
+  [
+    'apps/server/src/services/rooms/operator-author.ts',
+    'apps/server/src/services/rooms/operator-authors.ts',
+  ],
+  [
+    'apps/server/src/services/rooms/room-trigger/turn-starter.ts',
+    'apps/server/src/services/rooms/room-trigger/turn-starters.ts',
+  ],
+  // The room caller functions, which map the member directory's answer back (G4, DOR-5334).
+  [
+    'apps/server/src/services/rooms/service/room-caller-author.ts',
+    'apps/server/src/services/rooms/service/room-caller-authors.ts',
+  ],
+  // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
+  [
+    'apps/server/src/services/core/agent-computer/agent-writes.ts',
+    'apps/server/src/services/core/agent-computers/agent-writes.ts',
+  ],
+  [
+    'apps/server/src/services/core/agent-computer/hub-owned.ts',
+    'apps/server/src/services/core/agent-computers/hub-owned.ts',
+  ],
+  ['apps/server/src/startup/steps/capabilities.ts', 'apps/server/src/startup/steps/capability.ts'],
+  // Child environments, the project dotenv allow list, per-frame event rights and their censuses (DOR-5481, DOR-4986).
+  ['packages/shared/src/child-environment.ts', 'packages/shared/src/child-environments.ts'],
+  ['packages/shared/src/project-environment.ts', 'packages/shared/src/project-environments.ts'],
+  ['packages/cli/src/lib/project-env.ts', 'packages/cli/src/lib/project-envs.ts'],
+  ['packages/cli/src/env.ts', 'packages/cli/src/envs.ts'],
+  [
+    'apps/server/src/services/runtimes/shared/runtime-environment.ts',
+    'apps/server/src/services/runtimes/shared/runtime-environments.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/shared/runtime-environment-config.ts',
+    'apps/server/src/services/runtimes/shared/runtime-environment-configs.ts',
+  ],
+  [
+    'apps/server/src/lib/event-stream/global-event-frames.ts',
+    'apps/server/src/lib/event-stream/global-event-frame.ts',
+  ],
+  [
+    'apps/server/src/services/session/catalog/session-list-broadcaster.ts',
+    'apps/server/src/services/session/catalog/session-list-broadcasters.ts',
+  ],
+  [
+    'apps/server/src/services/core/agent-templates/template-downloader.ts',
+    'apps/server/src/services/core/agent-templates/template-downloaders.ts',
+  ],
+  [
+    'apps/server/src/services/core/credential-provider.ts',
+    'apps/server/src/services/core/credential-providers.ts',
+  ],
+  [
+    'apps/server/src/__tests__/child-env-census.test.ts',
+    'apps/server/src/__tests__/child-env-censuses.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/child-env-census.json',
+    'apps/server/src/__tests__/child-env-census.jsonc',
+  ],
+  ['apps/server/src/__tests__/child-env-scan.ts', 'apps/server/src/__tests__/child-env-scans.ts'],
+  [
+    'apps/server/src/__tests__/git-token-kinds.test.ts',
+    'apps/server/src/__tests__/git-token-kind.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/person-bar-census.test.ts',
+    'apps/server/src/__tests__/person-bar-censuses.test.ts',
+  ],
+  [
+    'packages/cli/src/lib/__tests__/project-env-census.test.ts',
+    'packages/cli/src/lib/__tests__/project-env-censuses.test.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/shared/__tests__/runtime-launch-census.test.ts',
+    'apps/server/src/services/runtimes/shared/__tests__/runtime-launch-censuses.test.ts',
+  ],
+  // A continuation's carried start and identity, and the turn port's start contract (Security on #4653).
+  [
+    'apps/server/src/services/runs/recovery/continue-after-restart.ts',
+    'apps/server/src/services/run/recovery/continue-after-restart.ts',
+  ],
+  [
+    'apps/server/src/services/runs/effects/start-payload.ts',
+    'apps/server/src/services/run/effects/start-payload.ts',
+  ],
+  ['packages/shared/src/turn-port.ts', 'packages/shared/src/turn-ports.ts'],
+  [
+    'apps/server/src/services/session/turn-port/computer-turn-port.ts',
+    'apps/server/src/services/session/turnport/computer-turn-port.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/opencode/messaging/compaction-model.ts',
+    'apps/server/src/services/runtimes/opencode/messaging/compaction-models.ts',
+  ],
+]) {
+  test(`${match} is on the main list only`, () => {
+    assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);
+    assert.ok(touchesSecurity([{ filename: match }], reference), 'main');
+    assert.equal(touchesSecurity([{ filename: match }], securityDeepPathPattern()), false, 'deep');
+    assert.equal(touchesSecurity([{ filename: miss }], reference), false, miss);
   });
 }
 

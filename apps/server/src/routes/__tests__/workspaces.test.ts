@@ -5,6 +5,8 @@
  * generic fetch layer would swallow into a opaque error.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { mkdtemp, rm, mkdir, realpath, writeFile } from 'node:fs/promises';
@@ -14,6 +16,8 @@ import { execFileSync } from 'node:child_process';
 import type { RequestListener } from 'node:http';
 import workspaceRoutes from '../workspaces.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { workspacesDomain } from '../../services/workspace/workspace-capabilities.js';
 import {
   setWorkspaceManager,
   setWorkspaceRoot,
@@ -31,7 +35,12 @@ const fixtureTarget = swappableServer();
 
 function mountWith(manager: Partial<WorkspaceManager>): RequestListener {
   setWorkspaceManager(manager as WorkspaceManager);
-  return honoGroupListener({ path: '/api/workspaces', routes: workspaceRoutes });
+  // Listing, the scan, resolving a path and the pin are capabilities the
+  // mount serves ahead of the hand routes, as the real app registers them.
+  return honoGroupListener([
+    capabilityGroup(workspacesDomain),
+    { path: '/api/workspaces', routes: workspaceRoutes },
+  ]);
 }
 
 const sampleWorkspace: Workspace = {
@@ -61,6 +70,39 @@ describe('workspaces routes', () => {
     const res = await request(fixtureTarget.mount(app)).get('/api/workspaces');
     expect(res.status).toBe(200);
     expect(res.body.workspaces).toHaveLength(1);
+  });
+
+  it('GET / hides a person’s chats from an agent and shows the person every one', async () => {
+    const sessions = [{ sessionId: 'private-chat', cwd: '/root/core/DOR-84', title: 'Mine' }];
+    const app = mountWith({
+      list: vi.fn().mockResolvedValue([{ ...sampleWorkspace, sessions }]),
+    });
+    const server = fixtureTarget.mount(app);
+    const person = await request(server).get('/api/workspaces');
+    expect(person.status).toBe(200);
+    expect(person.body.workspaces[0].sessions).toEqual(sessions);
+
+    // An unknown chat is private, so an agent learns neither its id nor its title.
+    const agent = await request(server).get('/api/workspaces').set('X-DorkOS-Agent', 'x');
+    expect(agent.status).toBe(200);
+    expect(agent.body.workspaces[0].sessions).toEqual([]);
+    expect(JSON.stringify(agent.body)).not.toContain('Mine');
+  });
+
+  it('POST /:id/pin is a person’s preference: an agent is refused person_only', async () => {
+    const setPinned = vi.fn().mockResolvedValue({ ...sampleWorkspace, pinned: true });
+    const server = fixtureTarget.mount(mountWith({ setPinned }));
+    const agent = await request(server)
+      .post('/api/workspaces/w1/pin')
+      .set('X-DorkOS-Agent', 'x')
+      .send({ pinned: true });
+    expect(agent.status).toBe(403);
+    expect(agent.body.code).toBe('person_only');
+    expect(setPinned).not.toHaveBeenCalled();
+
+    const person = await request(server).post('/api/workspaces/w1/pin').send({ pinned: true });
+    expect(person.status).toBe(200);
+    expect(person.body.pinned).toBe(true);
   });
 
   it('GET /resolve maps a nested path to its workspace', async () => {
@@ -113,10 +155,10 @@ describe('workspaces routes', () => {
 
 /**
  * The adoption scan (DOR-1056). Driven against a real temp root, because the
- * route's job is to hand back what is genuinely on disk — and because `/scan`
+ * route's job is to hand back what is genuinely on disk — and because `/disk-checkouts`
  * has to beat the `/:id` parameter route, which a mocked service could not show.
  */
-describe('GET /api/workspaces/scan', () => {
+describe('GET /api/workspaces/disk-checkouts', () => {
   let base: string;
   let root: string;
 
@@ -147,7 +189,7 @@ describe('GET /api/workspaces/scan', () => {
     setWorkspaceRoot(root);
     const app = mountWith({});
 
-    const res = await request(fixtureTarget.mount(app)).get('/api/workspaces/scan');
+    const res = await request(fixtureTarget.mount(app)).get('/api/workspaces/disk-checkouts');
 
     expect(res.status).toBe(200);
     expect(res.body.root).toBe(root);
@@ -158,16 +200,21 @@ describe('GET /api/workspaces/scan', () => {
       branch: 'scan',
       readable: true,
     });
+    expect(res.body.nextCursor).toBeNull();
+    const refused = await request(fixtureTarget.mount(app))
+      .get('/api/workspaces/disk-checkouts')
+      .query({ cursor: 'bm9wZQ' });
+    expect(refused.status).toBe(400);
   });
 
   it('is not swallowed by the /:id route', async () => {
     setWorkspaceRoot(root);
-    // `get` is what `/:id` would call. If `/scan` were declared after it, the
+    // `get` is what `/:id` would call. If `/disk-checkouts` were declared after it, the
     // literal path would be read as an id and this spy would fire.
     const get = vi.fn().mockResolvedValue(null);
     const app = mountWith({ get });
 
-    const res = await request(fixtureTarget.mount(app)).get('/api/workspaces/scan');
+    const res = await request(fixtureTarget.mount(app)).get('/api/workspaces/disk-checkouts');
 
     expect(res.status).toBe(200);
     expect(get).not.toHaveBeenCalled();

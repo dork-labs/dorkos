@@ -59,7 +59,10 @@ contractSuite('read-only and system groups', [
   {
     name: 'GET /api/models refuses an unknown runtime',
     path: '/api/models?runtime=nope',
-    expect: { status: 400, body: { error: 'Unknown runtime: nope' } },
+    expect: {
+      status: 400,
+      body: problemBody('invalid_request', { detail: 'No agent program by that name runs here.' }),
+    },
   },
 
   // commands
@@ -82,14 +85,19 @@ contractSuite('read-only and system groups', [
   {
     name: 'GET /api/commands refuses an unknown runtime',
     path: '/api/commands?runtime=nope',
-    expect: { status: 400, body: { error: 'Unknown runtime: nope' } },
+    expect: {
+      status: 400,
+      body: problemBody('invalid_request', { detail: 'No agent program by that name runs here.' }),
+    },
   },
   {
     name: 'GET /api/commands refuses a directory outside the boundary',
     path: '/api/commands?cwd=/etc',
     expect: {
       status: 403,
-      body: { error: 'Access denied: path outside directory boundary', code: 'OUTSIDE_BOUNDARY' },
+      body: problemBody('outside_boundary', {
+        detail: 'Pick a folder inside the ones DorkOS may use.',
+      }),
     },
   },
 
@@ -150,7 +158,9 @@ contractSuite('read-only and system groups', [
     path: '/api/capabilities/catalog?cursor=zzz',
     expect: {
       status: 400,
-      body: { error: 'Invalid cursor "zzz"; use the nextCursor from a previous response.' },
+      body: problemBody('invalid_request', {
+        detail: 'That cursor isn’t valid. Use nextCursor from a previous page.',
+      }),
     },
   },
   {
@@ -160,7 +170,9 @@ contractSuite('read-only and system groups', [
     body: {},
     expect: {
       status: 404,
-      body: { error: 'Unknown capability: nope.nope', code: 'UNKNOWN_CAPABILITY' },
+      body: problemBody('unknown_capability', {
+        detail: 'No action has that id. List them with `dorkos capabilities`.',
+      }),
     },
   },
 
@@ -291,8 +303,8 @@ contractSuite('read-only and system groups', [
     },
   },
   {
-    name: 'GET /api/audit/verify checks the chain',
-    path: '/api/audit/verify',
+    name: 'GET /api/audit/integrity checks the chain',
+    path: '/api/audit/integrity',
     expect: { status: 200, headers: JSON_TYPE, schema: AuditVerifyResultSchema },
   },
   {
@@ -306,7 +318,7 @@ contractSuite('read-only and system groups', [
   {
     name: 'GET /api/audit/accounts/:accountId/timeline answers an empty timeline',
     path: '/api/audit/accounts/x/timeline',
-    expect: { status: 200, headers: JSON_TYPE, body: { events: [] } },
+    expect: { status: 200, headers: JSON_TYPE, body: { events: [], nextCursor: null } },
   },
 
   // search

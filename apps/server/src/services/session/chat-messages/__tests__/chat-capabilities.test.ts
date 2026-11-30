@@ -66,7 +66,7 @@ describe('chat domain', () => {
       chat: {
         id: 'child',
         title: 'Build',
-        link: '/session?session=child',
+        link: '[Build](/r/dork:chat:child)',
         agent: 'Builder',
         state: 'never-started',
         startupFailure: 'Runtime unavailable.',
@@ -77,13 +77,14 @@ describe('chat domain', () => {
     expect(capability('chat.read').output.parse(value)).toEqual(value);
   });
 
-  it('declares exactly the three in-session tools, in the messages area', () => {
+  it('declares exactly the three in-session tools and one read with no tool, in the messages area', () => {
     expect(chatDomain.capabilities.map((c) => [c.id, c.surfaces.mcp?.toolName, c.area])).toEqual([
       ['chat.send', 'chat_send', 'messages'],
       ['chat.read', 'chat_read', 'messages'],
       ['chat.stop', 'chat_stop', 'messages'],
+      ['chat.view_received_message', undefined, 'messages'],
     ]);
-    for (const c of chatDomain.capabilities) {
+    for (const c of chatDomain.capabilities.filter((c) => c.surfaces.mcp)) {
       expect(c.surfaces.mcp?.servers).toEqual(['in-session']);
     }
   });
@@ -126,13 +127,14 @@ describe('chat domain', () => {
       }
     );
     // The chat it landed in comes back by name, with a link to use instead of
-    // the id (DOR-2824).
+    // the id (DOR-2824), and its reference for a `/r/` link (DOR-5046).
     expect(result).toEqual({
       ok: true,
       messageId: 'm1',
       chatId: 'b',
       chatTitle: 'Release notes',
-      link: '[Release notes](/session?session=b)',
+      link: '[Release notes](/r/dork:chat:b)',
+      chatRef: 'dork:chat:b',
       status: 'queued',
     });
   });
@@ -156,7 +158,7 @@ describe('chat domain', () => {
     expect(result).toMatchObject({
       ok: true,
       chatTitle: null,
-      link: '[New chat](/session?session=b)',
+      link: '[New chat](/r/dork:chat:b)',
     });
   });
 
@@ -173,7 +175,7 @@ describe('chat domain', () => {
     expect(result).toMatchObject({
       ok: true,
       chatTitle: null,
-      link: '[New chat](/session?session=b)',
+      link: '[New chat](/r/dork:chat:b)',
     });
     expect(describe).not.toHaveBeenCalled();
   });

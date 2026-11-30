@@ -26,7 +26,8 @@
  *
  * @module services/session/claims/work-claim-start
  */
-import { chatMarkdownLink } from '@dorkos/shared/session-link';
+import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
+import { chatRefMarkdownLink } from '@dorkos/shared/session-link';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { chatTitleOf, maySeeChat } from '../chat-messages/chat-message-wiring.js';
 import { normaliseClaimKey } from './work-claim-service.js';
@@ -64,6 +65,8 @@ export interface SessionAlreadyRunningResult {
   title: string | null;
   /** A markdown link that opens it, to use instead of its id. */
   link: string;
+  /** Its `dork:chat:` reference, for a `/r/` link, or null when the id cannot be one. */
+  ref: string | null;
   /** The work key it holds, normalised. */
   claim: string;
   /** Always `already-running`: nothing new was started. */
@@ -92,7 +95,10 @@ export async function claimForStart(input: ClaimForStartInput): Promise<ClaimFor
   if (!raw || !input.agentId || !claims) return null;
   const key = normaliseClaimKey(raw);
   if (!key) return null;
-  const result = claims.claim(input.agentId, input.sessionId, key);
+  const result = claims.claim(input.agentId, input.sessionId, key, undefined, {
+    writer: 'session-start',
+    chatId: input.callerSessionId,
+  });
   if (result.ok || input.args.startAnyway) return null;
   const holder = result.holder.sessionId;
   // The calling chat holds it itself: naming it hands the job on to the new lane, and a
@@ -114,12 +120,13 @@ export async function claimForStart(input: ClaimForStartInput): Promise<ClaimFor
   }
   const stored = await chatTitleOf(holder);
   const title = stored ? (sanitizeIdentity(stored) ?? null) : null;
-  const link = chatMarkdownLink(holder, title);
+  const link = chatRefMarkdownLink(holder, title);
   return {
     running: {
       sessionId: holder,
       title,
       link,
+      ref: dorkReferenceOrNull('chat', holder),
       claim: key,
       status: 'already-running',
       note: `Already running: ${link}, on ${key} since ${result.holder.claimedAt}. Nothing new started. Message that chat instead (a message wakes it), or call again with startAnyway: true for a second chat.`,

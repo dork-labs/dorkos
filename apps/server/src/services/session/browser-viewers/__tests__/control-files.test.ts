@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { controlFixture } from './control-fixture.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 const fixtures: Awaited<ReturnType<typeof controlFixture>>[] = [];
 async function setup(setFiles = vi.fn(async (_files: readonly unknown[]) => undefined)) {
   const f = await controlFixture();

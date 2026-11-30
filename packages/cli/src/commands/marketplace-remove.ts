@@ -1,7 +1,7 @@
 /**
  * CLI handler for `dorkos marketplace remove <name>`.
  *
- * Calls `DELETE /api/marketplace/sources/:name` and prints a one-line
+ * Calls `DELETE /api/marketplace/sources?name=<name>` and prints a one-line
  * confirmation. The endpoint returns 204 No Content on success and 404
  * when the named source is unknown.
  *
@@ -55,7 +55,7 @@ export function parseMarketplaceRemoveArgs(rawArgs: string[]): MarketplaceRemove
  */
 export async function runMarketplaceRemove(args: MarketplaceRemoveArgs): Promise<number> {
   try {
-    await apiCall<void>('DELETE', `/api/marketplace/sources/${encodeURIComponent(args.name)}`);
+    await apiCall<void>('DELETE', `/api/marketplace/sources?name=${encodeURIComponent(args.name)}`);
     console.log(`Removed marketplace '${args.name}'.`);
     return 0;
   } catch (err) {

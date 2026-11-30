@@ -27,6 +27,8 @@
 #     the line and exits 128 + 15, and the wrapper starts nothing.
 #   * IT GIVES THE SLOT BACK when the command ends: success, failure (exit code
 #     kept) and a signal.
+#   * A LONG HOLD IS SEEN: the holder is told at 45 min (overridable), alert
+#     only, and a waiter's notice names the longest hold (Nov 30, a hung test).
 #   * IT READS THE APP'S SETTINGS. `enabled: false` and `slots: 2` in the
 #     config's `runtimes.loadGate` change what a repo job does; the commit gate
 #     and DORKOS_LOAD_GATE_LINE=0 (recorded as `line_off`) never join the line.
@@ -45,7 +47,9 @@ TSX_BIN="$repo_root/node_modules/.bin/tsx"
 unset CI DORKOS_HEAVY_SLOT_HELD DORKOS_HEAVY_LOCK DORKOS_HEAVY_WAIT_SECONDS DORKOS_HEAVY_SLOTS \
   DORKOS_IGNORE_LOAD DORKOS_LOAD_GATE_LINE DORKOS_LOAD_GATE_TSX DORKOS_LOAD_GATE_SLOTS \
   DORKOS_LOAD_GATE_MAX_LOAD DORKOS_LOAD_GATE_HARD_CAP_MINUTES DORKOS_LOAD_GATE_START_SECONDS \
-  DORKOS_LOAD_GATE_IN_TURN DORKOS_LOAD_GATE_TURN_FILE CI_STEWARD_TIMINGS_FILE CI_STEWARD_RUN_ID
+  DORKOS_LOAD_GATE_IN_TURN DORKOS_LOAD_GATE_TURN_FILE CI_STEWARD_TIMINGS_FILE CI_STEWARD_RUN_ID \
+  DORKOS_LOAD_GATE_CALLER_NODE_PATH DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET \
+  DORKOS_LOAD_GATE_HOLD_ALERT_MINUTES DORKOS_LOAD_GATE_HOLD_ALERT_EVERY_MINUTES
 export DORKOS_HEAVY_LOADAVG_CMD='echo 0.00'
 export DORKOS_LOAD_GATE_LOAD=0
 export DORKOS_LOAD_GATE_POLL_MS=200
@@ -402,6 +406,61 @@ check_lacks 'DORKOS_LOAD_GATE_LINE=0 keeps a job out of the line' 'waiting in' "
 check_contains 'and it ran' 'line-off' "$out"
 check_contains 'and the opt-out is recorded as line_off' '"o":"line_off"' "$(cat "$notes")"
 wait "$app_pid" 2>/dev/null
+
+echo ""
+echo "== a holder is told when it keeps its slot too long (alert only) =="
+
+fresh
+export DORKOS_LOAD_GATE_HOLD_ALERT_MINUTES=0.02 DORKOS_LOAD_GATE_HOLD_ALERT_EVERY_MINUTES=10
+out=$(bash "$LOCK" --job bash -c 'sleep 3; echo held-ran' 2>&1)
+check_eq 'the long holder still exits 0' 0 "$?"
+check_contains 'it ran to the end: the alert stops nothing' 'held-ran' "$out"
+check_contains 'the holder is told it has held its slot' 'job has held a heavy-job slot for' "$out"
+check_contains 'and what to do if it is stuck' 'If it is stuck rather than working, stop it' "$out"
+check_eq 'told once, then not again until the repeat' 1 "$(grep -c 'has held a heavy-job slot' <<<"$out")"
+check_eq 'nothing is left in the line' 0 "$(leftovers)"
+unset DORKOS_LOAD_GATE_HOLD_ALERT_MINUTES DORKOS_LOAD_GATE_HOLD_ALERT_EVERY_MINUTES
+
+fresh
+out=$(bash "$LOCK" --job bash -c 'echo quick-ran' 2>&1)
+check_lacks 'a short hold is never alerted' 'has held a heavy-job slot' "$out"
+
+echo ""
+echo "== a waiter sees how long the slot has been held =="
+
+fresh
+export DORKOS_LOAD_GATE_SLOTS=1
+start_app_job sleep 4
+await_slot || not_ok "the app's job never took its slot"
+# Its marker says it took the slot 125 minutes ago (the file stays fresh, so it still counts as running).
+slot_file=$(find "$DORKOS_LOAD_GATE_DIR" -maxdepth 1 -name 'slot-*.json' | head -n 1)
+back=$(($(date +%s) * 1000 - 125 * 60000))
+node -e 'const fs=require("fs");const [f,t]=process.argv.slice(1);const m=JSON.parse(fs.readFileSync(f,"utf8"));m.acquiredAt=Number(t);fs.writeFileSync(f,JSON.stringify(m));' "$slot_file" "$back"
+out=$(bash "$LOCK" --job bash -c 'echo after-ran' 2>&1)
+check_contains 'the waiting notice names the longest hold' 'the longest held 125 min' "$out"
+check_contains 'and the waiter still runs once the slot is free' 'after-ran' "$out"
+wait "$app_pid" 2>/dev/null
+unset DORKOS_LOAD_GATE_SLOTS
+
+echo ""
+echo "== the command gets its caller's NODE_PATH, not pnpm's tsx shim's (DOR-5530) =="
+
+# The helper runs through node_modules/.bin/tsx, which exports NODE_PATH; the
+# command must see exactly what its caller had, unset included.
+fresh
+# shellcheck disable=SC2016 # ${NODE_PATH-...} expands in the gated command, not here
+out=$(env -u NODE_PATH bash "$LOCK" --job bash -c 'echo "node-path=${NODE_PATH-<unset>}"' 2>&1)
+check_eq 'a job with no NODE_PATH still exits 0' 0 "$?"
+check_contains 'a caller with no NODE_PATH gives the command none' 'node-path=<unset>' "$out"
+check_eq 'nothing is left in the line' 0 "$(leftovers)"
+
+fresh
+# shellcheck disable=SC2016 # ${NODE_PATH-...} expands in the gated command, not here
+out=$(NODE_PATH=/caller/own/path bash "$LOCK" --job bash -c 'echo "node-path=${NODE_PATH-<unset>}"' 2>&1)
+check_eq 'a job with a NODE_PATH still exits 0' 0 "$?"
+check_contains "a caller's NODE_PATH reaches the command unchanged" 'node-path=/caller/own/path' "$out"
+check_lacks 'the carrier variables never reach the command' 'DORKOS_LOAD_GATE_CALLER' \
+  "$(NODE_PATH=/x bash "$LOCK" --job env 2>&1)"
 
 echo ""
 printf '%s passed, %s failed\n' "$pass" "$fail"

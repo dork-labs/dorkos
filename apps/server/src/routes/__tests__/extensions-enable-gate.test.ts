@@ -5,7 +5,7 @@
  *
  * `extensions.enabled` and `extensions.disabled` are `operator-only` in
  * `config-write-policy.ts`, so `PATCH /api/config` and the `config_patch`
- * operator tool both refuse an agent the write. `POST /api/extensions/:id/enable`
+ * operator tool both refuse an agent the write. `PUT /api/extensions/:id/enabled`
  * and `/disable` write the same two leaves through `ExtensionManager` — a
  * purpose-built writer, which is allowed, on the bargain that the writer's own
  * door carries the gate. That door ran nothing at all, which is the defect this
@@ -78,6 +78,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ExtensionRecord, ExtensionRecordPublic } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { findOperatorOnlyPaths } from '../../services/core/operator/config-write-policy.js';
 
 const fixtureTarget = swappableServer();
@@ -135,7 +136,8 @@ describe('who may turn an extension on or off', () => {
     updateCwd: ReturnType<typeof vi.fn>;
   };
   /** Stands in for `sessionGate`'s resolved user, when login is on. */
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
   /** Every Activity event the router emitted during one case. */
   let emitted: Array<{ actorType: string; actorLabel: string }>;
 
@@ -175,25 +177,32 @@ describe('who may turn an extension on or off', () => {
       updateCwd: vi.fn().mockResolvedValue({ added: [], removed: [] }),
     };
 
+    const activity = {
+      emit: vi.fn(async (event: { actorType: string; actorLabel: string }) => {
+        emitted.push(event);
+      }) as never,
+    };
     fixtureTarget.mount(
       honoGroupListener(
-        {
-          path: '/api/extensions',
-          routes: createExtensionsRoutes({
-            manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-            dorkHome: DORK_HOME,
-            getCwd: () => null,
-            // Wired so the refusal cases can assert what the FEED was told, not
-            // only what the config holds. A route that refused the write but
-            // still recorded "You turned this on" would pass every other
-            // assertion in this file (DOR-1801).
-            activity: {
-              emit: vi.fn(async (event: { actorType: string; actorLabel: string }) => {
-                emitted.push(event);
-              }) as never,
-            },
-          }),
-        },
+        [
+          {
+            path: '/api/extensions',
+            routes: createExtensionsRoutes({
+              manager: manager as unknown as Parameters<
+                typeof createExtensionsRoutes
+              >[0]['manager'],
+              dorkHome: DORK_HOME,
+              getCwd: () => null,
+              // Wired so the refusal cases can assert what the FEED was told, not
+              // only what the config holds. A route that refused the write but
+              // still recorded "You turned this on" would pass every other
+              // assertion in this file (DOR-1801).
+              activity,
+            }),
+          },
+          // Turning one off is on the capability mount, behind the same bar (DOR-4978).
+          { path: '/', routes: extensionDoorRoutes(manager as never, { activity }) },
+        ],
         {
           before: async (c, next) => {
             if (signedInUser) c.set('user', signedInUser as never);
@@ -221,7 +230,7 @@ describe('who may turn an extension on or off', () => {
   describe('an agent that names itself', () => {
     it('CANNOT turn an extension on, and nothing is written', async () => {
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send({});
 
@@ -241,7 +250,7 @@ describe('who may turn an extension on or off', () => {
       state.extensions = { ...state.extensions, enabled: ['my-ext'] };
 
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/disable')
+        .delete('/api/extensions/my-ext/enabled')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send({});
 
@@ -260,7 +269,7 @@ describe('who may turn an extension on or off', () => {
       state.extensions = { enabled: [], disabled: ['my-ext'], approvedToRun: ['my-ext'] };
 
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send({});
 
@@ -274,7 +283,7 @@ describe('who may turn an extension on or off', () => {
       signedInUser = { userId: 'u1', credential: 'cookie' };
 
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send({});
 
@@ -287,7 +296,7 @@ describe('who may turn an extension on or off', () => {
 
   describe('a caller that strips its agent header', () => {
     it('IS ALLOWED while login is off — the documented residual, not an oversight', async () => {
-      const res = await request(fixtureServer).post('/api/extensions/my-ext/enable').send({});
+      const res = await request(fixtureServer).put('/api/extensions/my-ext/enabled').send({});
 
       expect(res.status).toBe(200);
       expect(state.extensions.enabled).toEqual(['my-ext']);
@@ -301,7 +310,7 @@ describe('who may turn an extension on or off', () => {
       state.authEnabled = true;
       signedInUser = undefined;
 
-      const res = await request(fixtureServer).post('/api/extensions/my-ext/enable').send({});
+      const res = await request(fixtureServer).put('/api/extensions/my-ext/enabled').send({});
 
       // 403 rather than 401: the answer is "only a person signed in to DorkOS
       // can change this", which is true of an unauthenticated caller and of one
@@ -314,9 +323,9 @@ describe('who may turn an extension on or off', () => {
 
     it('is REFUSED with login on when it holds only an API key', async () => {
       state.authEnabled = true;
-      signedInUser = { userId: 'u1', credential: 'api-key' };
+      signedInUser = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
 
-      const res = await request(fixtureServer).post('/api/extensions/my-ext/enable').send({});
+      const res = await request(fixtureServer).put('/api/extensions/my-ext/enabled').send({});
 
       // An API key is something a program can hold. A session cookie is the one
       // signal a header-stripping caller cannot fake.
@@ -327,7 +336,7 @@ describe('who may turn an extension on or off', () => {
 
   describe('a person in the app', () => {
     it('turns an extension on with one click while login is off', async () => {
-      const res = await request(fixtureServer).post('/api/extensions/my-ext/enable').send({});
+      const res = await request(fixtureServer).put('/api/extensions/my-ext/enabled').send({});
 
       expect(res.status).toBe(200);
       expect(manager.enable).toHaveBeenCalledWith('my-ext');
@@ -342,7 +351,7 @@ describe('who may turn an extension on or off', () => {
       signedInUser = { userId: 'u1', credential: 'cookie' };
       state.extensions = { ...state.extensions, enabled: ['my-ext'] };
 
-      const res = await request(fixtureServer).post('/api/extensions/my-ext/disable').send({});
+      const res = await request(fixtureServer).delete('/api/extensions/my-ext/enabled').send({});
 
       expect(res.status).toBe(200);
       expect(state.extensions.disabled).toEqual(['my-ext']);
@@ -352,7 +361,7 @@ describe('who may turn an extension on or off', () => {
       // The positive control for the origin bar: a bar that refused everything
       // would pass every case above and lock the person out of their own app.
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('origin', `http://localhost:${TRUSTED_PORT}`)
         .send({});
 
@@ -370,7 +379,7 @@ describe('who may turn an extension on or off', () => {
   describe('a page on another site, posting through the person browser', () => {
     it('is refused on enable, and nothing is written', async () => {
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('origin', 'https://evil.example')
         .send({});
 
@@ -383,7 +392,7 @@ describe('who may turn an extension on or off', () => {
       state.extensions = { ...state.extensions, enabled: ['my-ext'] };
 
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/disable')
+        .delete('/api/extensions/my-ext/enabled')
         .set('origin', 'https://evil.example')
         .send({});
 
@@ -398,7 +407,7 @@ describe('who may turn an extension on or off', () => {
       signedInUser = { userId: 'u1', credential: 'cookie' };
 
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('origin', 'https://evil.example')
         .send({});
 
@@ -411,7 +420,7 @@ describe('who may turn an extension on or off', () => {
       // attacker sets, so the bar would skip itself. The allowlist has to be the
       // server's own — `middleware/mcp-origin.ts` names this attack outright.
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('host', 'evil.example')
         .set('origin', 'http://evil.example')
         .send({});
@@ -422,7 +431,7 @@ describe('who may turn an extension on or off', () => {
 
     it('is not fooled by a host that merely starts with a trusted one', async () => {
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/enable')
+        .put('/api/extensions/my-ext/enabled')
         .set('origin', `http://localhost:${TRUSTED_PORT}.evil.example`)
         .send({});
 
@@ -447,7 +456,7 @@ describe('who may turn an extension on or off', () => {
       expect(list.status).toBe(200);
 
       const reload = await request(fixtureServer)
-        .post('/api/extensions/reload')
+        .post('/api/extensions/rescans')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send({});
       expect(reload.status).toBe(200);

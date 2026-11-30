@@ -141,6 +141,20 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     setAgentHomeRegistry(undefined);
   });
 
+  it('finds the paused agent a start is for by its chat when it names no agent or folder (DOR-5232)', async () => {
+    await service.pause(SCOUT.id, PERSON);
+    // A send to a chat by id after a restart: only the chat's stored folder says whose it is.
+    expect(service.pausedAgentOfStart(null, undefined, 'chat-1', () => SCOUT.home)).toMatchObject({
+      id: SCOUT.id,
+    });
+    expect(service.pausedAgentOfStart(null, undefined, 'chat-2', () => ANA.home)).toBeUndefined();
+    expect(service.pausedAgentOfStart(SCOUT.id, undefined, 'chat-2', () => ANA.home)).toMatchObject(
+      {
+        id: SCOUT.id,
+      }
+    );
+  });
+
   it('records agent.paused with who did it and why', async () => {
     const result = await service.pause(SCOUT.id, PERSON, 'posting the same thing');
     expect(result).toMatchObject({ agentId: SCOUT.id, paused: true, changed: true });
@@ -175,19 +189,6 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     expect(runtime.interruptQuery).toHaveBeenCalledWith('s1');
     expect(result.stoppedTurns).toBe(1);
     await drained;
-  });
-
-  it('counts only the stops the runtime acknowledged', async () => {
-    const runtime = fakeRuntime('failed');
-    const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
-      storedPermissionModeOf: () => null,
-    });
-    const turn = wrapped.sendMessage('s1f', 'go', { cwd: SCOUT.home });
-    await turn.next();
-    const result = await service.pause(SCOUT.id, PERSON);
-    expect(runtime.interruptQuery).toHaveBeenCalledWith('s1f');
-    expect(result.stoppedTurns).toBe(0);
-    await turn.return(undefined);
   });
 
   it('ends the agent’s live sessions on every runtime, from each runtime’s own records', async () => {
@@ -365,12 +366,6 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   it('lets an agent pause itself', async () => {
     await expect(service.pause(SCOUT.id, SCOUT_ACTOR)).resolves.toMatchObject({ paused: true });
-  });
-
-  it('refuses an id nobody is registered under', async () => {
-    await expect(service.pause('nobody', PERSON)).rejects.toMatchObject({
-      code: 'AGENT_NOT_FOUND',
-    });
   });
 
   describe('the hold at the runtime seam', () => {

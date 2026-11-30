@@ -2,7 +2,8 @@
  * Workbench embedded-browser serving routes (DOR-216, DOR-1260;
  * ADR 260708-185519).
  *
- * Four routes:
+ * Three routes; the port check is `workbench.check_port` on the capability mount
+ * (`services/core/runtime-doors/port-check-capability.ts`, DOR-4978):
  * - `POST /api/workbench/sign` — mint what the embedded browser needs to load a
  *   target (auth-gated by the app-wide session gate). A `serve` request gets a
  *   short-lived signed URL into the static route below, after its cwd is checked
@@ -10,9 +11,6 @@
  *   for that dev-server port and returns its bootstrap URL — a whole origin of
  *   its own, because a dev server served under a path prefix cannot resolve its
  *   own root-absolute assets. See `services/workbench-serve/preview-listener.ts`.
- * - `POST /api/workbench/probe` — report whether a loopback port has a server on
- *   it, so the browser can explain a dead port instead of framing it. Auth-gated
- *   like `/sign`, and loopback-pinned: the body carries a port and nothing else.
  * - `POST /api/workbench/bridge` — whether DorkOS added its frame scripts to a
  *   page it served, and why not (DOR-3131). Auth-gated like `/sign`.
  * - `GET /api/workbench/serve/:token/:splat{.+}` — statically serve a local file from
@@ -34,13 +32,12 @@ import fs from 'fs/promises';
 import path from 'path';
 import {
   WorkbenchBridgeStatusRequestSchema,
-  WorkbenchProbeRequestSchema,
   WorkbenchSignRequestSchema,
 } from '@dorkos/shared/schemas';
 import { validateBoundary, BoundaryError } from '../lib/boundary.js';
 import { boundaryProblem } from '../http/problems/boundary-refusal.js';
 import { logger } from '../lib/logger.js';
-import { protectedPathRefusal } from '../services/runtimes/shared/policy/protected-file-guard.js';
+import { protectedPathRefusal } from '../services/core/protected-paths/protected-file-guard.js';
 import { isPersonalComputer } from '../services/core/server-role/role-checks.js';
 import { WORKBENCH } from '../config/constants.js';
 import { injectFrameScripts } from '../services/workbench-serve/frame-inject.js';
@@ -54,7 +51,6 @@ import {
   WorkbenchTokenError,
   PreviewPortExhaustedError,
   previewListeners,
-  probeLoopbackPort,
   PREVIEW_BOOTSTRAP_PARAM,
   frameBridgeLedger,
   servedFileKey,
@@ -214,30 +210,6 @@ async function signPreview(c: Context<ApiEnv>, port: number) {
     url: `http://${authority}:${listenPort}/?${PREVIEW_BOOTSTRAP_PARAM}=${token}`,
   });
 }
-
-/**
- * `POST /api/workbench/probe` — report whether a loopback port has a server on
- * it. Auth-gated like `/sign` (only an authenticated caller can ask this machine
- * what it is running), and loopback-pinned like the proxy: the body carries a
- * port and nothing else, so there is no host to point elsewhere.
- *
- * The embedded browser calls this before framing a dev server, so a port with
- * nothing on it becomes a sentence the user can act on instead of a blank frame.
- */
-router.post('/probe', async (c) => {
-  const parsed = WorkbenchProbeRequestSchema.safeParse(readJsonBody(c));
-  if (!parsed.success) {
-    return validationProblem(c, parsed.error);
-  }
-  // A hub's own ports are not the person's, so it does not say. The browser
-  // then asks for a preview anyway, which a hub answers as a tunnel would.
-  // An agent computer's ports are nobody's to look at either.
-  if (!isPersonalComputer()) {
-    return problem(c, 'conflict', { detail: 'This computer doesn’t look for dev servers.' });
-  }
-  const listening = await probeLoopbackPort(parsed.data.port);
-  return c.json({ listening });
-});
 
 /**
  * `POST /api/workbench/bridge` — whether DorkOS added its frame scripts the last

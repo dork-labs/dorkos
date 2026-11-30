@@ -36,7 +36,7 @@ import type {
   SessionContextUsage,
   SessionLifecycle,
 } from '@dorkos/shared/session-stream';
-import { deriveSessionActivity } from './activity/derive-activity.js';
+import { deriveSessionActivity } from '@dorkos/shared/session-activity';
 
 import type { HistoryMessage, PendingInteractionDTO, TaskItem } from '@dorkos/shared/types';
 import type { QueuedMessage, SessionLimit } from '@dorkos/shared/schemas';
@@ -49,6 +49,7 @@ import {
 import { withToolApprovalCode } from '../core/approvals/model/tool-approval-binding.js';
 import { listPendingInteractions, pendingInteractionEntry } from './pending-interactions.js';
 import { coldStatus, mergeBaseContextUsage } from './projector/cold-status.js';
+import { fanOutStatusChange, type ProjectorStatusUpdate } from './projector/status-change.js';
 import { RunningTaskDetails, staleUnlessLive } from './projector/running-tasks.js';
 import type { SessionDebugCounters } from './session-debug-counters.js';
 import { logger } from '../../lib/logger.js';
@@ -59,7 +60,7 @@ import { devtoolsCaptureStore } from './devtools-capture-store.js';
 import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import type { SessionEventStore } from './session-event-store.js';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
-import { getChatMessageStore } from './chat-messages/chat-message-store.js';
+import { chatRowsPort } from './chat-rows/chat-rows-port.js';
 import { aliasTurnLevel } from '../core/turn-power/turn-levels.js';
 import { getStagedContextStore } from './staged-context-store.js';
 import { getSessionLimitStore, withSessionLimitStore } from './fleet/session-limit-store.js';
@@ -209,6 +210,10 @@ const EVENTS_OUTSIDE_THE_TURN: ReadonlySet<SessionEvent['type']> = new Set([
   //   `spin-off-chats` §6), for the same reason `queue_update` is here: it is
   //   about the chat, not the words of the turn running in it.
   'chat_activity',
+  // - **`run_update`** is the run record's word on the chat's runs (spec
+  //   `turns-survive-restarts` §4.6), whole every time like `queue_update`, and
+  //   for its reason: a stale copy replayed inside a turn would undo a fresh one.
+  'run_update',
 ]);
 
 /**
@@ -282,67 +287,21 @@ interface TrackedInteraction {
  */
 type Waiter = (event: SessionEvent | typeof TERMINATED) => void;
 
-/**
- * A lifecycle-bearing status update fanned out to global listeners (the
- * session-list broadcaster turns these into `session_status` events on
- * `/api/events`, which drive the sidebar's liveness indicators).
- */
-export interface ProjectorStatusUpdate {
-  /** The id the projector is CURRENTLY registered under (canonical post-rekey). */
-  sessionId: string;
-  /** Working directory of the session, when known — lets clients group liveness per agent. */
-  cwd: string | undefined;
-  /**
-   * On a rekey re-announce only: the request UUID this projector streamed
-   * under before the canonical id resolved. Listeners must retire any state
-   * held under it — pre-rekey transitions fanned out under that id, and no
-   * removal event will ever follow for it.
-   */
-  retiredSessionId?: string;
-  /** A copy of the full projected status. */
-  status: SessionStatus;
-}
-
-/** Listener invoked whenever any projector's `lifecycle` transitions. */
-type StatusChangeListener = (update: ProjectorStatusUpdate) => void;
-
-/** Global lifecycle-transition listeners (registry-level, not per-projector). */
-const statusChangeListeners = new Set<StatusChangeListener>();
-
-/**
- * Register a listener invoked whenever ANY session's projected `lifecycle`
- * transitions (idle/streaming/blocked/error/interrupted). Notification is
- * lifecycle-gated deliberately: per-chunk `status_change` deltas (output-token
- * counts) do NOT fan out, so listeners see only the infrequent transitions the
- * sidebar actually renders.
- *
- * @param listener - Receives the projector's current id, cwd (when known), and status.
- * @returns Unsubscribe function.
- */
-export function onProjectorStatusChange(listener: StatusChangeListener): () => void {
-  statusChangeListeners.add(listener);
-  return () => statusChangeListeners.delete(listener);
-}
+export { onProjectorStatusChange, type ProjectorStatusUpdate } from './projector/status-change.js';
 
 /** Fan a projector's current status to all global listeners (throw-isolated). */
-function notifyStatusChange(projector: SessionStateProjector, retiredSessionId?: string): void {
-  if (statusChangeListeners.size === 0) return;
-  const update: ProjectorStatusUpdate = {
+function notifyStatusChange(
+  projector: SessionStateProjector,
+  retiredSessionId?: string,
+  turnRef?: number
+): void {
+  fanOutStatusChange(() => ({
     sessionId: projector.sessionId,
     cwd: projector.cwd,
     ...(retiredSessionId !== undefined && { retiredSessionId }),
+    ...(turnRef !== undefined && { turnRef }),
     status: projector.getStatus(),
-  };
-  for (const listener of statusChangeListeners) {
-    try {
-      listener(update);
-    } catch (err) {
-      logger.warn('[SessionStateProjector] status-change listener threw', {
-        sessionId: update.sessionId,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
+  }));
 }
 
 /**
@@ -673,6 +632,8 @@ export class SessionStateProjector {
     const event = guardEventSize({ ...raw, seq: ++this.counter } as SessionEvent);
     // Capture before project(): applyStatusChange replaces the status object.
     const lifecycleBefore = this.status.lifecycle;
+    // The turn this event belongs to, read before a `turn_end` closes it.
+    const turnRef = this.inProgressTurn?.[0]?.seq;
     const activityBefore = this.status.activity;
     const limitSinceBefore = this.status.limit?.since;
     // Capture the completing turn BEFORE project() clears inProgressTurn, so a
@@ -710,7 +671,7 @@ export class SessionStateProjector {
     // 3. A NEW activity — throttled, because a chatty turn starts tools far
     //    faster than anybody can read them.
     if (this.status.lifecycle !== lifecycleBefore) {
-      this.announceNow();
+      this.announceNow(turnRef);
     } else if (activityBefore !== undefined && this.status.activity === undefined) {
       this.announceActivityNow();
     } else if (this.status.activity !== activityBefore) {
@@ -737,10 +698,12 @@ export class SessionStateProjector {
    * rate-limit tool churn, and a lifecycle transition is not tool churn: charging
    * it against the same budget delayed the FIRST tool of every turn by the full
    * window, because `turn_start` had just spent it.
+   *
+   * @param turnRef - The turn the transition belongs to (see `ProjectorStatusUpdate.turnRef`).
    */
-  private announceNow(): void {
+  private announceNow(turnRef?: number): void {
     this.cancelActivityFlush();
-    notifyStatusChange(this);
+    notifyStatusChange(this, undefined, turnRef);
   }
 
   /** Announce an activity change now, and re-arm the throttle from this moment. */
@@ -1349,9 +1312,7 @@ export class SessionStateProjector {
     // `BLOCKING_INTERACTION_EVENT_TYPES` is the one list — the Telegram
     // adapter stops its typing indicator off the same predicate
     // (`adapters/telegram/outbound.ts`), so the two cannot drift.
-    if (!isBlockingInteractionEvent(event)) {
-      return;
-    }
+    if (!isBlockingInteractionEvent(event)) return;
     const id = event.id;
     const entry = pendingInteractionEntry(event);
     this.interactions.set(id, entry);
@@ -1416,7 +1377,7 @@ export class SessionStateProjector {
    */
   resolveInteraction(
     interactionId: string,
-    resolution?: 'approved' | 'denied' | 'answered',
+    resolution?: 'approved' | 'denied' | 'answered' | 'cancelled',
     opts?: { reasonGiven?: boolean; answeredBy?: string }
   ): void {
     if (!this.interactions.has(interactionId)) return;
@@ -1558,9 +1519,13 @@ export class SessionStateProjector {
     for (const settle of [...this.turnSettledWaiters]) settle();
   }
 
-  /** Lifecycle to settle into when a turn ends: blocked if interactions remain. */
+  /**
+   * Lifecycle to settle into when a turn ends: blocked if an ask is still
+   * pending. Bounded by expiry like every other reader, so a stranded entry
+   * cannot latch every later turn at `blocked` (DOR-3202).
+   */
   private deriveIdleLifecycle(): SessionLifecycle {
-    return this.interactions.size > 0 ? 'blocked' : 'idle';
+    return this.hasPendingInteractions() ? 'blocked' : 'idle';
   }
 
   /**
@@ -1937,7 +1902,7 @@ export class SessionStateProjector {
    * drift apart.
    */
   private readQueue(): QueuedMessage[] {
-    return getMessageQueueStore()?.list(this._sessionId).map(toQueuedMessage) ?? [];
+    return getMessageQueueStore()?.listShown(this._sessionId).map(toQueuedMessage) ?? [];
   }
 
   /**
@@ -2663,7 +2628,7 @@ export function rekeyProjector(oldId: string, newId: string): void {
     // And what chats sent this one, or sent from it: the Sent cards, the
     // senders on its received messages, and its read cursors (spec
     // `spin-off-chats`).
-    getChatMessageStore()?.rekeySession(fromId, newId);
+    chatRowsPort()?.rekeySession(fromId, newId);
     // The level the turn under the old id ran at, so a chat message this chat
     // sends under its new id carries that level and not the runtime's default.
     aliasTurnLevel(fromId, newId);

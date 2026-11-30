@@ -20,25 +20,25 @@
  *
  * @vitest-environment node
  */
-import { describe, it, expect, vi } from 'vitest';
-import express from 'express';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import request, { type Response } from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-
-vi.mock('../../../../env.js', () => ({
-  env: { DORKOS_PORT: 4242, MCP_API_KEY: undefined },
-}));
-vi.mock('../../../../lib/version.js', () => ({ SERVER_VERSION: 'test', IS_DEV_BUILD: false }));
-vi.mock('../../../../lib/logger.js', () => ({
-  logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
-}));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
 import { createExternalMcpServer } from '../../mcp-server.js';
+import { createApiApp } from '../../../../http/api-chain.js';
+import { frontDoorListener } from '../../../../http/front-door.js';
+import { createMcpRoutes } from '../../../../routes/mcp.js';
+import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js';
+import { initConfigManager } from '../../config-manager.js';
+import { rotateMcpLocalToken } from '../../auth/mcp-local-token.js';
 import { handRegisteredInSessionTools } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
-import type { McpToolDeps } from '../../../runtimes/claude-code/mcp-tools/types.js';
+import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
 
 /**
@@ -48,15 +48,16 @@ import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mc
  * minimal fixture would silently compare a fraction of the surface and pass. Only
  * registration is exercised here, never a handler, so opaque stubs are enough.
  */
-function createFullDeps(): McpToolDeps {
+function createFullDeps(): AgentToolDeps {
   const stub = {} as never;
   return {
     transcriptReader: {
       listSessions: vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
     taskStore: stub,
+    tasksReach: createTaskToolReach(),
     relayCore: stub,
     adapterManager: stub,
     traceStore: stub,
@@ -98,24 +99,32 @@ function parseResponse(res: Response): JsonRpcMessage {
   return res.body as JsonRpcMessage;
 }
 
+let dorkHome: string;
+let localToken: string;
+
+// The production `/mcp` mount: the `/api` chain, then the endpoint's own gates
+// (origin, on/off switch, credential, rate limit) in front of the server.
+beforeAll(() => {
+  dorkHome = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-surface-parity-'));
+  initConfigManager(dorkHome);
+  localToken = rotateMcpLocalToken(dorkHome);
+  const app = createApiApp({ admission: new MainRequestAdmission() });
+  app.route(
+    '/mcp',
+    createMcpRoutes(() => createExternalMcpServer(createFullDeps(), createMarketplaceDeps()))
+  );
+  requestTarget.mount(frontDoorListener(app));
+});
+
+afterAll(() => {
+  fs.rmSync(dorkHome, { recursive: true, force: true });
+});
+
 /** Every tool the live external `/mcp` server advertises. */
 async function fetchExternalTools(): Promise<ToolListEntry[]> {
-  const app = express();
-  app.use(express.json());
-  app.post('/mcp', async (req, res) => {
-    const server = createExternalMcpServer(createFullDeps(), createMarketplaceDeps());
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-    res.on('close', () => {
-      transport.close().catch(() => {});
-      server.close().catch(() => {});
-    });
-  });
-
-  requestTarget.mount(app);
   const res = await request(requestTarget.server)
     .post('/mcp')
+    .set('Authorization', `Bearer ${localToken}`)
     .set('Content-Type', 'application/json')
     .set('Accept', 'application/json, text/event-stream')
     .send({ jsonrpc: '2.0', method: 'tools/list', id: 1 });
@@ -131,8 +140,9 @@ describe('in-session and external MCP surface parity', () => {
     const externalByName = new Map(external.map((tool) => [tool.name, tool]));
     const shared = inSession.filter((tool) => externalByName.has(tool.name));
     // A fixture that stopped building one of the two servers would otherwise pass
-    // by comparing nothing at all.
-    expect(shared.length).toBeGreaterThan(30);
+    // by comparing nothing at all. The floor falls as groups become capabilities (C9a,
+    // C9b), which the registry projects onto both servers from one declaration.
+    expect(shared.length).toBeGreaterThan(0);
 
     const mismatches: string[] = [];
     for (const tool of shared) {
@@ -158,8 +168,10 @@ describe('in-session and external MCP surface parity', () => {
   });
 
   it('keeps the in-session-only tools off the external server', async () => {
-    // Two tools are deliberately in-session-only, and nothing external-only
-    // exists. Pinned so neither half of that changes by accident.
+    // No hand tool is in-session-only any more, and nothing external-only exists.
+    // Pinned so neither half of that changes by accident. The last two,
+    // `relay_notify_user` and `binding_list_sessions`, are capabilities declaring
+    // `servers: ['in-session']` (C9b), pinned in `relay/agent-tools/__tests__/relay-message-d4.test.ts`.
     //
     // It used to be fifteen. Thirteen of them — `control_ui`, `get_ui_state` and
     // every `browser_*` verb — are `ui` CAPABILITIES now (spec
@@ -171,10 +183,7 @@ describe('in-session and external MCP surface parity', () => {
     const external = new Set((await fetchExternalTools()).map((tool) => tool.name));
     const inSession = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
 
-    expect([...inSession].filter((name) => !external.has(name)).sort()).toEqual([
-      'binding_list_sessions',
-      'relay_notify_user',
-    ]);
+    expect([...inSession].filter((name) => !external.has(name)).sort()).toEqual([]);
   });
 
   it('keeps browser and UI control verbs session-only, with the two declared document operations external', async () => {

@@ -52,6 +52,22 @@ export type ActionConsent = 'third-party-code' | 'standing-grant';
 export type McpServerId = 'in-session' | 'external';
 
 /**
+ * What an API operation promises an outside caller (ADR `261123-170832`),
+ * carried as `x-stability` on every operation in the OpenAPI document:
+ *
+ * - `stable`: meant for outside callers. It changes only by a breaking change
+ *   that fixes every caller in the repo and says so in the changelog.
+ * - `preview`: new or still being reshaped. Published, with a note that it may
+ *   change in any release.
+ * - `internal`: only DorkOS's own app, command line or desktop app calls it.
+ *   Served, but left out of the published document and the site.
+ */
+export const API_STABILITIES = ['stable', 'preview', 'internal'] as const;
+
+/** One of {@link API_STABILITIES}. */
+export type ApiStability = (typeof API_STABILITIES)[number];
+
+/**
  * HTTP methods a capability's `http` surface can project into OpenAPI.
  * Lowercase to match the OpenAPI document's path-item method keys.
  */
@@ -73,14 +89,21 @@ export type JsonSchema = Record<string, unknown>;
  * `marketplace_recommend` / `marketplace_install` are `openWorldHint: true`
  * while their tier-mates are `false`; `update_agent` / `config_patch` are
  * `idempotentHint: true` while `marketplace_install` / `marketplace_create_package`
- * are `false`. A capability carries only these two overrides — the other two
- * MCP hints are derived from tier by the adapter (see {@link McpSurface}).
+ * are `false`. A capability carries these two overrides, plus a `destructiveHint`
+ * that may only raise; the other hints are derived from tier by the adapter
+ * (see {@link McpSurface}).
  */
 export interface McpToolHints {
   /** Whether the tool touches an external, open world (e.g. a remote fetch). */
   openWorldHint?: boolean;
   /** Whether repeat calls with the same args converge (no cumulative effect). */
   idempotentHint?: boolean;
+  /**
+   * Mark a tool below the `destructive` tier destructive to an MCP client anyway, as a
+   * hand tool's preset did (`binding_delete`, C9b). It may only RAISE the hint: compose
+   * refuses any other value (Security S1), and a `destructive` tier is destructive already.
+   */
+  destructiveHint?: true;
 }
 
 /**
@@ -102,7 +125,7 @@ export interface McpSurface {
   /** Which MCP servers advertise this tool. */
   servers: McpServerId[];
   /**
-   * When `true`, this tool is derived into `READ_ONLY_MCP_TOOL_NAMES` — the set
+   * When `true`, this tool is derived into the server's tokenless read set — the set
    * reachable without the local token in login-off mode. Only ever set on
    * `observe`-tier tools; mutating tools must omit it.
    */
@@ -113,6 +136,24 @@ export interface McpSurface {
    * idempotent both `false`). See {@link McpToolHints}.
    */
   annotations?: McpToolHints;
+  /**
+   * `'drop'` lists and parses the input without `.strict()`, so an argument the
+   * tool does not know is dropped rather than refused. Only the tools that moved
+   * off the hand gate declare it (spec `computer-side-starts-alone` §5.1): their
+   * hand form dropped unknown arguments, and no call that works may fail.
+   */
+  unknownArguments?: 'drop';
+  /**
+   * `'description'` derives the tool's search hint from its description, as the
+   * hand-registered tools' hints were, instead of from its title. Kept so a
+   * moved tool's hint, which the model reads, stays the same.
+   */
+  searchHintFrom?: 'description';
+  /**
+   * The tool's result carries `structuredContent` and the external server lists
+   * the capability's `output` as its `outputSchema`, as the hand tool did.
+   */
+  structuredOutput?: true;
 }
 
 /**
@@ -130,6 +171,106 @@ export interface CliSurface {
 export type HttpSuccessStatus = 200 | 201 | 202 | 204;
 
 /**
+ * Who may call a capability. `person` means only a person: an agent caller is
+ * refused with `person_only` before the handler runs, inside
+ * `registry.invoke` whatever door it came through, and the capability may not
+ * declare an MCP surface. Absent means anyone the tier gate lets through.
+ */
+export type HttpAudience = 'person';
+
+/** The refusal code a person-only capability answers an agent or program with (`403 person_only` over HTTP). */
+export const PERSON_ONLY_CODE = 'PERSON_ONLY';
+
+/** The sentence a person-only capability refuses an agent or program with. */
+export const PERSON_ONLY_MESSAGE = 'Only a person can do this, not an agent.';
+
+/**
+ * The fixed sentences a person-only capability may refuse an agent with instead of
+ * {@link PERSON_ONLY_MESSAGE}, each naming the tool the agent uses for the same job
+ * ({@link HttpSurface.agentsUse}). Only these are ever sent, so a new one is an edit here.
+ */
+export const PERSON_ONLY_AGENT_HINTS = [
+  'Agents make and change to-dos with todo_add and todo_update.',
+  'Agents change their own promises with todo_promise_update.',
+  'Agents scan for, register and remove agents with mesh_discover, mesh_register and mesh_unregister.',
+  'Agents hide a folder from discovery with mesh_deny.',
+  'Agents read a heartbeat with heartbeat_status.',
+  'Agents stop another chat with chat_stop.',
+] as const;
+
+/** One of {@link PERSON_ONLY_AGENT_HINTS}. */
+export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
+
+/**
+ * The caller bars a capability may declare on its HTTP surface
+ * ({@link HttpSurface.callerBar}). A closed list: each value is one existing
+ * check, run before the handler and before the input is read, on every door.
+ *
+ * - `account-decision`: who may make an account decision about this install's
+ *   connections (`lib/http/account-decision-bar.ts`): a page on a trusted origin,
+ *   never an agent, an approval token or any program credential header, and with
+ *   login on, the owner's own browser session.
+ * - `person`: the person bar the extension and system routes share
+ *   (`lib/http/person-bar.ts`): no page on an origin outside the server's static
+ *   set, never an agent identity or an approval token, and with login on, a
+ *   browser session (so an API key alone is refused). With login off, a caller
+ *   presenting a key and no agent identity passes, as those routes always let it.
+ * - `chat-turn`: only a chat's own live turn, by its verified agent token (`chat-turn-bar.ts`).
+ * - `program`: only a program, by its own verified API key (`program-bar.ts`, DOR-5463):
+ *   `context.caller` names a program. A person in the app, an agent (by its header or
+ *   its token), an approval retry and a browser session are refused with one fixed
+ *   sentence; a session cookie beside a key never gets this far (the gate answers `401`).
+ */
+export type HttpCallerBar = 'account-decision' | 'person' | 'chat-turn' | 'program';
+
+/** The codes the person bar's origin and agent refusals answer with. */
+export type PersonBarCode = 'person_only' | 'operator_only';
+
+/**
+ * What one surface says when the person bar refuses, so the reader is told what
+ * DorkOS did not do and what to do instead. Fixed strings, never chosen at
+ * runtime. A page on another site always reads {@link PERSON_BAR_CROSS_SITE}.
+ */
+export interface PersonBarCopy {
+  /** The code for the origin and agent refusals. */
+  readonly code: PersonBarCode;
+  /**
+   * What the cookie refusal names as the thing being changed, as a noun phrase
+   * that completes "only a person signed in to DorkOS can change …".
+   */
+  readonly subject: string;
+  /** The `detail` for a caller that named itself an agent. */
+  readonly agent: string;
+}
+
+/**
+ * What the person bar tells a page on another site, on every surface. Fixed:
+ * it never repeats the request's `Origin`.
+ */
+export const PERSON_BAR_CROSS_SITE = 'Open this from the DorkOS app.';
+
+/**
+ * The fixed sentences an `account-decision` bar may refuse a signed-in
+ * non-owner with ({@link HttpSurface.ownerOnly}), one per area. Only these are
+ * ever sent, so a new one is an edit here.
+ */
+export const ACCOUNT_DECISION_OWNER_ONLY = [
+  'Only the owner of this DorkOS can manage the connections on its DorkOS account.',
+] as const;
+
+/** One of {@link ACCOUNT_DECISION_OWNER_ONLY}. */
+export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[number];
+
+/**
+ * A check the mount runs before anything else on a path, answering `503` when
+ * the part of DorkOS it names did not start ({@link HttpSurface.precheck}).
+ *
+ * - `connector-store`: the connected-apps store's migration failed, as every
+ *   `/api/connectors` route answered before it moved onto the mount.
+ */
+export type HttpPrecheck = 'connector-store';
+
+/**
  * The HTTP projection of a capability: a route the server serves (the generic
  * capability mount, `routes/capability-http.ts`) and the OpenAPI document
  * describes, both from this one declaration (ADR 261123-170830).
@@ -138,13 +279,19 @@ export type HttpSuccessStatus = 200 | 201 | 202 | 204;
  * path's `{name}` segments (see {@link HttpSurface.params}), the query string
  * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch`, the JSON body.
  *
- * Still to come, each in its own change: the error codes a route may answer,
- * its page shape, its stability and its audience. Each joins this interface as
- * a field of its own.
+ * Still to come, each in its own change: the error codes a route may answer
+ * and its page shape. Each joins this interface as a field of its own.
  */
 export interface HttpSurface {
   /** HTTP method for the route. */
   method: HttpMethod;
+  /**
+   * What the route promises outside callers, emitted as `x-stability`. Absent,
+   * it is `internal` in a route group the document marks internal and
+   * `preview` everywhere else: a route is promised `stable` only by this line.
+   * See {@link ApiStability} and `contributing/api-reference.md`.
+   */
+  stability?: ApiStability;
   /** Route path in OpenAPI form, e.g. `/api/agents/{agentId}/pause`. */
   path: string;
   /**
@@ -165,6 +312,48 @@ export interface HttpSurface {
    * this says.
    */
   success?: HttpSuccessStatus;
+  /**
+   * Only a person may call it (`person`): the dispatcher refuses an agent
+   * caller with `403 person_only` before the handler runs, on this path and on
+   * `POST /api/capabilities/{id}/invoke` alike. See {@link HttpAudience}.
+   */
+  audience?: HttpAudience;
+  /**
+   * For a person-only capability, the sentence its `person_only` refusal says
+   * instead of the generic one: the tool an agent uses for the same job. One of
+   * a fixed list ({@link PERSON_ONLY_AGENT_HINTS}).
+   */
+  agentsUse?: PersonOnlyAgentHint;
+  /**
+   * The caller bar run before the handler, on this path and on `POST
+   * /api/capabilities/{id}/invoke` alike. Declared here, never chosen from the
+   * input or the request, and never with an MCP surface. See {@link HttpCallerBar}.
+   *
+   * - `account-decision` (with `audience: 'person'`): the handler reads the
+   *   server-owned owner as `context.ownerAuthority`.
+   * - `person` (with `audience: 'person'`): it stands in for the audience's own
+   *   check, so with login off a caller with an API key and no agent identity is
+   *   let through. It never gets a person's authority: the handler reads only
+   *   the bar's own pass, `context.personBar`.
+   * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
+   * - `program` (never with an audience): the handler reads `context.caller`, a program.
+   */
+  callerBar?: HttpCallerBar;
+  /**
+   * With `callerBar: 'account-decision'`, the sentence its `owner_only` refusal
+   * says: one of a fixed list ({@link ACCOUNT_DECISION_OWNER_ONLY}).
+   */
+  ownerOnly?: AccountDecisionOwnerOnly;
+  /** With `callerBar: 'person'`, what its refusals say. See {@link PersonBarCopy}. */
+  personCopy?: PersonBarCopy;
+  /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
+  precheck?: HttpPrecheck;
+  /**
+   * Every answer on this path, refusals included, carries `Cache-Control:
+   * no-store`: for an answer about a person's own devices or sign-ins, which
+   * no browser or proxy should keep.
+   */
+  noStore?: true;
 }
 
 /**

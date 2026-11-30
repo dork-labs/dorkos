@@ -83,6 +83,69 @@ describe('connections real HTTP seam', () => {
     expect(captured[0].headers.cookie).toBeUndefined();
     expect(captured[0].headers['x-dorkos-agent']).toBeUndefined();
   });
+  it('lists every page of an agent’s accounts and operations, keeping the first of a repeat', async () => {
+    const urls: string[] = [];
+    const account = (id: string) => ({
+      connectionId: id,
+      toolkit: 'gmail',
+      label: id,
+      status: 'active',
+      custody: 'self-host',
+      reconciliationStatus: 'ready',
+    });
+    const operation = (id: string) => ({
+      operationRevisionId: id,
+      toolkit: 'gmail',
+      operationSlug: `GMAIL_${id}`,
+      toolkitVersion: 'v1',
+      capabilityClassification: 'read',
+      retryPolicy: 'never',
+      inputSchema: {},
+    });
+    const port = await listen((request, response) => {
+      urls.push(request.url ?? '');
+      const url = new URL(request.url ?? '', 'http://x');
+      const second = url.searchParams.get('cursor') === 'next';
+      const body = url.pathname.endsWith('/operations')
+        ? second
+          ? { connectionId: 'c1', operations: [operation('r2'), operation('r3')], nextCursor: null }
+          : {
+              connectionId: 'c1',
+              operations: [operation('r1'), operation('r2')],
+              nextCursor: 'next',
+            }
+        : second
+          ? { connections: [account('c2'), account('c3')], nextCursor: null }
+          : { connections: [account('c1'), account('c2')], nextCursor: 'next' };
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(body));
+    });
+    vi.stubEnv('DORKOS_PORT', String(port));
+    vi.stubEnv('DORKOS_API_KEY', 'program-key');
+    const write = vi.mocked(process.stdout.write);
+
+    expect(await runConnectionsDispatcher(['list', '--agent', 'agent/a', '--json'])).toBe(0);
+    const listed = JSON.parse(String(write.mock.calls.at(-1)?.[0]));
+    expect(listed.connections.map((row: { connectionId: string }) => row.connectionId)).toEqual([
+      'c1',
+      'c2',
+      'c3',
+    ]);
+    expect(await runConnectionsDispatcher(['schema', 'c1', '--agent', 'agent/a', '--json'])).toBe(
+      0
+    );
+    const schema = JSON.parse(String(write.mock.calls.at(-1)?.[0]));
+    expect(schema.connectionId).toBe('c1');
+    expect(
+      schema.operations.map((row: { operationRevisionId: string }) => row.operationRevisionId)
+    ).toEqual(['r1', 'r2', 'r3']);
+    expect(urls).toEqual([
+      '/api/connectors/accessible?agentId=agent%2Fa&limit=200',
+      '/api/connectors/accessible?agentId=agent%2Fa&cursor=next&limit=200',
+      '/api/connectors/accessible/c1/operations?agentId=agent%2Fa&limit=200',
+      '/api/connectors/accessible/c1/operations?agentId=agent%2Fa&cursor=next&limit=200',
+    ]);
+  });
   it('distinguishes requester-safe review lifecycle outcomes over real HTTP', async () => {
     const captured: CapturedRequest[] = [];
     const port = await listen((request, response) => {
@@ -94,15 +157,28 @@ describe('connections real HTTP seam', () => {
       });
       const id = request.url?.split('/').at(-1);
       if (id === 'unknown') {
-        response.writeHead(409, { 'Content-Type': 'application/json' });
+        response.writeHead(409, { 'Content-Type': 'application/problem+json' });
         response.end(
-          JSON.stringify({ error: 'Review resolution is indeterminate.', code: 'review_resolving' })
+          JSON.stringify({
+            type: 'urn:dorkos:problem:review_resolving',
+            title: 'This review is being settled now.',
+            status: 409,
+            code: 'review_resolving',
+            detail: 'This review is being settled now. Check it again shortly.',
+          })
         );
         return;
       }
       if (id === 'upstream') {
-        response.writeHead(503, { 'Content-Type': 'application/json' });
-        response.end(JSON.stringify({ error: 'Connector review service unavailable.' }));
+        response.writeHead(503, { 'Content-Type': 'application/problem+json' });
+        response.end(
+          JSON.stringify({
+            type: 'urn:dorkos:problem:temporarily_unavailable',
+            title: 'That’s not available right now. Try again soon.',
+            status: 503,
+            code: 'temporarily_unavailable',
+          })
+        );
         return;
       }
       const now = '2026-09-06T12:00:00.000Z';

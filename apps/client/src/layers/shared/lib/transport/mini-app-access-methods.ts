@@ -1,6 +1,7 @@
 /**
  * Which mini apps may read which connected apps (DOR-3547). No approve here:
- * a yes is given only on its own page, outside the app.
+ * a yes is given only on its own page, outside the app. Both go through the
+ * generated API client (DOR-5473).
  *
  * @module shared/lib/transport/mini-app-access-methods
  */
@@ -8,21 +9,20 @@ import type {
   MiniAppAccessList,
   MiniAppAccessRevokeResponse,
 } from '@dorkos/shared/mini-app-access-schemas';
-import { fetchJSON } from './http-client';
+import { createTransportApiClient } from './api-client';
 
 /** Create the mini app access methods bound to a base URL. */
 export function createMiniAppAccessMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
     getMiniAppAccess(): Promise<MiniAppAccessList> {
-      return fetchJSON<MiniAppAccessList>(baseUrl, '/connectors/mini-app-access');
+      return api.call('connectors.listMiniAppAccess', {});
     },
 
-    revokeMiniAppAccess(approvalId: string): Promise<MiniAppAccessRevokeResponse> {
-      return fetchJSON<MiniAppAccessRevokeResponse>(
-        baseUrl,
-        `/connectors/mini-app-access/${encodeURIComponent(approvalId)}/revoke`,
-        { method: 'POST', body: '{}' }
-      );
+    async revokeMiniAppAccess(approvalId: string): Promise<MiniAppAccessRevokeResponse> {
+      return (await api.call('connectors.revoke_mini_app_access', {
+        path: { approvalId },
+      })) as MiniAppAccessRevokeResponse;
     },
   };
 }

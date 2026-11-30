@@ -37,7 +37,7 @@ function assertBindingSource(
     )
       throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'room-seat') {
-    const expectedOrigin = birth.delivery === 'owner-http' ? 'interactive' : 'room';
+    const expectedOrigin = birth.delivery === 'person-http' ? 'interactive' : 'room';
     if (origin.kind !== expectedOrigin || agentPath !== birth.agentPath)
       throw new SessionBirthWriteError('source');
   } else if (

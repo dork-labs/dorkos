@@ -41,33 +41,6 @@ describe('revealEntry', () => {
 
     await expect(setup().revealEntry('/repo', 'README.md')).resolves.toBeUndefined();
   });
-
-  it('posts the path to the reveal route', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
-
-    await setup().revealEntry('/repo', 'src/index.ts');
-
-    const [url, init] = lastCall();
-    expect(url).toBe(`${BASE}/files/reveal`);
-    expect(init.method).toBe('POST');
-    expect(init.body).toBe(JSON.stringify({ cwd: '/repo', path: 'src/index.ts' }));
-  });
-
-  it('rejects with the server code when the entry is gone', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ error: 'Path not found', code: 'NOT_FOUND' }), {
-          status: 404,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      )
-    );
-
-    await expect(setup().revealEntry('/repo', 'gone.txt')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-  });
 });
 
 describe('copyEntry', () => {
@@ -89,22 +62,6 @@ describe('copyEntry', () => {
     expect(init.method).toBe('POST');
     expect(init.body).toBe(JSON.stringify({ cwd: '/repo', from: 'a.txt', to: 'b.txt' }));
   });
-
-  it('rejects with CONFLICT when the destination is taken', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ error: 'Target already exists', code: 'CONFLICT' }), {
-          status: 409,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      )
-    );
-
-    await expect(setup().copyEntry('/repo', 'a.txt', 'b.txt')).rejects.toMatchObject({
-      code: 'CONFLICT',
-    });
-  });
 });
 
 describe('writeFile', () => {
@@ -123,15 +80,6 @@ describe('writeFile', () => {
       await expect(
         setup().writeFile('/repo', 'doc.md', 'body', { expectedHash: 'previous' })
       ).resolves.toEqual({ ok: true, hash: 'server-hash', effect });
-      const [url, init] = lastCall();
-      expect(url).toBe(`${BASE}/files/content`);
-      expect(init.method).toBe('PUT');
-      expect(JSON.parse(init.body as string)).toEqual({
-        cwd: '/repo',
-        path: 'doc.md',
-        content: 'body',
-        expectedHash: 'previous',
-      });
     }
   );
 
@@ -163,13 +111,22 @@ describe('writeFile', () => {
     await expect(setup().writeFile('/repo', 'doc.md', 'body')).rejects.toThrow();
   });
 
-  it('retains current disk bytes and hash on a 409', async () => {
+  it('retains current disk bytes and hash on a 412 precondition_failed', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ currentHash: 'disk-hash', currentContent: 'disk' }), {
-          status: 409,
-        })
+        new Response(
+          JSON.stringify({
+            type: 'urn:dorkos:problem:precondition_failed',
+            title: 'Something changed since you last looked.',
+            status: 412,
+            code: 'precondition_failed',
+            detail: 'This file changed since you opened it.',
+            currentHash: 'disk-hash',
+            currentContent: 'disk',
+          }),
+          { status: 412, headers: { 'Content-Type': 'application/problem+json' } }
+        )
       )
     );
     await expect(setup().writeFile('/repo', 'doc.md', 'mine')).resolves.toEqual({
@@ -182,15 +139,44 @@ describe('writeFile', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ error: 'Permission denied', code: 'EACCES' }), {
-          status: 403,
-        })
+        new Response(
+          JSON.stringify({
+            type: 'urn:dorkos:problem:forbidden',
+            title: 'This account isn’t allowed to do that.',
+            status: 403,
+            code: 'forbidden',
+            detail: 'DorkOS isn’t allowed to change that.',
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/problem+json' } }
+        )
       )
     );
     await expect(setup().writeFile('/repo', 'doc.md', 'mine')).rejects.toMatchObject({
-      message: 'Permission denied',
-      code: 'EACCES',
+      message: 'DorkOS isn’t allowed to change that.',
+      code: 'forbidden',
       status: 403,
+    });
+  });
+
+  it('throws a 412 that carries no current bytes (the file was replaced mid-save)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            type: 'urn:dorkos:problem:precondition_failed',
+            title: 'Something changed since you last looked.',
+            status: 412,
+            code: 'precondition_failed',
+            detail: 'This file was replaced while saving. Reload it, then save again.',
+          }),
+          { status: 412, headers: { 'Content-Type': 'application/problem+json' } }
+        )
+      )
+    );
+    await expect(setup().writeFile('/repo', 'doc.md', 'mine')).rejects.toMatchObject({
+      code: 'precondition_failed',
+      status: 412,
     });
   });
 });

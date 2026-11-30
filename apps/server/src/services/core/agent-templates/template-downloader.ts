@@ -6,7 +6,7 @@
  * Parses clone progress from git stderr for real-time feedback.
  *
  * {@link downloadTemplate} is the workspace-template flow behind
- * `POST /api/agents/create`. Its `source` is free-form, so it asks
+ * `POST /api/agents`. Its `source` is free-form, so it asks
  * {@link isSupportedTemplateSource} before either strategy runs (DOR-1825).
  * The marketplace fetches packages itself (`services/marketplace/lib/git/git-tree.ts`)
  * and confines its addresses with `services/marketplace/sources/source-url-policy.ts`,
@@ -40,8 +40,9 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { isSafeGitUrl } from '@dorkos/marketplace';
 import { logger } from '../../../lib/logger.js';
-import { hardenedGitEnv, internalGitArgs } from '../../../lib/git-safety.js';
+import { freshGitFolder, hardenedGitEnv, internalGitArgs } from '../../../lib/git-safety.js';
 import { env } from '../../../env.js';
+import { childEnvironment } from '@dorkos/shared/child-environment';
 
 /** Progress callback invoked during git clone. */
 export type ProgressCallback = (percent: number, phase: string) => void;
@@ -164,7 +165,7 @@ function isTemplateRepoPath(value: string): boolean {
  * True when `source` is a template address {@link downloadTemplate} will act on.
  *
  * The template source is the one string in agent creation that nobody validated
- * on the way in: `POST /api/agents/create` declares it `z.string().optional()`,
+ * on the way in: `POST /api/agents` declares it `z.string().optional()`,
  * and a person types it into the New Agent gallery, passes it to `dorkos agent
  * create --template`, or gets it from a marketplace agent listing whose own
  * `source` string becomes it. It then reached two git-cloning strategies
@@ -259,11 +260,20 @@ export function resolveGitAuth(): string | undefined {
     return env.GITHUB_TOKEN;
   }
 
+  // gh runs in a folder DorkOS just made, never the server's own.
+  const fresh = freshGitFolder();
   try {
-    const token = execSync('gh auth token', { encoding: 'utf-8', timeout: 5000 }).trim();
+    const token = execSync('gh auth token', {
+      cwd: fresh.cwd,
+      encoding: 'utf-8',
+      timeout: 5000,
+      env: { ...childEnvironment('git-fetch'), ...fresh.env },
+    }).trim();
     return token || undefined;
   } catch {
     return undefined;
+  } finally {
+    fresh.dispose();
   }
 }
 
@@ -495,6 +505,11 @@ export async function execGitClone(
   onProgress?: ProgressCallback
 ): Promise<void> {
   const cloneUrl = withGitHubToken(url, auth);
+  // The clone runs in a folder DorkOS just made, never the server's own (its
+  // `.git/config` could name a program that sees the token); so the target is
+  // made absolute against the folder it was named from.
+  const destination = path.resolve(target);
+  const fresh = freshGitFolder();
 
   return new Promise<void>((resolve, reject) => {
     const proc = spawn(
@@ -517,13 +532,14 @@ export async function execGitClone(
         // Supported since git 2.24, below this repo's 2.25 floor.
         '--end-of-options',
         cloneUrl,
-        target,
+        destination,
       ],
       {
+        cwd: fresh.cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
         // Confine git to safe transports so an author-controlled URL cannot
         // reach the `ext::`/`file::` helpers and run arbitrary commands.
-        env: hardenedGitEnv(),
+        env: { ...hardenedGitEnv(), ...fresh.env },
         timeout: GIT_CLONE_TIMEOUT_MS,
       }
     );
@@ -552,9 +568,13 @@ export async function execGitClone(
     // Cast needed: multiple @types/node versions in the monorepo cause
     // ChildProcessByStdio to lose .on() overloads under pnpm strict hoisting
     const procEvents = proc as unknown as EventEmitter;
-    procEvents.on('error', (err: Error) => reject(err));
+    procEvents.on('error', (err: Error) => {
+      fresh.dispose();
+      reject(err);
+    });
 
     procEvents.on('close', async (code: number | null) => {
+      fresh.dispose();
       if (code !== 0) {
         reject(new Error(`git clone exited with code ${code}: ${redactAuthTokens(stderr)}`));
         return;
@@ -562,7 +582,7 @@ export async function execGitClone(
 
       // Remove .git directory after successful clone
       try {
-        await rm(path.join(target, '.git'), { recursive: true, force: true });
+        await rm(path.join(destination, '.git'), { recursive: true, force: true });
       } catch (err) {
         logger.warn('Failed to remove .git directory after clone', { err });
       }

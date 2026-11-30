@@ -64,10 +64,12 @@ describe('document route controls over HTTP', () => {
     vi.mocked(fetch).mockImplementation(async () => json({ route }));
     const body = { expiresAt: '2026-10-18T15:00:00.000Z', reviewHash: 'c'.repeat(64) };
     await transport.approveCanvasDocRoute('doc', 'helper', body);
-    expect(call(0)[1]).toMatchObject({ method: 'POST', body: JSON.stringify(body) });
+    expect(String(call(0)[0])).toContain('/routes/helper/grant');
+    expect(call(0)[1]).toMatchObject({ method: 'PUT', body: JSON.stringify(body) });
     await transport.revokeCanvasDocRoute('doc', 'helper');
-    expect(String(call(1)[0])).toContain('/routes/helper/revoke');
-    expect(call(1)[1]).toMatchObject({ method: 'POST', body: '{}' });
+    expect(String(call(1)[0])).toContain('/routes/helper/grant');
+    expect(call(1)[1]).toMatchObject({ method: 'DELETE' });
+    expect(call(1)[1]).not.toHaveProperty('body');
     await expect(transport.revokeCanvasDocRoute('doc', 'other')).rejects.toThrow('another route');
   });
 });
@@ -83,14 +85,20 @@ describe('document work review over HTTP', () => {
 
   it('reads one document’s work and refuses a list for another document', async () => {
     const transport: Transport = new HttpTransport('/api');
-    vi.mocked(fetch).mockResolvedValueOnce(json({ documentId: 'doc 1', items: [] }));
-    expect((await transport.getCanvasDocWork('doc 1')).items).toEqual([]);
-    expect(String(call()[0])).toContain('/api/canvas/docs/doc%201/work');
-    vi.mocked(fetch).mockResolvedValueOnce(json({ documentId: 'other', items: [] }));
+    const item = { batchId: 'b1', routeId: 'r', status: 'expired', eventCount: 1, replay: 'ready' };
+    const page = (documentId: string, nextCursor: string | null = null) =>
+      json({ documentId, items: [{ ...item, since: '2026-10-18T15:00:00Z' }], nextCursor });
+    // An item updated while paging comes again on the next page: it is shown once.
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(page('doc 1', 'c1'))
+      .mockResolvedValueOnce(page('doc 1'));
+    expect((await transport.getCanvasDocWork('doc 1')).items.map((i) => i.batchId)).toEqual(['b1']);
+    expect(String(call(0)[0])).toContain('/api/canvas/docs/doc%201/work?limit=50');
+    vi.mocked(fetch).mockResolvedValueOnce(page('other'));
     await expect(transport.getCanvasDocWork('doc 1')).rejects.toThrow('another document');
   });
 
-  it('sends only the confirmation when replaying, nothing when clearing, and checks the answer', async () => {
+  it('sends only the confirmation when replaying, the one status when setting aside, and checks the answer', async () => {
     const transport: Transport = new HttpTransport('/api');
     vi.mocked(fetch).mockImplementation(async () => json(change));
     await transport.replayCanvasDocWork('doc', 'batch 1', { confirmRepeat: true });
@@ -100,8 +108,8 @@ describe('document work review over HTTP', () => {
       body: JSON.stringify({ confirmRepeat: true }),
     });
     await transport.clearCanvasDocWork('doc', 'batch 1');
-    expect(String(call(1)[0])).toContain('/work/batch%201/clear');
-    expect(call(1)[1]).toMatchObject({ method: 'POST', body: '{}' });
+    expect(String(call(1)[0])).toMatch(/\/work\/batch%201$/);
+    expect(call(1)[1]).toMatchObject({ method: 'PATCH', body: '{"status":"set-aside"}' });
     await expect(transport.clearCanvasDocWork('doc', 'other')).rejects.toThrow('other work');
   });
 });

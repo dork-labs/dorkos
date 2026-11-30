@@ -38,16 +38,12 @@ const producers = sources(sourceRoot).flatMap((path) => {
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
-      ['broadcast', 'broadcastRedacted'].includes(node.expression.name.text) &&
+      node.expression.name.text === 'broadcast' &&
       node.expression.expression.getText(source) === 'eventFanOut'
     ) {
       const name = node.arguments[0];
       if (name && ts.isStringLiteral(name) && requiresAudience(name.text)) {
-        found.push({
-          name: name.text,
-          path,
-          addressed: node.arguments.length === (node.expression.name.text === 'broadcast' ? 3 : 5),
-        });
+        found.push({ name: name.text, path, addressed: node.arguments.length === 3 });
       }
     }
     ts.forEachChild(node, visit);
@@ -61,7 +57,7 @@ afterEach(() => disconnect.splice(0).forEach((off) => off()));
 function stream(userId: string) {
   const send = vi.fn();
   const client: FanOutClient = { send, drop: vi.fn(), gone: false, bufferedBytes: 0 };
-  disconnect.push(eventFanOut.addClient(client, { kind: 'program', userId }));
+  disconnect.push(eventFanOut.addClient(client, { kind: 'program', userId, keyId: 'key-1' }));
   return send;
 }
 const rooms = {
@@ -89,41 +85,23 @@ describe('every room_* event and read_cursor', () => {
     );
   });
   for (const name of names) {
-    for (const method of ['broadcast', 'broadcastRedacted'] as const) {
-      it(`${method} ${name}: only addressed members receive either rendering`, () => {
-        for (const producer of producers.filter((p) => p.name === name)) {
-          expect(producer.addressed, producer.path).toBe(true);
-        }
-        const member = stream('member');
-        const outsider = stream('outsider');
-        const publish = (audience?: ReturnType<typeof roomAudience>) => {
-          // Deliberately bypass types to exercise untyped callers at the runtime boundary.
-          if (method === 'broadcast')
-            Reflect.apply(eventFanOut.broadcast, eventFanOut, [name, { roomId: 'room' }, audience]);
-          else
-            Reflect.apply(eventFanOut.broadcastRedacted, eventFanOut, [
-              name,
-              { roomId: 'room', full: true },
-              { roomId: 'room', full: false },
-              () => false,
-              audience,
-            ]);
-        };
-        publish(roomAudience('room', rooms));
-        expect(member).toHaveBeenCalledOnce();
-        expect(outsider).not.toHaveBeenCalled();
-        member.mockClear();
-        publish();
-        expect(member).not.toHaveBeenCalled();
-        expect(outsider).not.toHaveBeenCalled();
-        // The same audience restriction also applies to the full rendering.
-        if (method === 'broadcastRedacted') {
-          eventFanOut.broadcastRedacted(name, {}, {}, () => true, roomAudience('room', rooms));
-          expect(member).toHaveBeenCalledOnce();
-          expect(outsider).not.toHaveBeenCalled();
-        }
-      });
-    }
+    it(`broadcast ${name}: only addressed members receive it`, () => {
+      for (const producer of producers.filter((p) => p.name === name)) {
+        expect(producer.addressed, producer.path).toBe(true);
+      }
+      const member = stream('member');
+      const outsider = stream('outsider');
+      const publish = (audience?: ReturnType<typeof roomAudience>) =>
+        // Deliberately bypass types to exercise untyped callers at the runtime boundary.
+        Reflect.apply(eventFanOut.broadcast, eventFanOut, [name, { roomId: 'room' }, audience]);
+      publish(roomAudience('room', rooms));
+      expect(member).toHaveBeenCalledOnce();
+      expect(outsider).not.toHaveBeenCalled();
+      member.mockClear();
+      publish();
+      expect(member).not.toHaveBeenCalled();
+      expect(outsider).not.toHaveBeenCalled();
+    });
   }
   it('includes only the removed member alongside remaining members in a removal notice', () => {
     const member = stream('member');
@@ -185,7 +163,7 @@ it('every in-process listener is a reviewed one, and none picks out a read curso
   // It reads every server source file, which took about 6 s on a loaded CI shard.
 }, 30_000);
 
-it('requires room and dynamic audiences at compile time in both APIs', () => {
+it('requires room audiences and union names at compile time in both APIs', () => {
   const path = join(sourceRoot, 'services/core/event-fan-out.ts');
   const source = ts.createSourceFile(
     path,
@@ -220,41 +198,33 @@ it('requires room and dynamic audiences at compile time in both APIs', () => {
   const signatures = service.members
     .filter(
       (node): node is ts.MethodDeclaration =>
-        ts.isMethodDeclaration(node) &&
-        !node.body &&
-        ['broadcast', 'broadcastRedacted'].includes(node.name.getText(source))
+        ts.isMethodDeclaration(node) && !node.body && node.name.getText(source) === 'broadcast'
     )
     .map((node) => node.getText(source))
     .join('\n');
   const dir = mkdtempSync(join(tmpdir(), 'room-event-types-'));
   try {
     const fixture = join(dir, 'scope.ts');
-    const cases = ['broadcast', 'broadcastRedacted']
+    const cases = ['broadcast']
       .flatMap((method) => {
-        const payload = method === 'broadcast' ? '{}' : '{}, {}, () => true';
+        const payload = '{}';
         return [
           `fan.${method}('session_status', ${payload});`,
           `fan.${method}(nonRoom, ${payload});`,
           `fan.${method}('room_created', ${payload}, () => true);`,
           `fan.${method}('read_cursor', ${payload}, () => true);`,
           `fan.${method}(cursorMixed, ${payload}, () => true);`,
-          `fan.${method}(room, ${payload}, () => true);`,
-          `fan.${method}(dynamic, ${payload}, () => true);`,
           `fan.${method}(mixed, ${payload}, () => true);`,
-          `fan.${method}(openPrefix, ${payload}, () => true);`,
-          `fan.${method}(openSuffix, ${payload}, () => true);`,
-          `fan.${method}(mixedOpenPrefix, ${payload}, () => true);`,
-          `fan.${method}(mixedOpenSuffix, ${payload}, () => true);`,
+          `fan.${method}(extension, ${payload}, () => true);`,
           `// @ts-expect-error A room audience is mandatory.\nfan.${method}('room_created', ${payload});`,
           `// @ts-expect-error A read cursor audience is mandatory.\nfan.${method}('read_cursor', ${payload});`,
           `// @ts-expect-error A union with read_cursor needs an audience.\nfan.${method}(cursorMixed, ${payload});`,
-          `// @ts-expect-error Undefined is not a room audience.\nfan.${method}(room, ${payload}, undefined);`,
-          `// @ts-expect-error A dynamic string could name a room event.\nfan.${method}(dynamic, ${payload});`,
-          `// @ts-expect-error An open prefix can name a room event.\nfan.${method}(openPrefix, ${payload});`,
-          `// @ts-expect-error An open suffix can name a room event.\nfan.${method}(openSuffix, ${payload});`,
-          `// @ts-expect-error An open member makes the whole union unsafe.\nfan.${method}(mixedOpenPrefix, ${payload});`,
-          `// @ts-expect-error A suffix member makes the whole union unsafe.\nfan.${method}(mixedOpenSuffix, ${payload});`,
+          `// @ts-expect-error Undefined is not a room audience.\nfan.${method}('room_created', ${payload}, undefined);`,
+          `// @ts-expect-error An open family needs an audience.\nfan.${method}(extension, ${payload});`,
           `// @ts-expect-error A mixed union can name a room event.\nfan.${method}(mixed, ${payload});`,
+          `// @ts-expect-error A name outside the event union.\nfan.${method}(dynamic, ${payload}, () => true);`,
+          `// @ts-expect-error An open prefix is outside the event union.\nfan.${method}(openPrefix, ${payload}, () => true);`,
+          `// @ts-expect-error An open member is outside the event union.\nfan.${method}(mixedOpenSuffix, ${payload}, () => true);`,
         ];
       })
       .join('\n');
@@ -263,14 +233,13 @@ it('requires room and dynamic audiences at compile time in both APIs', () => {
       `type Record<K extends string, V> = { [P in K]: V };
       type Extract<T, U> = T extends U ? T : never;
       type BroadcastAudience = () => boolean;
+      type DorkOsEventType = 'session_status' | 'relay_signal' | 'room_created' | 'read_cursor' | \`ext:\${string}:\${string}\`;
       ${constants}
       ${aliases}
       declare class Fan { ${signatures} }
       declare const fan: Fan;
-      declare const room: \`room_\${string}\`;
+      declare const extension: \`ext:\${string}:\${string}\`;
       declare const openPrefix: \`room\${string}\`;
-      declare const openSuffix: \`\${string}_created\`;
-      declare const mixedOpenPrefix: 'session_status' | \`room\${string}\`;
       declare const mixedOpenSuffix: 'relay_signal' | \`\${string}_created\`;
       declare const dynamic: string;
       declare const mixed: 'room_created' | 'session_status';

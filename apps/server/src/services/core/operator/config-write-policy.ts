@@ -388,6 +388,9 @@ export const CONFIG_WRITE_POLICY = {
   // (DOR-2946). A "who can reach this computer" door, so a person opens it,
   // never an agent.
   'sessionRelay.enabled': 'operator-only',
+  // Whether agent computers may run this DorkOS's agents (DOR-5164). Another
+  // "who can reach this computer" door, so a person opens it, never an agent.
+  'remoteComputers.enabled': 'operator-only',
   // Whether the Docs experiment is on (DOR-2993). Like every experiment, a
   // person tries it, never an agent.
   'docs.enabled': 'operator-only',
@@ -628,7 +631,7 @@ export const CONFIG_WRITE_POLICY = {
   'agents.defaultAgent': 'agent-writable',
 
   // Which extension code is compiled and loaded into the server process. The app
-  // toggles these through `POST /api/extensions/:id/enable` and `/disable`, not
+  // toggles these through `PUT` and `DELETE /api/extensions/:id/enabled`, not
   // through a config patch — so this verdict is only worth what THAT route
   // enforces, and until DOR-1507 it enforced nothing. It now runs the same two
   // bars this file's verdict earns on `PATCH /api/config`

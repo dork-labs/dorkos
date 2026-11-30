@@ -1,5 +1,7 @@
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import fs from 'fs/promises';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
@@ -39,12 +41,21 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { filesDomain } from '../../services/core/directory/file-capabilities.js';
+import { testFileDeps } from '../../http/__tests__/file-deps.js';
 import { validateBoundary, BoundaryError } from '../../lib/boundary.js';
 
 const execFileAsync = promisify(execFile);
 const admission = new MainRequestAdmission();
 // Routed as the running server routes: the moved groups answer from Hono.
-const testServer = listeningServer(composedListener(admission));
+// The JSON file doors are capabilities the mount serves (DOR-4978).
+const testServer = listeningServer(
+  composedListener(admission, {
+    capabilities: composeRegistry([filesDomain], { logger: noopLogger, ...testFileDeps() }),
+  })
+);
 const sha = (s: string) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 
 /** Make the second validateBoundary call (target-vs-cwd) reject like an escape. */
@@ -126,7 +137,7 @@ describe('Workbench file routes', () => {
         .get('/api/files/tree')
         .query({ cwd: dir, path: 'README.md' });
       expect(res.status).toBe(400);
-      expect(res.body.code).toBe('NOT_A_DIRECTORY');
+      expect(res.body.code).toBe('not_a_folder');
     });
 
     it('returns 404 for a missing directory', async () => {
@@ -134,7 +145,7 @@ describe('Workbench file routes', () => {
         .get('/api/files/tree')
         .query({ cwd: dir, path: 'nope' });
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe('NOT_FOUND');
+      expect(res.body.code).toBe('not_found');
     });
 
     it('rejects a path that escapes the working directory with 403', async () => {
@@ -143,7 +154,7 @@ describe('Workbench file routes', () => {
         .get('/api/files/tree')
         .query({ cwd: dir, path: '../../etc' });
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('OUTSIDE_BOUNDARY');
+      expect(res.body.code).toBe('outside_boundary');
     });
   });
 
@@ -165,7 +176,7 @@ describe('Workbench file routes', () => {
         .get('/api/files/content')
         .query({ cwd: dir, path: 'bin' });
       expect(res.status).toBe(415);
-      expect(res.body.code).toBe('BINARY_FILE');
+      expect(res.body.code).toBe('binary_file');
     });
 
     it('rejects a file over the 5 MB text cap with 413', async () => {
@@ -175,7 +186,7 @@ describe('Workbench file routes', () => {
         .get('/api/files/content')
         .query({ cwd: dir, path: 'big.txt' });
       expect(res.status).toBe(413);
-      expect(res.body.code).toBe('TOO_LARGE');
+      expect(res.body.code).toBe('too_large');
     });
 
     it('returns 404 for a missing file', async () => {
@@ -183,7 +194,7 @@ describe('Workbench file routes', () => {
         .get('/api/files/content')
         .query({ cwd: dir, path: 'gone' });
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe('NOT_FOUND');
+      expect(res.body.code).toBe('not_found');
     });
 
     it('rejects a path that escapes the working directory with 403', async () => {
@@ -192,7 +203,7 @@ describe('Workbench file routes', () => {
         .get('/api/files/content')
         .query({ cwd: dir, path: '../../etc/passwd' });
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('OUTSIDE_BOUNDARY');
+      expect(res.body.code).toBe('outside_boundary');
     });
   });
 
@@ -228,7 +239,7 @@ describe('Workbench file routes', () => {
         .post('/api/files')
         .send({ cwd: dir, path: 'dupe.txt', type: 'file', content: 'new\n' });
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe('CONFLICT');
+      expect(res.body.code).toBe('already_exists');
       // The existing file is untouched.
       expect(await fs.readFile(path.join(dir, 'dupe.txt'), 'utf8')).toBe('old\n');
     });
@@ -239,7 +250,7 @@ describe('Workbench file routes', () => {
         .post('/api/files')
         .send({ cwd: dir, path: '../evil.txt', type: 'file' });
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('OUTSIDE_BOUNDARY');
+      expect(res.body.code).toBe('outside_boundary');
     });
   });
 
@@ -262,7 +273,14 @@ describe('Workbench file routes', () => {
         .delete('/api/files')
         .query({ cwd: dir, path: 'tree' });
       expect(refused.status).toBe(409);
-      expect(refused.body.code).toBe('DIR_NOT_EMPTY');
+      expect(refused.body.code).toBe('folder_not_empty');
+
+      // `recursive=false` is never read as true (a coerced boolean would): no data loss.
+      const notRecursive = await request(testServer)
+        .delete('/api/files')
+        .query({ cwd: dir, path: 'tree', recursive: 'false' });
+      expect(notRecursive.status).toBe(409);
+      await expect(fs.access(path.join(dir, 'tree', 'f.txt'))).resolves.toBeUndefined();
 
       const ok = await request(testServer)
         .delete('/api/files')
@@ -274,13 +292,13 @@ describe('Workbench file routes', () => {
     it('refuses to delete the cwd root with 400', async () => {
       const res = await request(testServer).delete('/api/files').query({ cwd: dir, path: '.' });
       expect(res.status).toBe(400);
-      expect(res.body.code).toBe('REFUSE_ROOT');
+      expect(res.body.code).toBe('working_folder_root');
     });
 
     it('returns 404 for a missing path', async () => {
       const res = await request(testServer).delete('/api/files').query({ cwd: dir, path: 'gone' });
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe('NOT_FOUND');
+      expect(res.body.code).toBe('not_found');
     });
 
     it('rejects a path that escapes the working directory with 403', async () => {
@@ -289,7 +307,7 @@ describe('Workbench file routes', () => {
         .delete('/api/files')
         .query({ cwd: dir, path: '../../etc/passwd' });
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('OUTSIDE_BOUNDARY');
+      expect(res.body.code).toBe('outside_boundary');
     });
   });
 
@@ -321,7 +339,7 @@ describe('Workbench file routes', () => {
         .post('/api/files/rename')
         .send({ cwd: dir, from: 'from.txt', to: 'to.txt' });
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe('CONFLICT');
+      expect(res.body.code).toBe('already_exists');
       // Neither file was touched.
       expect(await fs.readFile(path.join(dir, 'to.txt'), 'utf8')).toBe('existing\n');
       expect(await fs.readFile(path.join(dir, 'from.txt'), 'utf8')).toBe('x\n');
@@ -332,7 +350,7 @@ describe('Workbench file routes', () => {
         .post('/api/files/rename')
         .send({ cwd: dir, from: 'gone.txt', to: 'to.txt' });
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe('NOT_FOUND');
+      expect(res.body.code).toBe('not_found');
     });
 
     it('rejects a from-path that escapes the working directory with 403', async () => {
@@ -341,7 +359,7 @@ describe('Workbench file routes', () => {
         .post('/api/files/rename')
         .send({ cwd: dir, from: '../../etc/passwd', to: 'to.txt' });
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('OUTSIDE_BOUNDARY');
+      expect(res.body.code).toBe('outside_boundary');
     });
   });
 

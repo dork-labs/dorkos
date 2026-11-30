@@ -4,6 +4,7 @@
  * @module shared/lib/transport/http-client
  */
 import { setAuthRequired, setSignInWith } from '../auth-signal';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { getCommunityAuthority, invalidateCommunityAuthority } from '../community-authority-state';
 import { errorFromReading, readResponseError } from '../response-error';
 
@@ -21,8 +22,9 @@ import { errorFromReading, readResponseError } from '../response-error';
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
- * The codes the app-wide login gate answers 401 with: today's, and the problem
- * code it moves to under DOR-4979.
+ * The codes a 401 that asks for a sign-in carries: the login gate's own
+ * `AUTH_REQUIRED` (not a problem document, on purpose) and the problem code
+ * `unauthenticated` other routes answer with.
  */
 const LOGIN_GATE_CODES = new Set(['AUTH_REQUIRED', 'unauthenticated']);
 
@@ -82,8 +84,8 @@ async function request(
     throw err;
   }
   if (!res.ok) {
-    // One reader for every failed answer: a problem document first, then the
-    // older `{ error, code }` shape (`shared/lib/response-error`).
+    // One reader for every failed answer: a problem document, or the login gate
+    // and a held action, which are not problems on purpose (`shared/lib/response-error`).
     const reading = await readResponseError(res);
     const err = errorFromReading(reading);
     // A body that was not JSON still leaves an object to read fields off.
@@ -107,7 +109,7 @@ async function request(
       setSignInWith(named === 'dorkos' || named === 'wifi-code' ? named : 'password');
       setAuthRequired(true);
     }
-    if (res.status === 409 && reading.code === 'COMMUNITY_OWNER_CHANGED') {
+    if (res.status === 412 && reading.code === 'owner_changed') {
       invalidateCommunityAuthority();
     }
     throw err;
@@ -170,4 +172,29 @@ export function buildQueryString(
   }
   const qs = searchParams.toString();
   return qs ? `?${qs}` : '';
+}
+
+/**
+ * Every row of a paged list (`cursor` and `limit` in, `nextCursor` back), read
+ * page by page through {@link fetchJSON}, for a surface that shows the whole list.
+ *
+ * @param baseUrl - The API's base URL.
+ * @param path - The list's path, without a query string.
+ * @param params - The list's own query fields.
+ * @param rowsOf - The rows one page holds.
+ * @returns The first page, as the server sent it, and every row in server order.
+ * @throws {Error} When a cursor comes back twice, or the list never ends.
+ */
+export function fetchAllPages<P extends { nextCursor: string | null }, T>(
+  baseUrl: string,
+  path: string,
+  params: Record<string, string | number | boolean | undefined>,
+  rowsOf: (page: P) => readonly T[]
+): Promise<{ first: P; rows: T[] }> {
+  const read = (cursor?: string) =>
+    fetchJSON<P>(
+      baseUrl,
+      `${path}${buildQueryString({ ...params, cursor, limit: LIST_PAGE_LIMIT })}`
+    );
+  return readAllPages(read, rowsOf, path);
 }

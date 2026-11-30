@@ -17,12 +17,10 @@
  *
  * @module services/session/fleet/carry-over-summary
  */
-import path from 'node:path';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 import { runSafeGit } from '@dorkos/shared/safe-git';
-import { mayRunGitHere } from '../../core/agent-identity/index.js';
-import { projectSlug } from '../../runtimes/claude-code/sessions/project-slug.js';
+import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 
 /** How many recent user and assistant messages the summary keeps. */
 export const RECENT_MESSAGE_COUNT = 6;
@@ -241,28 +239,12 @@ export interface SummaryDeps {
  * @param args - The git arguments.
  */
 export async function runGitForSummary(cwd: string, args: string[]): Promise<string | undefined> {
-  if (!mayRunGitHere(cwd)) return undefined;
+  if (!sessionAgentFacts().mayRunGit(cwd)) return undefined;
   try {
     return await runSafeGit(args, cwd, { timeoutMs: 5_000, maxBuffer: 1024 * 1024 });
   } catch {
     return undefined;
   }
-}
-
-/**
- * Where a Claude Code session's transcript lives: `<account>/projects/<slug>/<id>.jsonl`.
- *
- * @param accountPath - The account folder the session ran in, or `null`.
- * @param cwd - The session's folder.
- * @param sessionId - The session's id.
- */
-export function claudeTranscriptPath(
-  accountPath: string | null,
-  cwd: string,
-  sessionId: string
-): string | null {
-  if (!accountPath) return null;
-  return path.join(accountPath, 'projects', projectSlug(cwd), `${sessionId}.jsonl`);
 }
 
 /**

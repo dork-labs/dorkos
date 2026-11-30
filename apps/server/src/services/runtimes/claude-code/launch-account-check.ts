@@ -12,9 +12,13 @@
  * @module services/runtimes/claude-code/launch-account-check
  */
 import type { ProjectRef } from '@dorkos/shared/project-schemas';
-import { homeOf, readHomeManifest, resolveAgentHome } from '../../core/agent-identity/index.js';
-import { projectOfFolder } from '../../core/usage/account-eligibility.js';
-import { resolveLaunchAccountRoot, type LaunchAccountResolution } from './claude-config-dir.js';
+import { homeOf, readHomeManifest } from '@dorkos/shared/agent-facts';
+import { runtimeFacts } from '../agent-facts.js';
+import {
+  projectOfFolder,
+  type LaunchAccountResolution,
+} from '../../core/usage/account-eligibility.js';
+import { resolveLaunchAccountRoot } from './claude-config-dir.js';
 import { accountUnlessHeld } from './folder-settings/folder-config-consent.js';
 
 /** Re-exported for `ClaudeCodeRuntime.accountRootForSession`, which predicts the same account. */
@@ -34,7 +38,7 @@ export async function checkClaudeLaunchAccount(opts: {
   hintId?: string | undefined;
   project?: ProjectRef | null;
 }): Promise<LaunchAccountResolution> {
-  const home = homeOf(resolveAgentHome(opts.cwd));
+  const home = homeOf(runtimeFacts().home(opts.cwd));
   const manifest = home ? await readHomeManifest(home).catch(() => null) : null;
   return resolveLaunchAccountRoot({
     hintId: opts.hintId,

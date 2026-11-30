@@ -43,14 +43,24 @@
  * card went to a person, and `capability.request_refused` when DorkOS turned the
  * request down itself, naming why. Only a real error is `capability.failed`.
  *
+ * ## A tool that kept its audit name
+ *
+ * A capability that declares an `auditAction` is a tool that moved here from
+ * the hand-registered tool gate (`mcp-tool-gate.ts`), whose rows people may
+ * already filter on. It is recorded the way that gate recorded it, and only
+ * that way: one audit row per `act` or `destructive` call under that name, as
+ * the calling agent, and no Activity row; a read records nothing
+ * ({@link recordUnderAuditAction}).
+ *
  * @module services/core/agent-identity/capability-attribution
  */
 import type { ActivityService } from '../../activity/activity-service.js';
 import { activityActorForIdentity } from '../../activity/activity-actor.js';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
+import { auditTrail, recordAudit, runAsAgent } from '../../audit/audit-trail.js';
 import {
   CapabilityGateRefusal,
   type CapabilityDefinition,
+  type CapabilityHandlerContext,
   type CapabilityInvocationObserver,
 } from '../capabilities/index.js';
 
@@ -103,6 +113,121 @@ function requestOutcome(
   };
 }
 
+/** The machine tag on a person's read past an area Blocked for agents (DOR-4978). */
+export const PERSON_READ_ACTION = 'capability.rest_proof_read';
+
+/** What the audit row says about why that read ran, for a person reading the log. */
+export const PERSON_READ_REASON = 'Your own read in the app, past an area blocked for agents';
+
+/** How long one person's repeated read of one thing, from one sign-in or device, is one row. */
+export const PERSON_READ_WINDOW_MS = 10 * 60 * 1000;
+
+/** How many open windows the recorder remembers; past this, the oldest is forgotten. */
+export const PERSON_READ_MAX_WINDOWS = 1000;
+
+/**
+ * Record a person's reads past an area Blocked for agents, at most one row per
+ * person, sign-in or address, and capability in each
+ * {@link PERSON_READ_WINDOW_MS} (the app polls). The first read in a window is
+ * always written, and a read that failed is always written: only successful
+ * reads are grouped. At most {@link PERSON_READ_MAX_WINDOWS} windows are kept;
+ * forgetting one only writes one more row.
+ *
+ * @returns The recorder; it keeps the open windows in memory.
+ */
+export function personReadRecorder(): (
+  capability: CapabilityDefinition,
+  context: CapabilityHandlerContext,
+  ok: boolean,
+  readGroup: string | undefined
+) => void {
+  // Oldest first: a window is deleted and set again when it reopens.
+  const opened = new Map<string, number>();
+  return (capability, context, ok, readGroup) => {
+    const now = Date.now();
+    if (ok) {
+      // With login off there is no signed-in person, so the person part is
+      // empty and the sign-in or address alone tells readers apart.
+      const key = [context.userId ?? '', readGroup ?? '', capability.id].join('|');
+      const since = opened.get(key);
+      if (since !== undefined && now - since < PERSON_READ_WINDOW_MS) return;
+      opened.delete(key);
+      opened.set(key, now);
+      for (const [other, at] of opened) {
+        if (opened.size <= PERSON_READ_MAX_WINDOWS && now - at < PERSON_READ_WINDOW_MS) break;
+        opened.delete(other);
+      }
+    }
+    recordAudit({
+      ...outsideMark(context),
+      action: PERSON_READ_ACTION,
+      operation: 'access',
+      target: { type: 'capability', id: capability.id, name: capability.title },
+      outcome: ok ? 'ok' : 'failed',
+      reason: PERSON_READ_REASON,
+      summary: ok
+        ? `Read ${capability.title}, which agents are blocked from`
+        : `Tried to read ${capability.title}, which agents are blocked from, and it failed`,
+    });
+  };
+}
+
+/**
+ * Record one call of a capability with an `auditAction`, as the hand-registered
+ * tool gate records its tools (`invokeAudited` in `mcp-tool-gate.ts`): the
+ * action name, `remove` for a destructive call and `execute` otherwise, what it
+ * acted on, the approval a person spent, and the error when it threw. It runs as
+ * the calling agent, or as an unidentified one in session, exactly as the
+ * handler did.
+ *
+ * @param capability - The capability that ran.
+ * @param auditAction - The name it records under.
+ * @param context - The context the handler was invoked with.
+ * @param ok - Whether the handler completed without throwing.
+ * @param error - What the handler threw, when it did.
+ */
+function recordUnderAuditAction(
+  capability: CapabilityDefinition,
+  auditAction: string,
+  context: CapabilityHandlerContext,
+  ok: boolean,
+  error: unknown
+): void {
+  if (capability.tier === 'observe') return;
+  const { subject, approval } = context;
+  runAsAgent(
+    context.identity,
+    context.sessionId,
+    () =>
+      recordAudit({
+        ...outsideMark(context),
+        action: auditAction,
+        operation: capability.tier === 'destructive' ? 'remove' : 'execute',
+        target: subject ? { type: subject.kind, id: subject.id, name: subject.label } : null,
+        outcome: ok ? 'ok' : 'failed',
+        ...(ok || error === undefined
+          ? {}
+          : { error: error instanceof Error ? error.message : String(error) }),
+        ...(approval?.via === 'approval' ? { links: { approvalId: approval.approvalId } } : {}),
+        summary: `${ok ? 'Ran' : 'Tried to run'} ${capability.title}${
+          subject ? ` on ${subject.label}` : ''
+        }`,
+      }),
+    { inSession: context.mcpServer === 'in-session' }
+  );
+}
+
+/**
+ * The audit row's member mark for a call (spec `member-checks` §7.2): `'outside'` when
+ * the member gate passed on a caller the directory made no member of, read only from
+ * the gate's server-made `context.member`, never from input; nothing for a member.
+ *
+ * @param context - The context the handler was invoked with.
+ */
+function outsideMark(context: CapabilityHandlerContext): { member?: 'outside' } {
+  return context.member === 'outside' ? { member: 'outside' } : {};
+}
+
 /**
  * Build the {@link CapabilityInvocationObserver} that records agent-attributed
  * capability invocations in the Activity feed.
@@ -116,22 +241,34 @@ function requestOutcome(
 export function createCapabilityAttributionObserver(
   activityService: ActivityService
 ): CapabilityInvocationObserver {
-  return ({ capability, context, ok, error }) => {
+  const recordPersonRead = personReadRecorder();
+  return ({ capability, context, ok, error, readGroup }) => {
+    // A tool that kept its hand-gate audit name is recorded only as that gate did.
+    const { auditAction } = capability;
+    if (auditAction !== undefined && !context.personRead) {
+      return recordUnderAuditAction(capability, auditAction, context, ok, error);
+    }
     const identity = context.identity;
     // An anonymous ordinary change is the audit log's alone; an anonymous
     // irreversible action is also the feed's (see the module TSDoc). The
-    // registry never reports an anonymous read.
+    // registry reports no anonymous read but the one below.
     if (!identity && capability.tier !== 'destructive') {
+      // The person's own read past an area Blocked for agents is the one read
+      // reported (DOR-4978): recorded as the request's person, from its proof.
+      if (context.personRead) return recordPersonRead(capability, context, ok, readGroup);
       if (capability.tier === 'observe') return;
       // In session, the scope around this observer is the person whose message
       // started the turn, and an in-session call with no identity is still an
       // agent's: name it unidentified, the same as the call ran under.
-      const unidentifiedAgent =
+      // A program with a key needs no naming here: the gate verified its key,
+      // so the request's own scope is that program (DOR-5313).
+      const actor =
         context.mcpServer === 'in-session'
           ? auditTrail()?.accounts.unidentified('Unidentified caller')
           : undefined;
       recordAudit({
-        ...(unidentifiedAgent ? { actor: unidentifiedAgent } : {}),
+        ...outsideMark(context),
+        ...(actor ? { actor } : {}),
         action: ok ? 'capability.invoked' : 'capability.failed',
         operation: 'execute',
         target: { type: 'capability', id: capability.id, name: capability.title },
@@ -157,6 +294,7 @@ export function createCapabilityAttributionObserver(
 
     void activityService.emit({
       ...actor,
+      ...(context.member === 'outside' ? { auditMember: 'outside' as const } : {}),
       category: 'agent',
       eventType: request?.eventType ?? (ok ? 'capability.invoked' : 'capability.failed'),
       resourceType: 'capability',

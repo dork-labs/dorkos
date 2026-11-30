@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
+import { pendingApprovalIds } from './pending-approvals';
 
 /**
  * Where this helper's agents live — inside the repo's gitignored `.temp`, and
@@ -33,7 +34,7 @@ const TEAM_AGENT_ROOT = join(import.meta.dirname, '..', '.temp', 'team-fixtures'
  * The Shape id every seeded approval names.
  *
  * Seeding a pending approval needs a DESTRUCTIVE effect asked for by something
- * that is not the person in the cockpit, and `POST /api/shapes/:name/apply` is
+ * that is not the person in the cockpit, and `POST /api/shapes/:name/applications` is
  * the smallest one reachable over HTTP: it runs the tier gate BEFORE it resolves
  * the Shape, so a name nothing has installed still produces a real approval and
  * still cannot do anything (`routes/shapes.ts`, DOR-625).
@@ -256,10 +257,18 @@ export class TeamRoomApi {
 
   /** How many agents this install has registered, as the cockpit counts them. */
   async registeredAgentCount(): Promise<number> {
-    const res = await this.request.get('/api/mesh/agents');
-    if (!res.ok()) throw new Error(`Could not read the agent list: ${await res.text()}`);
-    const { agents } = (await res.json()) as { agents: unknown[] };
-    return agents.length;
+    // The roster pages (DOR-4982): count every page.
+    let count = 0;
+    let cursor: string | null = null;
+    do {
+      const query = `limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const res = await this.request.get(`/api/mesh/agents?${query}`);
+      if (!res.ok()) throw new Error(`Could not read the agent list: ${await res.text()}`);
+      const page = (await res.json()) as { agents: unknown[]; nextCursor: string | null };
+      count += page.agents.length;
+      cursor = page.nextCursor;
+    } while (cursor);
+    return count;
   }
 
   /**
@@ -307,21 +316,23 @@ export class TeamRoomApi {
   }
 
   /**
-   * Create an agent through the route the cockpit's own "Add agent" uses, which
-   * is also the route that seats it in #team.
+   * Create an agent through the route the app's own "New agent" flow uses,
+   * `POST /api/agents`, which also seats it in #team.
    *
-   * **Deliberately `POST /api/agents` and not `POST /api/mesh/agents`.** Only the
-   * former notifies the `agent-created` seam that calls `joinTeamRoom`, so only
-   * the former puts the new agent in the room without a restart. See this file's
-   * spec for the note about the other route.
+   * **Deliberately not `POST /api/mesh/agents`.** Both seat the agent in #team,
+   * but registering a folder is DorkOS catching up on its own records and is
+   * not announced as a moment; only a creation is (DOR-1042), and the moments
+   * test in `team-room.spec.ts` needs that announcement.
    *
    * @param name - Display name, which is also the `@handle` a mention uses.
    */
   async createAgent(name: string): Promise<TeamAgent> {
-    const path = join(this.agentRoot, name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
-    await mkdir(path, { recursive: true });
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const path = join(this.agentRoot, slug);
+    // The parent only: creation makes the agent's own folder.
+    await mkdir(this.agentRoot, { recursive: true });
     const res = await this.request.post('/api/agents', {
-      data: { path, name, runtime: 'claude-code' },
+      data: { name: slug, displayName: name, directory: path, runtime: 'claude-code' },
     });
     if (!res.ok()) {
       // A 403 is always the boundary — see `rooms-api.ts`'s registerAgent for
@@ -385,7 +396,7 @@ export class TeamRoomApi {
    */
   async seedApproval(): Promise<string> {
     const name = `${APPROVAL_PROBE_SHAPE}-${this.runId}-${this.seededApprovalIds.length}`;
-    const res = await this.request.post(`/api/shapes/${name}/apply`, {
+    const res = await this.request.post(`/api/shapes/${name}/applications`, {
       // Presenting ANY agent identity is what makes this caller not the
       // operator; it never has to resolve. See APPROVAL_PROBE_SHAPE.
       headers: { 'X-DorkOS-Agent': `e2e-${this.runId}` },
@@ -405,10 +416,7 @@ export class TeamRoomApi {
 
   /** The ids still waiting on a person. */
   async pendingApprovalIds(): Promise<string[]> {
-    const res = await this.request.get('/api/approvals/pending');
-    if (!res.ok()) throw new Error(`Could not read approvals: ${await res.text()}`);
-    const { approvals } = (await res.json()) as { approvals: { approvalId: string }[] };
-    return approvals.map((approval) => approval.approvalId);
+    return pendingApprovalIds(this.request);
   }
 
   /**
@@ -433,7 +441,7 @@ export class TeamRoomApi {
       'pending prompts'
     );
     const { approvals: extensions } = await read<{ approvals: unknown[] }>(
-      '/api/extensions/pending-approvals',
+      '/api/extensions/pending-approvals?limit=200',
       'extensions waiting to be turned on'
     );
     const { decisions } = await read<{ decisions: unknown[] }>(
@@ -442,9 +450,14 @@ export class TeamRoomApi {
     );
     // Tasks can be switched off on a server, and then the app reads no
     // schedules at all — so a refused read here is "none waiting", not an error.
-    const tasksRes = await this.request.get('/api/tasks');
+    // One page of 200 (DOR-4982) holds every schedule a test install makes.
+    const tasksRes = await this.request.get('/api/tasks?limit=200');
     const tasks = tasksRes.ok()
-      ? ((await tasksRes.json()) as { status: string; enabled: boolean; origin: string | null }[])
+      ? (
+          (await tasksRes.json()) as {
+            tasks: { status: string; enabled: boolean; origin: string | null }[];
+          }
+        ).tasks
       : [];
     // The app's own rule (`isScheduleAwaitingApproval`): a shipped-off file
     // schedule parked for approval is not asking to run.
@@ -471,11 +484,11 @@ export class TeamRoomApi {
    * composer next runs. That row is real activity, not a bug, and a later spec
    * asserting a genuinely quiet header has to start from an operator who has
    * already seen it, exactly as they would have on a real morning with more
-   * than one thing to glance at. `POST /api/notifications/read-all` is the
+   * than one thing to glance at. `PATCH /api/notifications` is the
    * same route the bell's "Mark all read" button calls.
    */
   async markAllNotificationsRead(): Promise<void> {
-    const res = await this.request.post('/api/notifications/read-all');
+    const res = await this.request.patch('/api/notifications', { data: { read: true } });
     if (!res.ok()) throw new Error(`Could not mark notifications read: ${await res.text()}`);
   }
 
@@ -628,7 +641,7 @@ export class TeamRoomApi {
     }
     for (const approvalId of this.seededApprovalIds) {
       await this.request
-        .post(`/api/approvals/${approvalId}/deny`, { data: { reason: 'e2e teardown' } })
+        .post(`/api/approvals/${approvalId}/decision`, { data: { answer: 'deny' } })
         .catch(() => {});
     }
     for (const id of this.agentIds) {

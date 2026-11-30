@@ -224,8 +224,8 @@ export class InsideRoomFilesError extends Error {
  * `deps.onAgentAdopted`, which is how a scanned-in agent takes its #team seat
  * without waiting for the next boot (DOR-1042). It fires HERE and not inside
  * {@link upsertAutoImported}, because `syncFromDisk` shares that pipeline and
- * its callers (the agent-creator, `POST /api/agents`) already announce the
- * agent themselves — firing in both places would seat every created agent twice.
+ * its caller (the agent-creator behind `POST /api/agents`) already announces
+ * the agent itself — firing in both places would seat every created agent twice.
  *
  * @param roots - Root directories to scan
  * @param deps - Discovery dependencies (registry, denialList, strategies, etc.)

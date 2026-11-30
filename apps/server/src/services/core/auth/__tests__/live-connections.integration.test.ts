@@ -51,6 +51,8 @@ import { configManager, initConfigManager } from '../../config-manager.js';
 import { markIngress, type RequestIngress } from '../../remote/ingress-mark.js';
 import { attachUpgradeRouter } from '../../streams/upgrade-router.js';
 import { env } from '../../../../env.js';
+import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';
@@ -256,7 +258,8 @@ describe('signing out ends what that sign-in had open', () => {
           authorize: () => ({ ok: true, open: () => {} }),
         },
       ],
-      new MainRequestAdmission()
+      new MainRequestAdmission(),
+      upgradeGuards
     );
     const signUp = await request(target.server)
       .post('/api/auth/sign-up/email')
@@ -365,7 +368,7 @@ describe('signing out ends what that sign-in had open', () => {
 
     const refused = await devices('delete', `/sessions/${tabletId}`, 'wifi', phone);
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe(NEEDS_PERSON_AT_THIS_COMPUTER);
+    expect(refused.body.code).toBe('operator_only');
     expect((await devices('post', '/sign-out-all', 'wifi', phone)).status).toBe(403);
     expect(tabletStream.closed()).toBe(false);
 

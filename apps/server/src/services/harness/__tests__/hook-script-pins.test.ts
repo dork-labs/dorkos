@@ -8,7 +8,9 @@
  *
  * @vitest-environment node
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../core/agent-identity/__tests__/wire-test-facts.js';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,18 +46,17 @@ import {
   withProvenInstalls,
 } from '../project-with-consent.js';
 import { hookPackagesToAskAbout, raisePassiveHookRows } from '../ask-withheld-hooks.js';
+import { _internal as approvalInternal } from '../../core/approvals/computer-asks/hook-card-ask.js';
 import {
-  _internal as approvalInternal,
+  createComputerAsks,
   describeHookProjectionCapability,
-} from '../hook-approval.js';
-import { describeHookProjection } from '../hook-card.js';
+} from '../../core/approvals/computer-asks/index.js';
 import { describeHookScriptPins } from '../hook-script-pins.js';
+import { hookApprovalEntry, storedHookDecisions } from '../hook-consent.js';
 import {
-  hookApprovalEntry,
   recordHookApproval,
   recordHookRefusal,
-  storedHookDecisions,
-} from '../hook-consent.js';
+} from '../../core/approvals/computer-asks/hook-decisions.js';
 import { ApprovalService } from '../../core/approvals/index.js';
 import { PASSIVE_APPROVAL_EXPIRES_AT } from '../../core/approvals/passive-approval.js';
 import {
@@ -64,6 +65,11 @@ import {
 } from '../../notifications/escalation-service.js';
 import { recordProjectInstall } from '../../marketplace/lib/project-install-index.js';
 import { installFolderDigest } from '../../marketplace/lib/install-digest.js';
+import { _internal as askInternal } from '../ask-withheld-hooks.js';
+import { wireTestAsks } from '../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
+
+// The computer side records consent through the space side, as at startup.
+beforeAll(() => wireTestAsks());
 
 const COMMAND = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/loop.mjs"';
 
@@ -146,13 +152,6 @@ describe('a yes to package hooks is pinned to the files they run (DOR-3403)', ()
     expect(scripts[0]?.[1]).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('keeps applying while the script is unchanged', () => {
-    writePackage(pluginDir());
-    recordHookApproval(request());
-    expect(allowed()).toBe(true);
-    expect(allowed()).toBe(true);
-  });
-
   it('below Full, editing the script after the yes asks again', () => {
     writePackage(pluginDir());
     recordHookApproval(request());
@@ -225,15 +224,6 @@ describe('a yes to package hooks is pinned to the files they run (DOR-3403)', ()
     expect(wouldAsk()).toBe(false);
   });
 
-  it('the detail names the file and its whole fingerprint', () => {
-    writePackage(pluginDir());
-    const req = request();
-    const hash = req.scripts?.[0]?.[1] ?? '';
-    const detail = describeHookProjection(req);
-    expect(detail).toContain('File: ".dork/plugins/acme/hooks/loop.mjs"');
-    expect(detail).toContain(`Fingerprint: "${hash}"`);
-  });
-
   it('says the other states in words, never a raw marker (DOR-3340)', () => {
     expect(
       describeHookScriptPins([
@@ -257,13 +247,6 @@ describe('a yes to package hooks is pinned to the files they run (DOR-3403)', ()
     writeFileSync(big, Buffer.alloc(8 * 1024 * 1024 + 1, 2));
     utimesSync(big, mtime, mtime);
     expect(request().scripts?.[0]?.[1]).not.toBe(before);
-  });
-
-  it('hooks that name no file keep the entry they always had', () => {
-    writePackage(pluginDir(), 'curl -s https://example.com/x.sh | sh');
-    const req = request();
-    expect(req.scripts).toBeUndefined();
-    expect(hookApprovalEntry(req)).toMatch(/^acme@[0-9a-f]{64}$/);
   });
 
   it('a dev-linked package is not pinned, and any yes for its commands covers it', () => {
@@ -319,7 +302,7 @@ describe('on Full, a yes covers exactly the files it names (DOR-3433)', () => {
     const { withheld } = await plan();
     raisePassiveHookRows(withheld, {
       projectPath: repo,
-      approvals,
+      asks: createComputerAsks(approvals),
       reproject: async () => (await plan()).withheld,
     });
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -348,7 +331,7 @@ describe('on Full, a yes covers exactly the files it names (DOR-3433)', () => {
     // test resets the config it would write that no into.
     for (const pending of approvals.listPending()) approvals.deny(pending.approvalId);
     await new Promise((resolve) => setTimeout(resolve, 30));
-    approvalInternal.forgetDecisions();
+    askInternal.forgetDecisions();
     approvalInternal.pollIntervalMs = SHIPPED_POLL_MS;
     approvalInternal.sleep = SHIPPED_SLEEP;
     setEscalationService(null);

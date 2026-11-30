@@ -50,8 +50,9 @@ DorkOS Cloud is the hosted, paid layer. Its control plane is closed-source and l
 ```bash
 pnpm dev               # API server + Vite dev server (loads .env)
 pnpm dev:dogfood       # Dev preview (:6241) + the built CLI app (:4242), the default workflow
-pnpm verify            # Affected-only typecheck + lint + test, the full local check (optional; CI is the gate)
-pnpm verify:preopen    # Optional lighter check, for debugging (no package tests)
+pnpm check             # The gate ladder, from an edit to the merge queue, and what each rung runs
+pnpm check verify      # Affected-only typecheck + lint + test, the full local check (optional; CI is the gate)
+pnpm check preopen     # Optional lighter check, for debugging (no package tests)
 pnpm vitest run <path> # One test file (~1-2s); works for every package
 pnpm test -- --run     # Full suite via turbo
 pnpm --filter @dorkos/server typecheck   # One package (~4s vs ~28s full)
@@ -59,7 +60,7 @@ pnpm --filter @dorkos/server typecheck   # One package (~4s vs ~28s full)
 
 Use `pnpm test -- --run` for full runs, not bare `pnpm vitest run`: bare vitest skips the per-package env turbo sets up and has falsely failed tests. A project filter is the directory name (`--project client`, not `--project @dorkos/client`). "No test files found" means your path is wrong.
 
-**Some paths spend real money.** Each needs its own opt-in flag beside its own key; a key alone arms nothing. None of those names may reach a task that `pnpm test`, `pnpm verify`, pre-push or CI runs (`packages/evals/src/runner/__tests__/paid-provider.test.ts` guards it). A fake key is not safe either: the test server falls back to your `claude` sign-in and bills that. The list, and how evals pick a credential: [contributing/paid-paths.md](contributing/paid-paths.md).
+**Some paths spend real money.** Each needs its own opt-in flag beside its own key; a key alone arms nothing. None of those names may reach a task that `pnpm test`, `pnpm check verify`, pre-push or CI runs (`packages/evals/src/runner/__tests__/paid-provider.test.ts` guards it). A fake key is not safe either: the test server falls back to your `claude` sign-in and bills that. The list, and how evals pick a credential: [contributing/paid-paths.md](contributing/paid-paths.md).
 
 **Gotchas:**
 
@@ -90,11 +91,12 @@ Decided, and not built unless `meta/ROADMAP.md` lists it as built. Target shape:
 - **Two sides, one contract** (ADR `261124-150516`). One program, one release. The space side holds space data; the computer side runs turns. One contract joins them: start, stream and stop a turn, answer an ask, call a DorkOS tool, sync an agent, report status. A Mac runs both; an agent computer runs only the computer side.
 - **Turns survive restarts** (ADR `261124-150517`): a run record, follow-up work saved with the turn, capped recovery.
 - **Every agent can be messaged directly** (ADR `261124-150518`): one send-to-agent capability for the API, CLI, MCP and A2A.
+- **Your Mac is home** (ADR `261124-194115`): a person's own computer holds their private space when they have one; the cloud holds it for people with no computer. Each agent has one home: an agent that runs on a cloud agent computer has its home in the person's DorkOS in the cloud, with no second copy and no moving back and forth (ADR `261125-113808`).
 - **Playbooks** (ADR `261124-152801`): how agents work together is a setting of a space. DorkOS holds its rules at its own gate and the turn port, never in one runtime's hooks.
 
 Rules today:
 
-1. A feature goes in the server core only if the core acts on it, only the core can see it, or a mini app can't do it right. Otherwise: a mini app (`contributing/extension-authoring.md`), or a schedule with a skill (ADR `261124-150519`).
+1. A feature goes in the server core only if the core acts on it, only the core can see it, or a mini app can't do it right. Otherwise: a mini app (`contributing/extension-authoring.md`), or a schedule with a skill (ADR `261124-150519`). A pull request watcher is the example: none of the three hold, so it is a mini app that calls the core's one wake. A PR that adds a folder under `apps/server/src/services/` answers the three questions in its body; review checks it (`REVIEW.md`, "Path-specific focus").
 2. No new service or process unless its lifetime or trust level differs.
 3. Never plan, rank or write work by a date or a launch (ADR `261124-150515`).
 4. Architecture work leaves the space server's code alone (`services/spaces`, `apps/space`, the community wire, `spaces/migrate.ts`) until the Community Space has opened and its opening checks are green. Fixes the opening needs are fine.
@@ -127,13 +129,13 @@ All enforced, so a break fails a check. Rules 1-5 ride `lint`, 6-7 are hooks, 9 
 
 1. **FSD layer violations are errors** (`no-restricted-imports`).
 2. **Each runtime SDK stays in its adapter dir** under `services/runtimes/`.
-3. **`os.homedir()` is banned in `apps/server/src`**; use `lib/dork-home.ts`. The few carve-outs mirror another program's own directory and are listed in `.claude/rules/dork-home.md`.
+3. **`os.homedir()` is banned in `apps/server/src`**; use `lib/dork-home.ts`. The carve-outs, with reasons, are in `.claude/rules/dork-home.md`.
 4. **Exports carry TSDoc** with a real description (`eslint-plugin-jsdoc`, all `error`).
 5. **Prettier and Tailwind class sorting run at turn end and pre-commit**, not after each edit, so your in-context copy stays valid. Don't hand-format. Pre-push checks formatting and names the files to fix.
 6. **`git stash` and `git checkout -- <path>` are refused.** The stash is shared by every worktree, and the pathspec checkout silently drops uncommitted work. Park files in your scratchpad and restore with `cp`.
 7. **`pkill`, `killall` and group kills are refused.** Other agents and the operator's dev servers run the same code here. Stop only a process you started, by its PID or `lsof -ti :<port>`. The guards match command text, so a line that only mentions one is refused too.
 8. Path-specific rules in `.claude/rules/` load when you edit matching files.
-9. **No file over 500 lines may grow** (`scripts/check-max-lines.ts`). Split it instead. After shrinking one, run `pnpm check:max-lines -- --update`; CI refuses a raised baseline. The HTTP API has the same kind of ratchet: `pnpm check:api-lint` (DOR-4996, rules in `contributing/api-reference.md`).
+9. **No file over 500 lines may grow** (`scripts/check-max-lines.ts`), test files included; they have their own baseline. Split it instead. After shrinking or deleting one, run `pnpm check:max-lines -- --update`; CI refuses a raised baseline. The HTTP API has the same kind of ratchet: `pnpm check:api-lint` (DOR-4996, rules in `contributing/api-reference.md`).
 
 ## Testing
 
@@ -146,13 +148,14 @@ The full guide is [contributing/ci.md](contributing/ci.md). What you must know:
 - **Change the pipeline as an experiment.** Every pipeline change carries a ledger entry in `ci/ledger/` with a hypothesis (`stewarding-ci-pipeline` skill).
 - **`main` merges through a merge queue, with no human approval.** Don't update a branch to satisfy a gate; being behind blocks nothing.
 - **Required checks** come from `ci/required-checks.json`. Each must report on both `pull_request` and `merge_group`, with no path filter that can skip it.
-- **Done means open the PR; CI judges.** Locally only the git hooks run; `pnpm verify:preopen`/`pnpm verify` are optional, for debugging.
-- **Open PRs only with `scripts/open-pr.sh`.** It turns on auto-merge, so a PR merges once every required check is green, including `pr-gates` (Security's sign-off: the cloud review's Security lens or Security's label). Never merge directly or with admin rights (`.claude/hooks/merge-guard.mjs` refuses that). Use the `hold` label, with a `hold:` comment, to keep a green PR from merging.
-- **Only Security's `label-pr.sh` adds or removes `security-*` labels.** Ask Security if you think a PR needs one.
+- **Done means open the PR; CI judges.** Locally only the git hooks run; `pnpm check preopen`/`pnpm check verify` are optional, for debugging.
+- **Open PRs only with `scripts/open-pr.sh`.** It turns on auto-merge, so a PR merges once every required check is green, including `pr-gates` (Security's sign-off: the cloud review's Security lens or Security's signed review; a label alone is not one). Apart from Security's sign cases below, no PR waits for a local review: Security reads plans before the work and sweeps the day's merges after. Never merge directly or with admin rights (`.claude/hooks/merge-guard.mjs` refuses that). Use the `hold` label, with a `hold:` comment, to keep a green PR from merging.
+- **Only Security's `label-pr.sh` adds or removes `security-*` labels.** No PR needs one to merge. Security signs only where the cloud lens can't settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles, edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review.
 - **A red is not a reason to add load.** After a first queue ejection, read the failing job; once it's plainly not yours, re-queue it once with `gh pr merge --auto <n>`. The same check failing again at the same head is real: read the log and push a fix. Don't push empty commits.
 - **Heavy local runs** (full verify, full suites, builds, installs, Playwright, Docker) wait in the load gate: `pnpm heavy <command>` or `bash scripts/heavy-run-lock.sh`. Exit 75 means try again later. Start nothing heavy while free disk is under the floor in `contributing/ci.md`.
 - **Don't print full process command lines** (`ps -ww`, `ps aux`, `pgrep -a`); they can show tokens.
-- **A throwaway test server gets a throwaway home:** a temp `DORK_HOME`, `DORKOS_TEST_RUNTIME=true`, and `HOME` and `CLAUDE_CONFIG_DIR` pointed inside the temp folder.
+- **A throwaway test server gets a throwaway home:** a temp `DORK_HOME`, `DORKOS_TEST_RUNTIME=true`, and `HOME` and `CLAUDE_CONFIG_DIR` pointed inside the temp folder. Keep that folder outside the repo. The temp `HOME` is only for a server or a `claude` binary you start directly.
+- **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager cannot find its pinned version and installs itself there; when that home is inside the repo it does so again without end, which took the Mac down twice on 2026-11-25. Inside a test, set a fake home with `vi.stubEnv`.
 - **Test data uses made-up names only**, not a real person, account or email.
 - **A release goes first.** The `release-window` check holds other merges until the new version is on npm; you add no `hold`. Heavy runs the release doesn't name wait too.
 

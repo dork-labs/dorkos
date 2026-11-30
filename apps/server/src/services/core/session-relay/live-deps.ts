@@ -17,9 +17,8 @@ import { boundaryRefusal } from '../../../lib/route-utils.js';
 import { parseResumeCursor } from '../../../lib/stream-cursor.js';
 import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
-import { deliverSessionStream } from '../streams/session-stream-delivery.js';
+import type { BroadcastAudience } from '../event-fan-out.js';
 import { aggregateSessionList } from '../../session/catalog/aggregate-session-list.js';
-import { dispatchSessionMessage } from '../../session/launch/launch-session.js';
 import { sessionExists } from '../../session/launch/session-exists.js';
 import {
   applySessionOriginOverlays,
@@ -29,7 +28,6 @@ import { clearQueuedMessages } from '../../session/queued-message-edits.js';
 import { resolveSessionCwdOrNull } from '../../session/resolution/resolve-read-cwd.js';
 import { resolveSettingsKey } from '../../session/resolution/session-settings-overlay.js';
 import { peekProjector } from '../../session/session-state-projector.js';
-import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import type { PendingApprovalCard } from './approval-challenges.js';
 import { bumpSignCount, readApprovalKeys } from './approval-key-store.js';
 import { readRelayPin } from './pin-store.js';
@@ -44,8 +42,25 @@ export interface SessionRelayWiring {
   meshCore: () => MeshCore | undefined;
   /** The session-origin lookups the session routes use (rooms, tasks, beats). */
   origins: SessionOriginResolvers;
-  /** The room binding port the send path takes. */
-  roomSessionPlace: () => RoomSessionPlacePort | undefined;
+  /** The turn port's hand-over (`handOverTurn` in `services/runs`), for a message sent from the web. */
+  handOverTurn: RelayRequestServerDeps['handOverTurn'];
+  /**
+   * Whether the Remote Access switch is on (`middleware/remote-access-switch.ts`):
+   * while it is off the relay neither dials nor stays open (DOR-3650).
+   */
+  remoteAccessOn: () => boolean;
+  /**
+   * Serves a chat's durable stream (the space side's
+   * `streams/screen/session-stream-delivery.ts`). Until it is handed over a
+   * relayed stream ends at once and carries nothing.
+   */
+  deliverSessionStream?: RelayRequestServerDeps['deliverSessionStream'];
+  /**
+   * Who on the global stream may hear the relay's presence: the space side's
+   * `operatorAudience`. Until it is handed over only the operator hears it
+   * (`ownerOnlyAudience` in `lib/caller-principal.ts`).
+   */
+  ownerAudience?: BroadcastAudience;
 }
 
 /** The name the audit log gives the owner when no trail is set up. */
@@ -164,10 +179,12 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
       };
     },
 
-    deliverSessionStream,
-    dispatchSessionMessage,
-    meshCore: () => wiring()?.meshCore(),
-    roomSessionPlace: () => wiring()?.roomSessionPlace(),
+    deliverSessionStream: async (sink, plan) => {
+      const deliver = wiring()?.deliverSessionStream;
+      if (deliver) return deliver(sink, plan);
+      sink.end();
+    },
+    handOverTurn: (input) => wiring()?.handOverTurn(input),
     resolveRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     clearQueuedMessages,
 

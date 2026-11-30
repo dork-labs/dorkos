@@ -145,6 +145,17 @@ reasoned one — live turns on 2026-09-26 against SDK 0.3.280 / CLI 2.1.280, eac
 `--add-dir`, the second with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`). The module doc carries
 the detail.
 
+One folder does ride `Options.additionalDirectories`: the agent's own registered home, when the turn
+works outside it (DOR-5250, `tooling/home-skills-folder.ts`), so its skills, commands and agents load
+and a `/name` from them runs. It is the agent's own folder from the registry, never a room's, and never
+on a marked turn. Run live against SDK 0.3.304 / CLI 2.1.304 (`home-skills-folder.binary.test.ts`): the home's
+`.claude/settings*.json` hooks and allow rules and its `.mcp.json` do not load from an added folder; its
+`CLAUDE.md` would load when the user settings set the variable above, so the launch blanks it in its
+flag-level `settings.env`; the home's deny rules still refuse a write to `.dork/agent.json`. The pin is
+the same `additionalDirectories` row, with the added folders after the grants, so a turn that moves in
+or out of the home relaunches. The `/` menu's command list is cached per folder AND added home
+(`commandsKeyFor`), so another agent's session in the same folder never sees it.
+
 ### `mcpServers` is compared by DECLARED CONFIG, not by instance
 
 The MCP server factory builds new `McpServer` objects per launch on purpose ("Already
@@ -251,8 +262,9 @@ Two precisions, because "stops resolving" is not the same as "stops working":
   identity-scoped standing grants — meaning MORE approval prompts — rather than failing the
   tools outright. It only denies where an operator has lowered `anonymousTierCeiling`.
 - The **in-session** MCP path does not use the token at all: it resolves from the session's
-  cwd via `describeAgent()`, and `createInSessionContextResolver` memoizes for the life of
-  the MCP server instance — which is one per `query()`, i.e. one per PROCESS. Under a pump
+  cwd via `describeAgent()`, and `createInSessionContextResolver` keeps an identity it found,
+  or a clean "nobody", for the life of the MCP server instance (a lookup that fails is never
+  kept: the next call asks again) — which is one per `query()`, i.e. one per PROCESS. Under a pump
   that is the whole warm lifetime, so a revocation lands only on the next relaunch, where on
   the resume-per-message path it landed on the next message. That is a property of warmth,
   not of this pin: `agentPath` does not move when a token is revoked, so no fingerprint row

@@ -28,7 +28,7 @@ import {
   errorMissingItems,
   errorShapeItems,
   isHandRegistryFile,
-  listPagingItems,
+  isKeptRoute,
   operationIdItems,
   paramNameItems,
   registerPathLines,
@@ -45,7 +45,7 @@ const CLI = join(ROOT, 'scripts', 'api-lint', 'check-api-lint.ts');
 /** The repo-wide test reads the whole spec, census and registry; see check-own-mocks. */
 const SCAN_TIMEOUT_MS = 30_000;
 
-const ERROR_REF = { $ref: '#/components/schemas/ErrorResponse' };
+const ERROR_REF = { $ref: '#/components/schemas/Problem' };
 
 /** A clean operation: an id, a shared-shape 404 and a plain 200. */
 function op(extra: Partial<OperationNode> = {}): OperationNode {
@@ -215,6 +215,32 @@ describe('error-shape', () => {
     expect(errorShapeItems(d)).toEqual({ x: ['GET /api/x 500'] });
   });
 
+  it('passes a named problem extension and a choice between problems, never the old `ErrorResponse`', () => {
+    const problem = { $ref: '#/components/schemas/Problem' };
+    const named = { $ref: '#/components/schemas/Conflict' };
+    const body = (schema: object) => ({
+      content: { 'application/problem+json': { schema } },
+    });
+    const d: OpenApiDocument = {
+      paths: {
+        '/api/x': {
+          get: op({
+            responses: {
+              '409': body({ anyOf: [named, problem] }),
+              '412': body(named),
+              '400': body({ anyOf: [problem, { type: 'object' }] }),
+              '500': body({ $ref: '#/components/schemas/ErrorResponse' }),
+            },
+          }),
+        },
+      },
+      components: {
+        schemas: { Conflict: { allOf: [problem, { type: 'object' }] }, ErrorResponse: {} },
+      },
+    };
+    expect(errorShapeItems(d)).toEqual({ x: ['GET /api/x 400', 'GET /api/x 500'] });
+  });
+
   it('passes a $ref to the step-up 428 component but still counts an inline copy of it', () => {
     const stepUp = {
       type: 'object',
@@ -228,54 +254,6 @@ describe('error-shape', () => {
       '/api/inline': { post: held(stepUp) },
     });
     expect(errorShapeItems(d)).toEqual({ inline: ['POST /api/inline 428'] });
-  });
-});
-
-describe('list-paging', () => {
-  const ok = (schema: object) => ({ '200': { content: { 'application/json': { schema } } } });
-  const query = (...names: string[]) => names.map((name) => ({ name, in: 'query' }));
-
-  it('finds an unpaged array, an object holding an array, and a $ref one level down', () => {
-    const d = doc(
-      {
-        '/api/a': { get: op({ responses: ok({ type: 'array' }) }) },
-        '/api/b': { get: op({ responses: ok({ properties: { items: { type: 'array' } } }) }) },
-        '/api/c': { get: op({ responses: ok({ $ref: '#/components/schemas/List' }) }) },
-      },
-      { List: { type: 'object', properties: { rows: { type: ['array', 'null'] } } } }
-    );
-    expect(listPagingItems(d)).toEqual({ a: ['GET /api/a'], b: ['GET /api/b'], c: ['GET /api/c'] });
-  });
-
-  it('passes cursor + limit + nextCursor, and never judges an item GET or a non-list', () => {
-    const paged = { properties: { items: { type: 'array' }, nextCursor: { type: 'string' } } };
-    const d = doc({
-      '/api/a': { get: op({ parameters: query('cursor', 'limit'), responses: ok(paged) }) },
-      '/api/a/{id}': { get: op({ responses: ok({ type: 'array' }) }) },
-      '/api/b': { get: op({ responses: ok({ type: 'object' }) }) },
-    });
-    expect(listPagingItems(d)).toEqual({});
-  });
-
-  it('looks one level into oneOf, anyOf and allOf for a list body and its nextCursor', () => {
-    const items = { properties: { items: { type: 'array' } } };
-    const paged = { allOf: [items, { properties: { nextCursor: { type: 'string' } } }] };
-    const d = doc({
-      '/api/a': { get: op({ responses: ok({ oneOf: [{ type: 'object' }, items] }) }) },
-      '/api/b': { get: op({ responses: ok({ anyOf: [{ $ref: '#/components/schemas/L' }] }) }) },
-      '/api/c': { get: op({ parameters: query('cursor', 'limit'), responses: ok(paged) }) },
-    });
-    d.components = { schemas: { L: { type: 'array' } } };
-    expect(listPagingItems(d)).toEqual({ a: ['GET /api/a'], b: ['GET /api/b'] });
-  });
-
-  it('fails a list that takes cursor and limit but returns no nextCursor', () => {
-    const d = doc({
-      '/api/a': {
-        get: op({ parameters: query('cursor', 'limit'), responses: ok({ type: 'array' }) }),
-      },
-    });
-    expect(listPagingItems(d)).toEqual({ a: ['GET /api/a'] });
   });
 });
 
@@ -354,6 +332,26 @@ describe('hand-registered-path', () => {
     const call = 'registry.' + 'registerPath(';
     const text = [`${call}{});`, `// ${call}`, ` * ${call}`, `${call}a); ${call}b);`].join('\n');
     expect(registerPathLines(text)).toEqual([1, 4, 4]);
+  });
+
+  it('skips a call that documents a route on the hand-route allowlist', () => {
+    const call = 'registry.' + 'registerPath(';
+    const text = [
+      `${call}{`,
+      "  method: 'get',",
+      "  path: '/api/sessions/{id}/events',",
+      '});',
+      `${call}{ method: 'post', path: '/api/sessions/{id}/events' });`,
+      `${call}{ method: 'get', path: '/api/auth/session' });`,
+      `${call}{ method: 'get', path: \`/api/x\${y}\` });`,
+    ].join('\n');
+    const kept = [
+      { method: 'GET', path: '/api/sessions/:sessionId/events' },
+      { method: 'ALL', path: '/api/auth/*' },
+    ];
+    expect(registerPathLines(text, kept)).toEqual([5, 7]);
+    expect(isKeptRoute(kept, 'delete', '/api/auth')).toBe(true);
+    expect(isKeptRoute(kept, 'get', '/api/authors')).toBe(false);
   });
 });
 

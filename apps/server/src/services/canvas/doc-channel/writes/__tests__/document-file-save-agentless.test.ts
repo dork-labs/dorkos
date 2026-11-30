@@ -20,7 +20,9 @@ import {
   createCanvasDocEventRoutes,
   canvasDocBodyRule,
 } from '../../../../../routes/canvas-doc-events.js';
-import { createFileRoutes } from '../../../../../routes/files.js';
+import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
+import { testFileDeps } from '../../../../../http/__tests__/file-deps.js';
+import { filesDomain } from '../../../../core/directory/file-capabilities.js';
 import { initBoundary } from '../../../../../lib/boundary.js';
 import { controlUi } from '../../../../session/browser-seat/ui-control.js';
 import { initConfigManager } from '../../../../core/config-manager.js';
@@ -35,6 +37,11 @@ import {
   discoverOriginalDocumentFileSaves,
   saveOriginalDocumentFile,
 } from '../installation-file-writes.js';
+import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 // Pass-through by default; a test flips one to inject a real fault at the exact
 // place the save path decides between "not available" and a server fault.
@@ -88,9 +95,7 @@ async function setup(agentPath: string | null, boundary?: (dir: string) => strin
       { bodyRules: [canvasDocBodyRule(() => undefined)] }
     )
   );
-  files.mount(
-    honoGroupListener({ path: '/api/files', routes: createFileRoutes(h.http.fileWrites) })
-  );
+  files.mount(honoGroupListener(capabilityGroup(filesDomain, testFileDeps(h.http.fileWrites))));
   return h;
 }
 type Fixture = Awaited<ReturnType<typeof authorityFixture>>;
@@ -259,8 +264,11 @@ it('a document with no recorded folder answers 404, not a server fault, on both 
       documentSave: { documentId: doc.id, eventId: randomUUID(), incarnation },
     });
   expect(saved.status).toBe(404);
-  expect(saved.body.code).toBe('CANVAS_DOCUMENT_NOT_FOUND');
-  expect(saved.body.reason).toBe('no_recorded_folder');
+  expect(saved.body.code).toBe('not_found');
+  expect(saved.body).not.toHaveProperty('reason');
+  expect(saved.body.detail).toBe(
+    'This file’s folder wasn’t recorded when it was opened, so editing is off.'
+  );
   expect(JSON.stringify([discovery.body, saved.body])).not.toContain(h.dir);
   expect(await fs.readFile(path, 'utf8')).toBe('unchanged');
 });

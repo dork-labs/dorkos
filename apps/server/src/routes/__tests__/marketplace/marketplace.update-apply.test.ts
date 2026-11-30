@@ -120,22 +120,23 @@ describe('POST /updates', () => {
     expect(h.updateFlow.applyPlan).not.toHaveBeenCalled();
   });
 
-  it('tells an older CLI to update itself instead of a schema error, at both update doors (M3)', async () => {
+  it('refuses an old-shaped body as a schema error and runs nothing, at both update doors', async () => {
     // `names` / `installPaths` and a per-package `apply` reinstalled with
-    // nothing shown and nothing bound (DOR-2306).
+    // nothing shown and nothing bound (DOR-2306); both schemas are strict.
     for (const body of [
       { apply: true },
       { apply: true, names: ['sample-plugin'] },
       { apply: true, installPaths: [globalRoot()] },
     ]) {
       const res = await apply(body);
-      expect(res.status).toBe(400);
+      expect(res.status, JSON.stringify(body)).toBe(400);
       expect(res.body.code).toBe('invalid_request');
-      expect(res.body.detail).toContain('npm install -g dorkos');
+      expect(res.body.issues).toBeDefined();
     }
-    const perPackage = await h.post('/packages/sample-plugin/update', { apply: true });
+    const perPackage = await h.post('/packages/sample-plugin/update-checks', { apply: true });
     expect(perPackage.status).toBe(400);
     expect(perPackage.body.code).toBe('invalid_request');
+    expect(perPackage.body.issues).toBeDefined();
     expect(h.updateFlow.run).not.toHaveBeenCalled();
     expect(h.updateFlow.planInstallations).not.toHaveBeenCalled();
     expect(installGateInputs()).toEqual([]);
@@ -271,12 +272,21 @@ describe('POST /updates and the tier gate', () => {
       .mockImplementationOnce(vi.mocked(authorizeCapability).getMockImplementation()!)
       .mockReturnValueOnce({
         outcome: 'denied',
-        payload: { error: 'no' },
+        payload: {
+          status: 'denied',
+          capabilityId: 'marketplace.install',
+          capabilityTitle: 'Install a package',
+          tier: 'act',
+          reason: 'permission_blocked',
+          approvable: false,
+          message: 'no',
+        },
       } as unknown as ReturnType<typeof authorizeCapability>);
 
     const res = await applyShown(globalRoot(), agentRoot());
 
     expect(res.status).toBe(403);
+    expect(res.body.code).toBe('forbidden');
     expect(installGateInputs()).toHaveLength(2);
     expect(h.updateFlow.planInstallations).not.toHaveBeenCalled();
   });

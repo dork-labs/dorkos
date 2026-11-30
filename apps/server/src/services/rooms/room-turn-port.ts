@@ -25,6 +25,8 @@ import type { RoomContextData, RoomContextFiles } from '@dorkos/shared/additiona
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
 import type { InterruptReceipt } from '@dorkos/shared/types';
+import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { ProjectableAttachment } from './room-context.js';
 import type { RoomTurnUnanswered } from './notices/notice-log.js';
 import type { WaitingKind } from './notices/notice-copy.js';
@@ -72,22 +74,6 @@ export class RoomTurnRuntimeGoneError extends Error {
     );
     this.name = 'RoomTurnRuntimeGoneError';
   }
-}
-
-/**
- * A moved seat's one-shot launch, as the dispatch takes it: each field only
- * when set, so an absent one is never sent as `undefined`.
- *
- * @param request - The turn.
- */
-export function seatLaunchOf(request: Pick<RoomTurnRequest, 'accountHint' | 'seedContext'>): {
-  accountHint?: string;
-  seedContext?: string;
-} {
-  return {
-    ...(request.accountHint !== undefined ? { accountHint: request.accountHint } : {}),
-    ...(request.seedContext !== undefined ? { seedContext: request.seedContext } : {}),
-  };
 }
 
 /**
@@ -301,7 +287,24 @@ export interface RoomTurnRequest {
    * @param sessionId - The canonical session this turn is running on.
    */
   onSessionBound(sessionId: string): void;
+  /**
+   * The run this turn is, when the run record already holds it: a trigger's
+   * waiting run, let go by the turn port (T10b). Absent, the runner mints one.
+   */
+  runId?: string;
+  /**
+   * How the turn is handed over when the turn port is the one letting it go
+   * (T10b): the waiting run's `start_turn` asked the room to build it, and takes
+   * the words back through this. Absent, the runner hands the turn over itself.
+   */
+  handOver?: RoomTurnHandOver;
 }
+
+/** Hands a built room turn over and answers as the space face's `handOverTurn` does. */
+export type RoomTurnHandOver = (
+  input: StartTurnInput,
+  opts: { runId: string }
+) => Promise<HandOverNowAnswer>;
 
 /** One reason a turn has stopped and can make no progress without a person. */
 export interface RoomTurnWaiting {

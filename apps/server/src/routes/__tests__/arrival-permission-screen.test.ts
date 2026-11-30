@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
+import { meshDoorPorts } from './mesh/mesh-read-views.js';
 
 vi.mock('../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(async (p: string) => p),
@@ -45,6 +46,8 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { readManifest, writeManifest } from '@dorkos/shared/manifest';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import { createMeshRoutes } from '../mesh.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { meshDomain } from '../../services/mesh/doors/mesh-capabilities.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The `/api` chain reads config (login, the host allowlist); nothing is set.
@@ -53,8 +56,9 @@ vi.mock('../../services/core/config-manager.js', async (importOriginal) => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 import { notifyAgentCreated, setOnAgentCreated } from '../../services/core/agent-created-hook.js';
-import { createMeshRegisterHandler } from '../../services/runtimes/claude-code/mcp-tools/mesh-tools.js';
-import type { McpToolDeps } from '../../services/runtimes/claude-code/mcp-tools/types.js';
+import { createMeshRegisterHandler } from '../../services/mesh/agent-tools/mesh-tools.js';
+import { createMeshToolReach } from '../../startup/agent-tool-reach/mesh-tool-reach.js';
+import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import {
   ArrivalRecord,
   PersonSetPermissions,
@@ -180,7 +184,10 @@ beforeEach(async () => {
   // …and a folder a scan finds reaches that seam the way index.ts routes it.
   mesh.onAgentAdopted((agent) => void notifyAgentCreated({ ...agent, origin: 'registered' }));
   target.mount(
-    honoGroupListener({ path: '/api/mesh', routes: createMeshRoutes({ meshCore: mesh }) })
+    honoGroupListener([
+      capabilityGroup(meshDomain, { meshDeps: { meshCore: mesh, ...meshDoorPorts } }),
+      { path: '/api/mesh', routes: createMeshRoutes({ meshCore: mesh }) },
+    ])
   );
 });
 
@@ -248,7 +255,10 @@ describe('a folder cannot widen the agent it registers', () => {
       'tool-wide',
       '01JKARRIVETOOL000000000000'
     );
-    const register = createMeshRegisterHandler({ meshCore: mesh } as unknown as McpToolDeps);
+    const register = createMeshRegisterHandler({
+      meshCore: mesh,
+      meshReach: createMeshToolReach(),
+    } as unknown as AgentToolDeps);
     const result = await register({ path: dir, name: 'tool-wide', runtime: 'claude-code' });
     expect(result.isError).toBeFalsy();
     await expectScreened(dir);

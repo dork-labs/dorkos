@@ -13,6 +13,7 @@
  * Flag-gated domains are counted too: the census turns their flags on, so a tool hidden behind
  * one cannot land without an area and ship that way when the flag flips (DOR-3953).
  */
+import { gateViewOf } from '../declarations/gate-action.js';
 import { afterAll, describe, it, expect } from 'vitest';
 import { env } from '../../../../env.js';
 import { PERMISSION_AREA_IDS, isFloorArea } from '@dorkos/shared/permissions';
@@ -34,7 +35,7 @@ interface CensusEntry {
 function everyAction(): CensusEntry[] {
   const registry = composeCapabilityRegistryForDocs();
   const capabilities: CensusEntry[] = registry.capabilities.map((cap) => ({
-    id: cap.id,
+    id: gateViewOf(cap).id,
     tier: cap.tier,
     area: cap.area,
     ...(cap.areaNote !== undefined ? { areaNote: cap.areaNote } : {}),
@@ -69,7 +70,17 @@ const EXPECTED_MEMBERS: Record<string, readonly string[]> = {
     'rooms.set_up_files',
     'rooms.update',
   ],
-  tasks: ['tasks_create', 'tasks_delete', 'tasks_get_run_history', 'tasks_list', 'tasks_update'],
+  tasks: [
+    'tasks_create',
+    'tasks_delete',
+    'tasks_get_run_history',
+    'tasks_list',
+    'tasks_update',
+    // The app's task and run reads, on their REST paths (DOR-4978).
+    'tasks.view_list',
+    'tasks.view_runs',
+    'tasks.view_run',
+  ],
   agents: [
     'create_agent',
     'mesh_deny',
@@ -104,6 +115,10 @@ const EXPECTED_MEMBERS: Record<string, readonly string[]> = {
     'todos.add',
     'todos.list',
     'todos.update',
+    // The app's reads, on their REST paths (DOR-4978).
+    'todos.view_promises',
+    'todos.view_list',
+    'todos.view_card',
   ],
   // Chats messaging chats (spec `spin-off-chats`); the relay send, inbox and
   // endpoint tools retired for them.
@@ -111,6 +126,7 @@ const EXPECTED_MEMBERS: Record<string, readonly string[]> = {
     'chat.read',
     'chat.send',
     'chat.stop',
+    'chat.view_received_message',
     'relay_get_metrics',
     'relay_get_trace',
     'relay_list_endpoints',
@@ -187,9 +203,21 @@ describe('permission-area census', () => {
     expect(ids).toEqual(expect.arrayContaining(['todos.add', 'todos.list', 'todos.update']));
   });
 
+  /**
+   * A person's own to-do doors (`http.audience: 'person'`): no agent can call them, so no
+   * agent's To-dos setting is theirs to decide (DOR-4978).
+   */
+  const PERSON_ONLY_DOORS = new Set([
+    'todos.add_promise_for_agent',
+    'todos.add_as_person',
+    'todos.change_as_person',
+    'todos.change_promise',
+    'todos.confirm_promise',
+  ]);
+
   it('puts every to-do tool in the To-dos area, so a new one cannot land outside it', () => {
     const outside = actions
-      .filter((a) => /^todo/.test(a.id) && a.area !== 'todos')
+      .filter((a) => /^todo/.test(a.id) && a.area !== 'todos' && !PERSON_ONLY_DOORS.has(a.id))
       .map((a) => `${a.id} -> ${a.area}`);
     expect(outside).toEqual([]);
   });

@@ -59,6 +59,8 @@ interface BootOptions {
 /** Boot one server process over the database file; nothing in memory survives from the last. */
 async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   vi.resetModules();
+  // What the server's startup registers (DOR-4928), in this fresh module graph.
+  (await import('../../../../startup/register-claude-code-facts.js')).registerClaudeCodeFacts();
   const { query } = await import('@anthropic-ai/claude-agent-sdk');
   const { sdkSimpleText, wrapSdkQuery } = await import('./sdk-scenarios.js');
   const db = await import('@dorkos/db');
@@ -81,7 +83,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     await import('../../../mesh/pause/agent-pause.js');
   const { createRoomHarness, agentLookupFor, roomVoice } =
     await import('../../../rooms/__tests__/room-test-harness.js');
-  const { createSessionRoomTurnRunner } = await import('../../../rooms/room-turn-runner.js');
+  const { directRoomRunner } = await import('../../../rooms/__tests__/room-door.fixture.js');
   const { setRoomService } = await import('../../../rooms/index.js');
   const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
   const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
@@ -91,7 +93,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     await import('../../../session/session-state-projector.js');
   const { setRoomSeatReports, disposeRoomSeatMessages } =
     await import('../../../session/chat-messages/chat-message-current.js');
-  const { claudeTranscriptPath } = await import('../../../session/fleet/carry-over-summary.js');
+  const { claudeTranscriptPath } = await import('../sessions/project-slug.js');
   const { HandoffTerminalSource } =
     await import('../../../rooms/handoff/handoff-terminal-source.js');
   const { HandoffTerminalNotices } =
@@ -151,7 +153,8 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const runtime: ClaudeCodeRuntime = new ClaudeCodeRuntime(p.dorkHome, p.home);
   runtimeRegistry.register(runtime);
   runtime.setSessionSettings(runtimeRegistry);
-  const productionRunner = createSessionRoomTurnRunner({
+  // The production runner, starting its turns through the turn port's room launch (T10a).
+  const productionRunner = directRoomRunner({
     waitMs: () => 10000,
     ceilingMs: () => 15000,
   });

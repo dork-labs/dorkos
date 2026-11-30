@@ -45,12 +45,22 @@ export interface DemoSeeds {
 
 /** POST JSON and return the parsed body, throwing on a non-2xx response. */
 async function postJson<T>(pathname: string, body: unknown, headers = {}): Promise<T> {
+  return sendJson<T>('POST', pathname, body, headers);
+}
+
+/** Send JSON with any method, throwing on a non-2xx response. */
+async function sendJson<T>(
+  method: string,
+  pathname: string,
+  body: unknown,
+  headers = {}
+): Promise<T> {
   const res = await fetch(`${API_URL}${pathname}`, {
-    method: 'POST',
+    method,
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`POST ${pathname} → ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new Error(`${method} ${pathname} → ${res.status}: ${await res.text()}`);
   return (await res.json()) as T;
 }
 
@@ -184,16 +194,15 @@ export async function prepareFakeHome(): Promise<void> {
 /** Turn the social-queue extension on, the two answers a person gives in Settings. */
 async function turnOnSocialQueue(): Promise<void> {
   // A yes names the files the card showed (DOR-3068): its version and digest.
-  const listed =
-    await getJson<Array<{ id: string; manifest: { version: string }; digest?: string }>>(
-      '/api/extensions'
-    );
-  const shown = listed.find((ext) => ext.id === SOCIAL_QUEUE_ID);
-  await postJson(`/api/extensions/${SOCIAL_QUEUE_ID}/approve`, {
+  const { extensions } = await getJson<{
+    extensions: Array<{ id: string; manifest: { version: string }; digest?: string }>;
+  }>('/api/extensions?limit=200');
+  const shown = extensions.find((ext) => ext.id === SOCIAL_QUEUE_ID);
+  await sendJson('PUT', `/api/extensions/${SOCIAL_QUEUE_ID}/run-approval`, {
     version: shown?.manifest.version,
     expectedDigest: shown?.digest,
   });
-  await postJson(`/api/extensions/${SOCIAL_QUEUE_ID}/enable`, {});
+  await sendJson('PUT', `/api/extensions/${SOCIAL_QUEUE_ID}/enabled`, {});
 }
 
 /** #team's id, by its well-known key. */
@@ -317,15 +326,13 @@ async function buildMiniApp(): Promise<void> {
     `${JSON.stringify(MINI_APP_MANIFEST, null, 2)}\n`
   );
   await fs.writeFile(path.join(dir, 'index.ts'), MINI_APP_SOURCE);
-  await postJson('/api/extensions/reload', {});
+  await postJson('/api/extensions/rescans', {});
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    const list = await getJson<{ id: string }[] | { extensions: { id: string }[] }>(
-      '/api/extensions'
-    );
-    const ids = (Array.isArray(list) ? list : list.extensions).map((ext) => ext.id);
+    const list = await getJson<{ extensions: { id: string }[] }>('/api/extensions?limit=200');
+    const ids = list.extensions.map((ext) => ext.id);
     if (ids.includes(MINI_APP.id)) {
-      await postJson(`/api/extensions/${MINI_APP.id}/enable`, {});
+      await sendJson('PUT', `/api/extensions/${MINI_APP.id}/enabled`, {});
       return;
     }
     await new Promise((r) => setTimeout(r, 500));

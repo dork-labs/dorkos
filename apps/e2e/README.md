@@ -28,6 +28,11 @@ environment (a worktree, or any machine whose default ports are busy).
 - `chromium-production` — `tests/production/`, and the only project whose
   baseURL is the server's own port rather than a Vite one. It is how a browser
   here ever sees the shipped `Content-Security-Policy`; see below.
+- `restart` — `tests/restart/`, no leg and no browser. The spec starts its own
+  test-mode server on a throwaway home, kills it with `SIGKILL` and starts it
+  again, then reads the chat back over HTTP (spec `turns-survive-restarts`
+  §8, Tier B). It takes about two minutes, most of it waiting out the dead
+  run's lease.
 
 ## webServer legs
 
@@ -188,6 +193,11 @@ If every test in a new spec is `@integration`-only, register its path in
 `FILTERED_SPECS` in `scripts/assert-browser-tests-executed.sh` and add the same
 file to that guard's synthetic fixtures. The default report omits the whole
 file, so the inventory gate needs that explicit, self-tested exception.
+
+A plain `.ts` module under `tests/` that a spec imports a `register…Tests`
+function from must be listed in `REGISTERED_MODULES` in the same script;
+`__tests__/registered-modules.test.ts` checks that list against the specs'
+imports, in both directions, on every pull request that touches apps/e2e.
 
 ## Specs that need the sidebar to themselves (`@sole-sidebar`)
 

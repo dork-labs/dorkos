@@ -1,9 +1,9 @@
 /**
  * Who the Activity feed says registered an agent (DOR-1829).
  *
- * Both creation routes are reachable by an agent — `create_agent` is tier `act`,
- * and `dorkos agent create` POSTs to `/api/agents/create` carrying whatever
- * `DORKOS_AGENT_TOKEN` holds — and both hardcoded `actorType: 'user'` with the
+ * Creating an agent is reachable by an agent — `create_agent` is tier `act`,
+ * and `dorkos agent create` POSTs to `/api/agents` carrying whatever
+ * `DORKOS_AGENT_TOKEN` holds — and it hardcoded `actorType: 'user'` with the
  * label `'You'`. So an agent that registered another agent was recorded in the
  * operator's own feed as their own action.
  *
@@ -53,22 +53,6 @@ vi.mock('../../lib/boundary.js', () => ({
       this.code = code;
     }
   },
-}));
-
-vi.mock('@dorkos/shared/manifest', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dorkos/shared/manifest')>()),
-  readManifest: vi.fn(async () => null),
-  writeManifest: vi.fn(async () => undefined),
-}));
-
-vi.mock('@dorkos/shared/convention-files-io', () => ({
-  readConventionFile: vi.fn(async () => null),
-  writeConventionFile: vi.fn(async () => undefined),
-  writeConventionFileIfAbsent: vi.fn(async () => true),
-}));
-
-vi.mock('../../services/core/agent-created-hook.js', () => ({
-  notifyAgentCreated: vi.fn(async () => undefined),
 }));
 
 vi.mock('../../services/core/agent-creator.js', () => ({
@@ -131,15 +115,6 @@ const ROUTES: Array<{ name: string; drive: Drive; expectStatus: number }> = [
     drive: (headers) =>
       request(fixtureServer)
         .post('/api/agents')
-        .set(headers)
-        .send({ path: '/tmp/agents/new', name: 'New Agent', runtime: 'claude-code' }),
-  },
-  {
-    name: 'POST /api/agents/create',
-    expectStatus: 201,
-    drive: (headers) =>
-      request(fixtureServer)
-        .post('/api/agents/create')
         .set(headers)
         .send({ name: 'Created Agent', directory: '/tmp/agents/created' }),
   },

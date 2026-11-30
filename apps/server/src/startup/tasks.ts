@@ -16,6 +16,7 @@ import { resolveScheduleParkPayload } from '../services/notifications/emitters/s
 import { raiseStanding } from '../services/notifications/standing-events.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
 import { RELAY_NOT_BUILT } from '../services/relay/task-dispatch/readiness.js';
+import { setRelayTaskRunWords } from '../services/relay/relay-turns/port-runtime.js';
 import { startAgentExecutionWatch } from '../services/tasks/approvals/agent-execution-watch.js';
 import { attachAgentRoots, attachTaskRoot } from '../services/tasks/attach-task-roots.js';
 import { migrateLegacySchedules } from '../services/tasks/legacy-migration.js';
@@ -35,10 +36,13 @@ import {
 } from '../services/tasks/task-scheduler-service.js';
 import { broadcastTasksChanged } from '../services/tasks/task-sse-events.js';
 import { setTasksEnabled } from '../services/tasks/task-state.js';
+import { setTaskViewReader } from '../services/tasks/view/task-view-capabilities.js';
+import { taskViewReader } from '../routes/task-view-reader.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
 import { ensureDefaultTemplates } from '../services/tasks/task-templates.js';
-import { registerAgentModeEscalators } from '../services/tasks/agent-mode/agent-mode-escalation.js';
 import { readOperatorTimeZone } from '../services/core/config/operator-time-zone.js';
+import { portTaskTurns } from '../services/tasks/execution/task-turns.js';
+import { setScheduleCap, turnPort } from '../services/runs/index.js';
 
 /** What starting Tasks needs from the startup that came before it. */
 export interface TasksStartupDeps {
@@ -157,6 +161,11 @@ export async function startTasks(deps: TasksStartupDeps): Promise<StartedTasks> 
       logger,
     });
 
+    // One door for a task's turns: the scheduler's own fires, and the runs the
+    // relay carries, whose words wait at the same source so a restart ends
+    // them from the run record too (DOR-5508).
+    const taskTurns = portTaskTurns(turnPort, taskStore);
+    setRelayTaskRunWords(taskTurns);
     schedulerService = new TaskSchedulerService({
       store: taskStore,
       runtimes: runtimeRegistry,
@@ -189,6 +198,11 @@ export async function startTasks(deps: TasksStartupDeps): Promise<StartedTasks> 
       keepAwake: keepAwakeService,
       // A paused agent's runs are skipped, never started (spec `audit-trail` PR5).
       agentPauses,
+      // A run's turn starts through the turn port, and a timer's fire at the cap
+      // waits there for a slot (spec `turns-survive-restarts`, T12). A run whose
+      // turn a restart cut is closed by the run record, in this store (DOR-5496).
+      turns: taskTurns,
+      scheduleCap: setScheduleCap,
     });
     // The ONE registration seam, shared by every writer that can change what a
     // task's schedule is: these routes, the file watcher, and the reconciler.
@@ -202,10 +216,10 @@ export async function startTasks(deps: TasksStartupDeps): Promise<StartedTasks> 
       ...(meshCore && { meshCore }),
       activity: activityService,
     };
+    // The app's task reads, served by the capability mount (DOR-4978).
+    setTaskViewReader(taskViewReader(honoDeps.tasks));
     setTasksEnabled(true);
     mountedRouters.push('tasks');
-    // A task's mode or approval, named by an agent, is decided as its own action (DOR-3703).
-    registerAgentModeEscalators({ store: taskStore, ...(meshCore && { meshCore }) });
 
     // Cascade-pause: when an agent is unregistered from Mesh, pause its linked task schedules.
     // The callback receives the project path captured before registry removal —

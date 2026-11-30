@@ -77,31 +77,38 @@ vi.mock('../../../lib/logger.js', () => ({
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
 import { createExternalMcpServer } from '../mcp-server.js';
-import type { McpToolDeps } from '../../runtimes/claude-code/mcp-tools/types.js';
+import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 
 /** Create minimal deps with only required fields */
-function createMinimalDeps(): McpToolDeps {
+function createMinimalDeps(): AgentToolDeps {
   return {
     transcriptReader: {
       listSessions: vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
+    coreReach: createCoreToolReach(),
+    // Relay and a chat-connection manager run, as on a computer that runs agents, so the
+    // trace and chat-connection tools are listed (C9b `requires`).
+    adapterManager: {} as unknown as AgentToolDeps['adapterManager'],
+    relayCore: {} as unknown as AgentToolDeps['relayCore'],
+    traceStore: {} as unknown as AgentToolDeps['traceStore'],
   };
 }
 
 /** Create full deps with all optional services present */
-function createFullDeps(): McpToolDeps {
+function createFullDeps(): AgentToolDeps {
   return {
     ...createMinimalDeps(),
-    taskStore: {} as unknown as McpToolDeps['taskStore'],
-    relayCore: {} as unknown as McpToolDeps['relayCore'],
-    adapterManager: {} as unknown as McpToolDeps['adapterManager'],
-    bindingStore: {} as unknown as McpToolDeps['bindingStore'],
-    bindingRouter: {} as unknown as McpToolDeps['bindingRouter'],
-    traceStore: {} as unknown as McpToolDeps['traceStore'],
-    meshCore: {} as unknown as McpToolDeps['meshCore'],
-    extensionManager: {} as unknown as McpToolDeps['extensionManager'],
+    taskStore: {} as unknown as AgentToolDeps['taskStore'],
+    relayCore: {} as unknown as AgentToolDeps['relayCore'],
+    adapterManager: {} as unknown as AgentToolDeps['adapterManager'],
+    bindingStore: {} as unknown as AgentToolDeps['bindingStore'],
+    bindingRouter: {} as unknown as AgentToolDeps['bindingRouter'],
+    traceStore: {} as unknown as AgentToolDeps['traceStore'],
+    meshCore: {} as unknown as AgentToolDeps['meshCore'],
+    extensionManager: {} as unknown as AgentToolDeps['extensionManager'],
   };
 }
 
@@ -271,10 +278,6 @@ describe('createExternalMcpServer', () => {
     }
   });
 
-  it('does not throw with minimal deps (only required fields)', () => {
-    expect(() => createExternalMcpServer(createMinimalDeps())).not.toThrow();
-  });
-
   it('does not throw with full deps (all optional services present)', () => {
     expect(() => createExternalMcpServer(createFullDeps())).not.toThrow();
   });
@@ -290,36 +293,6 @@ describe('createExternalMcpServer', () => {
     const tool = findTool('get_session_count');
     await tool.handler({ cwd: '/tmp/test' }, {});
     expect(deps.transcriptReader.listSessions).toHaveBeenCalledWith('/tmp/test');
-  });
-
-  it('groups tools by domain prefix', () => {
-    createExternalMcpServer(createMinimalDeps());
-    const toolNames = registeredTools.map((t) => t.name);
-
-    const coreTools = toolNames.filter(
-      (n) =>
-        !n.startsWith('tasks_') &&
-        !n.startsWith('relay_') &&
-        !n.startsWith('binding_') &&
-        !n.startsWith('mesh_')
-    );
-    const taskTools = toolNames.filter((n) => n.startsWith('tasks_'));
-    const relayTools = toolNames.filter((n) => n.startsWith('relay_'));
-    const bindingTools = toolNames.filter((n) => n.startsWith('binding_'));
-    const meshTools = toolNames.filter((n) => n.startsWith('mesh_'));
-
-    expect(coreTools).toHaveLength(36); // agent_instructions + memory_read + heartbeat_status + 2 document + 4 core + 2 account (accounts_usage, accounts_probe) + 1 session (session_start) + 1 agent (create_agent) + 6 extension + 12 operator (activity_list, config_get, check_update, agents_recent_activity, feedback_draft, update_agent, update_agent_boundaries, update_agent_execution, update_agent_config, config_patch, sidebar_add_to_group, sidebar_remove_from_group) + list_capabilities + memory_write + request_permission + list_my_permissions + change_permission
-    expect(taskTools).toHaveLength(5);
-    expect(relayTools).toHaveLength(7); // 1 relay + 4 adapter + 2 trace
-    expect(bindingTools).toHaveLength(3);
-    expect(meshTools).toHaveLength(8);
-
-    // Adapter tools use relay_ prefix (relay_list_adapters, relay_enable_adapter, etc.)
-    // plus trace tools (relay_get_trace, relay_get_metrics)
-    const adapterAndTraceTools = relayTools.filter(
-      (n) => n.includes('adapter') || n.includes('trace') || n.includes('metrics')
-    );
-    expect(adapterAndTraceTools).toHaveLength(6); // 4 adapter + 2 trace
   });
 
   describe('tool annotations', () => {

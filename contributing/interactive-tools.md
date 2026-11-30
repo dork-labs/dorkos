@@ -70,7 +70,7 @@ User responds (clicks button / selects option)
   v
 Transport method called (submitAnswers / approveTool / denyTool)
   |
-  |  HttpTransport: POST to /api/sessions/:id/submit-answers (or /approve, /deny)
+  |  HttpTransport: POST to /api/sessions/:id/answers (kind answer, approve or deny)
   |
   v
 Runtime resolves the deferred Promise
@@ -290,7 +290,7 @@ Eligible safe-listed DorkOS calls are checked **before** that refusal. They pass
 
 Membership is **necessary but not sufficient**. `autoAllowedByCall` checks server provenance and confines safe-listed file reads to their allowed folders. It also checks outsider marks on own-connection reads, then calls `isAutoAllowedCall(toolName, input, ceilingOn(session))`. A ceiling can make chat stop, steering/interrupting chat sends and account probes ask; a stranger ceiling also removes the read-only and always-on-read exemptions.
 
-`control_ui` additionally parses the command and checks `UI_COMMAND_REACH`. A client-only command can skip a runtime card; an unknown or machine-reaching command cannot use that exemption. For example, `apply_layout` reaches `POST /api/shapes/:name/apply`, which can write skill files, record receipts, change the active Shape, create/rebind/delete schedules and change extension state. It is not only a pixel change.
+`control_ui` additionally parses the command and checks `UI_COMMAND_REACH`. A client-only command can skip a runtime card; an unknown or machine-reaching command cannot use that exemption. For example, `apply_layout` reaches `POST /api/shapes/:name/applications`, which can write skill files, record receipts, change the active Shape, create/rebind/delete schedules and change extension state. It is not only a pixel change.
 
 What apply cannot do — and this guide claimed it could until DOR-1713 — is hand those schedules a permission mode nobody granted. `clampSchedulePermissionMode` downgrades a manifest's `bypassPermissions` to `acceptEdits` (DOR-607), a schedule is created enabled only when the manifest asked **and** its agent already exists, and `resolveFileArmStatus` parks the row at `pending_approval` on first sighting (DOR-1486). The card is warranted by the writing and rewiring, not by a cron-with-no-prompts story.
 
@@ -554,7 +554,7 @@ await transport.submitElicitation(sessionId, elicitationId, { action: 'cancel' }
 
 **5. Transport resolves the deferred promise**
 
-`POST /api/sessions/:id/submit-elicitation` calls `runtime.submitElicitation(sessionId, elicitationId, result)`, resolving the pending interaction. The MCP SDK receives the submitted values and the MCP server can proceed.
+`POST /api/sessions/:id/answers` with `kind: "elicitation"` calls `runtime.submitElicitation(sessionId, elicitationId, result)`, resolving the pending interaction. The MCP SDK receives the submitted values and the MCP server can proceed.
 
 ### Implementation Files
 
@@ -562,7 +562,7 @@ await transport.submitElicitation(sessionId, elicitationId, { action: 'cancel' }
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `services/runtimes/claude-code/messaging/interactive-handlers.ts` | `handleElicitation()` — deferred promise, event queue push                  |
 | `services/runtimes/claude-code/messaging/interaction-wait.ts`     | The pending-entry shapes, the park/refusal timers, the notices and the logs |
-| `apps/server/src/routes/sessions.ts`                              | `POST /:id/submit-elicitation` route                                        |
+| `apps/server/src/routes/session-answers.ts`                       | `POST /:id/answers` route, `elicitation` kind                               |
 | `apps/client/src/layers/features/ask/ui/ElicitationPrompt.tsx`    | Dynamic form renderer from JSON Schema                                      |
 | `packages/shared/src/schemas.ts`                                  | `ElicitationPromptEventSchema`, `ElicitationResultSchema`                   |
 
@@ -1032,7 +1032,7 @@ The snapshot reads the selector `listPendingInteractions(entries, Date.now())` (
 
 `HttpTransport` implements the `Transport` interface, so interactive tool components share one contract across the browser, phone web app, and desktop renderer:
 
-- **HttpTransport** (standalone web): Makes POST requests to server routes (`/approve`, `/deny`, `/submit-answers`). The route handler calls the runtime methods.
+- **HttpTransport** (standalone web): Makes POST requests to the server's one answers door (`/answers`, by `kind`). The route handler calls the runtime methods.
 
 Components use `useTransport()` to get the current transport and never know which adapter is active.
 
@@ -1061,8 +1061,8 @@ vi.mock('../../services/core/runtime-registry.js', () => ({
 it('returns 200 when pending question exists', async () => {
   mockSubmitAnswers.mockReturnValue(true);
   const res = await request(app)
-    .post('/api/sessions/test-session/submit-answers')
-    .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+    .post('/api/sessions/test-session/answers')
+    .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
   expect(res.status).toBe(200);
 });
 ```

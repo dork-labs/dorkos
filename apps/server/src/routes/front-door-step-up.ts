@@ -1,15 +1,16 @@
 /** Per-action confirmation for writes that leave lasting access or move account data. */
 import type { Context } from 'hono';
+import { problem, problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { refuseFrontDoorChange } from '../lib/caller-authority.js';
+import { refuseFrontDoorChange, type OperatorCookieRefusal } from '../lib/caller-authority.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import type {
   StepUpActionInput,
   StepUpCommitResult,
 } from '../services/core/auth/step-up/step-up-holds.js';
 import { holdForStepUp } from './step-up-guard.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import {
   raiseAgentCard,
   type AgentRaiseWrite,
@@ -26,6 +27,33 @@ export interface FrontDoorWrite extends Omit<StepUpActionInput, 'commit'> {
    * re-check that state inside its write, supplies one; every other route keeps the 403.
    */
   agentCard?: () => Pick<AgentRaiseWrite, 'effect' | 'run'>;
+  /**
+   * Told what a confirmation answered, once the person's password passed:
+   * the status of the write, or of the bar that refused it on the confirming request.
+   */
+  onConfirmed?: (status: number) => void;
+  /**
+   * Bind the confirmation to the asking request's ingress kind (this computer,
+   * the owner's own tunnel, managed remote access, Wi-Fi, as the gate marked
+   * it): a confirm that came another way is refused, even from the same
+   * session (DOR-4978, Security t1j).
+   */
+  bindIngress?: true;
+}
+
+/** What a confirm that came another way than its ask is told. */
+export const CONFIRM_ANOTHER_WAY = 'Confirm this the same way you asked for it.';
+
+/**
+ * The front-door bar's refusal (`refuseFrontDoorChange`) as a problem document:
+ * `operator_only`, its sentence as the detail.
+ *
+ * @param c - The request's context.
+ * @param refusal - What the bar decided.
+ * @returns The 403.
+ */
+export function frontDoorProblem(c: Context, refusal: OperatorCookieRefusal): Response {
+  return problem(c, 'operator_only', { detail: refusal.error });
 }
 
 /** The JSON response a held write returns through the confirmation route. */
@@ -36,7 +64,10 @@ async function resultOf(response: Response): Promise<StepUpCommitResult> {
     try {
       body = JSON.parse(text);
     } catch {
-      body = { error: 'The request could not be completed.' };
+      body = problemBody('internal_error', {
+        detail: 'The request could not be completed.',
+        ...(response.status >= 400 ? { status: response.status as ProblemStatus } : {}),
+      });
     }
   }
   return { status: response.status, body };
@@ -54,7 +85,7 @@ export async function runFrontDoorWrite(
   c: Context<ApiEnv>,
   action: FrontDoorWrite
 ): Promise<Response> {
-  const { subject, run, agentCard, ...held } = action;
+  const { subject, run, agentCard, onConfirmed, bindIngress, ...held } = action;
   const facts = honoRequestFacts(c);
   const refusal = refuseFrontDoorChange(facts, subject);
   if (refusal && agentCard && (facts.agentIdentity || presentsAgentIdentity(facts))) {
@@ -62,24 +93,36 @@ export async function runFrontDoorWrite(
       { identity: facts.agentIdentity, presentsAgent: true },
       { kind: held.kind, target: held.target, input: held.input, ...agentCard() }
     );
-    return c.json(card.body, card.status);
+    return card.refused ? sendProblem(c, card.body) : c.json(card.body, card.status);
   }
-  if (refusal) return c.json({ error: refusal.error, code: refusal.code }, 403);
+  if (refusal) return frontDoorProblem(c, refusal);
   if (readOwnerAccount() === null) return run(facts);
+  const askedVia = facts.ingress;
   return holdForStepUp(c, {
     ...held,
     commit: async (confirming) => {
       try {
+        if (bindIngress && confirming.ingress !== askedVia) {
+          held.onDiscard?.();
+          onConfirmed?.(403);
+          return {
+            status: 403,
+            body: problemBody('operator_only', { detail: CONFIRM_ANOTHER_WAY }),
+          };
+        }
         const stale = refuseFrontDoorChange(confirming, subject);
         if (stale) {
           held.onDiscard?.();
-          return { status: 403, body: { error: stale.error, code: stale.code } };
+          onConfirmed?.(403);
+          return { status: 403, body: problemBody('operator_only', { detail: stale.error }) };
         }
         const result = await resultOf(await run(confirming));
         if (result.status >= 400) held.onDiscard?.();
+        onConfirmed?.(result.status);
         return result;
       } catch (error) {
         held.onDiscard?.();
+        onConfirmed?.(500);
         throw error;
       }
     },

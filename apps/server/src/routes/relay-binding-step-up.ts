@@ -19,8 +19,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { modeRaises } from '../services/core/auth/sessions/wifi-raise-guard.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../services/runtimes/claude-code/runtime-constants.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
-import type { BindingChangedError } from '../services/relay/binding-store.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody } from '@dorkos/http-kit';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { cardConnection, type CardConnection } from './relay-adapter-http.js';
 import { chatModeWord } from '@dorkos/shared/permissions';
@@ -200,14 +199,27 @@ type BindingWrite = (
 ) => Promise<Response>;
 
 /**
- * The 409 for a change judged on a route that has since changed (Security S5
- * on DOR-4355 M3).
+ * The `412 precondition_failed` for a change judged on a route that has since
+ * changed (Security S5 on DOR-4355 M3). A fixed sentence, never the error's.
  *
  * @param c - The request.
- * @param err - The store's refusal.
  */
-export function bindingChanged(c: Context<ApiEnv>, err: BindingChangedError): Response {
-  return c.json({ error: err.message, code: 'BINDING_CHANGED' }, 409);
+export function bindingChanged(c: Context<ApiEnv>): Response {
+  return problem(c, 'precondition_failed', {
+    detail: 'That chat route changed since you looked. Try again.',
+  });
+}
+
+/** The refusal for a move sent with other changes. */
+const MOVE_ALONE = 'Send agentId on its own to move a chat route, with no other change.';
+
+/**
+ * Whether a body asks to point the route at another agent.
+ *
+ * @param body - The request body, before validation.
+ */
+function isMoveBody(body: unknown): body is Record<string, unknown> {
+  return typeof body === 'object' && body !== null && Object.hasOwn(body, 'agentId');
 }
 
 /**
@@ -215,7 +227,7 @@ export function bindingChanged(c: Context<ApiEnv>, err: BindingChangedError): Re
  *
  * @param router - The adapter routes' router.
  * @param adapterManager - Where the stored route is read for a change's direction.
- * @param writes - The create, move and update handlers.
+ * @param writes - The create, move and update handlers. A move is `PATCH {agentId}`.
  */
 export function registerBindingWrites(
   router: Hono<ApiEnv>,
@@ -235,21 +247,25 @@ export function registerBindingWrites(
       () => createBinding(c)
     )
   );
-  // Pointing a chat at another agent is always held: it decides who answers that chat.
-  router.post('/bindings/:id/move', (c) =>
-    holdBindingRaise(
-      c,
-      true,
-      {
-        target: c.req.param('id'),
-        input: readJsonBody(c),
-        reason: 'Point this chat connection at another agent.',
-      },
-      () => moveBinding(c)
-    )
-  );
   router.patch('/bindings/:id', (c) => {
     const body = readJsonBody(c);
+    // `{ agentId }` points the chat at another agent, and is always held: it
+    // decides who answers that chat. It is the whole body, never mixed with a change.
+    if (isMoveBody(body)) {
+      if (Object.keys(body).length !== 1) {
+        return problem(c, 'invalid_request', { detail: MOVE_ALONE });
+      }
+      return holdBindingRaise(
+        c,
+        true,
+        {
+          target: c.req.param('id'),
+          input: body,
+          reason: 'Point this chat connection at another agent.',
+        },
+        () => moveBinding(c)
+      );
+    }
     const existing = adapterManager.getBindingStore()?.getById(c.req.param('id'));
     const raises = bindingUpdateRaises(existing, body);
     return holdBindingRaise(

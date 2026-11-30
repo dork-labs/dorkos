@@ -9,6 +9,14 @@ import {
 } from '@dorkos/shared/step-up';
 import { z } from 'zod';
 import { CommunityShortNameSchema } from '@dork-labs/cloud-api';
+import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
+import {
+  AdapterTestRequestSchema,
+  CreateBindingRequestSchema,
+  UpdateBindingRequestSchema,
+} from '@dorkos/shared/relay-schemas';
+
+import { problemResponse } from '../../openapi/problem-openapi.js';
 
 const AUTH_WRITES = [
   'api-key/create',
@@ -23,12 +31,19 @@ export const HELD_WRITES = new Set([
   ...AUTH_WRITES.map((path) => `post /api/auth/${path}`),
   'post /api/remote-access/enrolment',
   'post /api/remote-access/mode',
-  'post /api/tunnel/start',
+  'put /api/tunnel',
   'post /api/lan-access',
   'patch /api/config',
   'post /api/config/mcp/reveal-token',
   'post /api/config/mcp/rotate-token',
+  // Confirm-first capabilities' routes (`heartbeat.choose_triage_credits`, and adding or
+  // replacing an MCP server every agent gets, DOR-4978): their 428 is added here too.
   'put /api/heartbeats/triage-credits',
+  'post /api/mcp-servers',
+  'put /api/mcp-servers/{name}',
+  // Making a program, and giving one more (DOR-5313).
+  'post /api/programs',
+  'patch /api/programs/{programId}',
   'post /api/tasks',
   'patch /api/tasks/{id}',
   'patch /api/mesh/agents/{id}',
@@ -37,18 +52,18 @@ export const HELD_WRITES = new Set([
   'post /api/session-relay/resume',
   'post /api/session-relay/passkeys/start',
   'post /api/extensions/trusted-sources',
-  'post /api/cloud/link/start',
+  'post /api/cloud/link-flows',
   'post /api/cloud/billing/{page}',
-  'post /api/cloud/account/export',
+  'post /api/cloud/account/exports',
   'post /api/cloud/account/deletion',
   'post /api/cloud/seats/{seatId}/assign',
   'put /api/cloud/credits/default',
   'post /api/cloud/communities',
   'post /api/cloud/communities/moves',
-  'post /api/cloud/communities/moves/{moveId}/upload',
+  'put /api/cloud/communities/moves/{moveId}/file',
   'post /api/cloud/communities/{communityId}/claim-link',
   'post /api/cloud/communities/{communityId}/keep',
-  'post /api/cloud/communities/{communityId}/restore',
+  'post /api/cloud/communities/{communityId}/restorations',
   'delete /api/devices/sessions/{id}',
   'post /api/devices/sign-out-all',
   // Adding or removing a sign-in check (DOR-3647).
@@ -58,9 +73,9 @@ export const HELD_WRITES = new Set([
   // A raise, or an Undo, of what agents may do; lowering answers at once.
   'put /api/permissions/preset',
   'patch /api/permissions/defaults',
-  'patch /api/agents/{id}/permissions',
-  'post /api/permissions/history/{eventId}/undo',
-  'post /api/extensions/{id}/enable',
+  'patch /api/agents/{agentId}/permissions',
+  'post /api/permissions/history/{eventId}/reversal',
+  'put /api/extensions/{id}/enabled',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',
   // DOR-4355 M3: raises only; the reverse of each answers at once. Routes with no
@@ -68,13 +83,13 @@ export const HELD_WRITES = new Set([
   'put /api/connectors/providers/{provider}/credential',
   'post /api/connectors/reviews/{reviewRequestId}/decision',
   'delete /api/connectors/connections/{connectionId}/exclusions/{agentId}',
-  'post /api/connectors/reconciliation/apply',
+  'post /api/connectors/reconciliation/revisions',
   'post /api/connectors/connections',
   'post /api/connectors/connections/{connectionId}/reconnect',
   'post /api/connectors/connections/{connectionId}/resume',
   'post /api/connectors/connections/{connectionId}/events/subscriptions',
   'put /api/connectors/connections/{connectionId}/events/source',
-  'post /api/connectors/access-changes/{changeId}/undo',
+  'post /api/connectors/access-changes/{changeId}/reversal',
   // DOR-4794: turning writes back on; turning it off answers at once.
   'put /api/connectors/connections/{connectionId}/writes-back',
   'post /api/marketplace/packages/{name}/install',
@@ -83,9 +98,8 @@ export const HELD_WRITES = new Set([
   'post /api/marketplace/dev-links',
   'post /api/marketplace/held-back/{name}/decision',
   'post /api/marketplace/sources',
-  'post /api/shapes/{name}/apply',
-  'post /api/relay/bindings/{id}/move',
-  'post /api/relay/unclaimed-chats/{id}/claim',
+  'post /api/shapes/{name}/applications',
+  'post /api/relay/unclaimed-chats/{id}/binding',
   // DOR-4355 M3, Security's census nit: every held M3 route documents its 428.
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
@@ -95,7 +109,7 @@ export const HELD_WRITES = new Set([
   'post /api/tasks/{id}/approve-file',
   'post /api/tasks/{id}/undo-agent-mode',
   'post /api/runtimes/opencode/openrouter/key',
-  'post /api/runtimes/opencode/openrouter/oauth/start',
+  'post /api/runtimes/opencode/openrouter/oauth-flows',
   'post /api/runtimes/opencode/provider/credential',
   'post /api/runtimes/{type}/credential',
   'put /api/runtimes/claude-code/project-accounts',
@@ -105,25 +119,61 @@ export const HELD_WRITES = new Set([
   'post /api/community-connections',
   'put /api/community-connections/{ref}/wake-agents-from',
   'put /api/community-connections/{ref}/answer-in',
-  'post /api/canvas/docs/{id}/routes/{routeId}/approve',
+  'put /api/canvas/docs/{id}/routes/{routeId}/grant',
   'put /api/extensions/{id}/secrets/{key}',
   'post /api/relay/bindings',
   'patch /api/relay/bindings/{id}',
-  'post /api/relay/adapters/test',
+  'post /api/relay/adapters/config-tests',
   'post /api/relay/adapters',
   'patch /api/relay/adapters/{id}/config',
-  'post /api/relay/adapters/{id}/enable',
+  'put /api/relay/adapters/{id}/enabled',
   // Main's DOR-4204 spending routes: raising the limit, or lowering a price, holds.
   'put /api/connectors/spending/limit',
   'put /api/connectors/spending/prices/{toolkit}',
 ]);
 
+/** The names a generated client calls the held writes documented only here by. */
+const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
+  'put /api/tunnel': 'tunnel.open_tunnel',
+  'put /api/extensions/{id}/enabled': 'extensions.enable_extension',
+  'post /api/runtimes/opencode/openrouter/oauth-flows': 'runtimes.start_openrouter_sign_in',
+  'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
+  'put /api/relay/adapters/{id}/enabled': 'relay.enable_adapter',
+  'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
+  'post /api/cloud/communities/{communityId}/restorations': 'cloud.restore_community',
+};
+
+/**
+ * The bodies the chat-route and key routes read (`routes/relay-adapters.ts`,
+ * `routes/relay-adapter-setting-routes.ts`, `routes/runtimes.ts`,
+ * `routes/runtimes-doe-setup.ts`), documented as they are sent. The key bodies
+ * mirror the routes' own schemas, which the routes keep.
+ */
+const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
+  '/api/relay/bindings': CreateBindingRequestSchema,
+  '/api/relay/bindings/{id}': UpdateBindingRequestSchema,
+  '/api/relay/adapters/config-tests': AdapterTestRequestSchema,
+  '/api/runtimes/opencode/openrouter/key': z.object({ key: z.string().min(1) }),
+  '/api/runtimes/opencode/provider/credential': z.object({
+    providerId: z.string().min(1),
+    secret: z.string().describe('Empty keeps the saved key and changes only the address.'),
+    baseURL: z.string().nullable().optional(),
+  }),
+  '/api/runtimes/{type}/credential': z.object({
+    secret: z.string().min(1),
+    inference: DoeInferenceConfigSchema.optional().describe(
+      'The model settings. `doe` needs them and takes nothing else; other runtimes ignore them.'
+    ),
+  }),
+};
+
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */
 function nativeBody(path: string): z.ZodType {
+  const read = READ_BODIES[path];
+  if (read) return read;
   if (path === '/api/remote-access/mode')
     return z.object({ mode: z.enum(['off', 'byo', 'managed']) });
   if (path === '/api/lan-access') return z.object({ enabled: z.boolean() });
-  if (path === '/api/heartbeats/triage-credits') return z.object({ useCredits: z.boolean() });
   if (path === '/api/cloud/credits/default')
     return z.object({ runtime: z.string().min(1), useCredits: z.boolean() });
   if (path === '/api/cloud/communities')
@@ -161,9 +211,11 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
     const [method, path] = key.split(' ') as [RouteConfig['method'], string];
     const params = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => [match[1]!, z.string()]);
     const binary = path === '/api/cloud/communities/moves';
+    const operationId = HELD_OPERATION_IDS[key];
     registry.registerPath({
       method,
       path,
+      ...(operationId ? { operationId } : {}),
       tags: [path.startsWith('/api/auth/') ? 'Auth' : 'Access'],
       summary: 'Confirm a lasting access or account change',
       description:
@@ -191,7 +243,11 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
           description: 'The action completed',
           content: { 'application/json': { schema: z.unknown() } },
         },
-        403: { description: 'This caller cannot change access here' },
+        403: problemResponse(
+          path.startsWith('/api/auth/')
+            ? 'This caller cannot change access here. DorkOS’s own refusal is a problem document; Better Auth may still answer its own `{ message, code }` after it'
+            : 'This caller cannot change access here'
+        ),
       },
     });
   }
@@ -200,9 +256,10 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
     const route = definition.route;
     if (!HELD_WRITES.has(`${route.method} ${route.path.replace(/\/$/, '')}`)) continue;
     // What `holdForStepUp` (`routes/step-up-guard.ts`) actually sends: the
-    // step-up body as plain JSON with `Cache-Control: no-store`. It is not a
-    // problem document yet, though `step_up_required` is on the problem code
-    // list; it moves with the step-up routes under DOR-4979.
+    // step-up body as plain JSON with `Cache-Control: no-store`. It stays the
+    // named `StepUpRequired` component, not a problem document, though
+    // `step_up_required` is on the problem code list: every held write and
+    // its readers share that one shape (DOR-4979).
     route.responses[428] = {
       description:
         'Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.',
@@ -216,6 +273,18 @@ export function documentFrontDoorStepUps(registry: OpenAPIRegistry): void {
     };
   }
 }
+
+/** A held action this caller may not see or answer. */
+const NOT_THIS_BROWSER = problemResponse(
+  'Not the app’s own page or a program (`person_only`), or another browser held it ' +
+    '(`held_by_another_browser`)'
+);
+
+/** A held action that is gone. */
+const EXPIRED = problemResponse(
+  'The action expired, was cancelled or already ran, or a held call’s own caller bar refused ' +
+    'this caller (`expired`, answered as `404`)'
+);
 
 /** Describe the existing ceremony, including the action kinds the sheet can show. */
 function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlySet<string>): void {
@@ -233,8 +302,8 @@ function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlyS
           description: 'The action held by this browser',
           content: { 'application/json': { schema: HeldStepUpViewSchema } },
         },
-        403: { description: 'This browser cannot confirm the action' },
-        404: { description: 'The action expired or was already completed' },
+        403: NOT_THIS_BROWSER,
+        404: EXPIRED,
       },
     });
   for (const [method, schema] of [
@@ -256,9 +325,31 @@ function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlyS
             description: 'The action ran once',
             content: { 'application/json': { schema: StepUpConfirmedBodySchema } },
           },
-          403: { description: 'Confirmation was refused' },
-          404: { description: 'The action expired or was already completed' },
-          429: { description: 'Too many failed confirmation attempts' },
+          400: problemResponse(
+            'No password sent, or a new password too short or too long, with `minLength` ' +
+              '(`invalid_request`)'
+          ),
+          403: problemResponse(
+            'Refused: a wrong password with `triesLeft` (`wrong_password`), the last one ' +
+              '(`too_many_tries`), a connection a password may not cross ' +
+              '(`insecure_connection`), or not this browser (`person_only`, ' +
+              '`held_by_another_browser`)'
+          ),
+          404: EXPIRED,
+          409: problemResponse(
+            'Can’t confirm now: a matched password too short, with `minLength` ' +
+              '(`password_too_short`), no owner password (`no_password`), a mini app an agent ' +
+              'can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before ' +
+              'a change, with `stale` (`stale_sign_in`, `stale_page`)'
+          ),
+          412: problemResponse(
+            'The stored request changed after it was held (`precondition_failed`)'
+          ),
+          429: problemResponse(
+            'Too many wrong passwords lately; `retryAfterMs` and `Retry-After` say when ' +
+              '(`rate_limited`)'
+          ),
+          500: problemResponse('The confirmed action failed to run (`internal_error`)'),
         },
       });
   }
@@ -271,8 +362,8 @@ function documentCeremonyRoutes(registry: OpenAPIRegistry, registered: ReadonlyS
       request: { params },
       responses: {
         204: { description: 'The action was cancelled without running' },
-        403: { description: 'This browser cannot cancel the action' },
-        404: { description: 'The action expired or was already completed' },
+        403: NOT_THIS_BROWSER,
+        404: EXPIRED,
       },
     });
 }
