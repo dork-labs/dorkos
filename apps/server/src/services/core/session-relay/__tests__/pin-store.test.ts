@@ -100,6 +100,7 @@ describe('the relay pin', () => {
       role: 'computer',
       dialPath: '/api/relay/computer',
       linkedVia: 'https',
+      linkedOver: 'v1',
     };
     expect(readRelayPin(home)).toEqual(asBefore);
 
@@ -108,6 +109,12 @@ describe('the relay pin', () => {
     // A format-2 pin never carries a role: one that does is no pin at all.
     fs.writeFileSync(file, JSON.stringify({ ...v2, role: 'agent-computer' }));
     expect(readRelayPin(home)).toBeNull();
+  });
+
+  it('refuses a pin saying an agent computer linked over v1: only a computer can', async () => {
+    await expect(writeRelayPin({ ...PIN, linkedOver: 'v1' }, home)).rejects.toThrow();
+    await writeRelayPin({ ...PIN, role: 'computer', linkedOver: 'v1' }, home);
+    expect(readRelayPin(home)?.linkedOver).toBe('v1');
   });
 
   it('refuses to pin a path to dial that is not one of the two', async () => {

@@ -2,6 +2,7 @@
 covers:
   - 'feat(relay): a home marks which linked computers are agent computers, from the link code (DOR-5286)'
   - "fix(relay): the v1 fallback also reads the v0.141.0 hubs' answer, and the notes say what is built (DOR-5286)"
+  - "fix(relay): the v1 fallback on Security's exact rules, the pin says it linked over v1, and the link messages join Security's paths (DOR-5286)"
 ---
 
 ### Note for people upgrading

@@ -11,7 +11,6 @@ import { vi } from 'vitest';
 import { RelayLinkRequestSchema, type RelayLinkRequest } from '@dorkos/shared/session-relay-link';
 import {
   AnyRelayLinkRequestSchema,
-  RELAY_LINK_NOT_A_REQUEST,
   type AnyRelayLinkRequest,
   type ComputerRole,
   type RelayDialPath,
@@ -47,25 +46,29 @@ export interface FakeHubOptions {
 export type OlderHub = 'v0.143.0' | 'v0.141.0';
 
 /**
- * The exact refusal a hub from before v2 gives a request it cannot read: the
- * problem document of v0.143.0, or the `{ error, code }` body of v0.141.0 and
- * earlier (`git show v0.141.0:apps/server/src/routes/hub-link.ts`).
+ * The exact bodies hubs from before v2 answer, status 400, to a link request
+ * they cannot read, before they spend the code. Byte for byte from the tags:
+ * `git show v0.141.0:apps/server/src/routes/hub-link.ts` (`errorBody(...,
+ * 'INVALID')`, line 162) and `git show v0.143.0:apps/server/src/routes/hub-link.ts`
+ * (`problem(c, 'invalid_request', ...)`, line 171). The v0.143.0 sentence and
+ * title use U+2019, not a straight apostrophe.
+ */
+export const OLDER_HUB_REFUSALS: Record<OlderHub, string> = {
+  'v0.141.0': '{"error":"That request is not valid.","code":"INVALID"}',
+  'v0.143.0':
+    '{"type":"urn:dorkos:problem:invalid_request","title":"The request didn\u2019t pass its checks.","status":400,"code":"invalid_request","detail":"That isn\u2019t a link request."}',
+};
+
+/**
+ * The exact refusal a hub of `release` gives a request it cannot read.
  *
  * @param release - Which hub answers.
  */
 export function olderHubRefusal(release: OlderHub = 'v0.143.0'): Response {
-  if (release === 'v0.141.0') {
-    return Response.json({ error: 'That request is not valid.', code: 'INVALID' }, { status: 400 });
-  }
-  return Response.json(
-    {
-      code: 'invalid_request',
-      status: 400,
-      title: 'Bad request',
-      detail: RELAY_LINK_NOT_A_REQUEST,
-    },
-    { status: 400 }
-  );
+  return new Response(OLDER_HUB_REFUSALS[release], {
+    status: 400,
+    headers: { 'content-type': 'application/json' },
+  });
 }
 
 /**

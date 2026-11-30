@@ -126,6 +126,15 @@ export const RelayPinSchema = RelayPinV2Schema.extend({
   dialPath: RelayDialPathSchema,
   /** The pipe it was linked over, from the signed answer. */
   linkedVia: LinkedViaSchema,
+  /**
+   * Present when the hub answered the link in v1 (a hub from before v2), so
+   * the role and path are v1's only reading, not signed. Absent for a v2
+   * answer. Only a `computer` ever links over v1.
+   */
+  linkedOver: z.literal('v1').optional(),
+}).refine((pin) => pin.linkedOver === undefined || pin.role === 'computer', {
+  message: 'only a computer links over v1',
+  path: ['linkedOver'],
 });
 
 /** See {@link RelayPinSchema}. */
@@ -134,7 +143,12 @@ export type RelayPin = z.infer<typeof RelayPinSchema>;
 /** A stored pin of either format, read as format 3. */
 const StoredPinSchema = z.union([
   RelayPinSchema,
-  RelayPinV2Schema.transform((old): RelayPin => ({ ...old, ...RELAY_HUB_COMPUTER_LINK })),
+  // Every format 2 pin was linked by a v1 answer.
+  RelayPinV2Schema.transform((old): RelayPin => ({
+    ...old,
+    ...RELAY_HUB_COMPUTER_LINK,
+    linkedOver: 'v1',
+  })),
 ]);
 
 /** A pin as a writer hands it over: the level and the pause may be left to their defaults. */

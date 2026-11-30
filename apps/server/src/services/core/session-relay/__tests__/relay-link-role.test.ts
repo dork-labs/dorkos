@@ -12,7 +12,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRelayPin } from '../pin-store.js';
 import { linkToHub, type CloudLinkIdentity } from '../relay-link.js';
-import { fakeHub, olderHubRefusal } from './relay-link-hub.js';
+import { OLDER_HUB_REFUSALS, fakeHub, olderHubRefusal } from './relay-link-hub.js';
 
 const LINK_CODE = '7K3M-Q9TD-X2HV-8RNB@me.dorkos.test';
 const NOT_LINKED = async (): Promise<CloudLinkIdentity> => ({ linked: false });
@@ -50,6 +50,7 @@ describe('the role a link makes this computer', () => {
       dialPath: '/relay/computer',
       linkedVia: 'https',
     });
+    expect(readRelayPin(home)?.linkedOver).toBeUndefined();
   });
 
   it.each([
@@ -85,23 +86,28 @@ describe('the role a link makes this computer', () => {
 
 describe('a hub from before v2', () => {
   it.each(['v0.143.0', 'v0.141.0'] as const)(
-    'gets a computer’s link once more as v1 from a %s hub, which pins a computer dialing the hub',
+    'falls back once on the %s answer: v1, with the same code, pins a computer dialing the hub',
     async (older) => {
       const hub = fakeHub({ older });
       const result = await link(AS_COMPUTER, hub.fetch);
       expect(result.ok).toBe(true);
-      expect(versionsSent(hub.calls)).toEqual([2, 1]);
+      const sent = hub.calls.mock.calls.map(
+        ([, init]) => JSON.parse(String(init?.body)) as { v: number; code: string }
+      );
+      expect(sent.map((request) => request.v)).toEqual([2, 1]);
+      expect(sent[1]!.code).toBe(sent[0]!.code);
       expect(readRelayPin(home)).toMatchObject({
         v: 3,
         role: 'computer',
         dialPath: '/api/relay/computer',
         linkedVia: 'https',
+        linkedOver: 'v1',
       });
     }
   );
 
   it.each(['v0.143.0', 'v0.141.0'] as const)(
-    'never gets an agent computer’s link as v1 from a %s hub: the hub is too old',
+    'never sends an agent computer’s link as v1 to a %s hub: the hub is too old',
     async (older) => {
       const hub = fakeHub({ older });
       expect(await link(AS_AGENT, hub.fetch)).toEqual({ ok: false, reason: 'hub-too-old' });
@@ -110,47 +116,59 @@ describe('a hub from before v2', () => {
     }
   );
 
-  it('falls back on the literal body a v0.141.0 hub answers, byte for byte', async () => {
-    // What `git show v0.141.0:apps/server/src/routes/hub-link.ts` answers a
-    // request its schema refuses, before it spends the code.
-    const literal = '{"error":"That request is not valid.","code":"INVALID"}';
-    const hub = fakeHub({ older: 'v0.141.0' });
-    const calls = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
-      calls.mock.calls.length === 1 ? new Response(literal, { status: 400 }) : hub.fetch(url, init)
-    );
-    expect(await link(AS_COMPUTER, calls as unknown as typeof fetch)).toMatchObject({ ok: true });
-    expect(versionsSent(calls as never)).toEqual([2, 1]);
-    expect(readRelayPin(home)).toMatchObject({ role: 'computer' });
-  });
+  /** A refusal of `status` with `body` (JSON unless a string). */
+  const answer = (status: number, body: unknown) => () =>
+    new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+  const NEAR_143 = JSON.parse(OLDER_HUB_REFUSALS['v0.143.0']) as Record<string, unknown>;
+  const NEAR_141 = JSON.parse(OLDER_HUB_REFUSALS['v0.141.0']) as Record<string, unknown>;
 
   it.each([
+    ['a straight apostrophe', answer(400, { ...NEAR_143, detail: "That isn't a link request." })],
+    ['a bare 400', answer(400, '')],
+    ['a 400 that is not JSON', answer(400, 'Bad Request')],
+    ['malformed_request', answer(400, { ...NEAR_143, code: 'malformed_request' })],
+    ['invalid_request with another sentence', answer(400, { ...NEAR_143, detail: 'No.' })],
+    ['INVALID with another sentence', answer(400, { ...NEAR_141, error: 'No.' })],
+    ['the v0.141.0 sentence with another code', answer(400, { ...NEAR_141, code: 'X' })],
+    ['the v0.141.0 body at 422', answer(422, NEAR_141)],
+    ['the v0.143.0 body at 413', answer(413, NEAR_143)],
+    ['link_code_refused', answer(401, { code: 'link_code_refused', status: 401 })],
+    ['LINK_REFUSED', answer(401, { error: 'That link code did not work.', code: 'LINK_REFUSED' })],
+    ['rate_limited', answer(429, { code: 'rate_limited', status: 429 })],
+    ['HUB_NOT_READY', answer(503, { error: 'Not yet.', code: 'HUB_NOT_READY' })],
+    ['a 500', answer(500, NEAR_143)],
+    ['a 502', answer(502, NEAR_141)],
     [
-      'a malformed body',
-      { code: 'malformed_request', status: 400, detail: 'That isn’t a link request.' },
-      400,
+      'a network error',
+      () => {
+        throw new TypeError('fetch failed');
+      },
     ],
-    ['another sentence', { code: 'invalid_request', status: 400, detail: 'Something else.' }, 400],
-    ['the older code, another sentence', { error: 'Something else.', code: 'INVALID' }, 400],
-    ['the older sentence, another code', { error: 'That request is not valid.', code: 'X' }, 400],
-    [
-      'the older body at another status',
-      { error: 'That request is not valid.', code: 'INVALID' },
-      422,
-    ],
-    ['no body to read', null, 400],
-  ])('sends no v1 after any other refusal: %s', async (_label, body, status) => {
-    const calls = vi.fn(
-      async () => new Response(body === null ? 'not json' : JSON.stringify(body), { status })
-    );
+  ])('never falls back on %s', async (_label, respond) => {
+    const calls = vi.fn(async () => respond());
     const result = await link(AS_COMPUTER, calls as unknown as typeof fetch);
-    expect(result).toEqual({ ok: false, reason: 'hub-refused' });
+    expect(result.ok).toBe(false);
     expect(calls).toHaveBeenCalledTimes(1);
+    expect(readRelayPin(home)).toBeNull();
   });
 
-  it('falls back at most once', async () => {
-    const calls = vi.fn(async () => olderHubRefusal());
-    const result = await link(AS_COMPUTER, calls as unknown as typeof fetch);
-    expect(result).toEqual({ ok: false, reason: 'hub-refused' });
-    expect(calls).toHaveBeenCalledTimes(2);
+  it('never tries a third time, and shows the v1 try’s own failure', async () => {
+    const again = vi.fn(async () => olderHubRefusal('v0.141.0'));
+    expect(await link(AS_COMPUTER, again as unknown as typeof fetch)).toEqual({
+      ok: false,
+      reason: 'hub-refused',
+    });
+    expect(again).toHaveBeenCalledTimes(2);
+
+    let n = 0;
+    const thenLinked = vi.fn(async () =>
+      ++n === 1 ? olderHubRefusal('v0.143.0') : answer(409, { code: 'already_linked' })()
+    );
+    expect(await link(AS_COMPUTER, thenLinked as unknown as typeof fetch)).toEqual({
+      ok: false,
+      reason: 'already-linked',
+    });
+    expect(thenLinked).toHaveBeenCalledTimes(2);
+    expect(readRelayPin(home)).toBeNull();
   });
 });

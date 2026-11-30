@@ -415,6 +415,7 @@ export async function linkToHub(
     role: made.role,
     dialPath: made.dialPath,
     linkedVia: made.linkedVia,
+    ...(answer.v === 1 ? { linkedOver: 'v1' as const } : {}),
     computerId,
     hubOrigin: parsed.origin,
     hubKey: answer.hubKey,
