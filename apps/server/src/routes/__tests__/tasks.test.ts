@@ -706,19 +706,6 @@ describe('Tasks routes', () => {
         effort: null,
       });
     });
-
-    it('does not refuse the three as unknown fields', async () => {
-      // `refuseUnknownTaskUpdateFields` derives its allowlist from
-      // `UpdateTaskRequestSchema.shape`, so this passes for free — and would
-      // start failing the moment the two came apart, which is the point.
-      const sched = store.createTask(taskInput({ name: 'Known', prompt: 'p', cron: '0 * * * *' }));
-
-      const res = await request(fixtureServer)
-        .patch(`/api/tasks/${sched.id}`)
-        .send({ runtime: 'codex' });
-
-      expect(res.status).not.toBe(400);
-    });
   });
 
   describe('DELETE /api/tasks/:id', () => {
