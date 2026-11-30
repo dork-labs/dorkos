@@ -391,7 +391,11 @@ export interface AgentFactsPort extends PackageFactsPort {
     binding: DeskBinding,
     defaultCwd?: string
   ): DeskRefusal | null;
-  /** Who an agent is, for a tool call's attribution, or `undefined` when unknown. */
+  /**
+   * Who an agent is, for a tool call's attribution, or `undefined` when nobody is found.
+   * Rejects when the lookup fails, so a session's resolver asks again on its next call
+   * rather than keeping the failure (`createInSessionContextResolver`).
+   */
   describeAgent(agentPath: string): Promise<AgentIdentityFact | undefined>;
   /**
    * The environment that hands one launch the agent's DorkOS CLI token, minted
