@@ -35,7 +35,7 @@ function seedDevLinks(qc: QueryClient) {
   qc.setQueryData(marketplaceKeys.installed(), MOCK_DEV_LINKED_INSTALLED);
   qc.setQueryData(marketplaceKeys.devLinks(), mockDevLinkListing(now));
   qc.setQueryData(marketplaceKeys.updates(), { checks: [] });
-  qc.setQueryData(marketplaceKeys.packageList(undefined), [
+  qc.setQueryData(marketplaceKeys.packageList(), [
     ...MOCK_PACKAGES,
     {
       name: 'release-notes',

@@ -155,21 +155,8 @@ export const MCP_TOOL_TIERS = {
   // (`core/operator/agent-tools/core-agent-capabilities.ts`, C9b).
 
   // ── Accounts ────────────────────────────────────────────────────────────
-  accounts_usage: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read how much of each Claude account is used',
-  },
-  // Starts Claude Code on an idle prompt and asks it for the account's usage: no
-  // turn, no spend, no transcript, and at most once a minute per account. It
-  // changes nothing a person owns, so no area switches it off.
-  accounts_probe: {
-    tier: 'act',
-    area: null,
-    areaNote: 'reads usage only: no turn runs, nothing is spent, nothing a person owns changes',
-    title: "Check a Claude account's usage without running a turn",
-  },
+  // The two account tools are capabilities now, gated by these same names
+  // (`core/operator/agent-tools/account-agent-capabilities.ts`, C9b).
 
   // ── Sessions ────────────────────────────────────────────────────────────
   // Starts work that runs on its own and can spend an account, so it is an
@@ -260,12 +247,7 @@ export const MCP_TOOL_TIERS = {
   // names (`mesh/agent-tools/mesh-agent-capabilities.ts`, C9b).
 
   // ── Agents ──────────────────────────────────────────────────────────────
-  create_agent: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['name', 'directory'],
-    title: 'Create a new agent workspace',
-  },
+  // `create_agent` is a capability now, gated by this same name (C9b).
 
   // ── Extensions ──────────────────────────────────────────────────────────
   get_extension_api: {

@@ -120,7 +120,7 @@
     "packages/shared/src/account-usage.ts": 541,
     "packages/shared/src/community-admin-wire.ts": 618,
     "packages/shared/src/community-wire.ts": 1017,
-    "packages/shared/src/transport.ts": 1072,
+    "packages/shared/src/transport.ts": 1071,
     "packages/shared/src/ui-widget.ts": 694,
     "packages/test-utils/src/community-conformance-branched.ts": 603,
     "packages/test-utils/src/community-conformance-universal.ts": 672,

@@ -120,18 +120,13 @@
     "device-methods.ts#removeOwnerFactor": "ownerFactors.delete: the API document gives this delete no body, and it sends one",
     "device-methods.ts#startAddingAuthenticator": "ownerFactors.startAuthenticator: the API document leaves out its `passkey` field",
     "device-methods.ts#startAddingPasskey": "ownerFactors.createPasskeysOptions: the API document leaves out its `passkey` field",
-    "marketplace-methods.ts#listMarketplacePackages": "marketplace.browse: the API document leaves out its `marketplace` and `q` queries",
     "mcp-methods.ts#getAgentBrowserPreset": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.browser_preset`)",
     "mcp-methods.ts#pollMcpSignin": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.poll_signin`)",
     "mcp-methods.ts#startMcpSignin": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.signin`)",
-    "mesh-methods.ts#createAgent": "agents.create: the API document gives the `201` answer no body; the route sends the new agent and its `_path`",
-    "mesh-methods.ts#listMeshAgentPaths": "mesh.getAgents: the document has no `/mesh/agents/paths` of its own; it reads that as one agent, and the route sends `{ agents }`",
-    "relay-methods.ts#createBinding": "relay.createBindings: the generated body makes the defaulted `label`, `enabled`, `roomId` and five more required, where the route lets them out",
     "room-methods.ts#openRoomCanvasDocument": "rooms.createCanvas: the API document can't describe a widget's definition",
     "room-methods.ts#updateRoomCanvasDocument": "rooms.updateCanvas: the API document can't describe a widget's definition",
     "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.createCanvas: the API document can't describe a widget's definition",
-    "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.updateCanvas: the API document can't describe a widget's definition",
-    "task-methods.ts#createTask": "tasks.create: the generated body makes the defaulted `enabled` required, where the route lets it out"
+    "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.updateCanvas: the API document can't describe a widget's definition"
   },
   "multipart-or-stream": {
     "browser-viewer-controls.ts#uploadBrowserViewerFiles": "uploads files as a multipart body",

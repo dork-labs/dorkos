@@ -129,7 +129,7 @@ describe('the gates that run actions', () => {
   it('refuses a hub-owned hand-registered tool at once, without its handler', async () => {
     const handler = vi.fn(async () => ({ content: [{ type: 'text' as const, text: '{}' }] }));
     const [tool] = gateHandRegisteredMcpTools([
-      { name: 'create_agent', description: 'Create', inputSchema: {}, handler },
+      { name: 'create_extension', description: 'Create', inputSchema: {}, handler },
     ] as never[]);
     const result = (await (tool as { handler: (a: never, e: unknown) => Promise<unknown> }).handler(
       {} as never,
@@ -138,7 +138,7 @@ describe('the gates that run actions', () => {
     expect(handler).not.toHaveBeenCalled();
     expect(JSON.parse(result.content[0]!.text)).toMatchObject({
       status: 'denied',
-      capabilityId: 'create_agent',
+      capabilityId: 'create_extension',
       approvable: false,
     });
   });
@@ -156,6 +156,7 @@ describe('the gates that run actions', () => {
     ['mesh.register_folder', 'mesh_register', 'agents'],
     ['mesh.deny_path', 'mesh_deny', 'agents'],
     ['mesh.unregister_agent', 'mesh_unregister', 'agents'],
+    ['agents.create_agent', 'create_agent', 'agents'],
   ])('refuses %s as %s, before it runs', async (id, gateId, what) => {
     const registry = composeCapabilityRegistryForDocs();
     const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);
