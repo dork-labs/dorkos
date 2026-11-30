@@ -28,10 +28,9 @@ export function createMeshMethods(baseUrl: string) {
   return {
     // --- Mesh Agent Discovery ---
 
-    // Stays hand-written: `mesh.getAgents` is the document's only match for
-    // `GET /api/mesh/agents/paths`; it reads that as one agent, the route sends `{ agents }` (DOR-5473).
-    listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }> {
-      return fetchJSON(baseUrl, '/mesh/agents/paths');
+    async listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }> {
+      // Another agent reads the list without `projectPath`; the app reads it as a person.
+      return (await api.call('mesh.getAgentsPaths', {})) as { agents: AgentPathEntry[] };
     },
 
     // The roster comes in pages, newest registered first (DOR-4982); the app reads it whole.
@@ -67,8 +66,8 @@ export function createMeshMethods(baseUrl: string) {
       scanRoot?: string
     ): Promise<AgentManifest> {
       return (await api.call('mesh.register_agent', {
-        // The cast is a known gap: the document makes `description` required in `overrides`,
-        // which the route does not (it defaults it), so a partial manifest does not type (DOR-5473).
+        // The cast is a known gap: the app's manifest type lets `reportsTo` be null, which the
+        // document's `overrides` does not.
         body: {
           path,
           ...(overrides && { overrides }),
@@ -81,8 +80,7 @@ export function createMeshMethods(baseUrl: string) {
     async updateMeshAgent(id: string, updates: AgentManifestUpdate): Promise<AgentManifest> {
       return (await api.call('mesh.updateAgents', {
         path: { id },
-        // Same gap as `registerMeshAgent`: the document makes `description` required in an update.
-        body: updates as OperationInput<'mesh.updateAgents'>['body'],
+        body: updates,
       })) as AgentManifest;
     },
 
@@ -227,13 +225,10 @@ export function createMeshMethods(baseUrl: string) {
       });
     },
 
-    // Stays hand-written: the API document gives the `201` answer no body; the route sends the
-    // new agent and its `_path` (DOR-5473).
-    createAgent(opts: CreateAgentRequestBody): Promise<AgentManifest & { _path: string }> {
-      return fetchJSON<AgentManifest & { _path: string }>(baseUrl, '/agents', {
-        method: 'POST',
-        body: JSON.stringify(opts),
-      });
+    async createAgent(opts: CreateAgentRequestBody): Promise<AgentManifest & { _path: string }> {
+      // The cast: the app's body types a package's `approvedDisclosure` as unknown, and sends it back as shown.
+      const body = opts as OperationInput<'agents.create'>['body'];
+      return (await api.call('agents.create', { body })) as AgentManifest & { _path: string };
     },
   };
 }

@@ -286,6 +286,7 @@ export const OPERATION_ROUTES = {
   "mesh.delete_agent_data": { method: "DELETE", path: "/mesh/agents/{id}/data" },
   "mesh.deny_folder": { method: "POST", path: "/mesh/denied" },
   "mesh.getAgents": { method: "GET", path: "/mesh/agents/{id}" },
+  "mesh.getAgentsPaths": { method: "GET", path: "/mesh/agents/paths" },
   "mesh.list_agents": { method: "GET", path: "/mesh/agents" },
   "mesh.list_denied": { method: "GET", path: "/mesh/denied" },
   "mesh.register_agent": { method: "POST", path: "/mesh/agents" },

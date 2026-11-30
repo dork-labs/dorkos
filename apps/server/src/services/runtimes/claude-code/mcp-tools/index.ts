@@ -12,7 +12,6 @@ import { toolExposure, alwaysLoadedToolsFor, loadsAgentToAgentTools } from './to
 import { DORKOS_MCP_SERVER_NAME } from '../../../core/tool-names/tool-names.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
 import { recordToolSurface } from './tool-surface.js';
-import { getAccountTools } from './account-tools.js';
 import { getSessionTools } from './session-tools.js';
 import { runningPermissionMode } from './session-start-permission.js';
 import {
@@ -26,7 +25,6 @@ import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
 import { getBindingTools } from './binding-tools.js';
-import { getAgentTools } from './agent-tools.js';
 import { getExtensionTools } from './extension-tools.js';
 import {
   registerClaudeCapabilityTools,
@@ -74,7 +72,6 @@ export {
   createBindingDeleteHandler,
   createBindingListSessionsHandler,
 } from './binding-tools.js';
-export { createCreateAgentHandler } from './agent-tools.js';
 export {
   createListExtensionsHandler,
   createGetExtensionErrorsHandler,
@@ -220,7 +217,6 @@ export function handRegisteredInSessionToolSet(
   );
 
   const raw: SdkMcpTool[] = [
-    ...getAccountTools(deps, resolveTaskProvenance),
     // The caller is the session's identity anchor, so the Activity entry names
     // the agent that started the session, even from its room worktree. The
     // calling chat is what the new one says started it (spec
@@ -256,7 +252,6 @@ export function handRegisteredInSessionToolSet(
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
     ...getBindingTools(deps),
-    ...getAgentTools(deps),
     // The same provenance the task tools read: present in a session, so a
     // Trusted install approves an extension an agent at Full creates (ADR 261006-225605,
     // DOR-3440). A turn below Full, or under a ceiling, records no author (DOR-3068).
