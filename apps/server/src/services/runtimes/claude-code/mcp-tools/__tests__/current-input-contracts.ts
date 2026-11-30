@@ -64,11 +64,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // DOR-5483); none has a default.
         // +4 relevant/ordinary/inSession/external for the four chat-connection tools, likewise
         // (C9b-3), +2 for the two trace tools (C9b-4) and +8 for the eight agent directory
-        // tools (C9b-5); none has a default.
-        relevant: 160,
-        ordinary: 148,
-        inSession: 147,
-        external: 115,
+        // tools (C9b-5), and +3 for the account tools and create_agent (C9b-6); none has a default.
+        relevant: 163,
+        ordinary: 151,
+        inSession: 150,
+        external: 118,
         private: 12,
         defaultNodes: 38,
         topDefaultFields: 24,

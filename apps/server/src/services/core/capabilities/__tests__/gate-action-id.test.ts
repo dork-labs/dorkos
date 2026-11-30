@@ -35,6 +35,10 @@ import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import {
+  agentsCreateAgentToolsDomain,
+  runtimesAccountToolsDomain,
+} from '../../operator/agent-tools/account-agent-capabilities.js';
+import {
   gatedTaskTools,
   taskToolRegistry,
 } from '../../../tasks/agent-tools/__tests__/gated-task-tools.js';
@@ -87,16 +91,22 @@ describe('term 1: a closed list', () => {
       'mesh_status',
       'mesh_inspect',
       'mesh_query_topology',
+      'accounts_usage',
+      'accounts_probe',
+      'create_agent',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
 
   it('refuses an id off the list', () => {
     expect(() =>
-      composeRegistry([{ name: 'probe', capabilities: [gated('create_agent', 'create_agent')] }], {
-        logger: noopLogger,
-      })
-    ).toThrow(/may not be gated as "create_agent"/);
+      composeRegistry(
+        [{ name: 'probe', capabilities: [gated('binding_create', 'binding_create')] }],
+        {
+          logger: noopLogger,
+        }
+      )
+    ).toThrow(/may not be gated as "binding_create"/);
   });
 
   it('refuses an id that is not the capability’s own tool name', () => {
@@ -131,6 +141,8 @@ describe('term 1: a closed list', () => {
       ...relaySettingsAgentToolsDomain.capabilities,
       ...relayTraceAgentToolsDomain.capabilities,
       ...meshAgentToolsDomain.capabilities,
+      ...runtimesAccountToolsDomain.capabilities,
+      ...agentsCreateAgentToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
@@ -156,6 +168,9 @@ describe('term 1: a closed list', () => {
       ['mesh.read_status', 'mesh_status'],
       ['mesh.inspect_agent', 'mesh_inspect'],
       ['mesh.query_topology', 'mesh_query_topology'],
+      ['runtimes.read_account_usage', 'accounts_usage'],
+      ['runtimes.probe_account_usage', 'accounts_probe'],
+      ['agents.create_agent', 'create_agent'],
     ]);
   });
 });
