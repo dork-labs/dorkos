@@ -15,9 +15,6 @@ import { recordToolSurface } from './tool-surface.js';
 import { sessionTurnFactsOf } from './session-turn-facts.js';
 import { gatePermissionMode, neverAsks } from '../turn-permission.js';
 import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
-import { getRelayTools } from './relay-tools.js';
-import { resolveSenderIdentity } from './relay-helpers.js';
-import { getBindingTools } from './binding-tools.js';
 import {
   registerClaudeCapabilityTools,
   registerClaudeConnectorCapabilityTools,
@@ -56,14 +53,6 @@ import { readsCallerConnections } from '../../../connectors/runtime-capability-s
 // `createDorkOsToolServer`, from `apps/server/src/index.ts`.
 export type { McpToolSession } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
-export { createRelayListEndpointsHandler } from './relay-tools.js';
-export { createRelayNotifyUserHandler } from './relay-notify-tools.js';
-export {
-  createBindingListHandler,
-  createBindingCreateHandler,
-  createBindingDeleteHandler,
-  createBindingListSessionsHandler,
-} from './binding-tools.js';
 
 /**
  * Whether the session's reads answer narrowed right now, read at call time: its turn runs where the
@@ -146,10 +135,11 @@ export function handRegisteredInSessionToolSet(
 ): { tools: SdkMcpTool[]; reach: HandToolReach; alwaysLoaded: ReadonlySet<string> } {
   const { session, sessionId, resolveContext, hold } = options;
   const identity = options.identity ?? resolveAgentHome(session?.cwd);
-  // Resolve the caller's trusted Relay identity from the session's identity
-  // anchor (its agent manifest), not from tool arguments — this is what relay
-  // `from`/namespace access rules key on.
-  const relayIdentity = resolveSenderIdentity(deps, session?.cwd, identity);
+  const identityPath = homeOf(identity);
+  // Whether the session's identity anchor is a registered agent, asked of the registry
+  // and never of tool arguments: it decides which tools ride turn 1 below.
+  const isRegisteredAgent =
+    identityPath !== undefined && deps.meshCore?.getSubjectByPath(identityPath) !== undefined;
   // Where a verdict lands if a person answers an approval after the in-session
   // hold has already given up (spec `approval-verdict-delivery`). Read at CALL
   // time and from the SAME two sources the capability context reads, for the
@@ -169,20 +159,13 @@ export function handRegisteredInSessionToolSet(
   // Which tools ride this session's turn-1 prompt (DOR-1337 / F8). The rule
   // lives in `loadsAgentToAgentTools` because `context-builder.ts` reads the
   // same one to decide whether to TELL the agent they are loaded, and the two
-  // must not drift. `relayIdentity.agentId` comes from the registry lookup
-  // above, keyed on `session.cwd`, so the model cannot assert its way in here.
-  const alwaysLoaded = alwaysLoadedToolsFor(
-    loadsAgentToAgentTools(relayIdentity.agentId !== undefined)
-  );
+  // must not drift. `isRegisteredAgent` comes from the registry lookup above,
+  // keyed on the identity anchor, so the model cannot assert its way in here.
+  const alwaysLoaded = alwaysLoadedToolsFor(loadsAgentToAgentTools(isRegisteredAgent));
 
-  const raw: SdkMcpTool[] = [
-    // The calling chat rides along so a note from a running beat is counted.
-    ...getRelayTools(deps, {
-      ...relayIdentity,
-      sessionId: () => session?.sdkSessionId || sessionId,
-    }),
-    ...getBindingTools(deps),
-  ];
+  // No hand-registered tool is left (C9b): every DorkOS tool is a capability. The machinery
+  // below goes with the hand gate (C9b-10).
+  const raw: SdkMcpTool[] = [];
 
   // Exposure is applied AFTER the gate, never before: the gate rebuilds each
   // tool's advertised input schema (it adds `approvalToken` to destructive ones),

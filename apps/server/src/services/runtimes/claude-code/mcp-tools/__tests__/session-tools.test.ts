@@ -187,9 +187,6 @@ import {
 import { resolveLaunchAccountRoot as resolveLaunch } from '../../claude-config-dir.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import type { AgentIdentity } from '../../../../core/agent-identity/index.js';
-import { chatStartSpinOffToolsDomain } from '../../../../core/operator/agent-tools/start-spin-off-capability.js';
-import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
-import { invokeCapabilityAsMcpResult } from '../../../../core/capabilities/mcp-projection.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { DEFAULT_CWD } from '../../../../../lib/resolve-root.js';
 import {
@@ -204,10 +201,10 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
 } from '../../../../audit/session-visibility.js';
-import { createDorkOsToolServer } from '../index.js';
 import { SessionStore } from '../../sessions/session-store.js';
 import { UNKNOWN_CALLER_MESSAGE, createSessionStartHandler } from '../session-tools.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';
+import { externalStart, inSessionStart } from './session-start-capability.fixture.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -378,39 +375,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * `session_start` as the live in-session server calls it (C9b): the capability on Claude Code's
- * server over `session`, for Scout, whose token the launch minted.
- */
-async function realInSessionStart(session: Record<string, unknown> & { sdkSessionId?: string }) {
-  await initAgentIdentityService(createTestDb()).mint({
-    agentPath: AGENT_HOME,
-    displayName: 'Scout',
-  });
-  const deps = { ...makeDeps(), coreReach: createCoreToolReach() } as AgentToolDeps;
-  (deps.meshCore as unknown as { getSubjectByPath: () => undefined }).getSubjectByPath = () =>
-    undefined;
-  const registry = composeRegistry([chatStartSpinOffToolsDomain], {
-    logger: noopLogger,
-    operatorDeps: deps,
-  });
-  const server = createDorkOsToolServer(
-    deps,
-    session as never,
-    session.sdkSessionId,
-    undefined,
-    registry
-  );
-  const tools = (
-    server.instance as unknown as {
-      _registeredTools: Record<
-        string,
-        { handler: (a: unknown, e: unknown) => Promise<{ content: { text: string }[] }> }
-      >;
-    }
-  )._registeredTools;
-  return tools.session_start!.handler;
-}
+/** `session_start` from the REAL in-session tool set over `session` (C9b). */
+const realInSessionStart = (session: object) =>
+  inSessionStart(makeDeps(), AGENT_HOME, session as Record<string, unknown>);
 
 describe('session_start', () => {
   it('starts a session as the calling agent, with the agent-launch origin', async () => {
@@ -668,18 +635,7 @@ describe('session_start', () => {
 
   describe('on the external /mcp server', () => {
     /** Call the capability as the external server does (C9b). */
-    function externalHandler(identity?: AgentIdentity) {
-      const operatorDeps = { ...makeDeps(), coreReach: createCoreToolReach() } as AgentToolDeps;
-      const registry = composeRegistry([chatStartSpinOffToolsDomain], {
-        logger: noopLogger,
-        operatorDeps,
-      });
-      return (args: typeof BASE) =>
-        invokeCapabilityAsMcpResult(registry, 'chat.start_spin_off', args, {
-          ...(identity ? { identity } : {}),
-          mcpServer: 'external',
-        }) as Promise<{ isError?: boolean; content: { text: string }[] }>;
-    }
+    const externalHandler = (identity?: AgentIdentity) => externalStart(makeDeps(), identity);
 
     const scout: AgentIdentity = {
       agentPath: AGENT_HOME,
@@ -1584,23 +1540,12 @@ describe("session_start runs at the calling chat's level or lower (spec inherite
 
   describe('a caller with no chat (the external /mcp server)', () => {
     /** Call the capability as the external server does, as Scout (C9b). */
-    function externalHandler() {
-      const scout = {
+    const externalHandler = () =>
+      externalStart(makeDeps(), {
         agentPath: AGENT_HOME,
         displayName: 'Scout',
         createdAt: '2026-09-27T00:00:00.000Z',
-      };
-      const operatorDeps = { ...makeDeps(), coreReach: createCoreToolReach() } as AgentToolDeps;
-      const registry = composeRegistry([chatStartSpinOffToolsDomain], {
-        logger: noopLogger,
-        operatorDeps,
-      });
-      return ((args: Record<string, unknown>) =>
-        invokeCapabilityAsMcpResult(registry, 'chat.start_spin_off', args, {
-          identity: scout,
-          mcpServer: 'external',
-        })) as unknown as ReturnType<typeof createSessionStartHandler>;
-    }
+      }) as unknown as ReturnType<typeof createSessionStartHandler>;
 
     /** The agent's own Files & commands stop, as the permission gate reads it. */
     function agentStopIs(stop: PermissionStop) {
@@ -1744,10 +1689,6 @@ describe("session_start runs at the calling chat's level or lower (spec inherite
     expect(payloadOf(second)).toMatchObject({ code: 'ABOVE_YOUR_LEVEL' });
   });
 
-  /** `session_start` from the REAL in-session tool set, built over `session`. */
-  const realSessionStart = (session: object) =>
-    realInSessionStart(session as Record<string, unknown>);
-
   describe('an Auto the turn is not really running', () => {
     const autoChat = (extra: object) => ({
       eventQueue: [],
@@ -1760,7 +1701,7 @@ describe("session_start runs at the calling chat's level or lower (spec inherite
 
     it('counts as Default when Auto was never confirmed for the model', async () => {
       // The launcher ran this turn at Default and left `permissionMode` at Auto.
-      const start = await realSessionStart(autoChat({}));
+      const start = await realInSessionStart(autoChat({}));
       expect(payloadOf(await start({ ...BASE, permissionMode: 'auto' }, {}))).toMatchObject({
         code: 'ABOVE_YOUR_LEVEL',
       });
@@ -1772,14 +1713,14 @@ describe("session_start runs at the calling chat's level or lower (spec inherite
     });
 
     it('counts as Default when Auto was confirmed for another model', async () => {
-      const start = await realSessionStart(autoChat({ autoModeConfirmedFor: 'haiku' }));
+      const start = await realInSessionStart(autoChat({ autoModeConfirmedFor: 'haiku' }));
       expect(payloadOf(await start({ ...BASE, permissionMode: 'auto' }, {}))).toMatchObject({
         code: 'ABOVE_YOUR_LEVEL',
       });
     });
 
     it('counts as Auto when it was confirmed for the model the chat runs', async () => {
-      const start = await realSessionStart(autoChat({ autoModeConfirmedFor: 'opus' }));
+      const start = await realInSessionStart(autoChat({ autoModeConfirmedFor: 'opus' }));
       const result = await start({ ...BASE, permissionMode: 'auto' }, {});
       expect(payloadOf(result).permission).toMatchObject({ mode: 'auto', callerMode: 'auto' });
     });
@@ -1810,7 +1751,7 @@ describe("session_start runs at the calling chat's level or lower (spec inherite
     );
     expect(b.permissionMode).toBe('acceptEdits');
 
-    const start = await realSessionStart(b);
+    const start = await realInSessionStart(b);
     expect(
       payloadOf(await start({ ...BASE, permissionMode: 'bypassPermissions' }, {}))
     ).toMatchObject({ code: 'ABOVE_YOUR_LEVEL' });

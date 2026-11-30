@@ -72,6 +72,13 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   'create_extension',
   'reload_extensions',
   'test_extension',
+  // C9b: the relay messaging and chat route tools.
+  'relay_list_endpoints',
+  'relay_notify_user',
+  'binding_list',
+  'binding_create',
+  'binding_delete',
+  'binding_list_sessions',
   // C9b: `session_start`.
   'session_start',
 ] as const);

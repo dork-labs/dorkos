@@ -153,7 +153,7 @@ async function advertisedTools(
  * Deps whose Mesh recognises `/agents/alpha` as a registered agent.
  *
  * `getSubjectByPath` is the ONLY thing that makes a session an agent session —
- * the same server-side lookup `resolveSenderIdentity` uses, so nothing the model
+ * the same server-side lookup `senderIdentityOf` uses, so nothing the model
  * says can put a session on this path.
  */
 function createAgentSessionDeps(overrides: Partial<AgentToolDeps> = {}): AgentToolDeps {
@@ -561,7 +561,8 @@ describe('complete full-object wire surface', () => {
         (cap) => !hidden.has(cap.surfaces.mcp!.toolName)
       );
       expect(ordinary.length).toBeGreaterThan(0);
-      expect(hand.length).toBeGreaterThan(0);
+      // No hand tool is left (C9b): the in-session list is the capabilities alone.
+      expect(hand).toEqual([]);
       const privateCaps =
         kind === 'principal'
           ? CONNECTOR_RUNTIME_CAPABILITY_IDS.map((id) => {

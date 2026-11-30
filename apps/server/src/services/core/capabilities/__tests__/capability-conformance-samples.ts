@@ -29,7 +29,7 @@ export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
       getTopology: () => ({ callerNamespace: '*', namespaces: [], accessRules: [] }),
     },
     adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
-    relayCore: {},
+    relayCore: { listEndpoints: () => [], getDispatchInboxTtlMs: () => 1 },
     traceStore: {
       getSpanByMessageId: () => undefined,
       getMetrics: () => ({ totalMessages: 0 }),
@@ -105,6 +105,11 @@ export function conformanceSampleInputs(
     'relay.disable_adapter': { id: 'conformance-connection' },
     // The trace tools (C9b): the stub store holds no trace, so the read answers that.
     'relay.get_trace': { messageId: 'conformance-message' },
+    // The relay messaging and chat route tools (C9b): with no binding store each answers that
+    // chat connections are off, and a note with nothing wired to reach answers that.
+    'relay.notify_user': { message: 'Conformance' },
+    'relay.create_binding': { adapterId: 'conformance-connection', agentId: 'conformance-agent' },
+    'relay.delete_binding': { id: 'conformance-route' },
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },

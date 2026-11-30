@@ -84,9 +84,7 @@ import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import { auditEvents, type Db } from '@dorkos/db';
 import { AuditLog } from '../../audit/audit-log.js';
 import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, recordAudit, resetAuditTrail } from '../../audit/audit-trail.js';
-import { runWithAuditActor } from '../../audit/audit-context.js';
-import { gateHandRegisteredMcpTools, type SdkMcpTool } from '../mcp-tool-gate.js';
+import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
 import { isConnectorRuntimeCapabilityId } from '../../connectors/runtime-capability-scope.js';
 
 /** The agent every probe calls as: unrestricted ceiling, so only the tier gates it. */
@@ -113,8 +111,8 @@ const TARGET_AGENT_ID = '01JXAMPLE0000000000000TEST';
  *
  * That matters more than it looks: several in-session domains return no tools at
  * all when their handle is absent (bindings, adapters, traces, most of
- * extensions), so a thinner fixture would quietly shrink the surface under test
- * and take `binding_list_sessions` with it, so the fixture turns everything on.
+ * extensions), so a thinner fixture would quietly shrink the surface under test,
+ * so the fixture turns everything on.
  *
  * The two destructive handlers get real behaviour, because "the call did not
  * happen" has to be read off the service they would have reached.
@@ -138,6 +136,8 @@ function createDeps(): AgentToolDeps {
     },
     meshCore: {
       get: (agentId: string) => (agentId === TARGET_AGENT_ID ? { isSystem: false } : undefined),
+      // `session_start` looks its target agent up; none is registered here.
+      listWithPaths: () => [],
       unregister: async (agentId: string) => {
         unregisteredAgentIds.push(agentId);
       },
@@ -248,10 +248,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // other check in this file vacuously green. Browser, canvas and chat tools are
       // capabilities, gated in `registry.invoke`, so they are not counted here.
       // The tasks tools (C9a), and the core, chat-connection, trace, agent directory, account,
-      // agent-creation and mini app builder tools (C9b) are capabilities now, gated by these names.
-      expect(registeredByServer['in-session']).toHaveLength(6);
-      expect(registeredByServer.external).toHaveLength(4);
-      expect(declaredNames).toHaveLength(6);
+      // agent-creation, mini app builder, relay messaging and chat route tools and `session_start`
+      // (C9b) are capabilities now, gated by these names; no hand tool is left.
+      expect(registeredByServer['in-session']).toHaveLength(0);
+      expect(registeredByServer.external).toHaveLength(0);
+      expect(declaredNames).toHaveLength(0);
     });
 
     it('names exactly two tools destructive', () => {
@@ -288,7 +289,6 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         field: 'id',
         kind: 'task',
       });
-      expect(gatedActionForMcpTool('binding_list').approvalSubject).toBeUndefined();
     });
 
     it('declares card fields exactly where a card can appear', () => {
@@ -568,7 +568,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         }),
       });
       // A person set both to Ask: under Trusted a delete runs, recorded, with no card.
-      askFor('tasks_delete', 'mesh_unregister', 'binding_delete');
+      askFor('tasks_delete', 'mesh_unregister');
     });
 
     afterEach(() => {
@@ -586,63 +586,8 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         .all()
         .filter((row) => row.action.startsWith('mcp.'));
 
-    describe('audit scope', () => {
-      /** A real `act` tool name with a probe handler, so only the gate is under test. */
-      const probeTool = (handler: SdkMcpTool['handler']): SdkMcpTool => ({
-        name: 'binding_create',
-        description: 'probe',
-        inputSchema: {},
-        handler,
-      });
-      const person = {
-        actor: { accountId: 'install:inst-test', kind: 'person' as const, name: 'Owner' },
-        surface: 'app' as const,
-      };
-
-      it('names the calling agent for a write the tool makes, not the person whose turn it is', async () => {
-        const [tool] = gateHandRegisteredMcpTools(
-          [
-            probeTool(async () => {
-              recordAudit({
-                action: 'probe.wrote',
-                operation: 'modify',
-                outcome: 'ok',
-                summary: 'Wrote something',
-              });
-              return { content: [{ type: 'text', text: '{}' }] };
-            }),
-          ],
-          async () => ({ identity: AGENT })
-        );
-        // The turn was started by the person; their scope surrounds the call.
-        await runWithAuditActor(person, () => tool!.handler({}, {}));
-
-        const rows = auditDb.select().from(auditEvents).all();
-        expect(rows.map((row) => [row.action, row.actorKind, row.source])).toEqual([
-          ['probe.wrote', 'agent', '{"surface":"mcp"}'],
-          ['mcp.binding_create', 'agent', '{"surface":"mcp"}'],
-        ]);
-      });
-
-      it('records a call the tool reports as failed, as failed', async () => {
-        const [tool] = gateHandRegisteredMcpTools(
-          [probeTool(async () => ({ content: [{ type: 'text', text: 'no' }], isError: true }))],
-          async () => ({ identity: AGENT })
-        );
-        await tool!.handler({}, {});
-        const failed = { action: 'mcp.binding_create', outcome: 'failed' };
-        expect(gateAuditRows()).toMatchObject([failed]);
-      });
-
-      it('records a read as nothing at all', async () => {
-        const [tool] = gateHandRegisteredMcpTools(
-          [{ ...probeTool(async () => ({ content: [] })), name: 'binding_list' }],
-          async () => ({ identity: AGENT })
-        );
-        await tool!.handler({}, {});
-        expect(gateAuditRows()).toEqual([]);
-      });
-    });
+    // The hand gate's audit scope went with its last tool (C9b): capabilities record through the
+    // registry, pinned there.
 
     /** What the destructive handler would have touched, if it ran. */
     const sideEffects = (): string[] => [...deletedTaskIds, ...unregisteredAgentIds];
@@ -744,43 +689,15 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         });
       }
 
-      // DOR-1570: "an approval card is waiting for them" used to be the whole
-      // instruction, and a model reading it would dutifully stop — leaving a
-      // person who had been told nothing to find the card themselves. The
-      // asymmetry below is the load-bearing half: `control_ui` needs an
-      // attached interactive session and is not registered on `/mcp`, so
-      // naming it on the external server would be an instruction that can only
-      // fail. Driven through the real composition roots, so the flag really is
-      // set per server rather than merely accepted by the gate.
+      // DOR-1570: a card the agent waits on tells it to surface it, and never names `control_ui`
+      // where it does not exist. A capability's poll answer (C9b: no hand tool is left).
       it(`${server}: tells the agent to surface the approval to the operator`, async () => {
-        // A hand tool's poll answer (a stored Ask): the moved tools answer as every capability does.
-        const payload = payloadOf(await toolsFor(AGENT).get('binding_delete')!.call({ id: 'b1' }));
+        const payload = payloadOf(await toolsFor(AGENT).get('tasks_delete')!.call({ id: 'x' }));
         const instructions = String((payload.retry as { instructions: string }).instructions);
-
         expect(instructions).toContain('waiting on their approval');
         expect(instructions).toContain('do not just stop');
-        // The retry contract itself is untouched.
         expect(instructions).toContain('approvalToken');
-
-        if (server === 'in-session') {
-          expect(instructions).toContain('control_ui');
-          expect(instructions).toContain("panel: 'tasks'");
-        } else {
-          expect(instructions).not.toContain('control_ui');
-        }
-      });
-
-      it(`${server}: an observe call is not touched`, async () => {
-        // The tool's own answer, not a gate's: no approval and no block. (`ping` and
-        // `get_extension_api` are capabilities since C9b; their rows are in their d4 tests.)
-        const result = payloadOf(await toolsFor(AGENT).get('relay_list_endpoints')!.call({}));
-        expect([result.status, result.reason]).toEqual([undefined, undefined]);
-      });
-
-      it(`${server}: an act call is not touched`, async () => {
-        // An `act` hand tool with nothing set to Ask passes without asking.
-        const result = await toolsFor(AGENT).get('binding_create')!.call({ adapterId: 'a' });
-        expect(payloadOf(result).status).not.toBe('approval_required');
+        if (server === 'external') expect(instructions).not.toContain('control_ui');
       });
     }
 

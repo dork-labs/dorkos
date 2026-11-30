@@ -92,11 +92,11 @@ describe('recordToolUse', () => {
   });
 
   it.each([
-    // A hand tool Doe is offered: the tasks (C9a) and agent directory (C9b) tools wait for C12.
-    ['claude-code', 'mcp__dorkos__binding_list', 'dorkos_binding_list'],
-    ['codex', 'mcp__dorkos__binding_list', 'dorkos_binding_list'],
-    ['opencode', 'dorkos_binding_list', 'mcp__dorkos__binding_list'],
-    ['doe', 'binding_list', 'dorkos_binding_list'],
+    // Spelled by prefix. Doe's own were read off the hand table, empty since C9b; C9b-10 has
+    // Doe ask the registry instead.
+    ['claude-code', 'mcp__dorkos__session_start', 'dorkos_session_start'],
+    ['codex', 'mcp__dorkos__session_start', 'dorkos_session_start'],
+    ['opencode', 'dorkos_session_start', 'mcp__dorkos__session_start'],
   ])(
     "skips DorkOS's own tools as %s spells them, and only that spelling",
     async (runtime, own, other) => {

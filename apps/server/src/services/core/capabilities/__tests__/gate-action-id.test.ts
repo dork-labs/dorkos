@@ -40,6 +40,7 @@ import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
 } from '../../operator/agent-tools/account-agent-capabilities.js';
+import { relayMessageAgentToolsDomain } from '../../../relay/agent-tools/relay-message-capabilities.js';
 import {
   gatedTaskTools,
   taskToolRegistry,
@@ -102,6 +103,12 @@ describe('term 1: a closed list', () => {
       'create_extension',
       'reload_extensions',
       'test_extension',
+      'relay_list_endpoints',
+      'relay_notify_user',
+      'binding_list',
+      'binding_create',
+      'binding_delete',
+      'binding_list_sessions',
       'session_start',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
@@ -110,12 +117,12 @@ describe('term 1: a closed list', () => {
   it('refuses an id off the list', () => {
     expect(() =>
       composeRegistry(
-        [{ name: 'probe', capabilities: [gated('binding_create', 'binding_create')] }],
+        [{ name: 'probe', capabilities: [gated('not_a_hand_tool', 'not_a_hand_tool')] }],
         {
           logger: noopLogger,
         }
       )
-    ).toThrow(/may not be gated as "binding_create"/);
+    ).toThrow(/may not be gated as "not_a_hand_tool"/);
   });
 
   it('refuses an id that is not the capability’s own tool name', () => {
@@ -153,6 +160,7 @@ describe('term 1: a closed list', () => {
       ...runtimesAccountToolsDomain.capabilities,
       ...agentsCreateAgentToolsDomain.capabilities,
       ...extensionBuilderToolsDomain.capabilities,
+      ...relayMessageAgentToolsDomain.capabilities,
       ...chatStartSpinOffToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
@@ -188,6 +196,12 @@ describe('term 1: a closed list', () => {
       ['extensions.create_extension', 'create_extension'],
       ['extensions.reload_extensions', 'reload_extensions'],
       ['extensions.test_extension', 'test_extension'],
+      ['relay.list_endpoints', 'relay_list_endpoints'],
+      ['relay.notify_user', 'relay_notify_user'],
+      ['relay.list_bindings', 'binding_list'],
+      ['relay.create_binding', 'binding_create'],
+      ['relay.delete_binding', 'binding_delete'],
+      ['relay.list_binding_chats', 'binding_list_sessions'],
       ['chat.start_spin_off', 'session_start'],
     ]);
   });

@@ -21,62 +21,19 @@
  * drift guard checks `carve-out ∪ deliberately-guarded === live read-only`, so
  * neither set can drift and no tool can fall between them.
  *
- * The set has two sources, unioned here:
- *
- * - Registry capabilities contribute their carve-out tool names by DERIVATION:
- *   a capability opts in on its own declaration with
- *   `surfaces.mcp.readOnlyCarveOut: true`, and {@link readOnlyCarveOutToolNames}
- *   reads that flag from the composed registry boot hands in
- *   ({@link bindReadOnlyMcpToolRegistry}). There is no list of domains to keep
- *   in sync, and this module imports no domain and not the composition root
- *   (spec `computer-side-starts-alone` §5.1, C9b): every capability the registry
- *   holds is under the drift guard.
- * - The tools still registered by hand (binding, agent-extension, mesh,
- *   relay) are listed literally in {@link LEGACY_READ_ONLY_TOOL_NAMES} until
- *   their groups become capabilities (C9b).
+ * The set is DERIVED: a registry capability opts in on its own declaration
+ * with `surfaces.mcp.readOnlyCarveOut: true`, and {@link readOnlyCarveOutToolNames}
+ * reads that flag from the composed registry boot hands in
+ * ({@link bindReadOnlyMcpToolRegistry}). There is no list of domains to keep in
+ * sync, and this module imports no domain and not the composition root (spec
+ * `computer-side-starts-alone` §5.1, C9b): every capability the registry holds is
+ * under the drift guard. The hand-written list the hand tools kept went with
+ * their last read (C9b); the one tool still registered by hand, `session_start`,
+ * acts, so it is never tokenless.
  *
  * @module services/core/external-mcp/tool-security
  */
 import { readOnlyCarveOutToolNames, type CapabilityRegistry } from '../capabilities/index.js';
-
-/**
- * Read-only tool names from domains NOT yet migrated onto the Capability
- * Registry (binding, agent-extension, mesh, relay). Each is still
- * hand-registered with `readOnlyHint: true` on the external server; they move
- * out of this list and into a `readOnlyCarveOut` capability flag as their
- * domains migrate. Mirrors the `readOnlyHint` audit in
- * `specs/mcp-local-auth-posture`.
- *
- * ## Why this list is written out rather than derived (DOR-499)
- *
- * These names are the `observe`-tier hand tools that reach the external
- * server, so deriving them from `MCP_TOOL_TIERS` would produce an identical set
- * today. That was considered and rejected, because the two lists mean different
- * things and only one of them is a security boundary:
- *
- * - A tier answers "does calling this need a person's approval". `observe` is
- *   chosen freely, and it is the DEFAULT-ish choice for anything that mostly
- *   reads.
- * - This list answers "may this be called with NO CREDENTIAL AT ALL when login
- *   is off". That is a much stronger claim, and it must be made deliberately,
- *   one tool at a time.
- *
- * Deriving it would convert the module's fail-closed property into a fail-open
- * one: the next `observe` tool anybody adds would join the tokenless carve-out on
- * its own, silently, as a side effect of picking a tier. A list that must be
- * edited by hand is the point here — the cost of one extra line is what buys the
- * guarantee that nothing reaches the unauthenticated surface by accident.
- *
- * The relationship is still pinned, in the safe direction: `mcp-tool-gate.test.ts`
- * asserts that every name here is `observe` tier and that no `destructive` tool
- * appears. That catches a mistake without letting the tier table grant anything.
- */
-const LEGACY_READ_ONLY_TOOL_NAMES: readonly string[] = [
-  // binding
-  'binding_list',
-  // relay
-  'relay_list_endpoints',
-];
 
 /**
  * Tools that ARE read-only and are deliberately kept OUT of the tokenless
@@ -184,6 +141,9 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   'mesh_inspect',
   'mesh_query_topology',
   'mesh_status',
+  // `relay_list_endpoints` and `binding_list` need the local token.
+  'relay_list_endpoints',
+  'binding_list',
 ]);
 
 /** The registry the carve-out reads, once boot has composed it. */
@@ -198,8 +158,8 @@ const setsByList = new WeakMap<readonly unknown[], ReadonlySet<string>>();
 /**
  * The exact set of externally-registered MCP tools annotated `readOnlyHint:
  * true` that a caller with no credential may call on the login-off `/mcp`
- * surface: the registry's `readOnlyCarveOut` capabilities plus the legacy
- * hand-registered read-only tools. Any tool NOT in this set is guarded.
+ * surface: the registry's `readOnlyCarveOut` capabilities. Any tool NOT in this
+ * set is guarded.
  *
  * Read from the list the registry holds now, so a capability contributed after
  * boot is judged by its own declaration too.
@@ -212,7 +172,7 @@ export function readOnlyMcpToolNamesOf(
   const list = registry.capabilities;
   let names = setsByList.get(list);
   if (!names) {
-    names = new Set<string>([...LEGACY_READ_ONLY_TOOL_NAMES, ...readOnlyCarveOutToolNames(list)]);
+    names = new Set<string>(readOnlyCarveOutToolNames(list));
     setsByList.set(list, names);
   }
   return names;

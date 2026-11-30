@@ -232,7 +232,8 @@ describe('the extension namespace (DOR-2685)', () => {
     ]);
     expect(capabilityNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
     const handNames = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-    expect(handNames.length).toBeGreaterThan(5);
+    // No hand tool is left (C9b): every DorkOS tool is a capability, checked above.
+    expect(handNames).toEqual([]);
     expect(handNames.filter((name) => name.startsWith('ext_') || name.includes('__'))).toEqual([]);
   });
 

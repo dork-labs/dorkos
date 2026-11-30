@@ -143,100 +143,44 @@ export interface McpToolTier {
  * `core/external-mcp/`. Tools marked "in-session only" have no external `/mcp`
  * registration today; see the module TSDoc for why that changes nothing here.
  */
-export const MCP_TOOL_TIERS = {
+// Typed as a record: no hand tool is left (C9b), so an inferred `{}` would type every reader's
+// row as nothing. The table goes with the hand gate (C9b-10).
+export const MCP_TOOL_TIERS: Readonly<Record<string, McpToolTier>> = {
   // ── Core ────────────────────────────────────────────────────────────────
   // The four core tools are capabilities now, gated by these same names
   // (`core/operator/agent-tools/core-agent-capabilities.ts`, C9b).
-
   // ── Accounts ────────────────────────────────────────────────────────────
   // The two account tools are capabilities now, gated by these same names
   // (`core/operator/agent-tools/account-agent-capabilities.ts`, C9b).
-
   // ── Sessions ────────────────────────────────────────────────────────────
   // `session_start` is a capability now, gated by this same name
   // (`core/operator/agent-tools/start-spin-off-capability.ts`, C9b).
-
   // ── Tasks ───────────────────────────────────────────────────────────────
   // The five `tasks_*` tools are capabilities now, gated by these same names
   // (`tasks/agent-tools/task-agent-capabilities.ts`, C9a).
-
   // ── Relay: messaging ────────────────────────────────────────────────────
   // Agent-to-agent sends are the chat tools now (`chat_send`, `chat_read`,
   // `chat_stop`), declared as capabilities with their own tiers; the relay send,
   // inbox and endpoint tools were retired (spec `spin-off-chats` §7).
-  relay_list_endpoints: {
-    tier: 'observe',
-    area: 'messages',
-    title: 'List message endpoints',
-  },
-  // In-session only, and the two destinations it can reach are gated
-  // differently — which is why this comment says what is true rather than "it
-  // is consent-gated".
-  //   - An EXTERNAL chat (Telegram, Slack) is gated by the binding's
-  //     `canInitiate` flag: a person decided whether this agent may start
-  //     conversations there, and a false one refuses the send outright.
-  //   - The DorkOS DM fallback (DOR-1209) has NO consent gate. It writes into
-  //     the operator's own app, on a surface they can mute, archive and
-  //     read at their leisure — the same place a room post already lands — so
-  //     it is bounded by being quiet rather than by permission.
-  // The gate that will cover both is recipient consent for RECURRING
-  // deliveries (`specs/proactive-agent-dms` G1); until it ships, `act` is the
-  // right tier for the same reason it is on every other send tool, not because
-  // something upstream already asked.
-  relay_notify_user: {
-    tier: 'act',
-    area: 'messages',
-    approvalDisplayFields: ['channel', 'message'],
-    title: 'Send the person a message',
-  },
-
+  // `relay_list_endpoints` and `relay_notify_user` are capabilities now, gated by
+  // these same names (`relay/agent-tools/relay-message-capabilities.ts`, C9b).
   // ── Relay: chat connections ─────────────────────────────────────────────
   // The four chat-connection tools are capabilities now, gated by these same
   // names (`relay/agent-tools/relay-settings-capabilities.ts`, C9b).
-
   // ── Relay: traces and counters ──────────────────────────────────────────
   // The two trace tools are capabilities now, gated by these same names
   // (`relay/agent-tools/trace-capabilities.ts`, C9b).
-
   // ── Chat routes ─────────────────────────────────────────────────────────
-  binding_list: {
-    tier: 'observe',
-    area: 'connections',
-    title: 'List chat routes',
-  },
-  binding_create: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['adapterId', 'agentId', 'chatId'],
-    approvalSubject: { field: 'agentId', kind: 'agent' },
-    title: 'Create a chat route',
-  },
-  // Settings, not content: five fields the cockpit can put back in under a minute,
-  // and no messages are lost with it.
-  binding_delete: {
-    tier: 'act',
-    area: 'connections',
-    approvalDisplayFields: ['id'],
-    title: 'Remove a chat route',
-  },
-  // In-session only.
-  binding_list_sessions: {
-    tier: 'observe',
-    area: 'connections',
-    title: 'List active chats',
-  },
-
+  // The four `binding_*` tools are capabilities now, gated by these same names
+  // (`relay/agent-tools/relay-message-capabilities.ts`, C9b).
   // ── Mesh ────────────────────────────────────────────────────────────────
   // The eight agent directory tools are capabilities now, gated by these same
   // names (`mesh/agent-tools/mesh-agent-capabilities.ts`, C9b).
-
   // ── Agents ──────────────────────────────────────────────────────────────
   // `create_agent` is a capability now, gated by this same name (C9b).
-
   // ── Extensions ──────────────────────────────────────────────────────────
   // The six mini app builder tools are capabilities now, gated by these same
   // names (`extensions/builder-tools/builder-tool-capabilities.ts`, C9b).
-
   // ── The app and its preview ─────────────────────────────────────────────
   // Nothing here any more. `control_ui`, `get_ui_state` and every `browser_*`
   // verb — the reads, the six driving verbs and the two recording verbs — were
@@ -247,10 +191,10 @@ export const MCP_TOOL_TIERS = {
   // same gate this table feeds, reached from the inside instead of from a
   // wrapper. No tier changed in the move: the reads and the two verbs that only
   // look at a page stayed `observe`, and everything that acts stayed `act`.
-} as const satisfies Record<string, McpToolTier>;
+};
 
 /** The name of a hand-registered MCP tool that carries a tier. */
-export type McpToolName = keyof typeof MCP_TOOL_TIERS;
+export type McpToolName = string;
 
 /**
  * The {@link GatedAction} for a hand-registered MCP tool, ready to hand to the
