@@ -62,6 +62,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tasks_delete', 'schedules'],
   ['create_extension', 'extensions'],
   ['reload_extensions', 'extensions'],
+  // The mini app rescan and folder follow (DOR-4978): the invoke door is open on an agent
+  // computer, so an agent there may not reload the hub's mini apps through it.
+  ['extensions.rescan', 'extensions'],
+  ['extensions.follow_folder', 'extensions'],
   ['test_extension', 'extensions'],
   ['marketplace.install', 'packages'],
   ['marketplace.update', 'packages'],
@@ -86,6 +90,11 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay_reload_adapters', 'connections'],
   ['binding_create', 'connections'],
   ['binding_delete', 'connections'],
+  // The waiting-chats feed's answers (DOR-4978): Ignore, Block and Leave change what the
+  // hub's connections do with a chat, so an agent may not send them through invoke.
+  ['relay.ignore_unclaimed_chat', 'connections'],
+  ['relay.block_unclaimed_chat', 'connections'],
+  ['relay.leave_unclaimed_chat', 'connections'],
 ]);
 
 /**

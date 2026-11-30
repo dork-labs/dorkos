@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): who may use your connected apps, and how DorkOS reaches apps, move onto the capability mount'
+  - "feat(api): agents on an agent computer may not change the hub's connections or mini apps through invoke"
 ---
 
 ### Changed
