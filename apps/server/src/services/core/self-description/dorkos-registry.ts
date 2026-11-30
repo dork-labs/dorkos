@@ -55,6 +55,7 @@ import { programDomain } from '../auth/programs/program-capabilities.js';
 import { connectionOwnerDomain } from '../../connectors/resources/owner-capabilities.js';
 import { connectionManagementDomain } from '../../connectors/resources/owner-management-capabilities.js';
 import { connectionListDomain } from '../../connectors/owner-lists/owner-list-capabilities.js';
+import { connectionAccountDomain } from '../../connectors/owner-accounts/owner-account-capabilities.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
@@ -200,7 +201,12 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.programDeps) domains.push(programDomain);
   // The owner's connection doors, on `/api/connectors` behind the account-decision bar (DOR-4978).
   if (deps.connectionOwnerDeps) {
-    domains.push(connectionOwnerDomain, connectionManagementDomain, connectionListDomain);
+    domains.push(
+      connectionOwnerDomain,
+      connectionManagementDomain,
+      connectionListDomain,
+      connectionAccountDomain
+    );
   }
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
@@ -356,6 +362,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectionOwnerDomain,
     connectionManagementDomain,
     connectionListDomain,
+    connectionAccountDomain,
     extensionPersonDomain,
     extensionListDomain,
     notificationReadDomain,

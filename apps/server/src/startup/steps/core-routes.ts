@@ -100,7 +100,6 @@ export interface MountCoreRoutesInput {
   connectorAuthenticationFlows: WireConnectorServicesResult['connectorAuthenticationFlows'];
   connectorLifecycle: WireConnectorServicesResult['connectorLifecycle'];
   connectorAppActions: WireConnectorServicesResult['connectorAppActions'];
-  connectorSignIns: WireConnectorServicesResult['connectorSignIns'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -148,7 +147,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     connectorAuthenticationFlows,
     connectorLifecycle,
     connectorAppActions,
-    connectorSignIns,
     db,
     sessionConnectorAttachmentStore,
     connectorHolds,
@@ -209,7 +207,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
       actions: connectorAppActions,
-      signIns: connectorSignIns,
       sessionAccess: new ConnectorSessionAccessService({
         db,
         query: connectorOperatorQueries,

@@ -237,8 +237,6 @@ import {
   ConnectorProvidersResourceSchema,
   ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
-  ConnectorConnectionDetailSchema,
-  ConnectorConnectionListResourceSchema,
   ConnectorAppActionsQuerySchema,
   ConnectorAppActionsSchema,
   ConnectorLifecycleResultSchema,
@@ -3531,23 +3529,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/connections',
-  tags: ['Connectors'],
-  summary: 'List the operator’s stable connections',
-  description:
-    'Newest connected first, a page at a time: pass `nextCursor` back as `cursor` for the next. An account connected or removed while paging can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    200: {
-      description: 'One page of the owner’s connected accounts',
-      content: { 'application/json': { schema: ConnectorConnectionListResourceSchema } },
-    },
-    403: problemResponse('Verified operator authority is required'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/connections',
   tags: ['Connectors'],
@@ -3567,37 +3548,6 @@ registry.registerPath({
     404: problemResponse(
       '`app_not_set_up`: no working way to reach this app, so there is nothing to sign in to.'
     ),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Read one stable connection and its exact grants',
-  request: { params: z.object({ connectionId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Owner-visible connection detail',
-      content: { 'application/json': { schema: ConnectorConnectionDetailSchema } },
-    },
-    404: problemResponse('Connection absent or owned by someone else'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/connectors/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Disconnect one stable connection',
-  description: 'Closes local authority before provider or hosted cleanup is awaited.',
-  request: { params: z.object({ connectionId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Local lifecycle and external cleanup state',
-      content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
-    },
-    404: problemResponse('Connection absent or owned by someone else'),
   },
 });
 
@@ -3646,22 +3596,21 @@ registry.registerPath({
   },
 });
 
-for (const action of ['pause', 'resume'] as const) {
-  registry.registerPath({
-    method: 'post',
-    path: `/api/connectors/connections/{connectionId}/${action}`,
-    tags: ['Connectors'],
-    summary: `${action === 'pause' ? 'Pause' : 'Resume'} one stable connection`,
-    request: { params: z.object({ connectionId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'Local lifecycle and managed authority synchronization state',
-        content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
-      },
-      404: problemResponse('Connection absent or owned by someone else'),
+// Pausing is on the capability mount (`connectors.pause_connection`, DOR-4978).
+registry.registerPath({
+  method: 'post',
+  path: '/api/connectors/connections/{connectionId}/resume',
+  tags: ['Connectors'],
+  summary: 'Resume one stable connection',
+  request: { params: z.object({ connectionId: z.string().min(1) }) },
+  responses: {
+    200: {
+      description: 'Local lifecycle and managed authority synchronization state',
+      content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
     },
-  });
-}
+    404: problemResponse('Connection absent or owned by someone else'),
+  },
+});
 
 registry.registerPath({
   method: 'put',
