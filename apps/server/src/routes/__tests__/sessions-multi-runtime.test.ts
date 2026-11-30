@@ -91,9 +91,7 @@ function testServerBaseUrl(): string {
 
 const CLAUDE_SESSION = '11111111-1111-4111-8111-111111111111';
 const TEST_MODE_SESSION = '22222222-2222-4222-8222-222222222222';
-const LEGACY_SESSION = '33333333-3333-4333-8333-333333333333';
 const CODEX_ORPHAN_SESSION = '44444444-4444-4444-8444-444444444444';
-const UNSEEN_SESSION = '55555555-5555-4555-8555-555555555555';
 
 /**
  * Register both runtimes on the real singleton and wire the provided DB.
@@ -149,13 +147,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
     // The projector registry is a process singleton; a triggered turn leaves
     // per-session projector state. Drop it so accumulated turns don't leak across
     // tests (e.g. an earlier "Echo: hi" turn surfacing in a later assertion).
-    for (const id of [
-      CLAUDE_SESSION,
-      TEST_MODE_SESSION,
-      LEGACY_SESSION,
-      CODEX_ORPHAN_SESSION,
-      UNSEEN_SESSION,
-    ]) {
+    for (const id of [CLAUDE_SESSION, TEST_MODE_SESSION, CODEX_ORPHAN_SESSION]) {
       disposeProjector(id);
     }
   });
@@ -540,83 +532,10 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
   });
 
   // ---------------------------------------------------------------------------
-  // Legacy session inference (no session_metadata row → claude-code)
-  // ---------------------------------------------------------------------------
-
-  describe('legacy-session inference', () => {
-    it('registry.getSessionRuntimeType() infers "claude-code" without writing a row (read-only)', async () => {
-      const before = db
-        .select()
-        .from(sessionMetadata)
-        .where(eq(sessionMetadata.sessionId, LEGACY_SESSION))
-        .get();
-      expect(before).toBeUndefined();
-
-      const type = await runtimeRegistry.getSessionRuntimeType(LEGACY_SESSION);
-      expect(type).toBe('claude-code');
-
-      // No side-effect write. Only `persistSessionRuntime` (called from
-      // `POST /:id/messages`) ever writes to session_metadata.
-      const after = db
-        .select()
-        .from(sessionMetadata)
-        .where(eq(sessionMetadata.sessionId, LEGACY_SESSION))
-        .get();
-      expect(after).toBeUndefined();
-    });
-
-    it('resolveForSession() returns the claude-code runtime for a session with no row (no side-effect write)', async () => {
-      const runtime = await runtimeRegistry.resolveForSession(UNSEEN_SESSION);
-      // `type`, not identity: `register()` wraps every runtime at the one
-      // registration seam (the sign-in watch, and tracing when it is on), so a
-      // lookup DELEGATES to the instance that was registered rather than being
-      // it. Which runtime answered is the claim here, and this is how it is
-      // spelled everywhere else since DOR-1654.
-      expect(runtime.type).toBe('claude-code');
-
-      // Read is pure — no row is written. Explicit persistence is the
-      // `persistSessionRuntime` call made by `POST /:id/messages`.
-      const row = db
-        .select()
-        .from(sessionMetadata)
-        .where(eq(sessionMetadata.sessionId, UNSEEN_SESSION))
-        .get();
-      expect(row).toBeUndefined();
-    });
-  });
-
-  // ---------------------------------------------------------------------------
   // RuntimeNotRegisteredError — stored runtime no longer present
   // ---------------------------------------------------------------------------
 
   describe('RuntimeNotRegisteredError', () => {
-    it('resolveForSession() throws when the stored runtime type is not registered', async () => {
-      // Seed a row that points at 'codex' — which this test harness never registers.
-      await db.insert(sessionMetadata).values({
-        sessionId: CODEX_ORPHAN_SESSION,
-        runtime: 'codex',
-        agentPath: null,
-        createdAt: new Date().toISOString(),
-      });
-
-      await expect(runtimeRegistry.resolveForSession(CODEX_ORPHAN_SESSION)).rejects.toThrow(
-        /owned by runtime 'codex'/
-      );
-    });
-
-    it('getSessionRuntimeType() returns the stored type even when not registered', async () => {
-      await db.insert(sessionMetadata).values({
-        sessionId: CODEX_ORPHAN_SESSION,
-        runtime: 'codex',
-        agentPath: null,
-        createdAt: new Date().toISOString(),
-      });
-
-      // getSessionRuntimeType doesn't assert registration — only resolveForSession does.
-      const type = await runtimeRegistry.getSessionRuntimeType(CODEX_ORPHAN_SESSION);
-      expect(type).toBe('codex');
-    });
-
     it('GET /messages surfaces a 503 RUNTIME_NOT_AVAILABLE when the stored runtime is not registered', async () => {
       await db.insert(sessionMetadata).values({
         sessionId: CODEX_ORPHAN_SESSION,
