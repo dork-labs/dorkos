@@ -2,6 +2,7 @@
 covers:
   - "feat(runtimes): stop all of a chat's background work, on the computer side (DOR-3844)"
   - "feat(chat): Stop all background work, the person's door and its saved line (DOR-3844)"
+  - "refactor(runtimes): keep the background-stopped note's words with the prose blocks (DOR-3844)"
 ---
 
 ### Added

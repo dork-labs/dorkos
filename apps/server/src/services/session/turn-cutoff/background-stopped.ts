@@ -8,6 +8,8 @@
  * not confirm that, the note says some of it may still be running and never
  * says it stopped.
  *
+ * The words the agent reads are `runtimes/shared/prose/background-stopped-block.ts`.
+ *
  * Held in memory and keyed by the primary session id, in a slot of its own, on
  * the same terms as the timers note (`timers-stopped.ts`): a later stop before
  * that turn replaces the earlier note.
@@ -20,23 +22,6 @@ import { takeTimersStoppedForTurn } from './timers-stopped.js';
 
 /** Notes owed to each chat's next turn, keyed by primary session id. */
 const owed = new Map<string, BackgroundStoppedData>();
-
-/**
- * The note the agent's next turn carries, rendered by every runtime.
- *
- * @param data - What became of the work, and when it was stopped.
- */
-export function formatBackgroundStopped(data: BackgroundStoppedData): string {
-  const outcome =
-    data.answer === 'ended'
-      ? 'All of it stopped.'
-      : 'DorkOS could not confirm that all of it stopped, so some of it may still be running.';
-  return (
-    `A person stopped all of this chat's background work at ${new Date(data.at).toISOString()}: ` +
-    `the background commands and helper agents it had running. ${outcome} ` +
-    'Do not wait for results from that work. Start it again only if it is still needed.'
-  );
-}
 
 /**
  * Record that a person stopped the chat's background work, so its next turn

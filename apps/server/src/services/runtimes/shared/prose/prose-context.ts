@@ -15,7 +15,7 @@ import { formatSeedContext } from '../seed-context-block.js';
 import { formatStagedContext } from '../staged-context-block.js';
 import { formatTurnCutoff } from '../../../session/turn-cutoff/turn-cutoff.js';
 import { formatTimersStopped } from '../../../session/turn-cutoff/timers-stopped.js';
-import { formatBackgroundStopped } from '../../../session/turn-cutoff/background-stopped.js';
+import { formatBackgroundStopped } from './background-stopped-block.js';
 import { formatNewSince } from './new-since-block.js';
 import {
   formatEnv,

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
 import { stopChatBackground } from '../stop-background-work.js';
+import { formatBackgroundStopped } from '../../../runtimes/shared/prose/background-stopped-block.js';
 import {
-  formatBackgroundStopped,
   noteBackgroundStopped,
   resetBackgroundStopped,
   restoreBackgroundStopped,
