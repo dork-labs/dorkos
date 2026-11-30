@@ -83,9 +83,7 @@ name: Desktop Release
 # build-macos alone names it. Each job
 # also refuses, as its first step, any run that is not main's copy of this file
 # dispatched on main. That check, and the job-level `if:`s the census reads
-# (tag_gate in ci/config.yaml), are defense in depth. The lock on the
-# certificate is the environment's main-only rule and the tag and
-# release-branch rulesets.
+# (tag_gate in ci/config.yaml), are defense in depth. The `release` environment runs from main only.
 #
 # It never creates a release, rewrites its notes, or moves a tag.
 
