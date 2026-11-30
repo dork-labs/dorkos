@@ -11,10 +11,13 @@ import { check, index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite
  *   out. A carry to another account is a move, not a start, and is never
  *   written as `started`.
  * - `claims`: a chat took a claim on a ticket or pull request (DOR-4972): one
- *   row per claim, written in the step that took the lock in `work_claims`.
- * - `released`: a chat's claim on a ticket or pull request ended (DOR-4972):
- *   released, lapsed, handed over or cleaned up, one row per end. With
- *   `claims`, it makes a claim's span; `source` says what wrote the row.
+ *   row per claim, written in the step that took the lock in `work_claims`. A
+ *   program (`dork:program:<key id>`) takes one the same way, in the step that
+ *   took the lock in `work_program_claims` (DOR-5463).
+ * - `released`: a chat's or a program's claim on a ticket or pull request
+ *   ended (DOR-4972): released, lapsed, handed over, cleaned up or ended with
+ *   its key, one row per end. With `claims`, it makes a claim's span; `source`
+ *   says what wrote the row.
  * - `opened`: a chat opened a pull request, a branch or a worktree.
  * - `works_on`: a chat works on a ticket, a pull request or a branch.
  * - `belongs_to`: a thing belongs to another (a run to the chat it ran in).

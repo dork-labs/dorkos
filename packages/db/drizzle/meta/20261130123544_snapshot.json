@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c8485207-b652-4d90-a067-8fbda6cbbe61",
-  "prevId": "763cb686-9849-4cb8-ac87-3867f34f5706",
+  "id": "b9d10376-defc-4a1c-8cbd-5ee4cf9b2930",
+  "prevId": "0d6983d9-f66f-40b5-9d60-9b3879837a74",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -4891,6 +4891,87 @@
         "work_claims_note_length": {
           "name": "work_claims_note_length",
           "value": "\"work_claims\".\"note\" IS NULL OR length(\"work_claims\".\"note\") <= 200"
+        }
+      }
+    },
+    "work_program_claims": {
+      "name": "work_program_claims",
+      "columns": {
+        "owner_account_id": {
+          "name": "owner_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_ref": {
+          "name": "item_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "work_program_claims_key_idx": {
+          "name": "work_program_claims_key_idx",
+          "columns": [
+            "key_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "work_program_claims_owner_account_id_item_ref_pk": {
+          "columns": [
+            "owner_account_id",
+            "item_ref"
+          ],
+          "name": "work_program_claims_owner_account_id_item_ref_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "work_program_claims_ref_length": {
+          "name": "work_program_claims_ref_length",
+          "value": "length(\"work_program_claims\".\"item_ref\") BETWEEN 1 AND 300"
+        },
+        "work_program_claims_key_length": {
+          "name": "work_program_claims_key_length",
+          "value": "length(\"work_program_claims\".\"key_id\") BETWEEN 1 AND 64"
+        },
+        "work_program_claims_note_length": {
+          "name": "work_program_claims_note_length",
+          "value": "\"work_program_claims\".\"note\" IS NULL OR length(\"work_program_claims\".\"note\") <= 200"
         }
       }
     },
@@ -11797,6 +11878,67 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "room_turn_answers": {
+      "name": "room_turn_answers",
+      "columns": {
+        "chain_id": {
+          "name": "chain_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "room_id": {
+          "name": "room_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "how": {
+          "name": "how",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ref_id": {
+          "name": "ref_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "room_turn_answers_chain_id_how_ref_id_pk": {
+          "columns": [
+            "chain_id",
+            "how",
+            "ref_id"
+          ],
+          "name": "room_turn_answers_chain_id_how_ref_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "rooms": {
       "name": "rooms",
       "columns": {
@@ -11942,67 +12084,6 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "room_turn_answers": {
-      "name": "room_turn_answers",
-      "columns": {
-        "chain_id": {
-          "name": "chain_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "room_id": {
-          "name": "room_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "how": {
-          "name": "how",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ref_id": {
-          "name": "ref_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "room_turn_answers_chain_id_how_ref_id_pk": {
-          "columns": [
-            "chain_id",
-            "how",
-            "ref_id"
-          ],
-          "name": "room_turn_answers_chain_id_how_ref_id_pk"
-        }
-      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

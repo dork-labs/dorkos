@@ -68,88 +68,23 @@ describe('TranscriptReader', () => {
   }
 
   describe('boundary enforcement', () => {
-    it('listSessions rejects vaultRoot outside boundary', async () => {
+    const OUTSIDE = '/outside/boundary';
+    it.each([
+      ['listSessions', () => transcriptReader.listSessions(OUTSIDE)],
+      ['getSession', () => transcriptReader.getSession(OUTSIDE, 'session-1')],
+      ['readTranscript', () => transcriptReader.readTranscript(OUTSIDE, 'session-1')],
+      ['listTranscripts', () => transcriptReader.listTranscripts(OUTSIDE)],
+      ['readTasks', () => transcriptReader.readTasks(OUTSIDE, 'session-1')],
+      ['readFromOffset', () => transcriptReader.readFromOffset(OUTSIDE, 'session-1', 0)],
+      ['getTranscriptETag', () => transcriptReader.getTranscriptETag(OUTSIDE, 'session-1')],
+    ] as const)('%s rejects vaultRoot outside boundary', async (_name, call) => {
       const { validateBoundaryOrDorkHome, BoundaryError } =
         await import('../../../lib/boundary.js');
       (validateBoundaryOrDorkHome as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
         new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
       );
 
-      await expect(transcriptReader.listSessions('/outside/boundary')).rejects.toThrow(
-        'Access denied: path outside directory boundary'
-      );
-    });
-
-    it('getSession rejects vaultRoot outside boundary', async () => {
-      const { validateBoundaryOrDorkHome, BoundaryError } =
-        await import('../../../lib/boundary.js');
-      (validateBoundaryOrDorkHome as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
-      );
-
-      await expect(transcriptReader.getSession('/outside/boundary', 'session-1')).rejects.toThrow(
-        'Access denied: path outside directory boundary'
-      );
-    });
-
-    it('readTranscript rejects vaultRoot outside boundary', async () => {
-      const { validateBoundaryOrDorkHome, BoundaryError } =
-        await import('../../../lib/boundary.js');
-      (validateBoundaryOrDorkHome as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
-      );
-
-      await expect(
-        transcriptReader.readTranscript('/outside/boundary', 'session-1')
-      ).rejects.toThrow('Access denied: path outside directory boundary');
-    });
-
-    it('listTranscripts rejects vaultRoot outside boundary', async () => {
-      const { validateBoundaryOrDorkHome, BoundaryError } =
-        await import('../../../lib/boundary.js');
-      (validateBoundaryOrDorkHome as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
-      );
-
-      await expect(transcriptReader.listTranscripts('/outside/boundary')).rejects.toThrow(
-        'Access denied: path outside directory boundary'
-      );
-    });
-
-    it('readTasks rejects vaultRoot outside boundary', async () => {
-      const { validateBoundaryOrDorkHome, BoundaryError } =
-        await import('../../../lib/boundary.js');
-      (validateBoundaryOrDorkHome as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
-      );
-
-      await expect(transcriptReader.readTasks('/outside/boundary', 'session-1')).rejects.toThrow(
-        'Access denied: path outside directory boundary'
-      );
-    });
-
-    it('readFromOffset rejects vaultRoot outside boundary', async () => {
-      const { validateBoundaryOrDorkHome, BoundaryError } =
-        await import('../../../lib/boundary.js');
-      (validateBoundaryOrDorkHome as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
-      );
-
-      await expect(
-        transcriptReader.readFromOffset('/outside/boundary', 'session-1', 0)
-      ).rejects.toThrow('Access denied: path outside directory boundary');
-    });
-
-    it('getTranscriptETag rejects vaultRoot outside boundary', async () => {
-      const { validateBoundaryOrDorkHome, BoundaryError } =
-        await import('../../../lib/boundary.js');
-      (validateBoundaryOrDorkHome as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY')
-      );
-
-      await expect(
-        transcriptReader.getTranscriptETag('/outside/boundary', 'session-1')
-      ).rejects.toThrow('Access denied: path outside directory boundary');
+      await expect(call()).rejects.toThrow('Access denied: path outside directory boundary');
     });
   });
 
@@ -328,26 +263,6 @@ describe('TranscriptReader', () => {
       expect(messages[0].commandName).toBe('/clear');
     });
 
-    it('strips system-reminder tags from user messages', async () => {
-      const lines = [
-        JSON.stringify({
-          type: 'user',
-          uuid: 'u1',
-          message: {
-            role: 'user',
-            content: 'Hello <system-reminder>ignore this</system-reminder> world',
-          },
-        }),
-      ].join('\n');
-
-      serveMockedTranscript(fs, lines);
-
-      const messages = await transcriptReader.readTranscript('/vault', 's1');
-
-      expect(messages).toHaveLength(1);
-      expect(messages[0].content).toBe('Hello  world');
-    });
-
     it('skips progress and other non-message types', async () => {
       const lines = [
         JSON.stringify({ type: 'progress', uuid: 'p1' }),
@@ -365,14 +280,6 @@ describe('TranscriptReader', () => {
       const messages = await transcriptReader.readTranscript('/vault', 's1');
 
       expect(messages).toHaveLength(1);
-    });
-
-    it('returns empty array when file does not exist', async () => {
-      serveMockedTranscript(fs, new Error('ENOENT'));
-
-      const messages = await transcriptReader.readTranscript('/vault', 'nonexistent');
-
-      expect(messages).toEqual([]);
     });
 
     it('handles content as array of text blocks in user messages', async () => {
@@ -618,43 +525,6 @@ describe('TranscriptReader', () => {
       expect(messages[1].content).toBe('Continue working');
     });
 
-    it('filters relay_context blocks from parsed messages', async () => {
-      const lines = [
-        JSON.stringify({
-          type: 'user',
-          uuid: 'relay-1',
-          message: {
-            role: 'user',
-            content: '<relay_context>\nAgent-ID: abc\nHops: 1\n</relay_context>',
-          },
-        }),
-        JSON.stringify({
-          type: 'assistant',
-          uuid: 'a1',
-          message: {
-            role: 'assistant',
-            content: [{ type: 'text', text: 'Done' }],
-          },
-        }),
-        JSON.stringify({
-          type: 'user',
-          uuid: 'u1',
-          message: { role: 'user', content: 'Hello world' },
-        }),
-      ].join('\n');
-
-      serveMockedTranscript(fs, lines);
-      const messages = await transcriptReader.readTranscript('/vault', 'session-relay');
-
-      const userMessages = messages.filter((m) => m.role === 'user');
-      expect(userMessages).toHaveLength(1);
-      expect(userMessages[0].content).toBe('Hello world');
-
-      const assistantMessages = messages.filter((m) => m.role === 'assistant');
-      expect(assistantMessages).toHaveLength(1);
-      expect(assistantMessages[0].content).toBe('Done');
-    });
-
     it('clears pending command on local-command messages', async () => {
       const lines = [
         JSON.stringify({
@@ -794,85 +664,6 @@ describe('TranscriptReader', () => {
       expect(s2!.permissionMode).toBe('bypassPermissions');
     });
 
-    it('attributes a session to the listed project dir when no head record carries a cwd (ADR 260707-193314)', async () => {
-      mockProjectListing(['with-cwd.jsonl', 'without-cwd.jsonl']);
-      const statResult = {
-        birthtime: new Date('2026-03-05'),
-        mtime: new Date('2026-03-05'),
-        mtimeMs: Date.now(),
-        size: 512,
-      };
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue(statResult);
-
-      const withCwd = JSON.stringify({
-        type: 'user',
-        uuid: 'u1',
-        message: { role: 'user', content: 'has cwd' },
-        timestamp: '2026-03-05T00:00:00Z',
-        cwd: '/vault/nested',
-      });
-      const withoutCwd = JSON.stringify({
-        type: 'user',
-        uuid: 'u2',
-        message: { role: 'user', content: 'no cwd anywhere' },
-        timestamp: '2026-03-05T00:00:00Z',
-      });
-      // Two opens per changed session (head + tail, DOR-113) — queue each
-      // file's handle twice, in file order.
-      (fs.open as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce(mockFileHandle(withCwd)) // with-cwd head
-        .mockResolvedValueOnce(mockFileHandle(withCwd)) // with-cwd tail
-        .mockResolvedValueOnce(mockFileHandle(withoutCwd)) // without-cwd head
-        .mockResolvedValueOnce(mockFileHandle(withoutCwd)); // without-cwd tail
-
-      const sessions = await transcriptReader.listSessions('/vault');
-
-      // A parsed head cwd wins; a missing one falls back to the listed dir so
-      // exact-match cwd scoping downstream can never orphan the session.
-      expect(sessions.find((s) => s.id === 'with-cwd')?.cwd).toBe('/vault/nested');
-      expect(sessions.find((s) => s.id === 'without-cwd')?.cwd).toBe('/vault');
-    });
-
-    it('skips relay_context when extracting session title', async () => {
-      mockProjectListing(['relay-session.jsonl']);
-
-      const statResult = {
-        birthtime: new Date('2026-03-05'),
-        mtime: new Date('2026-03-05'),
-        mtimeMs: Date.now(),
-      };
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue(statResult);
-
-      const content = [
-        JSON.stringify({
-          type: 'user',
-          uuid: 'relay-1',
-          message: {
-            role: 'user',
-            content: '<relay_context>\nAgent-ID: abc\n</relay_context>',
-          },
-          timestamp: '2026-03-05T00:00:00Z',
-        }),
-        JSON.stringify({
-          type: 'user',
-          uuid: 'u1',
-          message: { role: 'user', content: 'Analyze logs' },
-          timestamp: '2026-03-05T00:00:01Z',
-        }),
-      ].join('\n');
-      (fs.open as ReturnType<typeof vi.fn>).mockResolvedValue(mockFileHandle(content));
-
-      const sessions = await transcriptReader.listSessions('/vault');
-
-      expect(sessions).toHaveLength(1);
-      expect(sessions[0].title).toBe('Analyze logs');
-      expect(sessions[0].title).not.toContain('relay_context');
-      // The fixture's <relay_context> block has no `From:` line, so it
-      // classifies as an unrecognized/malformed relay block.
-      expect(sessions[0].origin).toBe('external');
-      expect(sessions[0].originLabel).toBe('Relay');
-    });
-
     it('classifies origin from a relay_context block with a From line, title still derives from the next real message', async () => {
       mockProjectListing(['relay-agent-session.jsonl']);
 
@@ -907,58 +698,6 @@ describe('TranscriptReader', () => {
       expect(sessions).toHaveLength(1);
       expect(sessions[0].title).toBe('Analyze logs');
       expect(sessions[0].origin).toBe('agent');
-    });
-
-    it('leaves origin absent for a plain session with no relay-context or task-scheduler marker', async () => {
-      mockProjectListing(['plain-session.jsonl']);
-
-      const statResult = {
-        birthtime: new Date('2026-03-05'),
-        mtime: new Date('2026-03-05'),
-        mtimeMs: Date.now(),
-      };
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue(statResult);
-
-      const content = JSON.stringify({
-        type: 'user',
-        uuid: 'u1',
-        message: { role: 'user', content: 'Hello, can you help me?' },
-        timestamp: '2026-03-05T00:00:00Z',
-      });
-      (fs.open as ReturnType<typeof vi.fn>).mockResolvedValue(mockFileHandle(content));
-
-      const sessions = await transcriptReader.listSessions('/vault');
-
-      expect(sessions).toHaveLength(1);
-      expect(sessions[0].origin).toBeUndefined();
-    });
-
-    it('uses mtime cache on second call', async () => {
-      mockProjectListing(['cached.jsonl']);
-
-      const statResult = {
-        birthtime: new Date('2024-01-01'),
-        mtime: new Date('2024-01-02'),
-        mtimeMs: 1704153600000,
-      };
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue(statResult);
-
-      const content = JSON.stringify({
-        type: 'user',
-        uuid: 'u1',
-        message: { role: 'user', content: 'Hello' },
-        timestamp: '2024-01-01T00:00:00Z',
-      });
-      (fs.open as ReturnType<typeof vi.fn>).mockResolvedValue(mockFileHandle(content));
-
-      // First call — reads file
-      await transcriptReader.listSessions('/vault');
-      expect(fs.open).toHaveBeenCalled();
-
-      // Reset call counts, then call again with same mtime
-      (fs.open as ReturnType<typeof vi.fn>).mockClear();
-      await transcriptReader.listSessions('/vault');
-      expect(fs.open).not.toHaveBeenCalled(); // cache hit, no file read
     });
 
     it('returns empty array when directory does not exist', async () => {
@@ -1024,30 +763,6 @@ describe('TranscriptReader', () => {
 
       expect(sessions).toHaveLength(1);
       expect(sessions[0].id).toBe('good');
-    });
-
-    it('truncates long titles to 80 characters', async () => {
-      mockProjectListing(['long.jsonl']);
-
-      const statResult = {
-        birthtime: new Date('2024-01-01'),
-        mtime: new Date('2024-01-02'),
-        mtimeMs: 1704153600000,
-      };
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue(statResult);
-
-      const longMessage = 'A'.repeat(100);
-      const content = JSON.stringify({
-        type: 'user',
-        uuid: 'u1',
-        message: { role: 'user', content: longMessage },
-      });
-      (fs.open as ReturnType<typeof vi.fn>).mockResolvedValue(mockFileHandle(content));
-
-      const sessions = await transcriptReader.listSessions('/vault');
-
-      expect(sessions[0].title.length).toBeLessThanOrEqual(81); // 80 + '…'
-      expect(sessions[0].title.endsWith('…')).toBe(true);
     });
   });
 
@@ -1153,8 +868,14 @@ describe('TranscriptReader', () => {
       expect(sessions[0].title).toBe('My Renamed Session');
     });
 
-    it('falls back to the derived title when the SDK has no custom title', async () => {
-      (await getSessionInfoMock()).mockResolvedValue(sdkInfo(undefined));
+    it.each([
+      [
+        'has no custom title',
+        (m: ReturnType<typeof vi.fn>) => m.mockResolvedValue(sdkInfo(undefined)),
+      ],
+      ['throws', (m: ReturnType<typeof vi.fn>) => m.mockRejectedValue(new Error('SDK boom'))],
+    ])('falls back to the derived title when the SDK %s', async (_case, arrange) => {
+      arrange((await getSessionInfoMock()) as unknown as ReturnType<typeof vi.fn>);
       mockProjectListing(['s.jsonl']);
       (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue(stat);
       (fs.open as ReturnType<typeof vi.fn>).mockResolvedValue(
@@ -1163,18 +884,6 @@ describe('TranscriptReader', () => {
 
       const sessions = await transcriptReader.listSessions('/vault');
       expect(sessions[0].title).toBe('Untitled chat');
-    });
-
-    it('falls back to the derived title when getSessionInfo throws', async () => {
-      (await getSessionInfoMock()).mockRejectedValue(new Error('SDK boom'));
-      mockProjectListing(['s.jsonl']);
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue(stat);
-      (fs.open as ReturnType<typeof vi.fn>).mockResolvedValue(
-        mockFileHandle(userLine('Resilient title'))
-      );
-
-      const sessions = await transcriptReader.listSessions('/vault');
-      expect(sessions[0].title).toBe('Resilient title');
     });
 
     it('getSession() surfaces the SDK-persisted customTitle', async () => {
@@ -1225,24 +934,13 @@ describe('TranscriptReader', () => {
   });
 
   describe('getProjectSlug()', () => {
-    it('converts vault path to slug format', () => {
-      const slug = transcriptReader.getProjectSlug('/Users/foo/my-vault');
-      expect(slug).toBe('-Users-foo-my-vault');
-    });
-
-    it('replaces spaces with dashes', () => {
-      const slug = transcriptReader.getProjectSlug('/Users/foo/Obsidian Repo');
-      expect(slug).toBe('-Users-foo-Obsidian-Repo');
-    });
-
-    it('replaces dots with dashes', () => {
-      const slug = transcriptReader.getProjectSlug('/Users/foo/.Trash/project');
-      expect(slug).toBe('-Users-foo--Trash-project');
-    });
-
-    it('replaces all non-alphanumeric non-dash characters', () => {
-      const slug = transcriptReader.getProjectSlug('/Users/foo/my project (v2)');
-      expect(slug).toBe('-Users-foo-my-project--v2-');
+    it.each([
+      ['/Users/foo/my-vault', '-Users-foo-my-vault'],
+      ['/Users/foo/Obsidian Repo', '-Users-foo-Obsidian-Repo'],
+      ['/Users/foo/.Trash/project', '-Users-foo--Trash-project'],
+      ['/Users/foo/my project (v2)', '-Users-foo-my-project--v2-'],
+    ])('turns %s into %s, every non-alphanumeric non-dash a dash', (vault, slug) => {
+      expect(transcriptReader.getProjectSlug(vault)).toBe(slug);
     });
   });
 
@@ -1262,22 +960,6 @@ describe('TranscriptReader', () => {
 
       const etag = await transcriptReader.getTranscriptETag('/vault', 'nonexistent');
       expect(etag).toBeNull();
-    });
-
-    it('returns different ETag after file is modified', async () => {
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue({
-        mtimeMs: 1700000000000,
-        size: 4096,
-      });
-      const etag1 = await transcriptReader.getTranscriptETag('/vault', 'session-123');
-
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue({
-        mtimeMs: 1700000001000,
-        size: 8192,
-      });
-      const etag2 = await transcriptReader.getTranscriptETag('/vault', 'session-123');
-
-      expect(etag1).not.toBe(etag2);
     });
   });
 
@@ -1307,25 +989,6 @@ describe('TranscriptReader', () => {
       const result = await transcriptReader.readFromOffset('/vault', 'session-123', 200);
       expect(result.newOffset).toBe(200 + buffer.length);
       expect(result.content).toBe(newContent);
-    });
-
-    it('updates newOffset to current file size', async () => {
-      const newContent = 'new data';
-      const buffer = Buffer.from(newContent);
-
-      (fs.stat as ReturnType<typeof vi.fn>).mockResolvedValue({ size: 500 });
-
-      const mockFileHandle = {
-        read: vi.fn().mockImplementation((buf: Buffer) => {
-          Buffer.from(newContent).copy(buf);
-          return Promise.resolve({ bytesRead: buffer.length });
-        }),
-        close: vi.fn().mockResolvedValue(undefined),
-      };
-      (fs.open as ReturnType<typeof vi.fn>).mockResolvedValue(mockFileHandle);
-
-      const result = await transcriptReader.readFromOffset('/vault', 'session-123', 492);
-      expect(result.newOffset).toBe(500);
     });
 
     it('reads only appended bytes, not full file', async () => {

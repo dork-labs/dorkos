@@ -39,6 +39,7 @@ import type { SearchIndexer } from '../services/search/index.js';
 import type { TodoWiring } from '../services/todos/todo-wiring.js';
 import type { WorkQueueWiring } from '../services/work-queue/work-queue-wiring.js';
 import type { WorkClaimWiring } from '../services/session/claims/work-claim-wiring.js';
+import type { ProgramClaimWiring } from '../services/session/claims/program-claim-wiring.js';
 import type { JitteredSchedule } from '../lib/jittered-schedule.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
@@ -146,6 +147,7 @@ export interface ServerRefs {
   todoWiring: TodoWiring | undefined;
   workQueueWiring: WorkQueueWiring | undefined;
   workClaimWiring: WorkClaimWiring | undefined;
+  programClaimWiring: ProgramClaimWiring | undefined;
   healthCheckInterval: ReturnType<typeof setInterval> | undefined;
   dailySnapshotInterval: ReturnType<typeof setInterval> | undefined;
   sessionAttachmentSweepInterval: ReturnType<typeof setInterval> | undefined;
@@ -251,6 +253,7 @@ export function createServerRefs(): Omit<ServerRefs, BareServerRefs> {
     todoWiring: undefined,
     workQueueWiring: undefined,
     workClaimWiring: undefined,
+    programClaimWiring: undefined,
     healthCheckInterval: undefined,
     dailySnapshotInterval: undefined,
     sessionAttachmentSweepInterval: undefined,

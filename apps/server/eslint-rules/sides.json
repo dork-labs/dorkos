@@ -295,6 +295,7 @@
       "verification",
       "workClaims",
       "workLinks",
+      "workProgramClaims",
       "workQueueControl",
       "workQueueItemAuthority"
     ]
