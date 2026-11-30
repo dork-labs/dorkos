@@ -483,7 +483,12 @@ function endedWaiting(
     displayName: self.deps.authors.getById(hold.authorId)?.displayName ?? hold.displayName,
   };
   if (why === 'expired') {
-    self.notices.reportSilence(room, newest, agent, 'busy', null, { busyWith: 'held-too-long' });
+    // What it waited on, in true words: while another room's turn holds the
+    // agent's place it has been working in another chat; with no room turn in
+    // the way, something else had its own chat here (a person typing into it).
+    // Behind its own turn here it has no deadline to run out.
+    const busyWith = self.slots.heldBy(hold.agentPath) > 0 ? 'held-too-long' : 'unknown';
+    self.notices.reportSilence(room, newest, agent, 'busy', null, { busyWith });
     return;
   }
   // Its start kept failing until the worker gave up: the turn never started,

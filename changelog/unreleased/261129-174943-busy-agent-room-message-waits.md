@@ -7,6 +7,7 @@ covers:
   - "fix(rooms): a sibling's saved pick no longer lets an excused agent past the response gate (DOR-5532)"
   - 'fix(rooms): an aside or a hand re-seat never takes over a member still working here (DOR-5532)'
   - "fix(rooms): a moved session's fresh chat at home keeps the agent's place (DOR-5532)"
+  - 'fix(rooms): a wait that ran out behind a busy chat here says so, not that the agent worked in another chat (DOR-5532)'
 ---
 
 ### Changed

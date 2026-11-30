@@ -87,7 +87,8 @@ function linesAboutAna(w: Wired): string[] {
     .map((entry) => {
       const kind = entry.body.notice ?? 'unknown';
       if (kind !== 'agent_busy') return kind;
-      return entry.body.text.includes('for a long time') ? 'agent_busy:waited-too-long' : kind;
+      if (entry.body.text.includes('for a long time')) return 'agent_busy:waited-too-long';
+      return entry.body.text.includes('busy in its own chat') ? 'agent_busy:own-chat' : kind;
     });
 }
 
@@ -328,7 +329,9 @@ const ROWS: Row[] = [
     lines: [],
   },
   {
-    // T10b: the `busy` line is written only for a wait that ran out.
+    // T10b: the `busy` line is written only for a wait that ran out. Its chat
+    // here was busy with something that is not a room's turn, so the line says
+    // it was busy in its own chat, not working in another one.
     case: 'the chat stayed busy until its wait ran out',
     drive: async () => {
       const w = open(
@@ -342,7 +345,7 @@ const ROWS: Row[] = [
       await w.service.triggersIdle();
       return linesAboutAna(w);
     },
-    lines: ['agent_busy:waited-too-long'],
+    lines: ['agent_busy:own-chat'],
   },
   {
     case: 'a re-mention while its own turn runs: held, then answered next, no busy line (DOR-1230)',
