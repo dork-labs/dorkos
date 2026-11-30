@@ -997,6 +997,32 @@ check "workflow: the decision sees only whether each secret is set" present \
   "$(presence "$(printf '%s\n' \
     "          HAVE_SECOND_OAUTH: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK != '' }}" \
     "          HAVE_API_KEY: \${{ secrets.CLAUDE_REVIEW_API_KEY != '' }}")" "$workflow_text")"
+# Before the second attempt runs, the first attempt's log is moved aside (the
+# verdict must never read the stopped run's result as the second's) and any
+# Security lens details the stopped run saved are cleared (only the attempt
+# whose verdict is on the PR may reach Security). Both happen after the `none`
+# exit, so a review that is not retried keeps its log and its findings.
+# shellcheck disable=SC2016
+check "workflow: the retry clears the stopped run's findings, then moves its log aside" present \
+  "$(presence "$(printf '%s\n' \
+    '          rm -rf "$REVIEW_FINDINGS_DIR"' \
+    '' \
+    '          primary_log="$RUNNER_TEMP/claude-execution-output.first.json"' \
+    '          if mv "$exec_file" "$primary_log" 2>/dev/null; then' \
+    '            echo "primary_log=$primary_log" >> "$GITHUB_OUTPUT"')" "$workflow_text")"
+# shellcheck disable=SC2016
+check "workflow: the findings clear and the log move come after the none exit" 1 \
+  "$(awk '/id: review-fallback$/{f=1} f&&/if \[ "\$use" = none \]/{n=NR} f&&/rm -rf "\$REVIEW_FINDINGS_DIR"/{r=NR} f&&/if mv "\$exec_file"/{m=NR; exit} END{print (n && r>n && m>r) ? 1 : 0}' "$workflow")"
+# The folder cleared is the folder the review writes and the post step reads:
+# one value, three steps.
+# shellcheck disable=SC2016
+check "workflow: one findings folder across the review, the retry and the post" 3 \
+  "$(grep -c 'FINDINGS_DIR: ${{ runner.temp }}/security-findings$' "$workflow")"
+# The first log is still what the verdict reads for the reset time.
+# shellcheck disable=SC2016
+check "workflow: the verdict reads the moved first log" present \
+  "$(presence '          FIRST_LOG: ${{ steps.review-fallback.outputs.primary_log }}' "$workflow_text")"
+
 # Each secret appears once as the credential of the second attempt and once as
 # the `!= ''` test above, nowhere else.
 for secret in CLAUDE_CODE_OAUTH_TOKEN_FALLBACK CLAUDE_REVIEW_API_KEY; do

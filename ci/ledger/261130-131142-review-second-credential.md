@@ -40,3 +40,8 @@ Evaluate: Dec 14, over the `claude-code-review` runs since the secret was added 
 Revert if the second attempt ever runs on anything but a usage limit, or posts a verdict the first
 attempt's settings would not have allowed. If the second attempt fails at startup in a way the first
 does not, remove the secret to make the path dormant again, then fix the step.
+
+Follow-up (Security's review of #4774): before the second attempt runs, the decision step clears the
+Security lens details the stopped attempt saved, so only findings from the attempt whose verdict is
+on the PR reach Security. `test-review-classifier.sh` now pins the clear and the first log's move,
+and that both come after the `none` exit. The comment on the turn cap names the 45-minute timeout.
