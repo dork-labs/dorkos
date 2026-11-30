@@ -78,7 +78,7 @@ export interface RoomTriggerWriter extends RoomNoticeWriter {
  *   `claimCollected` then asks the turn budget and the roster. A ceiling reached
  *   by a reply that landed while the batch waited, an exhausted budget, a member
  *   that left: each of those reaches the reader as the room's own durable notice.
- * - {@link RoomTriggerDispatcher.gateBatch} can route an AMBIENT burst to silence
+ * - The response gate (`RoomTriggerDispatcher.routeCollection`) can route an AMBIENT burst to silence
  *   (DOR-1203). That one writes no notice on purpose — a line every time an agent
  *   tactfully says nothing is the over-participation the gate exists to prevent —
  *   and it cannot touch an addressed message: one `mention` or `dm` anywhere in a
@@ -214,10 +214,10 @@ export interface RoomTriggerDeps {
    * Whether an overhearing agent may be excused from a message that was plainly
    * somebody else's — `rooms.responseGate`.
    *
-   * Read per sweep, like every other setting on this path, so switching it off
-   * binds the very next burst rather than the next server start. `'off'` makes
-   * {@link RoomTriggerDispatcher.gateBatch} return its input untouched, which is
-   * bit-for-bit the behaviour that shipped before DOR-1203.
+   * Read each time a waiting run is judged, like every other setting on this
+   * path, so switching it off binds the very next burst rather than the next
+   * server start. `'off'` lets every collection through, which is bit-for-bit
+   * the behaviour that shipped before DOR-1203.
    */
   responseGate(): ResponseGateMode;
   /**
@@ -226,14 +226,14 @@ export interface RoomTriggerDeps {
    *
    * The same ceiling the turn runner uses for a late answer, read here for the
    * same reason it is read there: the two are the same judgement about when a
-   * room stops waiting, at two different grains. Read per tick so a change in
-   * Settings binds the very next sweep.
+   * room stops waiting, at two different grains. Read each time a wait is set,
+   * so a change in Settings binds the very next one.
    */
   holdCeilingMs(): number;
   /**
    * How many turns one agent may run in its own directory at once —
-   * `rooms.maxConcurrentTurnsPerAgent`, the count behind the second claim
-   * ceiling (see `claimBusyWith`).
+   * `rooms.maxConcurrentTurnsPerAgent`, the count behind the slots' agent
+   * ceiling (`limits/room-slots.ts`).
    *
    * Read at every claim decision rather than captured, so raising it in
    * Settings lets the very next message start, and lowering it holds the very

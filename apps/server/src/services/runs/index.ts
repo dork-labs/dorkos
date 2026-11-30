@@ -55,6 +55,10 @@ import { restartHandlers } from './recovery/restart-handlers.js';
 import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
 import { WebChatCap } from './web-chat-cap.js';
 import { handOverNow } from './hand-over-now.js';
+import { RoomLine } from './room-line.js';
+import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
+import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
+import type { RunSlots } from './effects/handlers/start-turn.js';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
@@ -69,6 +73,14 @@ export {
 } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
+export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
+export {
+  ROOM_TRIGGER_SOURCE,
+  roomTriggerRef,
+  type RoomHold,
+  type RoomTrigger,
+} from './room-hold.js';
+export type { RoomLine, RoomTriggerSave, WaitingRoomRun } from './room-line.js';
 export type { RunTurnReading } from './run-turn-stream.js';
 export type { StopRequestRef } from './run-stops.js';
 export {
@@ -77,6 +89,7 @@ export {
   TurnStartRefusedError,
   type RunWatchFilter,
   type SpaceRefusalReason,
+  type BuiltTurn,
   type WordSource,
 } from './turn-port.js';
 
@@ -107,6 +120,13 @@ export interface RunRecord {
   wake: (request: WakeRequest, claim?: () => boolean) => boolean;
   /** Save a run and hand it over now, for a caller that answers its asker at once (T6). */
   handOver: (input: StartTurnInput, opts?: { runId?: string }) => Promise<HandOverNowAnswer>;
+  /** A room trigger's waiting runs (T10b, §3.10): save, add an entry, move, read. */
+  line: RoomLine;
+  /**
+   * Make the room's slots again from the record, after a restart and before the
+   * worker's first pass: one for every live room run (§3.10).
+   */
+  rebuildRoomSlots: () => void;
 }
 
 let installed:
@@ -142,6 +162,11 @@ export interface RunRecordOptions {
   /** A lifted pause, heard so the runs it held go at once (`AgentPauseService.onResumed`). */
   onResumed?: (listener: () => void) => () => void;
   /** What recovery reads of runtimes and chats (§7.2, §7.3); startup passes the registry's answers. */
+  /**
+   * The rooms domain's slots (T10b, §3.10), read when admission asks about a
+   * room run. Absent where no rooms domain is wired.
+   */
+  roomSlots?: () => RoomSlotSeat | undefined;
   recovery?: Pick<
     RunRecoveryDeps,
     'capabilitiesOf' | 'runtimeOf' | 'settledElsewhere' | 'ceilingOf' | 'cwdOf' | 'reportLost'
@@ -164,22 +189,28 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     admission,
     onResumed: _onResumed,
     recovery: recoveryDeps,
+    roomSlots,
     ...storeOpts
   } = opts;
-  const now = opts.now ?? Date.now;
+  // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
+  const now = opts.now ?? (() => Date.now());
   const effects = new EffectStore(db, { now });
   // A freed slot lets the runs waiting for one look again now, not at their next backoff.
   const scheduleCap = new ScheduleCap(() => effects.wakeAllStarts());
   const webChatCap = new WebChatCap(() => effects.wakeAllStarts());
   // Every slot a run takes the moment admission lets it go.
-  const slots = {
-    claim: (run: Pick<TurnRun, 'id' | 'origin'>) => {
+  const seat = (): RoomSlotSeat | undefined => (roomSlots ?? registeredRoomSlots)();
+  const slots: RunSlots = {
+    claim: (run, start) => {
       scheduleCap.claim(run);
       webChatCap.claim(run);
+      const hold = start?.roomTrigger;
+      if (hold) seat()?.take(run.id, hold);
     },
     release: (runId: string) => {
       scheduleCap.release(runId);
       webChatCap.release(runId);
+      seat()?.release(runId);
     },
   };
   // Every created or moved run puts its chat's runs on the chat's stream (§4.6).
@@ -197,10 +228,19 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       webChatCap.onRunMoved(run, from);
       starts.onRunMoved(run, from);
       recovery.onRunMoved(run, from);
+      const slotted = seat();
+      if (slotted) releaseRoomSlotOnMove(slotted, run, from);
+      // A started run marks what its turn read; a restart's retirement marks it
+      // again, so a crash between the two writes cannot show it twice (§3.10).
+      const cut = run.ending === 'process_died' || run.ending === 'shutdown';
+      if (run.status === 'started' || (run.status === 'ended' && cut && run.startedAt !== null)) {
+        port.started(run);
+      }
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
   });
+  const line = new RoomLine({ runs: store, effects, now, port: () => port });
   // A pause the record is not told of still refuses at the door (`AGENT_PAUSED`).
   const admissionSources = {
     ...(admission?.admission ?? {
@@ -210,6 +250,11 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     scheduleFull: () => scheduleCap.full(),
     webChatsFull: () => webChatCap.full(),
     opensChat: (runId: string) => starts.opensChat(runId),
+    roomRule: (run: TurnRun, start: Pick<StartPayload, 'roomTrigger'>) => {
+      const slotted = seat();
+      if (!slotted || !start.roomTrigger) return undefined;
+      return roomTriggerVerdict(run, start.roomTrigger, { seat: slotted, line, runs: store });
+    },
   };
   const admitRun = admission?.admit ?? admit;
   const port: SpaceTurnPort = new SpaceTurnPort({
@@ -229,6 +274,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         runs: store,
         ...admissionSources,
       });
+      // A room's run never waits `paused` (§3.5): it is cancelled when it is let go.
+      if ('wait' in verdict && verdict.wait === 'paused' && run.origin.kind === 'room')
+        return undefined;
       return 'wait' in verdict ? verdict.wait : undefined;
     },
   });
@@ -284,6 +332,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         admission: admissionSources,
         admit: admitRun,
         scheduleCap: slots,
+        roomWaits: (run, hold, reason) => seat()?.waiting?.(run, hold, reason),
       }),
     },
     epoch: opts.epoch,
@@ -299,6 +348,24 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     view,
     recovery,
     scheduleCap,
+    line,
+    rebuildRoomSlots: () => {
+      const slotted = seat();
+      if (!slotted) return;
+      const holders = store.liveRunsOfOrigin('room').flatMap((run) => {
+        // Its start is done once it started: read the saved one in whatever state.
+        const start = effects
+          .listForRun(run.id)
+          .filter((effect) => effect.kind === 'start_turn')
+          .at(-1);
+        const room = StartPayloadSchema.safeParse(start?.payload);
+        const of = room.success ? (room.data.roomTrigger ?? room.data.room) : undefined;
+        return of
+          ? [{ runId: run.id, roomId: of.roomId, authorId: of.authorId, agentPath: of.agentPath }]
+          : [];
+      });
+      slotted.rebuild(holders);
+    },
     wake: (request, claim) =>
       effects.transaction(() => (claim?.() ?? true) && saveWake(effects, request, now())),
     handOver: (input, handOpts) =>
@@ -370,9 +437,28 @@ export function recoverRuns(facts: BootFacts = {}): void {
  */
 export function startRunEffects(): void {
   if (!installed) return;
+  installed.rebuildRoomSlots();
   installed.worker.start();
   // A lifted pause lets the runs it held go now, not at their next backoff (§3.5).
   installed.stopResumes ??= installed.onResumed?.(() => installed?.effects.wakeAllStarts());
+}
+
+/** The rooms domain's slots, registered by startup once rooms are wired (T10b). */
+let roomSeat: RoomSlotSeat | undefined;
+
+function registeredRoomSlots(): RoomSlotSeat | undefined {
+  return roomSeat;
+}
+
+/**
+ * Register the rooms domain's slots, which admission asks about a room run and
+ * the record rebuilds at boot (T10b, §3.10). Startup calls it before the
+ * effects worker starts; `undefined` unregisters.
+ *
+ * @param seat - The rooms domain's slots.
+ */
+export function setRoomSlotSeat(seat: RoomSlotSeat | undefined): void {
+  roomSeat = seat;
 }
 
 /**

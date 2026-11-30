@@ -123,10 +123,11 @@ const ORIGIN_HELPERS: Readonly<Record<string, readonly string[]>> = {
  * `turns-survive-restarts` §3.1), spelled `door.start(` so it is told apart
  * from every other `start`; the computer face is a doorway like the launch
  * service, pinned at the bottom. A caller that hands its run over at once
- * (T6) names it at `handOverTurn({` or, for a spin-off, `startSpinOffTurn({`.
+ * (T6) names it at `handOverTurn({` or, for a spin-off, `startSpinOffTurn({`; a room's
+ * turn at `handTurnOver({`, the door's or the let-go's hand-over (T10b).
  */
 const BINDING_CALL =
-  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|wakeChat|\bwake)\(\s*\{/g;
+  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|handTurnOver|wakeChat|\bwake)\(\s*\{/g;
 
 /**
  * A wake (spec `turns-survive-restarts` §6.3) names its run's origin where its
@@ -189,6 +190,7 @@ describe('every session-binding call site declares what it is', () => {
       !source.includes('door.start(') &&
       !source.includes('handOverTurn(') &&
       !source.includes('port.handOver(') &&
+      !source.includes('handTurnOver(') &&
       !source.includes('startSpinOffTurn(') &&
       !WAKE_CALL.test(source)
     )

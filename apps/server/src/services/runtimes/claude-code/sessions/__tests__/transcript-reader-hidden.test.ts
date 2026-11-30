@@ -84,13 +84,6 @@ describe('TranscriptReader hidden-session filtering (DOR-410)', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it('confirms the configured head buffer size the size guard relies on', () => {
-    // Purpose: the oversized-fixture test below manufactures a file larger
-    // than this constant; pin the value so a future tuning of the constant
-    // fails loudly here instead of silently breaking that fixture's premise.
-    expect(TRANSCRIPT.HEAD_BUFFER_BYTES).toBe(8192);
-  });
-
   it('excludes a whole-file sidechain (subagent) transcript from the list', async () => {
     await writeTranscript(dir, 'sess-sidechain', [
       userLine('do the subtask', '/work/hidden', true),

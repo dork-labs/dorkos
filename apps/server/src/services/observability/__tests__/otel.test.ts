@@ -33,40 +33,25 @@ afterEach(async () => {
 });
 
 describe('resolveObservabilityMode — activation decision', () => {
-  it('is fully off with no env and no debug flag (identical to today)', () => {
-    expect(resolveObservabilityMode({}, false)).toEqual({
-      file: false,
-      otlp: false,
-      disabled: false,
-    });
-  });
-
-  it('turns file mode on for the debug flag alone', () => {
-    expect(resolveObservabilityMode({}, true)).toEqual({
-      file: true,
-      otlp: false,
-      disabled: false,
-    });
-  });
-
-  it('turns OTLP mode on when an endpoint is set, without the debug flag', () => {
-    expect(
-      resolveObservabilityMode({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:4318' }, false)
-    ).toEqual({ file: false, otlp: true, disabled: false });
-  });
-
-  it('turns both modes on independently when debug + endpoint are set', () => {
-    expect(
-      resolveObservabilityMode({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:4318' }, true)
-    ).toEqual({ file: true, otlp: true, disabled: false });
-  });
-
-  it('treats a blank/whitespace endpoint as unset', () => {
-    expect(resolveObservabilityMode({ OTEL_EXPORTER_OTLP_ENDPOINT: '   ' }, false)).toEqual({
-      file: false,
-      otlp: false,
-      disabled: false,
-    });
+  const ENDPOINT = { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:4318' };
+  it.each([
+    ['fully off with no env and no debug flag', {}, false, { file: false, otlp: false }],
+    ['file mode alone for the debug flag', {}, true, { file: true, otlp: false }],
+    [
+      'OTLP alone for an endpoint, without the debug flag',
+      ENDPOINT,
+      false,
+      { file: false, otlp: true },
+    ],
+    ['both modes, independently, for debug + endpoint', ENDPOINT, true, { file: true, otlp: true }],
+    [
+      'nothing for a blank endpoint, read as unset',
+      { OTEL_EXPORTER_OTLP_ENDPOINT: '   ' },
+      false,
+      { file: false, otlp: false },
+    ],
+  ])('turns on %s', (_case, env, debug, modes) => {
+    expect(resolveObservabilityMode(env, debug)).toEqual({ ...modes, disabled: false });
   });
 
   describe('OTEL_SDK_DISABLED wins over everything', () => {
