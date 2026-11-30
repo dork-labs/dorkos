@@ -108,8 +108,9 @@ export type ParityCellId = (typeof PARITY_CELLS)[number]['id'];
  * The cells V18 and V19 add for G10, kept apart so G7's table needs no new rows: the owner on
  * Wi-Fi and on another device with login on too; a program at this computer before any owner
  * exists, login off and on (no key can verify then, so the gate answers 401 first and its row is
- * "if reached"); and a second account signed in at this computer with login off, where a read
- * asks for no session and only the identity test tells it from the owner.
+ * "if reached"); a second account signed in at this computer with login off, where a read
+ * asks for no session and only the identity test tells it from the owner; and a second account
+ * on another device over an encrypted connection, login off and on (Security, t2d).
  */
 export const G10_EXTRA_CELLS = [
   cell('owner-session-wifi-login-on', OWNER_SESSION, { place: 'wifi', loginOn: true }),
@@ -124,6 +125,11 @@ export const G10_EXTRA_CELLS = [
     { ownerExists: false, loginOn: true, reachesApi: false }
   ),
   cell('other-account-here-login-off', OTHER_SESSION),
+  cell('other-account-another-device-login-off', OTHER_SESSION, { place: 'another-device' }),
+  cell('other-account-another-device-login-on', OTHER_SESSION, {
+    place: 'another-device',
+    loginOn: true,
+  }),
 ] as const;
 
 /** A cell id of G10's table: the matrix and its extra cells. */

@@ -64,6 +64,8 @@ const ALL: Row = [A, A, A, A, A, A, A, A, A, A, A, A, A];
 const WIFI: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, USE, FIND];
 // An encrypted connection passes the scan's own place half; the browser routers stay at the desk.
 const TLS: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, USE, A];
+// A second account there: the scan's place half passes, and its identity test refuses.
+const TLS_OTHER: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, USE, FIND];
 const NOT_A_PERSON: Row = [SIGN, SIGN, SIGN, OWN, OWN, OWN, CMT, OWN, OWN, OWN, OWN, OWN, FIND];
 // No owner yet: the open gate at this computer stands for the person, but no viewer has a session.
 const NO_OWNER: Row = [SIGN, SIGN, SIGN, A, A, A, A, A, A, A, VIEW, VIEW, FIND];
@@ -100,6 +102,8 @@ export const G10_ANSWERS: Readonly<Record<G10CellId, Row>> = {
   'program-no-owner-login-on': NOT_A_PERSON,
   // A second account: only the identity test tells it from the owner at the viewer's state.
   'other-account-here-login-off': READ_ONLY,
+  'other-account-another-device-login-off': TLS_OTHER,
+  'other-account-another-device-login-on': TLS_OTHER,
 };
 
 /** The literal for one site and cell. */
