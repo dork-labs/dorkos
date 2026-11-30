@@ -17,7 +17,7 @@
 import { z } from 'zod';
 import { CHAT_CLIENT_PREFIX } from './chat-client-id.js';
 import { EXTENSION_CLIENT_PREFIX } from './extension-id.js';
-import { MessageDispositionSchema } from './schemas.js';
+import { MessageDispositionSchema, PackageCommandRequestSchema } from './schemas.js';
 import { RELAY_CLIENT_PREFIX } from './session-relay.js';
 
 /**
@@ -135,6 +135,9 @@ export type ChatBoxPersonSource = z.infer<typeof ChatBoxPersonSourceSchema>;
  *   the route read it (`workspaceCallerOf`). `trusted: true` only on a
  *   person's own turn.
  * - `personSource`: the person's chat source, only on a person's own turn.
+ * - `packageCommand`: the installed command the person's message names
+ *   (`PackageCommandRequestSchema`), only on a person's own turn, never its
+ *   text. Every other door refuses it, as it refuses `personSource`.
  */
 export const ChatBoxSchema = z.strictObject({
   window: z.string().min(1),
@@ -152,6 +155,7 @@ export const ChatBoxSchema = z.strictObject({
     })
     .optional(),
   personSource: ChatBoxPersonSourceSchema.optional(),
+  packageCommand: PackageCommandRequestSchema.optional(),
 });
 
 /** The chat box's launch details. See {@link ChatBoxSchema}. */

@@ -268,6 +268,9 @@ export function chatBoxStart(message: ChatBoxMessage, agentId: string | null): S
       ...(message.personSource !== undefined && person
         ? { personSource: message.personSource }
         : {}),
+      ...(request.packageCommand !== undefined && person
+        ? { packageCommand: request.packageCommand }
+        : {}),
     },
   };
 }

@@ -163,10 +163,15 @@ afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true });
 });
 
-function post(content: string, extra: Record<string, unknown> = {}) {
+function post(
+  content: string,
+  extra: Record<string, unknown> = {},
+  as: Record<string, string> = {}
+) {
   return harness
     .call('post', '/api/sessions/' + sessionId + '/messages')
     .set('X-Client-Id', 'fixture-owner-window')
+    .set(as)
     .send({ content, cwd: workspace, ...extra });
 }
 
@@ -241,6 +246,11 @@ it('routes a typed installed command to the native endpoint, answers its approva
     const stale = await post('/' + COMMAND, { packageCommand: { kind: 'selected', reference } });
     expect(stale.status).toBe(409);
     expect(stale.body.code).toBe('package_command_unavailable');
+    // No caller but the person may name one, typed or picked: refused, and nothing is sent.
+    for (const packageCommand of [{ kind: 'typed' }, { kind: 'selected', reference }]) {
+      const agent = await post('/' + COMMAND, { packageCommand }, { 'x-dorkos-agent': 'ana' });
+      expect(agent.status).toBeGreaterThanOrEqual(400);
+    }
     for (const event of opencodeSimpleTurn(nativeId, 'Greeting delivered')) sidecar.emit(event);
     await vi.waitFor(() =>
       expect(settled).toHaveBeenCalledWith(

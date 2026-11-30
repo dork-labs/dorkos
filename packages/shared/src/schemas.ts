@@ -1376,7 +1376,13 @@ export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 /** Opaque identity for the current installed command in one workspace. */
 export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
-const PackageCommandRequestSchema = z.discriminatedUnion('kind', [
+/**
+ * An installed command a person's message names (DOR-4440): `typed` when the
+ * words start with it, `selected` with the revision the menu listed. It never
+ * carries the command's text; the server reads that through the runtimes'
+ * package-command source.
+ */
+export const PackageCommandRequestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('typed') }).strict(),
   z.object({ kind: z.literal('selected'), reference: PackageCommandReferenceSchema }).strict(),
 ]);

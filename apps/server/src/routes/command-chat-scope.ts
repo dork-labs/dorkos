@@ -9,6 +9,8 @@ import { resolveRuntimeTypeForNewSession } from '../services/session/launch/laun
 import { resolveChatPlace } from '../services/session/launch/resolve-chat-place.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { observePersonChat, preparePersonChat } from './session-person-birth.js';
+import { acceptPersonPackageCommand } from '../services/session/package-commands/package-command-turn.js';
+import type { SendMessageRequest } from '@dorkos/shared/schemas';
 
 /** What a person's chat scope reads: their chat sources, Mesh and the room binding port. */
 export type CommandChatDeps = Pick<SessionRouteDeps, 'meshCore' | 'roomSessionPlace'> & {
@@ -90,4 +92,36 @@ export async function commandChatScope(
     directory:
       !('refusal' in place) && !place.forAgent && place.cwd === directory ? directory : undefined,
   };
+}
+
+/**
+ * Whether the installed command a message names may be handed over (DOR-4440),
+ * asked at the door so a refusal saves nothing and leaves the words in the
+ * composer. Only a person may name one, as only a person carries their chat's
+ * source. A picked command is checked where the person's first Send would run
+ * it; when that folder cannot be known here, the launch path's own check
+ * decides, and a typed one is words until it does.
+ *
+ * @param deps - The person's chat sources, Mesh and the room binding port.
+ * @param facts - Who is asking.
+ * @param id - The chat.
+ * @param request - The message, its folder and runtime as the route prepared them.
+ * @param person - Whether the message is the person's own.
+ */
+export async function packageCommandMayRun(
+  deps: CommandChatDeps,
+  facts: RequestFacts,
+  id: string,
+  request: Pick<SendMessageRequest, 'content' | 'cwd' | 'runtime' | 'packageCommand'>,
+  person: boolean
+): Promise<boolean> {
+  if (!person) return false;
+  if (request.packageCommand?.kind !== 'selected') return true;
+  const scope = await commandChatScope(deps, facts, id, request.cwd, request.runtime);
+  if (!scope) return true;
+  if (scope.refusal || !scope.runtime.resolvePackageCommand) return false;
+  if (!scope.directory) return true;
+  const runtime = scope.runtime;
+  const choice = await acceptPersonPackageCommand(() => runtime, true, scope.directory, request);
+  return choice !== 'unavailable';
 }

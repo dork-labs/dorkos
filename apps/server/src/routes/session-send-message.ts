@@ -40,6 +40,8 @@ import {
 } from './session-chat-box.js';
 import type { SessionRouteDeps } from './sessions.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
+import { packageCommandMayRun } from './command-chat-scope.js';
+import { PACKAGE_COMMAND_MESSAGE } from '../services/session/launch/turn-not-started.js';
 
 /** What naming DorkOS credits for a new session says to a caller that is not the owner. */
 const RUN_ON_CREDITS = {
@@ -147,6 +149,18 @@ export function mountSessionSendMessage(
           }),
         }
       : parsed.data;
+    // An installed command that cannot run is refused before anything is saved (DOR-4440).
+    if (
+      request.packageCommand &&
+      !(await packageCommandMayRun(
+        { personBirth: store, meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace },
+        facts,
+        sessionId,
+        request,
+        launch.launcher.kind === 'person'
+      ))
+    )
+      return problem(c, 'package_command_unavailable', { detail: PACKAGE_COMMAND_MESSAGE });
     const message: ChatBoxMessage = {
       sessionId,
       request,
