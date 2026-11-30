@@ -15,7 +15,12 @@ import { TodoPromiseService } from '../todo-promise-service.js';
 import { TodoPromiseStore } from '../todo-promise-store.js';
 
 const read = todoPromiseHttpDomain.capabilities.find((c) => c.id === 'todos.view_promises')!;
-const OWNER = { request: {} as CapabilityRequestFacts } as CapabilityHandlerContext;
+// The owner in person, with the member and space the registry's gate hands on.
+const OWNER = {
+  request: { accountOwner: true } as CapabilityRequestFacts,
+  member: { kind: 'person', level: 'owner' },
+  space: { private: true },
+} as CapabilityHandlerContext;
 
 type Page = { todoPromises: { id: string }[]; nextCursor: string | null };
 

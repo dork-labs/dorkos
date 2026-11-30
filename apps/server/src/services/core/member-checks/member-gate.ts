@@ -24,6 +24,8 @@ import {
 import { memberDirectory, type MemberCaller, type MemberDirectory } from './member-directory.js';
 import { NAMED_ACTIONS, type NamedActionName, type NamedActionRow } from './named-actions.js';
 
+export type { NamedActionName } from './named-actions.js';
+
 /** What a caller the gate refuses is told, on every surface (§7.3). */
 export const NOT_ALLOWED_IN_SPACE = {
   error: "Your level in this space doesn't allow that. Ask an owner of this space.",
@@ -234,8 +236,8 @@ function refusalLine(
 export interface MemberMayContext {
   /** The member the gate handed on; absent where the gate did not run, which refuses. */
   readonly member?: GateMember;
-  /** The space the call acts in. */
-  readonly space: SpaceInCall;
+  /** The space the call acts in; absent (a call the registry did not build) refuses. */
+  readonly space?: SpaceInCall;
   /** The signed-in account the session gate proved. */
   readonly userId?: string;
   /** The verified agent identity, when an agent calls. */
@@ -249,6 +251,17 @@ function rowOf(name: NamedActionName): NamedActionRow {
   const row = NAMED_ACTIONS.find((candidate) => candidate.name === name);
   if (!row) throw new Error(`memberMay: no named action "${name}" in §8.5's table.`);
   return row;
+}
+
+/**
+ * A named action as a pending hand route's action (§7.5): the name as its id, at the
+ * row's tier and area, so the route's gate asks the directory where `memberMay` asks.
+ *
+ * @param name - The named action the route asks.
+ */
+export function namedRouteAction(name: NamedActionName): GatedAction {
+  const { tier, area } = rowOf(name);
+  return { id: name, tier, area };
 }
 
 /**
@@ -271,8 +284,8 @@ export function memberMay(
   directory: MemberDirectory = memberDirectory()
 ): boolean {
   const row = rowOf(name);
-  const { member } = context;
-  if (member === undefined) return false;
+  const { member, space } = context;
+  if (member === undefined || space === undefined) return false;
   switch (row.rule) {
     case 'ladder':
       // A caller the ladder made no member of is refused, as anyone but the owner is today.
@@ -291,15 +304,11 @@ export function memberMay(
       // A signed-in account must be the Owner member whatever the login setting: the
       // ownerless receipts are the Owner member's, not login off's. With no account, login
       // off is the operator and sees all; login on refuses.
-      if (context.userId === undefined) return !directory.loginOn(context.space);
+      if (context.userId === undefined) return !directory.loginOn(space);
       if (member === 'outside') return false;
       break;
   }
-  const verdict = mayMember(
-    member,
-    { capabilityId: name, tier: row.tier, area: row.area },
-    context.space
-  );
+  const verdict = mayMember(member, { capabilityId: name, tier: row.tier, area: row.area }, space);
   if (!verdict.allowed) return false;
   return !row.person || member.kind === 'person';
 }

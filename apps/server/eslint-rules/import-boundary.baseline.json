@@ -497,7 +497,6 @@
     "work-queue -> audit": 1,
     "work-queue -> connectors": 2,
     "work-queue -> core": 1,
-    "work-queue -> core/auth": 1,
     "work-queue -> core/capabilities": 3,
     "work-queue -> core/turn-power": 1,
     "work-queue -> core/usage": 3,

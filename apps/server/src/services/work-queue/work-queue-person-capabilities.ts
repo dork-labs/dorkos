@@ -4,8 +4,9 @@
  *
  * Every one is person-only (`http.audience: 'person'`): an agent reads and
  * changes queues with its own tools (`work-queue-capabilities.ts`), which carry
- * its turn's power and ask a person where they must. With login on, the person
- * must also own the install, the same owner bar the hand routes used.
+ * its turn's power and ask a person where they must. A signed-in person must
+ * also be the Owner member: each door asks `memberMay` about the named action
+ * `work_queue.owner_action` (spec `member-checks` §8.5).
  *
  * A domain of its own, beside the agents' `work-queue.*` tools in
  * `work-queue-capabilities.ts`, with its own deps; the ids share the
@@ -32,6 +33,7 @@ import {
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../core/capabilities/mcp-envelope.js';
+import { memberMay } from '../core/member-checks/member-gate.js';
 import {
   WorkQueueError,
   type WorkQueueErrorCode,
@@ -53,12 +55,6 @@ declare module '../core/capabilities/capability-definition.js' {
        * @param agentId - The Mesh id.
        */
       agentExists(agentId: string): boolean;
-      /**
-       * Whether this signed-in account owns the install.
-       *
-       * @param userId - The signed-in account.
-       */
-      isOwner(userId: string): boolean;
     };
   }
 }
@@ -70,20 +66,20 @@ function queueOf(deps: CapabilityDeps) {
 }
 
 /**
- * Refuse a signed-in person who is not this install's owner. The person bar
- * itself is the mount's (`audience: 'person'`), and with login on it has
- * already asked for a browser session, so a user is present exactly when one
- * must be compared.
+ * Refuse a caller who may not do `work_queue.owner_action` (spec `member-checks`
+ * §8.5): a signed-in person who is not the Owner member. The person bar itself
+ * is the mount's (`audience: 'person'`), and with login on it has already asked
+ * for a browser session, so a user is present exactly when one must be compared.
  */
-function assertOwner(deps: CapabilityDeps, context: CapabilityHandlerContext): void {
-  if (context.userId !== undefined && !queueOf(deps).isOwner(context.userId)) {
+function assertOwner(context: CapabilityHandlerContext): void {
+  if (!memberMay(context, 'work_queue.owner_action')) {
     throw new CapabilityToolError({ code: 'OWNER_ONLY', error: 'Only the owner can do this.' });
   }
 }
 
 /** The owner check, then the agent the path names: it must be on the team. */
 function agentOf(deps: CapabilityDeps, agentId: string, context: CapabilityHandlerContext) {
-  assertOwner(deps, context);
+  assertOwner(context);
   const queue = queueOf(deps);
   if (!queue.agentExists(agentId)) {
     throw new CapabilityToolError({
@@ -187,7 +183,7 @@ export const workQueueStopAllCapability = defineCapability({
   output: SetWorkQueuesStoppedRequestSchema,
   surfaces: { http: { method: 'put', path: '/api/work-queues/stopped', audience: 'person' } },
   invoke: async (deps, input, context) => {
-    assertOwner(deps, context);
+    assertOwner(context);
     queueOf(deps).service.setAllStopped(input.stopped);
     return { stopped: input.stopped };
   },

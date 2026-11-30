@@ -100,7 +100,7 @@ describe('createDeviceMethods', () => {
       [
         () => methods.finishAddingPasskey({ id: 'cred', type: 'public-key' }),
         {
-          url: '/api/owner-factors/passkeys/finish',
+          url: '/api/owner-factors/passkeys',
           method: 'POST',
           body: '{"response":{"id":"cred","type":"public-key"}}',
           type: json,
@@ -109,9 +109,9 @@ describe('createDeviceMethods', () => {
       [
         () => methods.confirmAuthenticator('f/1', '123456'),
         {
-          url: '/api/owner-factors/authenticator/confirm',
+          url: '/api/owner-factors/authenticators',
           method: 'POST',
-          body: '{"id":"f/1","code":"123456"}',
+          body: '{"setupId":"f/1","code":"123456"}',
           type: json,
         },
       ],

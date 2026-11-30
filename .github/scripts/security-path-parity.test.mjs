@@ -146,6 +146,15 @@ const additions = [
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
   // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
+  // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
+  // review and security-verdict workflows run. Their tests and fixtures stay ungated.
+  ['scripts/daily-release.sh', 'scripts/test-daily-release.sh'],
+  ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
+  ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
+  ['scripts/review-mode.sh', 'scripts/test-review-mode.sh'],
+  ['scripts/security-verdict-check.sh', 'scripts/test-security-verdict-check.sh'],
+  ['scripts/ci/tag-is-on-main.sh', 'scripts/test-tag-is-on-main.sh'],
+  ['scripts/ci/release-branch-contents.sh', 'scripts/test-release-branch-contents.sh'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [

@@ -1,5 +1,5 @@
 /**
- * Marketplace routes: `/packages/:name/{preview,install,check-files,uninstall,update}`: act on one package.
+ * Marketplace routes: `/packages/:name/{preview,install,keep-files,uninstall,update-checks}`: act on one package. Checking its files is `marketplace.check_files` on the capability mount.
  *
  * @module routes/marketplace/package-actions
  */
@@ -28,10 +28,6 @@ import {
   KeptFilesChangedError,
   keepPackageFiles,
 } from '../../services/marketplace/lib/integrity/keep-files.js';
-import {
-  describeStrictRebuild,
-  rebuildRecordStrict,
-} from '../../services/marketplace/lib/integrity/strict-record.js';
 import type { MarketplaceRouteDeps, MarketplaceRoutes } from '../marketplace.js';
 import type { MarketplaceContext, MarketplaceRouteContext } from './context.js';
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
@@ -48,16 +44,6 @@ import {
 const UninstallRequestBodySchema = z.object({
   purge: z.boolean().optional(),
   projectPath: z.string().optional(),
-});
-
-/**
- * Body schema for `POST /api/marketplace/packages/:name/check-files` (DOR-2320).
- * `installRoot` narrows the lookup to one installation the caller already
- * sees; it can never widen it past what the name and scope would find.
- */
-const CheckFilesRequestBodySchema = z.object({
-  projectPath: z.string().optional(),
-  installRoot: z.string().optional(),
 });
 
 /**
@@ -102,7 +88,7 @@ function keepFilesFailed(c: MarketplaceContext, name: string, err: unknown): Res
 }
 
 /**
- * Register the `/packages/:name/{preview,install,check-files,keep-files,uninstall,update}` routes on
+ * Register the `/packages/:name/{preview,install,keep-files,uninstall,update-checks}` routes on
  * the marketplace router.
  *
  * @param app - The marketplace routes.
@@ -115,7 +101,6 @@ export function mountPackageActionRoutes(
   ctx: MarketplaceRouteContext
 ): void {
   const {
-    fetcher,
     installer,
     uninstallFlow,
     updateFlow,
@@ -281,46 +266,6 @@ export function mountPackageActionRoutes(
   });
 
   // POST /packages/:name/uninstall -- remove an installed package
-  // POST /packages/:name/check-files -- give an install an older DorkOS made its
-  // installed-files record, from the exact commit it was installed at, or say
-  // why not (DOR-2320). Not tier-gated, on purpose: it writes only a record
-  // that must match the live files byte for byte, so it cannot change what
-  // runs or claim any file that is not the package's; like refreshing a
-  // source, it only brings DorkOS's own bookkeeping up to date.
-  app.post('/packages/:name/check-files', async (c) => {
-    const name = c.req.param('name');
-    const parsed = CheckFilesRequestBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationFailed(c, parsed.error);
-    try {
-      assertPackageName(name);
-    } catch (err) {
-      return errorResponse(c, err);
-    }
-    try {
-      const confined = await confineProjectPath(c, parsed.data.projectPath);
-      if (confined.refused) return confined.refused;
-      const root = await locateInstallRoot({
-        dorkHome,
-        name,
-        ...(confined.projectPath !== undefined && { projectPath: confined.projectPath }),
-        ...(parsed.data.installRoot !== undefined && { installRoot: parsed.data.installRoot }),
-      });
-      if (root === null) throw new PackageNotInstalledError(name);
-      // A person's Check files also sorts what an update kept unproven (DOR-2322).
-      const result = await rebuildRecordStrict(root, { fetcher, logger }, { sortUnproven: true });
-      return c.json({
-        outcome: result.outcome,
-        message: describeStrictRebuild(name, result),
-      });
-    } catch (err) {
-      const mapped = mapErrorToProblem(err);
-      if (mapped.status >= 500) {
-        logger.error(`[Marketplace] Failed to check the files of ${name}`, err);
-      }
-      return sendProblem(c, mapped);
-    }
-  });
-
   // POST /packages/:name/keep-files -- a person's "Keep these as mine" for the
   // files an update kept but nothing could sort (DOR-2341). The same bar as
   // deciding a held-back package: claiming files decides what every later

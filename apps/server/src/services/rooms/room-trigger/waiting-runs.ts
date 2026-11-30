@@ -374,8 +374,8 @@ export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
 /**
  * Take back a room's waiting runs, all of its members' or one's (a halt, an
  * archive, a leave), with `why` as their ending detail. A run whose frame is
- * launching it is not returned: a halt still takes it back while its turn has
- * not started (`withdraw` cancels only a `queued` run), and its frame ends it.
+ * launching it is not returned: a halt or a leave still takes it back while its
+ * turn has not started (`withdraw` cancels only a `queued` run), and its frame ends it.
  *
  * @param self - The dispatcher.
  * @param roomId - The room.
@@ -395,11 +395,11 @@ export function withdrawWaiting(
   for (const waiting of line.waiting()) {
     if (waiting.hold.roomId !== roomId) continue;
     if (authorId !== undefined && waiting.hold.authorId !== authorId) continue;
-    // A run its frame is launching is the frame's to end, but Stop must still mean
-    // stop: one whose turn has not started yet is taken back too, or the computer
-    // starts it after Stop (a hand-over accepted after the halt). Its frame ends its hold.
+    // A run its frame is launching is the frame's to end, but a Stop or a leave still
+    // holds: one whose turn has not started yet is taken back too, or the computer
+    // starts it afterwards (a hand-over accepted after it). Its frame ends its hold.
     if (self.frames.has(waiting.run.id)) {
-      if (why === 'halted') line.withdraw(waiting.run.id, why);
+      line.withdraw(waiting.run.id, why);
       continue;
     }
     if (line.withdraw(waiting.run.id, why)) taken.push(waiting.hold);
