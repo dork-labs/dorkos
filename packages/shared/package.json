@@ -13,6 +13,10 @@
       "types": "./src/account-usage.ts",
       "default": "./dist/account-usage.js"
     },
+    "./turn-account": {
+      "types": "./src/turn-account.ts",
+      "default": "./dist/turn-account.js"
+    },
     "./capabilities": {
       "types": "./src/capabilities.ts",
       "default": "./dist/capabilities.js"
