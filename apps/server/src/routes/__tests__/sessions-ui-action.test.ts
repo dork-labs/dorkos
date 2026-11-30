@@ -150,7 +150,7 @@ describe('POST /api/sessions/:id/ui-action', () => {
     for (let i = 0; i < 2; i++) {
       expect((await post({ actionId: 'move', eventId: 'click-7f3a' })).status).toBe(202);
     }
-    expect(wakes().map(({ key }) => key)).toEqual(['wake:ui-action:click-7f3a']);
+    expect(wakes().map(({ key }) => key)).toEqual([`wake:ui-action:${SESSION_ID}:click-7f3a`]);
   });
 
   it('mints an id per request when the app sent none: two requests are two wakes', async () => {
@@ -158,7 +158,7 @@ describe('POST /api/sessions/:id/ui-action', () => {
     await post({ actionId: 'move' });
     const keys = wakes().map(({ key }) => key);
     expect(new Set(keys).size).toBe(2);
-    for (const key of keys) expect(key).toMatch(/^wake:ui-action:/);
+    for (const key of keys) expect(key.startsWith(`wake:ui-action:${SESSION_ID}:`)).toBe(true);
   });
 
   it('saves the click for a session absent from the live map but present in storage (DOR-302)', async () => {

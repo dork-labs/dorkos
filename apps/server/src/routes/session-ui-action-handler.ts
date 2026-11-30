@@ -16,8 +16,8 @@
  * so an id that exists nowhere 404s.
  *
  * **A click is a wake, and never a late one** (spec `turns-survive-restarts`
- * §6.3, T7). The click is saved as one `wake_chat`, keyed by the `eventId` the
- * app minted for it (else one minted here per request), so a retried request
+ * §6.3, T7). The click is saved as one `wake_chat`, keyed by its chat and the
+ * `eventId` the app minted for it (else one minted here per request), so a retried request
  * starts one turn and a restart before the turn starts loses nothing. A click
  * that lands while a turn is running waits for it to end, for a short while
  * (`WAKE_NOT_LATE_MS`, the bound it used to wait before it refused a busy
@@ -93,8 +93,9 @@ export async function sessionUiActionHandler(c: Context<ApiEnv>): Promise<Respon
 
   const facts = honoRequestFacts(c);
   const { cwd } = parsed.data;
-  // One click, one turn: the app's id for the click, else one per request.
-  const eventId = parsed.data.eventId ?? randomUUID();
+  // One click, one turn: the app's id for the click, else one per request. Scoped to
+  // this chat, so a click id reused in another chat never answers for this one.
+  const eventId = `${sessionId}:${parsed.data.eventId ?? randomUUID()}`;
   logger.info('[POST /ui-action] trigger', { sessionId, actionId: parsed.data.actionId, eventId });
   wakeChat({
     sourceKind: 'ui-action',
