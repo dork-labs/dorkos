@@ -1,0 +1,93 @@
+name: queue-supersede
+
+# Cancels merge-queue builds GitHub has already thrown away (DOR-5579, step 1
+# of the thin-gates plan).
+#
+# When an entry ahead fails or leaves, or a PR is re-queued, GitHub deletes or
+# re-points that build's gh-readonly-queue/main/pr-<n>-<sha> branch and starts
+# new builds, but the old runs of test.yml, browser-test.yml and typecheck.yml
+# kept going: their concurrency is keyed on the ref, which is unique per build,
+# and cancels only pull_request runs. Over Nov 24-30, 1 of 746 queue runs was
+# ever cancelled, while about 17% of queue builds (~232 runner-minutes each) ran
+# to the end for nothing. A re-queue onto the same parent reuses the ref name,
+# so the live build even waited behind the dead one (#4774, Nov 30: 16 min).
+#
+# Why a sweep and not a concurrency key: `merge_group` has no "destroyed"
+# event, and workflow-level concurrency cannot cut the PR number out of the
+# ref (no string functions; only github, inputs and vars). The rule, its
+# reasons and its fixtures are scripts/queue-supersede.sh and
+# scripts/test-queue-supersede.sh. In short: a heavy merge_group run is
+# cancelled only when no branch points at its commit any more, read twice, the
+# commit is not on main (merged, not dead), and the run is two minutes old.
+# Every doubt keeps the run. Ledger: ci/ledger/*-queue-cancel-superseded.md.
+#
+# Not a required check, and it stays GREEN whatever happens: a failure here
+# must never read as the queue or main being broken. Every failure is a
+# `::warning::`, never an exit code.
+#
+# WHY `workflow_run`, NOT `merge_group` (as queue-repeat-guard.yml): a
+# `merge_group` run uses the pull request's own copy of this file, so a pull
+# request could rewrite a job that holds `actions: write`. A `workflow_run` run
+# always uses main's copy. It fires when changelog-fragment-check (a required
+# check that every queue build runs, about 45 s) finishes, so each new build,
+# including every rebuild GitHub starts after throwing builds away, sweeps the
+# ones it replaced within about a minute of starting.
+
+on:
+  workflow_run:
+    workflows: [changelog-fragment-check]
+    types: [completed]
+
+permissions:
+  contents: read
+
+# One sweep at a time. A sweep waiting behind a running one is replaced by a
+# newer one, which reads the same state later, so nothing is lost.
+concurrency:
+  group: queue-supersede
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  sweep:
+    # Only a queue build's run; the same workflow also runs on pull requests.
+    if: github.event.workflow_run.event == 'merge_group'
+    runs-on: ubuntu-latest
+    # Five GitHub reads and a few re-reads and cancels; a minute is generous.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To list runs and cancel the dead ones. Nothing else.
+      actions: write
+    steps:
+      # Main's own tree, the default for `workflow_run`: nothing from the pull
+      # request or its queue run is checked out or run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/queue-supersede.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Cancel queue builds that no longer matter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Not -e: every failure is a warning, and the run stays green.
+          set +e -uo pipefail
+          if [ ! -f scripts/queue-supersede.sh ]; then
+            echo "::warning::queue-supersede: main has no scripts/queue-supersede.sh; nothing swept"
+            exit 0
+          fi
+          bash scripts/queue-supersede.sh sweep | tee sweep.txt
+          rc=${PIPESTATUS[0]}
+          [ "$rc" -eq 0 ] || echo "::warning::queue-supersede: the sweep could not read GitHub (exit $rc); nothing cancelled"
+          {
+            echo "### queue-supersede"
+            if [ -s sweep.txt ]; then sed 's/^/- /' sweep.txt; else echo "No dead queue build was running."; fi
+          } >>"$GITHUB_STEP_SUMMARY"
+          exit 0
