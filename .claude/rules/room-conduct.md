@@ -136,9 +136,9 @@ were the only thing bounding such a turn. Decide it by who started the turn, nev
   as long as the chatter lasts, which is the opposite of gathering it — and the
   cap closes it early rather than letting a busy room never be answered.
   A message that lands while that agent is already mid-turn HERE is **held, not
-  refused**: it becomes the agent's next turn the instant the claim releases
-  (`RoomCollector.resume`, hung off `releaseClaim` so no terminal can forget
-  it), and it renders with `arrivedDuringPrevTurn` so the model can tell "they
+  refused**: it becomes the agent's next turn as soon as its member's hold is
+  free (a waiting run on the turn port, T10b, let go when the turn in its way
+  ends however it ended), and it renders with `arrivedDuringPrevTurn` so the model can tell "they
   carried on talking" from "they are repeating themselves". Do not add an
   `agent_busy` line back for that case: the message IS picked up, so the line
   would be false, and `working-here` was deleted from `BusyContext` rather than
@@ -146,12 +146,13 @@ were the only thing bounding such a turn. Decide it by who started the turn, nev
   **The OTHER ceiling holds too, since `room-hold-when-busy`** (ADR
   `260818-234541`). An agent working in a DIFFERENT room is in a different
   checkout, so no second turn starts — but the message is kept rather than
-  refused: the blocking claim's release re-arms every room waiting on that
-  `agentPath` (`RoomCollector.resumeAgent`, hung off the same `releaseClaim`),
-  and the first to reach `claimCollected` takes the claim while the rest park
-  again. One agent's own waiting rooms run oldest-first, promotable by a person
-  (`POST /:id/holds/:authorId/promote`), which orders somebody's own unanswered
-  messages and never two agents. `working-elsewhere` is gone from `BusyContext`
+  refused. From T10b (spec `turns-survive-restarts` §3.10) it is a saved
+  waiting run on the turn port (`room-trigger/waiting-runs.ts`): the two
+  ceilings are slots taken at admission's `go` (`limits/room-slots.ts`), a freed slot
+  wakes every run waiting on one, and the agent's waiting rooms go in
+  `agent_place` order, oldest first, promotable by a person
+  (`POST /:id/holds/:authorId/promote`, `RoomLine.answerHereFirst`), which orders
+  somebody's own unanswered messages and never two agents. `working-elsewhere` is gone from `BusyContext`
   for the reason `working-here` went: the message IS picked up. **Do not write a
   durable line when a hold opens.** The promise lives only on the ephemeral lane
   (`state: 'held'` + `heldBehind`), which dies with the process that could keep
@@ -177,13 +178,15 @@ were the only thing bounding such a turn. Decide it by who started the turn, nev
   "is somebody else writing to this session" is the only one that is not already
   answered here.
   **A room trigger is never a queue row, and its wait is bounded** (DOR-1242).
-  Two things follow from a room trigger not being a person's words. It is not
-  persisted: the durable message queue is what somebody typed and is waiting to
-  say, and a row standing for a room's trigger would show up in that person's
-  composer as a prompt they never wrote — and, because rows outlive the process,
-  would still be there to fire days later into a conversation that ended. So a
-  refusing caller gets no row at all and a restart simply forgets the trigger,
-  which is the honest amount of memory for one. And when such a trigger IS
+  A row standing for a room's trigger would show up in a person's composer as a
+  prompt they never wrote. So a held trigger is a waiting RUN with no words
+  (T10b): it names the entries that asked, its turn is built from the room when
+  it is let go, and its wait is bounded by `notAfter` while it waits on
+  anything but its member's own turn here (`rooms.lateReplyCeilingMinutes`,
+  from the first entry when it was saved behind another room's turn, else from
+  when that wait began). Behind its member's own turn here it has no bound: it
+  waits as long as that turn runs. A restart keeps it; nothing fires into a
+  composer. And when such a trigger IS
   accepted — a `refuse-foreign` waiting out its own tail — and a stranger then
   takes the session anyway, it goes back in line for what is LEFT of its original
   wait and no more. Re-arming a fresh budget each time is what made it retry once
@@ -606,23 +609,14 @@ were the only thing bounding such a turn. Decide it by who started the turn, nev
 
 Current as of 2026-07-31; fix them rather than working around them.
 
-- **A restart forgets the turns a room owed but had not started.** The collect
-  buffers (`room-collect.ts`) are process memory, exactly like the claim map
-  beside them, and nothing persists them. A server that goes down while a
-  message is gathered — or held behind a working agent — comes back with that
-  message still UNREAD and no turn owed for it: it reaches the agent on the next
-  turn something else triggers, rather than on its own. Nothing is lost from the
-  log and nothing is shown twice; what is lost is the promptness. Making it
-  durable is the scheduler this domain has declined twice
-  (ADR `260726-170125`), so it needs arguing as one rather than adding a table.
-  **A cross-room hold costs one thing more, and it is why the promise is
-  ephemeral.** A message waiting on an agent busy elsewhere had a LINE saying an
-  answer was coming; a restart forgets the hold, and the line goes with it
-  because it only ever lived on the room's ephemeral stream. So the promise is
-  never left standing after the machinery that could keep it is gone — which is
-  the whole reason nothing durable is written when a hold opens. What the person
-  is left with is an unread message and a room that no longer owes it a turn,
-  and nothing on the log claiming otherwise.
+- **A turn a restart cut is not continued yet, and its line is not written.**
+  Since T10b-1 a turn a room owed but had not started survives a restart (it is
+  a waiting run). A turn that was RUNNING when the server went down is decided
+  `quiet`: its line is still written from the room's in-process frame, so
+  nothing writes it after the restart, and nothing continues it. T10b-2
+  (DOR-5537) moves that line onto the run's saved facts (`post_room_outcome`).
+  The held indicator and the 👀 receipts are still process memory: after a
+  restart a waiting trigger shows neither until it is let go.
 - No room is bridged to a chat platform. Room presence reaches the app
   (`RoomService.publishSignal` → the room's event stream) and stops there. The
   Telegram adapter keeps a signal seam for it (`handleTypingSignal`), but

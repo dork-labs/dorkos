@@ -80,30 +80,35 @@ describe('classifyOrigin', () => {
     expect(classifyOrigin(relayContext(from))).toEqual(expected);
   });
 
-  it('enriches a Telegram origin label with the sender name', () => {
-    expect(
-      classifyOrigin(relayContext('relay.human.telegram.bot', 'hi', { sender: 'Dorian' }))
-    ).toEqual({ origin: 'channel', originLabel: 'Telegram · Dorian' });
-  });
-
-  it('enriches a Slack origin label — chat title wins over sender when both present', () => {
-    expect(
-      classifyOrigin(relayContext('slack:C0123', 'hi', { sender: 'Dorian', chat: '#incidents' }))
-    ).toEqual({ origin: 'channel', originLabel: 'Slack · #incidents' });
-  });
-
-  it('falls back to the sender name when chat is absent', () => {
-    expect(classifyOrigin(relayContext('slack:C0123', 'hi', { sender: 'Priya' }))).toEqual({
-      origin: 'channel',
-      originLabel: 'Slack · Priya',
-    });
-  });
-
-  it('keeps the legacy plain label when no identity lines are present', () => {
-    expect(classifyOrigin(relayContext('relay.human.telegram.bot'))).toEqual({
-      origin: 'channel',
-      originLabel: 'Telegram',
-    });
+  // A plain label with no identity lines is the `relay.human.telegram.bot` row above.
+  it.each([
+    [
+      'relay.human.telegram.bot',
+      { sender: 'Ana' },
+      { origin: 'channel', originLabel: 'Telegram · Ana' },
+    ],
+    // The chat title wins over the sender when both are present.
+    [
+      'slack:C0123',
+      { sender: 'Ana', chat: '#incidents' },
+      { origin: 'channel', originLabel: 'Slack · #incidents' },
+    ],
+    ['slack:C0123', { sender: 'Priya' }, { origin: 'channel', originLabel: 'Slack · Priya' }],
+    // Sender:/Chat: lines are ignored on every non-channel branch.
+    [
+      'relay.agent.01H8ABCDEFGHIJKLMNOPQRSTUV',
+      { sender: 'Ana', chat: '#ops' },
+      { origin: 'agent', originLabel: '01H8ABCDEFGHIJKLMNOPQRST (agent)' },
+    ],
+    [
+      'relay.system.tasks.scheduler',
+      { sender: 'Ana' },
+      { origin: 'task', originLabel: 'Scheduled task' },
+    ],
+    ['a2a-gateway', { sender: 'Ana' }, { origin: 'external', originLabel: 'A2A client' }],
+    ['relay.human.console', { sender: 'Ana' }, {}],
+  ])('labels From: %s with identity %j', (from, identity, expected) => {
+    expect(classifyOrigin(relayContext(from, 'hi', identity))).toEqual(expected);
   });
 
   it('caps the composed channel label at 60 characters', () => {
@@ -111,35 +116,5 @@ describe('classifyOrigin', () => {
     const result = classifyOrigin(relayContext('slack:C0123', 'hi', { chat: longChat }));
     expect(result.originLabel).toHaveLength(60);
     expect(result.originLabel).toBe(`Slack · ${longChat}`.slice(0, 60));
-  });
-
-  it('ignores Sender:/Chat: lines on the agent branch', () => {
-    expect(
-      classifyOrigin(
-        relayContext('relay.agent.01H8ABCDEFGHIJKLMNOPQRSTUV', 'hi', {
-          sender: 'Dorian',
-          chat: '#ops',
-        })
-      )
-    ).toEqual({ origin: 'agent', originLabel: '01H8ABCDEFGHIJKLMNOPQRST (agent)' });
-  });
-
-  it('ignores Sender:/Chat: lines on the task branch', () => {
-    expect(
-      classifyOrigin(relayContext('relay.system.tasks.scheduler', 'hi', { sender: 'Dorian' }))
-    ).toEqual({ origin: 'task', originLabel: 'Scheduled task' });
-  });
-
-  it('ignores Sender:/Chat: lines on the external branch', () => {
-    expect(classifyOrigin(relayContext('a2a-gateway', 'hi', { sender: 'Dorian' }))).toEqual({
-      origin: 'external',
-      originLabel: 'A2A client',
-    });
-  });
-
-  it('ignores Sender:/Chat: lines for the operator (relay.human.console)', () => {
-    expect(classifyOrigin(relayContext('relay.human.console', 'hi', { sender: 'Dorian' }))).toEqual(
-      {}
-    );
   });
 });

@@ -18,6 +18,7 @@ import {
   setSeatInbox,
   turns,
   useSeatMessageRoom,
+  seatClaims,
 } from './seat-messages.fixtures.js';
 
 useSeatMessageRoom();
@@ -52,9 +53,9 @@ function holdSeat(): () => void {
     claimed: Map<string, unknown>;
     releaseWaiters: Set<(claim: unknown) => void>;
   };
-  dispatcher.claimed.set(agentKey(roomId, bo), claim);
+  seatClaims(dispatcher).set(agentKey(roomId, bo), claim);
   return () => {
-    dispatcher.claimed.delete(agentKey(roomId, bo));
+    seatClaims(dispatcher).delete(agentKey(roomId, bo));
     for (const waiter of [...dispatcher.releaseWaiters]) waiter(claim);
   };
 }

@@ -27,7 +27,7 @@ import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/session/origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
-import { turnPort } from '../../services/runs/index.js';
+import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/audit/index.js';
 import { applyTrackerItemsLive } from '../../services/session/fleet/flow-run-link.js';
@@ -375,6 +375,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     meshCore: refs.meshCore,
     roomSessionBindings: roomStore.sessionLedger,
     roomSessionPlace: refs.roomSessionPlacePort,
+    // A message from the chat box starts its turn through the turn port (T6c).
+    turns: { handOver: (input) => handOverTurn(input), port: turnPort },
     // An app's "opened by" mark on a canvas names only an app whose screens
     // run (DOR-3293), answered by the extension manager's own records.
     appScreenRuns: (id) =>

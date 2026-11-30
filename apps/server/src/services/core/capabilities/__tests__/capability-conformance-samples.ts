@@ -43,13 +43,22 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
  * parity check sees them. Kept here so the suite file stays under its line budget.
  *
- * @returns The chat, audit and pause domains' deps, each answering on its own.
+ * @returns The chat, audit, pause and chat-connection read domains' deps, each answering on its own.
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
-  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps'
+  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps' | 'relaySetupReadDeps'
 > {
   return {
+    // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
+    relaySetupReadDeps: {
+      adapterManager: {
+        listAdapters: () => [],
+        getAdapter: () => undefined,
+        getCatalog: () => [],
+        getBindingStore: () => undefined,
+      },
+    },
     // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
     chatMessageDeps: { service: {} as never, read: {} as never },
     // `GET /api/audit/integrity` (spec `audit-trail`).
@@ -260,6 +269,9 @@ export function conformanceSampleInputs(
       connection: { transport: 'stdio', command: 'npx', args: ['-y', 'conformance-mcp@1.0.0'] },
     },
     'mcp.remove_global_server': { name: 'conformance-srv' },
+    // The chat-connection setup reads (DOR-4978): nothing has these ids.
+    'relay.get_connection': { id: 'conformance-connection' },
+    'relay.get_chat_route': { id: 'conformance-route' },
     // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
     'program.create': { name: 'Conformance' },
     'program.update': { programId: 'conformance-key', name: 'Conformance' },

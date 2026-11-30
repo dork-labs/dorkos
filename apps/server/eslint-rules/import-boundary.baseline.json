@@ -357,7 +357,7 @@
     "relay -> runtimes": 2,
     "relay -> session": 6,
     "relay -> workspace": 2,
-    "rooms -> audit": 5,
+    "rooms -> audit": 4,
     "rooms -> canvas": 6,
     "rooms -> connectors": 1,
     "rooms -> core": 22,

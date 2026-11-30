@@ -473,6 +473,11 @@ for (const [match, miss] of [
     'apps/server/src/services/rooms/room-turn-runner.ts',
     'apps/server/src/services/rooms/room-turn-runners.ts',
   ],
+  // The capabilities step's split-out wiring (#4736): every file in the folder.
+  [
+    'apps/server/src/startup/steps/capability-wiring/mcp-capability-deps.ts',
+    'apps/server/src/startup/steps/capability-wirings/mcp-capability-deps.ts',
+  ],
   // The room turn door (DOR-5470, #4710): every file in the folder.
   [
     'apps/server/src/services/rooms/turn-door/door.ts',
