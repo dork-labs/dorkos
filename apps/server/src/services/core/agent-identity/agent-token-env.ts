@@ -177,7 +177,7 @@ export async function ensureInSessionAgentIdentity(
  * {@link HomeResolution}: the registered home its working directory resolves
  * to — the folder itself, a room working copy's agent (DOR-2091), or the agent
  * whose repo a worktree or managed checkout belongs to (DOR-2355). This is the same reasoning
- * `resolveSenderIdentity` uses for Relay.
+ * `senderIdentityOf` uses for Relay.
  *
  * The lookup is memoized for the life of the server instance (one per SDK
  * query), so a session that makes twenty tool calls performs one indexed read,

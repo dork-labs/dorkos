@@ -17,7 +17,7 @@
  * The gate keys its decision on the publish `from`. That principal is only
  * trustworthy where the server injects it and refuses to let a caller assert it:
  *
- * - On the agent tool surface, `resolveSenderIdentity` derives `from` from the
+ * - On the agent tool surface, `senderIdentityOf` derives `from` from the
  *   session (never from tool args), so an LLM cannot spoof it.
  * - The task-completion notifier and adapter reply-forwarding are server-internal
  *   and assert their own principals.

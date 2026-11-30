@@ -12,7 +12,8 @@ import { watchAskResolution } from '../emitters/ask-resolution.js';
 import { watchSessionLifecycle } from '../emitters/session-lifecycle.js';
 import { EventWakes } from '../../heartbeats/event-wakes.js';
 import { systemClock } from '../../heartbeats/beat-scheduler.js';
-import { createRelayNotifyUserHandler } from '../../runtimes/claude-code/mcp-tools/relay-notify-tools.js';
+import { createRelayNotifyUserHandler } from '../../relay/agent-tools/relay-message-tools.js';
+import { createRelayToolReach } from '../../../startup/agent-tool-reach/relay-tool-reach.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -209,6 +210,7 @@ describe('an agent that talks a lot', () => {
       bindingStore: { getAll: () => [] },
       bindingRouter: { getSessionsByBinding: () => [] },
       meshCore: { get: () => ({ name: 'ana', displayName: 'Ana' }) },
+      relayReach: createRelayToolReach(),
       // No `notifyDm`: rooms are not wired, so there is no DM to fall back to
       // and every note reaches nothing at all.
     } as unknown as Parameters<typeof createRelayNotifyUserHandler>[0];
@@ -257,6 +259,7 @@ describe('an agent that talks a lot', () => {
         listAdapters: () => [{ config: { id: 'telegram-main', type: 'telegram' } }],
       },
       meshCore: { get: () => ({ name: 'ana', displayName: 'Ana' }) },
+      relayReach: createRelayToolReach(),
     } as unknown as Parameters<typeof createRelayNotifyUserHandler>[0];
     const handler = createRelayNotifyUserHandler(deps, {
       subject: 'relay.agent.ns.agent-1',
