@@ -550,6 +550,16 @@
       ]
     },
     {
+      "guide": "program-claims.md",
+      "description": "Claims held by a program (a per-user API key) from a session outside DorkOS: getting a key, the three doors, the `program` caller bar, claim spaces, lapse and history",
+      "patterns": [
+        "services/session/claims/program-claim",
+        "context/program-bar",
+        "schema/session/work-program-claims",
+        "services/session/claims/claim-others"
+      ]
+    },
+    {
       "guide": "authentication.md",
       "description": "Local and hosted Better Auth: session-gate, owner identity, account issuers, exposure-guard, per-user API keys + MCP, config + migrations",
       "patterns": [
