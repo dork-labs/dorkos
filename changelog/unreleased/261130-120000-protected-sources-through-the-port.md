@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(runs): a connection's event, a decided request and a hand-off's ending start through the turn port (DOR-5500)"
+  - 'fix(runs): the wake hands a protected run over once while it stays in line; tests for the line, a clean stop and the wake (DOR-5500)'
 ---
 
 ### Changed

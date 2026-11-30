@@ -255,7 +255,7 @@ export function launchDispatchInner(
     // A launch that started no turn: its words go back in line (transition 8),
     // unless something on the way out already cancelled its run.
     if (!turnStarted)
-      feedRun(plan, 'back in line', (feed, runId) => endUnstarted(plan, feed, runId));
+      feedRun(plan, 'back in line', (feed, runId) => endUnstartedLaunch(plan, feed, runId));
     if (plan.runId !== undefined && plan.turn.protectedTurn) forgetLine(plan.runId);
     if (plan.runId !== undefined && opts?.keepHold !== true) releaseRun(plan.runId);
     launching.delete(messageId);
@@ -571,7 +571,11 @@ function endFailedStart(plan: DispatchPlan, err: unknown): void {
  * @param feed - The run record's feed.
  * @param runId - Its run.
  */
-function endUnstarted(plan: DispatchPlan, feed: DispatcherRunFeed, runId: string): void {
+export function endUnstartedLaunch(
+  plan: Pick<DispatchPlan, 'turn'>,
+  feed: DispatcherRunFeed,
+  runId: string
+): void {
   if (!plan.turn.protectedTurn) return feed.backInLine(runId);
   markLaunchDead(runId);
   if (lineCrossed(runId)) feed.cancel(runId, 'outcome_unknown');

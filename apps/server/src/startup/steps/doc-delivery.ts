@@ -44,6 +44,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { turnPort } from '../../services/runs/index.js';
 import { getMessageQueueStore } from '../../services/session/message-queue-store.js';
 import { wireProtectedStarts } from '../protected-starts.js';
+import { handBackProtectedLaunches } from '../../services/session/turn-port/protected-line.js';
 
 /** What {@link wireDocDelivery} reads from the startup steps before it. */
 export interface WireDocDeliveryInput {
@@ -225,6 +226,8 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     if (change.type === 'resolved') docDeliveryRunner?.wake();
   });
   refs.stopDocDelivery = async () => {
+    // A protected launch short of the line goes back to the space side before the exit (T11b).
+    handBackProtectedLaunches();
     stopDocInputHints();
     stopDocTurnHints();
     stopDocInteractionHints();

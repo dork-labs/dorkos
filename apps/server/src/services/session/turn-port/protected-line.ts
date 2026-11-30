@@ -21,6 +21,8 @@ import { turnFacts } from './facts.js';
 const dead = new Set<string>();
 /** Runs whose launch gave the runtime the words. */
 const crossedRuns = new Set<string>();
+/** Runs with a protected launch under way in this process. */
+const launches = new Set<string>();
 
 /**
  * Mark a run's launch dead in this process: it passes the line no more.
@@ -48,6 +50,26 @@ export function lineCrossed(runId: string): boolean {
 export function forgetLine(runId: string): void {
   dead.delete(runId);
   crossedRuns.delete(runId);
+  launches.delete(runId);
+}
+
+/**
+ * A clean stop (§4.7, "The line"): every protected launch short of the line
+ * hands its run back now, before the process exits, so the space side gives
+ * its claim back and the next boot hands it over again. Each is marked dead,
+ * so a launch that wakes after this cannot pass the line.
+ *
+ * @returns How many runs were handed back.
+ */
+export function handBackProtectedLaunches(): number {
+  let handed = 0;
+  for (const runId of [...launches]) {
+    if (crossedRuns.has(runId)) continue;
+    dead.add(runId);
+    turnFacts()?.dispatcher.handBack(runId);
+    handed += 1;
+  }
+  return handed;
 }
 
 /**
@@ -58,6 +80,7 @@ export function forgetLine(runId: string): void {
 export function protectedLine(runId: string): { lineHolds: () => boolean; crossed: () => void } {
   // A fresh launch starts with no marks of an earlier one.
   forgetLine(runId);
+  launches.add(runId);
   return {
     lineHolds: () => {
       if (dead.has(runId)) return false;
