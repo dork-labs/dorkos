@@ -85,6 +85,28 @@ describe('a halt while a turn is being launched', () => {
     expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
   });
 
+  it('a member removed while their turn is handed over never gets it (DOR-5564)', async () => {
+    const runner = gatedRunner();
+    const w = boot(runner, { count: 1 });
+    const room = w.rooms[0]!;
+    let answer!: (result: HandOverResult) => void;
+    const handOver = vi
+      .spyOn(w.h.computer!, 'handOver')
+      .mockImplementationOnce(() => new Promise<HandOverResult>((resolve) => (answer = resolve)));
+    w.ask(room);
+    await settleUntil(() => handOver.mock.calls.length === 1, 'the hand-over under way');
+
+    // Removed, then the computer takes the turn: it has not started it yet.
+    w.h.service.removeMember(room.id, w.h.human, w.ana);
+    answer({ answer: { accepted: true } });
+    await hops();
+    const run = w.runOf(room)!;
+    expect(run.status).toBe('cancelled');
+    expect(run.endingDetail.cancelledBecause).toBe('left');
+    expect(run.startedAt).toBeNull();
+    await w.h.service.triggersIdle();
+  });
+
   it('starts no turn when Stop lands while the turn is still being placed', async () => {
     const runner = gatedRunner();
     const w = boot(runner, { count: 1 });
