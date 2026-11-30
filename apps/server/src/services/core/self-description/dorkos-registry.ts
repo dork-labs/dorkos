@@ -68,6 +68,7 @@ import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabi
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
+import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
@@ -221,6 +222,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
+  // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
+  if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomain);
@@ -387,6 +390,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionListDomain,
     notificationReadDomain,
     sessionRelayDomain,
+    relaySetupReadDomain,
     roomsDomain,
     sessionDomain,
     chatDomain,
@@ -442,6 +446,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
+    relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
     sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
