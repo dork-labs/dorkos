@@ -5,6 +5,4 @@ covers:
 
 ### Fixed
 
-<!-- dorkos-changelog:seeded — rewrite this bullet for a human, then delete this comment. If the change needs no changelog entry, delete the whole fragment instead. See changelog/README.md#seeded-fragments. -->
-
-- Background commands end with what they started, on every ending (DOR-3844)
+- When you stop a Codex agent's background command, pause the chat or quit DorkOS, the processes that command started now stop too (DOR-3844)
