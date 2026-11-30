@@ -77,7 +77,7 @@
     "apps/server/src/services/runtimes/claude-code/sessions/transcript-reader.ts": 539,
     "apps/server/src/services/runtimes/codex/app-server/notification-mapper.ts": 525,
     "apps/server/src/services/runtimes/codex/codex-runtime.ts": 1045,
-    "apps/server/src/services/runtimes/codex/transport/app-server-transport.ts": 1130,
+    "apps/server/src/services/runtimes/codex/transport/app-server-transport.ts": 1129,
     "apps/server/src/services/runtimes/opencode/opencode-runtime.ts": 816,
     "apps/server/src/services/session/devtools-capture-store.ts": 666,
     "apps/server/src/services/session/private-messages/acceptance.ts": 561,

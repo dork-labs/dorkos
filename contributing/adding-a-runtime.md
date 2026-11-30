@@ -344,6 +344,8 @@ A pinned SDK version is a verified claim, so a bump re-verifies it. Checklist fo
 
 8. **Codex only: re-check the nonzero-`rg`-exit refusal in upstream `linux-sandbox/src/bwrap.rs`.** Every Codex upgrade must confirm that `ripgrep_files` still treats a nonzero scanner exit as fatal (0.163.0: lines 1101–1108). The unreadable-folder native row proves this shared branch; the removed vanishing-folder race depended on it too. Record the source reference and require the unreadable-folder refusal in Linux CI. Do not treat a scan failure as an empty protected set.
 
+9. **Claude Code and Codex: the background-command endings rows** (DOR-3844). When DorkOS ends a chat's background command, the command and what it started must end too. `claude-code/sessions/__tests__/background-shell-end.binary.test.ts` (in `test-binary`) and `codex/app-server/__tests__/background-endings.binary.test.ts` (in `codex-sandbox` and `codex-binary-macos`) prove it against the real CLI, and both run on every bump PR because a bump touches `apps/server`. A red row means the new CLI stopped ending its children: read the measured table in the row's doc comment and re-measure before you change the row; never loosen it to pass.
+
 **The family, in full.** A runtime SDK is never one entry in one manifest. Every version below has to land on the same number in the same commit, or the packaged desktop app ships a bundled binary that does not match the SDK talking to it:
 
 | Where                                                        | What lives there                                                                                                                                                                     |
