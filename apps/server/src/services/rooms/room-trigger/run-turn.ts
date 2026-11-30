@@ -109,6 +109,13 @@ export async function runOneInDispatch(
     // The seat this turn runs on: moved first when its transcript expired or
     // its account is nearly out, and carrying a move's one-shot launch.
     const launch = await prepareSeat(self, room, entry, target);
+    // Stop landed while this turn was being placed: the runner had no turn yet to
+    // interrupt, so none is started now, and its run is taken back (DOR-5555).
+    if (self.wasHalted(target.dispatchId)) {
+      if (target.port) self.line?.withdraw(target.port.runId, 'halted');
+      outcome = 'halted';
+      return outcome;
+    }
     if (target.sessionId)
       noteRoomTurnWakers(
         target.sessionId,

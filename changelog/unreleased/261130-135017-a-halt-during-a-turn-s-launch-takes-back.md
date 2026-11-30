@@ -1,6 +1,7 @@
 ---
 covers:
   - "fix(rooms): a halt during a turn's launch takes back a run its busy chat sent back in line (DOR-5555)"
+  - 'fix(rooms): Stop that lands while a room turn is being placed starts no turn (DOR-5555)'
 ---
 
 ### Fixed
