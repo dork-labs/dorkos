@@ -62,7 +62,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   'services/session/fleet/carry-over.ts': ['account-handoff'],
   // A person chose another model for their limited session and continued it:
   // their own message, in their own session.
-  'services/session/fleet/continue-service.ts': ['interactive'],
+  'services/session/fleet/continue-on-model.ts': ['interactive'],
   // A limited session's account reset and core resumed the same session.
   'services/session/fleet/resume-service.ts': ['account-resume'],
   // An agent's beat found work and starts a turn in its beat chat (spec
@@ -123,6 +123,9 @@ const ORIGIN_HELPERS: Readonly<Record<string, readonly string[]>> = {
 const BINDING_CALL =
   /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver)\(\s*\{/g;
 
+/** Where a route builds the chat box's message, naming its origin (`routes/session-chat-box.ts`). */
+const CHAT_BOX_MESSAGE = 'const message: ChatBoxMessage = {';
+
 /** The turn port's computer face: it forwards the request's origin to the launch service. */
 const COMPUTER_FACE = 'services/session/turn-port/computer-turn-port.ts';
 
@@ -145,7 +148,11 @@ function sourceFiles(dir: string): string[] {
 function originsPassedIn(source: string, isDeclaration: boolean): string[] {
   const kinds: string[] = [];
   for (const match of source.matchAll(BINDING_CALL)) {
-    const window = source.slice(match.index, match.index + 400);
+    let window = source.slice(match.index, match.index + 400);
+    // The chat box's direct launch (T6c) takes the message the route built, so
+    // its origin is the one named where that message is built.
+    const built = source.indexOf(CHAT_BOX_MESSAGE);
+    if (window.includes('directLaunchOf(') && built > -1) window = source.slice(built, built + 400);
     const helper = Object.keys(ORIGIN_HELPERS).find((name) => window.includes(name));
     if (helper) {
       kinds.push(...ORIGIN_HELPERS[helper]!);
