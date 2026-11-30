@@ -3,7 +3,10 @@ import type { DispatchSessionMessageResult } from '../services/session/launch/la
 
 /** Return only the public acceptance fields, including tool-availability warnings. */
 export function sessionMessageReceipt(
-  result: Exclude<DispatchSessionMessageResult, { refused: string }>
+  result: Pick<
+    Exclude<DispatchSessionMessageResult, { refused: string }>,
+    'canonicalId' | 'outcome' | 'queuePosition' | 'warnings'
+  >
 ) {
   return {
     sessionId: result.canonicalId,
