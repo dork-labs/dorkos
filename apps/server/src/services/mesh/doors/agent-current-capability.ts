@@ -69,8 +69,12 @@ function depsOf(deps: CapabilityDeps): AgentHomeDeps {
   return deps.agentHomeDeps;
 }
 
-/** A folder as the file system names it, so a symlinked spelling reads the same. */
-async function realFolder(folder: string): Promise<string> {
+/**
+ * A folder as the file system names it, so a symlinked spelling reads the same.
+ *
+ * @param folder - The folder as the caller spelled it.
+ */
+export async function realFolder(folder: string): Promise<string> {
   try {
     return await realpath(folder);
   } catch {

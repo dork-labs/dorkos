@@ -25,6 +25,30 @@ const MIDDLEWARE_BAN = {
     "A service never imports middleware (DOR-4922). Declare the function type it needs and have its composition root pass the step's function in, or move a pure helper to lib/.",
 };
 
+// Only the startup step that composes the person gate may fill its slot (C6, DOR-5272;
+// Security t2d): `startup/person-gate.ts` is on Security's deep list, its call sites are
+// not, so a call site must not be able to hand in another gate. Tests may set it.
+// Rides `@typescript-eslint/no-restricted-imports` with the middleware ban, so the
+// services block below carries both.
+const PERSON_GATE_SLOT_BAN = {
+  regex: 'person-gate/person-gate(?:\\.js)?$',
+  importNames: ['setPersonGate'],
+  message:
+    'Only startup/person-gate.ts fills the person gate (C6). Call wirePersonGate(), which always builds its own gate.',
+};
+
+// Only the startup step that installs the run record may fill the room outbox lease slot
+// (DOR-5217; Security t2d): an empty slot lets every boot write every outbox row, and another
+// filler could hand in leases that answer "held" for rows this boot does not hold. Tests may
+// set it. Rides `@typescript-eslint/no-restricted-imports` with the bans above and below, so
+// every block that sets that rule carries it.
+const OUTBOX_LEASES_SLOT_BAN = {
+  regex: '(?:^|/)outbox-leases(?:\\.js)?$',
+  importNames: ['setOutboxLeases'],
+  message:
+    "Only startup/steps/core-stores.ts fills the room outbox lease slot (DOR-5217). It registers the run record's leases.",
+};
+
 // Only the startup step that composes the capability registry may bind it into the
 // tokenless `/mcp` set and the classifier's moved-tool tiers (C9b-1, DOR-5483; Security
 // t2d): any other module rebinding them could widen what answers on `/mcp` without a
@@ -44,6 +68,32 @@ const REGISTRY_BIND_BANS = [
       "Only startup/steps/capabilities.ts binds the classifier's moved-tool tiers to the composed registry (C9b-1).",
   },
 ];
+
+// Only the startup file that makes the member directory may fill the port's slot
+// (member-checks G4, DOR-5334; Security t2d, the same ruling as the person gate's
+// slot): `startup/member-directory.ts` is on Security's list and the port's other
+// importers are not, so no call site may hand in another directory. The port's own
+// file and the member-checks barrel are both named; the barrel does not re-export
+// it. Tests may set it. Rides `@typescript-eslint/no-restricted-imports` with the
+// middleware ban, so the services block below carries both.
+const MEMBER_DIRECTORY_SLOT_BAN = {
+  regex: '(?:^|/)(?:member-directory|member-checks(?:/index)?)(?:\\.js)?$',
+  importNames: ['setMemberDirectory'],
+  message:
+    'Only startup/member-directory.ts fills the member directory (member-checks G4). Call wireMemberDirectory(), which always builds its own directory.',
+};
+
+// Only the startup step that builds the owner's account id reader may hand it to the
+// capability caller (DOR-5313; Security t2d, the same ruling as the other slot setters):
+// any other module setting it could make a person caller name another account. Tests
+// may set it. Rides `@typescript-eslint/no-restricted-imports`, so every block below
+// that sets that rule restates it.
+const CALLER_OWNER_READER_SLOT_BAN = {
+  regex: '(?:^|/)capability-caller(?:\\.js)?$',
+  importNames: ['setCallerOwnerReader'],
+  message:
+    "Only startup/steps/core-stores.ts hands the capability caller the owner's account id reader (DOR-5313).",
+};
 
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
@@ -566,18 +616,35 @@ export default defineConfig([
 
   // The middleware ban (`MIDDLEWARE_BAN`) for every service. Not `services/spaces/**`: it is
   // frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).
-  // Tests are exempt: they mount a chain step to drive a service.
+  // Tests are exempt: they mount a chain step to drive a service. The slot and bind bans ride
+  // along, since this block sets the rule.
   {
     files: ['src/services/**/*.{ts,tsx}'],
     ignores: ['src/services/spaces/**', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [MIDDLEWARE_BAN, ...REGISTRY_BIND_BANS] },
+        {
+          patterns: [
+            MIDDLEWARE_BAN,
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
-  // The registry bind bans (`REGISTRY_BIND_BANS`) everywhere else in the server.
+  // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`), the outbox lease slot ban
+  // (`OUTBOX_LEASES_SLOT_BAN`), the registry bind bans (`REGISTRY_BIND_BANS`), the member
+  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`) and the capability caller's owner reader
+  // slot ban (`CALLER_OWNER_READER_SLOT_BAN`) everywhere else in the server,
+  // `services/spaces/**` included (a lint rule over it, no change to its code). The four startup
+  // files that may import one of them get their own block below, keeping the other bans
+  // (`__tests__/member-directory-slot-lint.test.ts`, `__tests__/outbox-leases-slot.test.ts` and
+  // `__tests__/caller-owner-reader-lint.test.ts` pin the reach of theirs).
   {
     files: [
       'src/*.{ts,tsx}',
@@ -591,9 +658,79 @@ export default defineConfig([
       'src/startup/**/*.{ts,tsx}',
       'src/services/spaces/**/*.{ts,tsx}',
     ],
-    ignores: ['src/startup/steps/capabilities.ts', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { patterns: REGISTRY_BIND_BANS }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/person-gate.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/steps/capabilities.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/member-directory.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  // The step that sets the capability caller's owner reader and the outbox leases keeps the
+  // other bans (Security t2d: exempt from both, it keeps the other three).
+  {
+    files: ['src/startup/steps/core-stores.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS, MEMBER_DIRECTORY_SLOT_BAN] },
+      ],
     },
   },
 

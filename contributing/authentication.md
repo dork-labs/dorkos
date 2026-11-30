@@ -103,6 +103,8 @@ A human author's natural key is `user:<betterAuthUserId>` — opaque, free of pe
 
 `resolveCaller` (`routes/room-caller.ts`) is the only caller, and it runs the rebind on the owner's first request after the account exists. That is what covers **both** ways an owner is created: the web enable-login flow, and `dorkos auth enable`, which runs in its own process and has no server hook to fire. Its no-session branch resolves the owner too, rather than minting a fresh `'local'` author — otherwise turning **Require login** back off would strand every room, membership and cursor behind an author id nothing points at.
 
+That no-session read reaches the owner only for a request the gate classifies as this computer, with "Ask for a password on this computer too" off (DOR-5534). `room-caller.ts` does not read the request's class itself: the gate refuses a request from Wi-Fi or a tunnel that carries no sign-in, and an agent header that does not verify is refused before any branch. `routes/__tests__/room-entries-read-this-computer-only.test.ts` drives the real gate to pin the allowed read at this computer and its refusals: Wi-Fi, both kinds of tunnel, and an unverified agent header. A valid agent header reads as its agent, not the owner (the V7 table in `routes/__tests__/room-caller-person-session.test.ts`).
+
 ### Exposure guard: BOTH facts required
 
 An instance may be exposed beyond localhost — an ngrok tunnel, or a non-loopback `app.listen` bind — only when `auth.enabled` **and** an owner account exists. Requiring both is deliberate: `auth.enabled: false` means the gate never runs, so even with users on disk the API is open, and exposure must stay blocked.
@@ -156,7 +158,7 @@ Cookies are `httpOnly`, `secure` in production, `sameSite: 'lax'` (the P2 device
 
 ### Client wiring
 
-The client auth slice (`features/auth`) exposes Better Auth only through hooks (`useSignIn`, `useSignUp`, `useSignOut`, `useCurrentUser`, `useApiKeys`) so no component imports the library directly. `AuthGuard` renders `LoginScreen` when the app-wide auth-required signal is set (a gated request returned `401 AUTH_REQUIRED`); otherwise it is a transparent pass-through (progressive disclosure — no user affordances appear when login is off). It is wired into the client shell (`main.tsx`). `HttpTransport`'s fetch paths send `credentials: 'include'` so the session cookie rides along. See `contributing/architecture.md` for the Transport story.
+The client auth slice (`features/auth`) exposes Better Auth only through hooks (`useSignIn`, `useSignUp`, `useSignOut`, `useCurrentUser`); a person's API keys are programs, on `/api/programs` through the Transport (`usePrograms` and its siblings) so no component imports the library directly. `AuthGuard` renders `LoginScreen` when the app-wide auth-required signal is set (a gated request returned `401 AUTH_REQUIRED`); otherwise it is a transparent pass-through (progressive disclosure — no user affordances appear when login is off). It is wired into the client shell (`main.tsx`). `HttpTransport`'s fetch paths send `credentials: 'include'` so the session cookie rides along. See `contributing/architecture.md` for the Transport story.
 
 ## Config fields & migrations
 

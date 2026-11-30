@@ -86,7 +86,7 @@ let posts: Array<{ url: string; body: unknown }>;
 /** A fake of the two extension routes the row reaches. */
 async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
-  if (init?.method === 'POST') {
+  if (init?.method === 'POST' || init?.method === 'PUT') {
     posts.push({ url, body: init.body ? JSON.parse(String(init.body)) : undefined });
     return new Response(JSON.stringify({ extension: { id: 'flow' } }), { status: 200 });
   }
@@ -170,7 +170,7 @@ describe('an answered extension approval in the Activity list', () => {
     await waitFor(() =>
       expect(posts).toEqual([
         {
-          url: '/api/extensions/flow/approve',
+          url: '/api/extensions/flow/run-approval',
           // And the files it was drawn for (DOR-3068).
           body: { path: FLOW_PATH, version: '1.2.0', plugin: 'flow', expectedDigest: FLOW_DIGEST },
         },

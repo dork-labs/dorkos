@@ -101,28 +101,7 @@ describe('useMarketplacePackages', () => {
     expect(result.current.data).toHaveLength(1);
     expect(result.current.data?.[0].name).toBe('@dorkos/code-reviewer');
     expect(transport.listMarketplacePackages).toHaveBeenCalledTimes(1);
-    expect(transport.listMarketplacePackages).toHaveBeenCalledWith(undefined);
-  });
-
-  it('passes filter arguments to the transport', async () => {
-    const transport = createMockTransport();
-    vi.mocked(transport.listMarketplacePackages).mockResolvedValue([mockPackage]);
-
-    const { result } = renderHook(
-      () => useMarketplacePackages({ marketplace: 'official', q: 'review' }),
-      {
-        wrapper: createWrapper(transport),
-      }
-    );
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
-    });
-
-    expect(transport.listMarketplacePackages).toHaveBeenCalledWith({
-      marketplace: 'official',
-      q: 'review',
-    });
+    expect(transport.listMarketplacePackages).toHaveBeenCalledWith();
   });
 
   it('exposes error state on transport failure', async () => {

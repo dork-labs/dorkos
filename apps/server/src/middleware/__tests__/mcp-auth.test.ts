@@ -47,6 +47,8 @@ import {
 const LOCAL_TOKEN = `dork_mcp_local_${'a'.repeat(64)}`;
 /** The resolved token file path the 401 body must name (never the value). */
 const TOKEN_PATH = '/tmp/dork/mcp-local-token';
+/** A per-user key, as the verifier resolves one: its owner and its record id. */
+const KEY_USER: RequestUser = { userId: 'owner-1', credential: 'api-key', credentialId: 'key-1' };
 
 /**
  * Where a request came from (ADR 261015-125850 rule 1): the TCP peer, the
@@ -96,7 +98,7 @@ interface Response {
    * verified so a capability can act as THEM rather than as the install owner
    * (`CapabilityInvocationContext.userId`).
    */
-  locals: { user?: RequestUser; mcpLocalToken?: boolean };
+  locals: { user?: RequestUser; mcpPeer?: string };
 }
 
 /** Called when the check lets the request on. */
@@ -118,7 +120,7 @@ function authFor(surface: McpAuthSurface) {
     app.all('/', honoMcpAuth(surface), (c) => {
       const user = c.get('user');
       if (user) res.locals.user = user;
-      if (c.get('mcpLocalToken')) res.locals.mcpLocalToken = true;
+      if (c.get('mcpPeer')) res.locals.mcpPeer = c.get('mcpPeer');
       next();
       return c.body(null, 204);
     });
@@ -384,7 +386,8 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
       res as Response,
       next
     );
-    expect(next).toHaveBeenCalled();
+    // Let on, and named for the audit log as the peer it is, never the owner (DOR-5313).
+    expect(res.locals).toEqual({ mcpPeer: 'override-key' });
   });
 
   it('treats a whitespace-only MCP_API_KEY as unset (local token still authorizes)', async () => {
@@ -408,7 +411,7 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
   it('accepts a per-user identity on a mutating call', async () => {
     // Acceptor 2: shared verifier resolves an identity.
     mockConfig({ authEnabled: false });
-    vi.mocked(verifyRequestAuth).mockResolvedValue({ userId: 'owner-1', credential: 'api-key' });
+    vi.mocked(verifyRequestAuth).mockResolvedValue(KEY_USER);
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
     await mcpAuth(
@@ -420,7 +423,7 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
     // And it RECORDS who that was. Accepting the request and forgetting the
     // person is how a downstream capability came to treat "authenticated" as
     // "the install owner" (`CapabilityInvocationContext.userId`).
-    expect(res.locals?.user).toEqual({ userId: 'owner-1', credential: 'api-key' });
+    expect(res.locals?.user).toEqual(KEY_USER);
   });
 
   it('leaves no person recorded when it admits a call on a token alone', async () => {
@@ -456,7 +459,7 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
       res as Response,
       next
     );
-    expect(next).toHaveBeenCalled();
+    expect(res.locals).toEqual({ mcpPeer: 'legacy-key' });
   });
 
   it('accepts the local token on a mutating call', async () => {
@@ -651,11 +654,11 @@ describe('honoMcpAuth — helpful 401 body', () => {
 describe('honoMcpAuth — the key refusal points where keys really are (QA S2)', () => {
   const LOGIN_ON =
     'Unauthorized. Send a personal API key as "Authorization: Bearer <key>". ' +
-    'Create one in DorkOS: Settings → Login & security → API keys.';
+    'Create one in DorkOS: Settings → Login & security → Programs.';
   const LOGIN_OFF =
     'Unauthorized. Other devices need a personal API key. ' +
-    'In DorkOS, open Settings → Login & security, turn on "Ask for a password on this computer too", ' +
-    'then create a key under API keys. Send it as "Authorization: Bearer <key>".';
+    'Make one in DorkOS: Settings → Login & security → Programs ' +
+    '(turn on the local password first if Programs isn\'t there). Send it as "Authorization: Bearer <key>".';
   const SERVER_KEY = 'Unauthorized. Send this server\'s API key as "Authorization: Bearer <key>".';
 
   async function refusalTo(from: Origin, surface: McpAuthSurface = 'mcp'): Promise<string> {
@@ -791,7 +794,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
 
   it('accepts a per-user key from another device', async () => {
     mockConfig({ authEnabled: false });
-    vi.mocked(verifyRequestAuth).mockResolvedValue({ userId: 'owner-1', credential: 'api-key' });
+    vi.mocked(verifyRequestAuth).mockResolvedValue(KEY_USER);
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
     await mcpAuth(
@@ -804,7 +807,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
       next
     );
     expect(next).toHaveBeenCalled();
-    expect(res.locals.user).toEqual({ userId: 'owner-1', credential: 'api-key' });
+    expect(res.locals.user).toEqual(KEY_USER);
   });
 
   it.each([
@@ -835,7 +838,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
     'refuses a key in the address %s, so it never lands in a tunnel log (DOR-3650)',
     async (path) => {
       mockConfig({ authEnabled: false });
-      vi.mocked(verifyRequestAuth).mockResolvedValue({ userId: 'owner-1', credential: 'api-key' });
+      vi.mocked(verifyRequestAuth).mockResolvedValue(KEY_USER);
       const next = vi.fn() as NextFunction;
       const res = createMockRes();
       for (const auth of [mcpAuth, a2aAuth]) {
@@ -881,8 +884,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
   it('refuses a relayed caller before any credential, even the env key', async () => {
     (env as { MCP_API_KEY: string | undefined }).MCP_API_KEY = 'env-key';
     mockConfig({ authEnabled: false });
-    vi.mocked(verifyRequestAuth).mockClear();
-    vi.mocked(verifyRequestAuth).mockResolvedValue({ userId: 'owner-1', credential: 'api-key' });
+    vi.mocked(verifyRequestAuth).mockClear().mockResolvedValue(KEY_USER);
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
     await mcpAuth(
@@ -954,7 +956,7 @@ describe('honoMcpAuth — login ON (both surfaces)', () => {
   });
 
   it('accepts a per-user identity when login is on', async () => {
-    vi.mocked(verifyRequestAuth).mockResolvedValue({ userId: 'owner-1', credential: 'api-key' });
+    vi.mocked(verifyRequestAuth).mockResolvedValue(KEY_USER);
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
     await mcpAuth(
@@ -981,7 +983,7 @@ describe('honoMcpAuth — login ON (both surfaces)', () => {
   });
 
   it('accepts a per-user identity on an a2a POST when login is on', async () => {
-    vi.mocked(verifyRequestAuth).mockResolvedValue({ userId: 'owner-1', credential: 'api-key' });
+    vi.mocked(verifyRequestAuth).mockResolvedValue(KEY_USER);
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
     await a2aAuth(
@@ -1011,7 +1013,7 @@ describe('honoMcpAuth — the Hono adapter', () => {
       await next();
     });
     app.post('/mcp', honoMcpAuth('mcp'), (c) => {
-      seen = { user: c.get('user'), mcpLocalToken: c.get('mcpLocalToken') };
+      seen = { user: c.get('user'), mcpPeer: c.get('mcpPeer') };
       return c.json({ ok: true });
     });
     const headers: Record<string, string> = { host: 'localhost:4242' };
@@ -1028,7 +1030,7 @@ describe('honoMcpAuth — the Hono adapter', () => {
     mockConfig({ authEnabled: false });
     const res = await through(rpc('tools/list'));
     expect(res.status).toBe(200);
-    expect(res.seen).toEqual({ user: undefined, mcpLocalToken: undefined });
+    expect(res.seen).toEqual({ user: undefined, mcpPeer: undefined });
   });
 
   it('answers a tokenless mutating call with the helpful 401 and records nobody', async () => {
@@ -1049,17 +1051,17 @@ describe('honoMcpAuth — the Hono adapter', () => {
     mockConfig({ authEnabled: false });
     const res = await through(rpc('tools/call', 'create_extension'), `Bearer ${LOCAL_TOKEN}`);
     expect(res.status).toBe(200);
-    expect(res.seen).toEqual({ user: undefined, mcpLocalToken: true });
+    expect(res.seen).toEqual({ user: undefined, mcpPeer: 'local-token' });
   });
 
   it('records the person a credential proved', async () => {
-    vi.mocked(verifyRequestAuth).mockResolvedValue({ userId: 'owner-1', credential: 'api-key' });
+    vi.mocked(verifyRequestAuth).mockResolvedValue(KEY_USER);
     mockConfig({ authEnabled: true });
     const res = await through(rpc('tools/call', 'create_extension'), 'Bearer some-user-key');
     expect(res.status).toBe(200);
     expect(res.seen).toEqual({
-      user: { userId: 'owner-1', credential: 'api-key' },
-      mcpLocalToken: undefined,
+      user: KEY_USER,
+      mcpPeer: undefined,
     });
   });
 });

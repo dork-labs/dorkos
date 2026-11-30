@@ -20,7 +20,7 @@
  *
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,6 +81,9 @@ import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
+
+/** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
+const SEES_ALL = { kind: 'member', sees: () => true } as const;
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -229,7 +232,8 @@ describe('the extension namespace (DOR-2685)', () => {
     ]);
     expect(capabilityNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
     const handNames = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-    expect(handNames.length).toBeGreaterThan(20);
+    // The floor falls as groups become capabilities (C9b); `session_start` stays until its own.
+    expect(handNames.length).toBeGreaterThan(0);
     expect(handNames.filter((name) => name.startsWith('ext_') || name.includes('__'))).toEqual([]);
   });
 
@@ -331,7 +335,7 @@ describe('extension tools reach and leave the Codex and OpenCode list (DOR-2685)
           registry,
           verified,
           identity,
-          resolveToolVisibility(agent).hiddenToolNames
+          resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames
         ),
     });
     listeners.push(listener);
@@ -377,7 +381,7 @@ describe('an agent whose Extension tools are Blocked (DOR-2685)', () => {
     // tool-list builders.
     const contributed = registry.contribute(fixtureContribution(ran));
     if (!contributed.ok) throw new Error(contributed.reason);
-    const hidden = resolveToolVisibility(agent).hiddenToolNames;
+    const hidden = resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames;
     for (const name of FIXTURE_TOOLS) expect(hidden.has(name)).toBe(true);
 
     expect(extNames(await inSessionList(registry, hidden))).toEqual([]);

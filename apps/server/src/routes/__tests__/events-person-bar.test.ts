@@ -119,7 +119,7 @@ describe('who GET /api/events refuses, alike on SSE and the socket', () => {
     [
       'a key-only caller with login on',
       true,
-      { userId: 'owner', credential: 'api-key' },
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
       { Authorization: 'Bearer made-up-key' },
       SIGN_IN,
     ],
@@ -157,7 +157,12 @@ describe('an agent the gate resolved without an X-DorkOS-Agent header', () => {
 describe('who it lets through, on both', () => {
   it.each([
     ['the app, login off', false, undefined, {}],
-    ['a key-only caller, login off', false, { userId: 'owner', credential: 'api-key' }, {}],
+    [
+      'a key-only caller, login off',
+      false,
+      { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
+      {},
+    ],
     ['the owner with the cookie, login on', true, { userId: 'owner', credential: 'cookie' }, {}],
   ] as const)('%s', async (_name, login, who, headers) => {
     configManager.set('auth', { enabled: login });

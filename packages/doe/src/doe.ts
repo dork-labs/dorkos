@@ -15,6 +15,7 @@ import type {
 } from './contracts.js';
 import type { Engine, EngineFactory } from './engine.js';
 import { businessPrompt } from './prompt.js';
+import { interruptedToolResults, withInterruptedToolResults } from './interrupted-tool-calls.js';
 import { PiEngine } from './pi-engine.js';
 const locks = new WeakMap<object, Set<string>>();
 const durableLocks = new Map<string, Set<string>>();
@@ -163,6 +164,14 @@ export class Doe {
       execute: (options) => this.executeScoped(options, signal),
     };
   }
+  /** The scope's stored history as sent, with a stand-in result for any call that has none. */
+  private history(scope: ContextScope): readonly ModelMessage[] {
+    return withInterruptedToolResults(
+      this.config.store
+        .restore(this.config.sessionId, scope)
+        .messages.map((record) => record.payload)
+    );
+  }
   private executeScoped(
     options: ScopedExecutionOptions,
     signal: AbortSignal
@@ -199,7 +208,11 @@ export class Doe {
     if (this.activeScopes.has(scope)) throw new Error('Scope already active');
     this.activeScopes.add(scope);
     try {
-      for (const message of options.messages)
+      // A turn cut mid-call left calls with no result; their stand-ins are written before new words.
+      const stored = this.config.store
+        .restore(this.config.sessionId, scope)
+        .messages.map((record) => record.payload);
+      for (const message of [...interruptedToolResults(stored), ...options.messages])
         this.writeModelRecord(() =>
           this.config.store.appendMessage(this.config.sessionId, message, scope)
         );
@@ -212,9 +225,7 @@ export class Doe {
         const result = await engine.run({
           prompt: options.prompt,
           model,
-          messages: this.config.store
-            .restore(this.config.sessionId, scope)
-            .messages.map((record) => record.payload),
+          messages: this.history(scope),
           tools: options.registry?.selected() ?? options.tools,
           context: {
             sessionId: this.config.sessionId,
@@ -284,9 +295,7 @@ export class Doe {
               });
             return {
               prompt,
-              messages: this.config.store
-                .restore(this.config.sessionId, scope)
-                .messages.map((record) => record.payload),
+              messages: this.history(scope),
               tools,
             };
           },

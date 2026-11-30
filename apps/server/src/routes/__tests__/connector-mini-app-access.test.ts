@@ -51,16 +51,12 @@ describe('mini app access routes', () => {
   });
 
   it('revokes for the owner, and says when nothing was live', async () => {
-    const ok = await request(target.server)
-      .post('/api/connectors/mini-app-access/approval-a/revoke')
-      .send({});
+    const ok = await request(target.server).delete('/api/connectors/mini-app-access/approval-a');
     expect(ok.status).toBe(200);
     expect(ok.body).toEqual({ status: 'revoked', approvalId: 'approval-a' });
     expect(access.revoke).toHaveBeenCalledWith('approval-a');
     access.revoke.mockReturnValue(false);
-    const gone = await request(target.server)
-      .post('/api/connectors/mini-app-access/approval-a/revoke')
-      .send({});
+    const gone = await request(target.server).delete('/api/connectors/mini-app-access/approval-a');
     expect(gone.status).toBe(404);
     expect(gone.body.code).toBe('not_found');
     expect(gone.body.detail).toBe('That mini app no longer has this access.');
@@ -73,9 +69,8 @@ describe('mini app access routes', () => {
   ])('refuses %s, and revokes nothing', async (_who, headers) => {
     const list = await request(target.server).get('/api/connectors/mini-app-access').set(headers);
     const revoke = await request(target.server)
-      .post('/api/connectors/mini-app-access/approval-a/revoke')
-      .set(headers)
-      .send({});
+      .delete('/api/connectors/mini-app-access/approval-a')
+      .set(headers);
     expect([list.status, revoke.status]).not.toContain(200);
     expect(access.list).not.toHaveBeenCalled();
     expect(access.revoke).not.toHaveBeenCalled();

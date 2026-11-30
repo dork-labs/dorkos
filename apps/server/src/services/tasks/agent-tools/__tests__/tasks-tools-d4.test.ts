@@ -15,7 +15,7 @@ import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import { readOnlyMcpToolNamesOf } from '../../../core/external-mcp/tool-security.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { TASKS_AGENT_TOOL_NAMES, tasksAgentToolsDomain } from '../task-agent-capabilities.js';
 import { getTasksTools } from '../task-tool-definitions.js';
 
@@ -128,13 +128,15 @@ describe('the tasks tools beside one another (D4)', () => {
   });
 
   it('is not offered to Codex, OpenCode or Doe: the loopback listener hides all five', () => {
-    const source = fs.readFileSync(
-      new URL('../../../../startup/steps/capabilities.ts', import.meta.url),
-      'utf8'
+    const read = (path: string) =>
+      fs.readFileSync(new URL(`../../../../startup/${path}`, import.meta.url), 'utf8');
+    expect(read('agent-tool-reach/loopback-hidden-tools.ts')).toContain(
+      '...TASKS_AGENT_TOOL_NAMES,'
     );
+    const source = read('steps/capabilities.ts');
     const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden).toContain('...TASKS_AGENT_TOOL_NAMES,');
-    expect(hidden.indexOf('...TASKS_AGENT_TOOL_NAMES')).toBeLessThan(
+    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
+    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
       hidden.indexOf('createAgentRuntimeMcpServer(')
     );
   });

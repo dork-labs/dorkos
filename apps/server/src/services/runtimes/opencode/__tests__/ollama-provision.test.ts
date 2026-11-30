@@ -22,44 +22,19 @@ const RUNNING: OllamaStatus = { running: true, models: [] };
 const NOT_RUNNING: OllamaStatus = { running: false, models: [] };
 
 describe('detectOllamaInstallMethod', () => {
-  it('darwin with brew on PATH → brew', async () => {
-    const method = await detectOllamaInstallMethod({
-      platform: 'darwin',
-      commandExists: async (cmd) => cmd === 'brew',
+  it.each([
+    ['darwin', 'brew', 'brew'],
+    ['darwin', null, 'manual'],
+    ['win32', 'winget', 'winget'],
+    ['win32', null, 'manual'],
+    // Linux, or any other platform, is manual whatever is on PATH.
+    ['linux', 'any', 'manual'],
+  ] as const)('%s with %s on PATH → %s', async (platform, onPath, method) => {
+    const detected = await detectOllamaInstallMethod({
+      platform,
+      commandExists: async (cmd) => onPath === 'any' || cmd === onPath,
     });
-    expect(method).toBe('brew');
-  });
-
-  it('darwin without brew on PATH → manual', async () => {
-    const method = await detectOllamaInstallMethod({
-      platform: 'darwin',
-      commandExists: async () => false,
-    });
-    expect(method).toBe('manual');
-  });
-
-  it('win32 with winget on PATH → winget', async () => {
-    const method = await detectOllamaInstallMethod({
-      platform: 'win32',
-      commandExists: async (cmd) => cmd === 'winget',
-    });
-    expect(method).toBe('winget');
-  });
-
-  it('win32 without winget on PATH → manual', async () => {
-    const method = await detectOllamaInstallMethod({
-      platform: 'win32',
-      commandExists: async () => false,
-    });
-    expect(method).toBe('manual');
-  });
-
-  it('linux (or any other platform) → manual', async () => {
-    const method = await detectOllamaInstallMethod({
-      platform: 'linux',
-      commandExists: async () => true,
-    });
-    expect(method).toBe('manual');
+    expect(detected).toBe(method);
   });
 });
 

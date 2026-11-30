@@ -13,7 +13,9 @@ export {
   type CapabilityWifiMode,
 } from './capability-definition.js';
 export {
+  capabilityListFilter,
   composeRegistry,
+  memberListFilter,
   serializeCapability,
   computeCatalogVersion,
   type CapabilityRegistry,
@@ -24,7 +26,17 @@ export {
   type CapabilityInvocationObserver,
   type CapabilityPreflightResult,
 } from './registry.js';
-export type { CapabilityRequestFacts } from './context/request-facts.js';
+export {
+  spaceInCall,
+  SPACE_NOT_FOUND,
+  type CapabilityRequestFacts,
+} from './context/request-facts.js';
+export {
+  listShows,
+  viewOfCatalog,
+  type CapabilityCallerFacts,
+  type MemberListFilter,
+} from './context/member-list-filter.js';
 export {
   ConfirmFirstRequired,
   personConfirmed,
@@ -79,6 +91,7 @@ export {
   type TierDeniedPayload,
   type TierDeniedReason,
   type TierEnforcementAttempt,
+  type AuthorizeDecision,
   type TierEnforcementDecision,
   type TierEnforcementRequest,
 } from './tier-enforcement.js';

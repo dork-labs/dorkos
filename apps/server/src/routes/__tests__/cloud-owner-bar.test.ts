@@ -175,8 +175,7 @@ function stagingDir(): string {
 }
 
 /** Who `sessionGate` resolved, as a test sets it; nobody by default (login off). */
-let signedInUser:
-  { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
 const server = listeningServer(
   honoGroupListener(
@@ -380,7 +379,7 @@ describe('the DorkOS account owner bar', () => {
 
     it('with login on, refuses the owner’s API key without a browser session', async () => {
       posture.authEnabled = true;
-      signedInUser = { userId: OWNER_ID, credential: 'api-key' };
+      signedInUser = { userId: OWNER_ID, credential: 'api-key', credentialId: 'key-1' };
       const res = await send(write).expect(403);
       expect(refusalOf(res.body).code).toBe('person_only');
       expect(write.effect).not.toHaveBeenCalled();
@@ -452,15 +451,11 @@ describe('the DorkOS account owner bar', () => {
 
   describe('reads a member or an agent may still make', () => {
     it.each([
+      // The account's plain reads are capabilities now: `cloud-read-capabilities.test.ts`.
       '/account-link',
-      '/status',
-      '/plan',
-      '/usage',
-      '/nudge',
       '/orgs',
       '/orgs/org_1/seats',
       '/orgs/org_1/members',
-      '/offers',
       '/credits',
       '/communities',
       '/communities/sign-in',
@@ -475,8 +470,9 @@ describe('the DorkOS account owner bar', () => {
     it('answers a signed-in person who does not own this install', async () => {
       posture.authEnabled = true;
       signedInUser = { userId: 'user_member', credential: 'cookie' };
-      await request(server).get('/api/cloud/plan').expect(200);
+      await request(server).get('/api/cloud/orgs').expect(200);
       await request(server).get('/api/cloud/credits').expect(200);
+      await request(server).get('/api/cloud/account-link').expect(200);
     });
     describe('the code waiting for approval', () => {
       const waiting = {

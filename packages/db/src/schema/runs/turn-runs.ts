@@ -113,6 +113,12 @@ export const turnRuns = sqliteTable(
     queueMessageId: text('queue_message_id'),
     /** Where the words are when they are not in the queue, by the source's own id. */
     sourceRef: text('source_ref'),
+    /**
+     * A waiting room run's place among the same agent's waiting room runs, set
+     * at save one above the highest and below the lowest by "Answer here first"
+     * (T10b, spec §3.10). Null for every other run.
+     */
+    agentPlace: integer('agent_place'),
     /** The chat's runtime at `started`; first-write-wins (ADR-0255), so it never drifts. */
     runtime: text('runtime'),
     /** The `seq` of the turn's `turn_start` on the chat's stream. */
@@ -170,6 +176,9 @@ export const turnRuns = sqliteTable(
       .on(t.queueMessageId)
       .where(sql`"queue_message_id" IS NOT NULL`),
     index('turn_runs_lease_idx').on(t.status, t.leaseUntil),
+    index('turn_runs_agent_place_idx')
+      .on(t.agentPlace)
+      .where(sql`"agent_place" IS NOT NULL`),
     index('turn_runs_recovery_idx').on(t.ending, t.recoveryDecidedAt),
     check('turn_runs_status', sql`${t.status} IN (${words(TURN_RUN_STATUSES)})`),
     check('turn_runs_opened_by', sql`${t.openedBy} IN (${words(TURN_RUN_OPENERS)})`),

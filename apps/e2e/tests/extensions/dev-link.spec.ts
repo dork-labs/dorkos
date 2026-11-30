@@ -83,7 +83,7 @@ test.describe('Run a package from a folder', () => {
     // leg's later specs never see this package. A 404 means it is already gone.
     await request.delete(`/api/marketplace/dev-links/${PACKAGE}?scope=global`);
     if (folder) rmSync(folder, { recursive: true, force: true });
-    await request.post('/api/extensions/reload', { data: {} });
+    await request.post('/api/extensions/rescans', { data: {} });
   });
 
   test('links through the dialog, shows the badge in both places, and unlinks', async ({

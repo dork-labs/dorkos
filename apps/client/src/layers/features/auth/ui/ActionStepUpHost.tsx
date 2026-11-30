@@ -129,15 +129,6 @@ type Stage =
   | { kind: 'change'; view: HeldStepUpView; minLength: number }
   | { kind: 'ended'; message: string };
 
-/**
- * Why the password isn't offered: the named stale reason first (DOR-5086),
- * since a page without a stamp (the dev server's) is answered in the older
- * `extension-risk` shape with `stale` beside it.
- */
-function reasonOf(view: HeldStepUpView): HeldStepUpView['passwordUnavailable'] {
-  return view.stale ?? view.passwordUnavailable;
-}
-
 /** Load this page afresh and reopen `heldActionId` there (DOR-5086). */
 function reloadPage(heldActionId: string, navigate?: (url: string) => void): void {
   reloadToConfirm(
@@ -189,7 +180,7 @@ function ActionStepUpSheet({
       // server runs the action all the same.
       if (
         read.ok &&
-        reasonOf(read.view) === 'stale-page' &&
+        read.view.passwordUnavailable === 'stale-page' &&
         getActionStepUpWaiting() === 1 &&
         !stepUpReloadedFor(heldActionId) &&
         !hasUnsavedWork() &&
@@ -322,7 +313,7 @@ function ActionStepUpSheet({
 
   const waiting = waitUntil !== null;
   const view = stage.kind === 'password' || stage.kind === 'change' ? stage.view : null;
-  const unavailable = view ? reasonOf(view) : undefined;
+  const unavailable = view?.passwordUnavailable;
 
   return (
     <AlertDialog open onOpenChange={(next) => !next && cancel()}>

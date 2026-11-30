@@ -86,6 +86,7 @@ import { authorizeStreamUpgrade } from '../../streams/stream-upgrade-auth.js';
 import { markIngress, type IngressKind } from '../../remote/ingress-mark.js';
 import { NOT_FROM_WIFI, refuseUpgradeFromWifi, wifiLevelRefusal } from '../sessions/wifi-level.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 type Facts = Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>;
 
@@ -323,9 +324,12 @@ describe('who counts as at this computer', () => {
     expect(isAtThisComputer({ ...port, user: { userId: 'owner', credential: 'cookie' } })).toBe(
       true
     );
-    expect(isAtThisComputer({ ...port, user: { userId: 'owner', credential: 'api-key' } })).toBe(
-      false
-    );
+    expect(
+      isAtThisComputer({
+        ...port,
+        user: { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
+      })
+    ).toBe(false);
     expect(isAtThisComputer(port)).toBe(false);
   });
 });

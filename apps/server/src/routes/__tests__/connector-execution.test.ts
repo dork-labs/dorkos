@@ -7,6 +7,7 @@ import { createServerPrincipal } from '../../services/connectors/principal/serve
 import { createConnectorExecutionRoutes } from '../connector-execution.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -19,6 +20,9 @@ vi.mock('../../services/core/config-manager.js', () => ({
 }));
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'verified', keyId: 'credential-a', userId: 'user-a' }]);
 const fixtureTarget = swappableServer();
 
 describe('connector execution routes', () => {
@@ -46,7 +50,6 @@ describe('connector execution routes', () => {
   function buildApp(
     options: {
       user?: RequestUser;
-      verifyUser?: RequestUser | null;
       migrationFailed?: boolean;
     } = {}
   ) {
@@ -80,7 +83,6 @@ describe('connector execution routes', () => {
           resolveOwner: () => OWNER,
           loginEnabled: () => Boolean(options.user),
           isAccountOwner: (user) => user?.userId === 'user-a',
-          verifyUser: async () => options.verifyUser ?? null,
           trustedOrigins: () => ['http://localhost:4242'],
         },
         { usage: access }
@@ -139,9 +141,9 @@ describe('connector execution routes', () => {
   });
 
   it('uses a server-owned CLI path for honest surface attribution', async () => {
-    await request(fixtureTarget.mount(buildApp({ verifyUser: PROGRAM_USER })))
+    await request(fixtureTarget.mount(buildApp()))
       .post('/api/connectors/cli/executions')
-      .set('Authorization', 'Bearer verified-with-login-off')
+      .set('Authorization', 'Bearer verified')
       .send(EXECUTION)
       .expect(200);
 
@@ -164,18 +166,11 @@ describe('connector execution routes', () => {
         });
         expect(res.body).not.toHaveProperty('error');
       });
+    // A key that does not verify never reaches the route: the gate refuses it (DOR-5313).
     await request(fixtureTarget.mount(buildApp()))
       .get('/api/connectors/accessible?agentId=agent-a')
       .set('Authorization', 'Bearer invalid')
-      .expect(401)
-      .expect((res) => {
-        expect(res.headers['content-type']).toContain('application/problem+json');
-        expect(res.body).toMatchObject({
-          code: 'unauthenticated',
-          detail: 'Use a verified API key to call this service.',
-        });
-        expect(res.body).not.toHaveProperty('error');
-      });
+      .expect(401, { error: 'Unauthorized', code: 'AUTH_REQUIRED' });
     await request(fixtureTarget.mount(buildApp({ user: PROGRAM_USER })))
       .post('/api/connectors/executions')
       .set('Authorization', 'Bearer verified')
@@ -191,6 +186,47 @@ describe('connector execution routes', () => {
     expect(capabilityIdForTarget).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
     expect(listConnections).not.toHaveBeenCalled();
+  });
+
+  it('pages accessible accounts and operations in their own order, each cursor bound to its list', async () => {
+    const account = (connectionId: string) => ({ connectionId, label: connectionId });
+    listConnections.mockResolvedValue({ connections: ['c1', 'c2', 'c3'].map(account) });
+    listOperations.mockResolvedValue({
+      connectionId: 'connection-a',
+      operations: ['r1', 'r2', 'r3'].map((operationRevisionId) => ({ operationRevisionId })),
+    });
+    const app = fixtureTarget.mount(buildApp({ user: PROGRAM_USER }));
+    const get = (url: string) => request(app).get(url).set('Authorization', 'Bearer verified');
+
+    const first = await get('/api/connectors/accessible?agentId=agent-a&limit=2').expect(200);
+    expect(first.body.connections).toEqual([account('c1'), account('c2')]);
+    const second = await get(
+      `/api/connectors/accessible?agentId=agent-a&limit=2&cursor=${first.body.nextCursor}`
+    ).expect(200);
+    expect(second.body).toEqual({ connections: [account('c3')], nextCursor: null });
+
+    const ops = await get(
+      '/api/connectors/accessible/connection-a/operations?agentId=agent-a&limit=2'
+    ).expect(200);
+    expect(ops.body.connectionId).toBe('connection-a');
+    expect(ops.body.operations).toEqual([
+      { operationRevisionId: 'r1' },
+      { operationRevisionId: 'r2' },
+    ]);
+    const opsNext = await get(
+      `/api/connectors/accessible/connection-a/operations?agentId=agent-a&limit=2&cursor=${ops.body.nextCursor}`
+    ).expect(200);
+    expect(opsNext.body.operations).toEqual([{ operationRevisionId: 'r3' }]);
+
+    // Another agent's cursor, and the accounts list's cursor on operations, are refused.
+    for (const url of [
+      `/api/connectors/accessible?agentId=agent-b&cursor=${first.body.nextCursor}`,
+      `/api/connectors/accessible/connection-a/operations?agentId=agent-a&cursor=${first.body.nextCursor}`,
+    ]) {
+      await get(url)
+        .expect(400)
+        .expect((res) => expect(res.body.code).toBe('invalid_request'));
+    }
   });
 
   it('rejects program owner/session selectors and missing named agents', async () => {

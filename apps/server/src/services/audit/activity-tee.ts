@@ -90,7 +90,7 @@ function actorFor(event: ActivityItem, ids: AccountIds): AuditActor {
  * @returns An observer for `ActivityService.observe`.
  */
 export function createActivityTee(log: AuditLog, ids: AccountIds): ActivityObserver {
-  return (event) => {
+  return (event, facts) => {
     const sessionId = event.metadata?.sessionId;
     const targetId =
       event.resourceId && event.resourceType === 'agent'
@@ -116,6 +116,8 @@ export function createActivityTee(log: AuditLog, ids: AccountIds): ActivityObser
       outcome: outcomeFor(event.eventType),
       links: { activityId: event.id },
       summary: event.summary,
+      // From the emitter's typed fact, never from the event's free-form metadata.
+      ...(facts.auditMember ? { member: facts.auditMember } : {}),
     });
   };
 }

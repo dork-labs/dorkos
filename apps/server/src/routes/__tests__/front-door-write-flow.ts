@@ -7,9 +7,11 @@ import ts from 'typescript';
  */
 export const CONFIRM_FIRST_ROUTES = [
   'delete /api/connectors/connections/{connectionId}/exclusions/{agentId}',
+  'patch /api/programs/{programId}',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/mcp-servers',
+  'post /api/programs',
   'put /api/heartbeats/triage-credits',
   'put /api/mcp-servers/{name}',
 ];

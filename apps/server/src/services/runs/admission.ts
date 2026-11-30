@@ -53,7 +53,7 @@
  * @module services/runs/admission
  */
 import {
-  personTyped,
+  personsOwnStart,
   wordsWaitInComposer,
   type TurnOrigin,
   type WaitReason,
@@ -90,6 +90,16 @@ export interface AdmissionDeps {
   webChatsFull?: () => boolean;
   /** Whether a run's start opens a new direct chat (its `start_turn` carries `newDirectChat`). */
   opensChat?: (runId: string) => boolean;
+  /**
+   * The room rule (T10b, §3.10): a room trigger's run waits while its room and
+   * member's hold is taken (`chat_busy`) or its agent has no place left, or a
+   * run ahead of it in the agent's line may go first (`agent_busy`). Absent
+   * where no rooms domain is wired.
+   */
+  roomRule?: (
+    run: TurnRun,
+    start: Pick<StartPayload, 'roomTrigger'>
+  ) => Extract<AdmissionVerdict, { wait: unknown }> | undefined;
 }
 
 /** A run that has not started yet: waiting, or its launch under way. */
@@ -122,13 +132,28 @@ function openingRunAhead(
 }
 
 /**
- * Whether a run counts toward the launch cap: every turn nobody typed into
- * (§3.5; `countsTowardLaunchCap` in `launch-session.ts`).
+ * Whether a run counts toward the launch cap: every start that is not a
+ * person's own (§3.5, §3.9; `countsTowardLaunchCap` in `launch-session.ts`).
  *
  * @param origin - What started the run.
+ * @param unattended - Whether nobody is watching it (its start's `unattended`).
  */
-export function countsTowardCap(origin: TurnOrigin): boolean {
-  return !personTyped(origin);
+export function countsTowardCap(origin: TurnOrigin, unattended?: boolean): boolean {
+  // A room's turn never counted: no room path ever set `countsTowardLaunchCap` (T10).
+  return !personsOwnStart({ origin, unattended }) && origin.kind !== 'room';
+}
+
+/**
+ * Whether a chat's live run is only the tail of a room's own last turn there
+ * (DOR-1230): a room's chat is its (room, member) conversation, so a room's
+ * run in it is that member's own, and a re-mention waits it out in the
+ * dispatcher rather than meeting a busy chat.
+ */
+// It stays: a room trigger's waiting run meets its own member's turn in the
+// room rule (`room-admission.ts`) first, and a room's asides and hand-off seat
+// turns still end when busy rather than wait (T10b-1, ruling Q4).
+function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | undefined): boolean {
+  return run.origin.kind === 'room' && live?.origin?.kind === 'room';
 }
 
 /**
@@ -141,18 +166,29 @@ export function countsTowardCap(origin: TurnOrigin): boolean {
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended'>,
+  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox'>,
   deps: AdmissionDeps
 ): AdmissionVerdict {
-  if (!personTyped(run.origin) && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
+  const ownStart = personsOwnStart({ origin: run.origin, unattended: start.unattended });
+  if (!ownStart && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
     return { wait: 'paused' };
   const opening = openingRunAhead(run, deps);
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
-  const chatBusy = live !== undefined && live.id !== run.id;
-  const composer = wordsWaitInComposer(run.origin);
+  const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
+  const composer = wordsWaitInComposer({
+    origin: run.origin,
+    chatBox: start.chatBox,
+    notAfter: run.notAfter,
+  });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
-  if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
+  const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;
+  if (room) return room;
+  if (
+    countsTowardCap(run.origin, start.unattended) &&
+    !(composer && chatBusy) &&
+    deps.machineFull()
+  ) {
     return { wait: 'machine_full' };
   }
   if (run.origin.kind === 'schedule' && start.unattended === true && deps.scheduleFull?.()) {

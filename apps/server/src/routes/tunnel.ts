@@ -1,6 +1,7 @@
 /**
- * Tunnel route — endpoints to start and stop the ngrok tunnel and read its
- * status. Live changes come on `GET /api/events` as `tunnel_status`.
+ * Tunnel route — open (`PUT /api/tunnel`) and close (`DELETE /api/tunnel`)
+ * the ngrok tunnel, and read its status. Live changes come on
+ * `GET /api/events` as `tunnel_status`.
  *
  * @module routes/tunnel
  */
@@ -60,7 +61,8 @@ function alreadyRunning(c: Context<ApiEnv>): Response {
   });
 }
 
-router.post('/start', async (c) => {
+// PUT /api/tunnel — open the person's own tunnel.
+router.put('/', async (c) => {
   // Opening a tunnel publishes this machine, and `tunnel.enabled` is one of the
   // operator-only settings in `config-write-policy.ts` — which this route then
   // writes directly, bypassing the bars `PATCH /api/config` runs for exactly
@@ -79,7 +81,7 @@ router.post('/start', async (c) => {
   // this route can already read it. Whether the READ surface should be gated is
   // a separate question from who may open a tunnel, and is not decided here.
   //
-  // `/stop` runs neither bar, and that asymmetry is deliberate — see the comment
+  // `DELETE /api/tunnel` runs neither bar, and that asymmetry is deliberate — see the comment
   // there. Stopping only ever narrows exposure.
   const caller = honoRequestFacts(c);
   const cookieRefusal = requireOperatorCookieUnderLogin(caller, 'Remote Access');
@@ -172,14 +174,15 @@ router.post('/start', async (c) => {
   });
 });
 
-router.post('/stop', async (c) => {
-  // DOR-574 revisited: an earlier version of this route gated `/stop` behind
-  // `canExpose()`, mirroring `/start`. Adversarial review rejected that —
+// DELETE /api/tunnel — close it.
+router.delete('/', async (c) => {
+  // DOR-574 revisited: an earlier version of the close gated itself behind
+  // `canExpose()`, mirroring the open. Adversarial review rejected that —
   // `canExpose()` answers "is login configured for exposure", not "is this
   // caller authorized", so it gates nothing a real attacker cannot already
   // walk past (when it is false, login is off and the whole API is open
   // anyway). Worse, it actively strands a running tunnel: start it while
-  // exposable, disable login afterward, and `/stop` would 409 forever — the
+  // exposable, disable login afterward, and the close would 409 forever — the
   // response tells the operator to CREATE a login in order to turn something
   // OFF, and a default install with a stale `tunnel.enabled: true` from a
   // prior session could never self-heal. Stopping a tunnel only ever narrows

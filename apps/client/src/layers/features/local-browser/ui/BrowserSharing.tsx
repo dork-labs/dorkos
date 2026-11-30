@@ -70,7 +70,7 @@ export function BrowserSharing({
     try {
       if (share)
         await transport.bindLocalBrowserProfile('default', profile.agentId!, state.sessionId!);
-      else await transport.unbindLocalBrowserProfile('default', agentId, state.sessionId!);
+      else await transport.unbindLocalBrowserProfile('default', agentId);
       setSharing({ agentId, shared: share });
       await action(() =>
         transport.openLocalBrowser({

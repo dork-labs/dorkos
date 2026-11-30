@@ -10,8 +10,13 @@ import { composeFrontDoor, type HonoApiDeps } from '../hono-api.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import {
+  clientErrorDomain,
+  type ClientErrorDeps,
+} from '../../services/core/telemetry/client-error-capability.js';
 // The composed app launches turns, which read agent facts through the port; wired as boot does.
 import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
+import '../../__tests__/wire-member-directory.js';
 
 /**
  * A Node request listener routing as the running server does
@@ -37,4 +42,25 @@ export function composedListener(
  */
 export function withTurnControls(deps: HonoApiDeps = {}): HonoApiDeps {
   return { ...deps, capabilities: composeRegistry([turnControlDomain], { logger: noopLogger }) };
+}
+
+/**
+ * Route-group deps with a registry holding the crash-report intake
+ * (`POST /api/errors`), which the capability mount serves (DOR-4978).
+ *
+ * @param capture - Stands in for scrubbing and sending one report.
+ * @param deps - The rest of what the route groups read.
+ * @returns The deps, with `capabilities` set.
+ */
+export function withCrashReports(
+  capture: ClientErrorDeps['capture'],
+  deps: HonoApiDeps = {}
+): HonoApiDeps {
+  return {
+    ...deps,
+    capabilities: composeRegistry([clientErrorDomain], {
+      logger: noopLogger,
+      clientErrorDeps: { capture },
+    }),
+  };
 }

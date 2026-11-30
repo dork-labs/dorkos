@@ -29,8 +29,6 @@ import type {
 } from '@dorkos/shared/connector-event-schemas';
 import type {
   ConnectionId,
-  ConnectorAccessibleConnectionsResponse,
-  ConnectorAccessibleOperationsResponse,
   ConnectorAgentRequestItem,
   ConnectorExecutionResponse,
   ConnectorManagementReviewCreateRequest,
@@ -52,7 +50,7 @@ import type {
 } from '@dorkos/shared/connector-exclusion-schemas';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { createTransportApiClient } from './api-client';
-import { fetchAllPages, fetchJSON, fetchNoContent } from './http-client';
+import { fetchAllPages, fetchJSON } from './http-client';
 import type {
   ConnectorAgentConnections,
   ConnectorAgentConnectionsPage,
@@ -136,7 +134,7 @@ export function createConnectorMethods(baseUrl: string) {
     async getConnectorConnections(): Promise<Pick<ConnectorConnectionListResource, 'connections'>> {
       const { rows } = await readAllPages(
         async (cursor) =>
-          (await api.call('connectors.listConnections', {
+          (await api.call('connectors.list_connections', {
             query: listQuery({}, cursor),
           })) as ConnectorConnectionListResource,
         (list) => list.connections,
@@ -146,7 +144,7 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async getConnectorConnection(connectionId: string): Promise<ConnectorConnectionDetail> {
-      return (await api.call('connectors.getConnections', {
+      return (await api.call('connectors.get_connection', {
         path: { connectionId },
       })) as ConnectorConnectionDetail;
     },
@@ -240,20 +238,17 @@ export function createConnectorMethods(baseUrl: string) {
       })) as ConnectorAuthenticationFlowState;
     },
 
-    pauseConnectorConnection(connectionId: string): Promise<ConnectorLifecycleResult> {
-      return fetchJSON<ConnectorLifecycleResult>(
-        baseUrl,
-        `/connectors/connections/${encodeURIComponent(connectionId)}/pause`,
-        { method: 'POST', body: '{}' }
-      );
+    // Pause, resume, remove and Undo send no body: their routes read none (DOR-5473).
+    async pauseConnectorConnection(connectionId: string): Promise<ConnectorLifecycleResult> {
+      return (await api.call('connectors.pause_connection', {
+        path: { connectionId },
+      })) as ConnectorLifecycleResult;
     },
 
-    resumeConnectorConnection(connectionId: string): Promise<ConnectorLifecycleResult> {
-      return fetchJSON<ConnectorLifecycleResult>(
-        baseUrl,
-        `/connectors/connections/${encodeURIComponent(connectionId)}/resume`,
-        { method: 'POST', body: '{}' }
-      );
+    async resumeConnectorConnection(connectionId: string): Promise<ConnectorLifecycleResult> {
+      return (await api.call('connectors.resumeConnections', {
+        path: { connectionId },
+      })) as ConnectorLifecycleResult;
     },
 
     async getConnectorDisconnectImpact(connectionId: string): Promise<ConnectorDisconnectImpact> {
@@ -273,17 +268,13 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async disconnectConnectorConnection(connectionId: string): Promise<ConnectorLifecycleResult> {
-      return (await api.call('connectors.deleteConnections', {
+      return (await api.call('connectors.disconnect_connection', {
         path: { connectionId },
       })) as ConnectorLifecycleResult;
     },
 
-    removeConnectorConnection(connectionId: string): Promise<void> {
-      return fetchNoContent(
-        baseUrl,
-        `/connectors/connections/${encodeURIComponent(connectionId)}/remove`,
-        { method: 'POST', body: '{}' }
-      );
+    async removeConnectorConnection(connectionId: string): Promise<void> {
+      await api.call('connectors.remove_connection', { path: { connectionId } });
     },
 
     async getAgentConnectorConnections(agentId: string): Promise<ConnectorAgentConnections> {
@@ -336,24 +327,6 @@ export function createConnectorMethods(baseUrl: string) {
       })) as ConnectorSessionConnections;
     },
 
-    async getAccessibleConnectorConnections(
-      agentId: string
-    ): Promise<ConnectorAccessibleConnectionsResponse> {
-      return (await api.call('connectors.getAccessible', {
-        query: { agentId },
-      })) as ConnectorAccessibleConnectionsResponse;
-    },
-
-    async getAccessibleConnectorOperations(
-      agentId: string,
-      connectionId: ConnectionId
-    ): Promise<ConnectorAccessibleOperationsResponse> {
-      return (await api.call('connectors.getAccessibleOperations', {
-        path: { connectionId },
-        query: { agentId },
-      })) as ConnectorAccessibleOperationsResponse;
-    },
-
     async executeConnector(
       input: ConnectorProgramExecutionRequest
     ): Promise<ConnectorExecutionResponse> {
@@ -389,7 +362,7 @@ export function createConnectorMethods(baseUrl: string) {
     async applyConnectorReconciliation(
       input: ConnectorReconciliationApplyRequest
     ): Promise<ConnectorReconciliationApplyResponse> {
-      return (await api.call('connectors.applyReconciliation', {
+      return (await api.call('connectors.apply_reconciliation', {
         body: input,
       })) as ConnectorReconciliationApplyResponse;
     },
@@ -504,12 +477,8 @@ export function createConnectorMethods(baseUrl: string) {
       })) as ConnectorAccessChange;
     },
 
-    undoAccessChange(changeId: string): Promise<ConnectorAccessChangeUndo> {
-      return fetchJSON<ConnectorAccessChangeUndo>(
-        baseUrl,
-        `/connectors/access-changes/${encodeURIComponent(changeId)}/undo`,
-        { method: 'POST', body: '{}' }
-      );
+    async undoAccessChange(changeId: string): Promise<ConnectorAccessChangeUndo> {
+      return await api.call('connectors.reverse_access_change', { path: { changeId } });
     },
   };
 }

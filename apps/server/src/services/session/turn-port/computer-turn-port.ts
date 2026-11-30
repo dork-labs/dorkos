@@ -40,7 +40,10 @@
  * that names no sending chat is refused before anything is queued (T6). A
  * chat message that opens a new direct chat carries its birth record as plain
  * data (`newDirectChat`), which the launch path certifies as it did when the
- * sender called it itself (T6b).
+ * sender called it itself (T6b). A message sent by the chat box runs under
+ * its window's id and carries the launch details the route always handed the
+ * launch path (`chatBox`, T6c), checked in `chat-box-launch.ts`; a steer or a
+ * stage that lands without a turn ends its run `superseded` at once.
  *
  * **What a waiting caller hears.** `handOver` answers what `start` answers,
  * plus what this Mac's launch path said: the receipt of an accepted run, or
@@ -52,7 +55,7 @@
 import type { MeshCore } from '@dorkos/mesh';
 import {
   isRelayOrigin,
-  personTyped,
+  personsOwnStart,
   TurnStartRequestSchema,
   wordsWaitInComposer,
   type RefusalReason,
@@ -70,6 +73,7 @@ import {
   isSessionLaunchRefusal,
   type DispatchSessionMessageOpts,
   type DispatchSessionMessageResult,
+  type LaunchCapFull,
   type SessionLaunchRefusal,
 } from '../launch/launch-session.js';
 import { HEARTBEAT_CLIENT_PREFIX } from '../launch/dispatch-options.js';
@@ -78,8 +82,12 @@ import { cancelQueuedMessage } from '../queued-message-edits.js';
 import { launching, pending } from '../message-dispatcher/state.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { isRunHeld, turnFacts } from './facts.js';
+import { toRuns } from '../message-dispatcher/run-feed.js';
+import { chatBoxLaunchOf, landedWithoutTurn } from './chat-box-launch.js';
 import { stopRunTurn } from './run-events.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
+import { TURN_PORT_CLIENT_PREFIX } from './client-id.js';
+import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
 
 /** What the computer face needs at startup. */
 export interface ComputerTurnPortDeps {
@@ -88,14 +96,15 @@ export interface ComputerTurnPortDeps {
   /** The room binding port, read at call time. */
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
   /** The launch path; tests stand in a thinner one. */
-  dispatch?: (opts: DispatchSessionMessageOpts) => Promise<DispatchSessionMessageResult>;
+  dispatch?: (
+    opts: DispatchSessionMessageOpts
+  ) => Promise<DispatchSessionMessageResult | LaunchCapFull>;
+  /** What a room turn's launch needs (T10); without it this computer refuses room turns. */
+  roomLaunch?: RoomLaunchDeps;
 }
 
 /** The launch path's refusals, as the port names them. */
-const DOOR_REFUSALS: Record<
-  Exclude<SessionLaunchRefusal['refused'], 'LAUNCH_CAP_FULL'>,
-  RefusalReason
-> = {
+const DOOR_REFUSALS: Record<SessionLaunchRefusal['refused'], RefusalReason> = {
   INVALID_AGENT_PATH: 'invalid_agent_path',
   UNKNOWN_RUNTIME: 'unknown_runtime',
   ROOM_SESSION_MOVED: 'room_session_moved',
@@ -110,9 +119,11 @@ const DOOR_REFUSALS: Record<
  * asking again cannot change it.
  */
 async function dispatchOrRefuse(
-  dispatch: (opts: DispatchSessionMessageOpts) => Promise<DispatchSessionMessageResult>,
+  dispatch: (
+    opts: DispatchSessionMessageOpts
+  ) => Promise<DispatchSessionMessageResult | LaunchCapFull>,
   opts: DispatchSessionMessageOpts
-): Promise<DispatchSessionMessageResult | 'runtime_mismatch'> {
+): Promise<DispatchSessionMessageResult | LaunchCapFull | 'runtime_mismatch'> {
   try {
     return await dispatch(opts);
   } catch (err) {
@@ -134,7 +145,9 @@ function clientIdOf(runId: string, origin: TurnOrigin, askedByRef: string | unde
   }
   if (origin.kind === 'chat-message') return chatClientId(senderOf(askedByRef));
   if (origin.kind === 'session-relay') return relayClientId(runId);
-  return `${origin.kind === 'heartbeat' ? HEARTBEAT_CLIENT_PREFIX : 'turn-port:'}${runId}`;
+  // An account move and an account's resume keep the identity their direct call gave (T6e).
+  if (origin.kind === 'account-handoff' || origin.kind === 'account-resume') return origin.kind;
+  return `${origin.kind === 'heartbeat' ? HEARTBEAT_CLIENT_PREFIX : TURN_PORT_CLIENT_PREFIX}${runId}`;
 }
 
 /** The chat a chat message names as its sender; refused when it names none. */
@@ -189,16 +202,18 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
   async function handOver(input: unknown): Promise<HandOverResult> {
     const request = TurnStartRequestSchema.parse(input);
     if (holds(request.runId)) return { answer: { refused: 'already_held' } };
+    if (request.room) return handOverRoom(request, request.room);
     // A continuation after a restart (attempt 2 on) carries DorkOS's own
     // words, never a person's: they stay at their source, out of every
     // composer, whatever origin it copied from the turn it picks up (§7.3).
-    const composer = wordsWaitInComposer(request.origin) && request.attempt === 1;
+    // A run with a deadline never waits as a row either (§3.5, T7).
+    const composer = wordsWaitInComposer(request) && request.attempt === 1;
     const live = turnFacts()?.dispatcher.liveRunOf(queueKeyOf(request.sessionId));
     const chatBusy = live !== undefined && live !== request.runId;
     if (!composer && chatBusy) return { answer: { refused: 'chat_busy' } };
     if (request.prepare || request.additionalDirectories) {
-      // Each arrives with the caller that first sets it (rooms, T10).
-      throw new Error('This computer face does not take launch options yet');
+      // Only a room's turn launches with them (T10, `handOverRoom`).
+      throw new Error('Only a room’s turn carries launch options');
     }
     if (request.task && request.origin.kind !== 'schedule') {
       throw new Error('Only a schedule’s run carries a task’s level');
@@ -211,7 +226,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       agentPath = deps.meshCore()?.getProjectPath(request.agentId);
       if (agentPath === undefined) return { answer: { refused: 'invalid_agent_path' } };
     }
-    const clientId = clientIdOf(request.runId, request.origin, request.askedByRef);
+    // A message by the chat box runs under its window's id, as it always has (T6c).
+    const box = chatBoxLaunchOf(request);
+    const clientId = box?.clientId ?? clientIdOf(request.runId, request.origin, request.askedByRef);
     const birth = freshDmBirthOf(request);
     // Nothing awaits between admission's cap check and the launch path's own
     // claim of a slot, which it takes before its first await.
@@ -220,7 +237,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       sessionId: request.sessionId,
       origin: request.origin,
       runId: request.runId,
-      messageId: request.runId,
+      messageId: box?.messageId ?? request.runId,
       ...birth,
       ...(composer ? {} : { wordsAtSource: true as const }),
       request: {
@@ -230,23 +247,28 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         ...(request.seedContext !== undefined ? { seedContext: request.seedContext } : {}),
         ...(request.runtime !== undefined ? { runtime: request.runtime } : {}),
         ...(request.accountRef !== undefined ? { account: request.accountRef } : {}),
+        ...box?.request,
       },
+      ...box?.launch,
       clientId,
       meshCore: deps.meshCore() as MeshCore | undefined,
       roomSessionPlace: deps.roomSessionPlace(),
       ...(request.launcher ? { launcher: request.launcher } : {}),
       // A composer's words into a busy chat add no turn beside the running one.
-      countsTowardLaunchCap: !personTyped(request.origin) && !(composer && chatBusy),
+      countsTowardLaunchCap:
+        !personsOwnStart(request) && request.origin.kind !== 'room' && !(composer && chatBusy),
       ...(request.permissionCeiling !== undefined
         ? { permissionCeiling: request.permissionCeiling }
         : {}),
       ...(request.unattended ? { unattended: true } : {}),
+      ...(request.continuationHold ? { continuationHold: true as const } : {}),
       ...(request.carriedMarks ? { carriedMarks: request.carriedMarks } : {}),
       turnOptions: {
         ...(request.systemPromptAppend !== undefined
           ? { systemPromptAppend: request.systemPromptAppend }
           : {}),
         ...(request.settings ? { settings: request.settings } : {}),
+        ...(request.approvalVerdict ? { approvalVerdict: request.approvalVerdict } : {}),
         ...(request.task
           ? {
               taskTurn: {
@@ -261,10 +283,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       },
     }).finally(() => inFlight.delete(request.runId));
     if (result === 'runtime_mismatch') return { answer: { refused: 'runtime_mismatch' } };
+    if ('capFull' in result) return { answer: { refused: 'chat_busy' }, capFull: true };
     if (isSessionLaunchRefusal(result)) {
-      if (result.refused === 'LAUNCH_CAP_FULL') {
-        return { answer: { refused: 'chat_busy' }, capFull: true };
-      }
       return {
         answer: { refused: DOOR_REFUSALS[result.refused] },
         refusal: {
@@ -274,10 +294,23 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
           ...(result.launcherRefused !== undefined
             ? { launcherRefused: result.launcherRefused }
             : {}),
+          ...(result.accountError
+            ? {
+                account: {
+                  projectName: result.accountError.project?.name ?? null,
+                  accountId: result.accountError.accountId,
+                },
+              }
+            : {}),
         },
       };
     }
     if (!result.accepted) throw new Error('The dispatcher did not take a run it was handed');
+    // A steer or a stage that landed without a turn ends its run now: no
+    // queue row holds its words, and none may run them a second time (§3.8).
+    if (landedWithoutTurn(result)) {
+      toRuns('landed', (feed) => feed.landedWithoutTurn(request.runId), undefined);
+    }
     return {
       answer: { accepted: true },
       receipt: {
@@ -288,6 +321,24 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         ...(result.warnings ? { warnings: result.warnings } : {}),
       },
     };
+  }
+  /**
+   * A room's turn (T10): its own launch, which decides a busy chat as the room
+   * always has (`'refuse-foreign'` under the room's lock identity). It never
+   * counts toward the launch cap, as no room turn ever has.
+   */
+  async function handOverRoom(
+    request: TurnStartRequest,
+    room: NonNullable<TurnStartRequest['room']>
+  ): Promise<HandOverResult> {
+    if (request.origin.kind !== 'room') throw new Error('Only a room’s run carries a room turn');
+    if (!deps.roomLaunch) throw new Error('This computer does not launch room turns yet');
+    inFlight.add(request.runId);
+    try {
+      return await launchRoomTurn(deps.roomLaunch, { ...request, room });
+    } finally {
+      inFlight.delete(request.runId);
+    }
   }
   return {
     holds,

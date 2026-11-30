@@ -99,7 +99,7 @@ describe('connected-app decision confirmation', () => {
     [
       'giving an agent more actions',
       'post',
-      '/api/connectors/reconciliation/apply',
+      '/api/connectors/reconciliation/revisions',
       {
         previewId: 'preview-a',
         grants: [{ agentId: 'agent-a', operationRevisionIds: ['read-v1'] }],
@@ -110,7 +110,7 @@ describe('connected-app decision confirmation', () => {
     [
       'sharing with every agent',
       'post',
-      '/api/connectors/reconciliation/apply',
+      '/api/connectors/reconciliation/revisions',
       { previewId: 'preview-a', grants: [], everyAgent: { operationRevisionIds: ['read-v1'] } },
       reconciliation.apply,
       200,
@@ -236,7 +236,7 @@ describe('connected-app decision confirmation', () => {
     [
       'taking every action away',
       'post',
-      '/api/connectors/reconciliation/apply',
+      '/api/connectors/reconciliation/revisions',
       {
         previewId: 'preview-a',
         grants: [{ agentId: 'agent-a', operationRevisionIds: [] }],
@@ -263,7 +263,7 @@ describe('connected-app decision confirmation', () => {
 
   it('holds a grant change that keeps a level with no actions, since it may give more', async () => {
     const held = await owner
-      .call('post', '/api/connectors/reconciliation/apply', 'own-tunnel')
+      .call('post', '/api/connectors/reconciliation/revisions', 'own-tunnel')
       .send({
         previewId: 'preview-a',
         grants: [{ agentId: 'agent-a', operationRevisionIds: [], level: 'read' }],
@@ -276,7 +276,7 @@ describe('connected-app decision confirmation', () => {
   // review, which can turn suspended grants back on.
   it('holds confirming access as it stands (grants: [])', async () => {
     const res = await owner
-      .call('post', '/api/connectors/reconciliation/apply', 'own-tunnel')
+      .call('post', '/api/connectors/reconciliation/revisions', 'own-tunnel')
       .send({ previewId: 'preview-a', grants: [] });
     expect(res.status).toBe(428);
     expect(reconciliation.apply).not.toHaveBeenCalled();
@@ -287,7 +287,7 @@ describe('connected-app decision confirmation', () => {
       previewId: 'preview-a',
       grants: [{ agentId: 'agent-a', operationRevisionIds: [] }],
     };
-    await owner.call('post', '/api/connectors/reconciliation/apply', 'own-tunnel').send(body);
+    await owner.call('post', '/api/connectors/reconciliation/revisions', 'own-tunnel').send(body);
     expect(reconciliation.apply).toHaveBeenCalledWith(OWNER, body, expect.any(AbortSignal), {
       onlyNarrowing: true,
     });
@@ -296,7 +296,7 @@ describe('connected-app decision confirmation', () => {
   it('holds a narrowing that would also settle the review, and writes nothing until confirmed', async () => {
     reconciliation.apply.mockRejectedValueOnce(new ReconciliationNeedsConfirmationError());
     const held = await owner
-      .call('post', '/api/connectors/reconciliation/apply', 'own-tunnel')
+      .call('post', '/api/connectors/reconciliation/revisions', 'own-tunnel')
       .send({ previewId: 'preview-a', grants: [{ agentId: 'agent-a', operationRevisionIds: [] }] });
     expect(held.status).toBe(428);
     expect(reconciliation.apply).toHaveBeenCalledOnce();

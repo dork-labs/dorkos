@@ -7,7 +7,7 @@
  * Imported here, these helpers would have added two pairs to the services
  * import boundary and raised five more; handed in, the tools import no other
  * domain by value. The boot step that builds the deps fills it
- * (`startup/task-tool-reach.ts`), and a tasks tool with nothing wired refuses
+ * (`startup/agent-tool-reach/task-tool-reach.ts`), and a tasks tool with nothing wired refuses
  * the way a server with Tasks off does (`requireTasks`): unwired is a refusal,
  * never a call that runs without its audit row, its marks or its notices.
  *

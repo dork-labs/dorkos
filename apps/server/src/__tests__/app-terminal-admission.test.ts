@@ -75,11 +75,15 @@ function signed() {
     'webhook-signature': `v1,${createHmac('sha256', secret).update(`${id}.${timestamp}.${rawEvent}`).digest('base64')}`,
   };
 }
+// A production app mounts the message route only with the turn port (T6c); none is sent here.
+const NO_TURNS = { turns: { handOver: () => undefined, port: () => undefined } };
+
 function boot(admission = new MainRequestAdmission()) {
   // Routed as the running server routes, through the front door. A test adds
   // its own routes to `app` before its first request.
   const app = composeFrontDoor(admission, {
     connectorEventIngress: { verifier: () => verifier, accept },
+    sessions: NO_TURNS,
   });
   target.mount(frontDoorListener(app));
   return { admission, app };
@@ -340,8 +344,11 @@ describe('main HTTP admission through the real app', () => {
     // moved there too, so `/api/todos` and `/api/todo-promises` are asked for by hand.
     // 84 -> 83: the credits answer moved there too (DOR-4978). 83 -> 82: the
     // Heartbeat page moved there too, so it is asked for by hand. 82 -> 80: keep-awake
-    // and git status moved there too (DOR-4978).
-    expect(mounts).toHaveLength(80);
+    // and git status moved there too (DOR-4978). 80 -> 79: making a folder moved there
+    // too, so `/api/directory` is asked for by hand. 79 -> 77: the crash reports and the
+    // Inbox's read state moved there too, so `/api/errors` and `/api/notifications` are
+    // asked for by hand.
+    expect(mounts).toHaveLength(77);
     const byHand = [
       '/',
       '/x/fixture',
@@ -365,6 +372,9 @@ describe('main HTTP admission through the real app', () => {
       '/api/agents/admission-fixture/heartbeat',
       '/api/keep-awake',
       '/api/git/status',
+      '/api/directory',
+      '/api/errors',
+      '/api/notifications',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

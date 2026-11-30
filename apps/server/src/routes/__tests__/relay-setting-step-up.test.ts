@@ -149,7 +149,7 @@ const ROUTES = [
     name: 'test (POST /adapters/test)',
     send: (r: ReturnType<typeof request>) =>
       r
-        .post('/api/relay/adapters/test')
+        .post('/api/relay/adapters/config-tests')
         .set('Origin', OWN_ORIGIN)
         .send({ type: 'webhook', config: WITH_SETTING }),
     call: () => manager.testConnection,
@@ -429,7 +429,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
     const res = await withStrangerMarkFlag(true, () =>
       duringMarkedTurn(() =>
         request(app())
-          .post('/api/relay/adapters/test')
+          .post('/api/relay/adapters/config-tests')
           .set(...AGENT)
           .send({ type: 'webhook', config: TYPED_SECRETS })
       )
@@ -444,7 +444,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
   it('lets an unmarked agent turn test the same connection', async () => {
     const res = await withStrangerMarkFlag(true, () =>
       request(app())
-        .post('/api/relay/adapters/test')
+        .post('/api/relay/adapters/config-tests')
         .set(...AGENT)
         .send({ type: 'webhook', config: TYPED_SECRETS })
     );

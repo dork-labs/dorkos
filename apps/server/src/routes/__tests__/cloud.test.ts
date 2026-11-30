@@ -3,6 +3,7 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { logger } from '../../lib/logger.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 
 // The session gate lets every request through: these cases are about the
 // routes' own bars, and the one that turns login on asks what an API key, or
@@ -91,13 +92,29 @@ vi.mock('../../services/core/config-manager.js', () => ({
 }));
 
 import cloudRouter from '../cloud.js';
+import {
+  CLOUD_FOLDER_READS,
+  createCloudReadDomain,
+} from '../../services/core/cloud/cloud-read-capabilities.js';
 
 const manager = mockManager;
 
 // ONE listener for the whole file, reused by every request — the DOR-458
 // listener-churn pattern, closed here per DOR-545. See listeningServer's own
 // doc for why a per-request listener flakes under a full-suite run.
-const server = listeningServer(honoGroupListener({ path: '/api/cloud', routes: cloudRouter }));
+// The account's plain reads are capabilities on the mount (DOR-4978), served beside the hand routes.
+const server = listeningServer(
+  honoGroupListener([
+    capabilityGroup(
+      createCloudReadDomain({
+        ...CLOUD_FOLDER_READS,
+        linkSummary: () => mockManager.getSummary(),
+        spacesEnabled: () => true,
+      })
+    ),
+    { path: '/api/cloud', routes: cloudRouter },
+  ])
+);
 
 describe('cloud routes', () => {
   beforeEach(() => {

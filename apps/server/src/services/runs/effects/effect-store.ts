@@ -512,6 +512,62 @@ export class EffectStore {
   }
 
   /**
+   * Rewrite a run's open `start_turn` payload in place, and move when it falls
+   * due while nobody holds it. A room trigger's waiting run gains an entry this
+   * way (T10b, `RoomLine.addTrigger`), in the transaction that checks it may.
+   *
+   * @param runId - The run.
+   * @param payload - The whole new payload.
+   * @param availableAt - When it falls due, epoch ms; set only while `pending`.
+   * @returns Whether an open start was rewritten.
+   */
+  rewriteStartOf(runId: string, payload: unknown, availableAt?: number): boolean {
+    return this.transaction(() => {
+      const open = this.openStartOf(runId);
+      if (!open) return false;
+      this.db
+        .update(turnEffects)
+        .set({
+          payloadJson: JSON.stringify(payload),
+          ...(availableAt !== undefined && open.state === 'pending' ? { availableAt } : {}),
+        })
+        .where(eq(turnEffects.id, open.id))
+        .run();
+      if (availableAt !== undefined && open.state === 'pending') this.announceWork();
+      return true;
+    });
+  }
+
+  /**
+   * Set a run's open `start_turn` deadline (`not_after`), or clear it.
+   *
+   * @param runId - The run.
+   * @param notAfter - Epoch ms, or `null`.
+   */
+  setStartDeadline(runId: string, notAfter: number | null): void {
+    this.db
+      .update(turnEffects)
+      .set({ notAfter })
+      .where(and(this.startsOf(runId), inArray(turnEffects.state, OPEN_STATES)))
+      .run();
+  }
+
+  /**
+   * Move a run's open `start_turn` to another chat, so it orders behind that
+   * chat's runs (a re-seat moving a room's waiting run, T10b).
+   *
+   * @param runId - The run.
+   * @param chatKey - The chat, as its runs are kept.
+   */
+  moveStartToChat(runId: string, chatKey: string): void {
+    this.db
+      .update(turnEffects)
+      .set({ sessionId: chatKey })
+      .where(and(this.startsOf(runId), inArray(turnEffects.state, OPEN_STATES)))
+      .run();
+  }
+
+  /**
    * End a run's open `start_turn`, whoever holds it: the run started, joined
    * another turn or was cancelled (transitions 5, 6, 7 and 9 settle it, §6.2).
    * Not fenced by a lease, because the run's own move decides it; a handler
@@ -531,6 +587,22 @@ export class EffectStore {
         settledAt: new Date(this.now()).toISOString(),
       })
       .where(and(this.startsOf(runId), inArray(turnEffects.state, OPEN_STATES)))
+      .run();
+  }
+
+  /**
+   * Cut one top-level key out of a run's `start_turn` payloads, in the caller's
+   * write: what a payload keeps only for a while (§3.7, `composer-words.ts`).
+   *
+   * @param runId - The run.
+   * @param field - The payload's own key.
+   */
+  cutStartField(runId: string, field: string): void {
+    const path = `$.${field}`;
+    this.db
+      .update(turnEffects)
+      .set({ payloadJson: sql`json_remove(${turnEffects.payloadJson}, ${path})` })
+      .where(and(this.startsOf(runId), sql`json_valid(${turnEffects.payloadJson})`))
       .run();
   }
 
@@ -645,6 +717,18 @@ export class EffectStore {
       .orderBy(turnEffects.id)
       .all()
       .flatMap((row) => (row.runId === null ? [] : [row.runId]));
+  }
+
+  /**
+   * Replace an effect's payload, inside the caller's transaction: a wake that
+   * lets go of its words once its run ends keeps only what names its event (§6.2).
+   *
+   * @param id - The effect.
+   * @param payload - What it keeps.
+   */
+  replacePayload(id: string, payload: unknown): void {
+    const payloadJson = JSON.stringify(payload);
+    this.db.update(turnEffects).set({ payloadJson }).where(eq(turnEffects.id, id)).run();
   }
 
   /**

@@ -18,6 +18,8 @@
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
+ * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
+ * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`wifi`) | `403` problem, `not_from_wifi` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
@@ -53,6 +55,7 @@ import {
   type CapabilityRequestFacts,
 } from '../services/core/capabilities/index.js';
 import { isFromWifi, WIFI_ACTION_REFUSAL } from '../services/core/auth/sessions/wifi-level.js';
+import { wifiTurnHeld } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
 import { deviceIdOf } from '../services/core/auth/sessions/signed-in-devices.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
@@ -63,18 +66,21 @@ import {
   clearsTheAgentBar,
   frontDoorRefusal,
   presentsProgram,
-  presentsProgramCredential,
   readCallerAuthority,
   refuseFrontDoorChange,
   refuseUnlessAccountOwner,
 } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldWifiOwner, personProof } from '../services/todos/caller.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
+import { mountRefusesWifi } from './capability-wifi.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
+import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
 import {
@@ -89,6 +95,7 @@ import {
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
 import { assessPerson } from '../lib/http/person-bar.js';
+import { callerOfRequest } from './capability-caller.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -102,7 +109,14 @@ const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabi
  * handler as `context.signal`. A held call's commit gets none, as the hand
  * route's closure over the asking request never fired once that request ended.
  */
-const FOLLOWS_CLIENT: ReadonlySet<string> = new Set(['connectors.answer_agent_request']);
+const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
+  'connectors.answer_agent_request',
+  // The owner's account doors (`services/connectors/owner-accounts/`, DOR-4978).
+  'connectors.list_connections',
+  'connectors.get_connection',
+  'connectors.disconnect_connection',
+  'connectors.pause_connection',
+]);
 
 /** What a commit answers when its confirmation was not for the call it ran. */
 const CONFIRMED_ANOTHER_CALL = 'That confirmation was for a different request. Confirm this one.';
@@ -200,13 +214,15 @@ export async function dispatchCapability(
   // A Wi-Fi sign-in reads through capabilities, but acts at the computer
   // (DOR-2969): an `act` or `destructive` one is refused before it runs,
   // unless it declares a network mode (ADR 261125-114705, decision 3): it only
-  // lowers an agent's power (`lowers-power`, a pause), or it is a person's own
+  // lowers an agent's power (`lowers-power`, a pause), it is a person's own
   // write (`person-held`), which only a person reaches (`audience: 'person'`,
   // asserted at compose) and which the request facts below hold to the Wi-Fi
-  // hold: a held device never proves the owner, and is named as held. The
-  // person bar does not depend on this line: `registry.invoke` re-checks the
-  // audience on every call, whatever door or network it came through.
-  if (isFromWifi(facts) && capability.tier !== 'observe' && capability.wifi === undefined) {
+  // hold: a held device never proves the owner, and is named as held; or it
+  // is a hand route that answered Wi-Fi on purpose (`handler-rules`), whose
+  // handler keeps its own Wi-Fi rules through `fromWifi` and `wifiTurnHeld`.
+  // The person bar does not depend on this line: `registry.invoke` re-checks
+  // the audience on every call, whatever door or network it came through.
+  if (isFromWifi(facts) && mountRefusesWifi(capability)) {
     return problem(c, 'not_from_wifi', { detail: WIFI_ACTION_REFUSAL });
   }
 
@@ -409,7 +425,7 @@ async function invokeAs(
       ? personCaller(
           {
             ...readCallerAuthority(facts),
-            authorizationPresented: facts.headers.authorization !== undefined,
+            authorizationPresented: presentsProgramCredential(facts),
           },
           restRead && !presentsProgramCredential(facts)
             ? { readGroup: readGroupOf(facts) }
@@ -417,6 +433,7 @@ async function invokeAs(
         )
       : undefined;
 
+  const callerPass = callerOfRequest(facts);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -425,6 +442,7 @@ async function invokeAs(
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
       ...(user ? { userId: user.userId } : {}),
+      ...(callerPass ? { callerPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),
@@ -491,6 +509,9 @@ export function capabilityRequestFacts(
   let ownerProven: boolean | undefined;
   let local: boolean | undefined;
   let held: boolean | undefined;
+  let wifi: boolean | undefined;
+  let turnHeld: boolean | undefined;
+  let manages: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -511,6 +532,12 @@ export function capabilityRequestFacts(
     get heldWifiOwner() {
       return (held ??= heldWifiOwner(facts));
     },
+    get fromWifi() {
+      return (wifi ??= isFromWifi(facts));
+    },
+    get wifiTurnHeld() {
+      return (turnHeld ??= wifiTurnHeld(facts));
+    },
     get frontDoorOwner() {
       return frontDoorAnswer() === undefined;
     },
@@ -519,6 +546,9 @@ export function capabilityRequestFacts(
     },
     get ownerOrNoAccount() {
       return isDocOperatorAccount(facts.user);
+    },
+    get managesNotifications() {
+      return (manages ??= notificationEntitlement(readCallerPrincipal(facts)) === 'manage');
     },
     personOnRestPath,
   });

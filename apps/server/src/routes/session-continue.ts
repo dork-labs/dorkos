@@ -46,6 +46,7 @@ import {
   waitForReset,
 } from '../services/session/fleet/continue-service.js';
 import { CarryOverError } from '../services/session/fleet/carry-over.js';
+import { CarriedAccountRefusal } from '../services/session/fleet/carry-over-launch.js';
 import { AccountNotAllowedError } from '../services/core/usage/account-eligibility.js';
 import { getSessionLimitStore } from '../services/session/fleet/session-limit-store.js';
 import { resolveSessionCwdOrDefault } from '../services/session/index.js';
@@ -54,6 +55,7 @@ import type { RoomSessionPlacePort } from '../services/workspace/room-session-pl
 import { resolveCaller } from './room-caller.js';
 import { sendRoomError } from './room-error-response.js';
 import { rejectUnknownModel } from './session-model-gate.js';
+import type { SessionTurns } from './session-chat-box.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   accountNotAllowedReply,
@@ -68,6 +70,8 @@ export interface SessionContinueDeps {
   meshCore?: MeshCore;
   /** Where a room conversation runs, for a handoff in one. */
   roomSessionPlace?: RoomSessionPlacePort;
+  /** The turn port a model switch's message and a person's move start through (T6c, T6e). */
+  turns?: SessionTurns;
 }
 
 /**
@@ -99,7 +103,9 @@ const REFUSAL_CODES = {
 
 /** Answer a refusal from the service, or a 500 for anything else. */
 function continueErrorReply(c: Context<ApiEnv>, err: unknown, route: string): Response {
-  if (err instanceof AccountNotAllowedError) return accountNotAllowedReply(c, err);
+  if (err instanceof AccountNotAllowedError || err instanceof CarriedAccountRefusal) {
+    return accountNotAllowedReply(c, err);
+  }
   if (err instanceof ContinueError || err instanceof CarryOverError) {
     return problem(c, REFUSAL_CODES[err.status], { detail: err.message });
   }
@@ -156,6 +162,7 @@ export function continueSessionHandler(
       const result = await continueSession(sessionId, parsed.data, {
         meshCore: deps.meshCore,
         roomSessionPlace: deps.roomSessionPlace,
+        ...(deps.turns ? { turns: deps.turns } : {}),
         clientId: c.req.header('x-client-id') || crypto.randomUUID(),
         checkModel: rejectUnknownModel,
         // From Wi-Fi, the continuing turn runs at the runtime's default at most (DOR-3037).

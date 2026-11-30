@@ -17,15 +17,20 @@ import type {
   UpdateAccessRuleRequest,
   CrossNamespaceRule,
 } from '@dorkos/shared/mesh-schemas';
+import type { OperationInput } from '@dorkos/api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
+import { createTransportApiClient } from './api-client';
 import { fetchAllPages, fetchJSON } from './http-client';
 
 /** Create all Mesh + Agent Identity methods bound to a base URL. */
 export function createMeshMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
     // --- Mesh Agent Discovery ---
 
-    listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }> {
-      return fetchJSON(baseUrl, '/mesh/agents/paths');
+    async listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }> {
+      // Another agent reads the list without `projectPath`; the app reads it as a person.
+      return (await api.call('mesh.getAgentsPaths', {})) as { agents: AgentPathEntry[] };
     },
 
     // The roster comes in pages, newest registered first (DOR-4982); the app reads it whole.
@@ -34,61 +39,86 @@ export function createMeshMethods(baseUrl: string) {
       capability?: string;
     }): Promise<{ agents: AgentManifest[] }> {
       type Page = { agents: AgentManifest[]; nextCursor: string | null };
-      const params = { runtime: filters?.runtime, capability: filters?.capability };
-      const { rows } = await fetchAllPages(baseUrl, '/mesh/agents', params, (p: Page) => p.agents);
+      const { rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('mesh.list_agents', {
+            query: {
+              runtime: filters?.runtime as AgentManifest['runtime'] | undefined,
+              capability: filters?.capability,
+              cursor,
+              limit: LIST_PAGE_LIMIT,
+            },
+          })) as Page,
+        (p) => p.agents,
+        '/mesh/agents'
+      );
       return { agents: rows };
     },
 
-    getMeshAgent(id: string): Promise<AgentManifest> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}`);
+    async getMeshAgent(id: string): Promise<AgentManifest> {
+      return (await api.call('mesh.getAgents', { path: { id } })) as AgentManifest;
     },
 
-    registerMeshAgent(
+    async registerMeshAgent(
       path: string,
       overrides?: Partial<AgentManifest>,
       approver?: string,
       scanRoot?: string
     ): Promise<AgentManifest> {
-      return fetchJSON(baseUrl, '/mesh/agents', {
-        method: 'POST',
-        body: JSON.stringify({
+      return (await api.call('mesh.register_agent', {
+        // The cast is a known gap: the app's manifest type lets `reportsTo` be null, which the
+        // document's `overrides` does not.
+        body: {
           path,
           ...(overrides && { overrides }),
           ...(approver && { approver }),
           ...(scanRoot && { scanRoot }),
-        }),
-      });
+        } as OperationInput<'mesh.register_agent'>['body'],
+      })) as AgentManifest;
     },
 
-    updateMeshAgent(id: string, updates: AgentManifestUpdate): Promise<AgentManifest> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(updates),
-      });
+    async updateMeshAgent(id: string, updates: AgentManifestUpdate): Promise<AgentManifest> {
+      return (await api.call('mesh.updateAgents', {
+        path: { id },
+        body: updates,
+      })) as AgentManifest;
     },
 
-    unregisterMeshAgent(id: string): Promise<{ success: boolean; blockedFromDiscovery?: boolean }> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}`, { method: 'DELETE' });
+    async unregisterMeshAgent(
+      id: string
+    ): Promise<{ success: boolean; blockedFromDiscovery?: boolean }> {
+      return (await api.call('mesh.remove_agent', { path: { id } })) as {
+        success: boolean;
+        blockedFromDiscovery?: boolean;
+      };
     },
 
-    deleteAgentData(id: string): Promise<{ success: boolean; deletedPath: string }> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}/data`, { method: 'DELETE' });
+    async deleteAgentData(id: string): Promise<{ success: boolean; deletedPath: string }> {
+      return (await api.call('mesh.delete_agent_data', { path: { id } })) as {
+        success: boolean;
+        deletedPath: string;
+      };
     },
 
-    denyMeshAgent(path: string, reason?: string, denier?: string): Promise<{ success: boolean }> {
-      return fetchJSON(baseUrl, '/mesh/denied', {
-        method: 'POST',
-        body: JSON.stringify({ path, ...(reason && { reason }), ...(denier && { denier }) }),
-      });
+    async denyMeshAgent(
+      path: string,
+      reason?: string,
+      denier?: string
+    ): Promise<{ success: boolean }> {
+      return (await api.call('mesh.deny_folder', {
+        body: { path, ...(reason && { reason }), ...(denier && { denier }) },
+      })) as { success: boolean };
     },
 
     // Both lists below come in pages; these read them whole, in the server's order.
     async listDeniedMeshAgents(): Promise<{ denied: DenialRecord[] }> {
-      const { rows } = await fetchAllPages(
-        baseUrl,
-        '/mesh/denied',
-        {},
-        (page: { denied: DenialRecord[]; nextCursor: string | null }) => page.denied
+      const { rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('mesh.list_denied', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as { denied: DenialRecord[]; nextCursor: string | null },
+        (page) => page.denied,
+        '/mesh/denied'
       );
       return { denied: rows };
     },
@@ -97,50 +127,52 @@ export function createMeshMethods(baseUrl: string) {
      * The folder goes in the query string: Remote Access refuses an encoded `/`
      * or `\` in a URL path, and every folder path holds one (DOR-4212).
      */
-    clearMeshDenial(path: string): Promise<{ success: boolean }> {
-      return fetchJSON(baseUrl, `/mesh/denied?path=${encodeURIComponent(path)}`, {
-        method: 'DELETE',
-      });
+    async clearMeshDenial(path: string): Promise<{ success: boolean }> {
+      return (await api.call('mesh.clear_denial', { query: { path } })) as { success: boolean };
     },
 
     // --- Pausing an agent everywhere (spec `audit-trail` PR5) ---
 
     async listAgentPauses(): Promise<AgentPauseList> {
-      const { rows } = await fetchAllPages(
-        baseUrl,
-        '/agents/pauses',
-        {},
-        (page: AgentPauseList & { nextCursor: string | null }) => page.pauses
+      const { rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('agent.list_paused', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as AgentPauseList & { nextCursor: string | null },
+        (page) => page.pauses,
+        '/agents/pauses'
       );
       return { pauses: rows };
     },
 
-    pauseAgent(agentId: string, reason?: string): Promise<AgentPauseResult> {
-      return fetchJSON(baseUrl, `/agents/${encodeURIComponent(agentId)}/pause`, {
-        method: 'POST',
-        body: JSON.stringify(reason ? { reason } : {}),
-      });
+    async pauseAgent(agentId: string, reason?: string): Promise<AgentPauseResult> {
+      return (await api.call('agent.pause', {
+        path: { agentId },
+        body: reason ? { reason } : {},
+      })) as AgentPauseResult;
     },
 
-    resumeAgent(agentId: string, reason?: string): Promise<AgentPauseResult> {
-      return fetchJSON(baseUrl, `/agents/${encodeURIComponent(agentId)}/resume`, {
-        method: 'POST',
-        body: JSON.stringify(reason ? { reason } : {}),
-      });
+    async resumeAgent(agentId: string, reason?: string): Promise<AgentPauseResult> {
+      return (await api.call('agent.resume', {
+        path: { agentId },
+        body: reason ? { reason } : {},
+      })) as AgentPauseResult;
     },
 
     // --- Mesh Observability ---
 
-    getMeshStatus(): Promise<MeshStatus> {
-      return fetchJSON(baseUrl, '/mesh/status');
+    async getMeshStatus(): Promise<MeshStatus> {
+      return (await api.call('mesh.status', {})) as MeshStatus;
     },
 
+    // Stays hand-written: `GET /api/mesh/agents/{id}/health` has no operationId (DOR-5473).
     getMeshAgentHealth(id: string): Promise<AgentHealth> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}/health`);
+      return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(id)}/health`);
     },
 
+    // Stays hand-written: `POST /api/mesh/agents/{id}/heartbeat` has no operationId (DOR-5473).
     sendMeshHeartbeat(id: string, event?: string): Promise<{ success: boolean }> {
-      return fetchJSON(baseUrl, `/mesh/agents/${id}/heartbeat`, {
+      return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(id)}/heartbeat`, {
         method: 'POST',
         body: JSON.stringify({ ...(event && { event }) }),
       });
@@ -148,18 +180,18 @@ export function createMeshMethods(baseUrl: string) {
 
     // --- Mesh Topology ---
 
-    getMeshTopology(namespace?: string): Promise<TopologyView> {
-      const qs = namespace ? `?namespace=${encodeURIComponent(namespace)}` : '';
-      return fetchJSON(baseUrl, `/mesh/topology${qs}`);
+    async getMeshTopology(namespace?: string): Promise<TopologyView> {
+      // An empty namespace has always meant "none": no query goes out.
+      return (await api.call('mesh.topology', {
+        query: { namespace: namespace || undefined },
+      })) as TopologyView;
     },
 
-    updateMeshAccessRule(body: UpdateAccessRuleRequest): Promise<CrossNamespaceRule> {
-      return fetchJSON(baseUrl, '/mesh/topology/access', {
-        method: 'PUT',
-        body: JSON.stringify(body),
-      });
+    async updateMeshAccessRule(body: UpdateAccessRuleRequest): Promise<CrossNamespaceRule> {
+      return (await api.call('mesh.set_access_rule', { body })) as CrossNamespaceRule;
     },
 
+    // Stays hand-written: `GET /api/mesh/agents/{id}/access` has no operationId (DOR-5473).
     getMeshAgentAccess(agentId: string): Promise<{ agents: AgentManifest[] }> {
       return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(agentId)}/access`);
     },
@@ -193,11 +225,10 @@ export function createMeshMethods(baseUrl: string) {
       });
     },
 
-    createAgent(opts: CreateAgentRequestBody): Promise<AgentManifest & { _path: string }> {
-      return fetchJSON<AgentManifest & { _path: string }>(baseUrl, '/agents', {
-        method: 'POST',
-        body: JSON.stringify(opts),
-      });
+    async createAgent(opts: CreateAgentRequestBody): Promise<AgentManifest & { _path: string }> {
+      // The cast: the app's body types a package's `approvedDisclosure` as unknown, and sends it back as shown.
+      const body = opts as OperationInput<'agents.create'>['body'];
+      return (await api.call('agents.create', { body })) as AgentManifest & { _path: string };
     },
   };
 }

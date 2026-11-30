@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONNECTIONS_REFUSED, FILE_BROWSER_REFUSED } from './agent-writes-census.fixtures.js';
+import { MOVED_REFUSED } from './agent-writes-census.fixtures.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
 const role = vi.hoisted(() => ({ value: 'agent-computer' as Role }));
@@ -60,7 +60,7 @@ const OWN_AUTHORIZER: ReadonlyMap<string, string> = new Map([
 const PERSON_ONLY_GRANTS: readonly string[] = [
   'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId',
   'PUT /api/connectors/connections/:connectionId/exclusions/:agentId',
-  'POST /api/connectors/access-changes/:changeId/undo',
+  'POST /api/connectors/access-changes/:changeId/reversal',
   // Letting agents that only read an app write back to it without asking (DOR-4794).
   'PUT /api/connectors/connections/:connectionId/writes-back',
 ];
@@ -142,8 +142,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PUT /api/cloud/credits/default',
     ],
   ],
-  CONNECTIONS_REFUSED,
-  FILE_BROWSER_REFUSED,
+  ...MOVED_REFUSED,
   [
     'a person’s window or own browser, which nobody opens here',
     [
@@ -202,25 +201,25 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/extension-decisions/:id/offer',
       // A frame's caller token, for one app calling another (DOR-3293).
       'POST /api/extension-frame/caller-token',
-      'POST /api/extensions/:id/approve',
+      'PUT /api/extensions/:id/run-approval',
       'POST /api/extensions/:id/decisions/:decisionId/action',
-      'POST /api/extensions/:id/disable',
+      'DELETE /api/extensions/:id/enabled',
       'POST /api/extensions/:id/dismiss-approval',
-      'POST /api/extensions/:id/enable',
+      'PUT /api/extensions/:id/enabled',
       'POST /api/extensions/:id/forget',
       'POST /api/extensions/:id/init-server',
       // A frame's video link and the route it plays on (DOR-4321).
       'POST /api/extensions/:id/media-tickets',
       'ALL /api/extensions/media/:ticket',
       'POST /api/extensions/:id/move-out',
-      'POST /api/extensions/:id/remove',
+      'DELETE /api/extensions/:id/installation',
       // Only a person may reset the stop budget with Restart (DOR-4785).
       'POST /api/extensions/:id/restart',
-      'POST /api/extensions/:id/revoke',
+      'DELETE /api/extensions/:id/run-approval',
       'POST /api/extensions/:id/start-work',
       'POST /api/extensions/approve-set',
       'POST /api/extensions/cwd-changed',
-      'POST /api/extensions/reload',
+      'POST /api/extensions/rescans',
       'POST /api/extensions/trusted-sources',
       'PUT /api/extensions/:id/data',
       // An app's screen data, bound to the app like /data (DOR-3293).
@@ -284,14 +283,13 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/session-relay/presence/end',
       'POST /api/session-relay/resume',
       'POST /api/sign-in-landings/:id/retry',
-      'POST /api/tunnel/start',
-      'POST /api/tunnel/stop',
+      'PUT /api/tunnel',
+      'DELETE /api/tunnel',
       'ALL /api/devices/*',
       'DELETE /api/devices/sessions/:id',
       'POST /api/devices/sign-out-all',
       // Wi-Fi sign-in codes, a device's switch and the owner's sign-in checks (DOR-4744, DOR-3647).
-      'POST /api/devices/sign-in-requests/:id/approve',
-      'POST /api/devices/sign-in-requests/:id/decline',
+      'POST /api/devices/sign-in-requests/:id/decision',
       'PUT /api/devices/sessions/:id/runs-agents',
       'ALL /api/owner-factors/*',
       'DELETE /api/owner-factors/:id',
@@ -498,17 +496,16 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/system/shell-check/continue',
       'PATCH /api/permissions/defaults',
       'POST /api/approvals/:id/ask-again',
-      'POST /api/approvals/:id/deny',
+      'POST /api/approvals/:id/decision',
       'POST /api/approvals/:id/dismiss-suggestion',
-      'POST /api/approvals/:id/grant',
-      'POST /api/permissions/history/:eventId/undo',
+      'POST /api/permissions/history/:eventId/reversal',
       // Undo of an agent's standing yes on a global MCP server (DOR-4118).
       'DELETE /api/mcp-servers/:name/allows',
       'PUT /api/permissions/preset',
-      'POST /api/canvas/docs/:id/routes/:routeId/approve',
+      'PUT /api/canvas/docs/:id/routes/:routeId/grant',
       'POST /api/canvas/docs/:id/routes/:routeId/review',
-      'POST /api/canvas/docs/:id/routes/:routeId/revoke',
-      'POST /api/canvas/docs/:id/work/:batchId/clear',
+      'DELETE /api/canvas/docs/:id/routes/:routeId/grant',
+      'PATCH /api/canvas/docs/:id/work/:batchId',
       'POST /api/canvas/docs/:id/work/:batchId/replay',
     ],
   ],
@@ -526,7 +523,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/runtimes/:type/credential',
       'POST /api/runtimes/:type/credential/check',
       'POST /api/runtimes/:type/login',
-      'POST /api/runtimes/claude-code/accounts/:id/probe',
+      'POST /api/runtimes/claude-code/accounts/:id/usage-checks',
       'POST /api/runtimes/claude-code/accounts/found/dismiss',
       'POST /api/runtimes/claude-code/project-accounts/without-credits',
       'POST /api/runtimes/claude-code/provision',
@@ -535,7 +532,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/runtimes/opencode/ollama/provision',
       'POST /api/runtimes/opencode/ollama/pull',
       'POST /api/runtimes/opencode/openrouter/key',
-      'POST /api/runtimes/opencode/openrouter/oauth/start',
+      'POST /api/runtimes/opencode/openrouter/oauth-flows',
       'POST /api/runtimes/opencode/provider/credential',
       'POST /api/runtimes/opencode/provider/credential/check',
       'POST /api/runtimes/opencode/provision',
@@ -547,7 +544,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'ALL /api/runtimes/claude-code/signins/*',
       'DELETE /api/runtimes/claude-code/signins/folders/:id',
       'DELETE /api/runtimes/claude-code/signins/organizations/:id',
-      'POST /api/runtimes/claude-code/signins/:id/accept',
+      'PUT /api/runtimes/claude-code/signins/:id/confirmation',
       'POST /api/runtimes/claude-code/signins/folders',
       'POST /api/runtimes/claude-code/signins/organizations',
     ],
@@ -561,7 +558,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'person-only Undo of an agent’s access change (spec agent-grant-autonomy); it can re-widen access',
-    ['POST /api/connectors/access-changes/:changeId/undo'],
+    ['POST /api/connectors/access-changes/:changeId/reversal'],
   ],
   [
     'person-only: writing back without asking widens every reading agent’s power (DOR-4794)',

@@ -27,7 +27,7 @@ import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/session/origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
-import { turnPort } from '../../services/runs/index.js';
+import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/audit/index.js';
 import { applyTrackerItemsLive } from '../../services/session/fleet/flow-run-link.js';
@@ -100,7 +100,6 @@ export interface MountCoreRoutesInput {
   connectorAuthenticationFlows: WireConnectorServicesResult['connectorAuthenticationFlows'];
   connectorLifecycle: WireConnectorServicesResult['connectorLifecycle'];
   connectorAppActions: WireConnectorServicesResult['connectorAppActions'];
-  connectorSignIns: WireConnectorServicesResult['connectorSignIns'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -148,7 +147,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     connectorAuthenticationFlows,
     connectorLifecycle,
     connectorAppActions,
-    connectorSignIns,
     db,
     sessionConnectorAttachmentStore,
     connectorHolds,
@@ -209,7 +207,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
       actions: connectorAppActions,
-      signIns: connectorSignIns,
       sessionAccess: new ConnectorSessionAccessService({
         db,
         query: connectorOperatorQueries,
@@ -378,6 +375,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     meshCore: refs.meshCore,
     roomSessionBindings: roomStore.sessionLedger,
     roomSessionPlace: refs.roomSessionPlacePort,
+    // A message from the chat box starts its turn through the turn port (T6c).
+    turns: { handOver: (input) => handOverTurn(input), port: turnPort },
     // An app's "opened by" mark on a canvas names only an app whose screens
     // run (DOR-3293), answered by the extension manager's own records.
     appScreenRuns: (id) =>

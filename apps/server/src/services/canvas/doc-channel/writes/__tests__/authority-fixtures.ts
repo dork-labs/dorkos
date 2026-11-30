@@ -15,6 +15,7 @@ import { DocChannelGrants } from '../../grants.js';
 import { DocCheckboxAuthority } from '../authority.js';
 import { observeCheckboxSource } from '../authority-snapshot.js';
 import type { CheckboxRequest } from '../checkbox-evidence.js';
+import '../../../../../__tests__/wire-member-directory.js';
 
 /** Explicit portable fixture shape over real production service instances. */
 export interface AuthorityFixture {

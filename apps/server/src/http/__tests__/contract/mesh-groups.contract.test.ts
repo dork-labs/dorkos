@@ -581,7 +581,7 @@ contractSuite('mesh, agent and discovery groups', [
   {
     name: 'GET /api/todo-promises lists no promises',
     path: '/api/todo-promises',
-    expect: { status: 200, headers: JSON_TYPE, body: { todoPromises: [] } },
+    expect: { status: 200, headers: JSON_TYPE, body: { todoPromises: [], nextCursor: null } },
   },
   {
     name: 'GET /api/todo-promises/ answers with a trailing slash and a filter',

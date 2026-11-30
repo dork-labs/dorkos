@@ -33,6 +33,10 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { NOT_FROM_WIFI } from '../../services/core/auth/sessions/wifi-level.js';
 import { WIFI_DENY_REASON_REFUSAL } from '../session-answer-wifi.js';
 
+/** One answer to a card, as the app sends it. */
+const decide = (target: Parameters<typeof request>[0], id: string, body: object) =>
+  request(target).post(`/api/approvals/${id}/decision`).send(body);
+
 /** What every approval yes from Wi-Fi hears (DOR-3648): it may only deny. */
 const WIFI_APPROVAL_REFUSAL = 'Answer at your computer or over Remote Access.';
 
@@ -406,9 +410,9 @@ describe('POST /api/capabilities/:id/invoke — tier enforcement', () => {
       // the check keyed on the PRESENCE of an agent identity, so omitting a header
       // was all it took.
       const selfGrant = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('X-DorkOS-Approval', approvalToken)
-        .send();
+        .send({ answer: 'once' });
       expect(selfGrant.status).toBe(403);
       expect(selfGrant.body.code).toBe('person_only');
 
@@ -429,9 +433,7 @@ describe('POST /api/capabilities/:id/invoke — tier enforcement', () => {
         .post('/api/capabilities/gated.destroy/invoke')
         .send({ name: 'production' });
 
-      const selfGrant = await request(fixtureServer)
-        .post(`/api/approvals/${asked.body.approvalId}/grant`)
-        .send();
+      const selfGrant = await decide(fixtureServer, asked.body.approvalId, { answer: 'once' });
       expect(selfGrant.status).toBe(403);
       expect(selfGrant.body.code).toBe('person_only');
       expect(destroyed).toEqual([]);
@@ -531,17 +533,20 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
     const act = ask('tiers.act');
     const server = fixtureTarget.mount(wifiApp());
     for (const [id, body] of [
-      [destructive.approvalId, {}],
+      [destructive.approvalId, { answer: 'once' }],
       [act.approvalId, { answer: 'always' }],
+      [act.approvalId, { answer: 'once' }],
+      // Wi-Fi is refused before the body is read, as the old grant door did.
       [act.approvalId, {}],
+      [act.approvalId, { answer: 'forever' }],
     ] as const) {
-      const refused = await request(server).post(`/api/approvals/${id}/grant`).send(body);
+      const refused = await decide(server, id, body);
       expect(refused.status).toBe(403);
       expect(refused.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_APPROVAL_REFUSAL });
       expect(refused.body.heldActionId).toBeUndefined();
     }
     expect(approvals.answerScope(act.approvalId)?.state).toBe('pending');
-    const denied = await request(server).post(`/api/approvals/${destructive.approvalId}/deny`);
+    const denied = await decide(server, destructive.approvalId, { answer: 'deny' });
     expect(denied.status).toBe(200);
   });
 
@@ -554,18 +559,19 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
       });
     const fromTeammate = card();
     const teammate = fixtureTarget.mount(wifiApp('teammate'));
-    const typed = await request(teammate)
-      .post(`/api/approvals/${fromTeammate.approvalId}/deny`)
-      .send({ reason: 'do the other thing instead' });
+    const typed = await decide(teammate, fromTeammate.approvalId, {
+      answer: 'deny',
+      reason: 'do the other thing instead',
+    });
     expect(typed.status).toBe(403);
     expect(typed.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_DENY_REASON_REFUSAL });
-    const bare = await request(teammate).post(`/api/approvals/${fromTeammate.approvalId}/deny`);
+    const bare = await decide(teammate, fromTeammate.approvalId, { answer: 'deny' });
     expect(bare.status).toBe(200);
     // The owner's own reason is their words (DOR-3242).
     const fromOwner = card();
     const owner = await request(fixtureTarget.mount(wifiApp()))
-      .post(`/api/approvals/${fromOwner.approvalId}/deny`)
-      .send({ reason: 'do the other thing instead' });
+      .post(`/api/approvals/${fromOwner.approvalId}/decision`)
+      .send({ answer: 'deny', reason: 'do the other thing instead' });
     expect(owner.status).toBe(200);
   });
 
@@ -577,11 +583,11 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
       raisesPermissions: true,
     });
     const server = fixtureTarget.mount(wifiApp());
-    const once = await request(server).post(`/api/approvals/${raising.approvalId}/grant`);
+    const once = await decide(server, raising.approvalId, { answer: 'once' });
     expect(once.status).toBe(403);
     expect(once.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_APPROVAL_REFUSAL });
     expect(approvals.answerScope(raising.approvalId)?.state).toBe('pending');
-    const denied = await request(server).post(`/api/approvals/${raising.approvalId}/deny`);
+    const denied = await decide(server, raising.approvalId, { answer: 'deny' });
     expect(denied.status).toBe(200);
   });
 });

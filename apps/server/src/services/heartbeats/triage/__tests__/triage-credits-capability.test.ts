@@ -31,6 +31,7 @@ import { capabilityGroup } from '../../../../http/__tests__/capability-group.js'
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import { heartbeatDomain } from '../../heartbeat-capabilities.js';
 import { setTriageCreditsChoiceStore } from '../triage-credits-capability.js';
+import { useProgramKeys } from '../../../../http/__tests__/program-keys.js';
 
 const PATH = '/api/heartbeats/triage-credits';
 const target = swappableServer();
@@ -51,6 +52,9 @@ beforeEach(() => {
   target.mount(honoGroupListener([capabilityGroup(heartbeatDomain)]));
 });
 afterEach(() => setTriageCreditsChoiceStore(undefined));
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'dork_made_up', keyId: 'key-dork_made_up', userId: 'user-program' }]);
 
 describe('PUT /api/heartbeats/triage-credits', () => {
   it('stores Use credits and Not now, recording each change once', async () => {

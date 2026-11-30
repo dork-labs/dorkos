@@ -411,6 +411,43 @@ export class RunStore {
   }
 
   /**
+   * The waiting runs that hold a place in an agent's line (`agent_place`, T10b):
+   * room triggers' runs still `queued`, lowest place first.
+   */
+  waitingPlaced(): TurnRun[] {
+    return this.db
+      .select()
+      .from(turnRuns)
+      .where(and(eq(turnRuns.status, 'queued'), isNotNull(turnRuns.agentPlace)))
+      .orderBy(turnRuns.agentPlace)
+      .all()
+      .map(toRun);
+  }
+
+  /** The highest `agent_place` any run has had, or 0: a new place goes above it. */
+  highestAgentPlace(): number {
+    const highest = this.db
+      .select({ value: max(turnRuns.agentPlace) })
+      .from(turnRuns)
+      .where(isNotNull(turnRuns.agentPlace))
+      .get();
+    return highest?.value ?? 0;
+  }
+
+  /**
+   * The live runs of an origin, for a domain that rebuilds what it holds for
+   * them after a restart (a room's slots, T10b): `starting`, `started` or
+   * `running`, whoever owns them.
+   *
+   * @param kind - The origin's kind.
+   */
+  liveRunsOfOrigin(kind: string): TurnRun[] {
+    const live = inArray(turnRuns.status, ['starting', 'started', 'running']);
+    const ofKind = sql`json_extract(${turnRuns.originJson}, '$.kind') = ${kind}`;
+    return this.db.select().from(turnRuns).where(and(live, ofKind)).all().map(toRun);
+  }
+
+  /**
    * Runs whose ending waits on recovery (§7.1): `process_died` or `shutdown`
    * and not decided yet, of one chat or every chat, oldest first.
    *
@@ -509,6 +546,7 @@ export class RunStore {
           status: input.status,
           queueMessageId: input.queueMessageId ?? null,
           sourceRef: input.sourceRef ?? null,
+          agentPlace: input.agentPlace ?? null,
           notAfter: input.notAfter ?? null,
           askedByRef: input.askedByRef ?? null,
           runtime: input.runtime ?? null,

@@ -53,7 +53,8 @@ export const server = target.server;
 
 /** Who the request comes from, as the session gate and agent-identity middleware would say. */
 export const caller: {
-  signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
   agentHeader: string | undefined;
   arrivedVia: 'wifi' | 'own-tunnel' | 'managed' | undefined;
 } = { signedInUser: undefined, agentHeader: undefined, arrivedVia: undefined };

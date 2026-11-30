@@ -184,4 +184,17 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
    * `not_found` as "too late to cancel" (DOR-5515).
    */
   { code: 'hold_not_waiting', status: 404, title: 'Nothing is waiting under that id.' },
+  // Reading a message sent to the calling chat (`chat.view_received_message`, DOR-3040).
+  /** Only a chat's own live turn, by its agent token, may read: no other caller, no lookup. */
+  {
+    code: 'chat_token_required',
+    status: 403,
+    title: 'Only a DorkOS chat’s own turn can read its messages.',
+  },
+  /** Every id that is not a message sent to the calling chat: one answer, whatever the reason. */
+  {
+    code: 'chat_message_not_found',
+    status: 404,
+    title: 'No message with that id was sent to this chat.',
+  },
 ] as const satisfies readonly ProblemCodeDefinition[];

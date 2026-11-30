@@ -42,7 +42,6 @@ import type {
   CancelTaskRunResponse,
   CreateTaskInput,
   UpdateTaskRequest,
-  ListTaskRunsQuery,
   TaskTemplate,
   UploadResult,
   UploadProgress,
@@ -157,7 +156,6 @@ import type {
 } from './notification-schemas.js';
 import type {
   AggregatedPackage,
-  PackageFilter,
   MarketplacePackageDetail,
   InstallOptions,
   InstallResult,
@@ -246,8 +244,6 @@ import type {
 } from './connector-agent-request-schemas.js';
 import type {
   ConnectionId,
-  ConnectorAccessibleConnectionsResponse,
-  ConnectorAccessibleOperationsResponse,
   ConnectorAgentRequestItem,
   ConnectorExecutionResponse,
   ConnectorManagementReviewCreateRequest,
@@ -1884,8 +1880,6 @@ export interface Transport extends TransportSlices {
    * card: the run uses it or the trial's cap, whichever is stricter (DOR-4336).
    */
   triggerTask(id: string, opts?: { permissionMode?: string }): Promise<{ runId: string }>;
-  /** List Task runs with optional filters. */
-  listTaskRuns(opts?: Partial<ListTaskRunsQuery>): Promise<TaskRun[]>;
   /** Get a specific Task run. */
   getTaskRun(id: string): Promise<TaskRun>;
   /**
@@ -2377,12 +2371,8 @@ export interface Transport extends TransportSlices {
 
   // --- Marketplace ---
 
-  /**
-   * List packages from all enabled marketplace sources, with optional filtering.
-   *
-   * @param filter - Optional filter by marketplace source or free-text query.
-   */
-  listMarketplacePackages(filter?: PackageFilter): Promise<AggregatedPackage[]>;
+  /** List every package from every enabled marketplace source. */
+  listMarketplacePackages(): Promise<AggregatedPackage[]>;
 
   /**
    * Fetch and validate a single package entry by name, returning its manifest
@@ -3302,17 +3292,6 @@ export interface Transport extends TransportSlices {
     connectionId: string,
     update: ConnectorSessionAccessUpdate
   ): Promise<ConnectorSessionConnections>;
-
-  /** List the exact connections currently usable by one owned agent. */
-  getAccessibleConnectorConnections(
-    agentId: string
-  ): Promise<ConnectorAccessibleConnectionsResponse>;
-
-  /** List exact granted operation revisions for one owned agent and connection. */
-  getAccessibleConnectorOperations(
-    agentId: string,
-    connectionId: ConnectionId
-  ): Promise<ConnectorAccessibleOperationsResponse>;
 
   /** Execute one exact connection revision as a program acting for an owned agent. */
   executeConnector(input: ConnectorProgramExecutionRequest): Promise<ConnectorExecutionResponse>;

@@ -69,6 +69,28 @@ describe('browser profile routes', () => {
     t = setup();
   });
 
+  it('lists the profiles a page at a time, oldest first as the store keeps them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const minute of [1, 2, 3]) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+      t.profiles.ensure(minute === 1 ? 'default' : `agent-${minute}`, `Browser ${minute}`);
+    }
+    vi.useRealTimers();
+    const ids: string[] = [];
+    let cursor = '';
+    do {
+      const page = (await (await t.app.request(`/profiles?limit=1${cursor}`)).json()) as {
+        profiles: { id: string }[];
+        nextCursor: string | null;
+      };
+      ids.push(...page.profiles.map((profile) => profile.id));
+      cursor = page.nextCursor ? `&cursor=${page.nextCursor}` : '';
+    } while (cursor);
+    expect(ids).toEqual(['default', 'agent-2', 'agent-3']);
+    expect(ids).toEqual(t.profiles.list().map((profile) => profile.id));
+    expect((await t.app.request('/profiles?cursor=nope')).status).toBe(400);
+  });
+
   it('re-checks the owner on the confirming request, and binds nothing for anyone else', async () => {
     for (const confirmer of [
       { atThisComputer: true, owner: false },

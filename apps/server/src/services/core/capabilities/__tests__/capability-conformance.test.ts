@@ -32,7 +32,11 @@
  *
  * @vitest-environment node
  */
-import { conformanceSampleInputs } from './capability-conformance-samples.js';
+import {
+  conformanceOperatorDeps,
+  conformanceRestDeps,
+  conformanceSampleInputs,
+} from './capability-conformance-samples.js';
 import { DevLinkError } from '../../../marketplace/dev-links/errors.js';
 import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
@@ -131,7 +135,6 @@ const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-securit
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
 const { callerAuthor } = await import('../../../rooms/service/room-caller-author.js');
 import type { CapabilityDeps } from '../capability-definition.js';
-import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
 import { AgentRegistry } from '@dorkos/mesh';
 import { AgentMcpServerService } from '../../../mesh/agent-mcp-server-service.js';
@@ -142,13 +145,7 @@ import { DocDownstreamError } from '../../../canvas/doc-channel/downstream/servi
 const SANDBOX_CWD = path.join(os.tmpdir(), 'capability-conformance-sandbox');
 
 /** Fake operator service handles — only the methods the invoked handlers call. */
-const operatorDeps = {
-  defaultCwd: SANDBOX_CWD,
-  transcriptReader: {},
-  activityService: { list: async () => ({ items: [], nextCursor: null }) },
-  runtimeRegistry: { listRuntimes: () => [] },
-  meshCore: { listWithPaths: () => [] },
-} as unknown as AgentToolDeps;
+const operatorDeps = conformanceOperatorDeps(SANDBOX_CWD);
 
 /**
  * Set by the fake `uninstallFlow` if it is ever reached. The destructive-gate
@@ -346,8 +343,8 @@ const registry = composeDorkOsCapabilityRegistry({
     todos: { list: () => ({ todos: [], doneCount: 0, badge: 0 }), get: () => undefined },
   },
   todoPromiseHttpDeps: {
+    pages: { page: () => ({ rows: [], more: false }) },
     service: {
-      list: () => [],
       create: () => {
         throw new Error('no promise is made in conformance');
       },
@@ -409,25 +406,8 @@ const registry = composeDorkOsCapabilityRegistry({
       maxRoomMdBytes: () => ROOM_REPO_CAP_DEFAULTS.maxRoomMdBytes,
     }),
   },
-  // The audit domain serves `GET /api/audit/integrity`, so the boot registry must
-  // carry it for the docs/boot parity check (spec `audit-trail`).
-  auditDeps: {
-    log: {
-      verify: () => ({ ok: true, checked: 0, lastSeq: 0, lastHash: '0'.repeat(64) }),
-      query: () => ({ events: [], more: false }),
-      getWithLinks: () => undefined,
-      timeline: () => ({ events: [], more: false }),
-    },
-  },
-  // The pause domain serves `/api/agents/{agentId}/pause|resume` and
-  // `/api/agents/pauses` (spec `audit-trail` PR5), so the boot registry carries it.
-  agentPauseDeps: {
-    pauses: {
-      pause: async () => ({ agentId: 'a', paused: true, changed: true }),
-      resume: () => ({ agentId: 'a', paused: false, changed: true }),
-      list: () => [],
-    },
-  },
+  // The chat, audit and pause domains, for the REST paths they serve (docs/boot parity).
+  ...conformanceRestDeps(),
   // The person's work queue domain serves its doors (`/api/agents/{agentId}/work-queue/*`,
   // `/api/work-queues/stopped`, DOR-4978); no agent is on this team.
   // The agents' own work queue tools (`work-queue.*`, DOR-3462), checked
@@ -647,9 +627,9 @@ const requesterDecideProbe = async () => {
   };
 
   const decided = await request(requestTarget.server)
-    .post(`/api/approvals/${approvalId}/grant`)
+    .post(`/api/approvals/${approvalId}/decision`)
     .set(APPROVAL_TOKEN_HEADER, approvalToken)
-    .send();
+    .send({ answer: 'once' });
 
   // Read the outcome from the service rather than trusting the status code: the
   // approval must still be spendable-only-after-a-human, i.e. still pending.

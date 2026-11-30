@@ -55,6 +55,7 @@ const DAY = '2026-11-26';
 
 const SPACE_SPAN = {
   relation: 'claims',
+  holder: 'chat',
   chatId: 'c-space',
   claimedAt: '2026-11-26T09:00:00.000Z',
   startDay: DAY,
@@ -76,6 +77,7 @@ describe('who worked on a ticket', () => {
         SPACE_SPAN,
         {
           relation: 'claims',
+          holder: 'chat',
           chatId: 'c-private',
           claimedAt: '2026-11-26T09:02:00.000Z',
           startDay: DAY,
@@ -178,11 +180,13 @@ describe('a caller nobody named', () => {
     expect(res.body.spans).toEqual([SPACE_SPAN, PRIVATE_SPAN]);
   });
 
-  it('reads as the space for a REST read with login off that presents an x-api-key', async () => {
+  it('refuses a REST read with login off that presents a bare x-api-key, at the gate', async () => {
+    // Only one live `Authorization: Bearer` key is a program (DOR-5313); a bare
+    // `X-Api-Key` never reaches the read, so it never reads as the person.
     plant();
     const res = await getWith('/api/work-items/chats?ref=DOR-1', { 'x-api-key': 'a-program-key' });
-    expect(res.status).toBe(200);
-    expect(res.body.spans).toEqual([SPACE_SPAN, PRIVATE_SPAN]);
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'Unauthorized', code: 'AUTH_REQUIRED' });
   });
 
   it('reads as the space for a /mcp call carrying a user id', async () => {
@@ -206,6 +210,7 @@ describe('a hand-over', () => {
     expect(res.body.spans).toEqual([
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space',
         claimedAt: '2026-11-26T09:00:00.000Z',
         startDay: DAY,
@@ -230,6 +235,7 @@ describe('a hand-over', () => {
     expect(res.body.spans).toEqual([
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space',
         claimedAt: '2026-11-26T09:07:00.000Z',
         startDay: DAY,
@@ -246,6 +252,7 @@ describe('a hand-over', () => {
       'endDay',
       'endedAt',
       'endedBy',
+      'holder',
       'relation',
       'startDay',
     ]);
@@ -274,6 +281,7 @@ describe('a hand-over', () => {
     expect(res.body.spans).toEqual([
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space',
         claimedAt: '2026-11-26T09:00:00.000Z',
         startDay: DAY,
@@ -283,6 +291,7 @@ describe('a hand-over', () => {
       },
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space-2',
         claimedAt: '2026-11-26T09:07:00.000Z',
         startDay: DAY,

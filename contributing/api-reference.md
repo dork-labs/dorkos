@@ -53,6 +53,8 @@ A `get` or `delete` reads every other field from the query string; a `post`, `pu
 
 **A route only a person may call** (a person-only route) is still a capability: set `audience: 'person'` on its `http` surface. `registry.invoke` refuses it (`PERSON_ONLY`, a `403 person_only` over HTTP) before the gate or the handler runs, unless the call carries proof of a person, whatever door it came through: its own path, the invoke endpoint, or `request_permission`, which also never names a person-only action. Only the HTTP dispatcher mints that proof (`personCaller`), with the same bar as the hand person-only routes: no `X-DorkOS-Agent`, no approval token, no `Authorization` header, and a browser session wherever a person must prove one. Such a capability may not declare an `mcp` surface (every MCP caller is an agent, so composing the registry throws), and the catalog shows `audience: 'person'` on its entry.
 
+**A route only a chat's own turn may call** sets `callerBar: 'chat-turn'` on its `http` surface (`chat.view_received_message`, DOR-3040). `registry.invoke` resolves the calling chat from the verified `X-DorkOS-Agent` token with `callerChatOf` (`services/core/capabilities/context/caller-chat.ts`, the same check `work-graph.record-pr` runs: an active token that names a chat, run by the token's agent, mid-turn), before the input is parsed, and hands it to the handler as `context.chatTurn`. Every other caller gets `403 chat_token_required`, decided before any lookup. The chat never comes from the input. Composing the registry throws if the capability also declares an `audience`, another bar's words, an `mcp` surface, a network mode or a confirm-first hold.
+
 Guards keep the mount honest. The mount is registered before every hand route group, and registers its own routes static before param (`GET /api/sessions/running` before any `/:id`). Building the app throws (`assertNoCapabilityRouteCollisions`) when a hand route claims a capability's method and path, when a hand route registered earlier would answer any of its requests, when a capability would answer requests a more specific hand route is meant for, when hand middleware registered after the mount covers a capability path (it would never run: fold its check into the capability, or, when it could never act on that path, list it with the reason in `SKIPPABLE_MIDDLEWARE`), or when two capabilities declare the same path. And `HAND_SERVED_CAPABILITIES` in `capability-http.ts` lists the capabilities whose path an older hand route still serves: it only shrinks, as each hand route is deleted.
 
 ### Moving a hand route onto a capability
@@ -67,7 +69,7 @@ To move one:
 4. Run `pnpm --filter @dorkos/server census:update`, then `UPDATE_HAND_ROUTE_PENDING=1 pnpm vitest run apps/server/src/http/__tests__/hand-route-census.test.ts`, which only removes entries, and lower `PENDING_CEILING` in that test to the new count.
 5. Regenerate the docs (below) and `pnpm check:api-lint -- --update`.
 
-**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of eight categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`) and `network-reachable` (a write the app makes from Wi-Fi on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267). Each entry carries its category and a one-line reason. Apart from `network-reachable`, a JSON read or write is never one of these, however person-only or awkward it is.
+**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of ten categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`), `network-reachable` (a write the app makes from Wi-Fi on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267) and `confirm-binds-at-ask` (a confirm-first write whose confirm must run what the ask worked out; not for good, these leave when DOR-5540 lands) and `person-bar-differs` (an approval answer that stays a hand route until DOR-5542 rules its person bar; not for good either). Each entry carries its category and a one-line reason. Apart from `network-reachable`, `confirm-binds-at-ask` and `person-bar-differs`, a JSON read or write is never one of these, however person-only or awkward it is.
 
 An allowlisted route keeps its hand route and a hand `registerPath` in `services/core/openapi-registry.ts`; validate the body with `Schema.safeParse(readJsonBody(c))` and answer `validationProblem(c, error)` (a 400 problem). Every failure is a problem document; see [Errors](#errors).
 
@@ -200,7 +202,6 @@ if (!parsed.success) return validationProblem(c, parsed.error); // 400 invalid_r
 - Refusals written to a raw socket (managed and own-tunnel ingress), the credits relay's model-API error format, and the `linear-issues` core extension's own routes.
 - The video proxy (`/api/extensions/media/{ticket}`) answers `415`, `416` and `502` with no body: a `<video>` element reads nothing from it.
 - An SSE stream's in-band `event: error` (discovery), which is a stream event, not a response.
-- Until 0.143 (DOR-5089), the `409` `{ error, code: 'extension-risk', stale }` a step-up page from before 0.141.0 reads.
 - Internal values that never reach a client: the approvals commit's `409 different-request`, and the `{ error, code }` refusal objects services hand their route, which turns them into problems.
 
 ### Codes that changed: Relay and connected apps
@@ -238,7 +239,7 @@ The routes for confirming it's you, signed-in devices, sign-in checks, network a
   - `not_found` (404): `DEVICE_NOT_FOUND`, `REQUEST_ENDED`, `NOT_FOUND`. `expired` (404): `SIGNIN_LANDING_GONE`.
   - `upstream_unavailable` (502): `MANAGED_REMOTE_SETUP_FAILED`, `SIGNIN_RETRY_FAILED`. `internal_error` (500): `STEP_UP_COMMIT_FAILED`, `SIGN_OUT_FAILED`.
   - `precondition_failed` (412, was 409): `different-request`, `BINDING_CHANGED`.
-- **Kept as they were:** the `428` `StepUpRequired` and `PasskeyCheckRequired` bodies, and, until 0.143 (DOR-5089), the old `{ error, code: 'extension-risk', stale }` refusal a page from before 0.141.0 reads.
+- **Kept as they were:** the `428` `StepUpRequired` and `PasskeyCheckRequired` bodies. The old `{ error, code: 'extension-risk', stale }` refusal a step-up page from before 0.141.0 read is gone (DOR-5089): every caller gets the `stale_sign_in` or `stale_page` problem.
 
 ### Codes that changed: spaces, the DorkOS account, the tunnel, hubs and the agent computer
 
@@ -251,7 +252,7 @@ The space connections (`/api/community-connections/*`), the spaces they reach (`
   - `forbidden` (403): `COMMUNITY_ACCESS_DENIED`, `FORBIDDEN` on the hub link. `person_only` (403): `COMMUNITY_PERSON_REQUIRED`, `TUNNEL_STATUS_NOT_FOR_AGENTS`, `operator_only_config` and `operator_cookie_required` on these routes, `not-a-person`, and an agent on a hub. `owner_only`: `not-the-owner` and another account on the DorkOS account writes. `operator_only`: `NEEDS_PERSON_AT_THIS_COMPUTER` and a space connection from another device.
   - `invalid_request` (400): `COMMUNITY_REJECTED` (at the space's own 4xx status), `INVALID`, `invalid-client`, `invalid-input` and every body that failed its checks (now with `issues`). `malformed_request` (400): a hub link body that isn't JSON. `request_too_large` (413): `COMMUNITY_TOO_LARGE`, `TOO_LARGE`, an export larger than DorkOS moves (with `archiveBytes`, `limitBytes` and `mayExist`), and a request too large for the hub to relay. `unsupported_media_type` (415): `COMMUNITY_UNSUPPORTED_FILE`.
   - `rate_limited` (429): `COMMUNITY_RATE_LIMITED` (with `retryAfterMs`, was `retryAfterSeconds`), `TOO_MANY_ATTEMPTS`, a busy space, a hub with too many requests open to one computer.
-  - `temporarily_unavailable` (503): `HUB_NOT_READY`, `HUB_NOT_SERVING`, an agent computer not ready or unavailable. `upstream_unavailable` (502): a space or the DorkOS account that can't be reached (was `{ error }` only), a linked computer's own failure, and an answer from it the hub couldn't read. `internal_error` (500): any other failure, which used to echo the error's message on `/api/tunnel/start` and `/api/tunnel/stop`.
+  - `temporarily_unavailable` (503): `HUB_NOT_READY`, `HUB_NOT_SERVING`, an agent computer not ready or unavailable. `upstream_unavailable` (502): a space or the DorkOS account that can't be reached (was `{ error }` only), a linked computer's own failure, and an answer from it the hub couldn't read. `internal_error` (500): any other failure, which used to echo the error's message when the tunnel opened or closed (now `PUT` and `DELETE /api/tunnel`).
 - **Kept as they were:** the DorkOS account writes' `200` refusal envelopes (`{ ok: false, problem }` with the service's own problem, or `{ ok: false, message }`), which are answers, not errors, and the `428` "Confirm it's you" body.
 
 ### Codes that changed: the last route groups
@@ -405,6 +406,37 @@ A source name rides in `?name=`, never the path: a name saved by an older DorkOS
 **Error responses** are problem documents from a centralised `mapErrorToProblem` helper — `400 invalid_request` for invalid manifests, `409 conflict` for file conflicts, `404 not_found` for missing packages/sources, `500 internal_error` for unexpected failures.
 
 See `contributing/marketplace-installs.md` for the full install pipeline, transaction semantics, and per-kind flow details.
+
+## Programs (`/api/programs`)
+
+A program is one of the owner's API keys, with what the owner set for it: a level, **Trust its words**, and what it may read (spec `send-to-an-agent` §8, DOR-5313). Four capabilities in `apps/server/src/services/core/auth/programs/program-capabilities.ts`, each `preview`, person-only, behind the person bar (`callerBar: 'person'`) and with no MCP surface. A caller the bar lets through with a key (with login off it lets one through) is refused `403 person_only` by the handler: a key never manages keys.
+
+| Method   | Path                        | Capability       | What it does                                                                     |
+| -------- | --------------------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `POST`   | `/api/programs`             | `program.create` | Make a key with a name, level, switch and reach. Answers `201` with the key once |
+| `GET`    | `/api/programs`             | `program.list`   | The owner's programs, newest made first, a page at a time (`cursor`, `limit`)    |
+| `PATCH`  | `/api/programs/{programId}` | `program.update` | Rename, or change the level, Trust its words or the reach                        |
+| `DELETE` | `/api/programs/{programId}` | `program.revoke` | Delete the key and its settings; its next request gets `401`. Answers `204`      |
+
+- **What waits for "Confirm it's you."** `program.create`, and a `program.update` that gives the program more, take the front-door confirm-first hold (`428`, then the step-up routes). "More" is decided on the server from the stored program, never the request: a looser level, Trust its words turned on, or reach widened from `own` to `all`, each alone or in any mix. The hold binds to the exact input and to the program as the sheet showed it, so a confirmation cannot be spent on another program, a wider change, or a program that changed while the sheet was up (`412`). Revoking, and an update that only lowers, narrows or renames, run at once.
+- **The key.** Only `program.create`'s answer carries it, in `key` (`readOnly` and `x-sensitive` in the API document, a placeholder example). The door and the step-up confirm answer with `Cache-Control: no-store`. No list, update, problem detail, log line or audit row carries a key or its first characters.
+- **`programId`** is the key's record id. An unknown id and another account's id answer the same `404`.
+- **The command line's own key** (`<dork home>/api-key`, read at boot and whenever the file changes) is never raised or trusted: such an update answers `400 invalid_request`, "This is the command line’s own key. Make a separate key to do more." It may still be renamed or lowered, and `savedKey` marks it in a program's view.
+- **The level** is one of four fixed pairs (`PROGRAM_LEVELS` in `program-schemas.ts`): Read only `{ always, read }`, and the agent Files & commands picker's three, Ask first `{ always, edit }`, Act `{ when-risky, edit }` and Full autonomy `{ never, everything }`. Any other pair is refused `400 invalid_request` before any hold. Read only has two forms in a view: `level: null` for a program whose owner never set one (every carried-over key), and the pair `{ asks: 'always', reach: 'read' }` once the owner sets Read only; both mean the same.
+- **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level, until the owner sets each one's reach. One standing notice tells the owner, by name, until then: raised at boot while any is left, looked at again after every reach change or revoke, closed once none is (`services/core/auth/programs/carried-over-notice.ts`).
+- **The name** is 1 to 32 characters (`PROGRAM_NAME_MAX`), the limit Better Auth's api-key plugin holds a key's name to; making and renaming both refuse a longer one with `400` before any hold.
+- **Where they answer.** A program is an API key, so the four doors are refused over Wi-Fi, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
+- The CLI's one verb is `dorkos program list`. A call carrying a key is that program, and one from an agent's shell carries its token; both are told "Programs are managed in the app, in Settings." Settings → Login & security → Programs lists them, makes them and changes them.
+
+## Connected apps lists (`/api/connectors/*`)
+
+These lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in, `nextCursor` back (`null` on the last page). A cursor this list did not give, or one given under other filters, is refused `400`, never read as page one.
+
+- `GET /api/connectors/access-changes` answers `{ changes, nextCursor }`, newest first on `(createdAt, id)` cut in SQL (`services/connectors/access/access-change-ledger.ts`). Owner only, so the cursor is plain; it is bound to the `connectionId` and `agentId` filters.
+- `GET /api/connectors/accessible` (API key only, `connectors.listAccessible`) answers `{ connections, nextCursor }` in its own order (account label, then id), with a plain cursor bound to `agentId`. An account granted, removed or renamed while paging can repeat or be missed: drop repeats by `connectionId`.
+- `GET /api/connectors/accessible/{connectionId}/operations` (API key only, `connectors.listAccessibleOperations`) answers `{ connectionId, operations, nextCursor }` by operation slug, then revision id, with the cursor bound to the agent and the account. An operation granted or taken back while paging can repeat or be missed: drop repeats by `operationRevisionId`.
+
+`GET /api/connectors/apps/{toolkit}/actions` and `GET /api/connectors/mini-app-access` are not paged (`scripts/api-lint/list-paging-exemptions.ts`).
 
 ## SSE Streaming
 
@@ -697,14 +729,16 @@ Mounted at `/api/tasks` when the scheduler is on (`scheduler.enabled`, default `
 
 | Method | Path                     | Description                                        |
 | ------ | ------------------------ | -------------------------------------------------- |
-| GET    | `/api/tasks`             | List all task definitions                          |
+| GET    | `/api/tasks`             | List task definitions, a page at a time            |
 | POST   | `/api/tasks`             | Create a task definition                           |
 | PATCH  | `/api/tasks/:id`         | Update a task definition                           |
 | DELETE | `/api/tasks/:id`         | Delete a task definition                           |
 | POST   | `/api/tasks/:id/trigger` | Trigger a task run                                 |
-| GET    | `/api/tasks/runs`        | Get run history                                    |
+| GET    | `/api/tasks/runs`        | Run history, a page at a time                      |
 | GET    | `/api/tasks/runs/:id`    | Get a specific run                                 |
 | PATCH  | `/api/tasks/runs/:id`    | Cancel an active run (`{ "status": "cancelled" }`) |
+
+Both lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in. `GET /api/tasks` answers `{ tasks, nextCursor }` in the list's own order, with a plain cursor bound to whether the caller clears the agent bar (a person's rows carry more fields). `GET /api/tasks/runs` takes `scheduleId` and `status` beside them and answers `{ runs, nextCursor }`, newest first on `(createdAt, id)` cut in SQL; its cursor is sealed to the reader (an agent reads only its own and global schedules' runs) and bound to the filters. `offset` is refused by name (`400`); a cursor this list did not give, or one from other filters or another reader, is refused `400`, never read as page one.
 
 Schedules support an optional `agentId` field for agent-linked scheduling. When `agentId` is set, the schedule's CWD is resolved from the agent's registered project path via MeshCore.
 
@@ -886,7 +920,7 @@ Query params: `agentId` (optional), `cursor` (the last page's `nextCursor`, opti
 
 - `200` - `{ entries: PermissionHistoryEntry[], nextCursor: string | null }`
 
-### POST /api/permissions/history/:eventId/undo
+### POST /api/permissions/history/:eventId/reversal
 
 Undo one `permission.changed` event (spec `agent-permissions` D14): every key it moved goes back to its `before`, recorded as one new `permission.changed` with `surface: 'undo'` and `undoOf`. Person-only, like every write.
 
@@ -1236,7 +1270,7 @@ The `config` field is required and replaces the adapter's configuration.
 - `400` - Missing `config` field
 - `404` - Adapter not found (`NOT_FOUND`)
 
-### POST /api/relay/adapters/test
+### POST /api/relay/adapters/config-tests
 
 Test an adapter connection without persisting. Creates a temporary adapter instance, attempts to start it, and reports success or failure.
 

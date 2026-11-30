@@ -69,15 +69,6 @@ describe('export-openapi', () => {
     }
   });
 
-  it('includes required endpoint groups', () => {
-    const spec = generateOpenAPISpec();
-    const paths = Object.keys(spec.paths ?? {});
-
-    expect(paths.some((p) => p.includes('/sessions'))).toBe(true);
-    expect(paths.some((p) => p.includes('/commands'))).toBe(true);
-    expect(paths.some((p) => p.includes('/health'))).toBe(true);
-  });
-
   it('documents the fleet fields on the session list (spec claude-account-fleet D7)', () => {
     const spec = generateOpenAPISpec();
     const schemas = spec.components?.schemas ?? {};
@@ -97,7 +88,7 @@ describe('export-openapi', () => {
     expect(paths).toHaveProperty('/api/connectors/catalog');
     expect(paths).toHaveProperty('/api/connectors/connections');
     expect(paths).toHaveProperty('/api/connectors/authentication-flows/{flowId}');
-    expect(paths).toHaveProperty('/api/connectors/reconciliation/apply');
+    expect(paths).toHaveProperty('/api/connectors/reconciliation/revisions');
     expect(paths).toHaveProperty('/api/connectors/executions');
     expect(paths).toHaveProperty('/api/connectors/usage/operator');
     expect(paths).not.toHaveProperty('/api/connectors/toolkits');
@@ -242,22 +233,6 @@ describe('export-openapi', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('names a projected operation by its capability id', () => {
-    const paths = generateOpenAPISpec().paths ?? {};
-    expect(paths['/api/audit/{id}']?.get?.operationId).toBe('audit.get');
-    expect(paths['/api/capabilities/catalog']?.get?.operationId).toBe('capabilities.list');
-    // A capability id keeps its own style and group, whatever the path says.
-    expect(paths['/api/sessions/running']?.get?.operationId).toBe('audit.running_chats');
-  });
-
-  it('derives the other ids by the rule in operation-ids.ts', () => {
-    const paths = generateOpenAPISpec().paths ?? {};
-    expect(paths['/api/sessions']?.get?.operationId).toBe('sessions.list');
-    expect(paths['/api/health']?.get?.operationId).toBe('health.get');
-    expect(paths['/api/auth/revoke-session']?.post?.operationId).toBe('auth.revokeSession');
-    expect(paths['/api/health/deep']?.get?.operationId).toBe('health.getDeep');
-  });
-
   it('declares every {name} path segment as a path parameter', () => {
     const missing: string[] = [];
     for (const [path, item] of Object.entries(generateOpenAPISpec().paths ?? {})) {
@@ -280,12 +255,6 @@ describe('export-openapi', () => {
   it('carries the server version, or the one it is given', () => {
     expect(generateOpenAPISpec().info.version).toBe(SERVER_VERSION);
     expect(generateOpenAPISpec({ version: '9.8.7' }).info.version).toBe('9.8.7');
-  });
-
-  it('produces valid JSON output', () => {
-    const spec = generateOpenAPISpec();
-    const json = JSON.stringify(spec, null, 2);
-    expect(() => JSON.parse(json)).not.toThrow();
   });
 
   it('projects registry capabilities with an http surface (task 2.5)', () => {

@@ -13,7 +13,8 @@ import {
   CanvasDocRouteReviewSchema,
   CanvasDocRoutesSchema,
   CanvasDocWorkChangeSchema,
-  CanvasDocWorkSchema,
+  CanvasDocWorkPageSchema,
+  CANVAS_DOC_WORK_PAGE_MAX,
   type CanvasDocRouteApproveRequest,
   type CanvasDocRouteChange,
   type CanvasDocRouteReview,
@@ -24,6 +25,7 @@ import {
   type CanvasDocWorkReplayRequest,
 } from '@dorkos/shared/canvas-doc-routes';
 import { createTransportApiClient } from './api-client';
+import { readAllPages } from '../read-all-pages';
 import { fetchJSON, fetchResponse } from './http-client';
 import type { Transport } from '@dorkos/shared/transport';
 /** Bind document event methods to an API URL. */
@@ -90,7 +92,7 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     ): Promise<CanvasDocRouteChange> {
       return sameRoute(
         CanvasDocRouteChangeSchema.parse(
-          await api.call('canvas.approveDocsRoutes', {
+          await api.call('canvas.grant_doc_route', {
             path: { id: documentId, routeId },
             body: request,
           })
@@ -101,18 +103,29 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     async revokeCanvasDocRoute(documentId: string, routeId: string): Promise<CanvasDocRouteChange> {
       return sameRoute(
         CanvasDocRouteChangeSchema.parse(
-          await api.call('canvas.revokeDocsRoutes', { path: { id: documentId, routeId }, body: {} })
+          await api.call('canvas.revoke_doc_route', { path: { id: documentId, routeId } })
         ),
         routeId
       );
     },
+    // The work comes in pages of 50 (DOR-4982); the review panel shows it whole.
     async getCanvasDocWork(documentId: string): Promise<CanvasDocWork> {
-      const work = CanvasDocWorkSchema.parse(
-        await api.call('canvas.getDocsWork', { path: { id: documentId } })
-      );
-      if (work.documentId !== documentId)
-        throw new Error('The work list belongs to another document.');
-      return work;
+      const read = async (cursor?: string) => {
+        const page = CanvasDocWorkPageSchema.parse(
+          await api.call('canvas.listDocsWork', {
+            path: { id: documentId },
+            query: { limit: CANVAS_DOC_WORK_PAGE_MAX, ...(cursor && { cursor }) },
+          })
+        );
+        if (page.documentId !== documentId)
+          throw new Error('The work list belongs to another document.');
+        return page;
+      };
+      const { rows } = await readAllPages(read, (page) => page.items, '/canvas/docs/work');
+      // Items go by when they last changed, so one updated mid-read can repeat: keep the first.
+      const seen = new Set<string>();
+      const items = rows.filter((item) => !seen.has(item.batchId) && !!seen.add(item.batchId));
+      return { documentId, items };
     },
     async replayCanvasDocWork(
       documentId: string,
@@ -132,7 +145,10 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     async clearCanvasDocWork(documentId: string, batchId: string): Promise<CanvasDocWorkChange> {
       return sameWork(
         CanvasDocWorkChangeSchema.parse(
-          await api.call('canvas.clearDocsWork', { path: { id: documentId, batchId }, body: {} })
+          await api.call('canvas.set_aside_doc_work', {
+            path: { id: documentId, batchId },
+            body: { status: 'set-aside' },
+          })
         ),
         batchId
       );

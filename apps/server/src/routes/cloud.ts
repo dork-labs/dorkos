@@ -10,7 +10,7 @@
  *
  * ## The plan-aware half (DOR-2027)
  *
- * The routes below `/status` read the `/v1` contract through
+ * The organization and seat routes read the `/v1` contract through
  * `services/core/cloud`. They sit BESIDE the legacy link routes above rather
  * than replacing them, and every one of them answers `{ available: false }`
  * — never an error — when this instance holds no cloud credential or the
@@ -24,7 +24,9 @@
  * holds, so every write is for the owner of this DorkOS and nobody
  * else: never an agent, and with login on never an API key or another signed-in
  * account (`routes/cloud-owner-bar.ts`). The reads stay open to any caller that
- * passed the session gate; they carry no credential and change nothing.
+ * passed the session gate; they carry no credential and change nothing. The
+ * account's plain reads (status, plan, usage, nudge, offers) are
+ * capabilities the mount serves (`services/core/cloud/cloud-read-capabilities.ts`).
  *
  * Nothing here names a plan or prints a price. Plan-shaped strings are the
  * service's `displayName` fields and amounts are its micro-unit decimal
@@ -42,13 +44,9 @@ import type {
   CloudBillingPage,
   CloudBillingSessionResponse,
   CloudMembersResponse,
-  CloudNudgeResponse,
-  CloudOffersResponse,
   CloudOrgsResponse,
-  CloudPlanResponse,
   CloudSeatActionResponse,
   CloudSeatsResponse,
-  CloudUsageResponse,
 } from '@dorkos/shared/cloud-schemas';
 import { getCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import {
@@ -56,16 +54,11 @@ import {
   listMembers,
   listOrgs,
   listSeats,
-  readNudge,
-  readPlanOverview,
-  readUsage,
   releaseSeat,
-  type UsageGrouping,
 } from '../services/core/cloud/plan.js';
 import { isAbsent, isCloudLinked, problemOf } from '../services/core/cloud/v1-client.js';
 import {
   openBillingPage,
-  readOffers,
   requestAccountDeletion,
   requestAccountExport,
 } from '../services/core/cloud/billing-pages.js';
@@ -86,7 +79,6 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { readQuery } from '../http/request-query.js';
 import { refuseFrontDoorChange, refuseUnlessAccountOwner } from '../lib/caller-authority.js';
 import { logger, logError } from '../lib/logger.js';
 import { createCloudCommunitiesRoutes } from './cloud-communities.js';
@@ -242,8 +234,7 @@ router.delete('/account-link', async (c) => {
   }
 });
 
-/** GET /api/cloud/status — settled linked/unlinked summary for Settings. */
-router.get('/status', (c) => c.json(getCloudLinkManager().getSummary()));
+// GET /api/cloud/status is `cloud.link_summary` on the capability mount (DOR-4978).
 
 /**
  * POST /api/cloud/account-link/checks — ask the DorkOS account, now, whether it still
@@ -282,52 +273,8 @@ function cloudReadFailed(c: Context<ApiEnv>, error: unknown, what: string) {
   });
 }
 
-/** GET /api/cloud/plan — the plan card's entitlements + credit position. */
-router.get('/plan', async (c) => {
-  try {
-    const overview = await readPlanOverview();
-    const body: CloudPlanResponse =
-      overview === null
-        ? { available: false }
-        : { available: true, entitlements: overview.entitlements, balance: overview.balance };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'the plan');
-  }
-});
-
-/** The groupings `GET /v1/usage` accepts, restated so a query string cannot widen them. */
-const UsageGroupingSchema = z.enum(['seat', 'model', 'day']).default('seat');
-
-/** GET /api/cloud/usage — one grouped usage window for the credits gauge. */
-router.get('/usage', async (c) => {
-  const grouping = UsageGroupingSchema.safeParse(readQuery(c).groupBy);
-  if (!grouping.success)
-    return validationProblem(c, grouping.error, { detail: 'Group usage by seat, model or day.' });
-  try {
-    const usage = await readUsage(grouping.data as UsageGrouping);
-    const body: CloudUsageResponse =
-      usage === null ? { available: false } : { available: true, usage };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'usage');
-  }
-});
-
-/** GET /api/cloud/nudge — the already-reduced comparison, when there is one. */
-router.get('/nudge', async (c) => {
-  try {
-    const nudge = await readNudge();
-    const body: CloudNudgeResponse =
-      nudge === null ? { available: false } : { available: true, nudge };
-    return c.json(body);
-  } catch (err) {
-    // A nudge is an optional affordance; an unwell service hides it rather than
-    // turning the settings page red.
-    logger.warn('[Cloud] Could not read the nudge', logError(err));
-    return c.json({ available: false } satisfies CloudNudgeResponse);
-  }
-});
+// GET /api/cloud/plan, /usage and /nudge are `cloud.plan`, `cloud.usage` and
+// `cloud.nudge` on the capability mount (DOR-4978).
 
 /** GET /api/cloud/orgs — the organizations this account belongs to. */
 router.get('/orgs', async (c) => {
@@ -408,17 +355,7 @@ router.post('/seats/:seatId/release', async (c) => {
   }
 });
 
-/** GET /api/cloud/offers — what the service will sell this account, as it sent it. */
-router.get('/offers', async (c) => {
-  try {
-    const offers = await readOffers();
-    const body: CloudOffersResponse =
-      offers === null ? { available: false } : { available: true, offers };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'offers');
-  }
-});
+// GET /api/cloud/offers is `cloud.offers` on the capability mount (DOR-4978).
 
 /** The pages `POST /api/cloud/billing/:page` opens. */
 const BillingPageSchema = z.enum(['portal', 'checkout', 'topup']);

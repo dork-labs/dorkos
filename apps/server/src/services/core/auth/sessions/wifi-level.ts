@@ -14,7 +14,7 @@
  * - **file writes**: the file editor's saves, creating, moving and deleting
  *   files, a room's files, and recovering a failed save. Chat attachments are
  *   chat, and stay allowed;
- * - **API keys**, all of `/api/auth/api-key/*`, reads included: a key is not
+ * - **API keys**, all of `/api/auth/api-key/*` and `/api/programs/*`, reads included: a key is not
  *   bound to a route, so one made or read here would work from anywhere;
  * - **`/mcp` and A2A by cookie**: an agent tool brings its own key, never a
  *   person's network sign-in;
@@ -177,6 +177,13 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     pattern: /^\/api\/auth\/api-key(?:\/|$)/,
     reason: `API keys are managed only ${ON_THE_COMPUTER}`,
   },
+  // A program is an API key with its settings (DOR-5313): the same, reads included.
+  {
+    surface: 'api-keys',
+    methods: 'all',
+    pattern: /^\/api\/programs(?:\/|$)/,
+    reason: `API keys are managed only ${ON_THE_COMPUTER}`,
+  },
   {
     surface: 'mcp',
     methods: 'all',
@@ -234,7 +241,7 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     surface: 'host',
     methods: 'writes',
     pattern:
-      /^\/api\/extensions\/(?:reload|approve-set|[^/]+\/(?:enable|disable|init-server|restart|approve|revoke|dismiss-approval|remove|forget|move-out|secrets|settings|project-settings|room-access|forward-agents|forward\/pending))(?:\/|$)/,
+      /^\/api\/extensions\/(?:rescans|approve-set|[^/]+\/(?:enabled|init-server|restart|run-approval|dismiss-approval|installation|forget|move-out|secrets|settings|project-settings|room-access|forward-agents|forward\/pending))(?:\/|$)/,
     reason: `Turn on and set up extensions ${ON_THE_COMPUTER}`,
   },
   {
@@ -281,7 +288,8 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     // Chat app bots hold a token and decide which outside chats reach an agent.
     surface: 'front-door',
     methods: 'writes',
-    pattern: /^\/api\/relay\/(?:adapters|bindings|endpoints|unclaimed-chats\/[^/]+\/claim)(?:\/|$)/,
+    pattern:
+      /^\/api\/relay\/(?:adapters|bindings|endpoints|unclaimed-chats\/[^/]+\/binding)(?:\/|$)/,
     reason: `Change who reaches your agents ${ON_THE_COMPUTER}`,
   },
   {

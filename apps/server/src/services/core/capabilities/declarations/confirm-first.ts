@@ -100,8 +100,12 @@ export interface ConfirmFirstSheet {
 interface ConfirmFirstCommon<Input> {
   /** The step-up kind the sheet and the record name. */
   readonly kind: StepUpActionKind;
-  /** Whether this call is held; absent, every call is. A call it doesn't hold runs at once. */
-  readonly when?: (input: Input) => boolean;
+  /**
+   * Whether this call is held; absent, every call is. A call it doesn't hold
+   * runs at once. It may read the server's own state through `deps` (a stored
+   * record the call would change), never the request.
+   */
+  readonly when?: (input: Input, deps: CapabilityDeps) => boolean;
 }
 
 /**
@@ -205,7 +209,7 @@ export function requireConfirmation(
   context: CapabilityHandlerContext
 ): void {
   const hold = capability.confirmFirst;
-  if (!hold || (hold.when && !hold.when(parsed))) return;
+  if (!hold || (hold.when && !hold.when(parsed, deps))) return;
   if (
     confirmed instanceof PersonConfirmation &&
     !confirmed.used &&

@@ -7,7 +7,7 @@
  *
  * DorkOS has two seams that turn a request into "a person decided this":
  *
- * - **deciding an approval** — the bar `POST /api/approvals/:id/grant|deny` runs
+ * - **deciding an approval** — the bar `POST /api/approvals/:id/decision` runs
  *   on top of `resolveDecisionAuthority`, which is
  *   {@link requireOperatorCookieUnderLogin};
  * - **acting without deciding** — {@link trustedCaller}, the marker that skips the
@@ -80,7 +80,7 @@ const CALLERS: ProbeCaller[] = [
   {
     name: 'a program holding a per-user API key, with login on (the DOR-474 caller)',
     loginEnabled: true,
-    user: { userId: 'user_program', credential: 'api-key' },
+    user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
     isPerson: false,
   },
   {

@@ -403,7 +403,8 @@ describe('one seat per agent per room, and the hand-off', () => {
   });
 
   it('a second session of the same agent cannot post: its post goes to the seat', async () => {
-    store.bindRoomSession(dorkos.id, bo, 'bo-seat', new Date().toISOString());
+    // The setup's "morning" bound Bo's seat when its waiting run was saved (T10b).
+    store.rebindRoomSession(dorkos.id, bo, 'bo-seat');
     seatPostsDraft();
 
     const result = await postAsBo('bo-second', { roomId: dorkos.id, text: 'stale plan, again' });
@@ -420,7 +421,8 @@ describe('one seat per agent per room, and the hand-off', () => {
   });
 
   it('the seat itself posts as written, with no label', async () => {
-    store.bindRoomSession(dorkos.id, bo, 'bo-seat', new Date().toISOString());
+    // The setup's "morning" bound Bo's seat when its waiting run was saved (T10b).
+    store.rebindRoomSession(dorkos.id, bo, 'bo-seat');
 
     await expect(
       postAsBo('bo-seat', { roomId: dorkos.id, text: 'deploy green', confirm: true })

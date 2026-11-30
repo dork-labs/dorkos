@@ -24,6 +24,8 @@ interface SeenRequest {
   method: string;
   url: string;
   headers: http.IncomingHttpHeaders;
+  /** The `answer` a decision carried, once its body is read. */
+  answer?: string;
 }
 
 /** A pending approval the fake server serves until it is decided. */
@@ -46,17 +48,30 @@ describe('ApprovalDriver', () => {
     pending = [];
     sessionStatus = 200;
     server = http.createServer((req, res) => {
-      seen.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers });
-      if (req.url === '/api/approvals/pending') {
+      const entry: SeenRequest = {
+        method: req.method ?? '',
+        url: req.url ?? '',
+        headers: req.headers,
+      };
+      seen.push(entry);
+      if (req.url?.startsWith('/api/approvals/pending?limit=200')) {
+        // One approval a page, the cursor its index, as the real list pages.
+        const at = Number(new URL(req.url, 'http://x').searchParams.get('cursor') ?? 0);
+        const nextCursor = at + 1 < pending.length ? String(at + 1) : null;
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify({ approvals: pending }));
+        res.end(JSON.stringify({ approvals: pending.slice(at, at + 1), nextCursor }));
         return;
       }
-      const decided = /^\/api\/approvals\/([^/]+)\/(grant|deny)$/.exec(req.url ?? '');
+      const decided = /^\/api\/approvals\/([^/]+)\/decision$/.exec(req.url ?? '');
       if (decided) {
-        pending = pending.filter((a) => a.approvalId !== decided[1]);
-        res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify({ ok: true, approvalId: decided[1], outcome: decided[2] }));
+        let raw = '';
+        req.on('data', (chunk) => (raw += chunk));
+        req.on('end', () => {
+          entry.answer = (JSON.parse(raw) as { answer: string }).answer;
+          pending = pending.filter((a) => a.approvalId !== decided[1]);
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ ok: true, approvalId: decided[1], outcome: entry.answer }));
+        });
         return;
       }
       res.statusCode = sessionStatus;
@@ -82,6 +97,11 @@ describe('ApprovalDriver', () => {
   /** Requests to a given path fragment, in order. */
   function requestsTo(fragment: string): SeenRequest[] {
     return seen.filter((r) => r.url.includes(fragment));
+  }
+
+  /** Capability decisions sent with a given `answer`, in order. */
+  function answered(answer: string): SeenRequest[] {
+    return seen.filter((r) => r.answer === answer);
   }
 
   /** Wait until `check` holds, or fail after `timeoutMs`. */
@@ -171,13 +191,25 @@ describe('ApprovalDriver', () => {
       await until(() => driver.log.decisions.length === 1);
       await driver.stop();
 
-      expect(requestsTo('/grant').map((r) => r.url)).toEqual(['/api/approvals/ap-1/grant']);
+      expect(answered('once').map((r) => r.url)).toEqual(['/api/approvals/ap-1/decision']);
       expect(driver.log.decisions[0]).toMatchObject({
         approvalId: 'ap-1',
         capabilityId: 'marketplace.uninstall',
         decision: 'granted',
         status: 200,
       });
+    });
+
+    it('reads every page, so a card behind older ones is still found', async () => {
+      pending = [
+        { approvalId: 'ap-0', capabilityId: 'files.write', tier: 'destructive' },
+        { approvalId: 'ap-1', capabilityId: 'marketplace.uninstall', tier: 'destructive' },
+      ];
+      const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall, pollIntervalMs: 10 });
+      driver.start();
+      await until(() => driver.log.decisions.length === 1);
+      await driver.stop();
+      expect(answered('once').map((r) => r.url)).toEqual(['/api/approvals/ap-1/decision']);
     });
 
     it('denies when the policy says deny, and never grants', async () => {
@@ -196,8 +228,8 @@ describe('ApprovalDriver', () => {
       await until(() => driver.log.decisions.length === 1);
       await driver.stop();
 
-      expect(requestsTo('/deny').map((r) => r.url)).toEqual(['/api/approvals/ap-1/deny']);
-      expect(requestsTo('/grant')).toEqual([]);
+      expect(answered('deny').map((r) => r.url)).toEqual(['/api/approvals/ap-1/decision']);
+      expect(answered('once')).toEqual([]);
       expect(driver.log.decisions[0]?.decision).toBe('denied');
     });
 
@@ -240,7 +272,7 @@ describe('ApprovalDriver', () => {
       await until(() => driver.log.decisions.length === 1);
       await driver.stop();
 
-      const grant = requestsTo('/grant')[0];
+      const grant = answered('once')[0];
       expect(grant?.headers['x-dorkos-agent']).toBeUndefined();
       expect(grant?.headers['x-dorkos-approval']).toBeUndefined();
     });
@@ -255,7 +287,7 @@ describe('ApprovalDriver', () => {
         policy: allowUninstall,
         pollIntervalMs: 10,
         probe: async () => {
-          probedBeforeGrant = requestsTo('/grant').length === 0;
+          probedBeforeGrant = requestsTo('/decision').length === 0;
           return { intact: true };
         },
       });

@@ -68,7 +68,7 @@ const EXCEPTIONS: Record<string, string> = {
   'tasks PATCH /runs/:id': 'Stops a run.',
   'remote-access POST /close': 'Only closes access.',
   'remote-access POST /withdraw': 'Withdraws access.',
-  'tunnel POST /stop': 'Only closes access.',
+  'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
@@ -82,9 +82,8 @@ const EXCEPTIONS: Record<string, string> = {
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
   'session-relay-passkeys DELETE /:credentialId': 'Existing password check removes a passkey.',
   'config PUT /agents/defaultAgent': 'Changes a preference.',
-  'devices POST /sign-in-requests/:id/approve':
-    'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
-  'devices POST /sign-in-requests/:id/decline': 'Turns a device away; grants nothing.',
+  'devices POST /sign-in-requests/:id/decision':
+    'Approve is held by a fresh passkey check here instead of a password (DOR-4744); decline grants nothing.',
   'devices PUT /sessions/:id/runs-agents':
     'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
   'owner-factors POST /passkeys/finish':
@@ -95,7 +94,6 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'connector-management POST /reconciliation/previews':
     'Builds a review of current access to read; writes no grant.',
-  'connector-resources DELETE /connections/:connectionId': 'Disconnects an account.',
   'connector-resources PUT /sessions/:sessionId/connections/:connectionId':
     'Turns an app the chat’s agent already holds on or off for one chat; never more than the agent’s own access.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
@@ -126,7 +124,7 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
   'runtimes POST /opencode/provider/credential/check': 'Tries a key; saves nothing.',
-  'runtimes POST /claude-code/accounts/:id/probe': 'Checks an account signs in; saves nothing.',
+  'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
   'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
   'runtimes POST /:type/credential/check': 'Tries a key; saves nothing.',
   'runtimes POST /:type/login':
@@ -141,10 +139,10 @@ const EXCEPTIONS: Record<string, string> = {
   'community-connections DELETE /:ref': 'Removes a space connection.',
   'canvas-doc-route-controls POST /:id/routes/:routeId/review':
     'Marks a page route reviewed; grants nothing.',
-  'canvas-doc-route-controls POST /:id/routes/:routeId/revoke': 'Stops a page route.',
+  'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
   'extensions POST /:id/init-server':
     'Starts the server of an extension that is already on; turns nothing on.',
-  'extensions POST /reload': 'Reloads the extensions that are already on.',
+  'extensions POST /rescans': 'Reloads the extensions that are already on.',
   'extensions POST /cwd-changed': 'Loads the extensions of the folder the person opened.',
   'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
   'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
@@ -154,8 +152,8 @@ const EXCEPTIONS: Record<string, string> = {
   'relay-adapters POST /adapters/reload':
     'Re-reads the chat connections a person already saved; adds none.',
   'relay-adapters DELETE /adapters/:id': 'Removes a chat connection.',
-  'extensions POST /:id/disable': 'Turns an extension off.',
-  'relay-adapters POST /adapters/:id/disable': 'Turns a chat connection off.',
+  'extensions DELETE /:id/enabled': 'Turns an extension off.',
+  'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
   'relay-adapters DELETE /bindings/:id': 'Removes a chat route.',
   'relay-adapters POST /bindings/:id/test': 'Sends a test message on a saved chat route.',
   'unclaimed-chats POST /:id/ignore': 'Ignores a chat nobody answers yet.',

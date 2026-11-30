@@ -62,7 +62,7 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { broadcastApprovalPending } from './approval-events.js';
 import { cannotAllowCard } from './approval-completeness.js';
 import {
-  declinedHookCards,
+  declinedHookPage,
   declinedHookRequest,
   isReaskedHook,
   reaskHook,
@@ -409,9 +409,14 @@ export class ApprovalService {
     return newApprovalRow(input, this.ttlMs, this.options.describeCapability);
   }
 
-  /** Individual declined hook rows, with their audited decision kept intact. */
-  declinedHooks() {
-    return declinedHookCards(this.db, (row) => this.toCard(row));
+  /**
+   * One page of the individual declined hook rows, newest decision first, with
+   * their audited decision kept intact.
+   *
+   * @param page - The last row of the page before, if any, and the page size.
+   */
+  declinedHooks(page: Parameters<typeof declinedHookPage>[2]) {
+    return declinedHookPage(this.db, (row) => this.toCard(row), page);
   }
 
   /** Server-only original input for rebuilding a person-requested review. */
@@ -881,7 +886,8 @@ export class ApprovalService {
   }
 
   /**
-   * Every approval still waiting on a person, oldest first. Expired rows are
+   * Every approval still waiting on a person, oldest first (the earlier id on a
+   * tie, ids rising in the order rows are made). Expired rows are
    * excluded — a card nobody can act on any more is noise, not information.
    *
    * @returns The pending approvals, without token material.
@@ -891,7 +897,7 @@ export class ApprovalService {
       .select()
       .from(approvals)
       .where(and(eq(approvals.state, 'pending'), isNull(approvals.consumedAt)))
-      .orderBy(asc(approvals.createdAt))
+      .orderBy(asc(approvals.createdAt), asc(approvals.id))
       .all();
     return rows.filter((row) => !this.isExpired(row)).map((row) => this.toCard(row));
   }

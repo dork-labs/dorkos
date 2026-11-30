@@ -75,6 +75,7 @@ const server = listeningServer(
           c.set('user', {
             userId: kind === 'member-cookie' ? 'member' : 'owner',
             credential: kind === 'owner-api-key' ? 'api-key' : 'cookie',
+            ...(kind === 'owner-api-key' && { credentialId: 'key-1' }),
           } satisfies RequestUser);
         }
         await next();

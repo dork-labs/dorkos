@@ -76,7 +76,7 @@ When the capability gate allows the call but the handler still needs package con
 
 1. Agent calls `marketplace_install({ name: 'foo' })`.
 2. The handler builds the preview and returns `{ status: 'requires_confirmation', preview, confirmationToken: '...' }`.
-3. The person answers the approval card in DorkOS. Decisions use the approval id at `POST /api/approvals/:id/grant` or `/deny`, subject to the caller checks above.
+3. The person answers the approval card in DorkOS. Decisions use the approval id at `POST /api/approvals/:id/decision` (`{ "answer": "once" }`, `"always"` or `"deny"`), subject to the caller checks above.
 4. Agent re-calls `marketplace_install` with the same arguments plus `confirmationToken`.
 5. The handler returns `installed`, `declined`, another confirmation if the package changed, or a structured error.
 

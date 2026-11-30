@@ -300,7 +300,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
 
   // Undo one recorded change: a new change, audited like any other. A key
   // that changed since is a conflict the person decides on (409, then `force`).
-  router.post('/permissions/history/:eventId/undo', async (c) => {
+  router.post('/permissions/history/:eventId/reversal', async (c) => {
     const caller = person(c);
     if ('refusal' in caller) return caller.refusal;
     // An empty POST reads as `{}`, as Express 5's undefined `req.body` did: a plain Undo.

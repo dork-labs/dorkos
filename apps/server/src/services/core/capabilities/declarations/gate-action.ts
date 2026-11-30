@@ -44,6 +44,41 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   'get_server_info',
   'get_session_count',
   'get_agent',
+  // C9b: the chat-connection tools.
+  'relay_list_adapters',
+  'relay_enable_adapter',
+  'relay_disable_adapter',
+  'relay_reload_adapters',
+  // C9b: the trace tools.
+  'relay_get_trace',
+  'relay_get_metrics',
+  // C9b: the agent directory tools.
+  'mesh_discover',
+  'mesh_register',
+  'mesh_list',
+  'mesh_deny',
+  'mesh_unregister',
+  'mesh_status',
+  'mesh_inspect',
+  'mesh_query_topology',
+  // C9b: the account tools and `create_agent`.
+  'accounts_usage',
+  'accounts_probe',
+  'create_agent',
+  // C9b: the mini app builder tools.
+  'get_extension_api',
+  'list_extensions',
+  'get_extension_errors',
+  'create_extension',
+  'reload_extensions',
+  'test_extension',
+  // C9b: the relay messaging and chat route tools.
+  'relay_list_endpoints',
+  'relay_notify_user',
+  'binding_list',
+  'binding_create',
+  'binding_delete',
+  'binding_list_sessions',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */

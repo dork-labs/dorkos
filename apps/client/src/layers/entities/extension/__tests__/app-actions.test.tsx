@@ -139,6 +139,9 @@ describe('useAppActions', () => {
     try {
       const { result } = setup();
       await act(() => result.current.setOn('board', true));
+      expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/board\/enabled$/), {
+        method: 'PUT',
+      });
       expect(toast).toHaveBeenCalledWith(detail);
     } finally {
       vi.unstubAllGlobals();
@@ -153,6 +156,9 @@ describe('useAppActions', () => {
     try {
       const { result } = setup();
       await act(() => result.current.setOn('board', false));
+      expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/board\/enabled$/), {
+        method: 'DELETE',
+      });
       expect(toast).toHaveBeenCalledWith('Couldn’t turn it off. Try again.');
     } finally {
       vi.unstubAllGlobals();

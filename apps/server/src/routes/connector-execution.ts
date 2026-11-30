@@ -5,6 +5,7 @@
  */
 import { Hono, type Context, type Handler } from 'hono';
 import { z } from 'zod';
+import { ConnectorAccessibleQuerySchema } from '@dorkos/shared/connector-accessible-schemas';
 import {
   ConnectorProgramExecutionRequestSchema,
   ConnectorExecutionTargetSchema,
@@ -12,16 +13,17 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import { honoRequestFacts } from '../http/request-facts.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
+import { answerQueriedPage } from '../lib/paging/hand-route-page.js';
+import { listPosition } from '../lib/paging/keyset-page.js';
 import {
   APPROVAL_TOKEN_HEADER,
   CapabilityGateRefusal,
   CapabilityToolError,
   type CapabilityRegistry,
 } from '../services/core/capabilities/index.js';
-import { verifyRequestAuth, type RequestUser } from '../services/core/auth/session-gate.js';
 import {
   ConnectorAccessQueryError,
   type ConnectorAccessQueryService,
@@ -48,7 +50,11 @@ import {
 import { gateResponse, toolRefusalProblem } from './capability-refusals.js';
 import { PROGRAM_KEY_ROUTES as KEY } from '../services/connectors/principal/program-key-routes.js';
 
-const AgentQuerySchema = z.object({ agentId: z.string().min(1) }).strict();
+/** Each row with its place in the list's own order, for a page keyed by that place. */
+function placed<T>(rows: readonly T[]): { row: T; index: number }[] {
+  return rows.map((row, index) => ({ row, index }));
+}
+
 const AgentUsageQuerySchema = z
   .object({
     agentId: z.string().min(1),
@@ -73,10 +79,6 @@ export interface ConnectorExecutionRouterDeps extends ConnectorOwnerBoundaryDeps
   readonly programPrincipals: Pick<ConnectorProgramPrincipalService, 'mint'>;
   /** Program-only independent receive-grant visibility. */
   readonly eventAccess: Pick<ConnectorEventAccessQueryService, 'listSubscriptions'>;
-  /** Request verifier used when login-off middleware did not populate a user. */
-  readonly verifyUser?: (
-    req: Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>
-  ) => Promise<RequestUser | null>;
 }
 
 /** The 401 for a call that did not prove a verified API key. */
@@ -103,11 +105,9 @@ async function resolveProgramPrincipal(
       detail: 'Run this with an API key, outside an agent’s chat.',
     });
   }
-  const { headers } = c.env.incoming;
-  if (headers.authorization === undefined) return executionKeyRequired(c);
-  const verifier = deps.verifyUser ?? verifyRequestAuth;
-  const existing = requestUser(c);
-  const user = existing?.credential === 'api-key' ? existing : await verifier(honoRequestFacts(c));
+  // The session gate verified the key in every posture (DOR-5313): a request
+  // that carries one and reaches here is the program it names.
+  const user = requestUser(c);
   if (user?.credential !== 'api-key' || !user.credentialId) return executionKeyRequired(c);
   const owner = deps.resolveOwner(user);
   const principal = owner ? deps.programPrincipals.mint(user, owner) : undefined;
@@ -198,12 +198,24 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
       }
     };
 
+  // Both lists page in the order they always had (an account's name, an
+  // operation's slug), by place in that order; the cursor is bound to the
+  // agent and the account, so another list's is refused.
   router.on(KEY.accessible.method, KEY.accessible.path, async (c) => {
     const principal = await resolveProgramPrincipal(c, deps);
     if (principal instanceof Response) return principal;
     try {
-      const query = AgentQuerySchema.parse(readQuery(c));
-      return c.json(await deps.access.listConnections(principal.claims.owner, query.agentId));
+      const query = ConnectorAccessibleQuerySchema.parse(readQuery(c));
+      return await answerQueriedPage(c, query, {
+        list: JSON.stringify(['accessible', query.agentId]),
+        noun: 'connections',
+        read: async () => {
+          const all = await deps.access.listConnections(principal.claims.owner, query.agentId);
+          return { rows: placed(all.connections), alongside: {} };
+        },
+        keyOf: ({ row, index }) => [listPosition(index), row.connectionId],
+        show: ({ row }) => row,
+      });
     } catch (error) {
       return programErrorResponse(c, error);
     }
@@ -213,14 +225,22 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
     const principal = await resolveProgramPrincipal(c, deps);
     if (principal instanceof Response) return principal;
     try {
-      const query = AgentQuerySchema.parse(readQuery(c));
-      return c.json(
-        await deps.access.listOperations(
-          principal.claims.owner,
-          query.agentId,
-          c.req.param('connectionId')
-        )
-      );
+      const query = ConnectorAccessibleQuerySchema.parse(readQuery(c));
+      const connectionId = c.req.param('connectionId');
+      return await answerQueriedPage(c, query, {
+        list: JSON.stringify(['accessible-operations', query.agentId, connectionId]),
+        noun: 'operations',
+        read: async () => {
+          const all = await deps.access.listOperations(
+            principal.claims.owner,
+            query.agentId,
+            connectionId
+          );
+          return { rows: placed(all.operations), alongside: { connectionId: all.connectionId } };
+        },
+        keyOf: ({ row, index }) => [listPosition(index), row.operationRevisionId],
+        show: ({ row }) => row,
+      });
     } catch (error) {
       return programErrorResponse(c, error);
     }

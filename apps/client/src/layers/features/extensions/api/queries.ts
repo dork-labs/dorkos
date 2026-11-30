@@ -42,7 +42,7 @@ export function useEnableExtension() {
 
   return useMutation<ExtensionActionResponse, Error, string>({
     mutationFn: async (id: string) => {
-      const res = await fetch(extensionApiUrl(`/extensions/${id}/enable`), { method: 'POST' });
+      const res = await fetch(extensionApiUrl(`/extensions/${id}/enabled`), { method: 'PUT' });
       if (!res.ok) {
         // Read the server's sentence before falling back to a status code. The
         // person bar on this route (DOR-1507) answers 403 with a message that
@@ -75,7 +75,9 @@ export function useDisableExtension() {
 
   return useMutation<ExtensionActionResponse, Error, string>({
     mutationFn: async (id: string) => {
-      const res = await fetch(extensionApiUrl(`/extensions/${id}/disable`), { method: 'POST' });
+      const res = await fetch(extensionApiUrl(`/extensions/${id}/enabled`), {
+        method: 'DELETE',
+      });
       if (!res.ok) {
         // Read the server's sentence before falling back to a status code. The
         // person bar on this route (DOR-1507) answers 403 with a message that
@@ -159,10 +161,10 @@ export function useSetExtensionRunApproval(approve: boolean) {
       // refused with `412 precondition_failed` instead of approved (DOR-2517). The card
       // is never told a path; the server compares what it is sent.
       const res = await fetch(
-        extensionApiUrl(`/extensions/${id}/${approve ? 'approve' : 'revoke'}`),
+        extensionApiUrl(`/extensions/${id}/run-approval`),
         approve
           ? {
-              method: 'POST',
+              method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 version,
@@ -171,7 +173,7 @@ export function useSetExtensionRunApproval(approve: boolean) {
                 ...(expectedDigest ? { expectedDigest } : {}),
               }),
             }
-          : { method: 'POST' }
+          : { method: 'DELETE' }
       );
       if (!res.ok) {
         const body = await readResponseError(
@@ -200,7 +202,7 @@ export function useReloadExtensions() {
 
   return useMutation<ExtensionRecordPublic[], Error, void>({
     mutationFn: async () => {
-      const res = await fetch(extensionApiUrl('/extensions/reload'), { method: 'POST' });
+      const res = await fetch(extensionApiUrl('/extensions/rescans'), { method: 'POST' });
       if (!res.ok) throw new Error(`The server answered ${res.status}.`);
       return res.json() as Promise<ExtensionRecordPublic[]>;
     },

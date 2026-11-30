@@ -66,6 +66,7 @@ async function call(actor: Actor, endpoint: string, body: object = {}, method = 
       c.set('user', {
         userId: actor === 'teammate' ? 'other' : 'owner',
         credential: actor === 'key' ? 'api-key' : 'cookie',
+        ...(actor === 'key' && { credentialId: 'key-1' }),
       });
     c.set('body', body);
     await next();
@@ -107,12 +108,17 @@ describe('the sign-in routes take the person bar', () => {
     'refuses %s on confirm, keep and both Never use lists',
     async (actor) => {
       // Confirm (a new sign-in) and keep (a changed one) are the same route.
-      for (const endpoint of ['/organizations', '/folders', '/five/accept']) {
-        const res = await call(actor, endpoint, {
-          orgId: DENIED,
-          label: 'Excluded',
-          accountId: 'five',
-        });
+      for (const [method, endpoint] of [
+        ['POST', '/organizations'],
+        ['POST', '/folders'],
+        ['PUT', '/five/confirmation'],
+      ] as const) {
+        const res = await call(
+          actor,
+          endpoint,
+          { orgId: DENIED, label: 'Excluded', accountId: 'five' },
+          method
+        );
         expect(res.status).toBe(403);
         expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
         const body = (await res.json()) as { code: string; detail: string };
@@ -128,27 +134,27 @@ describe('the sign-in routes take the person bar', () => {
   );
 
   it('the owner confirms a new sign-in with no password', async () => {
-    expect((await call('owner', '/five/accept')).status).toBe(200);
+    expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(200);
     expect(policy.assess('/fake/five', identity).state).toBe('confirmed');
   });
 
   it('the owner keeps a changed sign-in', async () => {
-    await call('owner', '/five/accept');
+    await call('owner', '/five/confirmation', {}, 'PUT');
     const changed = { ...identity, accountUuid: DENIED };
     metadata.mockReturnValue(changed);
     expect(policy.assess('/fake/five', changed).state).toBe('changed');
-    expect((await call('owner', '/five/accept')).status).toBe(200);
+    expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(200);
     expect(policy.assess('/fake/five', changed).state).toBe('confirmed');
   });
 
   it('the person at this computer with login off confirms after their one step-up', async () => {
-    const res = await call('here-signed-in', '/five/accept');
+    const res = await call('here-signed-in', '/five/confirmation', {}, 'PUT');
     expect(res.status).toBe(200);
     expect(policy.assess('/fake/five', identity).state).toBe('confirmed');
   });
 
   it('asks the app at this computer for the step-up first, and changes nothing', async () => {
-    const res = await call('here', '/five/accept');
+    const res = await call('here', '/five/confirmation', {}, 'PUT');
     expect(res.status).toBe(401);
     expect(((await res.json()) as { code: string }).code).toBe(PERSON_SESSION_REQUIRED_CODE);
     expect(policy.assess('/fake/five', identity).state).toBe('unconfirmed');
@@ -156,7 +162,7 @@ describe('the sign-in routes take the person bar', () => {
 
   it('with no owner yet, the person at this computer confirms with no session', async () => {
     install.hasOwner = false;
-    const res = await call('here', '/five/accept');
+    const res = await call('here', '/five/confirmation', {}, 'PUT');
     expect(res.status).toBe(200);
     expect(policy.assess('/fake/five', identity).state).toBe('confirmed');
   });
@@ -164,7 +170,7 @@ describe('the sign-in routes take the person bar', () => {
   it('refuses a denied organization even for the owner, and shows no identity', async () => {
     policy.addOrganization(DENIED, 'Ruled out');
     metadata.mockReturnValue({ ...identity, organizationUuid: DENIED });
-    expect((await call('owner', '/five/accept')).status).toBe(409);
+    expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(409);
     const res = await call('owner', '', {}, 'GET');
     expect((await res.json()).accounts[0].identity).toEqual({ state: 'blocked' });
   });
@@ -175,7 +181,7 @@ describe('the sign-in routes take the person bar', () => {
     ).toBe(400);
     expect((await call('owner', '/folders', { accountId: 'unknown' })).status).toBe(404);
     expect((await call('owner', '/folders', { accountId: 'five' })).status).toBe(200);
-    expect((await call('owner', '/five/accept')).status).toBe(409);
+    expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(409);
     await call('owner', '', {}, 'GET');
     expect(metadata).not.toHaveBeenCalled();
   });

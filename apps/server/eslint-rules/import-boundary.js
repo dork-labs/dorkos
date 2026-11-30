@@ -62,6 +62,12 @@ export const PORTS = [
       'spec computer-side-starts-alone §5.1 (C9a: kernel homes, so no tool file imports runtimes/)',
   },
   {
+    path: 'core/person-gate/person-gate',
+    reason:
+      'The front-door checks about a person (the socket gate, credential check, Wi-Fi level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',
+    record: 'spec computer-side-starts-alone §7.5 (C6: front-door checks handed in)',
+  },
+  {
     path: 'core/tool-names/tool-names',
     reason:
       'How the DorkOS tool server and its tools are named on each runtime: tool files and prompt blocks in many domains spell them, and it imports no domain.',
@@ -73,6 +79,20 @@ export const PORTS = [
     reason:
       "The words for a marked and an unmarked turn: the copy of every door that names a turn's marks is built from it when its module loads, and it imports no domain.",
     record: 'spec computer-side-starts-alone §5.1 (C9a: the tasks tools text names marked turns)',
+  },
+  {
+    path: 'core/member-checks/member-directory',
+    reason:
+      'The member directory port and its slot: every domain that asks who a caller is as a member of the space (the rooms now; the member gate and the moved sites later) asks it, and it imports no domain, only types from packages/shared. Startup wires the private-space directory in; item 16 swaps in the space store directory.',
+    record:
+      'spec member-checks §6.1 (the directory is a small port); approved by the architect for G4 (DOR-5334)',
+  },
+  {
+    path: 'core/member-checks/member-gate',
+    reason:
+      'Not a swappable seam: a pure decision over the shared predicate (mayMember) and the member directory port, with memberMay and the named-action table beside it. Imported by the registry, the hand tools gate and the hand-route helper, and by the moved sites from G7; it imports no domain, and writes its audit line through the writer its caller hands it.',
+    record:
+      'spec member-checks §7.1, §7.2 and §8.5; approved by the architect for G5 (DOR-5335): one entry, no third or fourth without asking',
   },
 ];
 

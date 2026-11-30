@@ -125,7 +125,7 @@ async function promise(what: string, dueInHours: number): Promise<void> {
   })) as { token: string };
   const dueAt = new Date(Date.now() + dueInHours * 3_600_000).toISOString();
   await post(
-    '/api/capabilities/todo-promises.add/invoke',
+    '/api/capabilities/todo_promises.add/invoke',
     { what, dueAt },
     { 'X-DorkOS-Agent': token }
   );

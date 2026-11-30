@@ -28,7 +28,7 @@
  *
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -153,7 +153,7 @@ async function advertisedTools(
  * Deps whose Mesh recognises `/agents/alpha` as a registered agent.
  *
  * `getSubjectByPath` is the ONLY thing that makes a session an agent session —
- * the same server-side lookup `resolveSenderIdentity` uses, so nothing the model
+ * the same server-side lookup `senderIdentityOf` uses, so nothing the model
  * says can put a session on this path.
  */
 function createAgentSessionDeps(overrides: Partial<AgentToolDeps> = {}): AgentToolDeps {

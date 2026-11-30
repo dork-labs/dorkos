@@ -79,6 +79,9 @@ function createMinimalDeps(): AgentToolDeps {
     } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
+    // Relay runs, so the trace tools are listed (C9b `requires`).
+    relayCore: {} as unknown as AgentToolDeps['relayCore'],
+    traceStore: {} as unknown as AgentToolDeps['traceStore'],
   };
 }
 
@@ -193,9 +196,7 @@ describe('MCP Integration', () => {
     expect(toolNames).toContain('get_server_info');
     expect(toolNames).toContain('get_session_count');
     expect(toolNames).toContain('tasks_list');
-    expect(toolNames).toContain('relay_list_endpoints');
     expect(toolNames).toContain('mesh_discover');
-    expect(toolNames).toContain('binding_list');
     expect(toolNames).toContain('relay_get_trace');
   });
 

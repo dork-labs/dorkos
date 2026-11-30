@@ -9,8 +9,9 @@ import type { RequestUser } from '../../services/core/auth/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { NotificationStore } from '../../services/notifications/notification-store.js';
 import { NotificationService } from '../../services/notifications/notification-service.js';
-import { createNotificationsRoutes } from '../notifications.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -33,7 +34,10 @@ function buildApp(
   options: { user?: RequestUser; agentIdentity?: { agentId: string } } = {}
 ): RequestListener {
   return honoGroupListener(
-    { path: '/api/notifications', routes: createNotificationsRoutes(service) },
+    [
+      // The history and its read state are capabilities on the mount (DOR-4978).
+      capabilityGroup(notificationReadDomain, { notificationReadDeps: { service } }),
+    ],
     {
       before: async (c, next) => {
         if (options.user) c.set('user', options.user);
@@ -332,7 +336,13 @@ describe('GET /api/notifications', () => {
     await seed(1);
     const res = await request(
       fixtureTarget.mount(
-        buildApp({ user: { userId: 'user_program', credential: 'api-key' } as RequestUser })
+        buildApp({
+          user: {
+            userId: 'user_program',
+            credential: 'api-key',
+            credentialId: 'key-program',
+          } as RequestUser,
+        })
       )
     ).get('/api/notifications');
 
@@ -421,9 +431,12 @@ describe('marking notifications read', () => {
     const res = await request(target).patch('/api/notifications/nope').send({ read: true });
     expect(res.status).toBe(200);
     expect(res.body.marked).toBe(0);
-    expect((await request(target).patch('/api/notifications').send({ read: false })).status).toBe(
-      400
-    );
+    const refused = await request(target).patch('/api/notifications').send({ read: false });
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe('invalid_request');
+    // A field the body may not carry is refused too, as the strict hand route did.
+    const extra = await request(target).patch('/api/notifications').send({ read: true, x: 1 });
+    expect(extra.status).toBe(400);
   });
 
   it('refuses an agent outright, and changes nothing', async () => {
@@ -436,6 +449,10 @@ describe('marking notifications read', () => {
     expect(one.status).toBe(403);
     expect(one.type).toBe('application/problem+json');
     expect(one.body.code).toBe('operator_only');
+    // The hand route's own sentence, before the (missing) body is read.
+    expect(one.body.detail).toBe(
+      'Only the person a notification was for can mark it read, in DorkOS.'
+    );
     expect(all.status).toBe(403);
     expect(service.list({ limit: 25, unread: false }).unreadCount).toBe(1);
   });
@@ -443,7 +460,11 @@ describe('marking notifications read', () => {
   it('refuses a program holding an API key: seeing is not the same as having seen', async () => {
     const ids = await seed(1);
     const app = buildApp({
-      user: { userId: 'user_program', credential: 'api-key' } as RequestUser,
+      user: {
+        userId: 'user_program',
+        credential: 'api-key',
+        credentialId: 'key-program',
+      } as RequestUser,
     });
 
     const res = await request(fixtureTarget.mount(app)).patch(`/api/notifications/${ids[0]}`);

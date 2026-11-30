@@ -14,7 +14,11 @@ import {
   touchesSecurity,
   latestReview,
   githubApi,
+  joinPathEntries,
+  pathPatternFromWorkflow,
+  pathPatternOf,
   prGatesSignoff,
+  securityPathPattern,
 } from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
 
@@ -23,7 +27,12 @@ const initializerWorkflow = readFileSync(
   new URL('../workflows/security-review-initialize.yml', import.meta.url),
   'utf8'
 );
-const pattern = /^ {2}SECURITY_PATH_PATTERN: '(.*)'$/m.exec(workflow)[1];
+// The list, one entry per line, as the workflow hands it to the gate's env.
+const pathList = readFileSync(
+  new URL('./fixtures/security-path-pattern.regex', import.meta.url),
+  'utf8'
+);
+const pattern = pathPatternOf(pathList);
 const deepPattern = /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.*)'$/m.exec(workflow)[1];
 const appSlug = 'dorkos-security-review';
 const botUserId = 424242;
@@ -169,6 +178,48 @@ function labelFixture({ deep = false, reviewAt = LABELLED, deepAt = LABELLED } =
     },
   });
 }
+
+test('the path list joins one entry per line, each line a pattern alone', () => {
+  assert.equal(joinPathEntries(' a/ \n\n^b\\.ts$\n(^|/)c/ '), 'a/|^b\\.ts$|(^|/)c/');
+  for (const [list, why] of [
+    ['a/|b/', /two entries/],
+    ['a/\na/', /repeats/],
+    ['(a', /not a pattern/],
+    ['', /missing/],
+    [undefined, /missing/],
+  ])
+    assert.throws(() => joinPathEntries(list), why);
+  // A bar inside a group, a class or escaped belongs to one entry.
+  assert.equal(joinPathEntries('x/(a|b)/\n[|]\n\\|'), 'x/(a|b)/|[|]|\\|');
+});
+
+test('the gate reads its list one entry per line, in the env and in the workflow', () => {
+  // The env carries the lines; the old single joined line is refused, never read.
+  assert.equal(pathPatternOf(pathList), pattern);
+  assert.throws(() => pathPatternOf(pattern), /two entries/);
+  assert.equal(pathPatternOf('^a/\n^b/\n'), '^a/|^b/');
+  assert.equal(pathPatternOf('^a/'), '^a/');
+  assert.throws(() => pathPatternOf('^a/\n^a/'), /repeats/);
+  assert.throws(() => pathPatternOf('^a/|^b/\n^c/'), /two entries/);
+  for (const value of [undefined, '', '  \n '])
+    assert.throws(() => pathPatternOf(value), /missing/);
+  // The workflow: a literal block of lines; the old quoted line is no list at all.
+  const block = "env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n  OTHER: 'x'\n";
+  assert.equal(pathPatternFromWorkflow(block), '^a/|^b/');
+  const quoted = "env:\n  SECURITY_PATH_PATTERN: '^a/|^b/'\n  OTHER: 'x'\n";
+  assert.throws(() => pathPatternFromWorkflow(quoted), /missing/);
+  assert.throws(() => pathPatternFromWorkflow('env:\n  OTHER: x\n'), /missing/);
+  // A blank line inside the block is refused, so no file reader sees a shorter
+  // list than the env; blank lines after it, before the next key, end it.
+  const gap = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n\n    ^b/\n  OTHER: x\n';
+  assert.throws(() => pathPatternFromWorkflow(gap), /blank line/);
+  const after = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n\n  # next\n  OTHER: x\n';
+  assert.equal(pathPatternFromWorkflow(after), '^a/|^b/');
+  // A comment-looking line is content to YAML: refused, never matched as text.
+  assert.throws(() => pathPatternOf('^a/\n# note\n^b/'), /comment/);
+  // The real workflow's block and the reviewed fixture are the same list.
+  assert.equal(securityPathPattern(), pattern);
+});
 
 test('label-at-head finds the required ruleset by exact name', async () => {
   const f = labelFixture();
@@ -453,7 +504,7 @@ test('a PR still waiting for its label does not read required checks', async () 
   });
   assert.match(
     await runPullRequest(f.api, prEvent, pattern, { botUserId: '0', deepPattern }),
-    /^Waiting for Security:/
+    /^security-review is waiting:/
   );
   assert.deepEqual(f.requiredReads, []);
 });
@@ -639,6 +690,15 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'apps/server/src/routes/a.ts',
     'apps/server/src/middleware/mcp-auth.ts',
     'apps/server/src/middleware/host-guard.ts',
+    // Who a caller is (DOR-5313): the principal, the program-credential headers
+    // the session gate checks, and the audit actor's shape.
+    'apps/server/src/lib/caller-principal.ts',
+    'apps/server/src/lib/http/program-credential.ts',
+    'packages/shared/src/audit-schemas.ts',
+    // A program's wire shapes, with its one-time key (DOR-5313 PR2).
+    'packages/shared/src/program-schemas.ts',
+    // The programs' composition root: whose programs, the audit and the owner reader (DOR-5313 PR2).
+    'apps/server/src/startup/programs.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
@@ -673,6 +733,10 @@ test('workflow path list covers Security’s complete list and both sides of ren
     );
   }
   assert.equal(touchesSecurity([{ filename: 'packages/shared/src/schemas.tsx' }], pattern), false);
+  assert.equal(
+    touchesSecurity([{ filename: 'apps/server/src/lib/caller-principals.ts' }], pattern),
+    false
+  );
 });
 
 test('workflow path list covers who a turn or a schedule runs as (DOR-3640)', () => {
@@ -766,7 +830,7 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     'apps/server/src/services/core/runtime-registry.ts',
     'apps/server/src/services/workspace/hooks.ts',
     'apps/server/src/services/workspace/room-session-place.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools.ts',
+    'apps/server/src/services/relay/agent-tools/binding-tools.ts',
     'apps/server/src/services/audit/account-ids.ts',
     'apps/server/src/services/heartbeats/beat-chat.ts',
     'apps/server/src/services/session/fleet/auto-handoff.ts',
@@ -781,7 +845,8 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     'apps/server/src/services/core/runtime-registry-cache.ts',
     'apps/server/src/services/workspaces/a.ts',
     'apps/server/src/services/auditing/a.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools-extra.ts',
+    // Its old home, which it left for `services/relay/` (a security path already, C9b).
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools.ts',
     'apps/server/src/services/session/history/history-window.ts',
   ]) {
     assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
@@ -951,6 +1016,45 @@ test('initializer audits only observed state changes, without rendering target_u
   assert.doesNotMatch(f.comments[1].body, /untrusted|FAKE_APPROVAL/);
 });
 
+test('the audit comment says pr-gates decides, not a label (Nov 30)', async () => {
+  const f = fixture();
+  await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
+  assert.equal(f.comments.length, 1);
+  const [body] = f.comments.map((c) => c.body);
+  assert.match(body, /Not a merge requirement: `pr-gates` decides/);
+  assert.match(body, /cloud Security lens \(`security-verdict`\) or on Security's signed review/);
+  assert.doesNotMatch(body, /approvals require/i);
+  assert.ok(
+    body.indexOf('Not a merge requirement') < body.indexOf('For the record'),
+    'what decides the merge comes first'
+  );
+});
+
+test('label-at-head: the audit comment says pr-gates decides, then the label rule', async () => {
+  const f = fixture();
+  await checkPullRequest(f.api, prEvent, pattern, {
+    write: true,
+    requireApproval: false,
+    botUserId: '0',
+  });
+  assert.equal(f.comments.length, 1);
+  const [body] = f.comments.map((c) => c.body);
+  assert.match(body, /^Security gate: .*\n.*\n\nNot a merge requirement: `pr-gates` decides/s);
+  assert.match(
+    body,
+    /For the record, the `security-review` status itself turns success only on a security-reviewed label/
+  );
+  assert.doesNotMatch(body, /approvals require/i);
+});
+
+test('a sensitive head gets a pending security-review that says it is not required', async () => {
+  const f = fixture({ labels: [] });
+  await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
+  const review = (f.statuses.head1 ?? []).find((s) => s.context === 'security-review');
+  assert.equal(review?.state, 'pending');
+  assert.equal(review?.description, 'Not required: pr-gates decides (cloud lens or signed review)');
+});
+
 /** Local model of GitHub selecting main's workflow, followed by base checkout.
  * Hosted rule selection and a real multi-entry queue remain promotion proofs.
  */
@@ -1062,7 +1166,7 @@ test('pinned-main fixture blocks a branch whose workflow and script both exit 0'
         GITHUB_EVENT_NAME: 'merge_group',
         SECURITY_APPROVAL_BOT_USER_ID: String(botUserId),
         GITHUB_EVENT_PATH: eventPath,
-        SECURITY_PATH_PATTERN: pattern,
+        SECURITY_PATH_PATTERN: pathList,
         SECURITY_DEEP_PATH_PATTERN: deepPattern,
       },
     });

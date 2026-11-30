@@ -5,8 +5,9 @@ name: release-watch
 # fast, fix forward). The release smoke checks the tarballs before npm; this
 # checks what shipped: `npx dorkos@X.Y.Z --version` on Linux, macOS and
 # Windows, `npm view` for the three packages, the GHCR image's health, the
-# Homebrew formula, both dorkos.ai/download links, and new issues naming the
-# version (a signal only). scripts/release-watch.sh has the rules.
+# Homebrew formula, both dorkos.ai/download links, GitHub's Latest release
+# (the desktop updater follows it), and new issues naming the version (a
+# signal only). scripts/release-watch.sh has the rules.
 #
 # A failing group (npx, npm-view, docker, homebrew, download) opens or updates
 # ONE issue per version, labelled release-watch, and the run goes red; the
@@ -15,10 +16,13 @@ name: release-watch
 # the alert. Rollback: `gh workflow run daily-release.yml -f action=rollback
 # -f bad_version=X.Y.Z`.
 #
-# Docker, Homebrew and the desktop downloads ship by hand until the daily
-# release dispatches them (design §7), so a surface that is only BEHIND is a
-# skip with a notice until RELEASE_WATCH_SURFACES below says `daily`, and for
-# the first 180 minutes after the publish either way.
+# Docker, Homebrew and the desktop release ship by hand until the daily
+# release dispatches them (design §7). A surface that is only BEHIND is a skip
+# for the first 180 minutes after the publish. After that, until
+# RELEASE_WATCH_SURFACES below says `daily`, it is OWED: listed in one issue
+# per version, "Release watch: vX.Y.Z still owes surfaces", which the watch
+# rewrites and closes but which never turns the run red (v0.143.0 skipped its
+# desktop, Docker and Homebrew steps, and nothing tracked them).
 #
 # WHEN IT RUNS. GitHub's crons are unreliable here (ledger 261124-161126), so
 # the events do the work: once when Release Publish succeeds (the first watch,
@@ -189,13 +193,13 @@ jobs:
           persist-credentials: false
           sparse-checkout: scripts/release-watch.sh
           sparse-checkout-cone-mode: false
-      - name: npm, Docker, Homebrew, the download links and new issues
+      - name: npm, Docker, Homebrew, the download links, GitHub's Latest release and new issues
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/results"
           # One check that cannot run leaves its ids without a result, which
           # `report` fails; the others still run.
-          for c in npm-view docker homebrew download issues; do
+          for c in npm-view docker homebrew download github issues; do
             bash scripts/release-watch.sh check "$c" "$VERSION" | tee "$RUNNER_TEMP/results/$c.jsonl" ||
               echo "::warning::The $c check could not run."
           done

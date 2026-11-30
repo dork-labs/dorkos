@@ -40,6 +40,7 @@ import { configManager } from '../config-manager.js';
 import { logConfigWrite } from '../operator/config-write.js';
 import { logger, logError } from '../../../lib/logger.js';
 import { findOwnerAccount } from './accounts.js';
+import { markLegacyMcpKey } from './programs/credential-marks.js';
 
 /** The name attached to the seeded key so it is recognizable in the API-key list UI. */
 const SEEDED_KEY_NAME = 'Legacy MCP key';
@@ -69,26 +70,15 @@ export async function seedLegacyMcpApiKey(db: Db): Promise<void> {
     // Secondary guard: never create a duplicate row for the same key material
     // (e.g. a prior run that inserted the row but failed before clearing config).
     const existing = db.select({ id: apikey.id }).from(apikey).where(eq(apikey.key, hashed)).get();
-    if (!existing) {
-      const now = new Date();
-      db.insert(apikey)
-        .values({
-          id: crypto.randomUUID(),
-          referenceId: owner.id,
-          name: SEEDED_KEY_NAME,
-          key: hashed,
-          prefix: null,
-          start: null,
-          enabled: true,
-          createdAt: now,
-          updatedAt: now,
-          // configId, rate-limit fields, requestCount, remaining, expiresAt all
-          // take their schema defaults. The rate-limit ones read as "10 per 24h"
-          // and never apply: the plugin is configured with `rateLimit.enabled:
-          // false`, which short-circuits before those columns are read (DOR-489).
-        })
-        .run();
-    }
+    // The key and its mark land together: the mark is what keeps it a peer and
+    // never a program (`programs/credential-marks.ts`, DOR-5313).
+    db.transaction((tx) => {
+      const keyId = existing?.id ?? crypto.randomUUID();
+      if (!existing) {
+        insertSeededKey(tx, keyId, owner.id, hashed);
+      }
+      markLegacyMcpKey(tx, keyId);
+    });
 
     // Clear the legacy value in the same operation so the primary guard trips on
     // every subsequent run. Preserve the rest of the mcp block.
@@ -100,4 +90,38 @@ export async function seedLegacyMcpApiKey(db: Db): Promise<void> {
   } catch (err) {
     logger.error('[Auth] Failed to seed legacy MCP API key', logError(err));
   }
+}
+
+/**
+ * Insert the seeded key's row.
+ *
+ * @param tx - The transaction the mark lands in too.
+ * @param id - The new key's record id.
+ * @param ownerId - The owner account that owns it.
+ * @param hashed - The legacy key, hashed as Better Auth stores keys.
+ */
+function insertSeededKey(
+  tx: Pick<Db, 'insert'>,
+  id: string,
+  ownerId: string,
+  hashed: string
+): void {
+  const now = new Date();
+  tx.insert(apikey)
+    .values({
+      id,
+      referenceId: ownerId,
+      name: SEEDED_KEY_NAME,
+      key: hashed,
+      prefix: null,
+      start: null,
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
+      // configId, rate-limit fields, requestCount, remaining, expiresAt all
+      // take their schema defaults. The rate-limit ones read as "10 per 24h"
+      // and never apply: the plugin is configured with `rateLimit.enabled:
+      // false`, which short-circuits before those columns are read (DOR-489).
+    })
+    .run();
 }

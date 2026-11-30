@@ -135,6 +135,22 @@ export interface CapabilityRequestFacts {
    */
   readonly heldWifiOwner: boolean;
   /**
+   * Whether the Wi-Fi listener admitted the request (`isFromWifi`), the same
+   * test the Wi-Fi level runs. A `handler-rules` handler reads it to keep its
+   * hand route's own Wi-Fi rules: no raise, and no standing or destructive yes
+   * (ADR 261125-114705, decision 3). Worked out by the mount from the gate's
+   * facts, never from the input or a header.
+   */
+  readonly fromWifi: boolean;
+  /**
+   * Whether a turn this request starts or answers is held to the runtime's
+   * default (`wifiTurnHeld`, DOR-3037): from Wi-Fi and not the owner's own
+   * words on a device they let run agents. A `handler-rules` handler reads it
+   * for the turn limit and to refuse a reason on a held Deny. Worked out by
+   * the mount from the gate's facts, never from the input or a header.
+   */
+  readonly wifiTurnHeld: boolean;
+  /**
    * Whether the caller clears the front-door bar (`refuseFrontDoorChange`):
    * the owner, at this computer or over their own encrypted connection, the
    * bar for settings that decide what code DorkOS runs.
@@ -151,6 +167,14 @@ export interface CapabilityRequestFacts {
    * login on or off. A chat canvas's file save asks it.
    */
   readonly ownerOrNoAccount: boolean;
+  /**
+   * Whether the caller may change the person's Inbox and push devices: the
+   * notification entitlement `manage` (`notificationEntitlement` of
+   * `readCallerPrincipal`), so neither an agent identity nor an API key. The
+   * hand routes that marked notifications read and added push devices asked
+   * exactly this (DOR-4978).
+   */
+  readonly managesNotifications: boolean;
   /**
    * Whether this call is a person's read on the capability's own REST path:
    * that path minted its person proof for an `observe` call (`personCaller`)

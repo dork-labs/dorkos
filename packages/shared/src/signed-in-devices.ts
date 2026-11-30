@@ -109,7 +109,7 @@ export const WifiSignInRequestListSchema = z.object({
 /** See {@link WifiSignInRequestListSchema}. */
 export type WifiSignInRequestList = z.infer<typeof WifiSignInRequestListSchema>;
 
-/** `POST /api/devices/sign-in-requests/:id/approve` once approved: the code to show. */
+/** `POST /api/devices/sign-in-requests/:id/decision` once approved: the code to show. */
 export const WifiSignInApprovalSchema = z.object({
   /** The one-time code to type on the device. */
   code: z.string(),
@@ -119,6 +119,17 @@ export const WifiSignInApprovalSchema = z.object({
 
 /** See {@link WifiSignInApprovalSchema}. */
 export type WifiSignInApproval = z.infer<typeof WifiSignInApprovalSchema>;
+
+/**
+ * `POST /api/devices/sign-in-requests/:id/decision` body. An approve may carry
+ * the browser's passkey response; a decline carries nothing else at all.
+ */
+export const WifiSignInDecisionSchema = z.discriminatedUnion('answer', [
+  z.object({ answer: z.literal('approve'), passkey: z.unknown().optional() }).strict(),
+  z.object({ answer: z.literal('decline') }).strict(),
+]);
+/** See {@link WifiSignInDecisionSchema}. */
+export type WifiSignInDecision = z.infer<typeof WifiSignInDecisionSchema>;
 
 /** Answer code (428) when an action waits for a fresh passkey check; carries `options`. */
 export const PASSKEY_CHECK_CODE = 'PASSKEY_CHECK_REQUIRED';

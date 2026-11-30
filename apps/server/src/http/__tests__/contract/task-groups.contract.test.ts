@@ -90,7 +90,8 @@ const VALIDATION_FAILED = z
   .loose();
 const MALFORMED_JSON = z.object({ code: z.literal('malformed_request') }).loose();
 const TASK = TaskSchema.loose();
-const TASK_LIST = z.array(TASK);
+const RUNS = z.object({ runs: z.array(TaskRunSchema.loose()), nextCursor: z.string().nullable() });
+const TASK_LIST = z.object({ tasks: z.array(TASK), nextCursor: z.string().nullable() });
 const OPERATOR_ONLY_TASK = (fields: string[]) =>
   z
     .object({
@@ -182,7 +183,7 @@ contractSuite(
     {
       name: 'GET /api/tasks/runs lists no runs',
       path: '/api/tasks/runs',
-      expect: { status: 200, headers: JSON_TYPE, schema: z.array(TaskRunSchema.loose()) },
+      expect: { status: 200, headers: JSON_TYPE, schema: RUNS },
     },
     {
       name: 'GET /api/tasks/runs refuses a limit that is not a number',
@@ -474,9 +475,9 @@ contractSuite(
       expect: { status: 400, schema: INVALID('An OpenRouter key is required.') },
     },
     {
-      name: 'POST /api/runtimes/opencode/openrouter/oauth/start names the callback by the forwarded scheme',
+      name: 'POST /api/runtimes/opencode/openrouter/oauth-flows names the callback by the forwarded scheme',
       method: 'POST',
-      path: '/api/runtimes/opencode/openrouter/oauth/start',
+      path: '/api/runtimes/opencode/openrouter/oauth-flows',
       headers: { 'x-forwarded-proto': 'https' },
       expect: {
         status: 200,
@@ -503,9 +504,9 @@ contractSuite(
       expect: { status: 400, schema: INVALID('That is not a valid Ollama model name.') },
     },
     {
-      name: 'POST /api/runtimes/claude-code/accounts/:id/probe refuses an agent',
+      name: 'POST /api/runtimes/claude-code/accounts/:id/usage-checks refuses an agent',
       method: 'POST',
-      path: '/api/runtimes/claude-code/accounts/default/probe',
+      path: '/api/runtimes/claude-code/accounts/default/usage-checks',
       headers: AGENT,
       expect: {
         status: 403,
@@ -516,9 +517,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/runtimes/claude-code/accounts/:id/probe answers 404 for an unknown account',
+      name: 'POST /api/runtimes/claude-code/accounts/:id/usage-checks answers 404 for an unknown account',
       method: 'POST',
-      path: '/api/runtimes/claude-code/accounts/no-such-account/probe',
+      path: '/api/runtimes/claude-code/accounts/no-such-account/usage-checks',
       expect: {
         status: 404,
         body: problemBody('not_found', {
@@ -787,7 +788,7 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
     });
     await check(server, {
       path: '/api/tasks',
-      expect: { status: 200, schema: TASK_LIST.refine((tasks) => tasks.some((t) => t.id === id)) },
+      expect: { status: 200, schema: TASK_LIST.refine((l) => l.tasks.some((t) => t.id === id)) },
     });
     await check(server, {
       method: 'PATCH',
@@ -917,10 +918,7 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
     });
     await check(server, {
       path: `/api/tasks/runs?scheduleId=${id}`,
-      expect: {
-        status: 200,
-        schema: z.array(TaskRunSchema.loose()).refine((runs) => runs.some((r) => r.id === runId)),
-      },
+      expect: { status: 200, schema: RUNS.refine((p) => p.runs.some((r) => r.id === runId)) },
     });
     await check(server, {
       method: 'PATCH',
@@ -1072,7 +1070,7 @@ describe('contract: the loopback-only routes, reached by a name that is not this
       ['POST', '/api/runtimes/opencode/provider/credential', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/opencode/provider/credential/check', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/opencode/openrouter/key', CONNECT_LOCAL_ONLY],
-      ['POST', '/api/runtimes/opencode/openrouter/oauth/start', CONNECT_LOCAL_ONLY],
+      ['POST', '/api/runtimes/opencode/openrouter/oauth-flows', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/openrouter/oauth/status', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/ollama', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/ollama/models', CONNECT_LOCAL_ONLY],
@@ -1314,7 +1312,7 @@ describe('contract: the same groups with login on', () => {
     });
     await check(server, {
       method: 'POST',
-      path: '/api/runtimes/claude-code/accounts/default/probe',
+      path: '/api/runtimes/claude-code/accounts/default/usage-checks',
       headers: apiKey,
       expect: { status: 403, schema: PERSON_ONLY_HERE },
     });

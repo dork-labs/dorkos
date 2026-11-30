@@ -230,7 +230,7 @@ describe('dorkos permissions', () => {
       ],
     });
     expect(await runPermissionsDispatcher(['undo', 'e1'])).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/permissions/history/e1/undo', {});
+    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/permissions/history/e1/reversal', {});
     expect(out()).toContain('Undid 1 change.');
     expect(out()).toMatch(/Auditor\s+rooms\s+Blocked\s+changed since: now Ask/);
   });
@@ -283,7 +283,7 @@ describe('dorkos permissions', () => {
 
     apiCallMock.mockResolvedValue({ changes: [], skipped: [] });
     expect(await runPermissionsDispatcher(['undo', 'e1', '--force'])).toBe(0);
-    expect(apiCallMock).toHaveBeenLastCalledWith('POST', '/api/permissions/history/e1/undo', {
+    expect(apiCallMock).toHaveBeenLastCalledWith('POST', '/api/permissions/history/e1/reversal', {
       force: true,
     });
   });

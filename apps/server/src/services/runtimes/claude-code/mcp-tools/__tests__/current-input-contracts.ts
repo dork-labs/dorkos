@@ -62,10 +62,16 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // gate onto the registry (C9a, DOR-5482); none has a default.
         // +4 relevant/ordinary/inSession/external for the four core tools, likewise (C9b-2,
         // DOR-5483); none has a default.
-        relevant: 146,
-        ordinary: 134,
-        inSession: 133,
-        external: 101,
+        // +4 relevant/ordinary/inSession/external for the four chat-connection tools, likewise
+        // (C9b-3), +2 for the two trace tools (C9b-4) and +8 for the eight agent directory
+        // tools (C9b-5), +3 for the account tools and create_agent (C9b-6) and +6 for the mini
+        // app builder tools (C9b-7); none has a default.
+        // +6 relevant/ordinary/inSession and +4 external for the relay messaging and chat route
+        // tools (C9b-8), two of them in session only; none has a default.
+        relevant: 175,
+        ordinary: 163,
+        inSession: 162,
+        external: 128,
         private: 12,
         defaultNodes: 38,
         topDefaultFields: 24,

@@ -208,4 +208,23 @@ describe('ports and composition roots', { timeout: LINT_TIMEOUT_MS }, () => {
     );
     expect(portLeak(`${SERVER}${PORT}`, './registry.js')).toBeNull();
   });
+
+  it('the member gate is a port; its table and the member-checks barrel are not', async () => {
+    // Purpose: fails if a domain could reach the named-action table or the directory's
+    // composition without the gate, or the gate could import a domain (member-checks G5).
+    const gate =
+      "import { memberMay } from '../core/member-checks/member-gate.js';\nexport const m = memberMay;";
+    expect(await boundary(from, gate)).toEqual([]);
+    for (const other of ['named-actions', 'index', 'private-space-directory']) {
+      const code = `import * as x from '../core/member-checks/${other}.js';\nexport const y = x;`;
+      expect((await boundary(from, code)).map(pairOf)).toEqual([
+        `${NEW_DOMAIN} -> core/member-checks`,
+      ]);
+    }
+    const GATE = 'src/services/core/member-checks/member-gate.ts';
+    expect(portLeak(`${SERVER}${GATE}`, '../auth/index.js')).toBe(
+      'core/member-checks -> core/auth'
+    );
+    expect(portLeak(`${SERVER}${GATE}`, './named-actions.js')).toBeNull();
+  });
 });

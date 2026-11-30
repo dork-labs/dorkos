@@ -22,7 +22,7 @@ import {
 import { createCapabilityAttributionObserver } from '../../../core/agent-identity/capability-attribution.js';
 import { tasksAgentToolsDomain } from '../task-agent-capabilities.js';
 import { getTasksTools, type TaskToolDefinition } from '../task-tool-definitions.js';
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 
 /** Who calls, and over which server. */
 export interface TaskToolCaller {

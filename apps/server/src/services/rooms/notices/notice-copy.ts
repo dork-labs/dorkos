@@ -93,7 +93,7 @@ export function buildBudgetNotice(scope: BudgetRefusalScope = 'room'): RoomEntry
  * LIVE lane may say more, because it resolves the room per reader against the
  * rooms that reader can already see.
  */
-export type BusyContext = 'held-too-long' | 'retrying' | 'gave-up' | 'unknown';
+export type BusyContext = 'held-too-long' | 'unknown';
 
 /**
  * Every busy context there is, so the damping key can enumerate them.
@@ -105,8 +105,6 @@ export type BusyContext = 'held-too-long' | 'retrying' | 'gave-up' | 'unknown';
  */
 export const BUSY_CONTEXTS = Object.keys({
   'held-too-long': true,
-  retrying: true,
-  'gave-up': true,
   unknown: true,
 } satisfies Record<BusyContext, true>) as BusyContext[];
 
@@ -146,12 +144,6 @@ export function buildBusyNotice(
 const BUSY_LINES: Record<BusyContext, (agentName: string) => string> = {
   'held-too-long': (agentName) =>
     `${agentName} has been working in another chat for a long time, so it hasn't got to your message yet. It will read it the next time it picks up work here.`,
-  // The room retries a busy launch on its own (DOR-2823), so this line is true
-  // when it is written: nobody has to send anything again.
-  retrying: (agentName) =>
-    `${agentName} is busy in its own chat. It will answer here when it's free.`,
-  'gave-up': (agentName) =>
-    `${agentName} stayed busy for about two hours, so it didn't answer here. Send your message again when it's free.`,
   unknown: (agentName) =>
     `${agentName} was busy in its own chat, so it didn't answer here. It will read your message the next time it picks up work in this room.`,
 };

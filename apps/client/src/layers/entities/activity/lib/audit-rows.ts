@@ -14,13 +14,16 @@ import type { ActivityRowItem, ActorType } from '../model/activity-types';
  * The actor pill an audit actor wears.
  *
  * `external` is a person reaching this install from outside (Telegram, Slack),
- * so they wear a person's pill under their own name.
+ * so they wear a person's pill under their own name. A `program` (a per-user
+ * API key) is never the person: it wears the pill a program wears in the feed,
+ * under the program's own name.
  */
 const ACTOR_TYPE: Record<AuditActorKind, ActorType> = {
   person: 'user',
   external: 'user',
   agent: 'agent',
   system: 'system',
+  program: 'system',
 };
 
 /**
