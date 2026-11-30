@@ -60,6 +60,20 @@ const anyExtensionFromPlugin =
     );
   };
 
+/**
+ * Whether any kind of chat connection on a page came with a plugin, not with DorkOS: its setup
+ * words (descriptions, help, guides) are the plugin author's.
+ */
+const anyConnectionKindFromPlugin: ReturnsOutsideText = (returned) => {
+  const entries = (returned as { entries?: unknown } | null)?.entries;
+  return (
+    Array.isArray(entries) &&
+    entries.some(
+      (entry) => (entry as { manifest?: { builtin?: unknown } } | null)?.manifest?.builtin !== true
+    )
+  );
+};
+
 /** Whether a page holds any row under `key`: each one a plugin's own display text. */
 const anyRow =
   (key: string): ReturnsOutsideText =>
@@ -205,6 +219,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // `list_extensions` does, and every waiting set is a plugin's.
   'extensions.list': anyExtensionFromPlugin('extensions'),
   'extensions.list_approval_sets': anyRow('sets'),
+  // The kinds of chat connection on `/api/relay` (DOR-4978): one a plugin brought marks.
+  'relay.list_connection_kinds': anyConnectionKindFromPlugin,
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
   'operator.activity_list': 'local',
   'operator.config_get': 'local',
@@ -268,6 +284,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.remove': 'local',
   'extensions.forget_approval': 'local',
   'extensions.restart': 'local',
+  // The chat-connection setup reads (DOR-4978): settings with secrets masked, statuses and
+  // routes, as `relay_list_adapters` reads them.
+  'relay.list_connections': 'local',
+  'relay.get_connection': 'local',
+  'relay.list_chat_routes': 'local',
+  'relay.get_chat_route': 'local',
   // Where network access stands (DOR-4978): this computer's own setting and addresses.
   'lan-access.status': 'local',
   // Where remote access stands (DOR-4978): this computer's own setting and address.

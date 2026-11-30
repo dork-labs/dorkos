@@ -130,28 +130,11 @@ describe('the client build behind the chain', () => {
    * were the `max-age=0` default before.
    */
   describe('cache headers', () => {
-    it('never stores the shell served at /', async () => {
-      const res = await request(fixtureServer).get('/');
+    // The deep-link fallback and the hashed bundle are pinned in the 404 block above.
+    it.each(['/', '/index.html'])('never stores the shell served at %s', async (url) => {
+      const res = await request(fixtureServer).get(url);
       expect(res.status).toBe(200);
       expect(res.headers['cache-control']).toBe('no-store');
-    });
-
-    it('never stores the shell requested by name', async () => {
-      const res = await request(fixtureServer).get('/index.html');
-      expect(res.status).toBe(200);
-      expect(res.headers['cache-control']).toBe('no-store');
-    });
-
-    it('never stores the shell served through the deep-link fallback', async () => {
-      const res = await request(fixtureServer).get('/agents/deep/route');
-      expect(res.status).toBe(200);
-      expect(res.headers['cache-control']).toBe('no-store');
-    });
-
-    it('caches a content-hashed bundle for a year, immutably', async () => {
-      const res = await request(fixtureServer).get(`/assets/${HASHED_ASSET}`);
-      expect(res.status).toBe(200);
-      expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     });
 
     it('leaves unhashed root files (favicon) on the revalidating default', async () => {

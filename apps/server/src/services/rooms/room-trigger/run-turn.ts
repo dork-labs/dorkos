@@ -29,13 +29,17 @@ import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
 
-/** The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope. */
+/**
+ * The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope.
+ *
+ * @returns How the turn ended for the room: `busy` when its run is back in line.
+ */
 export async function runOneInDispatch(
   self: RoomTriggerDispatcher,
   room: Room,
   entry: RoomEntry,
   target: TriggerTarget
-): Promise<void> {
+): Promise<ClaimOutcome> {
   const key = agentKey(room.id, target.authorId);
   recordDispatchStart({
     dispatchId: target.dispatchId,
@@ -70,10 +74,10 @@ export async function runOneInDispatch(
       // The same value reaches the runner as `cwd` a few lines down.
       cwd,
       entry,
-      working: self.workingIn(room.id),
-      // The cursor as it stood before the claim moved it. The stored row has
-      // already advanced past this entry, so reading it here would describe
-      // an empty window every time (room-participation spec §8.3).
+      working: self.workingFor(room.id),
+      // The cursor as it stood when the turn was claimed. The run moves the
+      // stored row past this entry at `started`, so reading it later would
+      // describe an empty window (room-participation spec §8.3).
       lastReadSeq: target.lastReadSeq,
       // Both halves of what is left to spend, resolved together so they can
       // never disagree about whether anything is counting.
@@ -123,6 +127,7 @@ export async function runOneInDispatch(
       sessionId: target.sessionId,
       ...launch,
       entry,
+      ...(target.port ? { runId: target.port.runId, handOver: target.port.handOver } : {}),
       ...(turnStarter !== undefined ? { turnStarter } : {}),
       // Over EVERY message the turn answers: a gathered burst that mixes a
       // stranger and a person is external if any author is.
@@ -194,13 +199,9 @@ export async function runOneInDispatch(
       },
     });
 
-    // A REFUSAL IS NOT A READING. The claim moved this agent's cursor to the
-    // triggering entry on the assumption that the turn would be SHOWN what sits
-    // behind it — but `busy` is the runner declining before any model ran, so
-    // nothing was shown and nothing was read. Left forward, the whole backlog
-    // is permanently invisible, and the notice this outcome writes ("send it
-    // again when Ana is free") invites a message that would land ABOVE the
-    // advanced cursor and arrive with no context at all.
+    // A REFUSAL IS NOT A READING. `busy` is the runner declining before any
+    // model ran, so nothing was shown and nothing was read: a cursor that moved
+    // anyway goes back, or the whole backlog behind it would be invisible.
     if (result.unanswered === 'busy') self.rewindClaimCursor(room, entry, target);
     // Anything but a busy refusal launched on this session, so a moved seat's
     // one-shot launch is spent.
@@ -338,6 +339,7 @@ export async function runOneInDispatch(
     // above declines to arm the late delivery.
     self.forgetHalt(target.dispatchId);
   }
+  return outcome;
 }
 
 /**

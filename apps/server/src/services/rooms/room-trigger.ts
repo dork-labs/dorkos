@@ -94,22 +94,19 @@
  *    §10.4). Between a post and a turn sits `room-collect.ts`: messages for one
  *    `(room, agent)` pair gather for `rooms.collectDebounceMs` and become ONE
  *    turn, and a message that lands while the agent is already working here is
- *    held rather than refused — the claim's release runs a turn for it, framed
- *    as having arrived while the agent was working. Three people talking at once
+ *    held rather than refused — it waits as a saved run and goes when the
+ *    turn's slot frees, framed as having arrived while the agent was working. Three people talking at once
  *    get one considered answer instead of three rushed ones, and the running
  *    turn is never cancelled or re-prompted.
  *
  *    **The other ceiling holds too, and no longer refuses** (ADR 260818-234541,
  *    which amends 260726-170125 on exactly this point). An agent working in
  *    another room is working in another checkout, so no second turn starts —
- *    but the message is kept, the blocking claim's release re-arms every room
- *    waiting on that working directory, and the turn runs in the room that
- *    ASKED. Neither hold is a queue: what is stored is what the agent has not
- *    read yet, rather than a plan for a turn that is already scheduled. What a
- *    cross-room hold adds is a promise to a person, and it is made only on the
- *    room's ephemeral lane — which dies with the process that could keep it, so
- *    a restart cannot leave a durable line saying an answer is coming when none
- *    is.
+ *    but the message is kept as a waiting run, the blocking turn's freed slot
+ *    wakes every run waiting on that agent, and the turn runs in the room that
+ *    ASKED (T10b). What a cross-room hold adds is a promise to a person, made
+ *    on the room's ephemeral lane: the run survives a restart, and its held
+ *    indicator is restated from the slots when they are rebuilt.
  *
  * 7. **Stopping is a control action, and it is the one thing here that is not
  *    a reaction to a message.** {@link RoomTriggerDispatcher.halt} interrupts
@@ -144,7 +141,6 @@ import { runInDispatch } from '../../lib/dispatch-context.js';
 import { type RoutedEntry, type RoutingVerdict } from './response-gate/routing-rules.js';
 import {
   agentKey,
-  claimBusyWith,
   claimedAgentPaths,
   claimsWorkingIn,
   deepestClaimOf,
@@ -152,7 +148,6 @@ import {
   describeHolds,
   type ActiveClaim,
   type ActiveClaimView,
-  type ClaimBusy,
   type ClaimOutcome,
   type HeldRecord,
   type HoldEnd,
@@ -160,7 +155,10 @@ import {
   type TriggerTarget,
 } from './room-claims.js';
 import { type CascadeDecision, type CascadeRefusalReason } from './cascade-guard.js';
-import { RoomCollector, type CollectedTrigger, type RoomCollection } from './room-collect.js';
+import type { CollectedTrigger, RoomCollection } from './room-collect.js';
+import { RoomSlots, type SlotBusy } from './limits/room-slots.js';
+import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
+import type { RoomHold, RoomLine } from '../runs/index.js';
 import { nameForAgents } from './room-context.js';
 import { resolveRoomTurnPlace, type RoomTurnPlace } from './repo/room-turn-place.js';
 import { RoomNoticeLog, type CascadeStamp, type RoomTurnUnanswered } from './notices/notice-log.js';
@@ -171,6 +169,7 @@ import { nothingDispatched, type TriggerCandidate } from './room-trigger/candida
 import * as candidates from './room-trigger/candidates.js';
 import * as batchRouting from './room-trigger/batch-routing.js';
 import * as claimCollected from './room-trigger/claim-collected.js';
+import * as waitingRuns from './room-trigger/waiting-runs.js';
 import * as runTurn from './room-trigger/run-turn.js';
 import * as delivery from './room-trigger/deliver.js';
 import * as aside from './room-trigger/aside.js';
@@ -265,11 +264,10 @@ export class RoomTriggerDispatcher {
    * and the peek already has a row for it. A second indicator under the same
    * author would draw one agent twice.
    *
-   * Process memory, like the claim it waits behind. A restart forgets it, the
-   * message stays behind the agent's read cursor and reaches it on the next turn
-   * as ambient context, and nothing durable was ever written that a restart could
-   * make untrue — see `.claude/rules/room-conduct.md` on why a room trigger is
-   * never a durable queue row.
+   * Process memory, a view of a waiting run (T10b), which is what survives a
+   * restart; nothing durable is written here that a restart could make untrue —
+   * see `.claude/rules/room-conduct.md` on why a room trigger is never a
+   * durable queue row.
    */
   readonly held = new Map<string, HeldRecord>();
 
@@ -366,16 +364,46 @@ export class RoomTriggerDispatcher {
   readonly notices: RoomNoticeLog;
 
   /**
-   * What each agent has been asked in each room and not yet answered (RP8).
-   *
-   * The one thing between a message and a turn. Everything else in this class
-   * asks "may this run"; this one asks "is the room finished talking", which is
-   * why it is a separate object rather than another map beside
-   * {@link RoomTriggerDispatcher.claimed} — the two are read at different
-   * moments and mean opposite things, and a collection is emphatically NOT a
-   * claim: nothing is running for one.
+   * The two ceilings, as slots (T10b): a room and member's hold, and an agent's
+   * places across its rooms. Admission takes a trigger's at its `go` through
+   * this seat (`runs/room-admission.ts`); an aside takes one with its claim.
    */
-  readonly collector: RoomCollector;
+  readonly slots: RoomSlots;
+
+  /**
+   * The turn port's room line, once startup connected it
+   * ({@link RoomTriggerDispatcher.connect}): what each agent has been asked in
+   * each room and not yet answered (RP8) is a waiting run there, not memory.
+   */
+  line: RoomLine | undefined;
+
+  /** The waiting runs this process saved and still owes {@link RoomTriggerDispatcher.idle}. */
+  readonly owed = new Set<string>();
+
+  /**
+   * The ended runs already heard (`heardRun`), newest last, so the frame's close
+   * and the run watch hearing one ending write its line once. Kept to the last
+   * `HEARD_KEPT` (`waiting-runs.ts`): an ending is heard within moments of itself.
+   */
+  readonly heard = new Set<string>();
+  /**
+   * The `(room, agent)` keys a waiting run went back in line on, because the
+   * member's last frame still held the claim (`waiting-runs.ts`): that claim's
+   * release wakes the line, whatever its outcome.
+   */
+  readonly bounced = new Set<string>();
+  /** The runs whose turn's frame is open here, built and not yet over. */
+  readonly frames = new Set<string>();
+
+  /**
+   * The members whose run picked its trigger in the same moment as a turn let
+   * go here, and has not claimed yet, by run id: as one sweep claimed every batch
+   * that closed together, the turn's context names them as working too.
+   */
+  readonly comingUp = new Map<string, RoomWorkingClaim>();
+
+  /** Each built run's runner, waiting to hear what the computer face answered. */
+  readonly letGos = new Map<string, (answer: HandOverNowAnswer) => void>();
 
   /**
    * In-flight work, so {@link RoomTriggerDispatcher.idle} can wait it out.
@@ -394,15 +422,87 @@ export class RoomTriggerDispatcher {
       authors: deps.authors,
       nameForAgents: (authorId) => nameForAgents(deps, authorId, { sentenceStart: true }),
     });
-    this.collector = new RoomCollector({
-      window: deps.collect,
-      run: (batch) => this.runCollected(batch),
-    });
     this.receipts = new TurnReceipts({
       ...(deps.markReceipt ? { markReceipt: deps.markReceipt.bind(deps) } : {}),
-      lastReadSeq: (roomId, authorId) =>
-        deps.store.listMembers(roomId).find((m) => m.authorId === authorId)?.lastReadSeq ?? -1,
     });
+    this.slots = new RoomSlots({
+      places: deps.maxConcurrentTurnsPerAgent,
+      freed: (holder) => this.slotFreed(holder.agentPath),
+      taken: (holder) => holds.restateHolds(this, holder.agentPath),
+      waiting: (run, hold, reason) => waitingRuns.waitedOn(this, run, hold, reason),
+    });
+  }
+
+  /**
+   * Connect the turn port's room line (T10b): this dispatcher becomes the word
+   * source of room triggers' runs and hears them end. Startup calls it once the
+   * run record exists, and registers {@link RoomTriggerDispatcher.slots} as the
+   * seat admission asks.
+   *
+   * @param line - The run record's room line.
+   * @returns Disconnect.
+   */
+  connect(line: RoomLine): () => void {
+    this.line = line;
+    const stopSource = line.registerSource({
+      read: () => undefined,
+      build: (_id, run, start) =>
+        start.roomTrigger
+          ? waitingRuns.letGo(this, run, start.roomTrigger)
+          : Promise.resolve({ kind: 'nothing', why: 'start_lost' }),
+      handed: (_id, run, result) => waitingRuns.heardHandOver(this, run.id, result),
+      started: (_id, run) => waitingRuns.markStarted(this, run),
+    });
+    const stopWatch = line.watch((run) => waitingRuns.heardRun(this, run));
+    return () => {
+      stopSource();
+      stopWatch();
+      if (this.line === line) this.line = undefined;
+    };
+  }
+
+  /**
+   * A waiting run is no longer owed here: settle the credit it took, once.
+   *
+   * @param runId - The run.
+   */
+  settleRun(runId: string): void {
+    if (this.owed.delete(runId)) this.settleOne();
+  }
+
+  /**
+   * A slot freed: the runs waiting on one go now, and the rooms still waiting
+   * on this agent say who is in the way.
+   *
+   * @param agentPath - The agent whose slot freed.
+   */
+  slotFreed(agentPath: string): void {
+    this.line?.wake();
+    holds.restateHolds(this, agentPath);
+  }
+
+  /**
+   * Wake the runs waiting on this agent if one of its places is free: a raised
+   * `rooms.maxConcurrentTurnsPerAgent` frees one with no turn ending.
+   *
+   * @param agentPath - The agent's folder.
+   */
+  wakeIfFree(agentPath: string): void {
+    for (const record of this.held.values()) {
+      if (record.agentPath !== agentPath) continue;
+      if (this.busyWith(record.roomId, record.authorId, agentPath) === null) this.line?.wake();
+      return;
+    }
+  }
+
+  /**
+   * A waiting run's 👀 receipts come down and its held indicator resolves.
+   *
+   * @param hold - What the run held.
+   * @param reason - How the wait ended.
+   */
+  endHold(hold: RoomHold, reason: HoldEnd): void {
+    return holds.endHold(this, hold, reason);
   }
 
   /**
@@ -433,9 +533,10 @@ export class RoomTriggerDispatcher {
     // ONE clock reading for the whole message, threaded to every agent it
     // reached. See {@link CollectInput.arrivedAt}: two readings a microsecond
     // apart can straddle a millisecond boundary, and a message that addressed
-    // two agents would then be answered by them in two different sweeps — the
+    // two agents would then be answered by them in two different moments — the
     // second triggered by the first's reply rather than by the message itself.
-    const arrivedAt = Date.now();
+    // The run record's clock when there is one, which reads its deadlines.
+    const arrivedAt = this.line?.now() ?? Date.now();
     const selection = this.selectCandidates(room, entry, namedUnreachable);
     for (const candidate of selection.candidates) {
       this.collectOne(room, entry, candidate, arrivedAt);
@@ -477,36 +578,7 @@ export class RoomTriggerDispatcher {
    *   it reached.
    */
   collectOne(room: Room, entry: RoomEntry, candidate: TriggerCandidate, arrivedAt: number): void {
-    // Older waits first. A raised `rooms.maxConcurrentTurnsPerAgent` frees a
-    // slot with no turn ending, and until the next republish beat nothing has
-    // re-armed the messages already waiting for this agent — so a message sent
-    // now would take the slot ahead of one that has waited minutes. Re-arming
-    // them here, before this message is decided, puts them in the sweep first:
-    // armed from THIS message's `arrivedAt`, they are due no later than it, so
-    // they share its sweep and the sweep takes the oldest.
-    this.resumeFreedHolds(candidate.agentPath, arrivedAt);
-    const busyWith = this.busyWith(room.id, candidate.authorId, candidate.agentPath);
-    const opened = this.collector.collect({
-      room,
-      authorId: candidate.authorId,
-      agentPath: candidate.agentPath,
-      displayName: candidate.displayName,
-      entry,
-      depth: candidate.depth,
-      engaged: candidate.engaged,
-      reason: candidate.reason,
-      duringTurnHere: busyWith?.where === 'here',
-      park: busyWith !== null,
-      arrivedAt,
-    });
-    if (busyWith?.where === 'elsewhere') {
-      this.noteHold(room.id, candidate.authorId, candidate.agentPath, entry.id, busyWith);
-    }
-    // One credit per COLLECTION, taken the moment one is opened and returned by
-    // whatever settles it — the turn it produces, the refusal it earns, or the
-    // halt that drops it. Taking one per message instead would make `idle()`
-    // wait for turns that were always going to be folded into one.
-    if (opened) this.inFlight += 1;
+    waitingRuns.holdTrigger(this, room, entry, candidate, arrivedAt);
   }
 
   /**
@@ -567,19 +639,8 @@ export class RoomTriggerDispatcher {
     return candidates.headroomFor(this, roomId, depth);
   }
 
-  private runCollected(batch: RoomCollection[]): void {
-    return batchRouting.runCollected(this, batch);
-  }
-
-  gateBatch(batch: RoomCollection[]): RoomCollection[] {
-    return batchRouting.gateBatch(this, batch);
-  }
-
-  routeCollection(
-    collection: RoomCollection,
-    agentsIn: Map<string, ReadonlySet<string>>
-  ): NonNullable<RoutingVerdict> | null {
-    return batchRouting.routeCollection(this, collection, agentsIn);
+  routeCollection(collection: RoomCollection): NonNullable<RoutingVerdict> | null {
+    return batchRouting.routeCollection(this, collection);
   }
 
   routedEntry(
@@ -595,12 +656,6 @@ export class RoomTriggerDispatcher {
     collection: RoomCollection
   ): { held: CollectedTrigger; decision: CascadeDecision; index: number } | null {
     return batchRouting.chooseTrigger(this, collection);
-  }
-
-  claimCollected(
-    collection: RoomCollection
-  ): { room: Room; entry: RoomEntry; target: TriggerTarget } | null {
-    return claimCollected.claimCollected(this, collection);
   }
 
   reportGone(
@@ -824,8 +879,8 @@ export class RoomTriggerDispatcher {
    * every test green. It was measured.
    *
    * The clear is here for what changes underneath it. A claim already outlives
-   * its own turn (a late answer holds it while the collector parks the next
-   * message behind it, RP8), and the day something delivers twice under one claim
+   * its own turn (a late answer holds it while the member's next waiting run goes
+   * back in line behind it, RP8), and the day something delivers twice under one claim
    * a standing mark would swallow an answer nobody had spoken for — silently, in
    * somebody else's room. Binding the mark to one delivery makes that impossible
    * structurally, instead of by an argument about claim lifetimes that the next
@@ -884,13 +939,17 @@ export class RoomTriggerDispatcher {
    * @param entry - The entry being answered.
    * @param target - The agent answering it, carrying its own dispatch id.
    */
-  runOne(room: Room, entry: RoomEntry, target: TriggerTarget): Promise<void> {
+  runOne(room: Room, entry: RoomEntry, target: TriggerTarget): Promise<ClaimOutcome> {
     return runInDispatch({ dispatchId: target.dispatchId, origin: 'room', entryId: entry.id }, () =>
       this.runOneInDispatch(room, entry, target)
     );
   }
 
-  private runOneInDispatch(room: Room, entry: RoomEntry, target: TriggerTarget): Promise<void> {
+  private runOneInDispatch(
+    room: Room,
+    entry: RoomEntry,
+    target: TriggerTarget
+  ): Promise<ClaimOutcome> {
     return runTurn.runOneInDispatch(this, room, entry, target);
   }
 
@@ -1103,6 +1162,15 @@ export class RoomTriggerDispatcher {
     // message. Published in this order, the `done` for the hold lands first and
     // the client's store never holds both.
     this.releaseHold(key, 'started');
+    // A holder that is not a trigger's run takes its slot with its claim; a
+    // trigger's run took its own at admission's `go`.
+    if (claim.aside) {
+      this.slots.take(claim.dispatchId, {
+        roomId: claim.roomId,
+        authorId: claim.authorId,
+        agentPath: claim.agentPath,
+      });
+    }
     this.claimed.set(key, claim);
     this.publishPresence(claim, 'working');
     this.publishWorkingCount(claim.roomId, before);
@@ -1145,7 +1213,7 @@ export class RoomTriggerDispatcher {
     authorId: string,
     agentPath: string,
     entryId: string,
-    busy: ClaimBusy
+    busy: SlotBusy
   ): void {
     return holds.noteHold(this, roomId, authorId, agentPath, entryId, busy);
   }
@@ -1158,24 +1226,13 @@ export class RoomTriggerDispatcher {
     return holds.releaseHold(this, key, reason);
   }
 
-  resumeElsewhere(agentPath: string, from?: number): void {
-    return holds.resumeElsewhere(this, agentPath, from);
-  }
-
-  resumeFreedHolds(onlyPath?: string, from?: number): void {
-    return holds.resumeFreedHolds(this, onlyPath, from);
-  }
-
-  expireHolds(): void {
-    return holds.expireHolds(this);
-  }
-
   /**
    * Put one room's waiting message at the front of that agent's queue.
    *
-   * The whole body of `POST /api/rooms/:id/holds/:authorId/promote`. It reorders
-   * and never preempts: the blocking turn is untouched, and a promoted hold still
-   * waits for the agent to be free.
+   * The whole body of `POST /api/rooms/:id/holds/:authorId/promote`: the
+   * member's waiting run moves to the front of the agent's line (`agent_place`,
+   * T10b). It reorders and never preempts: the blocking turn is untouched, and a
+   * promoted run still waits for the agent to be free.
    *
    * @param roomId - The room asking to be answered first.
    * @param authorId - The agent it is waiting on.
@@ -1183,8 +1240,9 @@ export class RoomTriggerDispatcher {
    *   than an error.
    */
   promoteHold(roomId: string, authorId: string): boolean {
-    if (!this.held.has(agentKey(roomId, authorId))) return false;
-    return this.collector.promote(roomId, authorId);
+    const run = this.line?.latestFor(roomId, authorId);
+    if (run?.status !== 'queued') return false;
+    return this.line?.answerHereFirst(run.id) ?? false;
   }
 
   /**
@@ -1250,18 +1308,6 @@ export class RoomTriggerDispatcher {
     return holds.heldBehind(this, record);
   }
 
-  settleCollection(collection: RoomCollection, reason: HoldEnd): void {
-    return holds.settleCollection(this, collection, reason);
-  }
-
-  retryWhenFree(room: Room, entry: RoomEntry, target: TriggerTarget): boolean {
-    return holds.retryWhenFree(this, room, entry, target);
-  }
-
-  retryNow(roomId: string, entryId: string, target: TriggerTarget): void {
-    return holds.retryNow(this, roomId, entryId, target);
-  }
-
   private republishPresence(): void {
     return claims.republishPresence(this);
   }
@@ -1276,6 +1322,24 @@ export class RoomTriggerDispatcher {
     outcome?: 'answered' | 'silent'
   ): void {
     return claims.publishPresence(this, claim, state, outcome);
+  }
+
+  /**
+   * Who a turn's context says is working here: the claims, and the members whose
+   * run came due in the same moment and is about to claim ({@link comingUp}).
+   *
+   * @param roomId - The room being described.
+   */
+  workingFor(roomId: string): RoomWorkingClaim[] {
+    const working = this.workingIn(roomId);
+    const named = new Set(working.map((claim) => claim.authorId));
+    for (const [runId, soon] of this.comingUp) {
+      const hold = this.line?.holdOf(runId);
+      if (hold?.roomId !== roomId || named.has(soon.authorId)) continue;
+      working.push(soon);
+      named.add(soon.authorId);
+    }
+    return working;
   }
 
   /**
@@ -1405,14 +1469,8 @@ export class RoomTriggerDispatcher {
    * @returns What the room can truthfully say it is doing and the claim in the
    *   way, or `null` when it is doing nothing.
    */
-  busyWith(roomId: string, authorId: string, agentPath: string): ClaimBusy | null {
-    return claimBusyWith(
-      this.claimed,
-      roomId,
-      authorId,
-      agentPath,
-      this.deps.maxConcurrentTurnsPerAgent()
-    );
+  busyWith(roomId: string, authorId: string, agentPath: string): SlotBusy | null {
+    return this.slots.busyWith(roomId, authorId, agentPath);
   }
 
   /**
@@ -1503,19 +1561,10 @@ export class RoomTriggerDispatcher {
    * 2. **The notice is written before the claim is released.** Releasing
    *    publishes `done`, and an indicator that vanishes ahead of the entry
    *    explaining it is a room going quiet for no visible reason.
-   * 3. **The collection is dropped before the claim is released.** Be exact
-   *    about this one, because the tempting version of the comment overstates
-   *    it: releasing a claim resumes a held collection by arming a
-   *    `setTimeout(0)`, and nothing in THIS method awaits after the release — so
-   *    a drop moved below it would still delete the collection before any sweep
-   *    could run, and every test here stays green. It was measured. The order is
-   *    defence in depth for what changes underneath it: `halt` already awaits an
-   *    interrupt per claim between its own release calls, which is where the
-   *    same mistake really does answer the messages the person pressed Stop
-   *    over, and the day anything is awaited below the release here this method
-   *    inherits that. `room-per-agent-stop.test.ts` pins the drop as happening
-   *    while the claim is still held, so a future `await` cannot silently
-   *    reorder it.
+   * 3. **The waiting run is taken back before the claim is released**, so the
+   *    claim's release, which wakes the line, can never let it go and answer
+   *    the messages the person pressed Stop over. `room-per-agent-stop.test.ts`
+   *    pins the order.
    *
    * Nothing here reads any other key. The other agents' claims and collections
    * are never enumerated, which is what makes "the others keep working" a
@@ -1523,10 +1572,10 @@ export class RoomTriggerDispatcher {
    *
    * **A HELD agent can be stopped too**, and it is the same act at a smaller
    * scope: nothing is running here to interrupt, so what the person stops is
-   * this conversation waiting. The dropped collection goes through
-   * {@link RoomTriggerDispatcher.settleCollection}, so its held indicator is
-   * released rather than standing until the next republish tick, and the room
-   * writes the `unstarted` line. The turn in the room that was in the way is
+   * this conversation waiting. Its waiting run is taken back
+   * ({@link RoomTriggerDispatcher.endHold}), so its held indicator is released
+   * rather than standing until the next republish tick, and the room writes
+   * the `unstarted` line. The turn in the room that was in the way is
    * NOT touched — that is the refusal `specs/room-hold-when-busy` was right to
    * make, and `Open where it's working` is still the one-click path to it.
    *

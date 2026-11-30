@@ -31,6 +31,7 @@ import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import { setTurnPreparer } from '../../session/turn-port/preparers.js';
 import {
   getRunRecord,
+  setRoomSlotSeat,
   handOverTurn,
   installRunRecord,
   turnPort,
@@ -154,6 +155,7 @@ export function useRealRoomTurnDoor(): RealDoor {
     setTurnPreparer('room-files', undefined);
     resetMessageDispatcher();
     uninstallRunRecord();
+    setRoomSlotSeat(undefined);
     setMessageQueueStore(undefined);
     clearTestHomes();
   });

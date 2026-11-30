@@ -92,6 +92,7 @@ export function toRun(row: TurnRunRow): TurnRun {
     continuesRunId: row.continuesRunId,
     queueMessageId: row.queueMessageId,
     sourceRef: row.sourceRef,
+    agentPlace: row.agentPlace,
     notAfter: row.notAfter,
     warnings: parseWarnings(row.warningsJson),
     runtime: row.runtime,

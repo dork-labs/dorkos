@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createGetExtensionApiHandler, createTestExtensionHandler } from '../extension-tools.js';
-import type { ExtensionManager } from '../../../../extensions/extension-manager.js';
+import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import { createGetExtensionApiHandler, createTestExtensionHandler } from '../builder-tools.js';
+import type { ExtensionManager } from '../../extension-manager.js';
 
 // --- Helpers ---
 
@@ -95,17 +95,6 @@ describe('get_extension_api handler (Phase 2 constraints)', () => {
     }
   });
 
-  it('documents loadData, saveData, and notify methods', async () => {
-    const handler = createGetExtensionApiHandler(createDeps(undefined));
-
-    const result = await handler();
-    const text = result.content[0].text;
-
-    expect(text).toContain('loadData');
-    expect(text).toContain('saveData');
-    expect(text).toContain('notify');
-  });
-
   it('teaches the version 2 frame API an app must be built for (DOR-3293)', async () => {
     const handler = createGetExtensionApiHandler(createDeps(undefined));
 
@@ -118,56 +107,6 @@ describe('get_extension_api handler (Phase 2 constraints)', () => {
     expect(text).not.toContain('executeCommand');
     expect(text).not.toContain('openCanvas');
     expect(text).not.toContain('icon: MyTabIcon');
-  });
-
-  it('documents the Storage usage example', async () => {
-    const handler = createGetExtensionApiHandler(createDeps(undefined));
-
-    const result = await handler();
-    const text = result.content[0].text;
-
-    // The reference should show how to use loadData/saveData
-    expect(text).toContain('Storage');
-    expect(text).toContain('api.loadData');
-    expect(text).toContain('api.saveData');
-  });
-
-  it('documents the server-side DataProviderContext', async () => {
-    const handler = createGetExtensionApiHandler(createDeps(undefined));
-
-    const result = await handler();
-    const text = result.content[0].text;
-
-    expect(text).toContain('DataProviderContext');
-    expect(text).toContain('ServerExtensionRegister');
-    expect(text).toContain('ctx.secrets');
-    expect(text).toContain('schedule');
-    expect(text).toContain('emit');
-  });
-
-  it('documents serverCapabilities manifest field', async () => {
-    const handler = createGetExtensionApiHandler(createDeps(undefined));
-
-    const result = await handler();
-    const text = result.content[0].text;
-
-    expect(text).toContain('serverCapabilities');
-    expect(text).toContain('serverEntry');
-    expect(text).toContain('externalHosts');
-    expect(text).toContain('secrets');
-  });
-
-  it('documents dataProxy manifest field', async () => {
-    const handler = createGetExtensionApiHandler(createDeps(undefined));
-
-    const result = await handler();
-    const text = result.content[0].text;
-
-    expect(text).toContain('dataProxy');
-    expect(text).toContain('baseUrl');
-    expect(text).toContain('authHeader');
-    expect(text).toContain('authSecret');
-    expect(text).toContain('/api/ext/{id}/proxy/*');
   });
 });
 

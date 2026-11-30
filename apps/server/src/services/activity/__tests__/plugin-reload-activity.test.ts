@@ -56,64 +56,24 @@ describe('createPluginReloadActivityWriter', () => {
     });
   });
 
-  it('says a reload the runtime finally applied for nothing cost nothing', () => {
+  it.each([
+    // A reload the runtime finally applied for nothing cost nothing.
+    ['cache-cold', 7 * 60_000, 'Switched on new plugins in a chat once it was free, 7 min later'],
+    // A real wait never rounds down to zero minutes.
+    ['ceiling', 900, 'Switched on new plugins in a chat after waiting 1 min for a quiet moment'],
+    // A reload paid at the ceiling is never called free.
+    [
+      'ceiling',
+      15 * 60_000,
+      'Switched on new plugins in a chat after waiting 15 min for a quiet moment',
+    ],
+    ['hand-triggered', 60_000, 'Switched on new plugins in a chat because you asked for them now'],
+  ] as const)('words a deferred reload released by %s after %i ms', (release, heldMs, summary) => {
     const { service, emit } = fakeActivity();
 
-    createPluginReloadActivityWriter(service)({
-      ...BASE,
-      deferred: true,
-      heldMs: 7 * 60_000,
-      release: 'cache-cold',
-    });
+    createPluginReloadActivityWriter(service)({ ...BASE, deferred: true, heldMs, release });
 
-    expect(emit.mock.calls[0]?.[0].summary).toBe(
-      'Switched on new plugins in a chat once it was free, 7 min later'
-    );
-  });
-
-  it('never rounds a real wait down to zero minutes', () => {
-    const { service, emit } = fakeActivity();
-
-    createPluginReloadActivityWriter(service)({
-      ...BASE,
-      deferred: true,
-      heldMs: 900,
-      release: 'ceiling',
-    });
-
-    expect(emit.mock.calls[0]?.[0].summary).toContain('1 min');
-  });
-
-  it('does not claim a reload paid at the ceiling was free', () => {
-    const { service, emit } = fakeActivity();
-
-    createPluginReloadActivityWriter(service)({
-      ...BASE,
-      deferred: true,
-      heldMs: 15 * 60_000,
-      release: 'ceiling',
-    });
-
-    const summary = emit.mock.calls[0]?.[0].summary as string;
-    expect(summary).toBe(
-      'Switched on new plugins in a chat after waiting 15 min for a quiet moment'
-    );
-    expect(summary).not.toContain('free');
-  });
-
-  it('says a hand-triggered reload was asked for, not waited out', () => {
-    const { service, emit } = fakeActivity();
-
-    createPluginReloadActivityWriter(service)({
-      ...BASE,
-      deferred: true,
-      heldMs: 60_000,
-      release: 'hand-triggered',
-    });
-
-    expect(emit.mock.calls[0]?.[0].summary).toBe(
-      'Switched on new plugins in a chat because you asked for them now'
-    );
+    expect(emit.mock.calls[0]?.[0].summary).toBe(summary);
   });
 
   it('records an unknown conversation size as unknown, not as zero', () => {

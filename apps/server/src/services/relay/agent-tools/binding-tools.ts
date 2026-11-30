@@ -1,9 +1,17 @@
-import { tool } from '@anthropic-ai/claude-agent-sdk';
+/**
+ * The four chat route tools' handlers and words (`binding_list`,
+ * `binding_create`, `binding_delete`, `binding_list_sessions`), as plain
+ * functions the capabilities in `./relay-message-capabilities.ts` run (spec
+ * `computer-side-starts-alone` §5.1, C9b). They left Claude Code's folder; the
+ * session-visibility read comes through `AgentToolDeps.relayReach`, and with
+ * nothing wired `binding_list_sessions` refuses.
+ *
+ * @module services/relay/agent-tools/binding-tools
+ */
 import { z } from 'zod';
-import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { jsonContent } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { readableSessionIds } from '../../../audit/session-visibility.js';
-import type { AuditReader } from '../../../audit/visibility.js';
+import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import type { AuditReader } from '../../audit/visibility.js';
 
 /**
  * Who reads a binding session's id: an agent this server cannot name, since
@@ -42,18 +50,39 @@ export function createBindingCreateHandler(deps: AgentToolDeps) {
   }) => {
     const err = requireBindingStore(deps);
     if (err) return err;
+    const reach = deps.relayReach;
+    if (!reach) {
+      return jsonContent(
+        { error: 'The relay tools have nothing wired to reach.', code: 'RELAY_UNWIRED' },
+        true
+      );
+    }
+    const request = {
+      adapterId: args.adapterId,
+      agentId: args.agentId,
+      sessionStrategy: (args.sessionStrategy ?? 'per-chat') as
+        'per-chat' | 'per-user' | 'stateless',
+      label: args.label ?? '',
+      ...(args.chatId && { chatId: args.chatId }),
+      ...(args.channelType && {
+        channelType: args.channelType as 'dm' | 'group' | 'channel' | 'thread',
+      }),
+    };
+    // Judged by the HTTP door's own rule (`bindingCreateRaises`). This input has no field
+    // that raises, so today it never does; a create that did would need the owner's
+    // confirm in the app, which no agent card stands in for, so it is refused.
+    if (reach.bindingCreateRaises(request)) {
+      return jsonContent(
+        {
+          error:
+            'This chat route would start looser than a new route. A person sets that up in the app.',
+          code: 'ROUTE_NEEDS_OWNER',
+        },
+        true
+      );
+    }
     try {
-      const binding = await deps.bindingStore!.create({
-        adapterId: args.adapterId,
-        agentId: args.agentId,
-        sessionStrategy: (args.sessionStrategy ?? 'per-chat') as
-          'per-chat' | 'per-user' | 'stateless',
-        label: args.label ?? '',
-        ...(args.chatId && { chatId: args.chatId }),
-        ...(args.channelType && {
-          channelType: args.channelType as 'dm' | 'group' | 'channel' | 'thread',
-        }),
-      });
+      const binding = await deps.bindingStore!.create(request);
       return jsonContent({ binding });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Create failed';
@@ -84,6 +113,13 @@ export function createBindingListSessionsHandler(deps: AgentToolDeps) {
     if (!deps.bindingStore) {
       return jsonContent({ error: 'Binding store not available', code: 'BINDINGS_DISABLED' }, true);
     }
+    const reach = deps.relayReach;
+    if (!reach) {
+      return jsonContent(
+        { error: 'The relay tools have nothing wired to reach.', code: 'RELAY_UNWIRED' },
+        true
+      );
+    }
 
     const rawSessions = args.bindingId
       ? deps.bindingRouter.getSessionsByBinding(args.bindingId).map((s) => ({
@@ -95,7 +131,7 @@ export function createBindingListSessionsHandler(deps: AgentToolDeps) {
     const adapters = deps.adapterManager?.listAdapters() ?? [];
     // A chat bridged from a chat app is a person's own: its subject is enough
     // to message them, so the session id, a handle on their history, is left out.
-    const readable = readableSessionIds(
+    const readable = reach.readableSessionIds(
       UNNAMED_AGENT,
       rawSessions.map((s) => s.sessionId)
     );
@@ -128,66 +164,43 @@ export function createBindingListSessionsHandler(deps: AgentToolDeps) {
   };
 }
 
-/**
- * The binding tool definitions: name, description, input schema, and handler.
- *
- * The single source for all of that on BOTH MCP servers. The external `/mcp`
- * server projects these through `registerFromDefinitions` rather than typing them
- * out again (DOR-499); it takes only the first three, because
- * `binding_list_sessions` is in-session-only. Unguarded on purpose — see
- * {@link getBindingTools} for the in-session guard and `mcp-server.ts` for why the
- * external server registers every tool regardless of feature flags.
- *
- * @param deps - Shared MCP tool dependencies.
- */
-export function bindingToolDefinitions(deps: AgentToolDeps) {
-  return [
-    tool('binding_list', 'List all adapter-to-agent bindings.', {}, createBindingListHandler(deps)),
-    tool(
-      'binding_create',
-      'Create a new adapter-to-agent binding. Maps an external adapter to a specific agent directory.',
-      {
-        adapterId: z.string().describe('ID of the adapter to bind'),
-        agentId: z.string().describe('Agent ID to route messages to'),
-        sessionStrategy: z
-          .string()
-          .optional()
-          .describe('Session strategy: per-chat, per-user, or stateless (default per-chat)'),
-        chatId: z.string().optional().describe('Optional chat ID for targeted routing'),
-        channelType: z
-          .string()
-          .optional()
-          .describe('Optional channel type filter: dm, group, channel, or thread'),
-        label: z.string().optional().describe('Optional human-readable label for this binding'),
-      },
-      createBindingCreateHandler(deps)
-    ),
-    tool(
-      'binding_delete',
-      'Delete an adapter-to-agent binding by ID.',
-      { id: z.string().describe('Binding UUID to delete') },
-      createBindingDeleteHandler(deps)
-    ),
-    tool(
-      'binding_list_sessions',
-      "List active chat sessions for adapter-agent bindings. Returns active chats with pre-computed relay subjects for outbound messaging. Use this to discover what channels are available for sending messages. A person's own chat lists its subject but not its session id.",
-      {
-        bindingId: z
-          .string()
-          .optional()
-          .describe('Optional binding ID to filter sessions. Omit to get all sessions.'),
-      },
-      createBindingListSessionsHandler(deps)
-    ),
-  ];
-}
+/** `binding_list`'s description, which the model reads. */
+export const BINDING_LIST_DESCRIPTION = 'List all adapter-to-agent bindings.';
 
-/**
- * The binding tools for the in-session server — only when bindingStore is provided.
- *
- * @param deps - Shared MCP tool dependencies.
- */
-export function getBindingTools(deps: AgentToolDeps) {
-  if (!deps.bindingStore) return [];
-  return bindingToolDefinitions(deps);
-}
+/** `binding_create`'s description, which the model reads. */
+export const BINDING_CREATE_DESCRIPTION =
+  'Create a new adapter-to-agent binding. Maps an external adapter to a specific agent directory.';
+
+/** `binding_delete`'s description, which the model reads. */
+export const BINDING_DELETE_DESCRIPTION = 'Delete an adapter-to-agent binding by ID.';
+
+/** `binding_list_sessions`' description, which the model reads. */
+export const BINDING_LIST_SESSIONS_DESCRIPTION =
+  "List active chat sessions for adapter-agent bindings. Returns active chats with pre-computed relay subjects for outbound messaging. Use this to discover what channels are available for sending messages. A person's own chat lists its subject but not its session id.";
+
+/** `binding_create`'s input. */
+export const BINDING_CREATE_INPUT = {
+  adapterId: z.string().describe('ID of the adapter to bind'),
+  agentId: z.string().describe('Agent ID to route messages to'),
+  sessionStrategy: z
+    .string()
+    .optional()
+    .describe('Session strategy: per-chat, per-user, or stateless (default per-chat)'),
+  chatId: z.string().optional().describe('Optional chat ID for targeted routing'),
+  channelType: z
+    .string()
+    .optional()
+    .describe('Optional channel type filter: dm, group, channel, or thread'),
+  label: z.string().optional().describe('Optional human-readable label for this binding'),
+};
+
+/** `binding_delete`'s input. */
+export const BINDING_DELETE_INPUT = { id: z.string().describe('Binding UUID to delete') };
+
+/** `binding_list_sessions`' input. */
+export const BINDING_LIST_SESSIONS_INPUT = {
+  bindingId: z
+    .string()
+    .optional()
+    .describe('Optional binding ID to filter sessions. Omit to get all sessions.'),
+};

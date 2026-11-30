@@ -151,6 +151,8 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
     for (let i = 0; i < 2000; i++) {
       if (predicate()) return;
       await vi.advanceTimersByTimeAsync(0);
+      // The run worker's idle tick is a second of this frozen clock: drive it.
+      if (i % 50 === 49) await harness.record.worker.runOnce();
     }
     throw new Error(`Did not reach: ${description}`);
   }

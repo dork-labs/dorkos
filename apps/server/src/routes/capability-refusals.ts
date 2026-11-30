@@ -35,6 +35,7 @@ import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources
 import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
 import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
 import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
+import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -342,6 +343,9 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...EXTENSION_DOOR_TOOL_REFUSALS,
   // The DorkOS account reads kept the hand routes' codes and sentences (DOR-4978).
   ...CLOUD_READ_TOOL_REFUSALS,
+  // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
+  ...RELAY_SETUP_TOOL_REFUSALS,
+  // The default agent kept its hand route's code and sentence (DOR-4978).
   ...DEFAULT_AGENT_TOOL_REFUSALS,
 };
 

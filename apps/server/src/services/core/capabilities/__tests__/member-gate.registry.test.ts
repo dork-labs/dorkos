@@ -326,14 +326,13 @@ describe('the member gate in registry.invoke', () => {
     // Purpose: fails if a hand-registered tool went around the member gate.
     setMemberDirectory(answering(GUEST).directory);
     const ran: string[] = [];
-    // A real hand tool from the shared tier table (still hand-registered after C9b-2): the guest
-    // fixture refuses every tier.
+    // The last hand tool in the shared tier table (C9b): the guest fixture refuses every tier.
     const probe: SdkMcpTool = {
-      name: 'list_extensions',
+      name: 'session_start',
       description: 'probe',
       inputSchema: {},
       handler: async () => {
-        ran.push('list_extensions');
+        ran.push('session_start');
         return { content: [{ type: 'text' as const, text: '{"ok":true}' }] };
       },
     };
@@ -389,18 +388,18 @@ describe('the member gate in registry.invoke', () => {
       // The same caller's hand tool on the outside server.
       const server = new McpServer({ name: 'dorkos', version: '0.0.0' });
       gatedToolRegistrar(server, undefined, new Set(), facts).registerTool(
-        'list_extensions',
+        'session_start',
         { description: 'probe', inputSchema: {} },
         async () => ({ content: [{ type: 'text' as const, text: '{"ok":true}' }] })
       );
       const client = new Client({ name: 'test', version: '0.0.0' });
       const [a, b] = InMemoryTransport.createLinkedPair();
       await Promise.all([client.connect(a), server.connect(b)]);
-      await client.callTool({ name: 'list_extensions', arguments: {} });
+      await client.callTool({ name: 'session_start', arguments: {} });
       await client.close();
       // And in session, where the context resolver hands the same facts to both halves.
       const probe: SdkMcpTool = {
-        name: 'list_extensions',
+        name: 'session_start',
         description: 'probe',
         inputSchema: {},
         handler: async () => ({ content: [{ type: 'text' as const, text: '{"ok":true}' }] }),

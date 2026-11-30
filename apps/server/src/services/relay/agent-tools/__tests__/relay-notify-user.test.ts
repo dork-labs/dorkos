@@ -1,34 +1,19 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createDb, notifications, runMigrations } from '@dorkos/db';
-import { NotificationStore } from '../../notifications/notification-store.js';
+import { NotificationStore } from '../../../notifications/notification-store.js';
 import {
   NotificationService,
   setNotificationService,
-} from '../../notifications/notification-service.js';
-import { createRelayNotifyUserHandler } from '../../runtimes/claude-code/mcp-tools/index.js';
-import { type AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import type { SenderIdentity } from '../../runtimes/claude-code/mcp-tools/relay-helpers.js';
+} from '../../../notifications/notification-service.js';
+import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { AdapterBindingSchema } from '@dorkos/shared/relay-schemas';
-import { resolveSenderIdentity } from '../../runtimes/claude-code/mcp-tools/relay-helpers.js';
-import { resolveAgentHome } from '../agent-identity/index.js';
-import {
-  clearTestHomes,
-  registerEveryFolderAsHome,
-  registerTestHomes,
-} from '../agent-identity/__tests__/agent-home-fixture.js';
+import { createRelayNotifyUserHandler, type SenderIdentity } from '../relay-message-tools.js';
+import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
 
-// Every scratch folder counts as a registered home here, so this suite's
-// mocked mesh decides who is an agent, as it did before homes (DOR-2355).
-beforeEach(() => registerEveryFolderAsHome());
-afterEach(() => clearTestHomes());
-
-vi.mock('../../relay/relay-state.js', () => ({ isRelayEnabled: vi.fn(() => true) }));
+vi.mock('../../relay-state.js', () => ({ isRelayEnabled: vi.fn(() => true) }));
 
 /** Server-injected identity for a registered agent (replaces the removed agentId arg). */
 const NOTIFY: SenderIdentity = { subject: 'relay.agent.ns.agent-1', agentId: 'agent-1' };
-
-/** Identity for a session that is not a registered agent (no bindings to notify through). */
-const ANON: SenderIdentity = { subject: 'relay.session.scratch' };
 
 /** A binding; `canInitiate: true` by default, the gate itself is tested below (DOR-239). */
 function makeBinding(overrides: Record<string, unknown> = {}) {
@@ -139,6 +124,7 @@ function makeMockDeps(overrides: Partial<AgentToolDeps> = {}): AgentToolDeps {
     bindingRouter: makeMockBindingRouter() as unknown as AgentToolDeps['bindingRouter'],
     adapterManager: makeMockAdapterManager() as unknown as AgentToolDeps['adapterManager'],
     bridgeStore: makeMockBridgeStore() as unknown as AgentToolDeps['bridgeStore'],
+    relayReach: createRelayToolReach(),
     ...overrides,
   };
 }
@@ -229,12 +215,6 @@ describe('relay_notify_user', () => {
     expect(data.sent).toBe(true);
     expect(data.adapterId).toBe('slack-main');
     expect(data.chatId).toBe('chat-99');
-  });
-
-  it('returns NOT_AN_AGENT when the session is not a registered agent', async () => {
-    const result = await makeHandler(makeMockDeps(), ANON)({ message: 'Hello' });
-    expect(result.isError).toBe(true);
-    expect(JSON.parse(result.content[0].text).code).toBe('NOT_AN_AGENT');
   });
 
   it('returns NO_BINDING with availableChannels, and no DM, when the named channel is not bound', async () => {
@@ -479,68 +459,6 @@ describe('relay_notify_user', () => {
       const data = JSON.parse(result.content[0].text);
       expect(data.code).toBe('INITIATE_NOT_ALLOWED');
       expect(deps.relayCore!.publish).not.toHaveBeenCalled();
-    });
-  });
-});
-
-describe('relay_notify_user, by identity anchor', () => {
-  describe('from a folder that is nobody’s home (DOR-2091, spec `agent-home-desk` §3.1)', () => {
-    // A named-agent turn can stand in a folder that resolves to no home — the
-    // operator's default folder for an agent configured `workspace.mode:
-    // 'none'`. The sender is looked up by the session's identity anchor, which
-    // carries the turn's agent there, never by that directory, which the mesh
-    // does not place. Seeded: reverting `resolveSenderIdentity` to ask the mesh
-    // about `cwd` reddens the first case; ignoring the anchor it is handed
-    // reddens the second.
-    const SHARED_DEFAULT = '/work/shared-default';
-
-    beforeEach(() => {
-      registerTestHomes(['/agents/ana', '/agents/ben']);
-    });
-
-    afterEach(() => {
-      clearTestHomes();
-    });
-
-    /** A mesh that places exactly one directory: Ana's own folder. */
-    function anaMeshDeps(): AgentToolDeps {
-      return makeMockDeps({
-        meshCore: {
-          getSubjectByPath: vi.fn((p: string) =>
-            p === '/agents/ana'
-              ? { subject: 'relay.agent.ns.agent-1', agentId: 'agent-1' }
-              : undefined
-          ),
-          get: vi.fn().mockReturnValue({ name: 'ana', displayName: 'Ana' }),
-          getProjectPath: vi.fn().mockReturnValue('/agents/ana'),
-        } as unknown as AgentToolDeps['meshCore'],
-      });
-    }
-
-    it('sends as the agent the turn is for', async () => {
-      const deps = anaMeshDeps();
-      const identity = resolveSenderIdentity(
-        deps,
-        SHARED_DEFAULT,
-        resolveAgentHome(SHARED_DEFAULT, '/agents/ana')
-      );
-      expect(identity.agentId).toBe('agent-1');
-
-      const result = await createRelayNotifyUserHandler(deps, identity)({ message: 'done' });
-      expect(JSON.parse(result.content[0].text).sent).toBe(true);
-    });
-
-    it('sends as nobody for a turn for ANOTHER agent standing in Ana’s home', async () => {
-      const deps = anaMeshDeps();
-      const identity = resolveSenderIdentity(
-        deps,
-        '/agents/ana',
-        resolveAgentHome('/agents/ana', '/agents/ben')
-      );
-      expect(identity.agentId).toBeUndefined();
-
-      const result = await createRelayNotifyUserHandler(deps, identity)({ message: 'as Ana?' });
-      expect(JSON.parse(result.content[0].text).code).toBe('NOT_AN_AGENT');
     });
   });
 });

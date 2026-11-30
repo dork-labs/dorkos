@@ -5,6 +5,7 @@
  *
  * @module services/core/capabilities/declarations/narrow-declarations
  */
+import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityWifiMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
 import { assertGateActionId } from './gate-action.js';
@@ -98,6 +99,7 @@ export function assertNarrowDeclarations(
   assertCallerBar(capability);
   assertGateActionId(capability);
   assertRequires(capability);
+  assertRaisedHintsOnly(capability);
   if (capability.cancelWindow && !CANCEL_WINDOW_CAPABILITY_IDS.has(id)) {
     throw new Error(`Capability registry: "${id}" may not declare a cancel window.`);
   }

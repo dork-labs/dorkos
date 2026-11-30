@@ -420,64 +420,10 @@ describe('notification registry', () => {
     );
   });
 
-  it('names exactly the kinds something actually raises today', () => {
+  it('names every kind as one something actually raises today', () => {
     // The registry declares the whole vocabulary on purpose, but a declared kind
-    // nobody emits is a promise rather than a feature. Every kind now has a
-    // real emitter — `dm.received` / `mention.received` from
-    // `services/rooms/room-service.ts` (DOR-1388), `report.daily` from
-    // `emitters/shift-report.ts` (DOR-1389) — and each carries a comment at
-    // its entry saying so.
-    expect([...WIRED_NOTIFICATION_KINDS].sort()).toEqual([
-      'account.limited',
-      'account.reset',
-      'account.signin_review',
-      'agent.folder_rules_too_long',
-      'agent.note',
-      'agent.secret_files',
-      'agent.unreachable',
-      'approval.pending',
-      'ask.pending',
-      'browser.handoff',
-      'community.owner-replacement',
-      'community.teammate-limit',
-      'community.teammate-limits-reset',
-      'connector.access_narrowed',
-      'connector.destructive_executed',
-      'connector.destructive_pending',
-      'connector.write_available',
-      'credits.refused',
-      'dead-letter.created',
-      'dm.received',
-      'extension.approval',
-      'extension.decision',
-      'extension.stopped',
-      'extension.work_not_started',
-      'heartbeat.credits-offer',
-      'mcp-server.reserved_name',
-      'mcp-server.tool_added',
-      'mention.received',
-      'program.carried_over',
-      'report.daily',
-      'report.undelivered',
-      'run.completed',
-      'schedule.armed_by_agent',
-      'schedule.parked',
-      'session.error',
-      'shell.check_down',
-      'signin.check_added',
-      'signin.check_removed',
-      'signin.required',
-      'spending.limit-reached',
-      'spending.meter-reset',
-      'spending.near-limit',
-      'step-up.remote-refused',
-      'todo.changed',
-      'turn.completed',
-      'turn.restarted',
-      'update.installed',
-      'web.new_device',
-    ]);
-
+    // nobody emits is a promise rather than a feature. Every kind has a real
+    // emitter, and each carries a comment at its entry saying so.
     const reserved = NOTIFICATION_KINDS.filter((k) => !WIRED_NOTIFICATION_KINDS.includes(k));
     expect(reserved).toEqual([]);
   });

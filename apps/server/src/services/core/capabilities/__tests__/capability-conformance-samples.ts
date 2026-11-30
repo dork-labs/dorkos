@@ -29,7 +29,7 @@ export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
       getTopology: () => ({ callerNamespace: '*', namespaces: [], accessRules: [] }),
     },
     adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
-    relayCore: {},
+    relayCore: { listEndpoints: () => [], getDispatchInboxTtlMs: () => 1 },
     traceStore: {
       getSpanByMessageId: () => undefined,
       getMetrics: () => ({ totalMessages: 0 }),
@@ -43,13 +43,22 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
  * parity check sees them. Kept here so the suite file stays under its line budget.
  *
- * @returns The chat, audit and pause domains' deps, each answering on its own.
+ * @returns The chat, audit, pause and chat-connection read domains' deps, each answering on its own.
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
-  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps'
+  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps' | 'relaySetupReadDeps'
 > {
   return {
+    // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
+    relaySetupReadDeps: {
+      adapterManager: {
+        listAdapters: () => [],
+        getAdapter: () => undefined,
+        getCatalog: () => [],
+        getBindingStore: () => undefined,
+      },
+    },
     // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
     chatMessageDeps: { service: {} as never, read: {} as never },
     // `GET /api/audit/integrity` (spec `audit-trail`).
@@ -105,9 +114,17 @@ export function conformanceSampleInputs(
     'relay.disable_adapter': { id: 'conformance-connection' },
     // The trace tools (C9b): the stub store holds no trace, so the read answers that.
     'relay.get_trace': { messageId: 'conformance-message' },
+    // The relay messaging and chat route tools (C9b): with no binding store each answers that
+    // chat connections are off, and a note with nothing wired to reach answers that.
+    'relay.notify_user': { message: 'Conformance' },
+    'relay.create_binding': { adapterId: 'conformance-connection', agentId: 'conformance-agent' },
+    'relay.delete_binding': { id: 'conformance-route' },
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
+    // The mini app builder tools (C9b): with no extension manager, each answers that.
+    'extensions.create_extension': { name: 'conformance-card' },
+    'extensions.test_extension': { id: 'conformance-card' },
     // The agent directory tools (C9b): the smallest valid call of each.
     'mesh.discover_agents': { roots: [fixture.sandboxCwd] },
     'mesh.register_folder': { path: fixture.sandboxCwd },
@@ -252,6 +269,9 @@ export function conformanceSampleInputs(
       connection: { transport: 'stdio', command: 'npx', args: ['-y', 'conformance-mcp@1.0.0'] },
     },
     'mcp.remove_global_server': { name: 'conformance-srv' },
+    // The chat-connection setup reads (DOR-4978): nothing has these ids.
+    'relay.get_connection': { id: 'conformance-connection' },
+    'relay.get_chat_route': { id: 'conformance-route' },
     // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
     'program.create': { name: 'Conformance' },
     'program.update': { programId: 'conformance-key', name: 'Conformance' },

@@ -27,6 +27,7 @@ import {
   roomId,
   seatInbox,
   useSeatMessageRoom,
+  seatClaims,
 } from './seat-messages.fixtures.js';
 
 useSeatMessageRoom();
@@ -199,7 +200,7 @@ it('M9: ordinary queue actions never adopt private seat receipt IDs after DOR-30
     operatorName: () => 'Owner',
   });
   const { triggers } = harness.service as unknown as { triggers: RoomTriggerDispatcher };
-  triggers.claimed.set(agentKey(roomId, bo), {
+  seatClaims(triggers).set(agentKey(roomId, bo), {
     roomId,
     authorId: bo,
     sessionId: 'seat-chat',
