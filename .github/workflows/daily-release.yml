@@ -29,9 +29,9 @@ name: daily-release
 # which run only when the repository variable DAILY_RELEASE_LIVE is `on` (it is
 # not set).
 # Until then the `plan` job, with a read-only token, writes to the step summary
-# exactly what it would do, and stops. Going live also needs the release commit
-# wired (release-commit.ts --commit); `plan` fails while it is not, rather than
-# cut a branch it cannot finish.
+# exactly what it would do, and stops. The release commit is wired
+# (release-commit.ts --commit, DOR-5574); `plan` still probes for it and fails
+# if it is not, rather than cut a branch it cannot finish.
 #
 # Writes use the dorkos-merge-tail app token (Dorian, Nov 24: reuse it), so the
 # release PR's checks and the tag's workflows run. Dispatches use GITHUB_TOKEN.
@@ -394,6 +394,11 @@ jobs:
         with:
           client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
           private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
+          # Only what the cut does: this repository, refs and blobs (contents),
+          # and the release PR and its auto-merge (pull requests).
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: Cut release/vX.Y.Z at P
         env:
@@ -412,16 +417,17 @@ jobs:
           out="$RUNNER_TEMP/release"
           rollback=()
           [ -z "$ROLLBACK" ] || rollback=(--rollback "$ROLLBACK")
-          # Commits through the Git Data API onto release-commit/vX.Y.Z, cut at P.
-          # --target and GH_TOKEN are the interface the release lead wires at
-          # go-live (t1g, Nov 24); until then `plan` never lets this job run.
-          node tools/scripts/release/release-commit.ts --repo p --previous "$PREVIOUS" \
-            --date "$(date -u +%F)" --commits "$RUNNER_TEMP/commits.txt" --out "$out" \
-            --target "release-commit/v$VERSION" --commit ${rollback[@]+"${rollback[@]}"}
+          # Commits through the Git Data API onto release-commit/vX.Y.Z, with P (the
+          # checkout's detached HEAD) as its only parent; prints only the commit.
+          commit=$(GITHUB_REPOSITORY="$REPO" node tools/scripts/release/release-commit.ts --repo p \
+            --previous "$PREVIOUS" --date "$(date -u +%F)" --commits "$RUNNER_TEMP/commits.txt" \
+            --out "$out" --target "release-commit/v$VERSION" --parent "$P" --commit ${rollback[@]+"${rollback[@]}"})
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           url=$(gh pr create --repo "$REPO" --base "release/v$VERSION" --head "release-commit/v$VERSION" \
             --title "chore(release): v$VERSION" --body-file "$out/pr-body.md" --label skip-changelog)
           echo "Opened $url"
-          gh pr merge "$url" --repo "$REPO" --auto --rebase
+          # Only the commit made here merges: a push to the branch after it disarms this.
+          gh pr merge "$url" --repo "$REPO" --auto --rebase --match-head-commit "$commit"
 
   advance:
     needs: plan
