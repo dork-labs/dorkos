@@ -44,6 +44,47 @@ describe('a halt while a turn is being launched', () => {
     expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
   });
 
+  it('takes the run back when Stop lands before an accepted hand-over has started its turn', async () => {
+    const runner = gatedRunner();
+    const w = boot(runner, { count: 1 });
+    const room = w.rooms[0]!;
+    let answer!: (result: HandOverResult) => void;
+    const handOver = vi
+      .spyOn(w.h.computer!, 'handOver')
+      .mockImplementationOnce(() => new Promise<HandOverResult>((resolve) => (answer = resolve)));
+    w.ask(room);
+    await settleUntil(() => handOver.mock.calls.length === 1, 'the hand-over under way');
+
+    // Stop, then the computer takes the turn: it has not started it yet.
+    await w.h.service.haltRoom(room.id, w.h.human);
+    answer({ answer: { accepted: true } });
+    await hops();
+    expect(w.runOf(room)?.status).toBe('cancelled');
+    expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
+    await w.h.record.worker.runOnce();
+    await hops();
+    expect(w.runOf(room)?.startedAt ?? null).toBeNull();
+  });
+
+  it('starts nothing for a run Stop reached that comes back in line (a runtime turn, a restart)', async () => {
+    const runner = gatedRunner();
+    const w = boot(runner, { count: 1, debounceMs: 60_000 });
+    const room = w.rooms[0]!;
+    w.ask(room);
+    await hops();
+    // Stop reached it while it was starting (its saved request), then it was put back.
+    const run = w.runOf(room)!;
+    w.h.record.store.annotate(run.id, {
+      endingDetail: { stopRequests: [{ at: new Date().toISOString(), via: 'stop' }] },
+    });
+    w.h.record.effects.reopenStartOf(run.id, 0);
+    await w.h.record.worker.runOnce();
+    await hops();
+    expect(runner.turns).toHaveLength(0);
+    expect(w.runOf(room)).toMatchObject({ status: 'cancelled' });
+    expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
+  });
+
   it('starts no turn when Stop lands while the turn is still being placed', async () => {
     const runner = gatedRunner();
     const w = boot(runner, { count: 1 });
