@@ -8,7 +8,7 @@ import {
 } from '@dorkos/shared/program-schemas';
 import { Badge, Button, Input, Label, QueryErrorState, Skeleton } from '@/layers/shared/ui';
 import { formatRelativeTime, useCopyFeedback } from '@/layers/shared/lib';
-import { reachText } from '../lib/program-copy';
+import { expiryText, reachText } from '../lib/program-copy';
 import { useCreateProgram, usePrograms } from '../model/use-programs';
 import { ProgramEditSheet } from './ProgramEditSheet';
 
@@ -161,6 +161,7 @@ function CreatedKeyReveal({ created, onDone }: { created: ProgramCreated; onDone
  */
 function ProgramRow({ program, onEdit }: { program: ProgramView; onEdit: () => void }) {
   const level = programLevelName(program.savedKey ? null : program.level);
+  const expiry = expiryText(program.expiresAt);
   // A value that doesn't parse as a time shows nothing rather than "Invalid Date".
   const remoteUse =
     program.lastUsedRemotelyAt && !Number.isNaN(Date.parse(program.lastUsedRemotelyAt))
@@ -185,6 +186,7 @@ function ProgramRow({ program, onEdit }: { program: ProgramView; onEdit: () => v
         </p>
         <p className="text-muted-foreground text-xs">
           {level} · {reachText(program)}
+          {expiry && ` · ${expiry}`}
         </p>
         {/* Only MCP (tool) sessions from another device record this; other API calls don't. */}
         {remoteUse && (

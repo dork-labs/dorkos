@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import {
   PROGRAM_NAME_MAX,
+  PROGRAM_SAVED_KEY_LINE,
   programLevelName,
   type ProgramView,
 } from '@dorkos/shared/program-schemas';
@@ -30,15 +31,12 @@ import {
 } from '@/layers/shared/ui';
 import {
   PROGRAM_LEVEL_NAMES,
-  gainsOf,
+  gainTexts,
   levelOfName,
   levelPromise,
   type ProgramChange,
 } from '../lib/program-copy';
 import { useRevokeProgram, useUpdateProgram } from '../model/use-programs';
-
-/** What the command line's own key says, word for word (spec §7.4). */
-export const SAVED_KEY_LINE = 'This is the command line’s own key. Make a separate key to do more.';
 
 /** Props for {@link ProgramEditSheet}. */
 export interface ProgramEditSheetProps {
@@ -53,7 +51,10 @@ export interface ProgramEditSheetProps {
  * a desktop. Rename it, set its level (the agent Files & commands picker's
  * names, plus Read only), what it may read and **Trust its words**, or revoke
  * it. A change that gives it more says so before saving, and the server holds
- * it for "Confirm it's you".
+ * it for "Confirm it's you". A carried-over program's reach counts as unset:
+ * saving it sends the reach, so keeping All chats is one save that ends
+ * "carried over". The command line's own key offers no raise, which the
+ * server would refuse.
  */
 export function ProgramEditSheet({ program, onClose }: ProgramEditSheetProps) {
   return (
@@ -69,18 +70,21 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
   const update = useUpdateProgram();
   const revoke = useRevokeProgram();
   const [name, setName] = useState(program.name);
-  const [levelName, setLevelName] = useState(programLevelName(program.level));
+  // The command line's own key runs at the lowest level whatever is stored, as its row says.
+  const shownLevel = programLevelName(program.savedKey ? null : program.level);
+  const [levelName, setLevelName] = useState(shownLevel);
   const [reach, setReach] = useState(program.reach);
   const [wordsTrusted, setWordsTrusted] = useState(program.wordsTrusted);
 
   const change: ProgramChange = {
     ...(name.trim() !== program.name ? { name: name.trim() } : {}),
-    ...(levelName !== programLevelName(program.level) ? { level: levelOfName(levelName) } : {}),
-    ...(reach !== program.reach ? { reach } : {}),
+    ...(levelName !== shownLevel ? { level: levelOfName(levelName) } : {}),
+    // A carried-over reach was never chosen: saving chooses it, even unchanged.
+    ...(reach !== program.reach || program.carriedOver ? { reach } : {}),
     ...(wordsTrusted !== program.wordsTrusted ? { wordsTrusted } : {}),
   };
   const changed = Object.keys(change).length > 0;
-  const gains = gainsOf(program, change);
+  const gains = gainTexts(program, change);
 
   async function save() {
     if (await update.run(program.programId, change)) onClose();
@@ -97,7 +101,16 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
         <ResponsiveDialogDescription>What this program may do.</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody className="space-y-5">
-        {program.savedKey && <p className="text-muted-foreground text-xs">{SAVED_KEY_LINE}</p>}
+        {program.savedKey && (
+          <p className="text-muted-foreground text-xs">{PROGRAM_SAVED_KEY_LINE}</p>
+        )}
+        {program.carriedOver && (
+          <p className="text-muted-foreground text-xs" role="status">
+            {reach === 'all'
+              ? 'Saving keeps it at All chats and clears “carried over”.'
+              : 'Saving narrows it to its own chats and clears “carried over”.'}
+          </p>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor={nameId}>Name</Label>
           <Input
@@ -115,7 +128,13 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
             aria-label="Level"
           >
             {PROGRAM_LEVEL_NAMES.map((level) => (
-              <Choice key={level} value={level} title={level} description={levelPromise(level)} />
+              <Choice
+                key={level}
+                value={level}
+                title={level}
+                description={levelPromise(level)}
+                disabled={program.savedKey && level !== 'Read only'}
+              />
             ))}
           </RadioGroup>
         </fieldset>
@@ -135,6 +154,7 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
           description="Its messages count as yours. Leave off unless you wrote it."
           checked={wordsTrusted}
           onCheckedChange={setWordsTrusted}
+          disabled={program.savedKey && !program.wordsTrusted}
         />
         {gains.length > 0 && (
           <div className="bg-muted/50 space-y-1 rounded-md p-3 text-xs" role="status">
@@ -179,17 +199,19 @@ function Choice({
   value,
   title,
   description,
+  disabled = false,
 }: {
   value: string;
   title: string;
   description: string;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <div className="flex items-start gap-2">
-      <RadioGroupItem value={value} id={id} className="mt-0.5" />
+      <RadioGroupItem value={value} id={id} disabled={disabled} className="mt-0.5" />
       <div className="space-y-0.5">
-        <Label htmlFor={id} className="text-sm">
+        <Label htmlFor={id} className={disabled ? 'text-sm opacity-60' : 'text-sm'}>
           {title}
         </Label>
         <p className="text-muted-foreground text-xs">{description}</p>

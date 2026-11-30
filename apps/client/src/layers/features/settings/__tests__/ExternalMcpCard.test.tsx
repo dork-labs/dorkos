@@ -297,7 +297,20 @@ describe('ExternalMcpCard', () => {
     expect(setTabSpy).toHaveBeenCalledWith('security');
   });
 
-  it('says login comes first when it is off, linking to Login & security (QA S2)', async () => {
+  it('sends other devices to programs with login off once there is an owner (DOR-5313)', async () => {
+    const user = userEvent.setup();
+    const { Wrapper } = createWrapper();
+    render(<ExternalMcpCard mcp={LOCAL_TOKEN_MCP} authEnabled={false} ownerExists />, {
+      wrapper: Wrapper,
+    });
+    await expandCard(user);
+    await user.click(
+      screen.getByRole('button', { name: 'Make one in Login & security → Programs.' })
+    );
+    expect(setTabSpy).toHaveBeenCalledWith('security');
+  });
+
+  it('says login comes first when it is off and there is no owner (QA S2)', async () => {
     const user = userEvent.setup();
     const { Wrapper } = createWrapper();
     render(<ExternalMcpCard mcp={LOCAL_TOKEN_MCP} authEnabled={false} />, { wrapper: Wrapper });

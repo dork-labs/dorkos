@@ -45,7 +45,7 @@ export function programDepsFor(
   if (swept > 0) logger.info('[Programs] Removed settings left by deleted keys', { count: swept });
   const look = () => {
     try {
-      syncCarriedOverNotice(db, notice);
+      syncCarriedOverNotice(db, ownerAccountId() ?? undefined, notice);
     } catch (err) {
       logger.warn('[Programs] Could not check for carried-over programs', {
         reason: err instanceof Error ? err.name : 'unknown',

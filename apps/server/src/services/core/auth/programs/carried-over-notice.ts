@@ -20,7 +20,7 @@ import type { Db } from '@dorkos/db';
 import { carriedOverPrograms } from './program-store.js';
 
 /** The most names the notice carries. */
-export const CARRIED_OVER_NAMED = 3;
+const CARRIED_OVER_NAMED = 3;
 
 /** What the notice carries: when it began, the names left, and when it closed. */
 export interface CarriedOverNotice {
@@ -49,16 +49,18 @@ export interface CarriedOverNoticePort {
  * close the open one once none is left.
  *
  * @param db - The server's database.
+ * @param ownerId - The install owner's account id; with none, no program is the owner's.
  * @param port - The notification service's half.
  * @param now - The clock; the real one by default.
  * @returns What it did.
  */
 export function syncCarriedOverNotice(
   db: Db,
+  ownerId: string | undefined,
   port: CarriedOverNoticePort,
   now: () => Date = () => new Date()
 ): 'raised' | 'resolved' | 'unchanged' {
-  const left = carriedOverPrograms(db);
+  const left = ownerId === undefined ? [] : carriedOverPrograms(db, ownerId);
   const open = port.openSince();
   if (left.length > 0 && open === undefined) {
     port.raise({

@@ -11,28 +11,44 @@
  */
 import {
   PROGRAM_LEVELS,
+  programGains,
   programLevelName,
+  type ProgramGain,
   type ProgramLevel,
   type ProgramLevelName,
   type ProgramReach,
   type ProgramView,
 } from '@dorkos/shared/program-schemas';
-import { isNoLooserThan } from '@dorkos/shared/permission-semantics';
-import { CANONICAL_TRUST_STOPS, stopLabel } from '@/layers/shared/ui';
+import type { PermissionStop } from '@dorkos/shared/agent-runtime';
+import { CANONICAL_TRUST_STOPS } from '@/layers/shared/ui';
 
 /** The four levels, lowest first. */
 export const PROGRAM_LEVEL_NAMES = Object.keys(PROGRAM_LEVELS) as ProgramLevelName[];
 
+/** The picker's own promise for one of its stops. */
+function stopPromise(stop: PermissionStop): string {
+  return CANONICAL_TRUST_STOPS.find((mode) => mode.stop === stop)?.promise ?? '';
+}
+
 /**
- * What a level lets a program do, in one line: the picker's promise for its
- * three stops, and the lowest level's own.
+ * What each level lets a program do, in one line: the picker's promise for its
+ * three stops, and the lowest level's own. A map over every name, so a level
+ * added or renamed fails to compile here rather than showing nothing.
+ */
+const LEVEL_PROMISES: Record<ProgramLevelName, string> = {
+  'Read only': 'Reads and answers. Every change waits for you.',
+  'Ask first': stopPromise('ask'),
+  Act: stopPromise('act'),
+  'Full autonomy': stopPromise('autonomy'),
+};
+
+/**
+ * What a level lets a program do, in one line.
  *
  * @param name - A level's name.
  */
 export function levelPromise(name: ProgramLevelName): string {
-  if (name === 'Read only') return 'Reads and answers. Every change waits for you.';
-  const stop = CANONICAL_TRUST_STOPS.find((mode) => stopLabel(mode.stop) === name);
-  return stop?.promise ?? '';
+  return LEVEL_PROMISES[name];
 }
 
 /**
@@ -54,6 +70,21 @@ export function reachText(program: Pick<ProgramView, 'reach' | 'carriedOver'>): 
   return program.carriedOver ? 'All chats (carried over)' : 'All chats';
 }
 
+/**
+ * When a program's key stops working, as its row says it: "Expires <date>",
+ * "Expired <date>" once it has, or `null` for a key that never expires (or a
+ * value that doesn't parse as a time).
+ *
+ * @param expiresAt - The key's expiry, ISO 8601, or null.
+ * @param now - The clock; the real one by default.
+ */
+export function expiryText(expiresAt: string | null, now: number = Date.now()): string | null {
+  const at = expiresAt === null ? Number.NaN : Date.parse(expiresAt);
+  if (Number.isNaN(at)) return null;
+  const date = new Date(at).toLocaleDateString();
+  return at <= now ? `Expired ${date}` : `Expires ${date}`;
+}
+
 /** A change the sheet would save: only the fields it changes. */
 export interface ProgramChange {
   name?: string;
@@ -63,24 +94,17 @@ export interface ProgramChange {
 }
 
 /**
- * What a change gives a program that it doesn't have now, in plain words:
- * the same three gains the server holds for "Confirm it's you".
+ * What a change gives a program that it doesn't have now, in plain words: the
+ * server's own list (`programGains`), which decides "Confirm it's you".
  *
  * @param program - The program as it is.
  * @param change - The change asked for.
  */
-export function gainsOf(program: ProgramView, change: ProgramChange): string[] {
-  const gains: string[] = [];
-  const lowest = PROGRAM_LEVELS['Read only'];
-  if (
-    change.level !== undefined &&
-    !isNoLooserThan(program.level ?? lowest, change.level ?? lowest)
-  ) {
-    gains.push(`Works at the ${programLevelName(change.level)} level`);
-  }
-  if (change.wordsTrusted === true && !program.wordsTrusted) {
-    gains.push('Its messages count as yours');
-  }
-  if (change.reach === 'all' && program.reach === 'own') gains.push('Reads every chat');
-  return gains;
+export function gainTexts(program: ProgramView, change: ProgramChange): string[] {
+  const words: Record<ProgramGain, string> = {
+    level: `Works at the ${programLevelName(change.level ?? null)} level`,
+    wordsTrusted: 'Its messages count as yours',
+    reach: 'Reads every chat',
+  };
+  return programGains(program, change).map((gain) => words[gain]);
 }

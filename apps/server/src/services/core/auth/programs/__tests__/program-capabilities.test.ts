@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apikey, eq, user as userTable } from '@dorkos/db';
+import { apikey, eq, programCallers, user as userTable } from '@dorkos/db';
 import {
   PROGRAM_LEVELS,
   PROGRAM_NAME_MAX,
@@ -46,9 +46,16 @@ afterAll(() => rmSync(home, { recursive: true, force: true }));
 let deps: ProgramDeps;
 let registry: ReturnType<typeof composeRegistry>;
 
+/** The carried-over notice's Inbox half: what was raised and closed, and the open one. */
+const inbox = { said: [] as string[], open: undefined as string | undefined };
+const notice = {
+  raise: (n: { since: string }) => void (inbox.said.push('raise'), (inbox.open = n.since)),
+  resolve: () => void (inbox.said.push('resolve'), (inbox.open = undefined)),
+  openSince: () => inbox.open,
+};
+
 const owner = frontDoorStepUpHarness(() => {
   const ownerId = () => owner.db().select().from(userTable).get()?.id ?? null;
-  const notice = { raise: () => {}, resolve: () => {}, openSince: () => undefined };
   deps = programDepsFor(
     owner.db(),
     home,
@@ -249,6 +256,23 @@ describe('changing a program (Security t1j round 2)', () => {
       const level = (made as unknown as { level: ProgramLevel | null }).level;
       expect(programLevelName(level)).toBe(name);
     }
+  });
+
+  it('keeps a carried-over program at All chats in one save, and closes the notice', async () => {
+    const made = await seed('Old calendar sync');
+    owner
+      .db()
+      .update(programCallers)
+      .set({ reach: 'all', carriedOver: true })
+      .where(eq(programCallers.keyId, made.id))
+      .run();
+    inbox.open = '2026-11-29T00:00:00.000Z';
+    inbox.said = [];
+    // Its reach is already all chats, so naming it gives nothing and asks no confirm.
+    const res = await patch(made.id, { reach: 'all' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ reach: 'all', carriedOver: false });
+    expect(inbox.said).toEqual(['resolve']);
   });
 
   it('runs a change that only lowers, narrows or renames at once', async () => {

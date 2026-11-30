@@ -95,7 +95,7 @@ const REMOTE_AUTH_REQUIRED = {
   message:
     'Unauthorized. Other devices need a personal API key. ' +
     'In DorkOS, open Settings → Login & security, turn on "Ask for a password on this computer too", ' +
-    'then create a key under API keys. Send it as "Authorization: Bearer <key>".',
+    'then make one under Programs. Send it as "Authorization: Bearer <key>".',
 };
 /** The CORS refusal: one fixed sentence, whatever origin the page sent. */
 const NOT_ALLOWED_BY_CORS = problemBody('origin_not_allowed', {

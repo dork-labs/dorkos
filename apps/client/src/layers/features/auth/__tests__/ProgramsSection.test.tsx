@@ -4,12 +4,15 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { PROGRAM_LEVELS, type ProgramView } from '@dorkos/shared/program-schemas';
+import {
+  PROGRAM_LEVELS,
+  PROGRAM_SAVED_KEY_LINE,
+  type ProgramView,
+} from '@dorkos/shared/program-schemas';
 import type { Transport } from '@dorkos/shared/transport';
 import { createMockProgram, createMockTransport } from '@dorkos/test-utils';
 import { TransportProvider } from '@/layers/shared/model';
 import { ProgramsSection } from '../ui/ProgramsSection';
-import { SAVED_KEY_LINE } from '../ui/ProgramEditSheet';
 
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.setPointerCapture = () => {};
@@ -80,6 +83,27 @@ describe('a program used by a remote tool (DOR-4206)', () => {
   });
 });
 
+describe('a program’s expiry', () => {
+  it('says when a key expires, and that an expired one has', async () => {
+    const later = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    setup([
+      { ...NIGHTLY, expiresAt: later },
+      { ...CARRIED, expiresAt: past },
+    ]);
+    expect(
+      await screen.findByText(
+        `Read only · Own chats · Expires ${new Date(later).toLocaleDateString()}`
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Read only · All chats (carried over) · Expired ${new Date(past).toLocaleDateString()}`
+      )
+    ).toBeInTheDocument();
+  });
+});
+
 describe('making a program', () => {
   it('shows its key once, and keeps it out of every query', async () => {
     const user = userEvent.setup();
@@ -141,15 +165,30 @@ describe('the sheet', () => {
     expect(updateProgram).toHaveBeenCalledWith('key-2', { reach: 'own' });
   });
 
-  it('says why the command line’s own key can’t be raised', async () => {
+  it('keeps a carried-over program at All chats in one save, and says it ends carried over', async () => {
     const user = userEvent.setup();
-    const updateProgram = vi.fn().mockRejectedValue(new Error(SAVED_KEY_LINE));
-    setup([CLI], { updateProgram });
-    const sheet = await open(user, 'This laptop');
-    expect(within(sheet).getByText(SAVED_KEY_LINE)).toBeInTheDocument();
-    await user.click(within(sheet).getByRole('switch', { name: 'Trust its words' }));
+    const updateProgram = vi.fn().mockResolvedValue({ ...CARRIED, carriedOver: false });
+    setup([CARRIED], { updateProgram });
+    const sheet = await open(user, 'Old sync');
+    expect(
+      within(sheet).getByText('Saving keeps it at All chats and clears “carried over”.')
+    ).toBeInTheDocument();
+    // Nothing else changed: keeping All chats is the choice, and saving sends it.
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent(SAVED_KEY_LINE);
+    expect(updateProgram).toHaveBeenCalledWith('key-2', { reach: 'all' });
+  });
+
+  it('offers the command line’s own key no raise, at the level its row shows', async () => {
+    const user = userEvent.setup();
+    setup([{ ...CLI, level: PROGRAM_LEVELS.Act }]);
+    expect(await screen.findByText('Read only · Own chats')).toBeInTheDocument();
+    const sheet = await open(user, 'This laptop');
+    expect(within(sheet).getByText(PROGRAM_SAVED_KEY_LINE)).toBeInTheDocument();
+    expect(within(sheet).getByRole('radio', { name: 'Read only' })).toBeChecked();
+    for (const level of ['Ask first', 'Act', 'Full autonomy']) {
+      expect(within(sheet).getByRole('radio', { name: level })).toBeDisabled();
+    }
+    expect(within(sheet).getByRole('switch', { name: 'Trust its words' })).toBeDisabled();
   });
 
   it('revokes only after a yes', async () => {

@@ -323,9 +323,9 @@ const MCP_SERVER_KEY_REFUSAL_MESSAGE =
 
 /**
  * What a caller asked for a personal key is told: how to send one and where to
- * make it. Keys live in Settings → Login & security → API keys, which exists
- * only once login is on (QA S2), so with login off the first step is turning it
- * on. A hub always asks and has no switch, so it reads as on. No token, no file
+ * make it. Keys are programs, in Settings → Login & security → Programs, which
+ * shows once there is an owner (DOR-5313). With login off there may be none yet,
+ * so the first step is turning login on, which makes one (QA S2). A hub always asks and has no switch, so it reads as on. No token, no file
  * path. `/a2a` says it in its JSON-RPC refusal, and `/mcp`'s flat remote
  * refusal carries the same words (DOR-4264). Read per request, like the gate.
  *
@@ -335,10 +335,10 @@ export function mcpKeyRefusalMessage(): string {
   const loginOn = configManager.get('auth')?.enabled === true || currentServerRole() === 'hub';
   return loginOn
     ? 'Unauthorized. Send a personal API key as "Authorization: Bearer <key>". ' +
-        'Create one in DorkOS: Settings → Login & security → API keys.'
+        'Create one in DorkOS: Settings → Login & security → Programs.'
     : 'Unauthorized. Other devices need a personal API key. ' +
         'In DorkOS, open Settings → Login & security, turn on "Ask for a password on this computer too", ' +
-        'then create a key under API keys. Send it as "Authorization: Bearer <key>".';
+        'then make one under Programs. Send it as "Authorization: Bearer <key>".';
 }
 
 /**

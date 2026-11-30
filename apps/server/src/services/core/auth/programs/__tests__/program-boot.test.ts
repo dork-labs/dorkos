@@ -168,7 +168,7 @@ describe('the owner’s carried-over notice', () => {
     carried('key-1');
     carried('key-2');
     const { port, raised } = inbox();
-    expect(syncCarriedOverNotice(db, port)).toBe('raised');
+    expect(syncCarriedOverNotice(db, 'owner', port)).toBe('raised');
     expect(raised).toEqual([
       expect.objectContaining({ names: ['Nightly report', 'Program dk_ab'], total: 2 }),
     ]);
@@ -177,14 +177,32 @@ describe('the owner’s carried-over notice', () => {
   it('is never raised with none carried over, and never a second time while one is open', async () => {
     await key('key-1', 'one');
     const none = inbox();
-    expect(syncCarriedOverNotice(db, none.port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, 'owner', none.port)).toBe('unchanged');
     expect(none.raised).toEqual([]);
     carried('key-1');
     // One a restart left open stands; a second sync raises nothing either.
     const left = inbox('2026-11-28T00:00:00.000Z');
-    expect(syncCarriedOverNotice(db, left.port)).toBe('unchanged');
-    expect(syncCarriedOverNotice(db, left.port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, 'owner', left.port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, 'owner', left.port)).toBe('unchanged');
     expect(left.raised).toEqual([]);
+  });
+
+  it('names only the owner’s keys, and none with no owner', async () => {
+    const when = new Date(Date.UTC(2026, 10, 1));
+    db.insert(apikey)
+      .values({
+        id: 'key-theirs',
+        name: 'Theirs',
+        start: 'dk_ab',
+        referenceId: 'someone-else',
+        key: await defaultKeyHasher('theirs'),
+        createdAt: when,
+        updatedAt: when,
+      })
+      .run();
+    carried('key-theirs');
+    expect(syncCarriedOverNotice(db, 'owner', inbox().port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, undefined, inbox().port)).toBe('unchanged');
   });
 
   it('closes once the last key’s reach is set, and stays closed', async () => {
@@ -193,17 +211,17 @@ describe('the owner’s carried-over notice', () => {
     carried('key-1');
     carried('key-2');
     const { port, raised, resolved } = inbox();
-    syncCarriedOverNotice(db, port);
+    syncCarriedOverNotice(db, 'owner', port);
     writeProgram(db, 'key-1', { reach: 'own' }, 'owner');
-    expect(syncCarriedOverNotice(db, port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, 'owner', port)).toBe('unchanged');
     // A level alone is not the reach: the notice stands (§8.5, "set its reach").
     writeProgram(db, 'key-2', { level: { asks: 'always', reach: 'edit' } }, 'owner');
-    expect(syncCarriedOverNotice(db, port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, 'owner', port)).toBe('unchanged');
     writeProgram(db, 'key-2', { reach: 'all' }, 'owner');
-    expect(syncCarriedOverNotice(db, port)).toBe('resolved');
+    expect(syncCarriedOverNotice(db, 'owner', port)).toBe('resolved');
     expect(resolved).toEqual([expect.objectContaining({ since: raised[0]!.since })]);
     expect(resolved[0]!.clearedAt).toBeDefined();
-    expect(syncCarriedOverNotice(db, port)).toBe('unchanged');
+    expect(syncCarriedOverNotice(db, 'owner', port)).toBe('unchanged');
     expect(raised).toHaveLength(1);
   });
 });

@@ -26,8 +26,9 @@ import {
  * The carried-over notice through the notification service. Which episode is
  * open is read from the Inbox once, then kept here, so a change made the
  * moment after a raise never raises a second one before the first is stored.
+ * Exported for the test that drives it on the real service and store.
  */
-function carriedOverNotice(): CarriedOverNoticePort {
+export function carriedOverNotice(): CarriedOverNoticePort {
   let open: string | undefined | null = null;
   return {
     openSince() {

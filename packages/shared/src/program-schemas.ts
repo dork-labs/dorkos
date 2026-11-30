@@ -11,6 +11,7 @@
  */
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from './paging.js';
+import { isNoLooserThan } from './permission-semantics.js';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
@@ -215,3 +216,40 @@ export type ProgramUpdateInput = z.infer<typeof ProgramUpdateInputSchema>;
 
 /** `program.revoke`'s input. */
 export const ProgramRevokeInputSchema = z.strictObject({ programId: ProgramIdSchema });
+
+/**
+ * What the server says when the command line's own key would be raised or
+ * trusted (spec §7.4), word for word; the app shows it in that key's sheet.
+ */
+export const PROGRAM_SAVED_KEY_LINE =
+  'This is the command line’s own key. Make a separate key to do more.';
+
+/** One thing a change gives a program that it doesn't have now. */
+export type ProgramGain = 'level' | 'wordsTrusted' | 'reach';
+
+/**
+ * What a change gives a program that it doesn't have, decided from the
+ * program as stored: a looser level, Trust its words turned on, or a reach
+ * widened from its own conversations to all chats. The one list the server's
+ * "Confirm it's you" hold and the app's sheet both read, so what is held and
+ * what the sheet names can't drift apart.
+ *
+ * @param stored - The program as stored now.
+ * @param change - The change asked for: only the fields it names.
+ */
+export function programGains(
+  stored: Pick<ProgramView, 'level' | 'wordsTrusted' | 'reach'>,
+  change: { level?: ProgramLevel | null; wordsTrusted?: boolean; reach?: ProgramReach }
+): ProgramGain[] {
+  const lowest = PROGRAM_LEVELS['Read only'];
+  const gains: ProgramGain[] = [];
+  if (
+    change.level !== undefined &&
+    !isNoLooserThan(stored.level ?? lowest, change.level ?? lowest)
+  ) {
+    gains.push('level');
+  }
+  if (change.wordsTrusted === true && !stored.wordsTrusted) gains.push('wordsTrusted');
+  if (change.reach === 'all' && stored.reach === 'own') gains.push('reach');
+  return gains;
+}

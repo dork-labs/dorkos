@@ -36,13 +36,6 @@ export {
   type AuthActionResult,
 } from './model/use-auth-session';
 export {
-  usePrograms,
-  useCreateProgram,
-  useUpdateProgram,
-  useRevokeProgram,
-  programsKey,
-} from './model/use-programs';
-export {
   useSignedInDevices,
   signedInDevicesKey,
   type SignedInDevices,
