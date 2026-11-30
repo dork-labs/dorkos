@@ -46,10 +46,11 @@ export type RunEnding = z.infer<typeof RunEndingSchema>;
 
 /**
  * Why a `queued` run is waiting (spec §3.5, §4.1). Admission's answer; the
- * computer face never gives one.
+ * computer face never gives one. `account_out`: the account the run would
+ * use is out or signed out, and no other account can take it (DOR-5190).
  */
 export const WaitReasonSchema = z
-  .enum(['chat_busy', 'agent_busy', 'machine_full', 'paused', 'held_after_restart'])
+  .enum(['chat_busy', 'agent_busy', 'machine_full', 'paused', 'held_after_restart', 'account_out'])
   .openapi('RunWaitReason');
 
 /** Why a run waits. See {@link WaitReasonSchema}. */
