@@ -161,7 +161,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => mockNavigate,
 }));
 
-vi.mock('@/layers/shared/model', () => ({
+vi.mock('@/layers/shared/model', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/layers/shared/model')>()),
   useTransport: () => mockTransport,
   useAppStore: (selector?: (s: Record<string, unknown>) => unknown) => {
     const state = {
@@ -211,7 +212,6 @@ vi.mock('@/layers/entities/tasks', () => ({
 vi.mock('@/layers/entities/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/layers/entities/session')>()),
   useDirectoryState: () => ['/projects/shopping', vi.fn()],
-  useSessions: () => ({ sessions: [] }),
 }));
 
 vi.mock('../model/use-preview-data', () => ({

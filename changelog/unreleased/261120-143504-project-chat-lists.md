@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(runtimes): keep project chat lists coherent (DOR-3605)'
+  - "feat(client): a project chat list keeps the stream's changes it has not read yet (DOR-3605)"
 ---
 
 ### Fixed

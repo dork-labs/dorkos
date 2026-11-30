@@ -212,7 +212,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => mockNavigate,
 }));
 
-vi.mock('@/layers/shared/model', () => ({
+vi.mock('@/layers/shared/model', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/layers/shared/model')>()),
   // The real room hooks read the Transport through this port, so it is the one
   // export here that is not a stub of convenience.
   useTransport: () => mockTransport,
@@ -297,17 +298,6 @@ const recentlyActive = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 vi.mock('@/layers/entities/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/layers/entities/session')>()),
   useDirectoryState: () => ['/projects/ana', vi.fn()],
-  useSessions: () => ({
-    sessions: [
-      {
-        id: 'session-1',
-        title: 'Wiring the palette',
-        cwd: '/projects/ana',
-        updatedAt: recentlyActive,
-        createdAt: recentlyActive,
-      },
-    ],
-  }),
 }));
 
 vi.mock('../model/use-preview-data', () => ({
