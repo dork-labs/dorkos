@@ -86,6 +86,7 @@ import {
   type CredentialHeaders,
 } from '../../../lib/http/program-credential.js';
 import { isLegacyMcpKey } from './programs/credential-marks.js';
+import { isProgramsOwnCall } from '../../../lib/http/program-call.js';
 
 /** The identity resolved from a request's credentials, set on the request as `c.var.user`. */
 export interface RequestUser {
@@ -216,16 +217,19 @@ export async function verifyRequestAuth(
   //    already established that this bearer is one of its own non-Better-Auth
   //    secrets (see `bearerIsNotAnApiKey`).
   const token = options.bearerIsNotAnApiKey ? null : extractBearerToken(req.headers.authorization);
-  return token ? verifyApiKeyBearer(token) : null;
+  return token ? verifyApiKeyBearer(token, isProgramsOwnCall(req.headers)) : null;
 }
 
 /** Who hears that a program's key just verified. */
 let programVerifiedListener: ((keyId: string) => void) | null = null;
 
 /**
- * Hear every time a program's key verifies, on any surface that verifies one
- * (the session gate, a stream upgrade, `/mcp`): a program's claims on work
- * stay alive while it calls (DOR-5463). Set once at boot. Never the seeded
+ * Hear every time a program makes a call with its verified key, on any surface
+ * that verifies one (the session gate, a stream upgrade, `/mcp`): a program's
+ * claims on work stay alive while it calls (DOR-5463). Only the program's own
+ * calls count, by the rule `context.caller` follows (`isProgramsOwnCall`): a
+ * request with an agent's token is that agent, and an approval retry has no
+ * caller, whatever key rides beside either. Set once at boot. Never the seeded
  * legacy MCP key, which is a peer, and never the key itself: only its record
  * id. A listener's failure never fails the request.
  *
@@ -256,9 +260,14 @@ function noteProgramVerified(keyId: string): void {
  * a moment ago is refused on its next request.
  *
  * @param token - The bearer's value.
+ * @param programsOwnCall - Whether the request's caller is the program itself
+ *   (`isProgramsOwnCall`), so the call keeps its claims alive.
  * @returns The program it names, or `null`. Never throws.
  */
-async function verifyApiKeyBearer(token: string): Promise<RequestUser | null> {
+async function verifyApiKeyBearer(
+  token: string,
+  programsOwnCall: boolean
+): Promise<RequestUser | null> {
   const auth = getAuth();
   if (!auth) return null;
   try {
@@ -268,7 +277,7 @@ async function verifyApiKeyBearer(token: string): Promise<RequestUser | null> {
     if (result.valid && result.key?.referenceId) {
       const db = readAuthDb();
       const legacy = db !== undefined && isLegacyMcpKey(db, result.key.id);
-      if (!legacy) noteProgramVerified(result.key.id);
+      if (!legacy && programsOwnCall) noteProgramVerified(result.key.id);
       return {
         userId: result.key.referenceId,
         credential: 'api-key',
@@ -353,7 +362,7 @@ async function decidePresentedKey(
       return { kind: 'refused', reason: 'session-and-key' };
     }
   }
-  const user = await verifyApiKeyBearer(presented.token);
+  const user = await verifyApiKeyBearer(presented.token, isProgramsOwnCall(request.headers));
   return user ? { kind: 'program', user } : { kind: 'refused', reason: 'not-verified' };
 }
 
