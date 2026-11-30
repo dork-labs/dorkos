@@ -103,22 +103,10 @@ describe('one owner’s claim space', () => {
     ]);
   });
 
-  it('refuses another of the owner’s programs, naming no one', () => {
-    service.claim(NIGHTLY, TICKET, 'secret plan');
-    const held = service.claim(BACKFILL, TICKET);
-    expect(held).toEqual({ ok: false, code: 'CLAIM_HELD' });
-    expect(JSON.stringify(held)).not.toMatch(/nightly|secret/);
-  });
-
-  it('never lets another program release it', () => {
-    service.claim(NIGHTLY, TICKET);
-    expect(service.release(BACKFILL, TICKET)).toEqual({ ok: false, code: 'NOT_YOURS' });
-    expect(service.release(VISITOR, TICKET)).toEqual({ ok: false, code: 'NOT_YOURS' });
-    expect(service.list(NIGHTLY)).toHaveLength(1);
-  });
-
+  // Another program's claim and release are refused over HTTP (`program-claim-doors.test.ts`).
   it('releases its own claim, as a released edge at the release’s time', () => {
-    service.claim(NIGHTLY, TICKET);
+    // An empty note is no note.
+    expect(service.claim(NIGHTLY, TICKET, '')).toMatchObject({ claim: { note: null } });
     now += 60_000;
     expect(service.release(NIGHTLY, TICKET)).toEqual({ ok: true });
     expect(service.release(NIGHTLY, TICKET)).toEqual({ ok: false, code: 'NOT_CLAIMED' });
@@ -192,7 +180,8 @@ describe('time', () => {
 });
 
 describe('a key that no longer works', () => {
-  it('ends at once on a revoke, released, and the key can’t renew', () => {
+  // Through `program.revoke` itself: `program-claim-doors.test.ts`. Here, the edge's time.
+  it('ends a removed key’s claims now, as a released edge at that time', () => {
     service.claim(NIGHTLY, TICKET);
     db.delete(apikey).where(eq(apikey.id, NIGHTLY.keyId)).run();
     now += 60_000;
@@ -204,8 +193,6 @@ describe('a key that no longer works', () => {
       iso(now),
       'program-removed',
     ]);
-    service.renew(NIGHTLY.keyId);
-    expect(db.select().from(workProgramClaims).all()).toEqual([]);
   });
 
   it.each([

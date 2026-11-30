@@ -22,7 +22,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
-import type { OtherHolder } from './claim-others.js';
+import type { OtherClaimHolder } from '@dorkos/shared/program-schemas';
 import {
   CLAIM_KEY_MAX_LENGTH,
   CLAIM_NOTE_MAX_LENGTH,
@@ -55,7 +55,7 @@ declare module '../../core/capabilities/capability-definition.js' {
        * Who else holds a ticket or PR key, outside this agent's claim space: other agents'
        * chats and programs, as private spans (DOR-5463). None for a free-text key.
        */
-      othersOf?(agentId: string, key: string): OtherHolder[];
+      othersOf?(agentId: string, key: string): OtherClaimHolder[];
     };
   }
 }
@@ -181,7 +181,7 @@ export const workClaimDomain: CapabilityDomain = {
       area: null,
       areaNote: 'a claim is advisory and only ever your own agent’s',
       description:
-        'Claim a piece of work by key (a ticket id, a PR, a branch) before you start it, so your other chats see it is taken. A key another live chat of yours holds is refused, naming that chat. Claiming a key you hold renews it. Claims end when you release them, or after two hours without your chat working. For a ticket or PR, `others` lists who else holds it outside your chats (another agent’s chat, or a program key, and the day it began); none of them blocks you. Advisory: it never blocks a person.',
+        'Claim a piece of work by key (a ticket id, a PR, a branch) before you start it, so your other chats see it is taken. A key another live chat of yours holds is refused, naming that chat. Claiming a key you hold renews it. Claims end when you release them, or after two hours without your chat working. For a ticket (DOR-1234) or a pull request written PR #42, `others` lists who else holds it outside your chats (another agent’s chat, or a program key, and the day it began); none of them blocks you. A key written owner/repo#42 is a free key here and matches no one. Advisory: it never blocks a person.',
       input: z.object({
         key: KeyInput,
         note: z

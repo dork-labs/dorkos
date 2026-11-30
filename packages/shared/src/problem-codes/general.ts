@@ -127,4 +127,12 @@ export const GENERAL_PROBLEM_CODES = [
     status: 403,
     title: 'Only a program with its own API key can do that.',
   },
+  /**
+   * A claim on work someone else holds (DOR-5463): another of the owner's
+   * programs. Never says who. A program branches on it: leave the work, or
+   * wait for the claim to end.
+   */
+  { code: 'claim_held', status: 409, title: 'Held by someone else.' },
+  /** Someone else's claim: only its holder can release it (DOR-5463). Never says who. */
+  { code: 'not_yours', status: 403, title: 'That belongs to someone else.' },
 ] as const satisfies readonly ProblemCodeDefinition[];

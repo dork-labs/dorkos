@@ -57,6 +57,7 @@ import {
 } from '../../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { keysetPage } from '../../../../lib/paging/keyset-page.js';
+import { logger } from '../../../../lib/logger.js';
 import type { RecordAuditInput } from '../../../audit/audit-trail.js';
 import {
   deleteProgram,
@@ -484,7 +485,15 @@ export const revokeProgramCapability = defineCapability({
       outcome: 'ok',
       summary: `Revoked the program ${shownName(stored.name)}`,
     });
-    programs.onRevoked?.(stored.programId);
+    // The revoke already happened: a failure ending its claims never turns it into an error.
+    // The claim sweep ends them by its next run at the latest.
+    try {
+      programs.onRevoked?.(stored.programId);
+    } catch (err) {
+      logger.warn('[Programs] Could not end a revoked program’s claims', {
+        error: err instanceof Error ? err.name : 'unknown',
+      });
+    }
     programs.onChange?.();
   },
 });

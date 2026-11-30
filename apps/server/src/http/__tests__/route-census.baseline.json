@@ -68,7 +68,7 @@
     "DELETE /api/owner-factors/:id",
     "DELETE /api/profile/avatar",
     "DELETE /api/profile/identities/:authorId",
-    "DELETE /api/program-claims/:ref",
+    "DELETE /api/program-claims",
     "DELETE /api/programs/:programId",
     "DELETE /api/push/subscriptions/:id",
     "DELETE /api/relay/adapters/:id",

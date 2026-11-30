@@ -11,11 +11,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { apikey, eq, user, workProgramClaims, type Db } from '@dorkos/db';
+import { user, workProgramClaims, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { capabilityGroup } from '../../../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
@@ -25,6 +25,11 @@ import { initAuth } from '../../../core/auth/index.js';
 import { onProgramKeyVerified } from '../../../core/auth/session-gate.js';
 import { composeRegistry } from '../../../core/capabilities/index.js';
 import { liveProgramIds } from '../../../core/auth/programs/program-store.js';
+import { programDomain } from '../../../core/auth/programs/program-capabilities.js';
+import { personBarPassed } from '../../../core/capabilities/context/owner-authority.js';
+import { setCallerOwnerReader } from '../../../../routes/capability-caller.js';
+import { wirePrograms } from '../../../../startup/programs.js';
+import type { ProgramClaimChange } from '../program-claim-links.js';
 import { programClaimDomain } from '../program-claim-capabilities.js';
 import { ProgramClaimService } from '../program-claim-service.js';
 
@@ -39,6 +44,10 @@ const keys = { nightly: '', backfill: '' };
 const keyIds = { nightly: '', backfill: '' };
 let service: ProgramClaimService;
 let stopRenewing: () => void;
+/** The service's clock, pinned so claim times are told apart without waiting. */
+let clock: number;
+/** Every change the service handed its recorder, as the work graph would record it. */
+let changes: ProgramClaimChange[];
 
 beforeAll(async () => {
   initConfigManager(home);
@@ -63,9 +72,13 @@ beforeAll(async () => {
 beforeEach(() => {
   configManager.set('auth', { ...configManager.get('auth'), enabled: false });
   db.delete(workProgramClaims).run();
+  clock = Date.now();
+  changes = [];
   service = new ProgramClaimService({
     db,
+    now: () => clock,
     liveKeys: (ids) => liveProgramIds(db, ids),
+    recordChange: (_tx, change) => void changes.push(change),
     audit: () => {},
   });
   stopRenewing?.();
@@ -119,11 +132,11 @@ describe('a program claims, lists and releases', () => {
     expect(again.body.renewed).toBe(true);
   });
 
-  it('refuses another of the owner’s programs with CLAIM_HELD, naming no one', async () => {
+  it('refuses another of the owner’s programs with claim_held, naming no one', async () => {
     await claim(bearer(keys.nightly), { ref: 'DOR-1', note: 'secret plan' });
     const res = await claim(bearer(keys.backfill), { ref: 'DOR-1' });
     expect(res.status).toBe(409);
-    expect(res.body.detail).toBe('Held by someone else.');
+    expect(res.body).toMatchObject({ code: 'claim_held', detail: 'Held by someone else.' });
     const text = JSON.stringify(res.body);
     for (const leak of [keyIds.nightly, keys.nightly, 'nightly', 'secret plan']) {
       expect(text).not.toContain(leak);
@@ -137,12 +150,16 @@ describe('a program claims, lists and releases', () => {
     expect(other.status).toBe(400);
   });
 
-  it('releases only its own claim, by the encoded ref in the path', async () => {
+  // A pull request's ref holds a `/`, which Remote Access refuses encoded in a path (DOR-4212).
+  it('releases only its own claim, a ref holding a slash in the query', async () => {
     await claim(bearer(keys.nightly), { ref: 'dork-labs/dorkos#42' });
-    const path = `/api/program-claims/${encodeURIComponent('dork-labs/dorkos#42')}`;
+    const path = `/api/program-claims?ref=${encodeURIComponent('dork-labs/dorkos#42')}`;
     const theirs = await request(target.server).delete(path).set(bearer(keys.backfill));
     expect(theirs.status).toBe(403);
-    expect(theirs.body.detail).toBe('That belongs to someone else.');
+    expect(theirs.body).toMatchObject({
+      code: 'not_yours',
+      detail: 'That belongs to someone else.',
+    });
     const mine = await request(target.server).delete(path).set(bearer(keys.nightly));
     expect(mine.status).toBe(204);
     const gone = await request(target.server).delete(path).set(bearer(keys.nightly));
@@ -152,7 +169,7 @@ describe('a program claims, lists and releases', () => {
   it('lists its own claims newest first, paged, with a cursor only it can use', async () => {
     for (const ref of ['DOR-1', 'DOR-2', 'DOR-3']) {
       await claim(bearer(keys.nightly), { ref });
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      clock += 1_000;
     }
     await claim(bearer(keys.backfill), { ref: 'DOR-9' });
     const first = await request(target.server)
@@ -173,7 +190,7 @@ describe('a program claims, lists and releases', () => {
   it('keeps a claim alive on any verified call the program makes', async () => {
     await claim(bearer(keys.nightly), { ref: 'DOR-1' });
     // Last seen an hour ago, inside the idle limit; any call the key makes renews it.
-    const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const recent = new Date(clock - 60 * 60 * 1000).toISOString();
     db.update(workProgramClaims).set({ lastSeenAt: recent }).run();
     await request(target.server).get('/api/program-claims').set(bearer(keys.nightly));
     const row = db.select().from(workProgramClaims).get()!;
@@ -238,17 +255,57 @@ describe('the program bar', () => {
   });
 });
 
-describe('a revoked key', () => {
-  it('can’t call or renew, and its claim ends', async () => {
-    const created = await auth.api.createApiKey({
-      body: { userId: db.select().from(user).get()!.id, name: 'temp' },
+describe('a revoke, through program.revoke', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    setCallerOwnerReader(() => null);
+  });
+
+  // Security: a revoked key's claims end at once, released, not at the next sweep.
+  it('ends the program’s claims at once, released, and the key can’t call again', async () => {
+    vi.stubEnv('DORK_HOME', home);
+    const ownerId = db.select().from(user).get()!.id;
+    setCallerOwnerReader(() => ownerId);
+    const created = await auth.api.createApiKey({ body: { userId: ownerId, name: 'temp' } });
+    expect((await claim(bearer(created.key), { ref: 'DOR-5' })).status).toBe(200);
+    // The revoke hook as boot wires it (`startup/steps/capabilities.ts`).
+    const { programDeps } = wirePrograms(db, {
+      onRevoked: (keyId) => service.endForKey(keyId),
     });
-    await claim(bearer(created.key), { ref: 'DOR-5' });
-    db.delete(apikey).where(eq(apikey.id, created.id)).run();
-    service.endForKey(created.id);
-    expect((await claim(bearer(created.key), { ref: 'DOR-5' })).status).toBe(401);
+    const programs = composeRegistry([programDomain], { logger: noopLogger, programDeps });
+    await programs.invoke(
+      'program.revoke',
+      { programId: created.id },
+      { personBar: personBarPassed('person') }
+    );
     expect(db.select().from(workProgramClaims).all()).toEqual([]);
+    expect(changes.at(-1)).toMatchObject({
+      transition: 'released',
+      keyId: created.id,
+      writer: 'program-removed',
+    });
+    expect((await claim(bearer(created.key), { ref: 'DOR-5' })).status).toBe(401);
     // Free for the owner's other programs again.
     expect((await claim(bearer(keys.backfill), { ref: 'DOR-5' })).status).toBe(200);
+  });
+
+  it('still succeeds when ending the claims fails: the sweep ends them later', async () => {
+    vi.stubEnv('DORK_HOME', home);
+    const ownerId = db.select().from(user).get()!.id;
+    setCallerOwnerReader(() => ownerId);
+    const created = await auth.api.createApiKey({ body: { userId: ownerId, name: 'temp-2' } });
+    const { programDeps } = wirePrograms(db, {
+      onRevoked: () => {
+        throw new Error('SQLITE_BUSY: database is locked');
+      },
+    });
+    const programs = composeRegistry([programDomain], { logger: noopLogger, programDeps });
+    await expect(
+      programs.invoke(
+        'program.revoke',
+        { programId: created.id },
+        { personBar: personBarPassed('person') }
+      )
+    ).resolves.toBeUndefined();
   });
 });

@@ -529,7 +529,7 @@ export const OPERATION_ROUTES = {
   "todos.view_promises": { method: "GET", path: "/todo-promises" },
   "tunnel.open_tunnel": { method: "PUT", path: "/tunnel" },
   "work-claims.create_program_claim": { method: "POST", path: "/program-claims" },
-  "work-claims.delete_program_claim": { method: "DELETE", path: "/program-claims/{ref}" },
+  "work-claims.delete_program_claim": { method: "DELETE", path: "/program-claims" },
   "work-claims.list_program_claims": { method: "GET", path: "/program-claims" },
   "work-graph.agent_chats": { method: "GET", path: "/agents/{agentId}/chats" },
   "work-graph.agent_work": { method: "GET", path: "/agents/{agentId}/work" },

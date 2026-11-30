@@ -13,25 +13,20 @@
  * same read as one, with no count (the work graph's private-row rule). A
  * program reads, to an agent, as "a program key".
  *
- * Only a ticket (`DOR-1234`) or a pull request (`PR #42`) crosses: a chat's
- * free-text key is as private as the chat that wrote it, so it never matches.
+ * Only a ticket (`DOR-1234`) or a pull request written `PR #42` crosses from a
+ * chat (`parseClaimKey`): any other chat key, `owner/repo#42` included, is a
+ * free-text key, as private as the chat that wrote it, so it never matches. A
+ * program's `owner/repo#42` claim crosses to other programs, never to a chat.
+ * Reading a chat's `owner/repo#42` key as that pull request would change what
+ * DOR-4972 records as an edge, so it is left to a change of its own.
  *
  * @module services/session/claims/claim-others
  */
 import { and, eq, ne, workClaims, workProgramClaims, type Db } from '@dorkos/db';
 import { formatEntityRef, type EntityRef } from '@dorkos/shared/entity-ref';
 import type { WorkKind } from '@dorkos/shared/work-graph-reads';
+import type { OtherClaimHolder } from '@dorkos/shared/program-schemas';
 import { CLAIM_IDLE_LIMIT_MS } from './work-claim-service.js';
-
-/** Another live holder of an item, as any caller may see it. */
-export interface OtherHolder {
-  /** A chat or a program holds it. */
-  holder: 'chat' | 'program';
-  /** The day its claim began (`YYYY-MM-DD`), never finer. */
-  startDay: string;
-  /** How to say who holds it: "a chat" or "a program key". */
-  label: 'a chat' | 'a program key';
-}
 
 /** Whose claim space the caller is in: its own holders are not "others". */
 export type ClaimSpace = { agentId: string } | { ownerAccountId: string };
@@ -57,11 +52,11 @@ export function otherLiveHolders(
   sources: OtherHoldersSources,
   item: EntityRef<WorkKind>,
   space: ClaimSpace
-): OtherHolder[] {
+): OtherClaimHolder[] {
   const { db, now } = sources;
   const ref = formatEntityRef({ kind: item.kind, id: item.id });
   const live = (lastSeenAt: string) => now - Date.parse(lastSeenAt) <= CLAIM_IDLE_LIMIT_MS;
-  const found: OtherHolder[] = [];
+  const found: OtherClaimHolder[] = [];
 
   const chats = db
     .select({ claimedAt: workClaims.claimedAt, lastSeenAt: workClaims.lastSeenAt })

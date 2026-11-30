@@ -19,8 +19,9 @@
  *   and the sweep at the latest). A key that no longer works can't renew.
  * - **Advisory.** No permission, merge or launch decision reads it.
  *
- * Every claim, refusal, release, lapse and end is an audit row that names the
- * item and never the program, its key or its note. Every claim and every end
+ * Every claim, refusal, release, lapse and end is an audit row whose target
+ * names only the item: never another holder, a key or a note. (In a request's
+ * scope the row's actor is the calling program, as for any call it makes.) Every claim and every end
  * is also handed to the recorder in the lock's own transaction
  * (`./program-claim-links.ts`), which writes it into the work graph.
  *
@@ -41,7 +42,8 @@ import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { WorkKind } from '@dorkos/shared/work-graph-reads';
 import { logger } from '../../../lib/logger.js';
 import type { RecordAuditInput } from '../../audit/audit-trail.js';
-import { otherLiveHolders, type OtherHolder } from './claim-others.js';
+import type { OtherClaimHolder } from '@dorkos/shared/program-schemas';
+import { otherLiveHolders } from './claim-others.js';
 import {
   programClaimRecorder,
   type ProgramClaimChange,
@@ -74,7 +76,7 @@ export interface ProgramClaim {
 
 /** What a claim came to. */
 export type ProgramClaimResult =
-  | { ok: true; claim: ProgramClaim; renewed: boolean; others: OtherHolder[] }
+  | { ok: true; claim: ProgramClaim; renewed: boolean; others: OtherClaimHolder[] }
   | { ok: false; code: 'CLAIM_HELD' };
 
 /** What a release came to. */
@@ -96,8 +98,9 @@ export interface ProgramClaimServiceDeps {
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
+/** A note as kept: sanitized, and `null` for none, an empty one or one of only spaces. */
 function cleanNote(note: string | undefined): string | null {
-  return (note && sanitizeIdentity(note, CLAIM_NOTE_MAX_LENGTH)) ?? null;
+  return (note ? sanitizeIdentity(note, CLAIM_NOTE_MAX_LENGTH) : undefined) || null;
 }
 
 function toClaim(row: WorkProgramClaimRow): ProgramClaim {
@@ -241,8 +244,8 @@ export class ProgramClaimService {
   }
 
   /**
-   * The program's own live claims, newest first by when each was claimed, then
-   * by ref; stale ones end first.
+   * The program's own live claims, in no order (the door pages them newest
+   * first); stale ones end first.
    *
    * @param holder - The program, from `context.caller`.
    */
@@ -258,12 +261,7 @@ export class ProgramClaimService {
         )
       )
       .all()
-      .map(toClaim)
-      .sort((a, b) =>
-        a.claimedAt === b.claimedAt
-          ? a.ref.localeCompare(b.ref)
-          : b.claimedAt.localeCompare(a.claimedAt)
-      );
+      .map(toClaim);
   }
 
   /**
@@ -333,7 +331,7 @@ export class ProgramClaimService {
   }
 
   /** The other live holders of an item, outside this program's claim space. */
-  private others(item: EntityRef<WorkKind>, holder: ProgramClaimHolder): OtherHolder[] {
+  private others(item: EntityRef<WorkKind>, holder: ProgramClaimHolder): OtherClaimHolder[] {
     return otherLiveHolders({ db: this.db, now: this.now(), liveKeys: this.liveKeys }, item, {
       ownerAccountId: holder.accountId,
     });

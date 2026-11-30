@@ -1,7 +1,7 @@
 /**
  * A program's claims on work (DOR-5463): `work-claims.create_program_claim`,
  * `work-claims.delete_program_claim` and `work-claims.list_program_claims`, on
- * `/api/program-claims` and `/invoke` (`dorkos call`). A session outside
+ * `/api/program-claims` (the release takes `?ref=`) and `/invoke` (`dorkos call`). A session outside
  * DorkOS, holding its own API key, claims a ticket or pull request before it
  * starts, so the owner's other programs see it is taken.
  *
@@ -98,7 +98,8 @@ const createProgramClaim = defineCapability({
     'programs see it is taken. Only a program, by its own API key, may call. Another of the ' +
     'owner’s programs holding it is refused (CLAIM_HELD), naming no one. A chat holding it ' +
     'never blocks you: `others` lists who else holds it, as a chat or a program key and the ' +
-    'day it began. A claim lapses two hours after this program’s last call (any call DorkOS ' +
+    'day it began. A chat matches only a ticket or a pull request written `PR #42`: a chat’s ' +
+    '`owner/repo#42` key is a free key and never matches. A claim lapses two hours after this program’s last call (any call DorkOS ' +
     'verifies renews it); `lapsesAt` says when. Claim again to renew, or to change the note. ' +
     'The note is shown only to the owner.',
   input: ProgramClaimCreateInputSchema,
@@ -124,11 +125,14 @@ const deleteProgramClaim = defineCapability({
   description:
     'Release a ticket or pull request this program claimed, when the work is done. Only the ' +
     'program that holds a claim can release it; a chat’s claim or another program’s is ' +
-    'refused (NOT_YOURS). In the path, encode the ref (`owner%2Frepo%2342`, `PR%20%2342`).',
+    'refused (NOT_YOURS). The ref rides in the query (`?ref=owner%2Frepo%2342`), never the ' +
+    'path: Remote Access refuses an encoded `/` in a URL path.',
   input: ProgramClaimDeleteInputSchema,
   // Nothing: the route answers 204 with no body.
   output: z.unknown(),
-  surfaces: { http: door('delete', '/api/program-claims/{ref}', 204) },
+  // The ref in the query, never the path: a pull request's ref holds a `/`, and Remote Access
+  // refuses an encoded `/` in a URL path (DOR-4212, `contributing/api-reference.md`).
+  surfaces: { http: door('delete', '/api/program-claims', 204) },
   invoke: async (deps, input, context) => {
     const result = requireDeps(deps).service.release(holderOf(context), itemOf(input.ref));
     if (result.ok) return;

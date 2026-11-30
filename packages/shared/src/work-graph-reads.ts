@@ -243,15 +243,6 @@ export const ClaimSpanEndSchema = z.enum(['released', 'lapsed', 'handed-over', '
 export type ClaimSpanEnd = z.infer<typeof ClaimSpanEndSchema>;
 
 /**
- * Who held a readable span: a chat, or a program (an API key, DOR-5463). A
- * span the reader may not read says neither.
- */
-export const ClaimHolderKindSchema = z.enum(['chat', 'program']);
-
-/** Who held a readable span. */
-export type ClaimHolderKind = z.infer<typeof ClaimHolderKindSchema>;
-
-/**
  * One span of time a chat or a program held a claim on a ticket or pull
  * request (DOR-4972, DOR-5463). A chat's span a reader may read names the
  * chat; a program's span only the owner reads, with the program's name and

@@ -202,7 +202,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'PUT /api/agents/:agentId/mcp-servers/:name/client',
       // A program's claims (DOR-5463): `act`, no network mode, so the dispatcher refuses Wi-Fi.
       'POST /api/program-claims',
-      'DELETE /api/program-claims/:ref',
+      'DELETE /api/program-claims',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',
