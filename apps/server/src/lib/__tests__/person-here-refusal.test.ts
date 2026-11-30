@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { lexWithoutComments } from '../../../../../scripts/lib/code-only.mjs';
 import { isInstallOwner } from '../../services/core/auth/install-owner.js';
 import { computerOwner } from '../../services/core/computer-owner/computer-owner.js';
 import {
@@ -90,7 +91,8 @@ describe('the census', () => {
   it('pairs every call of personHereRefusal with an identity test in the same file', () => {
     // Purpose: fails if a file asks the place, person and session halves without the owner.
     const callers = sources(fileURLToPath(new URL('../../', import.meta.url))).flatMap((path) => {
-      const code = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      const { code, parseErrors } = lexWithoutComments(readFileSync(path, 'utf8'), path);
+      expect(parseErrors, `${path} did not parse`).toBe(0);
       const calls =
         count(code, /personHereRefusal\(/g) - count(code, /function personHereRefusal\(/g);
       if (calls === 0) return [];
