@@ -705,6 +705,11 @@ export function composeRegistry(
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),
           retryChannel: supplied.retryChannel ?? 'http-header',
+          // Which MCP server built the call: a fact of this server, never of the input. The gate
+          // records it only for an unnamed caller, so that card says the surface it came over.
+          ...(supplied.mcpServer
+            ? { origin: supplied.mcpServer === 'external' ? 'external-mcp' : 'session' }
+            : {}),
           // Where a verdict decided after the in-session hold gave up should be
           // delivered (spec `approval-verdict-delivery`). The surface facts the
           // adapter already forwards, handed on as a delivery ADDRESS — the gate

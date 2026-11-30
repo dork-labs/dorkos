@@ -32,6 +32,7 @@ import { resetChosenTurns } from '../../turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
+import { relayMessageAgentToolsDomain } from '../../../relay/agent-tools/relay-message-capabilities.js';
 
 const AGENT = {
   agentPath: '/agents/wren',
@@ -224,6 +225,21 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       expect(held(chat)).toBe(false);
     });
 
+    // The endpoint list is a capability gated by its old name too (C9b).
+    it('leaves a turn that read only the endpoint list clean', async () => {
+      const chat = fresh();
+      await ranAtFull(chat);
+      const registry = composeRegistry([relayMessageAgentToolsDomain], {
+        logger: { debug() {}, info() {}, warn() {}, error() {} },
+        operatorDeps: {
+          relayCore: { listEndpoints: () => [], getDispatchInboxTtlMs: () => 1 },
+        } as never,
+        runningServices: () => new Set(['relay'] as const),
+      });
+      await registry.invoke('relay.list_endpoints', {}, asAgent(chat));
+      expect(held(chat)).toBe(false);
+    });
+
     it("never marks a chat for a person's own call on the API", async () => {
       const chat = fresh();
       await ranAtFull(chat);
@@ -232,61 +248,63 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
     });
   });
 
-  describe('through the hand-registered tool gate', () => {
-    const tool = (name: string, body: unknown = {}) =>
-      gateHandRegisteredMcpTools(
+  describe('a list that may name a third-party package', () => {
+    // Moved onto the registry gated by these names (C9b): read through a stand-in there.
+    const MOVED_READS = ['mesh_list', 'mesh_inspect', 'list_extensions', 'test_extension'] as const;
+    // The agent directory reads are capabilities gated by their old names (C9b): a stand-in
+    // under that name answers `body`, so only the marking by that name is under test.
+    const viaRegistry = (gateId: (typeof MOVED_READS)[number], body: unknown) =>
+      composeRegistry(
         [
           {
-            name,
-            description: 'probe',
-            inputSchema: {},
-            handler: async () => ({
-              content: [{ type: 'text' as const, text: JSON.stringify(body) }],
-            }),
+            name: 'probe',
+            capabilities: [
+              defineCapability({
+                id: `probe.${gateId}`,
+                gateActionId: gateId,
+                title: 'Probe',
+                description: 'A stand-in handler under a moved tool name.',
+                tier: 'observe',
+                area: null,
+                input: z.object({}),
+                output: z.unknown(),
+                surfaces: { mcp: { toolName: gateId, servers: ['in-session'] } },
+                invoke: async () => body,
+              }),
+            ],
           },
         ],
-        async () => ({ identity: AGENT }),
-        undefined,
-        () => ({ sessionId: chatInUse })
-      )[0]!;
-    let chatInUse = '';
-
-    it('marks the turn that read what discovery found', async () => {
-      chatInUse = fresh();
-      await ranAtFull(chatInUse);
-      await (tool('mesh_discover').handler as (a: unknown, b: unknown) => Promise<unknown>)({}, {});
-      expect(held(chatInUse)).toBe(true);
-    });
-
-    it('leaves a turn that read only the endpoint list clean', async () => {
-      chatInUse = fresh();
-      await ranAtFull(chatInUse);
-      await (tool('relay_list_endpoints').handler as (a: unknown, b: unknown) => Promise<unknown>)(
+        { logger: { debug() {}, info() {}, warn() {}, error() {} } }
+      ).invoke(
+        `probe.${gateId}`,
         {},
-        {}
+        {
+          identity: AGENT,
+          sessionId: chat,
+          mcpServer: 'in-session',
+          retryChannel: 'mcp-argument',
+        }
       );
-      expect(held(chatInUse)).toBe(false);
-    });
-  });
-  describe('a list that may name a third-party package', () => {
     const call = (name: string, body: unknown) =>
-      (
-        gateHandRegisteredMcpTools(
-          [
-            {
-              name,
-              description: 'probe',
-              inputSchema: {},
-              handler: async () => ({
-                content: [{ type: 'text' as const, text: JSON.stringify(body) }],
-              }),
-            },
-          ],
-          async () => ({ identity: AGENT }),
-          undefined,
-          () => ({ sessionId: chat })
-        )[0]!.handler as (a: unknown, b: unknown) => Promise<unknown>
-      )({}, {});
+      (MOVED_READS as readonly string[]).includes(name)
+        ? viaRegistry(name as (typeof MOVED_READS)[number], body)
+        : (
+            gateHandRegisteredMcpTools(
+              [
+                {
+                  name,
+                  description: 'probe',
+                  inputSchema: {},
+                  handler: async () => ({
+                    content: [{ type: 'text' as const, text: JSON.stringify(body) }],
+                  }),
+                },
+              ],
+              async () => ({ identity: AGENT }),
+              undefined,
+              () => ({ sessionId: chat })
+            )[0]!.handler as (a: unknown, b: unknown) => Promise<unknown>
+          )({}, {});
     let chat = '';
 
     it('marks an agent list naming an agent installed from a marketplace package', async () => {
@@ -306,6 +324,13 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       await call('mesh_inspect', { agent: { id: 'a1' } });
       await call('list_extensions', { extensions: [{ id: 'garden-board' }], count: 1 });
       expect(held(chat)).toBe(false);
+    });
+
+    it('marks the turn that read what a mini app test printed', async () => {
+      chat = fresh();
+      await ranAtFull(chat);
+      await call('test_extension', { status: 'ok' });
+      expect(held(chat)).toBe(true);
     });
 
     it('marks an extension list naming one from a package', async () => {
@@ -380,5 +405,15 @@ describe('the marketplace source lists (DOR-4978)', () => {
         id
       ).toBe(true);
     }
+  });
+});
+
+describe('the kinds of chat connection (DOR-4978)', () => {
+  it('mark only when a kind came with a plugin, whose setup words its author wrote', () => {
+    const check = dorkosToolReadOf('relay.list_connection_kinds');
+    if (typeof check !== 'function') throw new Error('relay.list_connection_kinds is checked');
+    const kind = (builtin: boolean) => ({ manifest: { type: 'k', builtin }, instances: [] });
+    expect(check({ entries: [kind(true)], nextCursor: null })).toBe(false);
+    expect(check({ entries: [kind(true), kind(false)], nextCursor: null })).toBe(true);
   });
 });

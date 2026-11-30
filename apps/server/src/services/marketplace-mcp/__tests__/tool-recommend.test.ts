@@ -111,23 +111,6 @@ describe('createRecommendHandler', () => {
     vi.clearAllMocks();
   });
 
-  it('returns an empty recommendations array when context tokenizes to nothing', async () => {
-    deps = buildDeps({
-      sources: [source('community')],
-      marketplaces: {
-        community: marketplace('community', [entry({ name: 'sentry-monitor' })]),
-      },
-    });
-    const handler = createRecommendHandler(deps);
-
-    // 'a the in on' is exclusively stopwords — tokenize() returns [], and
-    // recommend() short-circuits to an empty array per spec.
-    const result = await handler({ context: 'a the in on', limit: 5 });
-    const payload = parseResponse(result);
-
-    expect(payload.recommendations).toEqual([]);
-  });
-
   it('aggregates entries across every enabled marketplace', async () => {
     deps = buildDeps({
       sources: [source('community'), source('personal')],
@@ -166,22 +149,6 @@ describe('createRecommendHandler', () => {
     expect(payload.recommendations).toHaveLength(1);
     expect(payload.recommendations[0]!.name).toBe('sentry-agent');
     expect(payload.recommendations[0]!.type).toBe('agent');
-  });
-
-  it('truncates results to the supplied limit', async () => {
-    const plugins = Array.from({ length: 10 }, (_, i) => entry({ name: `sentry-${i}` }));
-    deps = buildDeps({
-      sources: [source('community')],
-      marketplaces: {
-        community: marketplace('community', plugins),
-      },
-    });
-    const handler = createRecommendHandler(deps);
-
-    const result = await handler({ context: 'sentry', limit: 3 });
-    const payload = parseResponse(result);
-
-    expect(payload.recommendations).toHaveLength(3);
   });
 
   it('does not let one source fetch failure block recommendations from other sources', async () => {

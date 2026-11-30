@@ -40,7 +40,10 @@
  * that names no sending chat is refused before anything is queued (T6). A
  * chat message that opens a new direct chat carries its birth record as plain
  * data (`newDirectChat`), which the launch path certifies as it did when the
- * sender called it itself (T6b).
+ * sender called it itself (T6b). A message sent by the chat box runs under
+ * its window's id and carries the launch details the route always handed the
+ * launch path (`chatBox`, T6c), checked in `chat-box-launch.ts`; a steer or a
+ * stage that lands without a turn ends its run `superseded` at once.
  *
  * **What a waiting caller hears.** `handOver` answers what `start` answers,
  * plus what this Mac's launch path said: the receipt of an accepted run, or
@@ -78,8 +81,11 @@ import { cancelQueuedMessage } from '../queued-message-edits.js';
 import { launching, pending } from '../message-dispatcher/state.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { isRunHeld, turnFacts } from './facts.js';
+import { toRuns } from '../message-dispatcher/run-feed.js';
+import { chatBoxLaunchOf, landedWithoutTurn } from './chat-box-launch.js';
 import { stopRunTurn } from './run-events.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
+import { TURN_PORT_CLIENT_PREFIX } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
 
 /** What the computer face needs at startup. */
@@ -137,7 +143,7 @@ function clientIdOf(runId: string, origin: TurnOrigin, askedByRef: string | unde
   }
   if (origin.kind === 'chat-message') return chatClientId(senderOf(askedByRef));
   if (origin.kind === 'session-relay') return relayClientId(runId);
-  return `${origin.kind === 'heartbeat' ? HEARTBEAT_CLIENT_PREFIX : 'turn-port:'}${runId}`;
+  return `${origin.kind === 'heartbeat' ? HEARTBEAT_CLIENT_PREFIX : TURN_PORT_CLIENT_PREFIX}${runId}`;
 }
 
 /** The chat a chat message names as its sender; refused when it names none. */
@@ -196,7 +202,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // A continuation after a restart (attempt 2 on) carries DorkOS's own
     // words, never a person's: they stay at their source, out of every
     // composer, whatever origin it copied from the turn it picks up (§7.3).
-    const composer = wordsWaitInComposer(request.origin) && request.attempt === 1;
+    // A run with a deadline never waits as a row either (§3.5, T7).
+    const composer = wordsWaitInComposer(request) && request.attempt === 1;
     const live = turnFacts()?.dispatcher.liveRunOf(queueKeyOf(request.sessionId));
     const chatBusy = live !== undefined && live !== request.runId;
     if (!composer && chatBusy) return { answer: { refused: 'chat_busy' } };
@@ -215,7 +222,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       agentPath = deps.meshCore()?.getProjectPath(request.agentId);
       if (agentPath === undefined) return { answer: { refused: 'invalid_agent_path' } };
     }
-    const clientId = clientIdOf(request.runId, request.origin, request.askedByRef);
+    // A message by the chat box runs under its window's id, as it always has (T6c).
+    const box = chatBoxLaunchOf(request);
+    const clientId = box?.clientId ?? clientIdOf(request.runId, request.origin, request.askedByRef);
     const birth = freshDmBirthOf(request);
     // Nothing awaits between admission's cap check and the launch path's own
     // claim of a slot, which it takes before its first await.
@@ -224,7 +233,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       sessionId: request.sessionId,
       origin: request.origin,
       runId: request.runId,
-      messageId: request.runId,
+      messageId: box?.messageId ?? request.runId,
       ...birth,
       ...(composer ? {} : { wordsAtSource: true as const }),
       request: {
@@ -234,7 +243,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         ...(request.seedContext !== undefined ? { seedContext: request.seedContext } : {}),
         ...(request.runtime !== undefined ? { runtime: request.runtime } : {}),
         ...(request.accountRef !== undefined ? { account: request.accountRef } : {}),
+        ...box?.request,
       },
+      ...box?.launch,
       clientId,
       meshCore: deps.meshCore() as MeshCore | undefined,
       roomSessionPlace: deps.roomSessionPlace(),
@@ -246,12 +257,14 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         ? { permissionCeiling: request.permissionCeiling }
         : {}),
       ...(request.unattended ? { unattended: true } : {}),
+      ...(request.continuationHold ? { continuationHold: true as const } : {}),
       ...(request.carriedMarks ? { carriedMarks: request.carriedMarks } : {}),
       turnOptions: {
         ...(request.systemPromptAppend !== undefined
           ? { systemPromptAppend: request.systemPromptAppend }
           : {}),
         ...(request.settings ? { settings: request.settings } : {}),
+        ...(request.approvalVerdict ? { approvalVerdict: request.approvalVerdict } : {}),
         ...(request.task
           ? {
               taskTurn: {
@@ -279,10 +292,23 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
           ...(result.launcherRefused !== undefined
             ? { launcherRefused: result.launcherRefused }
             : {}),
+          ...(result.accountError
+            ? {
+                account: {
+                  projectName: result.accountError.project?.name ?? null,
+                  accountId: result.accountError.accountId,
+                },
+              }
+            : {}),
         },
       };
     }
     if (!result.accepted) throw new Error('The dispatcher did not take a run it was handed');
+    // A steer or a stage that landed without a turn ends its run now: no
+    // queue row holds its words, and none may run them a second time (§3.8).
+    if (landedWithoutTurn(result)) {
+      toRuns('landed', (feed) => feed.landedWithoutTurn(request.runId), undefined);
+    }
     return {
       answer: { accepted: true },
       receipt: {

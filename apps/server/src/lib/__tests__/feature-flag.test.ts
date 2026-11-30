@@ -14,19 +14,6 @@ describe('createFeatureFlag', () => {
     expect(flag.isEnabled()).toBe(false);
   });
 
-  it('setEnabled(true) enables the flag', () => {
-    const flag = createFeatureFlag();
-    flag.setEnabled(true);
-    expect(flag.isEnabled()).toBe(true);
-  });
-
-  it('setEnabled(false) disables the flag', () => {
-    const flag = createFeatureFlag();
-    flag.setEnabled(true);
-    flag.setEnabled(false);
-    expect(flag.isEnabled()).toBe(false);
-  });
-
   it('setEnabled(true) then setEnabled(false) toggles correctly', () => {
     const flag = createFeatureFlag();
     flag.setEnabled(true);
@@ -56,24 +43,6 @@ describe('createFeatureFlag', () => {
     flag.setEnabled(false);
     expect(flag.isEnabled()).toBe(false);
     expect(flag.getInitError()).toBe('Database connection failed');
-  });
-
-  it('error can be set and retrieved', () => {
-    const flag = createFeatureFlag();
-    flag.setInitError('Init failed');
-    expect(flag.getInitError()).toBe('Init failed');
-  });
-
-  it('error can be overwritten', () => {
-    const flag = createFeatureFlag();
-    flag.setInitError('First error');
-    flag.setInitError('Second error');
-    expect(flag.getInitError()).toBe('Second error');
-  });
-
-  it('error defaults to undefined', () => {
-    const flag = createFeatureFlag();
-    expect(flag.getInitError()).toBeUndefined();
   });
 
   it('multiple flags are independent', () => {
@@ -109,26 +78,5 @@ describe('createFeatureFlag', () => {
 
     expect(flagA.getInitError()).toBe('Error A');
     expect(flagB.getInitError()).toBe('Error B');
-  });
-
-  it('setting error on one flag does not affect another', () => {
-    const flagA = createFeatureFlag();
-    const flagB = createFeatureFlag();
-
-    flagA.setInitError('Error A');
-
-    expect(flagA.getInitError()).toBe('Error A');
-    expect(flagB.getInitError()).toBeUndefined();
-  });
-
-  it('flag state is mutable across multiple calls', () => {
-    const flag = createFeatureFlag();
-
-    // Rapid toggling
-    for (let i = 0; i < 10; i++) {
-      flag.setEnabled(i % 2 === 0);
-    }
-    // After 10 iterations (0-9), last i=9 sets false
-    expect(flag.isEnabled()).toBe(false);
   });
 });

@@ -20,12 +20,11 @@ import {
 } from '../../capabilities/index.js';
 import { unwrapMcpEnvelope, CapabilityToolError } from '../../capabilities/mcp-envelope.js';
 import { invokeCapabilityAsMcpResult } from '../../capabilities/mcp-projection.js';
-import { MCP_TOOL_TIERS } from '../../mcp-tool-tiers.js';
 import { operatorDomain } from '../../operator/operator-capabilities.js';
 import { marketplaceDomain } from '../../../marketplace-mcp/marketplace-capabilities.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
-import { capabilitiesDomain, UNREGISTERED_TOOL_FAMILIES } from '../capabilities-domain.js';
+import { capabilitiesDomain } from '../capabilities-domain.js';
 import {
   capabilityCatalogSchema,
   DEFAULT_CAPABILITY_LIMIT,
@@ -201,13 +200,10 @@ describe('list_capabilities surface', () => {
   });
 
   /**
-   * The description is a model-facing interface, and while it is not exhaustive it
-   * must not claim to be. Around two dozen DorkOS tools (tasks, relay, mesh,
-   * binding, extension, UI) are hand-registered on the MCP servers with no registry
-   * entry, so an earlier description that said this listed "everything you can do"
-   * and to "call this first to discover what actions and tools are available" gave
-   * an obedient model a false premise: it sees no `tasks_*` entry and concludes it
-   * cannot manage tasks. These assertions fail if that overclaim comes back.
+   * The description is a model-facing interface. It once had to say the catalog
+   * was not the full tool list, naming the families still registered by hand; they
+   * are all on the registry now (C9b), so that caveat is deleted rather than
+   * reworded. These assertions keep the old overclaims and the caveat from coming back.
    */
   describe('its description does not overclaim', () => {
     const description = () =>
@@ -219,170 +215,18 @@ describe('list_capabilities surface', () => {
       expect(text).not.toContain('all the tools');
     });
 
-    it('says the catalog is not the full tool list', () => {
-      // Any wording is fine as long as the caveat is present and negative.
-      expect(description()).toMatch(
-        /not the full list|not the whole|do not appear|rather than in/i
-      );
-    });
-
-    /**
-     * Asserted against the REGISTRY, not against the description's own wording.
-     *
-     * A wording-only check (`toContain('task')`) is a one-way ratchet: once those
-     * domains migrate onto the registry the caveat becomes false, and the assertion
-     * keeps passing and preserves it. That is the exact inverse of the instruction
-     * on the domain itself, which says to DELETE the caveat at migration rather
-     * than reword it. So the test binds the two together: naming a family is only
-     * correct while it is genuinely absent from the composed registry.
-     *
-     * The list is NOT restated here. It comes from the same exported
-     * `UNREGISTERED_TOOL_FAMILIES` the description is built from, so the prose and
-     * the guard cannot drift, and every family the description claims is absent is
-     * covered rather than an arbitrary three of them.
-     *
-     * ## It compares TOOL NAMES, not capability-id prefixes (DOR-2006)
-     *
-     * The sentence in the description is about the reader's own tool list: these
-     * tools are callable but do not appear in the catalog. So the guard asks the
-     * matching question — does the registry project an MCP TOOL belonging to this
-     * family — rather than "does any capability id start with this word".
-     *
-     * An id-prefix guard gets `ui` wrong in both directions, which is how this
-     * version came about. Opening `ui.read_canvas_document` made the id prefix
-     * `ui` appear on the registry, so the prefix guard demanded the family be
-     * struck from the caveat — while `control_ui` and `get_ui_state`, the two
-     * tools an agent reaches for to drive the window, were still hand-registered
-     * and still absent from the catalog. The caveat would have gone silent about
-     * the very tools it exists to point at. Comparing tool names keeps `ui`
-     * listed today (the one catalogued verb projects as `read_canvas_document`,
-     * which carries no `ui` segment) and retires it the moment those two migrate,
-     * because the catalog would then project `control_ui` / `get_ui_state`.
-     *
-     * A family matches a tool name by SEGMENT (`tasks_create` → `tasks`,
-     * `create_extension` → `extension`), never by substring: substring matching
-     * would score `relay_get_metrics` as the `trace` family's neighbour and, worse,
-     * would make a future `build_ui_preview` retire the `ui` caveat by accident.
-     */
-    it('only names families whose tools really are absent from the catalog', () => {
-      const text = description().toLowerCase();
-      const catalogToolNames = composeDorkOsCapabilityRegistry({
-        logger: noopLogger,
-        operatorDeps: {} as AgentToolDeps,
-      }).capabilities.flatMap((c) => (c.surfaces.mcp ? [c.surfaces.mcp.toolName] : []));
-
-      const segmentsOf = (toolName: string) => new Set(toolName.split('_'));
-
-      expect(UNREGISTERED_TOOL_FAMILIES.length).toBeGreaterThan(0);
-      // The catalog does project tools — otherwise every assertion below is
-      // vacuously true and this guard proves nothing.
-      expect(catalogToolNames.length).toBeGreaterThan(0);
-      for (const family of UNREGISTERED_TOOL_FAMILIES) {
-        // The description really does name it...
-        expect(text).toContain(family);
-        // ...and no tool in the catalog belongs to it. If this fails, the family
-        // migrated onto the registry: drop it from UNREGISTERED_TOOL_FAMILIES,
-        // which removes it from the description too. Do not reword the caveat.
-        expect(catalogToolNames.filter((name) => segmentsOf(name).has(family))).toEqual([]);
-      }
-      expect(text).toContain('tool list');
-    });
-
-    /**
-     * The other half of the same claim, and the half a one-way guard cannot make:
-     * a family is only worth naming while it has tools to name.
-     *
-     * Checked against `MCP_TOOL_TIERS`, which is every hand-registered tool. Not
-     * every family is spelled the way its tools are, so this asserts the families
-     * that ARE tool-shaped still have tools, rather than demanding a tool-name
-     * segment for each.
-     */
-    it('retires `ui` and `devtools`, which are capabilities now', () => {
-      // The case this replaces said to keep them "while control_ui and
-      // get_ui_state are hand-registered". They are not: the whole browser-and-
-      // canvas surface is the `ui` capability domain (spec `canvas-agent-seat`
-      // §5), so the catalog projects `control_ui` and the guard above fails on a
-      // caveat that still claims the family is absent.
-      expect(UNREGISTERED_TOOL_FAMILIES).not.toContain('ui');
-      expect(UNREGISTERED_TOOL_FAMILIES).not.toContain('devtools');
-      // …and they really did leave the hand-registered table, which is the other
-      // half of why neither family has anything left to name.
-      expect(Object.keys(MCP_TOOL_TIERS)).not.toContain('control_ui');
-      expect(Object.keys(MCP_TOOL_TIERS)).not.toContain('get_ui_state');
-      expect(Object.keys(MCP_TOOL_TIERS).filter((n) => n.startsWith('browser_'))).toEqual([]);
-      // The catalog answers for them instead.
-      const catalog = composeDorkOsCapabilityRegistry({
-        logger: noopLogger,
-        operatorDeps: {} as AgentToolDeps,
-      });
-      const uiTools = catalog.capabilities
-        .filter((c) => c.id.startsWith('ui.'))
-        .map((c) => c.surfaces.mcp?.toolName);
-      expect(uiTools).toEqual(expect.arrayContaining(['control_ui', 'get_ui_state']));
-    });
-
-    it('does not name a family that IS on the registry (the agent overclaim)', () => {
-      // `operator.update_agent` and `operator.agents_recent_activity` are catalog
-      // entries with tiers, and `managing-agents` teaches
-      // `dorkos call operator.update_agent`. So a bare "agent" in the absent list
-      // would be its own overclaim, one surface further out.
-      expect(UNREGISTERED_TOOL_FAMILIES).not.toContain('agent');
-      expect(UNREGISTERED_TOOL_FAMILIES).not.toContain('operator');
-      expect(UNREGISTERED_TOOL_FAMILIES).not.toContain('marketplace');
+    it('names no tool family as missing from the catalog any more (C9b)', () => {
+      expect(description()).not.toMatch(/not the full list|registered directly on the MCP server/i);
     });
 
     it('points at the universal actuation path by name', () => {
       expect(description()).toContain('dorkos call');
     });
 
-    /**
-     * The description said those families "carry no permission tier" (DOR-509).
-     *
-     * True when written; false from DOR-468, which gave all 47 hand-registered
-     * tools a tier behind the choke point in `core/mcp-tool-gate.ts`. Absent from
-     * the CATALOG and carrying no TIER are two different facts, and conflating them
-     * told every model that calls `list_capabilities` that half the product runs
-     * without asking anyone. The destructive names are read out of the tier table
-     * rather than typed here, so promoting a tool puts it under this assertion on
-     * the same commit.
-     *
-     * The set is narrowed to tools that are NOT catalog capabilities, which is the
-     * same union blind spot review found in the pack guard, seen from the other
-     * side. This description's scope is explicitly the tools ABSENT from the
-     * catalog, so naming a destructive CAPABILITY here would be the overclaim the
-     * `agent` test below already guards against, one tier down. Deriving the
-     * exclusion means that if `tasks_delete` ever migrates onto the registry, this
-     * fails and forces the sentence to stop calling it an absent tool, rather than
-     * leaving a now-false example in the highest-traffic model-facing text there is.
-     */
-    it('does not tell the model that hand-registered tools are untiered', () => {
-      const text = description();
-      expect(text.toLowerCase()).not.toContain('carry no permission tier');
-      expect(text.toLowerCase()).not.toContain('carries no permission tier');
-
-      const catalogToolNames = new Set(
-        composeDorkOsCapabilityRegistry({
-          logger: noopLogger,
-          operatorDeps: stubOperatorDeps,
-          marketplaceDeps: stubMarketplaceDeps,
-        }).capabilities.flatMap((c) => (c.surfaces.mcp ? [c.surfaces.mcp.toolName] : []))
-      );
-      const destructiveHandRegistered = Object.entries(MCP_TOOL_TIERS)
-        .filter(
-          ([name, declared]) => declared.tier === 'destructive' && !catalogToolNames.has(name)
-        )
-        .map(([name]) => name);
-
-      // The sentence names these by ACTION, not by tool name (DOR-1292): this
-      // description is served verbatim to the external `/mcp` server too, where a
-      // bare `tasks_delete` is not what the caller's harness exposes. The
-      // "stays true" guarantee the derivation exists for is kept by pinning the
-      // SET — a third destructive hand-registered tool fails here and forces
-      // whoever added it to update the sentence.
-      // `tasks_delete` is a capability now (C9a): in the catalog, with its tier.
-      expect(destructiveHandRegistered.sort()).toEqual(['mesh_unregister']);
-      expect(text).toContain('unregistering an agent is destructive');
-      for (const tool of destructiveHandRegistered) expect(text).not.toContain(tool);
+    it('does not tell the model that any tool is untiered (DOR-509)', () => {
+      const text = description().toLowerCase();
+      expect(text).not.toContain('carry no permission tier');
+      expect(text).not.toContain('carries no permission tier');
     });
 
     it('is written without em-dashes (repo-wide ban on model-facing prose)', () => {
@@ -428,7 +272,7 @@ describe('committed API artifacts (DOR-509)', () => {
     const mdx = (await read('docs/api/api/capabilities/catalog/get.mdx')).replace(/\s+/g, ' ');
     expect(mdx.length).toBeGreaterThan(0);
     expect(mdx).not.toContain('carry no permission tier');
-    expect(mdx).toContain('carry a permission tier all the same');
+    expect(mdx).not.toContain('NOT the full list');
   });
 });
 

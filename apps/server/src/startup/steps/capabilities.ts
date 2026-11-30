@@ -7,12 +7,9 @@
  *
  * @module startup/steps/capabilities
  */
-import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
-import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
-import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/relay/agent-tools/relay-settings-capabilities.js';
-import { TRACE_TOOL_NAMES } from '../../services/relay/agent-tools/trace-capabilities.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
-import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
+import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
@@ -88,6 +85,7 @@ import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
+import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import {
   projectComputerPlacement,
   projectComputerPlacementById,
@@ -190,36 +188,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // made by an agent that presented an identity token (spec `agent-trust`
   // §3.1). Unattributed calls write nothing, so the no-token path is unchanged.
   //
-  // The MCP-server-management domain (spec `mcp-server-management` §5): the
-  // eight `mcp.*` verbs over the same service the injection factory reads, so a
-  // server added through the gated capability is what the next session injects.
-  // Built here (not inline) so `meshCore` narrows for the fallback closure.
-  // Present only when meshCore initialized (the service needs the agent registry
-  // to resolve workspace paths). `resolveDiscoveredFallback` backs `mcp.import`
-  // when a workspace `.mcp.json` cannot resolve a name: the agent's own runtime
-  // may hold an already-captured connection from a prior turn (claude-code's
-  // cache). Resolved lazily and only on the file miss, so it never runs for the
-  // common `.mcp.json` case.
-  let mcpDeps: McpCapabilityDeps | undefined;
-  if (refs.agentMcpServerService && refs.meshCore) {
-    const agentRegistry = refs.meshCore.agentRegistry;
-    mcpDeps = {
-      service: refs.agentMcpServerService,
-      agents: agentRegistry,
-      // The OAuth engine backing `mcp.signin`/`mcp.poll_signin` (DOR-942); the
-      // same instance the injection token provider reads and the callback route
-      // completes into.
-      ...(refs.agentMcpOAuthService && { oauth: refs.agentMcpOAuthService }),
-      resolveDiscoveredFallback: (agentId: string, name: string) => {
-        const agent = agentRegistry.get(agentId);
-        if (!agent) return null;
-        const runtime = runtimeRegistry.has(agent.runtime)
-          ? runtimeRegistry.get(agent.runtime)
-          : runtimeRegistry.getDefault();
-        return runtime.getMcpServerConfig?.(agent.projectPath, name) ?? null;
-      },
-    };
-  }
+  // The MCP-server-management domain's deps: `capability-wiring/mcp-capability-deps.ts`.
+  const mcpDeps = mcpCapabilityDepsOf(refs);
   refs.capabilityRegistry = composeDorkOsCapabilityRegistry(
     {
       logger,
@@ -285,6 +255,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ),
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
+      ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
       // agent has in the rooms it belongs to. The SAME service instances the
       // REST routes and the trigger dispatcher hold — one set of membership
@@ -491,17 +462,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 .find((runtime) => runtime.type === claims.runtime)
                 ?.getCapabilities()
             : undefined;
-        // The tasks tools stay with Claude Code and the external server until C12d shows
-        // them here, whatever runtime is asking (C9a).
+        // Converted tools stay off this listener until their C12 step (C9a, C9b).
         const hidden = new Set([
           ...visibility.hiddenToolNames,
-          ...TASKS_AGENT_TOOL_NAMES,
-          // And the four core tools until C12a (C9b).
-          ...CORE_AGENT_TOOL_NAMES,
-          // And the four chat-connection tools until C12f (C9b).
-          ...RELAY_SETTINGS_TOOL_NAMES,
-          // And the two trace tools until C12g (C9b).
-          ...TRACE_TOOL_NAMES,
+          ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);

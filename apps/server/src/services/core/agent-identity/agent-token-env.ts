@@ -177,7 +177,7 @@ export async function ensureInSessionAgentIdentity(
  * {@link HomeResolution}: the registered home its working directory resolves
  * to — the folder itself, a room working copy's agent (DOR-2091), or the agent
  * whose repo a worktree or managed checkout belongs to (DOR-2355). This is the same reasoning
- * `resolveSenderIdentity` uses for Relay.
+ * `senderIdentityOf` uses for Relay.
  *
  * The lookup is memoized for the life of the server instance (one per SDK
  * query), so a session that makes twenty tool calls performs one indexed read,
@@ -203,8 +203,10 @@ export function createInSessionContextResolver(
 
 /**
  * Who an agent is, from the identity service, or `undefined` when there is no
- * service or the lookup failed. Attribution is a side channel: it never fails
- * the agent's tool call.
+ * service. A lookup that fails rejects, so the session's resolver reads that
+ * call as nobody's and asks again on the next one, rather than keeping a
+ * passing failure as "nobody" (C9b-5). It never fails the agent's tool call:
+ * the resolver answers it.
  *
  * @param agentPath - The agent's home.
  */
@@ -220,6 +222,6 @@ export async function describeInSessionAgent(
       agentPath,
       err: String(err),
     });
-    return undefined;
+    throw err;
   }
 }

@@ -7,16 +7,17 @@
  * @module services/core/auth/programs/program-refusals
  */
 import type { ProblemCode } from '@dorkos/shared/problem';
+import { PROGRAM_SAVED_KEY_LINE } from '@dorkos/shared/program-schemas';
 
 import { CapabilityToolError } from '../../capabilities/capability-definition.js';
 
 /** The sentences, each a fixed string. */
 export const PROGRAM_SENTENCES = {
   notFound: 'No program you own has that id.',
-  savedKey: 'This is the command line’s own key. Make a separate key to do more.',
+  savedKey: PROGRAM_SAVED_KEY_LINE,
   changed: 'This program changed while you were confirming. Look again, then retry.',
   noOwner: 'Make the owner account first, then make a program.',
-  personOnly: 'Only a person can manage programs, never a key.',
+  personOnly: 'Programs are managed in the app, in Settings.',
 } as const;
 
 /** One refusal: its problem code and its fixed sentence. */

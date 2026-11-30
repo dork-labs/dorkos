@@ -159,44 +159,29 @@ describe('executeSdkQuery command dispatch', () => {
     expect(mockRenderContextEntry).not.toHaveBeenCalled();
   });
 
-  it('preserves command arguments on dispatch', async () => {
-    const prompt = await dispatchAndCapturePrompt(
+  it.each([
+    [
+      'keeps its arguments',
       '/compact focus on the API changes',
-      makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(['/compact']) }),
-      { additionalContext: GIT_BAG }
-    );
-
-    expect(prompt).toBe('/compact focus on the API changes');
-  });
-
-  it('trims surrounding whitespace so the CLI sees a leading slash', async () => {
-    const prompt = await dispatchAndCapturePrompt(
-      '  /compact  ',
-      makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(['/compact']) }),
-      { additionalContext: GIT_BAG }
-    );
-
-    expect(prompt).toBe('/compact');
-  });
-
-  it('enriches a command-shaped message whose name is not a known command', async () => {
-    const prompt = await dispatchAndCapturePrompt(
+      ['/compact'],
+      '/compact focus on the API changes',
+    ],
+    ['is trimmed so the CLI sees a leading slash', '  /compact  ', ['/compact'], '/compact'],
+    [
+      'is enriched when its name is not a known command',
       '/compact',
-      makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(['/other']) }),
-      { additionalContext: GIT_BAG }
-    );
-
-    expect(prompt).toBe('<git_status>mock</git_status>\n\n/compact');
-  });
-
-  it('passes command-shaped content through when the SDK cache is cold (null)', async () => {
+      ['/other'],
+      '<git_status>mock</git_status>\n\n/compact',
+    ],
+    ['passes through bare when the SDK cache is cold (null)', '/compact', null, '/compact'],
+  ])('a command-shaped message %s', async (_case, content, known, expected) => {
     const prompt = await dispatchAndCapturePrompt(
-      '/compact',
-      makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(null) }),
+      content,
+      makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(known) }),
       { additionalContext: GIT_BAG }
     );
 
-    expect(prompt).toBe('/compact');
+    expect(prompt).toBe(expected);
   });
 
   it('enriches multi-segment paths that merely start with a slash', async () => {

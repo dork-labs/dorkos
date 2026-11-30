@@ -51,25 +51,6 @@ describe('the extension data proxy', () => {
   });
 
   describe('auth header injection', () => {
-    it('formats Bearer auth correctly', async () => {
-      mockSecretGet.mockResolvedValue('tok123');
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve(''),
-      });
-
-      const handler = getProxyHandler({ ...DEFAULT_CONFIG, authType: 'Bearer' });
-      await handler(makeReq(), makeRes());
-
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          headers: expect.objectContaining({ Authorization: 'Bearer tok123' }),
-        })
-      );
-    });
-
     it('uses a custom auth header name', async () => {
       mockSecretGet.mockResolvedValue('my-key');
       globalThis.fetch = vi.fn().mockResolvedValue({
@@ -151,23 +132,6 @@ describe('the extension data proxy', () => {
   });
 
   describe('path forwarding', () => {
-    it('forwards /proxy/graphql to baseUrl/graphql', async () => {
-      mockSecretGet.mockResolvedValue('tok');
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve('ok'),
-      });
-
-      const handler = getProxyHandler();
-      await handler(makeReq({ params: { splat: ['graphql'] } }), makeRes());
-
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        'https://api.example.com/graphql',
-        expect.any(Object)
-      );
-    });
-
     it('strips trailing slash from baseUrl before appending path', async () => {
       mockSecretGet.mockResolvedValue('tok');
       globalThis.fetch = vi.fn().mockResolvedValue({

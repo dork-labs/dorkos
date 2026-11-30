@@ -43,7 +43,7 @@ const handles: import('@dorkos/db').Db[] = [];
 const services: import('../room-service.js').RoomService[] = [];
 let recorder: AgentRuntime;
 let script: (request: RoomTurnRequest, ctx: CompositionContext) => Promise<void>;
-async function open(initialize = true): Promise<CompositionContext> {
+async function open(initialize = true, runNow?: () => number): Promise<CompositionContext> {
   const db = m.db.createDb(file);
   handles.push(db);
   m.db.runMigrations(db); // Actual registered migration mandatory; no fake tableDDL.
@@ -83,6 +83,7 @@ async function open(initialize = true): Promise<CompositionContext> {
       },
     }),
     runner,
+    runNow,
     operatorName: () => 'Owner',
   });
   services.push(harness.service);
@@ -102,9 +103,7 @@ async function open(initialize = true): Promise<CompositionContext> {
     harness.store.handoffOutbox,
     source,
     acceptance,
-    (id) => {
-      nudged.push(id);
-    }
+    (id) => void nudged.push(id)
   );
   const ctx: CompositionContext = {
     db,
@@ -262,7 +261,11 @@ describe('durable public handoff full composition', () => {
         expect(f.harness.store.handoffOutbox.readOwned(id, authorId)?.state).toBe('queued');
         if (shutdown === 'stop') f.harness.service.dispose();
         script = publish;
-        const restored = await open();
+        // The old process is gone: its run worker stops, and the next boot reads
+        // a clock past its running turn's lease, so its worker's first pass
+        // retires that turn and frees the seat's slot the restart rebuilt (T10b).
+        f.harness.record.worker.stop();
+        const restored = await open(true, () => Date.now() + 61_000); // past the 60 s run lease
         await restored.harness.service.handoffs.idle();
         expect(restored.harness.service.handoffs.status(id, authorId)).toMatchObject({
           status: 'posted',

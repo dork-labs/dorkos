@@ -57,9 +57,12 @@ export const CODEX_CAPABILITIES: RuntimeCapabilities = {
   // Background work is tracked in memory (`app-server/background-work.ts`), so
   // a restart leaves no record to wake a chat from.
   wakesForLostBackgroundWork: false,
-  // The thread resumes after a restart, but what a half-written turn leaves in
-  // the rollout is unmeasured (T19a flips it).
-  continuesInterruptedTurn: false,
+  // Measured on Codex CLI 0.163.0 (spec `turns-survive-restarts` §7.6, T19a):
+  // a turn killed mid-tool leaves the open call in the rollout with no output.
+  // On resume Codex sends the history without a result for it, and the agent
+  // checked what it had done, redid the cut step and finished, in both tries.
+  // DorkOS resumes the bound thread (`thread/resume`, `app-server/thread-loader.ts`).
+  continuesInterruptedTurn: true,
   nativeContext: [],
   // History reconstructs from the DorkOS EventLog (no thread-read API), so the
   // platform persists it to the durable session-event store (DOR-189).

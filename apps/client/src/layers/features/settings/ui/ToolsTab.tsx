@@ -97,6 +97,7 @@ export function ToolsTab() {
           <ExternalMcpCard
             mcp={serverConfig.mcp}
             authEnabled={serverConfig.auth?.enabled === true}
+            ownerExists={Boolean(serverConfig.auth?.ownerEmail)}
           />
         </div>
       )}

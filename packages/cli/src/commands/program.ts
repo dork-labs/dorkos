@@ -7,7 +7,7 @@
  * counts the caller as the person. A call that carries a key (the saved
  * `<dork home>/api-key` or `DORKOS_API_KEY`) is that program, and one from an
  * agent's shell carries its agent token; neither is the person, so both are
- * told only a person can. No answer carries a key, and this prints none.
+ * told where programs are managed: the app, in Settings. No answer carries a key, and this prints none.
  *
  * @module commands/program
  */
@@ -25,6 +25,7 @@ import { rethrowUnknownOption } from '../lib/parse-args-error.js';
 export const PROGRAM_HELP = `Usage: dorkos program list [options]
 
 List your programs: your API keys, and what each may do.
+Make, change or revoke a program in the app, in Settings.
 
 Options:
       --limit <n>        How many to show, 1 to 200 (default: 50)
@@ -36,7 +37,7 @@ Examples:
   dorkos program list --json`;
 
 /** What a key or an agent is told when the server says only a person may list programs. */
-export const PROGRAMS_PERSON_ONLY = 'Only a person can see programs.';
+export const PROGRAMS_PERSON_ONLY = 'Programs are managed in the app, in Settings.';
 
 /** Parsed arguments for `dorkos program list`. */
 export interface ProgramListArgs {

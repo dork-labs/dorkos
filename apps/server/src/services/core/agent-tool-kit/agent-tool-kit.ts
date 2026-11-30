@@ -22,6 +22,8 @@ import type { TaskRegistrar } from '../../tasks/task-registrar.js';
 import type { TaskToolReach } from '../../tasks/agent-tools/task-tool-reach.js';
 import type { CoreToolReach } from '../operator/agent-tools/core-tool-reach.js';
 import type { RelayToolReach } from '../../relay/agent-tools/relay-tool-reach.js';
+import type { MeshToolReach } from '../../mesh/agent-tools/mesh-tool-reach.js';
+import type { BuilderToolReach } from '../../extensions/builder-tools/builder-tool-reach.js';
 import type { RelayCore } from '@dorkos/relay';
 import type { AdapterManager } from '../../relay/adapter-manager.js';
 import type { BindingStore } from '../../relay/binding-store.js';
@@ -107,6 +109,18 @@ export interface AgentToolDeps {
    * on refuses.
    */
   relayReach?: RelayToolReach;
+  /**
+   * What the `mesh_*` tools reach in other domains, handed in so they import none
+   * (`mesh/agent-tools/mesh-tool-reach.ts`, C9b). Without it, a mesh tool that needs
+   * one of them refuses.
+   */
+  meshReach?: MeshToolReach;
+  /**
+   * What `create_extension` reaches in other domains, handed in so it imports none
+   * (`extensions/builder-tools/builder-tool-reach.ts`, C9b). Without it, `create_extension`
+   * refuses and creates nothing.
+   */
+  extensionsReach?: BuilderToolReach;
   /**
    * The registration seam that keeps running cron jobs in step with task rows,
    * resolved LAZILY (DOR-1493).

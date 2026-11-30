@@ -16,6 +16,7 @@ import {
   StartTurnInputSchema,
   type StartTurnInput,
 } from '@dorkos/shared/turn-port';
+import { RoomHoldSchema } from '../room-hold.js';
 
 const fields = StartTurnInputSchema.shape;
 
@@ -36,12 +37,16 @@ export const StartPayloadSchema = z
     unattended: fields.unattended,
     carriedMarks: fields.carriedMarks,
     task: fields.task,
+    continuationHold: fields.continuationHold,
+    approvalVerdict: fields.approvalVerdict,
     relay: fields.relay,
     launcher: fields.launcher,
     newDirectChat: fields.newDirectChat,
     // A room turn's fields, saved without its context, which stays in this process (T10).
     room: RoomTurnSchema.omit({ context: true }).optional(),
+    roomTrigger: RoomHoldSchema.optional(),
     endIfBusy: StartTurnInputSchema.shape.endIfBusy,
+    chatBox: fields.chatBox,
     content: fields.content.optional(),
   })
   .transform(({ content: _content, ...payload }) => payload);
@@ -62,6 +67,7 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
     origin: _origin,
     sourceRef: _sourceRef,
     notAfter: _notAfter,
+    startKey: _startKey,
     askedByRef: _askedByRef,
     room,
     ...payload

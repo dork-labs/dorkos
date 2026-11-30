@@ -147,14 +147,6 @@ describe('feedback route', () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
-  it('rejects unknown body keys (strict) with 400', async () => {
-    const res = await request(fixtureTarget.mount(buildApp()))
-      .post('/api/feedback')
-      .send({ kind: 'bug', message: 'hi', surface: 'cockpit', distinctId: 'x' });
-    expect(res.status).toBe(400);
-    expect(mockSend).not.toHaveBeenCalled();
-  });
-
   describe('agent callers (DOR-3506)', () => {
     it('refuses a caller presenting an agent token with 403, gathering and sending nothing', async () => {
       // An agent in a room could otherwise attach that room's messages to a

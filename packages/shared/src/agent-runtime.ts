@@ -846,9 +846,9 @@ export interface RuntimeCapabilities {
    *
    * Not {@link supportsResume}, which only says a chat can take later messages.
    * A real runtime declares `true` only once a measured run against the real
-   * program is recorded in that spec's §7.6; until then a turn of it that dies
-   * mid-turn ends as stopped and is not continued. The conformance suite holds
-   * a `true` to a continuation it can drive, and a `false` to a stated reason.
+   * program is recorded in that spec's §7.6 (Claude Code's, T18); until then a
+   * turn of it that dies mid-turn ends as stopped and is not continued. The
+   * suite holds a `true` to a continuation it drives, a `false` to a reason.
    */
   continuesInterruptedTurn: boolean;
 

@@ -85,8 +85,16 @@ export interface CapabilityDeps {
  *   (`context.request.ownerProven` is false) and says so
  *   (`context.request.heldWifiOwner`), so the handler can give no more than its
  *   no-owner allowance.
+ * - `handler-rules`: a hand route that answered Wi-Fi on purpose, moved onto
+ *   the mount (DOR-4978). The mount lets the call through and the handler's
+ *   own Wi-Fi rules decide: no raise, no standing yes, the turn limit, no
+ *   reason on a held Deny, each read from `context.request.fromWifi` or
+ *   `context.request.wifiTurnHeld`. It grants nothing the hand route did not:
+ *   each moved route's reach and rules are pinned by method and path in
+ *   `http/hand-routes/wifi-reach.baseline.json`. Behind a caller bar it is the
+ *   only mode allowed, and only on the routes that baseline marks barred.
  */
-export type CapabilityWifiMode = 'lowers-power' | 'person-held';
+export type CapabilityWifiMode = 'lowers-power' | 'person-held' | 'handler-rules';
 
 /** A refusal status a capability's HTTP route may document on its own. */
 export type CapabilityHttpErrorStatus = 400 | 403 | 404 | 409 | 412 | 413 | 415 | 500 | 503;
@@ -554,6 +562,21 @@ export class CapabilityToolError extends Error {
     super('Capability invocation returned an error result.');
     this.name = 'CapabilityToolError';
   }
+}
+
+/**
+ * A capability result that is plain text, not JSON: the MCP adapters emit it as
+ * the one text block, word for word, as a hand tool that answered with text did
+ * (`get_extension_api`'s reference, C9b). A class, as {@link CapabilityToolError}
+ * is one, so no wire payload can claim to be one.
+ */
+export class CapabilityTextResult {
+  /**
+   * Wrap the text a capability answers with.
+   *
+   * @param text - The text, emitted as it is.
+   */
+  constructor(readonly text: string) {}
 }
 
 /**

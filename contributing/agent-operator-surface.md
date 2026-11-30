@@ -15,7 +15,7 @@ Claude Code receives DorkOS tools in-process. Agent-bound Codex and OpenCode tur
 
 ### The catalog is a subset, and every doc about it has to say so
 
-The registry carries the capabilities composed by `dorkos-registry.ts`. Their available surfaces depend on the domains and dependencies installed at boot. Alongside them, hand-registered tools from families listed by `UNREGISTERED_TOOL_FAMILIES` have no registry entry. They appear in the relevant MCP tool list and cannot be called by capability id through `dorkos call`.
+The registry carries the capabilities composed by `dorkos-registry.ts`. Their available surfaces depend on the domains and dependencies installed at boot. Alongside them, `session_start` is still registered by hand; every other DorkOS tool is a capability, in the catalog and reachable through `dorkos call`.
 
 **Absent from the catalog does not mean untiered.** Hand-registered tools carry a tier in `core/mcp-tool-tiers.ts`, enforced by the same `enforceCapabilityTier` the registry calls. `gatedActionForMcpTool` rejects a tool with no declaration. Keep catalog membership separate from permission enforcement, and read live definitions rather than copying tool totals.
 

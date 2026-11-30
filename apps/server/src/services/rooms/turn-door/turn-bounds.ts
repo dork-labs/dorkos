@@ -5,12 +5,15 @@
  * (`clampSeed` in `session/context-assembler.ts`): cut, and saying it was cut,
  * so the agent never mistakes a fragment for the whole.
  *
- * Two callers reach a cap today: a moved seat's first turn, whose seed is a
- * summary of the old chat up to the seed cap followed by DorkOS's own closing
- * instruction (`reseat/seat-mover.ts`: carry on, and whether the old turn
- * already posted), and a seat-message batch, which joins its messages without
- * a bound (`handoff/seat-message-prompt.ts`). A seed is cut in the middle, so
- * the summary yields and the closing instruction always survives.
+ * A room turn's words are cut at the port's cap. The one caller that reaches a
+ * cap today is a moved seat's first turn, whose seed is a summary of the old
+ * chat up to the seed cap followed by DorkOS's own closing instruction
+ * (`reseat/seat-mover.ts`: carry on, and whether the old turn already posted).
+ * A seed is cut in the middle, so the summary yields and the closing
+ * instruction always survives. A seat-message batch is already held under its
+ * own limit (`SEAT_MESSAGE_BATCH_MAX`, 100,000 characters,
+ * `handoff/seat-message-prompt.ts`), half the port's cap, so it never reaches
+ * the cut.
  *
  * @module services/rooms/turn-door/turn-bounds
  */

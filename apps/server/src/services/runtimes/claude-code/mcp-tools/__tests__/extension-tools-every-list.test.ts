@@ -232,7 +232,8 @@ describe('the extension namespace (DOR-2685)', () => {
     ]);
     expect(capabilityNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
     const handNames = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-    expect(handNames.length).toBeGreaterThan(20);
+    // The floor falls as groups become capabilities (C9b); `session_start` stays until its own.
+    expect(handNames.length).toBeGreaterThan(0);
     expect(handNames.filter((name) => name.startsWith('ext_') || name.includes('__'))).toEqual([]);
   });
 

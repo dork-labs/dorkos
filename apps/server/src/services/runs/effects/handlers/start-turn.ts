@@ -44,10 +44,11 @@ import {
 import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
 import { admit, type AdmissionDeps, type AdmissionVerdict } from '../../admission.js';
 import type { RunStore, TurnRun } from '../../run-store.js';
-import type { ScheduleCap } from '../../schedule-cap.js';
 import type { SpaceTurnPort } from '../../turn-port.js';
 import type { TurnEffect } from '../effect-store.js';
 import { StartPayloadSchema, type StartPayload } from '../start-payload.js';
+import type { RoomHold } from '../../room-hold.js';
+import { handOverBuilt } from './start-built.js';
 import { busyRetriesOf, type StartTurns } from '../start-turns.js';
 import {
   EFFECT_MAX_ATTEMPTS,
@@ -57,6 +58,26 @@ import {
   type EffectContext,
   type EffectHandler,
 } from '../worker.js';
+
+/**
+ * The slots a `go` takes in the same synchronous step: the scheduler's cap, the
+ * web chats' cap and, for a room trigger's run, the room's slot (T10b).
+ */
+export interface RunSlots {
+  /**
+   * Take what this run holds while it is let go.
+   *
+   * @param run - The run.
+   * @param start - Its saved start, which names a room trigger's room and member.
+   */
+  claim(run: Pick<TurnRun, 'id' | 'origin'>, start?: Pick<StartPayload, 'roomTrigger'>): void;
+  /**
+   * Let it go: not taken, or the hand-over failed.
+   *
+   * @param runId - The run.
+   */
+  release(runId: string): void;
+}
 
 /** What the handler needs. */
 export interface StartTurnDeps {
@@ -71,8 +92,10 @@ export interface StartTurnDeps {
   admission: Omit<AdmissionDeps, 'runs'>;
   /** Admission itself; tests stand in for a chat turning busy right after it. */
   admit?: typeof admit;
-  /** The caps a run takes a slot under the moment admission lets it go (the scheduler's, the web's). */
-  scheduleCap?: Pick<ScheduleCap, 'claim' | 'release'>;
+  /** The caps a run takes a slot under the moment admission lets it go (the scheduler's, the web's, a room's). */
+  scheduleCap?: RunSlots;
+  /** A room trigger's run was made to wait on a slot: the room shows it held (T10b). */
+  roomWaits?: (run: TurnRun, hold: RoomHold, reason: 'chat_busy' | 'agent_busy') => void;
 }
 
 /** The handler, bound to what it needs. */
@@ -129,8 +152,11 @@ async function handOver(
   }
   // Its source's reader registers during boot; until then, try again later.
   if (!deps.port.canReadWords(run)) throw new Error(`No reader for ${run.sourceRef} yet`);
-  const words = deps.port.wordsOf(run);
   const start = StartPayloadSchema.safeParse(effect.payload);
+  if (start.success && deps.port.builds(run)) {
+    return handOverBuilt(deps, run, effect, ctx, start.data);
+  }
+  const words = deps.port.wordsOf(run);
   // A room turn's context is kept in this process with its words (T10).
   const context = start.success && start.data.room ? deps.port.roomContextOf(run.id) : undefined;
   if (
@@ -195,10 +221,19 @@ async function handTo(
 }
 
 /**
- * A run that may not wait for a busy chat (`endIfBusy`, a room's turn) ends
- * `refused_busy`; any other wait is written and waited out.
+ * A run that may not wait for a busy chat (`endIfBusy`, a room's aside) ends
+ * `refused_busy`; a room's run that meets a pause is cancelled, since a room
+ * run never waits `paused` and the room writes its line (§3.5); any other wait
+ * is written and waited out.
+ *
+ * @param deps - The handler's sources.
+ * @param run - The run.
+ * @param effect - Its `start_turn`.
+ * @param ctx - The worker's context.
+ * @param verdict - Admission's wait.
+ * @param start - Its saved start.
  */
-function endOrWait(
+export function endOrWait(
   deps: StartTurnDeps,
   run: TurnRun,
   effect: TurnEffect,
@@ -209,6 +244,13 @@ function endOrWait(
   if (verdict.wait === 'chat_busy' && start.endIfBusy) {
     deps.starts.cancel(run.id, 'refused_busy');
     return { kind: 'done' };
+  }
+  if (verdict.wait === 'paused' && run.origin?.kind === 'room') {
+    deps.starts.cancel(run.id, 'paused');
+    return { kind: 'done' };
+  }
+  if (start.roomTrigger && (verdict.wait === 'chat_busy' || verdict.wait === 'agent_busy')) {
+    deps.roomWaits?.(run, start.roomTrigger, verdict.wait);
   }
   return waitFor(deps, run, effect, ctx, verdict);
 }
@@ -248,7 +290,13 @@ export function requestOf(
   verdict: Extract<AdmissionVerdict, { go: true }>,
   context?: NonNullable<TurnStartRequest['room']>['context']
 ): TurnStartRequest {
-  const { accountHint: _accountHint, endIfBusy: _endIfBusy, room, ...options } = start;
+  const {
+    accountHint: _accountHint,
+    endIfBusy: _endIfBusy,
+    roomTrigger: _roomTrigger,
+    room,
+    ...options
+  } = start;
   return {
     runId: run.id,
     attempt: run.attempt,
@@ -259,6 +307,7 @@ export function requestOf(
     content: words,
     origin,
     wireOrigin: wireOriginOf(origin),
+    ...(run.notAfter !== null ? { notAfter: run.notAfter } : {}),
     ...stripUndefined(options),
     ...(room && context ? { room: { ...room, context } } : {}),
     ...(verdict.accountRef !== undefined ? { accountRef: verdict.accountRef } : {}),

@@ -226,7 +226,7 @@ export async function resolveLaunch(args: {
   // (DOR-1337 / F8). Decided by the SAME rule the tool server applies —
   // `loadsAgentToAgentTools` — over the SAME input: `session.cwd`, which is the
   // cwd `mcpServerFactory` hands `createDorkOsToolServer` a few lines below,
-  // and which `resolveSenderIdentity` resolves this session's relay identity
+  // and which `senderIdentityOf` resolves this session's relay identity
   // from. Deliberately NOT `effectiveCwd`: a per-message `cwd` override moves
   // the turn's directory but not the session's identity, so keying the prose
   // there would claim the tools are loaded for a session whose tool server had
