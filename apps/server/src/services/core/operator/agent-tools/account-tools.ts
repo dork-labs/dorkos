@@ -1,31 +1,20 @@
 /**
- * MCP tools about the Claude (and other runtimes') accounts DorkOS runs work
- * on: `accounts_usage`, how much of each account is used (spec
- * `claude-account-fleet` D2), and `accounts_probe`, which reads one idle Claude
- * account's usage without running a turn (D3).
+ * The two account tools' handlers and words: `accounts_usage`, how much of
+ * each account DorkOS runs work on is used (spec `claude-account-fleet` D2),
+ * and `accounts_probe`, which reads one idle Claude account's usage without
+ * running a turn (D3). The capabilities in `./account-agent-capabilities.ts`
+ * run them (spec `computer-side-starts-alone` §5.1, C9b). They left Claude
+ * Code's folder: Claude's probe, the usage store and the turn's marks come
+ * through `AgentToolDeps.coreReach` (`./core-tool-reach.ts`), and with nothing
+ * wired both refuse.
  *
- * The single source for the tool's name, description and input schema on BOTH
- * MCP servers: the external `/mcp` server projects these through
- * `registerFromDefinitions` (see `core/external-mcp/account-tools.ts`).
- *
- * @module services/runtimes/claude-code/mcp-tools/account-tools
+ * @module services/core/operator/agent-tools/account-tools
  */
-import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import {
-  AccountUsageUnavailableError,
-  probeAccount,
-  UnknownAccountError,
-} from '../accounts/account-probe.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
-import { getAccountUsageStore } from '../../../core/usage/current-usage-store.js';
-import type {
-  AgentToolDeps,
-  TaskProvenanceResolver,
-} from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { jsonContent, structuredJsonContent } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { turnReadOutsideWords } from '../../../core/turn-power/outsider-turn.js';
-import { markedTurnRunsAtFull } from '../../../core/turn-power/full-autonomy.js';
+import type { AgentToolDeps, TaskProvenanceResolver } from '../../agent-tool-kit/agent-tool-kit.js';
+import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
+import type { CoreToolReach } from './core-tool-reach.js';
 
 /**
  * Refused in a turn that read words DorkOS cannot vouch for (a Wi-Fi sign-in's
@@ -51,14 +40,15 @@ const MARKED_TURN_REFUSAL = {
  * @param action - The tool's name and title, for the Activity line.
  */
 function refusedForMark(
+  reach: CoreToolReach,
   resolveProvenance: TaskProvenanceResolver | undefined,
   action: { actionId: string; title: string }
 ): boolean {
   if (!resolveProvenance) return false;
   const p = resolveProvenance();
   // The outside-words note counts as the mark does (DOR-4587).
-  if (!turnReadOutsideWords(p.sessionId, p.agentPath)) return false;
-  return !markedTurnRunsAtFull({
+  if (!reach.turnReadOutsideWords(p.sessionId, p.agentPath)) return false;
+  return !reach.markedTurnRunsAtFull({
     ...action,
     ...(p.agentPath ? { agentPath: p.agentPath } : {}),
     ...(p.sessionId ? { sessionId: p.sessionId } : {}),
@@ -110,9 +100,9 @@ export function usageAttention(accounts: readonly AccountUsage[]): UsageAttentio
  *
  * @param marked - Whether the calling turn is refused for its mark (marked, below Full).
  */
-export async function handleAccountsUsage(marked = false) {
+async function handleAccountsUsage(reach: CoreToolReach, marked = false) {
   if (marked) return jsonContent(MARKED_TURN_REFUSAL, true);
-  const store = getAccountUsageStore();
+  const store = reach.accountUsageStore();
   if (!store) return jsonContent({ error: 'Account usage is not available yet.' }, true);
   const accounts = store.list();
   return structuredJsonContent({ attention: usageAttention(accounts), accounts });
@@ -123,76 +113,101 @@ export async function handleAccountsUsage(marked = false) {
  * CLI on an idle prompt, with no turn. An unknown id is an error; a probe that
  * could not read anything says so in `probe` and records nothing.
  *
+ * @param reach - Claude's probe, handed in.
  * @param args - The tool input.
  * @param args.account - A registry id, or `default`.
  * @param marked - Whether the calling turn is refused for its mark (marked, below Full).
  */
-export async function handleAccountsProbe(args: { account: string }, marked = false) {
+async function handleAccountsProbe(
+  reach: CoreToolReach,
+  args: { account: string },
+  marked = false
+) {
   if (marked) return jsonContent(MARKED_TURN_REFUSAL, true);
   try {
-    return jsonContent(await probeAccount(args.account));
+    return jsonContent(await reach.probeAccount(args.account));
   } catch (err) {
-    if (err instanceof UnknownAccountError || err instanceof AccountUsageUnavailableError) {
-      return jsonContent({ error: err.message }, true);
-    }
+    const refusal = reach.accountProbeRefusal(err);
+    if (refusal !== undefined) return jsonContent({ error: refusal }, true);
     throw err;
   }
 }
 
+/** `accounts_usage`'s description, which the model reads. */
+export const ACCOUNTS_USAGE_DESCRIPTION =
+  "Read how much of each account DorkOS runs work on is used: every runtime's accounts " +
+  "(registered ones, plus this computer's own sign-in as `default` when it is not " +
+  'registered), each with its usage windows (used percent, reset time, status), a state ' +
+  '(ok, warning, limited, unknown) and the window that limited it, if any. From memory, ' +
+  'so it is cheap. Unknown is never reported as 0%. `attention` lists first the accounts ' +
+  'that need a look: `limited` (out of usage), then `usage-unknown` (usage that could be ' +
+  'read before and cannot now, with `since` saying when), then `never-read` (nothing ever ' +
+  'read, such as an API-key account). Treat `usage-unknown` as urgently as a full account: ' +
+  'it may be full.';
+
+/** `accounts_probe`'s description, which the model reads. */
+export const ACCOUNTS_PROBE_DESCRIPTION =
+  "Check one Claude account's usage without running a turn: starts Claude Code on that " +
+  "account's own folder with nothing to answer, asks it for its usage, and closes it, so " +
+  'nothing is billed and no transcript is left. Use it for an account that reads unknown ' +
+  '(nobody has worked on it lately). Returns the account (as the account usage tool lists it) ' +
+  'and `probe`: ok (new readings recorded), unavailable (the account runs on an API key ' +
+  'or a cloud platform, not a Claude plan, so it has no plan limits), failed (nothing recorded, with a reason) or throttled ' +
+  '(an account is probed at most once a minute).';
+
+/** `accounts_probe`'s input. */
+export const ACCOUNTS_PROBE_INPUT = {
+  account: z
+    .string()
+    .min(1)
+    .describe(
+      "The account's id, as the account usage tool lists it, or `default` for this computer's sign-in."
+    ),
+};
+
+/** What an account handler answers when nothing was wired for it to reach. */
+const UNWIRED = {
+  error: 'The account tools have nothing wired to reach.',
+  code: 'ACCOUNTS_UNWIRED',
+};
+
 /**
- * The account tool definitions.
+ * Run `accounts_usage` for one call.
  *
- * @param _deps - Shared MCP tool dependencies (unused: the store is process-wide).
+ * @param deps - Shared MCP tool dependencies.
  * @param resolveProvenance - The calling session and agent, in a session; absent
  *   on the sessionless external server, which has no turn to be marked.
  */
-export function getAccountTools(_deps: AgentToolDeps, resolveProvenance?: TaskProvenanceResolver) {
-  return [
-    tool(
-      'accounts_usage',
-      "Read how much of each account DorkOS runs work on is used: every runtime's accounts " +
-        "(registered ones, plus this computer's own sign-in as `default` when it is not " +
-        'registered), each with its usage windows (used percent, reset time, status), a state ' +
-        '(ok, warning, limited, unknown) and the window that limited it, if any. From memory, ' +
-        'so it is cheap. Unknown is never reported as 0%. `attention` lists first the accounts ' +
-        'that need a look: `limited` (out of usage), then `usage-unknown` (usage that could be ' +
-        'read before and cannot now, with `since` saying when), then `never-read` (nothing ever ' +
-        'read, such as an API-key account). Treat `usage-unknown` as urgently as a full account: ' +
-        'it may be full.',
-      {},
-      () =>
-        handleAccountsUsage(
-          refusedForMark(resolveProvenance, {
-            actionId: 'accounts_usage',
-            title: 'Read account usage',
-          })
-        )
-    ),
-    tool(
-      'accounts_probe',
-      "Check one Claude account's usage without running a turn: starts Claude Code on that " +
-        "account's own folder with nothing to answer, asks it for its usage, and closes it, so " +
-        'nothing is billed and no transcript is left. Use it for an account that reads unknown ' +
-        '(nobody has worked on it lately). Returns the account (as the account usage tool lists it) ' +
-        'and `probe`: ok (new readings recorded), unavailable (the account runs on an API key ' +
-        'or a cloud platform, not a Claude plan, so it has no plan limits), failed (nothing recorded, with a reason) or throttled ' +
-        '(an account is probed at most once a minute).',
-      {
-        account: z
-          .string()
-          .min(1)
-          .describe(
-            "The account's id, as the account usage tool lists it, or `default` for this computer's sign-in."
-          ),
-      },
-      (args) =>
-        handleAccountsProbe(
-          args,
-          refusedForMark(resolveProvenance, {
-            actionId: 'accounts_probe',
-            title: 'Check account usage',
-          })
-        )
-    ),
-  ];
+export async function runAccountsUsage(
+  deps: AgentToolDeps,
+  resolveProvenance?: TaskProvenanceResolver
+) {
+  const reach = deps.coreReach;
+  if (!reach) return jsonContent(UNWIRED, true);
+  const marked = refusedForMark(reach, resolveProvenance, {
+    actionId: 'accounts_usage',
+    title: 'Read account usage',
+  });
+  return handleAccountsUsage(reach, marked);
+}
+
+/**
+ * Run `accounts_probe` for one call.
+ *
+ * @param deps - Shared MCP tool dependencies.
+ * @param args - The tool input.
+ * @param resolveProvenance - The calling session and agent, in a session.
+ */
+export async function runAccountsProbe(
+  deps: AgentToolDeps,
+  args: { account: string },
+  resolveProvenance?: TaskProvenanceResolver
+) {
+  const reach = deps.coreReach;
+  if (!reach) return jsonContent(UNWIRED, true);
+  const marked = refusedForMark(reach, resolveProvenance, {
+    actionId: 'accounts_probe',
+    title: 'Check account usage',
+  });
+  return handleAccountsProbe(reach, args, marked);
 }
