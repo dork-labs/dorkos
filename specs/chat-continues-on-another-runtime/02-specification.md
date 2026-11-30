@@ -111,7 +111,7 @@ The "Continued on" and "Continued from" lines, and A's room line, are drawn from
 
 Two gates, both needed for A:
 
-- **The fleet-wide switch** (`crossRuntimeFallback` in flow's fleet settings, off by default; see `packages/shared/src/__fixtures__/flow-fleet-conformance/fleet-policy.cases.json`) stays the outer gate. Off means nothing crosses runtimes on its own, whatever an agent's setting says.
+- **The fleet-wide switch** (`crossRuntimeFallback` in flow's fleet settings, off by default; see `packages/shared/src/__fixtures__/flow-fleet-conformance/fleet-policy.cases.json`) stays the outer gate. Off means nothing crosses runtimes on its own, whatever an agent's setting says. Today the switch reaches core only through the advisor's ranking. Once DOR-5190 builds the pick, admission reads the switch itself, so the gate holds with or without the advisor.
 - **The agent's own setting** names the runtime or runtimes it may move to. It lives with the agent (`agent.json`) and is off until a person sets it. Changing it changes how the agent runs, so it joins the fields a person approves on the `operator.update_agent_execution` card (`AGENT_EXECUTION_FIELDS`, `services/core/operator/agent-execution.ts:50`).
 
 B needs neither: the person's own pick is the approval.
@@ -154,7 +154,8 @@ Both moves start on the computer the old chat ran on. Moving to another computer
 
 - §8's proof passes for each runtime an agent can move from: a summary built only from `getMessageHistory` and git facts, with no call to the old runtime's model.
 - The per-agent setting lives in `agent.json`, names the runtimes, is off until set, and is one of `AGENT_EXECUTION_FIELDS`.
-- With the fleet-wide switch off, nothing moves, whatever the agent's setting says.
+- Admission reads the fleet-wide switch itself, not through the advisor's ranking.
+- Proof: with the switch off and an agent setting that names a runtime, the agent runs out and nothing moves. The turn waits.
 - Admission tries the same runtime's accounts first, then the named runtimes, in order.
 - No mode at or below the stop: no move, and the turn waits.
 - The room line is written once per move, keyed by the link row.
@@ -166,7 +167,3 @@ Both moves start on the computer the old chat ran on. Moving to another computer
 - It pages in a total order with an opaque cursor.
 - Its output is marked as words from outside.
 - It says plainly when the old transcript is gone or its runtime is signed out.
-
-## 12. Open points
-
-- **The fleet-wide switch in core.** `crossRuntimeFallback` is part of flow's fleet settings; core sees its effect today only through the advisor's ranking. A needs core to read it directly at admission, or to keep asking the advisor. DOR-5190's design decides which.
