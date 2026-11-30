@@ -66,8 +66,6 @@ import {
   UpdateQueuedMessageRequestSchema,
   UpdateQueuedMessageResponseSchema,
   SteerQueuedChatMessageResponseSchema,
-  ApprovalRequestSchema,
-  SubmitAnswersRequestSchema,
   UiActionRequestSchema,
   McpAppResourceRequestSchema,
   McpAppResourceResponseSchema,
@@ -107,6 +105,7 @@ import {
   RelayFlowDirectionSchema,
   MoveBindingRequestSchema,
   BindingResponseSchema,
+  UpdateBindingRequestSchema,
   UnclaimedChatListResponseSchema,
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
@@ -119,7 +118,11 @@ import {
   HarnessSyncBodySchema,
   HarnessSyncResponseSchema,
 } from '@dorkos/shared/harness-schemas';
-import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
+import {
+  AgentManifestSchema,
+  AgentPathEntrySchema,
+  UpdateAgentRequestSchema,
+} from '@dorkos/shared/mesh-schemas';
 import {
   AddRoomMemberRequestSchema,
   AuthorRefSchema,
@@ -213,8 +216,6 @@ import {
   TrustedSourcesResponseSchema,
 } from '@dorkos/shared/extension-approval-schemas';
 import {
-  ListNotificationsQuerySchema,
-  ListNotificationsResponseSchema,
   MarkNotificationsReadRequestSchema,
   MarkNotificationsReadResponseSchema,
 } from '@dorkos/shared/notification-schemas';
@@ -222,8 +223,6 @@ import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
 import { ConnectorProviderStatusSchema } from '@dorkos/shared/connector-provider';
 import {
-  ConnectorAccessibleConnectionsResponseSchema,
-  ConnectorAccessibleOperationsResponseSchema,
   ConnectorExecutionResponseSchema,
   ConnectorManagementReviewCreateRequestSchema,
   ConnectorManagementReviewDecisionResultSchema,
@@ -242,8 +241,6 @@ import {
   ConnectorProvidersResourceSchema,
   ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
-  ConnectorConnectionDetailSchema,
-  ConnectorConnectionListResourceSchema,
   ConnectorAppActionsQuerySchema,
   ConnectorAppActionsSchema,
   ConnectorLifecycleResultSchema,
@@ -715,11 +712,14 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/sessions/{id}',
+  path: '/api/sessions/{sessionId}',
   tags: ['Sessions'],
   summary: 'Get session details',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
+    query: z.object({
+      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
+    }),
   },
   responses: {
     200: {
@@ -732,7 +732,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/sessions/{id}/messages',
+  path: '/api/sessions/{sessionId}/messages',
   tags: ['Sessions'],
   summary: 'Get message history',
   description:
@@ -746,7 +746,7 @@ registry.registerPath({
     'rather than an empty message list, so "no messages yet" and "wrong or missing ' +
     'cwd" are never the same response.',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
     query: z.object({
       cwd: z
         .string()
@@ -802,7 +802,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/sessions/{id}/events',
+  path: '/api/sessions/{sessionId}/events',
   tags: ['Sessions'],
   summary: 'Durable session stream (SSE, or WebSocket at the same path)',
   description:
@@ -836,7 +836,7 @@ registry.registerPath({
     'only to that physical document. Each connection replays current document state and ' +
     'bounded document history independently of the session resume cursor.',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
     query: z.object({
       cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
       after: z.string().optional().openapi({
@@ -875,11 +875,14 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/sessions/{id}/tasks',
+  path: '/api/sessions/{sessionId}/tasks',
   tags: ['Sessions'],
   summary: 'Get task state from session transcript',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
+    query: z.object({
+      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
+    }),
   },
   responses: {
     200: {
@@ -896,7 +899,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/sessions/{id}',
+  path: '/api/sessions/{sessionId}',
   tags: ['Sessions'],
   summary: 'Update session settings',
   description:
@@ -915,7 +918,10 @@ registry.registerPath({
     'session can have run many turns and still have no owner. The field is absent ' +
     'once one is recorded, and it never appears as `false`.',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
+    query: z.object({
+      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
+    }),
     body: {
       content: { 'application/json': { schema: UpdateSessionRequestSchema } },
     },
@@ -938,7 +944,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/messages',
+  path: '/api/sessions/{sessionId}/messages',
   tags: ['Sessions'],
   summary: 'Send message (accept-only)',
   description:
@@ -946,14 +952,14 @@ registry.registerPath({
     'and does NOT wait for the session to be free. If the session is idle the turn ' +
     'starts now; if a turn is already running the message joins the session queue and ' +
     'runs when that turn ends. Either way the events are delivered solely on the ' +
-    'durable `GET /api/sessions/{id}/events` stream (the single delivery path) — ' +
+    'durable `GET /api/sessions/{sessionId}/events` stream (the single delivery path) — ' +
     '`turn_start` there is the only signal that THIS message actually started running. ' +
     'The `202` body cannot say which of the two happened: `queuePosition` reads `1` ' +
     'both when the turn started immediately and when the message became the sole entry ' +
     'in a queue behind a still-running turn, and `outcome` carries the requested and ' +
     'applied disposition (queue/steer/stage), not whether a turn began. A busy session ' +
     'is never a `409` here — read and edit what is waiting through ' +
-    '`/api/sessions/{id}/queue`; a `409` means the turn was refused for WHERE it would ' +
+    '`/api/sessions/{sessionId}/queue`; a `409` means the turn was refused for WHERE it would ' +
     "run (`desk_not_own`: inside a room's files, or a room's agent outside its own " +
     'folder; `room_session_moved`: a room conversation its runtime keeps inside the ' +
     "room's files), or because the account the new session would run on may not work in " +
@@ -967,7 +973,7 @@ registry.registerPath({
     'the turn, a client should be subscribed to `/events` before (or concurrently with) ' +
     'this POST.',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
     body: {
       content: { 'application/json': { schema: SendMessageRequestSchema } },
     },
@@ -1002,7 +1008,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/opened',
+  path: '/api/sessions/{sessionId}/opened',
   tags: ['Sessions'],
   summary: 'Mark a session opened by you',
   description:
@@ -1013,7 +1019,7 @@ registry.registerPath({
     'same `204` and nothing is recorded, so an agent or a script can never make a session ' +
     'read as yours. Takes no body.',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
   },
   responses: {
     204: { description: 'Accepted; recorded when the caller is a person at the app' },
@@ -1023,17 +1029,17 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/stream-health',
+  path: '/api/sessions/{sessionId}/stream-health',
   tags: ['Sessions'],
   summary: 'Report a turn a window missed',
   description:
     'Called by the app when the fleet-wide `/api/events` stream says this session ran a ' +
-    "turn and the window's own `/api/sessions/{id}/events` stream delivered none of it. " +
+    "turn and the window's own `/api/sessions/{sessionId}/events` stream delivered none of it. " +
     'The window reconnects on its own; the server only logs the report, beside its own ' +
     'count of open windows and live subscribers for the session, so the miss can be found ' +
     'later. Changes nothing.',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
     body: { content: { 'application/json': { schema: StreamHealthReportSchema } } },
   },
   responses: {
@@ -1046,7 +1052,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/sessions/{id}/chat-messages',
+  path: '/api/sessions/{sessionId}/chat-messages',
   tags: ['Sessions'],
   summary: 'What a chat sent other chats, and who stopped it',
   description:
@@ -1054,7 +1060,7 @@ registry.registerPath({
     'where each one is now (queued, working, delivered, replied, failed), and the times ' +
     'another chat stopped this one with `chat_stop`. The app re-reads it whenever the ' +
     "session's event stream carries a `chat_activity` event.",
-  request: { params: z.object({ id: z.string().uuid() }) },
+  request: { params: z.object({ sessionId: z.string().uuid() }) },
   responses: {
     200: {
       description: "The chat's messaging",
@@ -1065,27 +1071,8 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/{id}/queue',
-  tags: ['Sessions'],
-  summary: 'List the messages waiting on a session',
-  description:
-    'The messages accepted for this session that have not run yet, head first. The ' +
-    'same list rides the session snapshot on `GET /api/sessions/{id}/events`, so a ' +
-    'DorkOS client never needs this route; it is here for integrations and debugging.',
-  request: { params: z.object({ id: z.string().uuid() }) },
-  responses: {
-    200: {
-      description: "The session's queue, in dispatch order",
-      content: { 'application/json': { schema: SessionQueueResponseSchema } },
-    },
-    400: problemResponse('Invalid session id'),
-  },
-});
-
-registry.registerPath({
   method: 'patch',
-  path: '/api/sessions/{id}/queue/{messageId}',
+  path: '/api/sessions/{sessionId}/queue/{messageId}',
   tags: ['Sessions'],
   summary: 'Edit or move a waiting message',
   description:
@@ -1096,7 +1083,7 @@ registry.registerPath({
     'whichever client enqueued it — except that a message another chat sent may be ' +
     'moved but never reworded (409).',
   request: {
-    params: z.object({ id: z.string().uuid(), messageId: z.string() }),
+    params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }),
     body: {
       content: { 'application/json': { schema: UpdateQueuedMessageRequestSchema } },
     },
@@ -1114,14 +1101,14 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/sessions/{id}/queue/{messageId}',
+  path: '/api/sessions/{sessionId}/queue/{messageId}',
   tags: ['Sessions'],
   summary: 'Remove a waiting message',
   description:
     'Takes a waiting message off the queue; it will not run. Any client may remove any ' +
     "message on the session's queue. A message another chat sent is marked not delivered, " +
     'naming the person who removed it, so its sender sees why.',
-  request: { params: z.object({ id: z.string().uuid(), messageId: z.string() }) },
+  request: { params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }) },
   responses: {
     200: {
       description: 'The queue as it now stands',
@@ -1135,7 +1122,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/queue/{messageId}/steer',
+  path: '/api/sessions/{sessionId}/queue/{messageId}/steer',
   tags: ['Sessions'],
   summary: 'Send a queued agent message now',
   description:
@@ -1143,7 +1130,7 @@ registry.registerPath({
     'that turn: the turn already runs no looser than each sender and carries its marks. ' +
     "Otherwise it moves the row to the front so it runs next, at the senders' own level. " +
     'The model still reads the fenced message. A person in the app only; an agent is refused.',
-  request: { params: z.object({ id: z.string().uuid(), messageId: z.string() }) },
+  request: { params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }) },
   responses: {
     200: {
       description: 'The message joined the running turn or moved to the front',
@@ -1158,7 +1145,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/command-intents/{intent}',
+  path: '/api/sessions/{sessionId}/command-intents/{intent}',
   tags: ['Sessions'],
   summary: 'Trigger a runtime-fulfilled command intent (trigger-only)',
   description:
@@ -1166,7 +1153,7 @@ registry.registerPath({
     'immediately (DOR-109, ADR-0273/ADR-0264). The runtime expands the neutral intent ' +
     'into its native mechanism (Claude: bare `/compact`; OpenCode: `session.summarize`), ' +
     'and the outcome — a compaction — is delivered solely on the durable ' +
-    '`GET /api/sessions/{id}/events` stream (e.g. a `compact_boundary`), NOT in this ' +
+    '`GET /api/sessions/{sessionId}/events` stream (e.g. a `compact_boundary`), NOT in this ' +
     'response. The client-native intents (`clear`, `context`) are handled entirely ' +
     'client-side and never reach this route. Capability-gated: a runtime that does not ' +
     'support the intent (e.g. Codex) returns `422` and the adapter is never called — ' +
@@ -1175,7 +1162,7 @@ registry.registerPath({
     "command intent is not a person's words waiting to be said, so it is refused " +
     'rather than queued.',
   request: {
-    params: z.object({ id: z.string().uuid(), intent: z.enum(['compact']) }),
+    params: z.object({ sessionId: z.string().uuid(), intent: z.enum(['compact']) }),
     body: {
       description:
         'Optional trailing instructions the user typed after the intent token ' +
@@ -1208,59 +1195,13 @@ registerSessionApprovalOpenApi(registry);
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/deny',
-  tags: ['Sessions'],
-  summary: 'Deny pending tool call',
-  request: {
-    params: z.object({ id: z.string().uuid() }),
-    body: {
-      content: { 'application/json': { schema: ApprovalRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Denied',
-      content: {
-        'application/json': { schema: z.object({ ok: z.boolean() }) },
-      },
-    },
-    400: problemResponse('Validation error'),
-    404: problemResponse('No pending approval'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{id}/submit-answers',
-  tags: ['Sessions'],
-  summary: 'Submit answers for AskUserQuestion',
-  request: {
-    params: z.object({ id: z.string().uuid() }),
-    body: {
-      content: { 'application/json': { schema: SubmitAnswersRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Answers submitted',
-      content: {
-        'application/json': { schema: z.object({ ok: z.boolean() }) },
-      },
-    },
-    400: problemResponse('Validation error'),
-    404: problemResponse('No pending question'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{id}/ui-action',
+  path: '/api/sessions/{sessionId}/ui-action',
   tags: ['Sessions'],
   summary: 'Dispatch a generative-UI widget agent action',
   description:
-    "A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). Unlike the message trigger (which queues instead), this route answers 409 `session_locked` while the agent is still PRODUCING a turn: a widget click is not a person's words waiting to be said, so it is refused rather than queued. A click that lands after the turn ended is accepted, even if the runtime is still closing that turn's stream behind it.",
+    'A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). The click is saved once per `eventId` (minted by the app per click, else by the server per request), so a retried request starts one turn. While the agent is still working, the click waits for its turn to end, for a few minutes at most; past that it is dropped rather than run against a later turn. It never waits in the composer as a queued message.',
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
     body: {
       content: { 'application/json': { schema: UiActionRequestSchema } },
     },
@@ -1274,19 +1215,18 @@ registry.registerPath({
     },
     400: problemResponse('Validation error'),
     404: problemResponse('Session not found'),
-    409: problemResponse('Session is running a turn (locked)'),
   },
 });
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/mcp-app/resource',
+  path: '/api/sessions/{sessionId}/mcp-app/resource',
   tags: ['Sessions'],
   summary: 'Read a ui:// MCP App resource',
   description:
     "Reads a `ui://` MCP App resource (SEP-1865) for client rendering. The server opens its own short-lived MCP client using connection config it captured internally — the stdio/http config never travels to the client. Enforces the `ui://` scheme, `text/html` mime, and that the server belongs to the session's MCP set.",
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ sessionId: z.string().uuid() }),
     body: {
       content: { 'application/json': { schema: McpAppResourceRequestSchema } },
     },
@@ -1346,7 +1286,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/runtimes/claude-code/accounts/{id}/probe',
+  path: '/api/runtimes/claude-code/accounts/{id}/usage-checks',
+  operationId: 'runtimes.check_account_usage',
   tags: ['Runtimes'],
   summary: "Check a Claude account's usage without running a turn",
   description:
@@ -1676,16 +1617,26 @@ registry.registerPath({
   path: '/api/commands',
   tags: ['Commands'],
   summary: 'List all slash commands',
+  description:
+    'The slash commands and skills the resolved runtime offers, in its own order, a page at a ' +
+    'time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, ' +
+    '`sessionId` and `runtime`. Send `refresh` on the first page only. A command added or ' +
+    'removed while paging can repeat or be missed.',
   request: {
-    query: CommandsQuerySchema,
+    query: CommandsQuerySchema.extend(PageQuerySchema.shape),
   },
   responses: {
     200: {
-      description: 'Command registry',
-      content: { 'application/json': { schema: CommandRegistrySchema } },
+      description: 'One page of the command registry',
+      content: {
+        'application/json': {
+          schema: CommandRegistrySchema.extend({ nextCursor: nextCursorOutput }),
+        },
+      },
     },
     400: problemResponse(
-      '`invalid_request`: the query failed its checks, or names no known runtime'
+      '`invalid_request`: the query failed its checks, names no known runtime, or the cursor ' +
+        'was not given by this list'
     ),
     403: problemResponse('`outside_boundary`: `cwd` is outside the folders DorkOS may use'),
     500: problemResponse('`internal_error`: the commands could not be listed'),
@@ -1786,12 +1737,22 @@ registry.registerPath({
     'is refused. Answers 409 once the mode changed again since.',
   request: {
     params: z.object({ id: z.string() }),
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            notificationId: z.string().describe('The notice that named the change.'),
+          }),
+        },
+      },
+    },
   },
   responses: {
     200: {
       description: 'The schedule, back on its old mode',
       content: { 'application/json': { schema: TaskSchema } },
     },
+    400: problemResponse('No notice, or one that names no change to this schedule'),
     403: problemResponse('Only a person can do this'),
     404: problemResponse('Schedule not found'),
     409: problemResponse('Nothing to undo: the mode changed again since'),
@@ -1900,7 +1861,7 @@ registry.registerPath({
   tags: ['Relay'],
   summary: 'Send a relay message',
   description:
-    "Publish a message. The server sets its sender. The person's own turn (no agent identity, and the person's browser session wherever one can exist) sends from the `from` it names. An agent whose token verified sends from its own registered address, or `relay.external.http` when the registry does not know it. Any other caller sends from `relay.external.http`. A caller other than the person naming a `relay.human.*` sender is refused with `person_required`, except a verified agent, which is sent from its own address; an app window without a session is asked for the password instead (`person_session_required`). A verified agent sending to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the same place rule as `POST /api/sessions/{id}/messages`: its own chat, or a chat about a folder no agent owns, is delivered, and another agent's chat is refused with `DESK_NOT_OWN`. A message from anyone but the person to an id no chat holds starts a new chat where `POST /api/sessions/{id}/messages` would start one that names no folder: a verified agent that Mesh lists gets a chat in its own home, run as that agent, and a place that route refuses is refused with its answer (`protected_folder`, `desk_not_own`). Reserved server senders, destinations, and reply addresses are refused.\n\nWith login off, no app credential is required. The Host allowlist permits loopback addresses, configured trusted hosts, and the live tunnel unless `DORKOS_ALLOW_INSECURE_BIND` disables it. With login on, a session cookie or per-user bearer API key is required and the Host guard is off; an API key is not the person. CORS browser-origin policy still applies and permits requests without Origin; it does not authenticate the sender.\n\nThe person's message may supply `payload.cwd`, `payload.forAgent` (agent home path), and `payload.__bindingPermissions.permissionMode`. Existing folder and agent checks apply. The nested mode defaults to `default`; top-level `payload.permissionMode` does not set it. Supported approval modes depend on the receiving runtime. Any other caller's message has those fields, `payload.responseContext`, `payload.senderName` and `payload.channelName` removed, runs no looser than the receiving runtime's default, and carries the marks its agent's running turns hold; a message from `relay.external.http` is always marked as an outsider's. MCP send tools instead publish a server-resolved sender under separate MCP authentication and tool permissions. Account selection follows separate host policy for new conversations and grants no sender authority.",
+    "Publish a message. The server sets its sender. The person's own turn (no agent identity, and the person's browser session wherever one can exist) sends from the `from` it names. An agent whose token verified sends from its own registered address, or `relay.external.http` when the registry does not know it. Any other caller sends from `relay.external.http`. A caller other than the person naming a `relay.human.*` sender is refused with `person_required`, except a verified agent, which is sent from its own address; an app window without a session is asked for the password instead (`person_session_required`). A verified agent sending to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the same place rule as `POST /api/sessions/{sessionId}/messages`: its own chat, or a chat about a folder no agent owns, is delivered, and another agent's chat is refused with `DESK_NOT_OWN`. A message from anyone but the person to an id no chat holds starts a new chat where `POST /api/sessions/{sessionId}/messages` would start one that names no folder: a verified agent that Mesh lists gets a chat in its own home, run as that agent, and a place that route refuses is refused with its answer (`protected_folder`, `desk_not_own`). Reserved server senders, destinations, and reply addresses are refused.\n\nWith login off, no app credential is required. The Host allowlist permits loopback addresses, configured trusted hosts, and the live tunnel unless `DORKOS_ALLOW_INSECURE_BIND` disables it. With login on, a session cookie or per-user bearer API key is required and the Host guard is off; an API key is not the person. CORS browser-origin policy still applies and permits requests without Origin; it does not authenticate the sender.\n\nThe person's message may supply `payload.cwd`, `payload.forAgent` (agent home path), and `payload.__bindingPermissions.permissionMode`. Existing folder and agent checks apply. The nested mode defaults to `default`; top-level `payload.permissionMode` does not set it. Supported approval modes depend on the receiving runtime. Any other caller's message has those fields, `payload.responseContext`, `payload.senderName` and `payload.channelName` removed, runs no looser than the receiving runtime's default, and carries the marks its agent's running turns hold; a message from `relay.external.http` is always marked as an outsider's. MCP send tools instead publish a server-resolved sender under separate MCP authentication and tool permissions. Account selection follows separate host policy for new conversations and grants no sender authority.",
   request: {
     body: {
       content: { 'application/json': { schema: RelaySendMessageRequestSchema } },
@@ -1958,6 +1919,17 @@ registry.registerPath({
   },
 });
 
+/** A single derived index row for a relay message (per endpoint). */
+const IndexedMessageSchema = z.object({
+  id: z.string(),
+  subject: z.string(),
+  endpointHash: z.string(),
+  status: z.enum(['pending', 'delivered', 'failed']),
+  createdAt: z.string(),
+  expiresAt: z.string().nullable(),
+  sender: z.string().nullable().optional(),
+});
+
 registry.registerPath({
   method: 'get',
   path: '/api/relay/messages',
@@ -1969,28 +1941,17 @@ registry.registerPath({
   responses: {
     500: INTERNAL_ERROR_RESPONSE,
     200: {
-      description: 'Array of messages with cursor',
+      description: 'One page of index rows, and the cursor of the next page when there is one',
       content: {
         'application/json': {
           schema: z.object({
-            messages: z.array(RelayEnvelopeSchema),
-            cursor: z.string().optional(),
+            messages: z.array(IndexedMessageSchema),
+            nextCursor: z.string().optional(),
           }),
         },
       },
     },
   },
-});
-
-/** A single derived index row for a relay message (per endpoint). */
-const IndexedMessageSchema = z.object({
-  id: z.string(),
-  subject: z.string(),
-  endpointHash: z.string(),
-  status: z.enum(['pending', 'delivered', 'failed']),
-  createdAt: z.string(),
-  expiresAt: z.string().nullable(),
-  sender: z.string().nullable().optional(),
 });
 
 /**
@@ -2048,10 +2009,16 @@ registry.registerPath({
   },
   responses: {
     201: {
-      description: 'Endpoint registered',
+      description: 'The registered endpoint',
       content: {
         'application/json': {
-          schema: z.object({ subject: z.string(), created: z.boolean() }),
+          schema: z.object({
+            subject: z.string(),
+            hash: z.string().describe('The same value as `subject`, kept for older callers.'),
+            maildirPath: z.string(),
+            registeredAt: z.string(),
+            owner: z.string().optional(),
+          }),
         },
       },
     },
@@ -2132,13 +2099,18 @@ registry.registerPath({
   responses: {
     500: INTERNAL_ERROR_RESPONSE,
     200: {
-      description: 'Dead-letter messages',
+      description: 'The dead letters, as a list',
       content: {
         'application/json': {
-          schema: z.object({
-            messages: z.array(RelayEnvelopeSchema),
-            cursor: z.string().optional(),
-          }),
+          schema: z.array(
+            z.object({
+              messageId: z.string(),
+              endpointHash: z.string(),
+              reason: z.string(),
+              failedAt: z.string(),
+              envelope: RelayEnvelopeSchema.nullable().describe('Null when it can’t be read'),
+            })
+          ),
         },
       },
     },
@@ -2158,8 +2130,8 @@ registry.registerPath({
         'application/json': {
           schema: z.object({
             totalMessages: z.number(),
-            totalEndpoints: z.number(),
-            totalDeadLetters: z.number(),
+            byStatus: z.record(z.string(), z.number()),
+            bySubject: z.array(z.object({ subject: z.string(), count: z.number() })),
           }),
         },
       },
@@ -2171,6 +2143,36 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/mesh/agents/paths',
+  tags: ['Mesh'],
+  summary: 'List agent folders',
+  description:
+    'Every registered agent with the folder it lives in, in one list. Another agent reads ' +
+    'them without `projectPath`, except its own.',
+  responses: {
+    200: {
+      description: 'Every agent, with its folder',
+      content: {
+        'application/json': {
+          schema: z.object({
+            agents: z.array(
+              AgentPathEntrySchema.partial({ projectPath: true }).extend({
+                effectiveRuntimeId: z
+                  .string()
+                  .optional()
+                  .describe('The runtime its turns run on, when its folder is bound to one.'),
+              })
+            ),
+          }),
+        },
+      },
+    },
+    500: problemResponse('`internal_error`: the registry could not be read'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/mesh/agents/{id}',
   tags: ['Mesh'],
   summary: 'Get mesh agent',
@@ -2179,7 +2181,7 @@ registry.registerPath({
   },
   responses: {
     200: {
-      description: 'Agent details',
+      description: 'Agent details; another agent reads them without its private fields',
       content: { 'application/json': { schema: AgentManifestSchema } },
     },
     400: problemResponse('Validation error'),
@@ -2292,35 +2294,12 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/marketplace/sources/{name}',
-  tags: ['Marketplace'],
-  summary: 'Remove a marketplace source (operator only)',
-  description:
-    'Only the person running DorkOS may remove a package source. Any caller that could not ' +
-    'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
-    'one presenting an approval token, and (with local login on) one with no signed-in ' +
-    "identity. There is no approval that unlocks it. The source's cached listing is removed " +
-    'with it, so a later source given the same name starts clean.',
-  request: {
-    params: z.object({ name: z.string() }),
-  },
-  responses: {
-    204: { description: 'Source removed' },
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
   path: '/api/marketplace/sources',
-  // The query form of `DELETE /sources/{name}`, which keeps the derived id.
   operationId: 'marketplace.deleteSourcesByQuery',
   tags: ['Marketplace'],
   summary: 'Remove a marketplace source (operator only)',
   description:
-    'From the app, the name goes in the `name` query parameter: a name saved by an older ' +
+    'The name goes in the `name` query parameter, never the path: a name saved by an older ' +
     'DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. ' +
     'Only the person running DorkOS may remove a package source. Any caller that could not ' +
     'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
@@ -2763,9 +2742,7 @@ registry.registerPath({
         },
       },
     },
-    400: problemResponse(
-      '`invalid_request`: a body only an older CLI sends, or one that fails its checks'
-    ),
+    400: problemResponse('`invalid_request`: a body that fails its checks'),
     403: problemResponse(
       '`needs_approval` (a batch that would need a card per package), `declined` (a person said no), `outside_boundary`, or the permission check’s refusal'
     ),
@@ -3065,12 +3042,13 @@ const CLOUD_UNREACHABLE_502 = {
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/link/start',
+  path: '/api/cloud/link-flows',
+  operationId: 'cloud.start_link_flow',
   tags: ['Cloud'],
   summary: 'Begin the device flow to link this instance to a DorkOS account',
   description:
     'Requests a device code from the DorkOS cloud and starts a background poll. Returns the ' +
-    'user code + verification URI for the human to approve; poll GET /api/cloud/link/status for ' +
+    'user code + verification URI for the human to approve; poll GET /api/cloud/account-link for ' +
     'the outcome. Independent of local login (config.auth.enabled).',
   responses: {
     200: {
@@ -3085,7 +3063,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/cloud/link/status',
+  path: '/api/cloud/account-link',
+  operationId: 'cloud.get_account_link',
   tags: ['Cloud'],
   summary: 'Current device-link flow state',
   responses: {
@@ -3117,8 +3096,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/unlink',
+  method: 'delete',
+  path: '/api/cloud/account-link',
+  operationId: 'cloud.unlink_account',
   tags: ['Cloud'],
   summary: 'Unlink this instance (best-effort cloud revoke, then clear local state)',
   responses: {
@@ -3132,23 +3112,12 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/cloud/status',
-  tags: ['Cloud'],
-  summary: 'Settled linked/unlinked summary for Settings',
-  responses: {
-    200: {
-      description: 'Linked state, account label, and last heartbeat',
-      content: { 'application/json': { schema: CloudSummarySchema } },
-    },
-    ...INTERNAL_ONLY,
-  },
-});
+// `GET /api/cloud/status` is `cloud.link_summary`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/link/check',
+  path: '/api/cloud/account-link/checks',
+  operationId: 'cloud.check_account_link',
   tags: ['Cloud'],
   summary: 'Ask the DorkOS account now whether it still accepts this instance',
   description:
@@ -3183,31 +3152,6 @@ const CloudProblemDocSchema = z
   .passthrough()
   .openapi({ description: 'The service`s own refusal, in its own words.' });
 
-/** Simplified documentation mirror of `OffersResponseSchema` in `@dork-labs/cloud-api`. */
-const CloudOffersResponseDocSchema = z
-  .union([
-    z.object({ available: z.literal(false) }),
-    z.object({
-      available: z.literal(true),
-      offers: z.object({
-        offers: z.array(
-          z
-            .object({
-              skuId: z.string().openapi({ description: 'Send back unchanged to checkout.' }),
-              planId: z.string(),
-              displayName: z.string(),
-              interval: z.string(),
-              amountMicro: z.string(),
-              limits: z.record(z.string(), z.unknown()),
-            })
-            .passthrough()
-        ),
-        denomination: z.record(z.string(), z.unknown()).optional(),
-      }),
-    }),
-  ])
-  .openapi('CloudOffersResponse');
-
 const CloudBillingSessionResponseDocSchema = z
   .union([
     z.object({
@@ -3219,23 +3163,7 @@ const CloudBillingSessionResponseDocSchema = z
   ])
   .openapi('CloudBillingSessionResponse');
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/cloud/offers',
-  tags: ['Cloud'],
-  summary: 'What the DorkOS account will sell this account right now',
-  description:
-    'Passed through exactly as the service sent it, in its order. `available: false` when this ' +
-    'instance is not linked or the service does not serve offers; no request leaves the machine ' +
-    'in the first case.',
-  responses: {
-    200: {
-      description: 'The offers, or nothing to show',
-      content: { 'application/json': { schema: CloudOffersResponseDocSchema } },
-    },
-    ...CLOUD_UNREACHABLE_502,
-  },
-});
+// `GET /api/cloud/offers` is `cloud.offers`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -3290,7 +3218,8 @@ const CloudAccountExportResponseDocSchema = z
 
 registry.registerPath({
   method: 'post',
-  path: '/api/cloud/account/export',
+  path: '/api/cloud/account/exports',
+  operationId: 'cloud.request_account_export',
   tags: ['Cloud'],
   summary: 'Ask for a copy of everything the DorkOS account holds',
   description:
@@ -3633,23 +3562,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/connections',
-  tags: ['Connectors'],
-  summary: 'List the operator’s stable connections',
-  description:
-    'Newest connected first, a page at a time: pass `nextCursor` back as `cursor` for the next. An account connected or removed while paging can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    200: {
-      description: 'One page of the owner’s connected accounts',
-      content: { 'application/json': { schema: ConnectorConnectionListResourceSchema } },
-    },
-    403: problemResponse('Verified operator authority is required'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/connections',
   tags: ['Connectors'],
@@ -3669,37 +3581,6 @@ registry.registerPath({
     404: problemResponse(
       '`app_not_set_up`: no working way to reach this app, so there is nothing to sign in to.'
     ),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Read one stable connection and its exact grants',
-  request: { params: z.object({ connectionId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Owner-visible connection detail',
-      content: { 'application/json': { schema: ConnectorConnectionDetailSchema } },
-    },
-    404: problemResponse('Connection absent or owned by someone else'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/connectors/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Disconnect one stable connection',
-  description: 'Closes local authority before provider or hosted cleanup is awaited.',
-  request: { params: z.object({ connectionId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Local lifecycle and external cleanup state',
-      content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
-    },
-    404: problemResponse('Connection absent or owned by someone else'),
   },
 });
 
@@ -3748,22 +3629,21 @@ registry.registerPath({
   },
 });
 
-for (const action of ['pause', 'resume'] as const) {
-  registry.registerPath({
-    method: 'post',
-    path: `/api/connectors/connections/{connectionId}/${action}`,
-    tags: ['Connectors'],
-    summary: `${action === 'pause' ? 'Pause' : 'Resume'} one stable connection`,
-    request: { params: z.object({ connectionId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'Local lifecycle and managed authority synchronization state',
-        content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
-      },
-      404: problemResponse('Connection absent or owned by someone else'),
+// Pausing is on the capability mount (`connectors.pause_connection`, DOR-4978).
+registry.registerPath({
+  method: 'post',
+  path: '/api/connectors/connections/{connectionId}/resume',
+  tags: ['Connectors'],
+  summary: 'Resume one stable connection',
+  request: { params: z.object({ connectionId: z.string().min(1) }) },
+  responses: {
+    200: {
+      description: 'Local lifecycle and managed authority synchronization state',
+      content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
     },
-  });
-}
+    404: problemResponse('Connection absent or owned by someone else'),
+  },
+});
 
 registry.registerPath({
   method: 'put',
@@ -3871,7 +3751,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/connectors/reconciliation/apply',
+  path: '/api/connectors/reconciliation/revisions',
+  operationId: 'connectors.apply_reconciliation',
   tags: ['Connectors'],
   summary: 'Apply an exact grant replacement from one preview',
   request: {
@@ -3885,39 +3766,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorReconciliationApplyResponseSchema } },
     },
     409: problemResponse('The preview was consumed, expired, or superseded'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/accessible',
-  tags: ['Connectors'],
-  summary: 'List connections accessible to one owned agent',
-  request: { query: z.object({ agentId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Agent-scoped accessible connections',
-      content: { 'application/json': { schema: ConnectorAccessibleConnectionsResponseSchema } },
-    },
-    401: problemResponse('A verified program credential is required'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/accessible/{connectionId}/operations',
-  tags: ['Connectors'],
-  summary: 'List exact granted operation revisions for one connection',
-  request: {
-    params: z.object({ connectionId: z.string().min(1) }),
-    query: z.object({ agentId: z.string().min(1) }),
-  },
-  responses: {
-    200: {
-      description: 'Exact agent-scoped operation revisions',
-      content: { 'application/json': { schema: ConnectorAccessibleOperationsResponseSchema } },
-    },
-    404: problemResponse('Connection absent, ungranted, or owned by someone else'),
   },
 });
 
@@ -3970,28 +3818,38 @@ registry.registerPath({
   },
 });
 
-// --- Binding move (connection-scoping spec §Part 2) ---
+// --- Changing or moving a chat route (connection-scoping spec §Part 2) ---
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/relay/bindings/{id}/move',
+  method: 'patch',
+  path: '/api/relay/bindings/{id}',
   tags: ['Relay'],
-  summary: 'Re-point an existing binding to a different agent',
+  summary: 'Change a chat route, or point it at another agent',
   description:
-    'Moves the binding in place — same id, same chatId, new agentId — the one narrow ' +
-    'exception to "bindings are re-created, not re-pointed." Clears the binding\'s stale ' +
-    'session mappings so the next inbound message starts fresh under the new agent.',
+    'A body of `{ agentId }` alone moves the route in place: same id and chat, a new agent, ' +
+    'and its old sessions cleared so the next message starts fresh. A move always waits for ' +
+    '"Confirm it’s you". Any other body changes the route’s settings, and waits only when ' +
+    'the change lets it do more or reach more chats.',
   request: {
     params: z.object({ id: z.string() }),
-    body: { content: { 'application/json': { schema: MoveBindingRequestSchema } } },
+    body: {
+      content: {
+        'application/json': {
+          schema: z.union([MoveBindingRequestSchema.strict(), UpdateBindingRequestSchema]),
+        },
+      },
+    },
   },
   responses: {
     200: {
-      description: 'The re-pointed binding',
+      description: 'The changed route',
       content: { 'application/json': { schema: BindingResponseSchema } },
     },
-    400: problemResponse('Unknown agent'),
-    404: problemResponse('Unknown binding'),
+    400: problemResponse(
+      '`invalid_request`: an unknown agent, a bad change, or `agentId` sent with other fields'
+    ),
+    404: problemResponse('`not_found`: no chat route with that id'),
+    412: problemResponse('`precondition_failed`: the route changed since you looked'),
   },
 });
 
@@ -4021,7 +3879,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/claim',
+  path: '/api/relay/unclaimed-chats/{id}/binding',
+  operationId: 'relay.claim_chat',
   tags: ['Relay'],
   summary: 'Claim an unclaimed chat onto an agent',
   description:
@@ -4081,8 +3940,9 @@ registry.registerPath({
 registerApprovalsOpenApi(registry);
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/extensions/{id}/approve',
+  method: 'put',
+  path: '/api/extensions/{id}/run-approval',
+  operationId: 'extensions.approve_run',
   tags: ['Extensions'],
   summary: 'Turn on an extension waiting to run',
   description:
@@ -4316,7 +4176,7 @@ const TemplateBringsSchema = z.object({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/agents/create',
+  path: '/api/agents',
   tags: ['Agents'],
   summary: 'Create an agent',
   description:
@@ -4349,7 +4209,20 @@ registry.registerPath({
     },
   },
   responses: {
-    201: { description: 'Created: the agent manifest, with `_path`' },
+    201: {
+      description: 'Created: the agent manifest, with `_path`',
+      content: {
+        'application/json': {
+          schema: AgentManifestSchema.extend({
+            _path: z.string().describe('The folder the agent lives in.'),
+            _meta: z
+              .object({ hasPostInstall: z.boolean(), templateMethod: z.string() })
+              .optional()
+              .describe('How the template landed, when one was used.'),
+          }),
+        },
+      },
+    },
     202: {
       description: 'A template waits on a person’s approval card',
       content: {
@@ -4373,18 +4246,18 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/permissions/history/{eventId}/undo',
+  path: '/api/permissions/history/{eventId}/reversal',
+  operationId: 'permissions.reverse_history_event',
   tags: ['Permissions'],
   summary: 'Undo one permission change',
   description:
-    'Sets every key a recorded `permission.changed` event moved back to its value before, as ' +
-    "one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed " +
-    'since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each ' +
-    'conflict) and writes nothing, while a change that reached several targets sets back the ' +
-    'ones that still match and reports the rest in `skipped`. `force` sets every key back. A ' +
-    'preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a ' +
-    '"Not now" on the Always allow suggestion lets the suggestion come back ' +
-    '(`suggestionRestored`). A key already back where the change found it is nothing to do.',
+    'Sets every key a recorded `permission.changed` event moved back to its value before, as one ' +
+    "new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is " +
+    'a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) ' +
+    'and writes nothing, while a change that reached several targets sets back the ones that ' +
+    'still match and reports the rest in `skipped`. `force` sets every key back. A preset switch ' +
+    'goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" ' +
+    'on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.',
   request: {
     params: z.object({ eventId: z.string() }),
     body: { content: { 'application/json': { schema: UndoPermissionChangeBodySchema } } },
@@ -4672,7 +4545,7 @@ registry.registerPath({
   tags: ['Rooms'],
   summary: 'Post to a room (trigger-only)',
   description:
-    'Returns 202 with the entry identity only. The entry itself reaches every reader — including the poster — over `GET /api/rooms/{id}/events`, mirroring `POST /api/sessions/{id}/messages` (ADR-0264). The author is resolved server-side from the caller identity and is never read from the body — an agent presenting a valid `X-DorkOS-Agent` posts as itself, and one presenting a token this machine cannot verify is refused with 401 rather than posting as the operator. Every agent member the post addresses is then triggered, bounded by the cascade guard; their replies arrive on the same stream.',
+    'Returns 202 with the entry identity only. The entry itself reaches every reader — including the poster — over `GET /api/rooms/{id}/events`, mirroring `POST /api/sessions/{sessionId}/messages` (ADR-0264). The author is resolved server-side from the caller identity and is never read from the body — an agent presenting a valid `X-DorkOS-Agent` posts as itself, and one presenting a token this machine cannot verify is refused with 401 rather than posting as the operator. Every agent member the post addresses is then triggered, bounded by the cascade guard; their replies arrive on the same stream.',
   request: {
     params: RoomIdParams,
     body: { content: { 'application/json': { schema: PostToRoomRequestSchema } } },
@@ -5698,12 +5571,12 @@ registry.registerPath({
 
 /** Path params for a session-canvas route that names one document. */
 const SessionCanvasParams = z.object({
-  id: z.string().min(1),
+  sessionId: z.string().min(1),
   documentId: z.string().min(1),
 });
 
 /** Path params for a session-canvas route that names only the session. */
-const SessionCanvasIdParams = z.object({ id: z.string().min(1) });
+const SessionCanvasIdParams = z.object({ sessionId: z.string().min(1) });
 
 /** 403 for an agent: a session's canvas belongs to the person whose session it is. */
 const sessionCanvasPeopleOnly = problemResponse('A session’s canvas is the person’s own');
@@ -5735,11 +5608,11 @@ const sessionCanvasUnavailable = problemResponse('This server has no canvas');
 
 registry.registerPath({
   method: 'get',
-  path: '/api/sessions/{id}/canvas',
+  path: '/api/sessions/{sessionId}/canvas',
   tags: ['Sessions'],
   summary: 'Everything on this session’s canvas',
   description:
-    "The documents open in this session's right panel, pinned first then most recently active — the same table on every device you open the session on. **The stream is how an app stays current, not this route**: a cold `GET /api/sessions/{id}/events` carries the whole canvas in its snapshot and every later change arrives as a `canvas` event. This exists for a cold read without a stream.",
+    "The documents open in this session's right panel, pinned first then most recently active — the same table on every device you open the session on. **The stream is how an app stays current, not this route**: a cold `GET /api/sessions/{sessionId}/events` carries the whole canvas in its snapshot and every later change arrives as a `canvas` event. This exists for a cold read without a stream.",
   request: { params: SessionCanvasIdParams },
   responses: {
     200: {
@@ -5755,7 +5628,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/sessions/{id}/canvas/{documentId}',
+  path: '/api/sessions/{sessionId}/canvas/{documentId}',
   tags: ['Sessions'],
   summary: 'Read one document on this session’s canvas',
   description:
@@ -5776,7 +5649,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/canvas',
+  path: '/api/sessions/{sessionId}/canvas',
   tags: ['Sessions'],
   summary: 'Put something on this session’s canvas',
   description:
@@ -5801,7 +5674,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/sessions/{id}/canvas/{documentId}',
+  path: '/api/sessions/{sessionId}/canvas/{documentId}',
   tags: ['Sessions'],
   summary: 'Change one document on this session’s canvas',
   description:
@@ -5825,7 +5698,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/sessions/{id}/canvas/{documentId}',
+  path: '/api/sessions/{sessionId}/canvas/{documentId}',
   tags: ['Sessions'],
   summary: 'Take a document off this session’s canvas',
   description:
@@ -5846,7 +5719,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/sessions/{id}/canvas/{documentId}/editing',
+  path: '/api/sessions/{sessionId}/canvas/{documentId}/editing',
   tags: ['Sessions'],
   summary: 'Say you are editing a canvas document, or that you have stopped',
   description:
@@ -6022,11 +5895,22 @@ registry.registerPath({
     'just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each ' +
     'contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot ' +
     'say your name still lists your agents and this endpoint has no 500 path through its sources. ' +
-    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`.',
+    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page ' +
+    'at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` ' +
+    'rides every page. A member added or removed while paging can repeat or be missed.',
+  request: { query: PageQuerySchema },
   responses: {
+    400: problemResponse(
+      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
+        'was not given by this list'
+    ),
     200: {
-      description: 'Roster envelope: the operator first, then people, then agents',
-      content: { 'application/json': { schema: TeamRosterResponseSchema } },
+      description: 'One page of the roster: the operator first, then people, then agents',
+      content: {
+        'application/json': {
+          schema: TeamRosterResponseSchema.extend({ nextCursor: nextCursorOutput }),
+        },
+      },
     },
     500: problemResponse('The roster itself could not be assembled (not a per-source failure)'),
   },
@@ -6454,26 +6338,7 @@ registry.registerPath({
 // (spec `capability-registry`, task 2.5). Runs once at module load; the
 // --- Notifications (spec `notification-system`) ---
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/notifications',
-  tags: ['Notifications'],
-  summary: 'List notification history',
-  description:
-    'Newest first (by id, which never changes), a page at a time: pass `nextCursor` back as ' +
-    '`cursor` for the next page; it is null on the last one, and a cursor this list did not ' +
-    'give is refused. Filters are lenses, not a search. A caller that is not ' +
-    'entitled to the operator view reads an empty list rather than a refusal, so a response ' +
-    'never says that notifications exist.',
-  request: { query: ListNotificationsQuerySchema },
-  responses: {
-    200: {
-      description: 'One page of history, with the unfiltered unread count',
-      content: { 'application/json': { schema: ListNotificationsResponseSchema } },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `GET /api/notifications` is `notifications.list`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'patch',

@@ -166,14 +166,14 @@ describe('who may be trusted', () => {
 
   it('refuses a per-user API key when login is on — a program is not a person (DOR-474)', () => {
     // The invariant this module rests on is two-directional: whoever may DECIDE an
-    // approval may act without one. `POST /api/approvals/:id/grant` refuses this
+    // approval may act without one. `POST /api/approvals/:id/decision` refuses this
     // caller, so minting a marker for it would make the shortcut STRONGER than the
     // thing it stands in for.
     expect(
       trustedCaller({
         agentIdentityPresented: false,
         approvalTokenPresented: false,
-        user: { userId: 'user_program', credential: 'api-key' },
+        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
         loginEnabled: () => true,
       })
     ).toBeUndefined();

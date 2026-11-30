@@ -8,7 +8,7 @@ import type { CapabilityDeps } from '../capability-definition.js';
 /**
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
- * person's extension doors.
+ * person's extension doors and lists, and an empty Inbox.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -17,16 +17,36 @@ export const conformancePersonDoorDeps: Pick<
   | 'agentHomeDeps'
   | 'connectionOwnerDeps'
   | 'extensionPersonDeps'
+  | 'programDeps'
+  | 'notificationReadDeps'
 > = {
-  // `/api/extensions`: behind the person bar, so a call with no mount pass is refused
-  // before any of these run (DOR-4978).
+  // `/api/programs`: behind the person bar, so a call with no mount pass is refused
+  // before any of these run (DOR-5313).
+  programDeps: {
+    db: {} as NonNullable<CapabilityDeps['programDeps']>['db'],
+    savedKey: { refresh: async () => undefined, id: async () => undefined, idNow: () => undefined },
+    ownerId: () => undefined,
+    createKey: async () => ({ id: 'conformance-key', key: 'conformance-key' }),
+    removeKey: () => undefined,
+    audit: () => undefined,
+  },
+  // `/api/extensions`: the doors are behind the person bar, so a call with no mount pass is
+  // refused before any of these run; the lists read no mini apps (DOR-4978).
   extensionPersonDeps: {
-    manager: {} as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
+    manager: {
+      listPublic: () => [],
+      listShadowedPublic: () => [],
+      listRecords: () => [],
+    } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
   },
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
   connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
+  // `GET /api/notifications`: an empty Inbox (DOR-4978).
+  notificationReadDeps: {
+    service: { list: () => ({ notifications: [], nextBeforeId: null, unreadCount: 0 }) },
+  },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.

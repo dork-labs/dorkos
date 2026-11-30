@@ -81,27 +81,6 @@ export function validationFailed(c: Context, error: z.ZodError): Response {
   return validationProblem(c, error);
 }
 
-/**
- * Whether a `POST /updates` body is one only an older client sends: an apply
- * with no `targets`, or with the retired `names` / `installPaths` selectors.
- */
-export function fromOutdatedClient(body: unknown): boolean {
-  if (!body || typeof body !== 'object') return false;
-  const b = body as Record<string, unknown>;
-  return b.apply === true && (!('targets' in b) || 'names' in b || 'installPaths' in b);
-}
-
-/**
- * Answer a request from a client older than this server with a sentence that
- * says what to do, instead of a schema error (DOR-2306): updates now show what
- * each new version runs before anything is applied, which an old client cannot.
- */
-export function outdatedClientResponse(c: Context): Response {
-  return problem(c, 'invalid_request', {
-    detail: 'Nothing was updated. Run npm install -g dorkos, then run the update again.',
-  });
-}
-
 /** Why `POST /updates` ran nothing, as its gate decided. */
 export type UpdateRefusal =
   /** What a reinstall would run now is not what the caller was shown. */

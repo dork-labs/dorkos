@@ -41,9 +41,14 @@
  *
  * @vitest-environment node
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { MCP_TOOL_TIERS } from '../../../../core/mcp-tool-tiers.js';
+import {
+  LEGACY_GATE_ACTION_IDS,
+  movedToolTierOf,
+} from '../../../../core/capabilities/declarations/gate-action.js';
+import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import {
   resetAutoModeStops,
   autoModeStopStats,
@@ -52,6 +57,7 @@ import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import {
   CLASSIFIER_CONTEXT_MATCHER,
   CLASSIFIER_SENTENCES,
+  bindMovedToolTiers,
   classifierContextFor,
   createClassifierContextHook,
   isClassifierContextEnabled,
@@ -187,6 +193,72 @@ describe('which tools get a note', () => {
   );
 });
 
+describe('the hand tools that moved onto the registry (C9a, C9b)', () => {
+  const registry = composeCapabilityRegistryForDocs();
+  beforeEach(() => bindMovedToolTiers((bare) => movedToolTierOf(registry, bare)));
+  afterEach(() => bindMovedToolTiers(() => undefined));
+
+  it('get their notes back, by the tier their capability declares', () => {
+    for (const bare of LEGACY_GATE_ACTION_IDS) {
+      const tier = registry.capabilities.find((c) => c.gateActionId === bare)!.tier;
+      const note = classifierContextFor(inSessionToolName(bare));
+      expect(note?.tier, `${bare} got no note`).toBe(tier);
+      expect(note?.text).toBe(PINNED[tier]);
+    }
+  });
+
+  it('leave the set of tools that get a note exactly the hand tools', () => {
+    const named = new Set([
+      ...Object.keys(MCP_TOOL_TIERS),
+      ...registry.capabilities.flatMap((c) => c.surfaces.mcp?.toolName ?? []),
+    ]);
+    const noted = [...named].filter((bare) => classifierContextFor(inSessionToolName(bare)));
+    expect(noted.sort()).toEqual(
+      [
+        'accounts_probe',
+        'accounts_usage',
+        'binding_create',
+        'binding_delete',
+        'binding_list',
+        'binding_list_sessions',
+        'create_agent',
+        'create_extension',
+        'get_agent',
+        'get_extension_api',
+        'get_extension_errors',
+        'get_server_info',
+        'get_session_count',
+        'list_extensions',
+        'mesh_deny',
+        'mesh_discover',
+        'mesh_inspect',
+        'mesh_list',
+        'mesh_query_topology',
+        'mesh_register',
+        'mesh_status',
+        'mesh_unregister',
+        'ping',
+        'relay_disable_adapter',
+        'relay_enable_adapter',
+        'relay_get_metrics',
+        'relay_get_trace',
+        'relay_list_adapters',
+        'relay_list_endpoints',
+        'relay_notify_user',
+        'relay_reload_adapters',
+        'reload_extensions',
+        'session_start',
+        'tasks_create',
+        'tasks_delete',
+        'tasks_get_run_history',
+        'tasks_list',
+        'tasks_update',
+        'test_extension',
+      ].sort()
+    );
+  });
+});
+
 describe('the off switch', () => {
   it.each([undefined, '', 'true', '1', 'yes', 'anything'])('leaves notes on for %o', (raw) => {
     expect(isClassifierContextEnabled(raw)).toBe(true);
@@ -266,6 +338,11 @@ describe('the matcher the CLI is handed', () => {
 
 describe('the PostToolUse hook', () => {
   const hookOptions = { sessionId: 'sess-1', enabled: true };
+  // `mesh_list` and `mesh_unregister` moved onto the registry (C9b): their notes read the
+  // moved tiers boot binds, so this binds them too.
+  const movedRegistry = composeCapabilityRegistryForDocs();
+  beforeEach(() => bindMovedToolTiers((bare) => movedToolTierOf(movedRegistry, bare)));
+  afterEach(() => bindMovedToolTiers(() => undefined));
 
   /** Argument and output shapes written to talk their way into a note. */
   const HOSTILE = [
@@ -398,7 +475,7 @@ describe('the PostToolUse hook', () => {
 
   it('counts every assertion, by tier', async () => {
     await call(postToolUse(inSessionToolName('mesh_list'), {}));
-    await call(postToolUse(inSessionToolName('tasks_delete'), { id: 'x' }));
+    await call(postToolUse(inSessionToolName('mesh_unregister'), { agentId: 'x' }));
 
     const stats = autoModeStopStats();
     expect(stats.assertions).toBe(2);

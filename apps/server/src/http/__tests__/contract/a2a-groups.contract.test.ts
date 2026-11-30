@@ -75,11 +75,11 @@ const NEEDS_LOCAL_TOKEN = z
     id: z.null(),
   })
   .strict();
-/** The 401 where no local token applies and login is on: it points at API keys. */
+/** The 401 where no local token applies and login is on: it points at Programs. */
 const NEEDS_PERSONAL_KEY = rpcError(
   -32001,
   'Unauthorized. Send a personal API key as "Authorization: Bearer <key>". ' +
-    'Create one in DorkOS: Settings → Login & security → API keys.'
+    'Create one in DorkOS: Settings → Login & security → Programs.'
 );
 /** The 401 where MCP_API_KEY replaces the local token: it names that key and no page. */
 const NEEDS_SERVER_KEY = rpcError(
@@ -390,9 +390,9 @@ function expectEventStream(answer: StreamAnswer): void {
 /** The cases server 1 runs, in order. */
 const LOGIN_OFF_CASES: readonly ContractCase[] = [
   // The fleet card: open to discovery with login off.
-  ...['/.well-known/agent-card.json', '/.well-known/agent.json'].map((path): ContractCase => ({
-    name: `GET ${path} serves the fleet card with no credential`,
-    path,
+  {
+    name: 'GET /.well-known/agent-card.json serves the fleet card with no credential',
+    path: '/.well-known/agent-card.json',
     expect: {
       status: 200,
       headers: {
@@ -414,7 +414,7 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
         })
         .strict(),
     },
-  })),
+  },
   {
     name: 'GET the fleet card answers this server’s own page with CORS headers',
     path: '/.well-known/agent-card.json',
@@ -1178,20 +1178,18 @@ describe('contract: the A2A gateway with a person’s credentials, login off the
     // The refusal names the personal key, not the token file: the local token
     // works only where this computer asks for no password (DOR-2967).
     // The fleet card counts the caller before the credential check.
-    for (const path of ['/.well-known/agent-card.json', '/.well-known/agent.json']) {
-      await check(
-        server,
-        {
-          path,
-          expect: {
-            status: 401,
-            headers: { ...JSON_TYPE, ...NOSNIFF, ...CARD_COUNTED },
-            body: NEEDS_PERSONAL_KEY,
-          },
+    await check(
+      server,
+      {
+        path: '/.well-known/agent-card.json',
+        expect: {
+          status: 401,
+          headers: { ...JSON_TYPE, ...NOSNIFF, ...CARD_COUNTED },
+          body: NEEDS_PERSONAL_KEY,
         },
-        known
-      );
-    }
+      },
+      known
+    );
     // Under `/a2a` the credential check comes first.
     await check(
       server,
@@ -1371,7 +1369,7 @@ describe('contract: the A2A gateway with MCP_API_KEY and tight limits', () => {
     await check(
       server,
       {
-        path: '/.well-known/agent.json',
+        path: '/.well-known/agent-card.json',
         expect: {
           status: 429,
           headers: { ...JSON_TYPE, ...TIGHT, 'retry-after': /^\d+$/ },

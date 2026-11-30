@@ -90,7 +90,7 @@ describe('package source confirmation', () => {
 
   it('removes a source at once', async () => {
     await sourceManager.add({ name: 'northwind-old', source: SOURCE, enabled: false });
-    const res = await owner.call('delete', '/api/marketplace/sources/northwind-old');
+    const res = await owner.call('delete', '/api/marketplace/sources?name=northwind-old');
     expect(res.status).toBe(204);
     expect(await names()).not.toContain('northwind-old');
   });

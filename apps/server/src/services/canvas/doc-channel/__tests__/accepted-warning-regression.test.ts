@@ -29,6 +29,8 @@ afterEach(() => {
   for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 const MINUTE = 60000;
+/** The explicit page size the paging test walks with (the default is 100). */
+const PAGE = 3;
 function warnings(f: BatchFixture) {
   return f.db
     .select()
@@ -300,50 +302,53 @@ async function addWaiting(h: Awaited<ReturnType<typeof setup>>, index: number) {
   await deferAccepted(h, receipt.id);
   return receipt;
 }
-it('pages more than 100 same-session accepted waits without adopting them and wraps new earlier keys', async () => {
+// Paging is walked at a small explicit page size; the 100-row ceiling is pinned by
+// the inspector refusing any larger page. Seeding a page past 100 drives 105 real
+// grant, ingest and acceptance cycles (~0.8 s on a laptop), and that pushed this
+// test past its 5 s budget on loaded CI shards (DOR-4864, then DOR-5304).
+it('pages same-session accepted waits without adopting them, wraps new earlier keys and refuses pages over 100', async () => {
   const h = await setup({ inMemory: true });
   h.f.canvas.pin(FROM, h.f.documentId, true);
   // Populate actual accepted/routed busy waits; the original row still proves the
-  // one-hour final-budget hold. Warning pagination does not need 104 extra
-  // final-budget claim/deferral cycles before exercising its actual authority checks.
-  addAcceptedReceiptPage(h.f, 104);
+  // one-hour final-budget hold.
+  addAcceptedReceiptPage(h.f, 4);
   const evidence = h.f.db.select().from(sessionMessageAcceptanceReceipts).all();
-  expect(evidence).toHaveLength(105);
-  expect(new Set(evidence.map((row) => row.id)).size).toBe(105);
-  expect(new Set(evidence.map((row) => row.sourceId)).size).toBe(105);
+  expect(evidence).toHaveLength(5);
+  expect(new Set(evidence.map((row) => row.id)).size).toBe(5);
+  expect(new Set(evidence.map((row) => row.sourceId)).size).toBe(5);
   const batches = h.f.db
     .select()
     .from(canvasDocBatches)
     .orderBy(asc(canvasDocBatches.dueAt), asc(canvasDocBatches.batchId))
     .all();
-  expect(new Set(batches.map((row) => row.grantId)).size).toBe(105);
+  expect(new Set(batches.map((row) => row.grantId)).size).toBe(5);
   h.at(15 * MINUTE);
   const prepare = vi.spyOn(h.f.admission.acceptance, 'prepare');
-  const first = await h.pump().inspectAcceptedWaitWarnings();
+  const first = await h.pump().inspectAcceptedWaitWarnings(undefined, PAGE);
   expect(first).toMatchObject({
-    selected: 100,
-    warned: 100,
+    selected: PAGE,
+    warned: PAGE,
     hasMore: true,
     retryableFailures: 0,
   });
-  expect(prepare).toHaveBeenCalledTimes(100);
-  const second = await h.pump().inspectAcceptedWaitWarnings(first.cursor);
+  expect(prepare).toHaveBeenCalledTimes(PAGE);
+  const second = await h.pump().inspectAcceptedWaitWarnings(first.cursor, PAGE);
   expect(second).toMatchObject({
-    selected: 5,
-    warned: 5,
+    selected: 5 - PAGE,
+    warned: 5 - PAGE,
     hasMore: false,
     nextEligibleAt: null,
   });
   expect(prepare.mock.calls.map(([id]) => id)).toEqual(
     batches.map((batch) => batch.admissionReceiptId)
   );
-  expect(warnings(h.f)).toHaveLength(105);
+  expect(warnings(h.f)).toHaveLength(5);
   const inserted = await addWaiting(h, 999);
   const insertedBatch = h.f.store.getBatch(inserted.sourceId)!;
   expect(Date.parse(insertedBatch.dueAt)).toBeLessThan(Date.parse(second.cursor!.dueAt));
-  const continued = await h.pump().inspectAcceptedWaitWarnings(second.cursor);
+  const continued = await h.pump().inspectAcceptedWaitWarnings(second.cursor, PAGE);
   expect(continued).toMatchObject({ selected: 0, warned: 0, hasMore: false });
-  const wrap = await h.pump().inspectAcceptedWaitWarnings();
+  const wrap = await h.pump().inspectAcceptedWaitWarnings(undefined, PAGE);
   expect(wrap).toMatchObject({ selected: 1, warned: 1, hasMore: false });
   expect(h.f.store.getBatch(inserted.sourceId)?.leaseUntil).toBe(h.deadline);
   expect(
@@ -353,6 +358,8 @@ it('pages more than 100 same-session accepted waits without adopting them and wr
       .all()
       .filter((row) => row.id !== inserted.id)
   ).toEqual(evidence);
+  await expect(h.pump().inspectAcceptedWaitWarnings(undefined, 101)).rejects.toThrow(RangeError);
+  await expect(h.pump().inspectAcceptedWaitWarnings(undefined, 0)).rejects.toThrow(RangeError);
   expect(h.nudge).not.toHaveBeenCalled();
 });
 it('returns the coalescing warning deadline rather than the one-hour dispatch deadline', async () => {

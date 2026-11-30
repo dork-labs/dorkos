@@ -1,7 +1,7 @@
 /**
  * Extension management routes -- discovery, enable/disable, bundle serving, and data storage.
  *
- * The two WRITE routes here (`/:id/enable`, `/:id/disable`) run the same person
+ * The two WRITE routes here (`PUT` and `DELETE /:id/enabled`) run the same person
  * bar as the approval routes mounted alongside them, because they move the same
  * `operator-only` config section; restarting and removing one are capabilities
  * the mount serves behind that bar (`services/extensions/http-capabilities/`,
@@ -55,7 +55,6 @@ import { registerExtensionPrefsRoutes } from './extensions-prefs.js';
 import { liveForwardDeps, registerExtensionForwardRoutes } from './extensions-forward.js';
 import type { PersonForwardDeps } from '../services/extensions/forward/person-forward.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
-import { answerExtensionList } from '../services/extensions/listing/extension-list-pages.js';
 import {
   EXTENSION_TOGGLE_BAR,
   SAFE_EXT_ID,
@@ -126,19 +125,10 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
   const { manager: extensionManager, dorkHome, getCwd, activity } = deps;
   const router = new Hono<ApiEnv>();
 
-  // GET /api/extensions -- Every discovered extension, a page at a time (DOR-4982;
-  // the order: `services/extensions/listing/extension-list-pages.ts`).
-  router.get('/', async (c) => {
-    try {
-      return await answerExtensionList(c, extensionManager);
-    } catch (err) {
-      logger.error('[Extensions] Failed to list extensions', err);
-      return failed(c, 'list extensions');
-    }
-  });
+  // GET /api/extensions is `extensions.list` on the capability mount (DOR-4978).
 
-  // POST /api/extensions/:id/enable -- Enable an extension
-  router.post('/:id/enable', async (c) => {
+  // PUT /api/extensions/:id/enabled -- Turn an extension on
+  router.put('/:id/enabled', async (c) => {
     const id = c.req.param('id');
     try {
       if (!SAFE_EXT_ID.test(id)) return invalidId(c);
@@ -196,12 +186,12 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   }
 
-  // POST /api/extensions/:id/disable -- Disable an extension
-  router.post('/:id/disable', async (c) => {
+  // DELETE /api/extensions/:id/enabled -- Turn an extension off
+  router.delete('/:id/enabled', async (c) => {
     const id = c.req.param('id');
     try {
       if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      // Barred in this direction too, unlike `POST /api/tunnel/stop`, which runs
+      // Barred in this direction too, unlike `DELETE /api/tunnel`, which runs
       // nothing because stopping only narrows exposure. `operator-only` is a rule
       // about PATHS and never about values (`config-write-policy.ts`, pinned by
       // its own drift guard), and silently switching off the extension somebody's
@@ -222,7 +212,7 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
       }
 
       await activity?.emit({
-        // Person-barred like `/enable`, and read from the caller for the same
+        // Person-barred like turning one on, and read from the caller for the same
         // reason.
         ...readActivityActor(honoRequestFacts(c)),
         category: 'config',
@@ -265,12 +255,12 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // POST /api/extensions/reload -- Re-scan filesystem and recompile changed
+  // POST /api/extensions/rescans -- Re-scan the filesystem and recompile what changed
   //
   // The scan reads every known project, so it runs after this answers: the
   // reply is the list as it stands, and clients hear what the scan changed
   // from the `extension_reloaded` broadcast.
-  router.post('/reload', (c) => {
+  router.post('/rescans', (c) => {
     try {
       extensionManager.requestRefresh();
       return c.json(extensionManager.listPublic());

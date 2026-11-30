@@ -20,8 +20,8 @@
  * @module services/core/self-description/capabilities-domain
  */
 import { defineCapability, type CapabilityDomain } from '../capabilities/capability-definition.js';
-import type { CapabilityDeps } from '../capabilities/index.js';
-import type { CapabilityRegistry } from '../capabilities/index.js';
+import type { CapabilityDeps, CapabilityRegistry } from '../capabilities/index.js';
+import { capabilityCaller } from '../member-checks/member-gate.js';
 import {
   listCapabilitiesInputSchema,
   listCapabilitiesResultSchema,
@@ -92,12 +92,12 @@ function requireRegistry(deps: CapabilityDeps): CapabilityRegistry {
  * with nothing in it is not worth naming.
  */
 export const UNREGISTERED_TOOL_FAMILIES: readonly string[] = [
-  'tasks',
-  'relay',
-  'mesh',
+  // `tasks` left with C9a: the five tasks tools are capabilities now, in the catalog.
+  // `relay` left with C9b-3: the chat-connection tools (`relay_*_adapter(s)`) are in it too.
+  // `trace` left with C9b-4: `relay_get_trace` and `relay_get_metrics` are in it.
+  // `mesh` left with C9b-5: the eight `mesh_*` tools are in it.
+  // `extension` left with C9b-7: the six mini app builder tools are in it.
   'binding',
-  'trace',
-  'extension',
 ];
 
 /**
@@ -148,9 +148,7 @@ export const capabilitiesDomain: CapabilityDomain = {
         ' tools are registered directly on the MCP server, so they appear in your own tool list ' +
         'rather than in this catalog and cannot be reached by `dorkos call`. They carry a ' +
         'permission tier all the same and answer to the same approval gate, so a tool being ' +
-        'absent here is not a tool that runs unasked: deleting a schedule and unregistering an ' +
-        'agent are ' +
-        'destructive and stop for a person. A destructive tool advertises an `approvalToken` ' +
+        'absent here is not a tool that runs unasked. A destructive tool advertises an `approvalToken` ' +
         'argument, which is how you can tell one from its own schema. Call this to find out what ' +
         'is invocable by capability id and at what tier; look at your tool list for the rest. ' +
         'By default a call returns a compact entry per capability (id, title, tier, and a one line ' +
@@ -173,7 +171,9 @@ export const capabilitiesDomain: CapabilityDomain = {
         },
         http: { method: 'get', path: '/api/capabilities/catalog' },
       },
-      invoke: async (deps, input) => projectCatalog(requireRegistry(deps).catalog(), input),
+      // The caller's own view (member-checks §7.4), from the context itself, as the gate's caller is.
+      invoke: async (deps, input, context) =>
+        projectCatalog(requireRegistry(deps).catalogSeenBy(capabilityCaller(context)), input),
     }),
   ],
 };

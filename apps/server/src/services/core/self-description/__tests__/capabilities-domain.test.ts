@@ -369,7 +369,8 @@ describe('list_capabilities surface', () => {
       );
       const destructiveHandRegistered = Object.entries(MCP_TOOL_TIERS)
         .filter(
-          ([name, declared]) => declared.tier === 'destructive' && !catalogToolNames.has(name)
+          ([name, declared]) =>
+            (declared.tier as string) === 'destructive' && !catalogToolNames.has(name)
         )
         .map(([name]) => name);
 
@@ -379,8 +380,10 @@ describe('list_capabilities surface', () => {
       // "stays true" guarantee the derivation exists for is kept by pinning the
       // SET — a third destructive hand-registered tool fails here and forces
       // whoever added it to update the sentence.
-      expect(destructiveHandRegistered.sort()).toEqual(['mesh_unregister', 'tasks_delete']);
-      expect(text).toContain('deleting a schedule and unregistering an agent');
+      // `tasks_delete` (C9a) and `mesh_unregister` (C9b) are capabilities now: in the catalog,
+      // with their tiers, so no destructive tool is left to name as absent.
+      expect(destructiveHandRegistered.sort()).toEqual([]);
+      expect(text).not.toContain('unregistering an agent');
       for (const tool of destructiveHandRegistered) expect(text).not.toContain(tool);
     });
 

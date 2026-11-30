@@ -122,7 +122,7 @@ describe('TunnelManager', () => {
       // onStatusChange, so a dropped connection flips it to false while the
       // listener is still open and start() would still throw. Anything asking
       // "may I start one?" has to ask isRunning, not status.connected — asking
-      // the latter turned a reconnecting tunnel into a 500 on /api/tunnel/start.
+      // the latter turned a reconnecting tunnel into a 500 on PUT /api/tunnel.
       const notify = await captureStatusCallback();
 
       await manager.start({ port: 4242 });

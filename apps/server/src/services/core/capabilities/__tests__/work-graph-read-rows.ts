@@ -34,7 +34,7 @@ export const WORK_GRAPH_READ_ROWS: readonly WorkGraphReadRow[] = [
   {
     id: 'work-graph.chat_tree',
     tool: 'chat_tree',
-    path: '/api/sessions/{id}/tree',
+    path: '/api/sessions/{sessionId}/tree',
     list: 'descendants',
   },
   {
@@ -46,7 +46,7 @@ export const WORK_GRAPH_READ_ROWS: readonly WorkGraphReadRow[] = [
   {
     id: 'work-graph.chat_work',
     tool: 'work_for_chat',
-    path: '/api/sessions/{id}/work',
+    path: '/api/sessions/{sessionId}/work',
     list: 'items',
   },
   {

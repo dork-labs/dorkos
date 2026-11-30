@@ -30,6 +30,7 @@ import { RunSessionStore, type RunSessionBinding } from './session/run-session-s
 import { TaskFileSync } from './sync/task-file-sync.js';
 import { scheduleContentKey } from './schedule-permission-clamp.js';
 import { mapTaskRow, mapRunRow } from './task-row-mappers.js';
+import { runsAfter } from './store/run-keyset.js';
 import { lastRunStarts, type ScheduleReliability } from './history/run-history.js';
 import { HEALTHY, scheduleHealth } from './history/schedule-health.js';
 import { FINISHED_RUN_STATUSES, isTerminalRunStatus } from './lifecycle/run-statuses.js';
@@ -60,7 +61,8 @@ interface ListRunsOptions {
   taskIds?: readonly string[];
   status?: string;
   limit?: number;
-  offset?: number;
+  /** Only runs after this one in the order, newest first: its `[createdAt, id]` (DOR-4982). */
+  after?: readonly [createdAt: string, id: string];
 }
 
 /**
@@ -545,9 +547,8 @@ export class TaskStore {
   /** List runs with optional task/status filter and pagination. */
   listRuns(opts: ListRunsOptions = {}): TaskRun[] {
     const limit = opts.limit ?? 50;
-    const offset = opts.offset ?? 0;
 
-    const conditions = [];
+    const conditions = opts.after ? [runsAfter(opts.after)] : [];
     if (opts.taskId) conditions.push(eq(pulseRuns.scheduleId, opts.taskId));
     if (opts.taskIds) conditions.push(inArray(pulseRuns.scheduleId, [...opts.taskIds]));
     if (opts.status) {
@@ -559,9 +560,9 @@ export class TaskStore {
     const query = this.db
       .select()
       .from(pulseRuns)
-      .orderBy(desc(pulseRuns.createdAt))
-      .limit(limit)
-      .offset(offset);
+      // The id breaks a tie, so a page cut at a shared start time never repeats a run.
+      .orderBy(desc(pulseRuns.createdAt), desc(pulseRuns.id))
+      .limit(limit);
 
     if (conditions.length > 0) {
       const rows = query.where(and(...conditions)).all();

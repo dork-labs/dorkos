@@ -17,6 +17,8 @@ import {
   UPLOAD_UNREADABLE_MESSAGE,
 } from '../upload-contract';
 import type { UploadFile } from '@dorkos/shared/transport';
+import { APP_VERSION_CHANGED_CODE, APP_VERSION_HEADER } from '@dorkos/shared/app-version';
+import { appVersionAwareFetch, resetAppVersionForTests } from '../../app-version-guard';
 
 type Listener = (event: unknown) => void;
 
@@ -31,6 +33,8 @@ class FakeXhr {
   aborted = false;
   /** The URL `open()` was called with — what the two destinations differ by. */
   url = '';
+  readonly requestHeaders: Record<string, string> = {};
+  responseHeaders: Record<string, string> = {};
 
   private readonly listeners = new Map<string, Listener[]>();
   private readonly uploadListeners = new Map<string, Listener[]>();
@@ -61,6 +65,14 @@ class FakeXhr {
 
   send() {
     this.sent = true;
+  }
+
+  setRequestHeader(name: string, value: string) {
+    this.requestHeaders[name] = value;
+  }
+
+  getResponseHeader(name: string): string | null {
+    return this.responseHeaders[name] ?? null;
   }
 
   /** Matches the browser: aborting a live request fires `abort`. */
@@ -150,6 +162,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  resetAppVersionForTests();
 });
 
 describe('uploadFiles never hangs', () => {
@@ -394,5 +407,37 @@ describe('uploadRoomAttachments goes to the room, not to a working directory', (
 
     expect(xhr.aborted).toBe(true);
     await expect(result).rejects.toThrow(UPLOAD_CANCELED_MESSAGE);
+  });
+});
+
+/** Let this page hear the server answer as `version`. */
+async function hear(version: string) {
+  const answer = new Response('{}', { headers: { [APP_VERSION_HEADER]: version } });
+  await appVersionAwareFetch(async () => answer, 'http://localhost:4242')('/api/health');
+}
+
+// A page older than its server sends no upload either (DOR-5515).
+describe('uploadFiles from a page older than its server', () => {
+  it('sends the version it first heard, and holds on the server’s refusal', async () => {
+    await hear('1.0.0');
+    const { result } = await startUpload();
+    const state = settlement(result);
+    const xhr = FakeXhr.latest;
+    expect(xhr.requestHeaders['X-DorkOS-Expected-Version']).toBe('1.0.0');
+    xhr.status = 409;
+    xhr.responseText = JSON.stringify({ code: APP_VERSION_CHANGED_CODE });
+    xhr.emitLoad();
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_TIMEOUT_MS * 2);
+    expect(state.done).toBe(false);
+  });
+
+  it('opens no request once an answer named a newer server', async () => {
+    await hear('1.0.0');
+    await hear('1.1.0');
+    const methods = createSystemMethods('http://localhost:4242/api');
+    const state = settlement(methods.uploadFiles([file], '/test/project'));
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_TIMEOUT_MS * 2);
+    expect(FakeXhr.instances).toHaveLength(0);
+    expect(state.done).toBe(false);
   });
 });

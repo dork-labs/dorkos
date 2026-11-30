@@ -17,7 +17,7 @@ import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
 import { meshDomain } from '../../../services/mesh/doors/mesh-capabilities.js';
 import type { ActivityService } from '../../../services/activity/activity-service.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
-import { meshReadViews } from './mesh-read-views.js';
+import { meshDoorPorts } from './mesh-read-views.js';
 
 /** ONE listener per test file, with the app behind it swapped per test. */
 export const fixtureTarget = swappableServer();
@@ -92,7 +92,7 @@ export const MOCK_MANIFEST = {
 export function mountMesh(meshCore: MockMeshCore, activity?: ActivityService): void {
   const meshDeps = {
     meshCore: meshCore as unknown as MeshCore,
-    views: meshReadViews,
+    ...meshDoorPorts,
     ...(activity && { activity }),
   };
   fixtureTarget.mount(

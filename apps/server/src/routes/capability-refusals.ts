@@ -21,6 +21,7 @@ import { WORK_QUEUE_MAX_QUEUED } from '@dorkos/shared/work-queue-schemas';
 import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
+import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
 import { SESSION_RELAY_TOOL_REFUSALS } from '../services/core/session-relay-doors/session-relay-refusals.js';
 import { MARKETPLACE_TOOL_REFUSALS } from '../services/marketplace/doors/marketplace-refusals.js';
@@ -32,13 +33,19 @@ import { FILE_TOOL_REFUSALS } from '../services/core/directory/file-refusals.js'
 import { SESSION_READ_TOOL_REFUSALS } from '../services/session/reads/session-read-refusals.js';
 import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources/owner-refusals.js';
 import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
+import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
+import {
+  CAPABILITY_SERVICES,
+  serviceOffSentence,
+} from '../services/core/capabilities/declarations/requires.js';
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 
 import type {
+  AuthorizeDecision,
   TierDeniedPayload,
   TierDeniedReason,
-  TierEnforcementDecision,
 } from '../services/core/capabilities/tier-enforcement.js';
+import { NOT_ALLOWED_IN_SPACE } from '../services/core/member-checks/member-gate.js';
 
 /** One refusal as a caller reads it: a code from the shared list and a fixed sentence. */
 interface Refusal {
@@ -140,6 +147,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     detail: 'An agent can’t lift its own pause. A person has to.',
   },
   NOT_YOURS: { code: 'forbidden', detail: 'That belongs to someone else.' },
+  // The member gate (member-checks §7.3): the one sentence, from the gate itself.
+  NOT_ALLOWED_IN_SPACE: { code: 'forbidden', detail: NOT_ALLOWED_IN_SPACE.error },
   OUTSIDER_HELD: {
     code: 'forbidden',
     detail: 'This turn read outside content, so it can’t change that. Ask a person.',
@@ -279,6 +288,13 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     code: 'temporarily_unavailable',
     detail: 'Scheduled tasks are not running on this server.',
   },
+  // A capability whose service is not running here (`declarations/requires.ts`, C9b): each
+  // service's own sentence, kept beside it on the closed list, is the detail.
+  SERVICE_NOT_RUNNING: {
+    code: 'temporarily_unavailable',
+    detail: 'Something this needs is off on this server.',
+    alsoSays: CAPABILITY_SERVICES.map(serviceOffSentence),
+  },
   // The to-do reads and a person's to-do writes kept the hand routes' codes and
   // sentences when they moved onto the mount (`services/todos/todo-http-capabilities.ts`,
   // `services/todos/todo-write-capabilities.ts`).
@@ -300,6 +316,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The agent registry's doors kept the hand routes' codes, statuses and sentences
   // (`services/mesh/doors/mesh-refusals.ts`).
   ...MESH_TOOL_REFUSALS,
+  // The owner's programs (DOR-5313).
+  ...PROGRAM_TOOL_REFUSALS,
   // One agent's reads on `/api/agents/*` kept the hand routes' codes and sentences (DOR-4978).
   PERMISSIONS_UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
@@ -321,6 +339,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The connection and extension doors kept the hand routes' codes and sentences (DOR-4978).
   ...CONNECTION_OWNER_TOOL_REFUSALS,
   ...EXTENSION_DOOR_TOOL_REFUSALS,
+  // The DorkOS account reads kept the hand routes' codes and sentences (DOR-4978).
+  ...CLOUD_READ_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */
@@ -503,8 +523,9 @@ export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
 
 /**
  * Answer a request the tier gate did not allow: `202` with the approval payload
- * when a person has been asked (not an error, so not a problem), else the
- * `403` problem from {@link gateRefusalProblem}.
+ * when a person has been asked (not an error, so not a problem), the member
+ * gate's `403 forbidden` with its sentence, else the `403` problem from
+ * {@link gateRefusalProblem}.
  *
  * @param c - The request being answered.
  * @param decision - The gate's decision, any outcome but `allowed`.
@@ -512,8 +533,12 @@ export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
  */
 export function gateResponse(
   c: Context,
-  decision: Exclude<TierEnforcementDecision, { outcome: 'allowed' }>
+  decision: Exclude<AuthorizeDecision, { outcome: 'allowed' }>
 ): Response {
   if (decision.outcome === 'approval_required') return c.json(decision.payload, 202);
+  // The member gate's refusal answers as the capability's own (member-checks §7.3).
+  if (decision.outcome === 'member_refused') {
+    return sendProblem(c, toolRefusalProblem(decision.payload));
+  }
   return sendProblem(c, gateRefusalProblem(decision.payload));
 }

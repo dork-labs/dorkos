@@ -40,13 +40,13 @@ describe('registerFromDefinitions', () => {
   it('carries the definition description and input schema onto the registrar', () => {
     const { registrar, registered } = createRecordingRegistrar();
     const schema = { id: z.string() };
-    registerFromDefinitions(registrar, [definition('mesh_deny', 'Deny a path.', schema)], {
-      mesh_deny: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
+    registerFromDefinitions(registrar, [definition('binding_create', 'Bind a chat.', schema)], {
+      binding_create: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
     });
 
     expect(registered).toHaveLength(1);
-    expect(registered[0].name).toBe('mesh_deny');
-    expect(registered[0].config.description).toBe('Deny a path.');
+    expect(registered[0].name).toBe('binding_create');
+    expect(registered[0].config.description).toBe('Bind a chat.');
     expect(registered[0].config.inputSchema).toBe(schema);
     expect(registered[0].config.annotations).toBe(ToolAnnotationPresets.mutateUpdateLocal);
   });
@@ -70,10 +70,13 @@ describe('registerFromDefinitions', () => {
     const outputSchema = { count: z.number() };
     registerFromDefinitions(
       registrar,
-      [definition('mesh_list', 'List agents.', {}), definition('mesh_status', 'Health.', {})],
+      [
+        definition('binding_list', 'List bindings.', {}),
+        definition('binding_list_sessions', 'Health.', {}),
+      ],
       {
-        mesh_list: { annotations: ToolAnnotationPresets.readOnlyLocal, outputSchema },
-        mesh_status: { annotations: ToolAnnotationPresets.readOnlyLocal },
+        binding_list: { annotations: ToolAnnotationPresets.readOnlyLocal, outputSchema },
+        binding_list_sessions: { annotations: ToolAnnotationPresets.readOnlyLocal },
       }
     );
 
@@ -87,11 +90,15 @@ describe('registerFromDefinitions', () => {
     // build rather than quietly drop it.
     const { registrar } = createRecordingRegistrar();
     const configs: ExternalToolConfigs = {
-      mesh_deny: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
+      binding_create: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
     };
 
     expect(() =>
-      registerFromDefinitions(registrar, [definition('mesh_list', 'List agents.', {})], configs)
-    ).toThrow(/mesh_deny/);
+      registerFromDefinitions(
+        registrar,
+        [definition('binding_list', 'List bindings.', {})],
+        configs
+      )
+    ).toThrow(/binding_create/);
   });
 });

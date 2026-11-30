@@ -60,26 +60,25 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/connectors/connections/:connectionId/resume',
     'POST /api/connectors/executions',
     'POST /api/connectors/holds/:holdId/cancel',
-    'POST /api/connectors/reconciliation/apply',
+    'POST /api/connectors/reconciliation/revisions',
     'POST /api/connectors/reconciliation/previews',
     'POST /api/connectors/reviews',
     'POST /api/connectors/reviews/:reviewRequestId/decision',
-    'POST /api/connectors/mini-app-access/:approvalId/revoke',
+    'DELETE /api/connectors/mini-app-access/:approvalId',
     'POST /api/connectors/mini-app-access/decision',
     'POST /api/connectors/webhooks/:providerInstanceId',
     'POST /api/relay/adapters',
     'POST /api/relay/adapters/:id/confirm-references',
-    'POST /api/relay/adapters/:id/disable',
-    'POST /api/relay/adapters/:id/enable',
+    'DELETE /api/relay/adapters/:id/enabled',
+    'PUT /api/relay/adapters/:id/enabled',
     'POST /api/relay/adapters/reload',
-    'POST /api/relay/adapters/test',
+    'POST /api/relay/adapters/config-tests',
     'POST /api/relay/bindings',
-    'POST /api/relay/bindings/:id/move',
     'POST /api/relay/bindings/:id/test',
     'POST /api/relay/endpoints',
     'POST /api/relay/messages',
     'POST /api/relay/unclaimed-chats/:id/block',
-    'POST /api/relay/unclaimed-chats/:id/claim',
+    'POST /api/relay/unclaimed-chats/:id/binding',
     'POST /api/relay/unclaimed-chats/:id/ignore',
     'POST /api/relay/unclaimed-chats/:id/leave',
     'POST /api/relay/webhooks/:adapterId',
@@ -104,4 +103,17 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
 export const FILE_BROWSER_REFUSED: RefusedGroup = [
   'the file browser’s writes are a person’s (files.*, person-only); agents use their own runtime’s file tools (DOR-4978)',
   ['DELETE /api/files', 'POST /api/files', 'POST /api/files/rename', 'PUT /api/files/content'],
+];
+
+/** A person's own API keys (DOR-5313): nobody signs in on an agent computer, so nobody manages one. */
+export const PROGRAMS_REFUSED: RefusedGroup = [
+  'a person’s own API keys; no person signs in here',
+  ['POST /api/programs', 'PATCH /api/programs/:programId', 'DELETE /api/programs/:programId'],
+];
+
+/** The groups above, in the census's refused list. */
+export const MOVED_REFUSED: readonly RefusedGroup[] = [
+  CONNECTIONS_REFUSED,
+  FILE_BROWSER_REFUSED,
+  PROGRAMS_REFUSED,
 ];

@@ -367,14 +367,51 @@
           "Projects"
         ],
         "summary": "List the projects this machine knows",
-        "description": "Every git main checkout the server has seen as a session, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null.",
+        "description": "Every git main checkout the server has seen as a session, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null. A page at a time: pass `nextCursor` back as `cursor` for the next page. A project seen or hidden while paging can repeat or be missed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The known projects",
+            "description": "One page of the known projects",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -390,7 +427,7 @@
             }
           }
         },
-        "operationId": "projects.get",
+        "operationId": "projects.list",
         "x-stability": "internal"
       }
     },
@@ -1730,8 +1767,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/local-browser/open": {
+    "/api/local-browser/windows": {
       "post": {
+        "operationId": "localBrowser.open_window",
         "tags": [
           "Local browser"
         ],
@@ -2138,7 +2176,6 @@
             }
           }
         },
-        "operationId": "localBrowser.open",
         "x-stability": "internal"
       }
     },
@@ -4217,10 +4254,37 @@
           "Local browser"
         ],
         "summary": "List named browser profiles",
-        "description": "Only the owner on this computer can call this route. Lists each profile and the agents a person let use it.",
+        "description": "Only the owner on this computer can call this route. Lists each profile and the agents a person let use it, oldest first. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The named profiles",
+            "description": "One page of the named profiles",
             "content": {
               "application/json": {
                 "schema": {
@@ -4257,11 +4321,29 @@
                           "agentIds"
                         ]
                       }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
                     }
                   },
                   "required": [
-                    "profiles"
+                    "profiles",
+                    "nextCursor"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -4327,6 +4409,18 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "The chat the agent uses the profile in. Without one, the request is refused."
+            },
+            "required": false,
+            "description": "The chat the agent uses the profile in. Without one, the request is refused.",
+            "name": "sessionId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -5248,8 +5342,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/local-browser/sign-in": {
+    "/api/local-browser/sign-in-window": {
       "post": {
+        "operationId": "localBrowser.open_sign_in_window",
         "tags": [
           "Local browser"
         ],
@@ -5675,12 +5770,10 @@
             }
           }
         },
-        "operationId": "localBrowser.signIn",
         "x-stability": "internal"
-      }
-    },
-    "/api/local-browser/sign-in/done": {
-      "post": {
+      },
+      "delete": {
+        "operationId": "localBrowser.close_sign_in_window",
         "tags": [
           "Local browser"
         ],
@@ -5780,7 +5873,6 @@
             }
           }
         },
-        "operationId": "localBrowser.createSignInDone",
         "x-stability": "internal"
       }
     },
@@ -6180,8 +6272,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/local-browser/handoff/stop": {
-      "post": {
+    "/api/local-browser/handoff": {
+      "delete": {
+        "operationId": "localBrowser.stop_handoff",
         "tags": [
           "Local browser"
         ],
@@ -6572,7 +6665,6 @@
             }
           }
         },
-        "operationId": "localBrowser.stopHandoff",
         "x-stability": "internal"
       }
     },
@@ -8551,13 +8643,14 @@
         "x-stability": "internal"
       }
     },
-    "/api/devices/sign-in-requests/{id}/approve": {
+    "/api/devices/sign-in-requests/{id}/decision": {
       "post": {
+        "operationId": "devices.answer_sign_in_request",
         "tags": [
           "Devices"
         ],
-        "summary": "Approve a network sign-in",
-        "description": "Approves one waiting device and answers a one-time code to type on it. The first call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the second sends `{ passkey }`, the browser’s response to it. Each check approves one request once. With no passkey on this computer it answers `409` (`passkey_needed`). Only for the owner at the computer DorkOS runs on, from the app’s own page.",
+        "summary": "Approve or decline a network sign-in",
+        "description": "`{ answer: \"approve\" }` approves one waiting device and answers a one-time code to type on it. The first call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the second sends `{ answer: \"approve\", passkey }`, the browser’s response to it. Each check approves one request once. With no passkey on this computer it answers `409` (`passkey_needed`). `{ answer: \"decline\" }` turns the device away and answers `204`; it never asks for a passkey, and a decline that carries one is refused. Only for the owner at the computer DorkOS runs on, from the app’s own page.",
         "parameters": [
           {
             "schema": {
@@ -8569,13 +8662,43 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "passkey": {}
-                }
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "answer": {
+                        "type": "string",
+                        "enum": [
+                          "approve"
+                        ]
+                      },
+                      "passkey": {}
+                    },
+                    "required": [
+                      "answer"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "answer": {
+                        "type": "string",
+                        "enum": [
+                          "decline"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "answer"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               }
             }
           }
@@ -8603,8 +8726,21 @@
               }
             }
           },
+          "204": {
+            "description": "Declined"
+          },
+          "400": {
+            "description": "The body is not exactly `{ answer: \"approve\", passkey? }` or `{ answer: \"decline\" }` (`invalid_request`); nothing is approved, declined or spent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
-            "description": "The passkey check did not pass (`passkey_refused`)",
+            "description": "Not signed in (`unauthenticated`), or the passkey check did not pass (`passkey_refused`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8654,53 +8790,6 @@
             }
           }
         },
-        "operationId": "devices.approveSignInRequests",
-        "x-stability": "internal"
-      }
-    },
-    "/api/devices/sign-in-requests/{id}/decline": {
-      "post": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Decline a network sign-in",
-        "description": "Turns one waiting device away. Only for the owner at the computer DorkOS runs on.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Declined"
-          },
-          "401": {
-            "description": "Not signed in (`unauthenticated`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "An agent, a per-user API key or the relay (`person_only`); for a write, not from the app’s own page (`origin_not_allowed`), or not the owner at the computer DorkOS runs on or signed in over https (`operator_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "devices.declineSignInRequests",
         "x-stability": "internal"
       }
     },
@@ -9919,8 +10008,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/claude-code/signins/{id}/accept": {
-      "post": {
+    "/api/runtimes/claude-code/signins/{id}/confirmation": {
+      "put": {
+        "operationId": "runtimes.confirm_signin",
         "tags": [
           "Runtimes"
         ],
@@ -10049,7 +10139,6 @@
             }
           }
         },
-        "operationId": "runtimes.acceptClaudeCodeSignins",
         "x-stability": "internal"
       }
     },
@@ -10409,7 +10498,7 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{id}/opened": {
+    "/api/sessions/{sessionId}/opened": {
       "post": {
         "tags": [
           "Sessions"
@@ -10423,7 +10512,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -10446,13 +10535,13 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{id}/stream-health": {
+    "/api/sessions/{sessionId}/stream-health": {
       "post": {
         "tags": [
           "Sessions"
         ],
         "summary": "Report a turn a window missed",
-        "description": "Called by the app when the fleet-wide `/api/events` stream says this session ran a turn and the window's own `/api/sessions/{id}/events` stream delivered none of it. The window reconnects on its own; the server only logs the report, beside its own count of open windows and live subscribers for the session, so the miss can be found later. Changes nothing.",
+        "description": "Called by the app when the fleet-wide `/api/events` stream says this session ran a turn and the window's own `/api/sessions/{sessionId}/events` stream delivered none of it. The window reconnects on its own; the server only logs the report, beside its own count of open windows and live subscribers for the session, so the miss can be found later. Changes nothing.",
         "parameters": [
           {
             "schema": {
@@ -10460,7 +10549,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -10492,13 +10581,13 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{id}/command-intents/{intent}": {
+    "/api/sessions/{sessionId}/command-intents/{intent}": {
       "post": {
         "tags": [
           "Sessions"
         ],
         "summary": "Trigger a runtime-fulfilled command intent (trigger-only)",
-        "description": "TRIGGERS a RUNTIME-fulfilled command intent (currently `compact`) and returns immediately (DOR-109, ADR-0273/ADR-0264). The runtime expands the neutral intent into its native mechanism (Claude: bare `/compact`; OpenCode: `session.summarize`), and the outcome — a compaction — is delivered solely on the durable `GET /api/sessions/{id}/events` stream (e.g. a `compact_boundary`), NOT in this response. The client-native intents (`clear`, `context`) are handled entirely client-side and never reach this route. Capability-gated: a runtime that does not support the intent (e.g. Codex) returns `422` and the adapter is never called — never a silent no-op. Unlike the message trigger (which queues instead), this route still answers `409` `session_locked` when a turn is already running: a command intent is not a person's words waiting to be said, so it is refused rather than queued.",
+        "description": "TRIGGERS a RUNTIME-fulfilled command intent (currently `compact`) and returns immediately (DOR-109, ADR-0273/ADR-0264). The runtime expands the neutral intent into its native mechanism (Claude: bare `/compact`; OpenCode: `session.summarize`), and the outcome — a compaction — is delivered solely on the durable `GET /api/sessions/{sessionId}/events` stream (e.g. a `compact_boundary`), NOT in this response. The client-native intents (`clear`, `context`) are handled entirely client-side and never reach this route. Capability-gated: a runtime that does not support the intent (e.g. Codex) returns `422` and the adapter is never called — never a silent no-op. Unlike the message trigger (which queues instead), this route still answers `409` `session_locked` when a turn is already running: a command intent is not a person's words waiting to be said, so it is refused rather than queued.",
         "parameters": [
           {
             "schema": {
@@ -10506,7 +10595,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           },
           {
@@ -10593,13 +10682,13 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{id}/ui-action": {
+    "/api/sessions/{sessionId}/ui-action": {
       "post": {
         "tags": [
           "Sessions"
         ],
         "summary": "Dispatch a generative-UI widget agent action",
-        "description": "A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). Unlike the message trigger (which queues instead), this route answers 409 `session_locked` while the agent is still PRODUCING a turn: a widget click is not a person's words waiting to be said, so it is refused rather than queued. A click that lands after the turn ended is accepted, even if the runtime is still closing that turn's stream behind it.",
+        "description": "A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). The click is saved once per `eventId` (minted by the app per click, else by the server per request), so a retried request starts one turn. While the agent is still working, the click waits for its turn to end, for a few minutes at most; past that it is dropped rather than run against a later turn. It never waits in the composer as a queued message.",
         "parameters": [
           {
             "schema": {
@@ -10607,7 +10696,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -10650,23 +10739,13 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "Session is running a turn (locked)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
           }
         },
         "operationId": "sessions.createUiAction",
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{id}/mcp-app/resource": {
+    "/api/sessions/{sessionId}/mcp-app/resource": {
       "post": {
         "tags": [
           "Sessions"
@@ -10680,7 +10759,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "id",
+            "name": "sessionId",
             "in": "path"
           }
         ],
@@ -10749,8 +10828,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/claude-code/accounts/{id}/probe": {
+    "/api/runtimes/claude-code/accounts/{id}/usage-checks": {
       "post": {
+        "operationId": "runtimes.check_account_usage",
         "tags": [
           "Runtimes"
         ],
@@ -10821,7 +10901,6 @@
             }
           }
         },
-        "operationId": "runtimes.probeClaudeCodeAccounts",
         "x-stability": "internal"
       }
     },
@@ -11098,14 +11177,51 @@
           "Approvals"
         ],
         "summary": "List approvals waiting on a person",
-        "description": "Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests are excluded, and no response here ever carries token material.",
+        "description": "Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests are excluded, and no response here ever carries token material. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Pending approvals",
+            "description": "One page of the pending approvals",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PendingApprovalsResponse"
+                  "$ref": "#/components/schemas/PendingApprovalsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -11114,7 +11230,7 @@
             "$ref": "#/components/responses/InternalErrorProblem"
           }
         },
-        "operationId": "approvals.getPending",
+        "operationId": "approvals.listPending",
         "x-stability": "internal"
       }
     },
@@ -11161,13 +11277,14 @@
         "x-stability": "internal"
       }
     },
-    "/api/approvals/{id}/grant": {
+    "/api/approvals/{id}/decision": {
       "post": {
+        "operationId": "approvals.answer_approval",
         "tags": [
           "Approvals"
         ],
-        "summary": "Allow the requested action",
-        "description": "Grants a pending approval so the requester can spend its token once, on exactly the capability and input the approval is bound to. Deciding is the human half of the gate, and it needs proof of a person rather than the absence of proof of a machine: a caller presenting an agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in every posture, and when local login is enabled an authenticated user is required. With login disabled DorkOS cannot tell the app apart from a local script, so every decision is recorded in the Activity feed with the posture it was made under.\n\n`answer: 'always'` also sets this action to Allowed for the agent that asked, written through the same permission service Settings uses, before the agent is told the answer, so the resumed call and the new setting agree. It records its own `permission.changed` event beside the `permission.answered` event every answer records. It is refused (409 `always_not_offered`) when DorkOS does not know which agent asked, the action has no permission area, or the area is one that is never Allowed (Safety limits, Permissions, Reach & secrets). The pending card says so in advance as `alwaysOffered`. A refusal comes before anything is granted. Away from this computer, a yes needs fresh confirmation for this request. Denying does not ask for confirmation.",
+        "summary": "Allow or refuse the requested action",
+        "description": "One person's answer to a pending approval. `answer: 'once'` or `'always'` grants it so the requester can spend its token once, on exactly the capability and input the approval is bound to. Deciding is the human half of the gate, and it needs proof of a person rather than the absence of proof of a machine: a caller presenting an agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in every posture, and when local login is enabled an authenticated user is required. With login disabled DorkOS cannot tell the app apart from a local script, so every decision is recorded in the Activity feed with the posture it was made under.\n\n`answer: 'always'` also sets this action to Allowed for the agent that asked, written through the same permission service Settings uses, before the agent is told the answer, so the resumed call and the new setting agree. It records its own `permission.changed` event beside the `permission.answered` event every answer records. It is refused (409 `always_not_offered`) when DorkOS does not know which agent asked, the action has no permission area, or the area is one that is never Allowed (Safety limits, Permissions, Reach & secrets). The pending card says so in advance as `alwaysOffered`. A refusal comes before anything is granted. Away from this computer, a yes needs fresh confirmation for this request.\n\n`answer: 'deny'` refuses it, with an optional `reason` the requester sees. Who may deny is exactly as for a yes, and denying does not ask for confirmation. From another device on the network, only a deny with no reason is taken.",
         "parameters": [
           {
             "schema": {
@@ -11179,17 +11296,18 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GrantApprovalBody"
+                "$ref": "#/components/schemas/ApprovalDecisionBody"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Approval granted",
+            "description": "Approval granted or denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -11199,7 +11317,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: the body failed its checks, or the permission service refused the setting `answer: 'always'` would write (an unknown action, or one never Allowed)",
+            "description": "`invalid_request`: the body failed its checks (an `answer` other than `once`, `always` or `deny`, or a `reason` on a yes), or the permission service refused the setting `answer: 'always'` would write (an unknown action, or one never Allowed)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11289,109 +11407,6 @@
             }
           }
         },
-        "operationId": "approvals.createGrant",
-        "x-stability": "internal"
-      }
-    },
-    "/api/approvals/{id}/deny": {
-      "post": {
-        "tags": [
-          "Approvals"
-        ],
-        "summary": "Refuse the requested action",
-        "description": "Denies a pending approval, with an optional reason the requester sees. Who may decide is exactly as for grant: no agent identity, no approval token, and an authenticated user when local login is enabled.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DenyApprovalBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Approval denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApprovalDecisionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the body failed its checks",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such approval",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`already_resolved`: already decided",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "`expired`: it expired before it was decided",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "approvals.deny",
         "x-stability": "internal"
       }
     },
@@ -11401,7 +11416,7 @@
           "Approvals"
         ],
         "summary": "Stop suggesting Always allow",
-        "description": "\"Not now\" on a card that suggests Always allow: the suggestion never comes back for this agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may call it is exactly as for grant.",
+        "description": "\"Not now\" on a card that suggests Always allow: the suggestion never comes back for this agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may call it is exactly as for a decision.",
         "parameters": [
           {
             "schema": {
@@ -11489,10 +11504,37 @@
           "Approvals"
         ],
         "summary": "Read individual declined hook requests",
-        "description": "Person-only history. No tokens or saved full request objects are returned.",
+        "description": "Person-only history, newest decision first: the latest decline of each package in each folder. No tokens or saved full request objects are returned. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Declined hook requests",
+            "description": "One page of the declined hook requests",
             "content": {
               "application/json": {
                 "schema": {
@@ -11531,11 +11573,29 @@
                           "askedAgain"
                         ]
                       }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
                     }
                   },
                   "required": [
-                    "approvals"
+                    "approvals",
+                    "nextCursor"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -11561,7 +11621,7 @@
             }
           }
         },
-        "operationId": "approvals.getDeclinedHooks",
+        "operationId": "approvals.listDeclinedHooks",
         "x-stability": "internal"
       }
     },
@@ -11643,8 +11703,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/approve": {
-      "post": {
+    "/api/extensions/{id}/run-approval": {
+      "put": {
+        "operationId": "extensions.approve_run",
         "tags": [
           "Extensions"
         ],
@@ -11754,7 +11815,6 @@
             }
           }
         },
-        "operationId": "extensions.approve",
         "x-stability": "internal"
       }
     },
@@ -12245,13 +12305,14 @@
         "x-stability": "internal"
       }
     },
-    "/api/permissions/history/{eventId}/undo": {
+    "/api/permissions/history/{eventId}/reversal": {
       "post": {
+        "operationId": "permissions.reverse_history_event",
         "tags": [
           "Permissions"
         ],
         "summary": "Undo one permission change",
-        "description": "Sets every key a recorded `permission.changed` event moved back to its value before, as one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) and writes nothing, while a change that reached several targets sets back the ones that still match and reports the rest in `skipped`. `force` sets every key back. A preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a \"Not now\" on the Always allow suggestion lets the suggestion come back (`suggestionRestored`). A key already back where the change found it is nothing to do.",
+        "description": "Sets every key a recorded `permission.changed` event moved back to its value before, as one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) and writes nothing, while a change that reached several targets sets back the ones that still match and reports the rest in `skipped`. `force` sets every key back. A preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a \"Not now\" on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.",
         "parameters": [
           {
             "schema": {
@@ -12364,7 +12425,6 @@
             }
           }
         },
-        "operationId": "permissions.undoHistory",
         "x-stability": "internal"
       }
     },
@@ -12374,14 +12434,70 @@
           "Team"
         ],
         "summary": "List every identity on this install",
-        "description": "One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). It writes nothing and mints nothing: every id it returns already existed, which is why there is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator reading it, under their real name rather than the room-scoped `You` — and `person.email` is carried on that row and no other. `ownerId` is derived at read time: the operator on every locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` restates `healthStatus === \"active\"`, which the mesh defines as \"seen within the last hour\" — it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot say your name still lists your agents and this endpoint has no 500 path through its sources. `warnings` is omitted entirely when every source read cleanly — never sent as `[]`.",
+        "description": "One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). It writes nothing and mints nothing: every id it returns already existed, which is why there is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator reading it, under their real name rather than the room-scoped `You` — and `person.email` is carried on that row and no other. `ownerId` is derived at read time: the operator on every locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` restates `healthStatus === \"active\"`, which the mesh defines as \"seen within the last hour\" — it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot say your name still lists your agents and this endpoint has no 500 path through its sources. `warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` rides every page. A member added or removed while paging can repeat or be missed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Roster envelope: the operator first, then people, then agents",
+            "description": "One page of the roster: the operator first, then people, then agents",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TeamRosterResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/TeamRosterResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Pass as `cursor` for the next page; null on the last one."
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -12397,7 +12513,7 @@
             }
           }
         },
-        "operationId": "team.get",
+        "operationId": "team.list",
         "x-stability": "internal"
       }
     },
@@ -14568,8 +14684,8 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/remove": {
-      "post": {
+    "/api/extensions/{id}/installation": {
+      "delete": {
         "operationId": "extensions.remove",
         "tags": [
           "Extensions"
@@ -14891,6 +15007,156 @@
                     "bundleReady"
                   ],
                   "description": "The reload’s result."
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/approval-sets": {
+      "get": {
+        "operationId": "extensions.list_approval_sets",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the mini apps waiting together",
+        "description": "One entry per plugin with two or more mini apps waiting for a first OK. A member joins only when the plugin’s installed-files record lists its manifest with matching bytes: one an agent made, a dev link, or a folder added to the plugin later never joins. A member allowed before keeps its own card. `grant` is the waiting members’ combined grant, from the same members `setHash` binds. By plugin, Z to A; a set allowed or changed while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the mini apps waiting together result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionApprovalSetsPage"
                 }
               }
             }
@@ -16557,7 +16823,75 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "inference": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "api-key",
+                          "local",
+                          "dorkos-credits"
+                        ]
+                      },
+                      "provider": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "enum": [
+                          "anthropic-messages",
+                          "openai-chat-completions",
+                          "openai-responses"
+                        ]
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "contextWindow": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxOutputTokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "credentialRef": {
+                        "type": "string",
+                        "pattern": "^(?:keychain|env|file):.+"
+                      },
+                      "credentialEndpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "provider",
+                      "protocol",
+                      "endpoint",
+                      "model",
+                      "contextWindow",
+                      "maxOutputTokens"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The model settings. `doe` needs them and takes nothing else; other runtimes ignore them."
+                  }
+                },
+                "required": [
+                  "secret"
+                ]
               }
             }
           }
@@ -18206,6 +18540,319 @@
         "x-stability": "internal"
       }
     },
+    "/api/lan-access": {
+      "get": {
+        "operationId": "lan-access.status",
+        "tags": [
+          "Lan-access"
+        ],
+        "summary": "Read whether network access is on",
+        "description": "Whether devices on the same network may open DorkOS, whether that works on this computer, and the addresses they would use. A read: it changes nothing.",
+        "responses": {
+          "200": {
+            "description": "Read whether network access is on result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanAccessStatus"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Confirm a lasting access or account change",
+        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The action completed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "This caller cannot change access here",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "lanAccess.create",
+        "x-stability": "internal"
+      }
+    },
+    "/api/remote-access/report": {
+      "get": {
+        "operationId": "remote-access.report",
+        "tags": [
+          "Remote-access"
+        ],
+        "summary": "Read where remote access stands",
+        "description": "Which way of reaching this computer from elsewhere is chosen (off, your own tunnel or managed), where it stands, its address while it works, and how managed setup is going. Never a key or a token. A read: it changes nothing.",
+        "responses": {
+          "200": {
+            "description": "Read where remote access stands result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteAccessReport"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/directory": {
       "get": {
         "operationId": "directory.browse",
@@ -18213,7 +18860,7 @@
           "Directory"
         ],
         "summary": "Browse folders",
-        "description": "List the folders inside one folder DorkOS may use, sorted by name, with the folder above when it is still inside. Pass `path` (an absolute folder; the boundary root when left out) and `showHidden` to include folders whose name starts with a dot. Files are not listed.",
+        "description": "List the folders inside one folder DorkOS may use, sorted by name, with the folder above when it is still inside. Pass `path` (an absolute folder; the boundary root when left out) and `showHidden` to include folders whose name starts with a dot. Files are not listed. A page at a time: pass `nextCursor` back as `cursor`, with the same `path` and `showHidden`, for the next page; a folder made or removed while paging can repeat or be missed.",
         "parameters": [
           {
             "schema": {
@@ -18235,6 +18882,31 @@
             "required": false,
             "name": "showHidden",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
           }
         ],
         "responses": {
@@ -18243,7 +18915,181 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BrowseDirectoryResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BrowseDirectoryResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Pass as `cursor` for the next page; null on the last one."
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "post": {
+        "operationId": "directory.create",
+        "tags": [
+          "Directory"
+        ],
+        "summary": "Make a folder",
+        "description": "Make one folder, named in lowercase letters, numbers and hyphens, inside a folder DorkOS may use. Refused when something with that name is already there. Only a person.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parentPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The folder to make it in, inside the boundary."
+                  },
+                  "folderName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The new folder’s name: lowercase letters, numbers and hyphens."
+                  }
+                },
+                "required": [
+                  "parentPath",
+                  "folderName"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Make a folder result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "The folder made."
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ]
                 }
               }
             }
@@ -19215,76 +20061,6 @@
           }
         },
         "operationId": "extensions.startWork",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/approval-sets": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List plugins whose extensions wait to be allowed together",
-        "description": "One entry per plugin with two or more extensions waiting for a first OK. A member joins only when the plugin’s installed-files record lists its manifest with matching bytes: an extension an agent made, a dev link, or a folder added to the plugin later never joins. A member allowed before keeps its own card. `grant` is the waiting members’ combined grant, from the same members `setHash` binds. By plugin, Z to A; a set allowed or changed while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the sets",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionApprovalSetsPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the sets could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.listApprovalSets",
         "x-stability": "internal"
       }
     },
@@ -21557,44 +22333,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "A page from before 0.141.0 (no page stamp) that is too old to confirm from. The one body that page reads.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "extension-risk"
-                      ]
-                    },
-                    "blockedBy": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "stale": {
-                      "type": "string",
-                      "enum": [
-                        "stale-sign-in",
-                        "stale-page"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error",
-                    "code",
-                    "stale"
-                  ]
-                }
-              }
-            }
           }
         },
         "operationId": "stepUp.get",
@@ -21742,7 +22480,7 @@
             }
           },
           "409": {
-            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before 0.141.0 gets `{ error, code: \"extension-risk\", blockedBy, stale }` instead",
+            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21889,7 +22627,7 @@
             }
           },
           "409": {
-            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`). A page from before 0.141.0 gets `{ error, code: \"extension-risk\", blockedBy, stale }` instead",
+            "description": "Can’t confirm now: a matched password too short, with `minLength` (`password_too_short`), no owner password (`no_password`), a mini app an agent can edit, with `blockedBy` (`extension_risk`), or a sign-in or page from before a change, with `stale` (`stale_sign_in`, `stale_page`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22411,77 +23149,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/lan-access": {
-      "post": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "enabled": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "enabled"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "lanAccess.create",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/enable": {
-      "post": {
+    "/api/extensions/{id}/enabled": {
+      "put": {
+        "operationId": "extensions.enable_extension",
         "tags": [
           "Access"
         ],
@@ -22548,7 +23218,6 @@
             }
           }
         },
-        "operationId": "extensions.enable",
         "x-stability": "internal"
       }
     },
@@ -22564,7 +23233,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "key"
+                ]
               }
             }
           }
@@ -22614,8 +23291,9 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/opencode/openrouter/oauth/start": {
+    "/api/runtimes/opencode/openrouter/oauth-flows": {
       "post": {
+        "operationId": "runtimes.start_openrouter_sign_in",
         "tags": [
           "Access"
         ],
@@ -22672,7 +23350,6 @@
             }
           }
         },
-        "operationId": "runtimes.startOpencodeOpenrouterOauth",
         "x-stability": "internal"
       }
     },
@@ -22688,7 +23365,26 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {
+                  "providerId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "secret": {
+                    "type": "string",
+                    "description": "Empty keeps the saved key and changes only the address."
+                  },
+                  "baseURL": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "providerId",
+                  "secret"
+                ]
               }
             }
           }
@@ -23340,10 +24036,18 @@
             "items": {
               "$ref": "#/components/schemas/ProjectInfo"
             }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
           }
         },
         "required": [
-          "projects"
+          "projects",
+          "nextCursor"
         ]
       },
       "ProjectInfo": {
@@ -23693,6 +24397,10 @@
           },
           "cwd": {
             "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$/u"
           }
         },
         "required": [
@@ -23940,6 +24648,28 @@
           }
         ]
       },
+      "PendingApprovalsPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PendingApprovalsResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "nextCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass as `cursor` for the next page; null on the last one."
+              }
+            },
+            "required": [
+              "nextCursor"
+            ]
+          }
+        ]
+      },
       "PendingApprovalsResponse": {
         "type": "object",
         "properties": {
@@ -24000,27 +24730,44 @@
           "outcome"
         ]
       },
-      "GrantApprovalBody": {
-        "type": "object",
-        "properties": {
-          "answer": {
-            "type": "string",
-            "enum": [
-              "once",
-              "always"
+      "ApprovalDecisionBody": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "always"
+                ]
+              }
+            },
+            "required": [
+              "answer"
             ],
-            "default": "once"
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "deny"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 1024
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
           }
-        }
-      },
-      "DenyApprovalBody": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 1024
-          }
-        }
+        ]
       },
       "ExtensionTrustOffer": {
         "type": "object",
@@ -24880,26 +25627,6 @@
           }
         }
       },
-      "TeamRosterResponse": {
-        "type": "object",
-        "properties": {
-          "members": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TeamMember"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TeamSourceWarning"
-            }
-          }
-        },
-        "required": [
-          "members"
-        ]
-      },
       "TeamMember": {
         "type": "object",
         "properties": {
@@ -25115,6 +25842,26 @@
           "message"
         ]
       },
+      "TeamRosterResponse": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMember"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamSourceWarning"
+            }
+          }
+        },
+        "required": [
+          "members"
+        ]
+      },
       "MemberRoomsResponse": {
         "type": "object",
         "properties": {
@@ -25197,6 +25944,357 @@
         },
         "required": [
           "imageUrl"
+        ]
+      },
+      "ExtensionApprovalSetsPage": {
+        "type": "object",
+        "properties": {
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionApprovalSet"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "sets",
+          "nextCursor"
+        ]
+      },
+      "ExtensionApprovalSet": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "allowed",
+                    "skipped"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "runsInServer": {
+                  "type": "boolean"
+                },
+                "reachesInternet": {
+                  "type": "boolean"
+                },
+                "permissions": {
+                  "$ref": "#/components/schemas/ExtensionApprovalPermissions"
+                },
+                "echo": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "expectedDigest": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "runtime": {
+                          "type": "string",
+                          "enum": [
+                            "in-process",
+                            "subprocess"
+                          ]
+                        },
+                        "net": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 64
+                        },
+                        "run": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 16
+                        },
+                        "agents": {
+                          "type": "boolean"
+                        },
+                        "apps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 20
+                        },
+                        "appAccess": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                              "reads",
+                              "changes",
+                              "both"
+                            ]
+                          }
+                        },
+                        "appOpens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 20
+                        },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 20
+                        }
+                      },
+                      "required": [
+                        "runtime",
+                        "net",
+                        "run",
+                        "agents"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "version",
+                    "expectedDigest",
+                    "permissions"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "purpose",
+                "version",
+                "state",
+                "runsInServer",
+                "reachesInternet",
+                "permissions"
+              ]
+            }
+          },
+          "grant": {
+            "type": "object",
+            "properties": {
+              "fullAccess": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "programs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "agentTools": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "network": {
+                "type": "object",
+                "properties": {
+                  "anything": {
+                    "type": "boolean"
+                  },
+                  "hosts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "anything",
+                  "hosts"
+                ]
+              }
+            },
+            "required": [
+              "fullAccess",
+              "programs",
+              "agentTools",
+              "agents",
+              "network"
+            ]
+          },
+          "setHash": {
+            "type": "string"
+          },
+          "tooMany": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plugin",
+          "members",
+          "grant",
+          "setHash",
+          "tooMany"
+        ]
+      },
+      "ExtensionApprovalPermissions": {
+        "type": "object",
+        "properties": {
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "in-process",
+              "subprocess"
+            ]
+          },
+          "net": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "run": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "boolean"
+                },
+                "refusedReason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "found"
+              ]
+            }
+          },
+          "agents": {
+            "type": "boolean"
+          },
+          "hasPage": {
+            "type": "boolean"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "writes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "data",
+                "canvas",
+                "inbox",
+                "work",
+                "files",
+                "rooms",
+                "forward"
+              ]
+            }
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "access": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "reads",
+                    "changes",
+                    "both",
+                    null
+                  ]
+                },
+                "opens": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "access"
+              ]
+            }
+          }
+        },
+        "required": [
+          "runtime",
+          "net",
+          "run",
+          "agents",
+          "hasPage"
         ]
       },
       "PermissionHistoryResponse": {
@@ -25771,6 +26869,254 @@
           "error"
         ]
       },
+      "LanAccessStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "listening": {
+            "type": "boolean"
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "setByEnvironment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": "integer"
+          },
+          "localName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "listening",
+          "supported",
+          "setByEnvironment",
+          "port",
+          "localName",
+          "addresses",
+          "error"
+        ]
+      },
+      "RemoteAccessReport": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "byo",
+              "managed"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/RemoteAccessState"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "alwaysAvailable": {
+            "type": "boolean"
+          },
+          "cloudStale": {
+            "type": "boolean"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/RemoteAccessAvailability"
+          },
+          "enrolment": {
+            "$ref": "#/components/schemas/RemoteAccessEnrolment"
+          },
+          "drain": {
+            "type": "object",
+            "properties": {
+              "until": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "deadline": {
+                "type": "string",
+                "enum": [
+                  "cloud",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "until",
+              "deadline"
+            ]
+          },
+          "activityReportsDelayed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "state",
+          "alwaysAvailable",
+          "cloudStale",
+          "availability",
+          "enrolment"
+        ]
+      },
+      "RemoteAccessState": {
+        "type": "string",
+        "enum": [
+          "off",
+          "opening",
+          "open",
+          "draining",
+          "blocked",
+          "reconnecting",
+          "asleep"
+        ]
+      },
+      "RemoteAccessAvailability": {
+        "type": "string",
+        "enum": [
+          "hidden",
+          "available",
+          "unavailable"
+        ]
+      },
+      "RemoteAccessEnrolment": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending"
+                ]
+              },
+              "userCode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "approveUrl": {
+                "type": "string",
+                "format": "uri"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "status",
+              "userCode",
+              "approveUrl",
+              "expiresAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "denied"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "expired"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "enrolled"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        ]
+      },
+      "DirectoryEntry": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "isDirectory": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "isDirectory"
+        ]
+      },
       "BrowseDirectoryResponse": {
         "type": "object",
         "properties": {
@@ -25794,25 +27140,6 @@
           "path",
           "entries",
           "parent"
-        ]
-      },
-      "DirectoryEntry": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string"
-          },
-          "isDirectory": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "path",
-          "isDirectory"
         ]
       },
       "ListExtensionDecisionsResponse": {
@@ -26306,357 +27633,6 @@
           "prompt",
           "title",
           "reason"
-        ]
-      },
-      "ExtensionApprovalSetsPage": {
-        "type": "object",
-        "properties": {
-          "sets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtensionApprovalSet"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; null on the last one."
-          }
-        },
-        "required": [
-          "sets",
-          "nextCursor"
-        ]
-      },
-      "ExtensionApprovalSet": {
-        "type": "object",
-        "properties": {
-          "plugin": {
-            "type": "string",
-            "minLength": 1
-          },
-          "members": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "purpose": {
-                  "type": "string"
-                },
-                "version": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "state": {
-                  "type": "string",
-                  "enum": [
-                    "waiting",
-                    "allowed",
-                    "skipped"
-                  ]
-                },
-                "reason": {
-                  "type": "string"
-                },
-                "runsInServer": {
-                  "type": "boolean"
-                },
-                "reachesInternet": {
-                  "type": "boolean"
-                },
-                "permissions": {
-                  "$ref": "#/components/schemas/ExtensionApprovalPermissions"
-                },
-                "echo": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "version": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "expectedDigest": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "permissions": {
-                      "type": "object",
-                      "properties": {
-                        "runtime": {
-                          "type": "string",
-                          "enum": [
-                            "in-process",
-                            "subprocess"
-                          ]
-                        },
-                        "net": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "maxItems": 64
-                        },
-                        "run": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "maxItems": 16
-                        },
-                        "agents": {
-                          "type": "boolean"
-                        },
-                        "apps": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "maxItems": 20
-                        },
-                        "appAccess": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "type": "string",
-                            "enum": [
-                              "reads",
-                              "changes",
-                              "both"
-                            ]
-                          }
-                        },
-                        "appOpens": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "maxItems": 20
-                        },
-                        "slots": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "maxItems": 20
-                        }
-                      },
-                      "required": [
-                        "runtime",
-                        "net",
-                        "run",
-                        "agents"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "version",
-                    "expectedDigest",
-                    "permissions"
-                  ]
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "purpose",
-                "version",
-                "state",
-                "runsInServer",
-                "reachesInternet",
-                "permissions"
-              ]
-            }
-          },
-          "grant": {
-            "type": "object",
-            "properties": {
-              "fullAccess": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "programs": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "agentTools": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "agents": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "network": {
-                "type": "object",
-                "properties": {
-                  "anything": {
-                    "type": "boolean"
-                  },
-                  "hosts": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "anything",
-                  "hosts"
-                ]
-              }
-            },
-            "required": [
-              "fullAccess",
-              "programs",
-              "agentTools",
-              "agents",
-              "network"
-            ]
-          },
-          "setHash": {
-            "type": "string"
-          },
-          "tooMany": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "plugin",
-          "members",
-          "grant",
-          "setHash",
-          "tooMany"
-        ]
-      },
-      "ExtensionApprovalPermissions": {
-        "type": "object",
-        "properties": {
-          "runtime": {
-            "type": "string",
-            "enum": [
-              "in-process",
-              "subprocess"
-            ]
-          },
-          "net": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "run": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "found": {
-                  "type": "boolean"
-                },
-                "refusedReason": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "found"
-              ]
-            }
-          },
-          "agents": {
-            "type": "boolean"
-          },
-          "hasPage": {
-            "type": "boolean"
-          },
-          "slots": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "writes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "data",
-                "canvas",
-                "inbox",
-                "work",
-                "files",
-                "rooms",
-                "forward"
-              ]
-            }
-          },
-          "apps": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "access": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "reads",
-                    "changes",
-                    "both",
-                    null
-                  ]
-                },
-                "opens": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "access"
-              ]
-            }
-          }
-        },
-        "required": [
-          "runtime",
-          "net",
-          "run",
-          "agents",
-          "hasPage"
         ]
       },
       "ApproveExtensionSetRequest": {

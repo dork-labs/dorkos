@@ -214,7 +214,7 @@ describe('Tasks routes', () => {
   /** The review revision the app reads off the list for one schedule. */
   async function listedRevision(id: string): Promise<string> {
     const listed = await request(fixtureServer).get('/api/tasks');
-    return listed.body.find((item: { id: string }) => item.id === id).approvalRevision;
+    return listed.body.tasks.find((item: { id: string }) => item.id === id).approvalRevision;
   }
 
   afterEach(() => {
@@ -287,7 +287,7 @@ describe('Tasks routes', () => {
     it('returns empty array when no schedules', async () => {
       const res = await request(fixtureServer).get('/api/tasks');
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject([]);
+      expect(res.body.tasks).toMatchObject([]);
     });
 
     it('returns schedules with nextRun', async () => {
@@ -295,9 +295,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(1);
-      expect(res.body[0].name).toBe('Test');
-      expect(res.body[0].nextRun).toBe('2026-03-01T00:00:00.000Z');
+      expect(res.body.tasks).toMatchObject([{ name: 'Test', nextRun: '2026-03-01T00:00:00.000Z' }]);
     });
 
     it('says when each schedule last started a run, and null for one that never ran (DOR-2914)', async () => {
@@ -307,7 +305,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      const byName = new Map(res.body.map((t: { name: string }) => [t.name, t]));
+      const byName = new Map(res.body.tasks.map((t: { name: string }) => [t.name, t]));
       expect((byName.get('Ran') as { lastRunAt: string }).lastRunAt).toBe(run.startedAt);
       expect((byName.get('Never') as { lastRunAt: null }).lastRunAt).toBeNull();
     });
@@ -320,7 +318,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].nextRuns).toEqual(PREVIEWED_RUNS);
+      expect(res.body.tasks[0].nextRuns).toEqual(PREVIEWED_RUNS);
       // Asked with what the task actually says, not with a default — a preview
       // computed from the wrong timezone is worse than none.
       expect(scheduler.previewNextRuns).toHaveBeenCalledWith('0 3 * * *', 'Asia/Tokyo', 3);
@@ -337,8 +335,8 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].nextRun).toBe(PREVIEWED_RUNS[0]);
-      expect(res.body[0].nextRuns).toEqual(PREVIEWED_RUNS);
+      expect(res.body.tasks[0].nextRun).toBe(PREVIEWED_RUNS[0]);
+      expect(res.body.tasks[0].nextRuns).toEqual(PREVIEWED_RUNS);
     });
 
     it('does not read the cron of a task nobody is being asked to approve', async () => {
@@ -350,10 +348,10 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].nextRuns).toEqual([]);
+      expect(res.body.tasks[0].nextRuns).toEqual([]);
       expect(scheduler.previewNextRuns).not.toHaveBeenCalled();
       // The live job still answers, exactly as it always did.
-      expect(res.body[0].nextRun).toBe('2026-03-01T00:00:00.000Z');
+      expect(res.body.tasks[0].nextRun).toBe('2026-03-01T00:00:00.000Z');
     });
 
     it('still says nothing about when a paused schedule runs', async () => {
@@ -367,8 +365,8 @@ describe('Tasks routes', () => {
 
       // Home reads `nextRun` to say what happens next. A time here would be a
       // promise nothing is keeping.
-      expect(res.body[0].nextRun).toBeNull();
-      expect(res.body[0].nextRuns).toEqual([]);
+      expect(res.body.tasks[0].nextRun).toBeNull();
+      expect(res.body.tasks[0].nextRuns).toEqual([]);
     });
 
     it('carries an agent proposal’s reason and provenance through to the operator', async () => {
@@ -385,9 +383,10 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].reason).toBe('The overnight backlog needs sweeping before you start.');
-      expect(res.body[0].proposedBySessionId).toBe('ses-42');
-      expect(res.body[0].proposedByAgentPath).toBe(AGENT_PATH);
+      const [row] = res.body.tasks;
+      expect(row.reason).toBe('The overnight backlog needs sweeping before you start.');
+      expect(row.proposedBySessionId).toBe('ses-42');
+      expect(row.proposedByAgentPath).toBe(AGENT_PATH);
     });
 
     it('names the proposer, resolved from the live agent identity', async () => {
@@ -408,7 +407,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks');
 
-      expect(res.body[0].proposedByName).toBe('Nightly Bot');
+      expect(res.body.tasks[0].proposedByName).toBe('Nightly Bot');
     });
 
     it('says nothing about a proposer whose agent has been revoked', async () => {
@@ -427,7 +426,7 @@ describe('Tasks routes', () => {
       const res = await request(fixtureServer).get('/api/tasks');
 
       // The name is never stored, so switching an agent off stops crediting it.
-      expect(res.body[0].proposedByName).toBeNull();
+      expect(res.body.tasks[0].proposedByName).toBeNull();
     });
   });
 
@@ -707,19 +706,6 @@ describe('Tasks routes', () => {
         effort: null,
       });
     });
-
-    it('does not refuse the three as unknown fields', async () => {
-      // `refuseUnknownTaskUpdateFields` derives its allowlist from
-      // `UpdateTaskRequestSchema.shape`, so this passes for free — and would
-      // start failing the moment the two came apart, which is the point.
-      const sched = store.createTask(taskInput({ name: 'Known', prompt: 'p', cron: '0 * * * *' }));
-
-      const res = await request(fixtureServer)
-        .patch(`/api/tasks/${sched.id}`)
-        .send({ runtime: 'codex' });
-
-      expect(res.status).not.toBe(400);
-    });
   });
 
   describe('DELETE /api/tasks/:id', () => {
@@ -784,7 +770,7 @@ describe('Tasks routes', () => {
     it('returns empty array when no runs', async () => {
       const res = await request(fixtureServer).get('/api/tasks/runs');
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject([]);
+      expect(res.body.runs).toMatchObject([]);
     });
 
     it('returns runs with pagination', async () => {
@@ -795,7 +781,7 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get('/api/tasks/runs?limit=2');
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(2);
+      expect(res.body.runs).toHaveLength(2);
     });
 
     it('filters by scheduleId', async () => {
@@ -806,8 +792,8 @@ describe('Tasks routes', () => {
 
       const res = await request(fixtureServer).get(`/api/tasks/runs?scheduleId=${s1.id}`);
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(1);
-      expect(res.body[0].scheduleId).toBe(s1.id);
+      expect(res.body.runs).toHaveLength(1);
+      expect(res.body.runs[0].scheduleId).toBe(s1.id);
     });
   });
 

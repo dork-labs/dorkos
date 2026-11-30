@@ -8,7 +8,7 @@
  *   change nobody made in the app still leaves a trace (with login off DorkOS
  *   cannot tell the app from a program on this computer; the writer says so);
  * - an agent arriving that inherits it, on EVERY arrival path (the create
- *   dialog, `POST /api/agents`, mesh registration, `create_agent`, marketplace
+ *   dialog and `POST /api/agents`, mesh registration, `create_agent`, marketplace
  *   installs, discovery adoption), since only the create dialog can say it
  *   before the agent exists.
  *

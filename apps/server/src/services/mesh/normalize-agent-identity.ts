@@ -3,8 +3,8 @@
  * before it reaches a manifest.
  *
  * Three surfaces let one caller name another agent: the `mesh_register` MCP
- * tool (both servers), `POST /api/mesh/agents`, and `POST /api/agents`. All
- * three used to write whatever they were handed, and all three got it wrong in
+ * tool (both servers), `POST /api/mesh/agents`, and a route that has since
+ * gone (DOR-4982). All three used to write whatever they were handed, and all three got it wrong in
  * the same way (DOR-2054):
  *
  * - **`name` is an address, not a label.** It is immutable, and it is what an

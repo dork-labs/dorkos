@@ -16,6 +16,8 @@ Accepted (operator decision, 2026-10-06; Linear DOR-2735). Direction: equal acco
 
 **Amended by** [261124-150515](261124-150515-sequence-work-for-the-best-product-not-toward-dates.md) (accepted 2026-11-24): the phrase "equal accounts are after-launch work" in the Status line is retired. The decision stands, and its place in the order is in `meta/ROADMAP.md`. Until equal accounts land, one Owner per server still holds the levers.
 
+**Noted by spec `member-checks`** (`specs/member-checks/02-specification.md`, effective with its step G2): spec `member-checks` defines the level type (Owner, Admin, Member, Guest) and decides only two rows: a person at Owner and an agent of an Owner, both allowed everything. The Admin, Member and Guest rows are placeholders that no path reaches; their values, "full power by default" and the switches that edit them, remain this record's to decide with equal accounts.
+
 **Amends** (each stays Accepted):
 
 - [0320](0320-optional-local-login-required-on-exposure.md): retires "registration auto-closes after the first user" and the single-person trust domain behind it. Optional local login, login required on exposure, and per-account API keys stand.

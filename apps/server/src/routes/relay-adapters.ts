@@ -245,7 +245,7 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
 
   registerEnableRoute(router, adapterManager);
 
-  router.post('/adapters/:id/disable', async (c) => {
+  router.delete('/adapters/:id/enabled', async (c) => {
     try {
       await adapterManager.disable(c.req.param('id'));
       return c.json({ ok: true });
@@ -344,11 +344,11 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   };
 
   /**
-   * Re-point an existing binding to a different agent (connection-scoping
-   * spec §Part 2 Move semantics) — the client's answer to "This chat reaches
-   * X. Move it to Y?" after a 409 above. Clears the binding's stale session
-   * mappings (created under the OLD agent's project) so the next inbound
-   * message starts fresh under the new one.
+   * Re-point an existing binding to a different agent (`PATCH /bindings/:id
+   * {agentId}`, spec §Part 2) — the answer to "This chat reaches X. Move it
+   * to Y?" after a 409 above. Clears the binding's stale session mappings
+   * (created under the OLD agent's project) so the next inbound message
+   * starts fresh under the new one.
    */
   const moveBinding = async (c: Context<ApiEnv>): Promise<Response> => {
     const bindingStore = adapterManager.getBindingStore();

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { session, type Db } from '@dorkos/db';
+import { auditEvents, session, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import request, { type Test } from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -26,7 +26,6 @@ import { personProofFor } from '../../services/core/auth/person-proof.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { env } from '../../env.js';
 import { logger } from '../../lib/logger.js';
-import { auditEvents } from '@dorkos/db';
 import { AuditLog } from '../../services/audit/audit-log.js';
 import { AccountIds } from '../../services/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
@@ -39,6 +38,7 @@ import { browserViewerBodyRule, createBrowserViewerRoutes } from '../browser-vie
 import { createPersonSessionRoutes } from '../person-session.js';
 import { createLocalBrowserRoutes } from '../local-browser.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
+import '../../startup/__tests__/wire-person-gate.js';
 
 const target = swappableServer();
 const origin = `http://localhost:${env.DORKOS_PORT}`;

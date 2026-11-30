@@ -50,7 +50,7 @@ describe('an extension waiting to run asks in the inbox', () => {
   it('2. allowing it from there lets it run, empties the queue, and records one answer', async () => {
     await installPlugin();
 
-    const res = await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+    const res = await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
     expect(res.status).toBe(200);
     await h.queue.sync();
 
@@ -85,7 +85,7 @@ describe('an extension waiting to run asks in the inbox', () => {
 
   it('3. an update from the same approved source asks again, once, naming what changed (DOR-3068)', async () => {
     await installPlugin();
-    await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+    await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
     await h.queue.sync();
     const arrivalsBefore = approvalArrivals().length;
 
@@ -113,14 +113,14 @@ describe('an extension waiting to run asks in the inbox', () => {
 
     // A yes to a card that showed other files is refused, and changes nothing.
     const stale = await request(server)
-      .post(`/api/extensions/${EXT_ID}/approve`)
+      .put(`/api/extensions/${EXT_ID}/run-approval`)
       .send({ version: '1.1.0', expectedDigest: `sha256:${'0'.repeat(64)}` });
     expect(stale.status).toBe(412);
     expect(stale.body).toMatchObject({ code: 'precondition_failed' });
 
     // A yes to exactly the files shown runs them.
     const ok = await request(server)
-      .post(`/api/extensions/${EXT_ID}/approve`)
+      .put(`/api/extensions/${EXT_ID}/run-approval`)
       .send({ version: '1.1.0', expectedDigest: approvals[0].digest });
     expect(ok.status).toBe(200);
     await h.queue.sync();
@@ -129,7 +129,7 @@ describe('an extension waiting to run asks in the inbox', () => {
 
   it('4. the same extension arriving from another source asks again', async () => {
     await installPlugin();
-    await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+    await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
     await h.queue.sync();
 
     fs.renameSync(
@@ -230,7 +230,7 @@ describe('an extension waiting to run asks in the inbox', () => {
       expect(historyRows().map((row) => row.outcome)).toEqual(['dismissed']);
 
       // The history row's "Turn it on", naming the copy it was about.
-      const res = await request(server).post(`/api/extensions/${EXT_ID}/approve`).send({
+      const res = await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send({
         path: shown.path,
         version: shown.version,
         plugin: shown.plugin,
@@ -248,11 +248,11 @@ describe('an extension waiting to run asks in the inbox', () => {
   describe('"Stop it"', () => {
     it('puts that copy off: the ask does not come back until the version changes', async () => {
       await installPlugin();
-      await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+      await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
       await h.queue.sync();
       const arrivalsBefore = approvalArrivals().length;
 
-      const res = await request(server).post(`/api/extensions/${EXT_ID}/revoke`).send({});
+      const res = await request(server).delete(`/api/extensions/${EXT_ID}/run-approval`).send({});
       expect(res.status).toBe(200);
       await h.queue.sync();
 
@@ -295,8 +295,8 @@ describe('an extension waiting to run asks in the inbox', () => {
 
     it('asks again after "Stop it", uninstall, and a reinstall at the same version', async () => {
       await installPlugin();
-      await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
-      await request(server).post(`/api/extensions/${EXT_ID}/revoke`).send({});
+      await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
+      await request(server).delete(`/api/extensions/${EXT_ID}/run-approval`).send({});
       await h.queue.sync();
       expect(await pending()).toEqual([]);
 
@@ -335,7 +335,7 @@ describe('an extension waiting to run asks in the inbox', () => {
       await h.manager.updateCwd(project);
       expect(h.manager.get(EXT_ID)?.path).toBe(agentCopy);
 
-      const res = await request(server).post(`/api/extensions/${EXT_ID}/approve`).send({
+      const res = await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send({
         path: shown.path,
         version: shown.version,
         plugin: shown.plugin,
@@ -353,13 +353,13 @@ describe('an extension waiting to run asks in the inbox', () => {
       await installPlugin();
 
       const wrong = await request(server)
-        .post(`/api/extensions/${EXT_ID}/approve`)
+        .put(`/api/extensions/${EXT_ID}/run-approval`)
         .send({ version: '9.9.9', plugin: 'flow' });
       expect(wrong.status).toBe(412);
       expect(state.extensions.approvedToRun).toEqual([]);
 
       const right = await request(server)
-        .post(`/api/extensions/${EXT_ID}/approve`)
+        .put(`/api/extensions/${EXT_ID}/run-approval`)
         .send({ ...card(), plugin: 'flow' });
       expect(right.status).toBe(200);
       expect(state.extensions.approvedToRun).toEqual([EXT_ID]);
@@ -370,16 +370,16 @@ describe('an extension waiting to run asks in the inbox', () => {
       const [shown] = await pending();
 
       const wrongPlugin = await request(server)
-        .post(`/api/extensions/${EXT_ID}/approve`)
+        .put(`/api/extensions/${EXT_ID}/run-approval`)
         .send({ path: shown.path, version: shown.version, plugin: 'other' });
       expect(wrongPlugin.status).toBe(412);
       const wrongVersion = await request(server)
-        .post(`/api/extensions/${EXT_ID}/approve`)
+        .put(`/api/extensions/${EXT_ID}/run-approval`)
         .send({ path: shown.path, version: '9.9.9', plugin: shown.plugin });
       expect(wrongVersion.status).toBe(412);
       expect(state.extensions.approvedToRun).toEqual([]);
 
-      const exact = await request(server).post(`/api/extensions/${EXT_ID}/approve`).send({
+      const exact = await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send({
         path: shown.path,
         version: shown.version,
         plugin: shown.plugin,
@@ -423,7 +423,7 @@ describe('an extension waiting to run asks in the inbox', () => {
 
     expect(approvalArrivals()).toHaveLength(1);
     // …and it still knows the copy, so answering it records the answer.
-    await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+    await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
     await h.queue.sync();
     expect(historyRows().map((row) => row.outcome)).toEqual(['approved']);
   });

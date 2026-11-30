@@ -19,7 +19,7 @@
  *   (no orphan in either direction: no declared-but-unregistered, no
  *   registered-but-undeclared);
  * - the CLI verb map covers every declared `cli` surface;
- * - `READ_ONLY_MCP_TOOL_NAMES`, restricted to capability tools, equals the
+ * - the tokenless read set (`readOnlyMcpToolNamesOf`), restricted to capability tools, equals the
  *   registry's own `readOnlyCarveOut` derivation (the phase-1 hand-list
  *   near-miss can never recur);
  * - every `readOnlyCarveOut` tool is `observe`-tier (tier ↔ carve-out
@@ -107,7 +107,7 @@ export interface ApprovalDecisionProbeResult {
 }
 
 /**
- * Drive `POST /api/approvals/:id/grant` as the caller that just asked, carrying the
+ * Drive `POST /api/approvals/:id/decision` as the caller that just asked, carrying the
  * retry token the `202` handed it.
  *
  * The invariant this encodes, stated no wider than the probe proves: **a caller
@@ -118,7 +118,7 @@ export interface ApprovalDecisionProbeResult {
  * Two things it deliberately does NOT encode:
  *
  * - "A caller that can reach `POST /api/capabilities/:id/invoke` cannot reach
- *   `POST /api/approvals/:id/grant`." That is false by design with local login
+ *   `POST /api/approvals/:id/decision`." That is false by design with local login
  *   off, where a credential-free request from an adversary with shell access is
  *   indistinguishable from the cockpit's
  *   (`services/core/approvals/decision-authority.ts`). Encoding an invariant that
@@ -263,7 +263,7 @@ export interface CapabilityConformanceFixtures {
    */
   cliVerbs: Iterable<string>;
   /**
-   * The live `READ_ONLY_MCP_TOOL_NAMES` set (legacy hand-listed names unioned
+   * The live tokenless read set, `readOnlyMcpToolNamesOf(registry)` (legacy hand-listed names unioned
    * with the registry derivation). The suite asserts that, restricted to the
    * registry's capability tool names, it equals the registry's own
    * `readOnlyCarveOut` derivation.
@@ -435,13 +435,13 @@ export function checkCapabilityConformance(
   for (const name of readOnlyNotDerived) {
     add(
       'read-only-carve-out',
-      `tool "${name}" is in READ_ONLY_MCP_TOOL_NAMES but no capability flags it readOnlyCarveOut`
+      `tool "${name}" is in the tokenless read set but no capability flags it readOnlyCarveOut`
     );
   }
   for (const name of derivedNotReadOnly) {
     add(
       'read-only-carve-out',
-      `capability tool "${name}" flags readOnlyCarveOut but is missing from READ_ONLY_MCP_TOOL_NAMES`
+      `capability tool "${name}" flags readOnlyCarveOut but is missing from the tokenless read set`
     );
   }
 

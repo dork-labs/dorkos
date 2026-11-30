@@ -36,6 +36,10 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['api-keys', 'POST', '/api/auth/api-key/update'],
   ['api-keys', 'POST', '/api/auth/api-key/delete'],
   ['api-keys', 'GET', '/api/auth/api-key/list'],
+  // A program is a key with its settings (DOR-5313).
+  ['api-keys', 'POST', '/api/programs'],
+  ['api-keys', 'GET', '/api/programs'],
+  ['api-keys', 'PATCH', '/api/programs/key-1'],
   ['mcp', 'POST', '/mcp'],
   ['a2a', 'POST', '/a2a'],
   ['a2a', 'POST', '/a2a/agents/a1'],
@@ -43,7 +47,8 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/remote-access/enrolment'],
   ['front-door', 'POST', '/api/remote-access/mode'],
   ['front-door', 'POST', '/api/remote-access/withdraw'],
-  ['front-door', 'POST', '/api/tunnel/start'],
+  ['front-door', 'PUT', '/api/tunnel'],
+  ['front-door', 'DELETE', '/api/tunnel'],
   ['front-door', 'POST', '/api/lan-access'],
   ['front-door', 'POST', '/api/session-relay/link'],
   ['front-door', 'PATCH', '/api/session-relay/level'],
@@ -58,7 +63,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/runtimes/opencode/provider/credential'],
   ['front-door', 'PUT', '/api/runtimes/doe/inference'],
   ['front-door', 'POST', '/api/marketplace/sources'],
-  ['front-door', 'DELETE', '/api/marketplace/sources/community'],
+  ['front-door', 'DELETE', '/api/marketplace/sources'],
   ['front-door', 'POST', '/api/extensions/trusted-sources'],
   ['front-door', 'DELETE', '/api/extensions/trusted-sources'],
   ['front-door', 'POST', '/api/auth/change-password'],
@@ -71,13 +76,12 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['host', 'POST', '/api/harness/adopt'],
   ['host', 'POST', '/api/workspaces'],
   ['host', 'POST', '/api/directory'],
-  ['host', 'POST', '/api/agents/create'],
-  ['host', 'POST', '/api/extensions/reload'],
-  ['host', 'POST', '/api/extensions/x1/enable'],
+  ['host', 'POST', '/api/extensions/rescans'],
+  ['host', 'PUT', '/api/extensions/x1/enabled'],
   ['host', 'POST', '/api/extensions/x1/restart'],
-  ['host', 'POST', '/api/extensions/x1/approve'],
+  ['host', 'PUT', '/api/extensions/x1/run-approval'],
   // Removing an extension and forgetting what it was allowed (DOR-3541, DOR-3372).
-  ['host', 'POST', '/api/extensions/x1/remove'],
+  ['host', 'DELETE', '/api/extensions/x1/installation'],
   ['host', 'POST', '/api/extensions/x1/forget'],
   // Allowing a plugin's extensions as one set (DOR-3583).
   ['host', 'POST', '/api/extensions/approve-set'],
@@ -99,12 +103,12 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['host', 'POST', '/api/mesh/agents'],
   ['host', 'DELETE', '/api/mesh/agents/a1/data'],
   ['host', 'PUT', '/api/mesh/topology/access'],
-  ['front-door', 'POST', '/api/cloud/link/start'],
-  ['front-door', 'POST', '/api/cloud/unlink'],
+  ['front-door', 'POST', '/api/cloud/link-flows'],
+  ['front-door', 'DELETE', '/api/cloud/account-link'],
   ['front-door', 'POST', '/api/relay/adapters'],
   ['front-door', 'PATCH', '/api/relay/adapters/a1/config'],
   ['front-door', 'POST', '/api/relay/bindings'],
-  ['front-door', 'POST', '/api/relay/unclaimed-chats/c1/claim'],
+  ['front-door', 'POST', '/api/relay/unclaimed-chats/c1/binding'],
   ['front-door', 'POST', '/api/connectors/connections'],
   ['front-door', 'POST', '/api/connectors/executions'],
   ['front-door', 'POST', '/api/connectors/agent-requests/r1/decision'],
@@ -119,7 +123,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['sign-out-all', 'POST', '/api/auth/revoke-sessions'],
   ['sign-out-all', 'POST', '/api/auth/revoke-other-sessions'],
   ['front-door', 'GET', '/api/devices/sign-in-requests'],
-  ['front-door', 'POST', '/api/devices/sign-in-requests/abc/approve'],
+  ['front-door', 'POST', '/api/devices/sign-in-requests/abc/decision'],
   ['front-door', 'PUT', '/api/devices/sessions/abc/runs-agents'],
   ['front-door', 'GET', '/api/owner-factors'],
   ['front-door', 'POST', '/api/owner-factors/passkeys/options'],
@@ -305,6 +309,49 @@ describe('the Wi-Fi level', () => {
       'PATCH /api/agents/a/work-queue/items/i',
     ],
     ['work-queue', 'PUT /api/work-queues/stop', 'PUT /api/work-queues/stopped'],
+    // Batch 3. Approvals, canvas routes and permission reversals keep their own
+    // Wi-Fi checks in the route; the central list answers them as it did before.
+    [undefined, 'POST /api/approvals/a/grant', 'POST /api/approvals/a/decision'],
+    [undefined, 'POST /api/approvals/a/deny', 'POST /api/approvals/a/decision'],
+    [
+      'front-door',
+      'POST /api/devices/sign-in-requests/r/approve',
+      'POST /api/devices/sign-in-requests/r/decision',
+    ],
+    [
+      'front-door',
+      'POST /api/devices/sign-in-requests/r/decline',
+      'POST /api/devices/sign-in-requests/r/decision',
+    ],
+    [
+      undefined,
+      'POST /api/canvas/docs/d/routes/r/approve',
+      'PUT /api/canvas/docs/d/routes/r/grant',
+    ],
+    [
+      undefined,
+      'POST /api/canvas/docs/d/routes/r/revoke',
+      'DELETE /api/canvas/docs/d/routes/r/grant',
+    ],
+    [undefined, 'POST /api/canvas/docs/d/work/b/clear', 'PATCH /api/canvas/docs/d/work/b'],
+    [
+      undefined,
+      'POST /api/connectors/mini-app-access/m/revoke',
+      'DELETE /api/connectors/mini-app-access/m',
+    ],
+    [
+      'front-door',
+      'POST /api/connectors/access-changes/c/undo',
+      'POST /api/connectors/access-changes/c/reversal',
+    ],
+    [undefined, 'POST /api/permissions/history/e/undo', 'POST /api/permissions/history/e/reversal'],
+    // DOR-4982 batch 3: every answer to a chat goes through one door.
+    [undefined, 'POST /api/sessions/s/approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-approve', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/batch-deny', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-answers', 'POST /api/sessions/s/answers'],
+    [undefined, 'POST /api/sessions/s/submit-elicitation', 'POST /api/sessions/s/answers'],
   ])('answers Wi-Fi with %s for %s and its rename %s', (surface, before, after) => {
     const match = (line: string) => {
       const [method, path] = line.split(' ') as [string, string];
@@ -357,6 +404,8 @@ describe('the Wi-Fi level', () => {
       'POST /api/marketplace/sources/refreshes',
     ],
     ['host', 'POST /api/mesh/deny', 'POST /api/mesh/denied'],
+    // A5: the create door moved onto the collection the in-place create left.
+    ['host', 'POST /api/agents/create', 'POST /api/agents'],
     ['host', 'POST /api/mesh/discover', 'POST /api/discovery/scans'],
     [undefined, 'POST /api/discovery/scan', 'POST /api/discovery/scans'],
     [undefined, 'GET /api/rooms/r/export', 'GET /api/rooms/r/history'],
@@ -377,7 +426,6 @@ describe('the Wi-Fi level', () => {
     for (const [method, path] of [
       ['POST', '/api/harness/adopt'],
       ['POST', '/api/agents'],
-      ['POST', '/api/agents/create'],
       ['POST', '/api/marketplace/packages/p/install'],
       ['POST', '/api/marketplace/packages/p/keep-files'],
       ['POST', '/api/shapes/s/fork'],
@@ -386,6 +434,99 @@ describe('the Wi-Fi level', () => {
       expect(matchWifiRefusedRoute(method, [path], false)?.surface).toBe(
         beforeBatch2(method, path)
       );
+    }
+  });
+
+  // DOR-4982 batch 4. Each rename answers Wi-Fi as its old path did, read against the
+  // list as it stood: two rules named old paths (extensions, unclaimed chats); the
+  // tunnel, runtimes, relay and connectors rules are prefixes and did not change.
+  const OLD_RULES: Record<string, RegExp> = {
+    [String.raw`^\/api\/extensions\/(?:rescans|approve-set|[^/]+\/(?:enabled|init-server|restart|run-approval|dismiss-approval|installation|forget|move-out|secrets|settings|project-settings|room-access|forward-agents|forward\/pending))(?:\/|$)`]:
+      /^\/api\/extensions\/(?:reload|approve-set|[^/]+\/(?:enable|disable|init-server|restart|approve|revoke|dismiss-approval|remove|forget|move-out|secrets|settings|project-settings|room-access|forward-agents|forward\/pending))(?:\/|$)/,
+    [String.raw`^\/api\/relay\/(?:adapters|bindings|endpoints|unclaimed-chats\/[^/]+\/binding)(?:\/|$)`]:
+      /^\/api\/relay\/(?:adapters|bindings|endpoints|unclaimed-chats\/[^/]+\/claim)(?:\/|$)/,
+  };
+  const BEFORE_BATCH_4 = WIFI_REFUSED_ROUTES.map((route) => ({
+    ...route,
+    pattern: OLD_RULES[route.pattern.source] ?? route.pattern,
+  }));
+  it('reads the two edited rules', () => {
+    const sources = WIFI_REFUSED_ROUTES.map((route) => route.pattern.source);
+    for (const source of Object.keys(OLD_RULES)) {
+      expect(sources).toContain(source);
+    }
+  });
+  const beforeBatch4 = (line: string) => {
+    const [method, path] = line.split(' ') as [string, string];
+    const write = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+    return BEFORE_BATCH_4.find(
+      (route) =>
+        (route.methods === 'all' || (route.methods === 'writes' ? write : method === 'DELETE')) &&
+        route.pattern.test(path)
+    )?.surface;
+  };
+  const nowAnswer = (line: string) => {
+    const [method, path] = line.split(' ') as [string, string];
+    return matchWifiRefusedRoute(method, [path], false)?.surface;
+  };
+  it.each([
+    ['host', 'POST /api/extensions/x1/enable', 'PUT /api/extensions/x1/enabled'],
+    ['host', 'POST /api/extensions/x1/disable', 'DELETE /api/extensions/x1/enabled'],
+    ['host', 'POST /api/extensions/x1/approve', 'PUT /api/extensions/x1/run-approval'],
+    ['host', 'POST /api/extensions/x1/revoke', 'DELETE /api/extensions/x1/run-approval'],
+    ['host', 'POST /api/extensions/x1/remove', 'DELETE /api/extensions/x1/installation'],
+    ['host', 'POST /api/extensions/reload', 'POST /api/extensions/rescans'],
+    [
+      'front-door',
+      'POST /api/connectors/reconciliation/apply',
+      'POST /api/connectors/reconciliation/revisions',
+    ],
+    ['front-door', 'POST /api/relay/adapters/a1/enable', 'PUT /api/relay/adapters/a1/enabled'],
+    ['front-door', 'POST /api/relay/adapters/a1/disable', 'DELETE /api/relay/adapters/a1/enabled'],
+    ['front-door', 'POST /api/relay/adapters/test', 'POST /api/relay/adapters/config-tests'],
+    ['front-door', 'POST /api/relay/bindings/b1/move', 'PATCH /api/relay/bindings/b1'],
+    [
+      'front-door',
+      'POST /api/relay/unclaimed-chats/c1/claim',
+      'POST /api/relay/unclaimed-chats/c1/binding',
+    ],
+    [
+      'front-door',
+      'POST /api/runtimes/claude-code/accounts/a1/probe',
+      'POST /api/runtimes/claude-code/accounts/a1/usage-checks',
+    ],
+    [
+      'front-door',
+      'POST /api/runtimes/claude-code/signins/a1/accept',
+      'PUT /api/runtimes/claude-code/signins/a1/confirmation',
+    ],
+    [
+      'front-door',
+      'POST /api/runtimes/opencode/openrouter/oauth/start',
+      'POST /api/runtimes/opencode/openrouter/oauth-flows',
+    ],
+    ['front-door', 'POST /api/tunnel/start', 'PUT /api/tunnel'],
+    ['front-door', 'POST /api/tunnel/stop', 'DELETE /api/tunnel'],
+  ])('answered Wi-Fi with %s for %s, as %s answers now', (surface, before, after) => {
+    expect(beforeBatch4(before)).toBe(surface);
+    expect(nowAnswer(after)).toBe(surface);
+  });
+
+  it('refuses nothing new after the batch 4 edits', () => {
+    for (const line of [
+      'POST /api/extensions/cwd-changed',
+      'PUT /api/extensions/x1/data',
+      'PUT /api/extensions/x1/prefs',
+      'GET /api/extensions/x1/bundle',
+      'POST /api/extensions/trusted-sources',
+      'DELETE /api/extensions/trusted-sources',
+      'POST /api/extensions/approve-set',
+      'POST /api/extensions/x1/dismiss-approval',
+      'POST /api/relay/unclaimed-chats/c1/ignore',
+      'POST /api/relay/messages',
+      'GET /api/tunnel/status',
+    ]) {
+      expect(nowAnswer(line)).toBe(beforeBatch4(line));
     }
   });
 

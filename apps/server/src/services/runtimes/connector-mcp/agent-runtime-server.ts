@@ -8,6 +8,30 @@ import type { ServerPrincipalProof } from '../../core/connections-lease/index.js
 import { SERVER_VERSION } from '../../../lib/version.js';
 
 /**
+ * The caller facts every call on the runtime listener's agent route carries, and
+ * the one its tool list is built for (spec `member-checks` §7.4): the verified
+ * agent, its token, and its chat. Codex, OpenCode and Doe all call this route, so a
+ * list and a call on it cannot be built from two different sets of facts.
+ *
+ * @param principal - Turn-bound principal resolved by the loopback listener.
+ * @param identity - Active agent identity resolved from the principal's path.
+ * @throws When the principal is not a runtime's.
+ */
+export function agentRuntimeCallerFacts(
+  principal: ServerPrincipalProof,
+  identity: AgentIdentity
+): { identity: AgentIdentity; agentIdentityPresented: true; sessionId: string } {
+  if (principal.claims.kind !== 'runtime') {
+    throw new Error('Agent runtime tools require a runtime principal.');
+  }
+  return {
+    identity,
+    agentIdentityPresented: true,
+    sessionId: principal.claims.canonicalSessionId,
+  };
+}
+
+/**
  * Build the DorkOS capability server for one authenticated runtime turn.
  *
  * Only capabilities explicitly marked for the existing `in-session` audience
@@ -39,9 +63,7 @@ export function createAgentRuntimeMcpServer(
     registry,
     'in-session',
     {
-      identity,
-      agentIdentityPresented: true,
-      sessionId: principal.claims.canonicalSessionId,
+      ...agentRuntimeCallerFacts(principal, identity),
       cwd: principal.claims.agentPath,
       serverPrincipal: principal,
     },

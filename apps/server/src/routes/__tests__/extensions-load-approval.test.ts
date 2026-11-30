@@ -7,7 +7,7 @@
  * here against an adversary, because a gate that covers two of three is a gate an
  * agent routes around:
  *
- * 1. `POST /api/extensions/:id/approve` — the app's own button (this file).
+ * 1. `PUT /api/extensions/:id/run-approval` — the app's own button (this file).
  * 2. `PATCH /api/config` — the general operator-only config write. Its bars are
  *    pinned in `config.test.ts`; what THIS file adds is that the new field is
  *    actually in the guarded set, which is a different claim from "the guard
@@ -178,7 +178,7 @@ function stubPublic(approvedToRun: boolean): ExtensionRecordPublic {
   };
 }
 
-describe('POST /api/extensions/:id/approve', () => {
+describe('PUT /api/extensions/:id/run-approval', () => {
   /**
    * What the card was drawn for: its version and the digest of its files
    * (DOR-3068), which every approval but a dev link's must send.
@@ -197,8 +197,7 @@ describe('POST /api/extensions/:id/approve', () => {
     readBundle: ReturnType<typeof vi.fn>;
   };
   /** Stands in for `sessionGate`'s resolved user, when login is on. */
-  let signedInUser:
-    { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+  let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -263,7 +262,7 @@ describe('POST /api/extensions/:id/approve', () => {
       setTestOwner('u1');
       signedInUser = { userId: 'u1', credential: 'cookie', sessionId: 'phone' };
       const held = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('Origin', 'http://localhost:7777')
         .set('x-test-via', via)
         .send(SHOWN_FILES);
@@ -280,7 +279,7 @@ describe('POST /api/extensions/:id/approve', () => {
     setTestOwner('u1');
     signedInUser = { userId: 'u1', credential: 'cookie', sessionId: 'desk' };
     const held = await request(fixtureServer)
-      .post('/api/extensions/my-ext/approve')
+      .put('/api/extensions/my-ext/run-approval')
       .send(SHOWN_FILES);
     expect(held.status).toBe(428);
     manager.get.mockReturnValue({
@@ -299,7 +298,7 @@ describe('POST /api/extensions/:id/approve', () => {
   describe('an agent that names itself', () => {
     it('CANNOT approve its own extension, and nothing is written', async () => {
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -316,7 +315,7 @@ describe('POST /api/extensions/:id/approve', () => {
       state.extensions = { ...state.extensions, approvedToRun: ['my-ext'] };
 
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/revoke')
+        .delete('/api/extensions/my-ext/run-approval')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send(SHOWN_FILES);
 
@@ -330,7 +329,7 @@ describe('POST /api/extensions/:id/approve', () => {
       signedInUser = { userId: 'u1', credential: 'cookie' };
 
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('x-dorkos-agent', 'agent-token-abc')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -349,7 +348,7 @@ describe('POST /api/extensions/:id/approve', () => {
       );
 
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({ version: '1.0.0', expectedDigest: `sha256:${'a'.repeat(64)}` });
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
 
@@ -367,7 +366,7 @@ describe('POST /api/extensions/:id/approve', () => {
       );
 
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
 
@@ -382,7 +381,7 @@ describe('POST /api/extensions/:id/approve', () => {
   describe('a caller that strips its agent header', () => {
     it('IS ALLOWED while login is off — the documented residual, not an oversight', async () => {
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
 
@@ -400,7 +399,7 @@ describe('POST /api/extensions/:id/approve', () => {
       signedInUser = undefined;
 
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
 
@@ -415,10 +414,10 @@ describe('POST /api/extensions/:id/approve', () => {
 
     it('is REFUSED with login on when it holds only an API key, not a cookie', async () => {
       state.authEnabled = true;
-      signedInUser = { userId: 'u1', credential: 'api-key' };
+      signedInUser = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
 
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
 
@@ -433,7 +432,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('approves with one click while login is off and nobody has registered', async () => {
       // No owner means no password to ask for, so the desk runs it at once (`runOrHold`).
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
 
       expect(res.status).toBe(200);
@@ -449,7 +448,7 @@ describe('POST /api/extensions/:id/approve', () => {
       signedInUser = { userId: 'u1', credential: 'cookie' };
 
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
 
@@ -471,14 +470,14 @@ describe('POST /api/extensions/:id/approve', () => {
    */
   describe('remove and forget', () => {
     it.each([
-      ['remove', { 'x-dorkos-agent': 'agent-token-abc' }],
-      ['forget', { 'x-dorkos-agent': 'agent-token-abc' }],
-      ['remove', { origin: 'https://evil.example' }],
-      ['forget', { origin: 'https://evil.example' }],
-    ] as const)('refuses /%s for %o and changes nothing', async (verb, headers) => {
+      ['delete', 'installation', { 'x-dorkos-agent': 'agent-token-abc' }],
+      ['post', 'forget', { 'x-dorkos-agent': 'agent-token-abc' }],
+      ['delete', 'installation', { origin: 'https://evil.example' }],
+      ['post', 'forget', { origin: 'https://evil.example' }],
+    ] as const)('refuses %s /%s for %o and changes nothing', async (method, door, headers) => {
       state.extensions = { ...state.extensions, approvedToRun: ['my-ext'] };
       const res = await request(fixtureServer)
-        .post(`/api/extensions/my-ext/${verb}`)
+        [method](`/api/extensions/my-ext/${door}`)
         .set(headers)
         .send({});
       expect(res.status).toBe(403);
@@ -571,7 +570,7 @@ describe('POST /api/extensions/:id/approve', () => {
   describe('a page on another site, posting through the person browser', () => {
     it('is refused, and nothing is written', async () => {
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', 'https://evil.example')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -585,7 +584,7 @@ describe('POST /api/extensions/:id/approve', () => {
       state.extensions = { ...state.extensions, approvedToRun: ['my-ext'] };
 
       const res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/revoke')
+        .delete('/api/extensions/my-ext/run-approval')
         .set('origin', 'https://evil.example')
         .send(SHOWN_FILES);
 
@@ -600,7 +599,7 @@ describe('POST /api/extensions/:id/approve', () => {
       signedInUser = { userId: 'u1', credential: 'cookie' };
 
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', 'https://evil.example')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -618,7 +617,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // allowlist has to be the server's own, which is what `validateMcpOrigin`
       // does, and its docstring names this attack.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('host', 'evil.example')
         .set('origin', 'http://evil.example')
         .send(SHOWN_FILES);
@@ -635,7 +634,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // mirror direction, `some(t => t.startsWith(origin))`, is covered by the
       // next test.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', `http://localhost:${TRUSTED_PORT}.evil.example`)
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -655,7 +654,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // port on this machine — but `startsWith` is the wrong operation in
       // either direction, and the suite should say so in both.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', 'http://127.0.0.1:7')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -669,7 +668,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // an Origin header, so it is judged, and it is in no allowlist: CORS
       // refuses it before the route's own bar, which would refuse it too.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', 'null')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -684,7 +683,7 @@ describe('POST /api/extensions/:id/approve', () => {
 
     it('lets the app through on its own origin', async () => {
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', `http://127.0.0.1:${TRUSTED_PORT}`)
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -700,7 +699,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // on the 127.0.0.1 case above — dropping it from the trusted set would
       // otherwise leave this whole file green while breaking real apps.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', `http://localhost:${TRUSTED_PORT}`)
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -716,7 +715,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // comparison ignores the port (or compares it loosely) rather than
       // matching the exact origin the server itself composed.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', `http://127.0.0.1:${TRUSTED_PORT + 1}`)
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -732,7 +731,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // exactly that — the right port, the wrong host — and it must be
       // refused for the port-adjacency test above to mean what it claims.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .set('origin', `http://evil.example:${TRUSTED_PORT}`)
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
@@ -746,7 +745,7 @@ describe('POST /api/extensions/:id/approve', () => {
       // block the person without stopping the attack, since the header is set by the
       // browser and cannot be forged by the page.
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
 
@@ -778,7 +777,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('approves when the echo matches what it declares now', async () => {
       manager.get.mockReturnValue(stubRecord({ manifest: MAIL_MANIFEST }));
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({ ...SHOWN_FILES, permissions: SHOWN });
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(200);
@@ -802,7 +801,7 @@ describe('POST /api/extensions/:id/approve', () => {
         })
       );
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({ ...SHOWN_FILES, permissions: SHOWN });
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(412);
@@ -826,7 +825,7 @@ describe('POST /api/extensions/:id/approve', () => {
         })
       );
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({ ...SHOWN_FILES, permissions: SHOWN });
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(200);
@@ -840,7 +839,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('refuses as stale when it moved back inside DorkOS', async () => {
       manager.get.mockReturnValue(stubRecord());
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({ ...SHOWN_FILES, permissions: SHOWN });
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(412);
@@ -852,7 +851,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('refuses a yes that names no files as out of date, and turns nothing on', async () => {
       manager.get.mockReturnValue(stubRecord({ currentDigest: `sha256:${'b'.repeat(64)}` }));
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({ version: '1.0.0' });
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(412);
@@ -862,7 +861,7 @@ describe('POST /api/extensions/:id/approve', () => {
       );
       expect(manager.approveToRun).not.toHaveBeenCalled();
       const asked_empty = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({});
       const empty = await finishApprovalForTest(
         fixtureServer,
@@ -875,7 +874,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('says in plain words why a copy DorkOS cannot check cannot be turned on', async () => {
       // No digest: its folder links outside itself (or cannot be read whole).
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({});
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(409);
@@ -891,7 +890,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('approves a dev link by path alone, with no digest', async () => {
       manager.get.mockReturnValue(stubRecord({ devLink: { path: '/work/my-ext' } }));
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send({});
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(200);
@@ -902,7 +901,7 @@ describe('POST /api/extensions/:id/approve', () => {
       setTestOwner('u1');
       signedInUser = { userId: 'u1', credential: 'cookie', sessionId: 'desk' };
       const held = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       expect(held.status).toBe(428);
       expect(manager.approveToRun).not.toHaveBeenCalled();
@@ -916,7 +915,7 @@ describe('POST /api/extensions/:id/approve', () => {
   describe('inputs that are not an approvable extension', () => {
     it('rejects an id that is not a valid extension id', async () => {
       const res = await request(fixtureServer)
-        .post('/api/extensions/..%2Fetc/approve')
+        .put('/api/extensions/..%2Fetc/run-approval')
         .send(SHOWN_FILES);
       expect(res.status).toBe(400);
       expect(manager.approveToRun).not.toHaveBeenCalled();
@@ -925,7 +924,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('404s an extension that does not exist', async () => {
       manager.get.mockReturnValue(undefined);
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(404);
@@ -934,7 +933,7 @@ describe('POST /api/extensions/:id/approve', () => {
     it('409s a core extension, which is exempt by origin and has nothing to approve', async () => {
       manager.get.mockReturnValue(stubRecord({ origin: 'core' }));
       const asked_res = await request(fixtureServer)
-        .post('/api/extensions/my-ext/approve')
+        .put('/api/extensions/my-ext/run-approval')
         .send(SHOWN_FILES);
       const res = await finishApprovalForTest(fixtureServer, asked_res, 'http://localhost:7777');
       expect(res.status).toBe(409);

@@ -96,14 +96,22 @@ const EXTENSION_ID_BEFORE_MEDIA =
 export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.freeze({
   'GET /api/sessions/running skips ALL /api/sessions/:id/*':
     'The session read guard acts only on a session id, and `running` is not one.',
-  'GET /api/sessions/:id/runs skips ALL /api/sessions/:id/*':
+  'GET /api/sessions/:sessionId/runs skips ALL /api/sessions/:id/*':
     '`runs.chat_runs` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:id/tree skips ALL /api/sessions/:id/*':
+  'GET /api/sessions/:sessionId/tree skips ALL /api/sessions/:id/*':
     '`work-graph.chat_tree` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:id/work skips ALL /api/sessions/:id/*':
+  'GET /api/sessions/:sessionId/work skips ALL /api/sessions/:id/*':
     '`work-graph.chat_work` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:id/runtime-type skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/:id/settings skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/runtime-type skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/settings skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  // The turn controls fold the guard in too (`runtime-doors/turn-control-capabilities.ts`).
+  'POST /api/sessions/:sessionId/interrupt skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
   'GET /api/connectors/connections/:connectionId/disconnect-impact skips ALL /api/connectors/*':
@@ -137,15 +145,27 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/connectors/reviews skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/connections/:connectionId/exclusions skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
+  'GET /api/connectors/connections skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
+  'GET /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
+    CONNECTOR_GATE_FOLDED_IN,
+  'DELETE /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
+    CONNECTOR_GATE_FOLDED_IN,
+  'POST /api/connectors/connections/:connectionId/pause skips ALL /api/connectors/*':
+    CONNECTOR_GATE_FOLDED_IN,
+  // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
+  'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
+    '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
   'GET /api/tasks skips ALL /api/tasks': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs/:id skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   ...Object.fromEntries(
-    ['dismiss-approval', 'remove', 'forget', 'restart'].map((verb) => [
-      `POST /api/extensions/:id/${verb} skips ALL /api/extensions/media/:ticket`,
-      EXTENSION_ID_BEFORE_MEDIA,
-    ])
+    [
+      'POST /api/extensions/:id/dismiss-approval',
+      'DELETE /api/extensions/:id/installation',
+      'POST /api/extensions/:id/forget',
+      'POST /api/extensions/:id/restart',
+    ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
 });
 

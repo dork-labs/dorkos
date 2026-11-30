@@ -128,6 +128,29 @@ export function isBetterAuthBaseUrlAdvisory(level: string, message: string): boo
 }
 
 /**
+ * Whether a Better Auth log call is its apiKey plugin's own line for a key it
+ * refused ("Failed to validate API key:" with a `401` or `429` APIError: an
+ * unknown, disabled or expired key, or one past its use limit). The auth
+ * logger drops it: the session gate logs each refused key once, by its code
+ * alone (`checkPresentedKey`, DOR-5313), and the plugin's wording would tell an
+ * unknown key from a revoked one. The same line for a real failure (a store
+ * error, anything that is not such a refusal) is kept.
+ *
+ * @param message - The Better Auth log message.
+ * @param args - What it logged with the message.
+ */
+export function isBetterAuthKeyRefusal(message: string, args: readonly unknown[]): boolean {
+  if (!message.startsWith('Failed to validate API key')) return false;
+  const error = args[0] as { status?: unknown; statusCode?: unknown } | undefined;
+  return (
+    error?.status === 'UNAUTHORIZED' ||
+    error?.status === 'TOO_MANY_REQUESTS' ||
+    error?.statusCode === 401 ||
+    error?.statusCode === 429
+  );
+}
+
+/**
  * Build a Better Auth instance bound to the given Drizzle SQLite database.
  *
  * Exported (rather than only the singleton) so integration tests can construct
@@ -160,6 +183,8 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
     port === 4242
       ? 'better-auth'
       : `better-auth-${createHash('sha256').update(realpathSync(dorkHome)).digest('hex').slice(0, 32)}`;
+  // Resolved first: a replaced key leaves the evidence the notice reads.
+  const secret = resolveBetterAuthSecret(dorkHome);
   noticeProjectSecretRetired(
     dorkHome,
     db.select({ id: session.id }).from(session).limit(1).get() !== undefined
@@ -170,7 +195,7 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
     // freshly generated + persisted. Supplying it explicitly (rather than
     // letting Better Auth read the environment) is what makes login work on a
     // fresh install with no `BETTER_AUTH_SECRET` set — see `secret.ts`.
-    secret: resolveBetterAuthSecret(dorkHome),
+    secret,
     // No `baseURL`: this server answers on many origins — loopback, a LAN IP, a
     // dynamic ngrok tunnel, or a reverse proxy — so the origin is derived from
     // each incoming request rather than pinned to one URL. The narrow
@@ -190,7 +215,8 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
     // everything else to the DorkOS logger.
     logger: {
       log: (level, message, ...args) => {
-        if (isBetterAuthBaseUrlAdvisory(level, message)) return;
+        if (isBetterAuthBaseUrlAdvisory(level, message) || isBetterAuthKeyRefusal(message, args))
+          return;
         if (level === 'error') logger.error(message, ...args);
         else if (level === 'warn') logger.warn(message, ...args);
         else logger.info(message, ...args);

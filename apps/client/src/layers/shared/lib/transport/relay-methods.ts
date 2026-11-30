@@ -31,28 +31,26 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
   return {
     // --- Relay Message Bus ---
 
-    listRelayMessages(filters?: {
+    async listRelayMessages(filters?: {
       subject?: string;
       status?: string;
       from?: string;
       cursor?: string;
       limit?: number;
     }): Promise<{ messages: unknown[]; nextCursor?: string }> {
-      const qs = buildQueryString({
-        subject: filters?.subject,
-        status: filters?.status,
-        from: filters?.from,
-        cursor: filters?.cursor,
-        limit: filters?.limit,
+      const { subject, from, cursor, limit } = filters ?? {};
+      // The document lists the three statuses the route takes; the caller's own type is a string.
+      const status = filters?.status as 'new' | 'cur' | 'failed' | undefined;
+      return await api.call('relay.listMessages', {
+        query: { subject, status, from, cursor, limit },
       });
-      return fetchJSON(baseUrl, `/relay/messages${qs}`);
     },
 
-    getRelayMessage(id: string): Promise<unknown> {
-      return fetchJSON(baseUrl, `/relay/messages/${id}`);
+    async getRelayMessage(id: string): Promise<unknown> {
+      return await api.call('relay.getMessages', { path: { id } });
     },
 
-    sendRelayMessage(opts: {
+    async sendRelayMessage(opts: {
       subject: string;
       payload: unknown;
       from: string;
@@ -63,52 +61,45 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       receipt?: RelayDeliveryReceipt;
       statusUrl?: string;
     }> {
-      return fetchJSON(baseUrl, '/relay/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(opts),
-      });
+      return await api.call('relay.createMessages', { body: opts });
     },
 
-    getRelayDeliveryReceipt(messageId: string): Promise<RelayDeliveryReceipt> {
-      return fetchJSON(baseUrl, `/relay/messages/${encodeURIComponent(messageId)}/status`);
+    async getRelayDeliveryReceipt(messageId: string): Promise<RelayDeliveryReceipt> {
+      return await api.call('relay.getMessagesStatus', { path: { messageId } });
     },
 
-    listRelayEndpoints(): Promise<unknown[]> {
-      return fetchJSON(baseUrl, '/relay/endpoints');
+    async listRelayEndpoints(): Promise<unknown[]> {
+      return await api.call('relay.listEndpoints', {});
     },
 
-    registerRelayEndpoint(subject: string): Promise<unknown> {
-      return fetchJSON(baseUrl, '/relay/endpoints', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject }),
-      });
+    async registerRelayEndpoint(subject: string): Promise<unknown> {
+      return await api.call('relay.createEndpoints', { body: { subject } });
     },
 
-    unregisterRelayEndpoint(subject: string): Promise<{ success: boolean }> {
-      return fetchJSON(baseUrl, `/relay/endpoints/${subject}`, { method: 'DELETE' });
+    async unregisterRelayEndpoint(subject: string): Promise<{ success: boolean }> {
+      return await api.call('relay.deleteEndpoints', { path: { subject } });
     },
 
-    readRelayInbox(
+    async readRelayInbox(
       subject: string,
       opts?: { status?: string; cursor?: string; limit?: number }
     ): Promise<{ messages: unknown[]; nextCursor?: string }> {
-      const qs = buildQueryString({
-        status: opts?.status,
-        cursor: opts?.cursor,
-        limit: opts?.limit,
+      // The document lists the four statuses the route takes; the caller's own type is a string.
+      const status = opts?.status as 'pending' | 'delivered' | 'failed' | 'all' | undefined;
+      return await api.call('relay.listEndpointsInbox', {
+        path: { subject },
+        query: { status, cursor: opts?.cursor, limit: opts?.limit },
       });
-      return fetchJSON(baseUrl, `/relay/endpoints/${subject}/inbox${qs}`);
     },
 
-    getRelayMetrics(): Promise<unknown> {
-      return fetchJSON(baseUrl, '/relay/metrics');
+    async getRelayMetrics(): Promise<unknown> {
+      return await api.call('relay.getMetrics', {});
     },
 
-    listRelayDeadLetters(filters?: { endpointHash?: string }): Promise<unknown[]> {
-      const qs = buildQueryString({ endpointHash: filters?.endpointHash });
-      return fetchJSON(baseUrl, `/relay/dead-letters${qs}`);
+    async listRelayDeadLetters(filters?: { endpointHash?: string }): Promise<unknown[]> {
+      return await api.call('relay.getDeadLetters', {
+        query: { endpointHash: filters?.endpointHash },
+      });
     },
 
     listAggregatedDeadLetters(): Promise<{ groups: AggregatedDeadLetter[] }> {
@@ -177,8 +168,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
-      return fetchJSON(baseUrl, `/relay/adapters/${id}/${enabled ? 'enable' : 'disable'}`, {
-        method: 'POST',
+      return fetchJSON(baseUrl, `/relay/adapters/${id}/enabled`, {
+        method: enabled ? 'PUT' : 'DELETE',
       });
     },
 
@@ -229,15 +220,15 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return await api.call('relay.updateAdaptersConfig', { path: { id }, body: { config } });
     },
 
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
-    testRelayAdapterConnection(
+    async testRelayAdapterConnection(
       type: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean; error?: string; botUsername?: string }> {
-      return fetchJSON(baseUrl, '/relay/adapters/test', {
-        method: 'POST',
-        body: JSON.stringify({ type, config }),
-      });
+      return (await api.call('relay.test_adapter_config', { body: { type, config } })) as {
+        ok: boolean;
+        error?: string;
+        botUsername?: string;
+      };
     },
 
     /** Fetch adapter lifecycle events by adapter instance ID. */
@@ -272,12 +263,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
-    createBinding(input: CreateBindingRequest): Promise<AdapterBinding> {
-      return fetchJSON<{ binding: AdapterBinding }>(baseUrl, '/relay/bindings', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }).then((r) => r.binding);
+    async createBinding(input: CreateBindingRequest): Promise<AdapterBinding> {
+      const answer = await api.call('relay.createBindings', { body: input });
+      return (answer as { binding: AdapterBinding }).binding;
     },
 
     // Stays hand-written: `DELETE /api/relay/bindings/{id}` has no operationId (DOR-5473).
@@ -287,16 +275,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       });
     },
 
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
-    updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {
-      return fetchJSON<{ binding: AdapterBinding }>(
-        baseUrl,
-        `/relay/bindings/${encodeURIComponent(id)}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(updates),
-        }
-      ).then((r) => r.binding);
+    async updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {
+      const answer = await api.call('relay.updateBindings', { path: { id }, body: updates });
+      return (answer as { binding: AdapterBinding }).binding;
     },
 
     // Stays hand-written: `POST /api/relay/bindings/{id}/test` has no operationId (DOR-5473).
@@ -308,8 +289,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
+    // A move is the route's own PATCH with `{ agentId }` alone; it always waits for the owner.
     async moveBinding(id: string, agentId: string): Promise<AdapterBinding> {
-      const r = (await api.call('relay.moveBindings', { path: { id }, body: { agentId } })) as {
+      const r = (await api.call('relay.updateBindings', { path: { id }, body: { agentId } })) as {
         binding: AdapterBinding;
       };
       return r.binding;
@@ -328,7 +310,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       id: string,
       input: ClaimUnclaimedChatRequest
     ): Promise<ClaimUnclaimedChatResponse> {
-      return (await api.call('relay.claimUnclaimedChats', {
+      return (await api.call('relay.claim_chat', {
         path: { id },
         body: input,
       })) as ClaimUnclaimedChatResponse;

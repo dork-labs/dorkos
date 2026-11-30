@@ -565,15 +565,9 @@ describe('durable public handoff full composition', () => {
     async (state) => {
       const id = await admitThenStop();
       const row = f.harness.store.handoffOutbox.readOwned(id, authorId)!;
-      f.harness.store.handoffOutbox.claimQueued(
-        id,
-        row.envelopeJson,
-        'prior-boot',
-        Date.now(),
-        () => {}
-      );
+      f.harness.store.handoffOutbox.claimQueued(id, row.envelopeJson, Date.now(), () => {});
       if (state === 'running')
-        f.harness.store.handoffOutbox.markRunning(id, 'prior-boot', 'prior-dispatch', Date.now());
+        f.harness.store.handoffOutbox.markRunning(id, 'prior-dispatch', Date.now());
       await reopen();
       expect(f.runner.turns).toHaveLength(0);
       expect(f.harness.store.handoffOutbox.readOwned(id, authorId)).toMatchObject({
@@ -628,34 +622,40 @@ describe('durable public handoff full composition', () => {
     expect(f.db.select().from(m.db.sessionMessageAcceptanceReceipts).all()).toHaveLength(1);
   });
   it('actual public writer rolls entry back on source owner CAS loss without stealing successor ownership', async () => {
+    // Which boot owns a hand-off is the outbox worker's lease on its effect (DOR-5217).
+    const seat = await import('../handoff/outbox/outbox-leases.js');
+    const { EffectStore } = await import('../../runs/effects/effect-store.js');
+    const leases = await import('../../runs/effects/room-outbox-leases.js');
+    seat.setOutboxLeases(leases.createRoomOutboxLeases(new EffectStore(f.db), 'boot-a'));
+    const effect = () => m.db.eq(m.db.turnEffects.key, `handoff:${id}`);
     let id = '';
     script = async (request, ctx) => {
       const owner = ctx.harness.service.handoffs.runningFor(roomId, authorId);
       if (!owner) throw new Error('Missing running source');
       id = owner.id;
-      ctx.db
-        .update(m.db.roomHandoffOutbox)
-        .set({ bootOwner: 'independent-successor' })
-        .where(m.db.eq(m.db.roomHandoffOutbox.id, id))
-        .run();
+      const successor = { leaseOwner: 'independent-successor' };
+      ctx.db.update(m.db.turnEffects).set(successor).where(effect()).run();
       await publish(request, ctx);
     };
-    await f.registry.invoke(
-      'rooms.post',
-      { roomId, text: 'Draft' },
-      { identity: identity(), sessionId: 'caller', mcpServer: 'in-session' }
-    );
-    await f.harness.service.handoffs.idle();
+    await f.registry
+      .invoke(
+        'rooms.post',
+        { roomId, text: 'Draft' },
+        { identity: identity(), sessionId: 'caller', mcpServer: 'in-session' }
+      )
+      .finally(() => f.harness.service.handoffs.idle())
+      .finally(() => seat.setOutboxLeases(undefined));
     expect(id).not.toBe('');
     expect(
       f.harness.store.listEntries(roomId, { limit: 20 }).filter((e) => e.authorId === authorId)
     ).toHaveLength(0);
     expect(f.harness.store.handoffOutbox.readOwned(id, authorId)).toMatchObject({
       state: 'running',
-      bootOwner: 'independent-successor',
       postedEntryId: null,
       noticeState: 'none',
     });
+    const held = f.db.select().from(m.db.turnEffects).where(effect()).get();
+    expect(held).toMatchObject({ leaseOwner: 'independent-successor', delivery: 'once' });
   });
   it('real true-seat replacement invalidates original queued conversation without native alias fiction', async () => {
     const id = await admitThenStop();

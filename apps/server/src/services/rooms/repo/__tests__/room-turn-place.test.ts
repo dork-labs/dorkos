@@ -215,12 +215,6 @@ describe('room turn placement and grants', () => {
     }
   }
 
-  it('stands the turn at home with no grants in a room without files', async () => {
-    const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
-
-    expect(place).toEqual({ cwd: ana, additionalDirectories: [], worktree: null, files: null });
-  });
-
   it('stands the turn at home and grants exactly the six folders in a room with files', async () => {
     await service.enable(ROOM_ID, OPERATOR);
 

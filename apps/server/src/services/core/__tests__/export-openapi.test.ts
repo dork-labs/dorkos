@@ -31,8 +31,8 @@ describe('export-openapi', () => {
       ['pause', 'post'],
       ['resume', 'post'],
       ['disconnect', 'post'],
-      ['sign-in', 'post'],
-      ['sign-in/done', 'post'],
+      ['sign-in-window', 'post'],
+      ['sign-in-window', 'delete'],
     ] as const) {
       const operation = paths[`/api/local-browser/${path}`]?.[method];
       expect(operation?.parameters, path).toEqual(
@@ -53,7 +53,7 @@ describe('export-openapi', () => {
     const spec = generateOpenAPISpec();
     const stream = JSON.stringify([
       spec.paths?.['/api/rooms/{id}/events']?.get?.responses,
-      spec.paths?.['/api/sessions/{id}/events']?.get?.responses,
+      spec.paths?.['/api/sessions/{sessionId}/events']?.get?.responses,
     ]);
     expect(stream).toContain('canvas_channel_snapshot');
     expect(stream).toContain('canvas_event');
@@ -61,7 +61,7 @@ describe('export-openapi', () => {
     expect(stream).toContain('receiptRetentionFloor');
     expect(stream).toContain('approvedEventTypes');
     expect(stream).toContain('Finite plain JSON');
-    for (const path of ['/api/rooms/{id}/events', '/api/sessions/{id}/events']) {
+    for (const path of ['/api/rooms/{id}/events', '/api/sessions/{sessionId}/events']) {
       const response = JSON.stringify(spec.paths?.[path]?.get?.responses);
       for (const field of ['incarnation', 'physicalOpenedAt', 'channelCreatedAt', 'generation']) {
         expect(response).toContain(field);
@@ -97,13 +97,13 @@ describe('export-openapi', () => {
     expect(paths).toHaveProperty('/api/connectors/catalog');
     expect(paths).toHaveProperty('/api/connectors/connections');
     expect(paths).toHaveProperty('/api/connectors/authentication-flows/{flowId}');
-    expect(paths).toHaveProperty('/api/connectors/reconciliation/apply');
+    expect(paths).toHaveProperty('/api/connectors/reconciliation/revisions');
     expect(paths).toHaveProperty('/api/connectors/executions');
     expect(paths).toHaveProperty('/api/connectors/usage/operator');
     expect(paths).not.toHaveProperty('/api/connectors/toolkits');
     expect(paths).not.toHaveProperty('/api/connectors/accounts');
     expect(paths).not.toHaveProperty('/api/connectors/flows/{flowId}');
-    expect(paths).not.toHaveProperty('/api/sessions/{id}/connectors');
+    expect(paths).not.toHaveProperty('/api/sessions/{sessionId}/connectors');
     expect(paths).not.toHaveProperty('/api/agents/{agentId}/connectors');
   });
 

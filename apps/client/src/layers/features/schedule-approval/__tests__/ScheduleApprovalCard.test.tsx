@@ -17,7 +17,7 @@ import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Transport } from '@dorkos/shared/transport';
 import type { Session, Task, TaskRun } from '@dorkos/shared/types';
-import { createMockTransport, createMockSession } from '@dorkos/test-utils/mock-factories';
+import { createMockTransport, createMockSession, runPage } from '@dorkos/test-utils/mock-factories';
 
 /** Where the card said to go, if anywhere. */
 const mockNavigate = vi.fn();
@@ -96,6 +96,9 @@ function proposal(overrides: Partial<Task> = {}): Task {
     ...overrides,
   };
 }
+
+/** A `listTaskRuns` that answers one last page holding `rows`. */
+const runsAnswer = (...rows: TaskRun[]) => vi.fn().mockResolvedValue(runPage(rows));
 
 /** A run of that schedule. */
 function taskRun(overrides: Partial<TaskRun> = {}): TaskRun {
@@ -1071,7 +1074,7 @@ describe('ScheduleApprovalCard — the receipt outlives the refetch', () => {
 describe('ScheduleApprovalCard — running it once', () => {
   it('runs a trial at a stricter picked mode, and says nothing else (DOR-4336)', async () => {
     const triggerTask = vi.fn().mockResolvedValue({ runId: 'run-1' });
-    renderCard(proposal(), { triggerTask, listTaskRuns: vi.fn().mockResolvedValue([]) });
+    renderCard(proposal(), { triggerTask, listTaskRuns: runsAnswer() });
     const picker = await screen.findByRole('combobox', { name: 'Run permissions' });
     await userEvent.selectOptions(picker, 'plan');
 
@@ -1082,7 +1085,7 @@ describe('ScheduleApprovalCard — running it once', () => {
 
   it('holds a looser pick at the saved mode, says so, and sends no pick (DOR-4336)', async () => {
     const triggerTask = vi.fn().mockResolvedValue({ runId: 'run-1' });
-    renderCard(proposal(), { triggerTask, listTaskRuns: vi.fn().mockResolvedValue([]) });
+    renderCard(proposal(), { triggerTask, listTaskRuns: runsAnswer() });
     const picker = await screen.findByRole('combobox', { name: 'Run permissions' });
     await userEvent.selectOptions(picker, 'bypassPermissions');
 
@@ -1098,7 +1101,7 @@ describe('ScheduleApprovalCard — running it once', () => {
     renderCard(proposal(), {
       triggerTask,
       updateTask,
-      listTaskRuns: vi.fn().mockResolvedValue([]),
+      listTaskRuns: runsAnswer(),
     });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Run Nightly sweep once' }));
@@ -1114,7 +1117,7 @@ describe('ScheduleApprovalCard — running it once', () => {
   it('reports a run in progress, and refuses to fire a second one', async () => {
     renderCard(proposal(), {
       triggerTask: vi.fn().mockResolvedValue({ runId: 'run-1' }),
-      listTaskRuns: vi.fn().mockResolvedValue([taskRun()]),
+      listTaskRuns: runsAnswer(taskRun()),
     });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Run Nightly sweep once' }));
@@ -1127,11 +1130,9 @@ describe('ScheduleApprovalCard — running it once', () => {
   it('offers a way into what the finished run actually did', async () => {
     renderCard(proposal(), {
       triggerTask: vi.fn().mockResolvedValue({ runId: 'run-1' }),
-      listTaskRuns: vi
-        .fn()
-        .mockResolvedValue([
-          taskRun({ status: 'completed', finishedAt: minutesFromLoad(-1), sessionId: 'ses-run-1' }),
-        ]),
+      listTaskRuns: runsAnswer(
+        taskRun({ status: 'completed', finishedAt: minutesFromLoad(-1), sessionId: 'ses-run-1' })
+      ),
     });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Run Nightly sweep once' }));
@@ -1154,9 +1155,7 @@ describe('ScheduleApprovalCard — running it once', () => {
     // the strength of a run that did not work.
     renderCard(proposal(), {
       triggerTask: vi.fn().mockResolvedValue({ runId: 'run-1' }),
-      listTaskRuns: vi
-        .fn()
-        .mockResolvedValue([taskRun({ status: 'failed', error: 'Command not found: sweep' })]),
+      listTaskRuns: runsAnswer(taskRun({ status: 'failed', error: 'Command not found: sweep' })),
     });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Run Nightly sweep once' }));
@@ -1172,7 +1171,7 @@ describe('ScheduleApprovalCard — running it once', () => {
   it('reports a refused trigger rather than sitting there looking idle', async () => {
     renderCard(proposal(), {
       triggerTask: vi.fn().mockRejectedValue(new Error('Tasks are switched off')),
-      listTaskRuns: vi.fn().mockResolvedValue([]),
+      listTaskRuns: runsAnswer(),
     });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Run Nightly sweep once' }));
@@ -1187,7 +1186,7 @@ describe('ScheduleApprovalCard — running it once', () => {
     const updateTask = vi.fn().mockResolvedValue(proposal());
     renderCard(proposal(), {
       triggerTask: vi.fn().mockResolvedValue({ runId: 'run-1' }),
-      listTaskRuns: vi.fn().mockResolvedValue([taskRun()]),
+      listTaskRuns: runsAnswer(taskRun()),
       updateTask,
     });
 

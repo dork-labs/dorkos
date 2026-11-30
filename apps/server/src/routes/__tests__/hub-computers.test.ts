@@ -88,8 +88,8 @@ function fakeComputer() {
 
 let fake = fakeComputer();
 const release = vi.fn();
-/** Who the chain put on the request; `null` for no one. */
-const caller: { credential: 'cookie' | 'api-key' | null } = { credential: 'cookie' };
+/** Who the chain put on the request; `undefined` for no one. */
+const caller: { user?: import('../../services/core/auth/session-gate.js').RequestUser } = {};
 const SSE_ACCEPT = { Accept: 'text/event-stream' };
 const deps = {
   isHub: vi.fn(() => true),
@@ -122,8 +122,7 @@ const server = listeningServer(
     { path: '/api/hub/computers', routes: createHubComputerRoutes(deps, links) },
     {
       before: async (c, next) => {
-        if (caller.credential)
-          c.set('user', { userId: 'user_owner', credential: caller.credential });
+        if (caller.user) c.set('user', caller.user);
         await next();
       },
     }
@@ -132,7 +131,7 @@ const server = listeningServer(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  caller.credential = 'cookie';
+  caller.user = { userId: 'user_owner', credential: 'cookie' };
   fake = fakeComputer();
   deps.isHub.mockReturnValue(true);
   deps.linkedComputerIds.mockReturnValue([COMPUTER]);
@@ -213,21 +212,21 @@ describe('only the person`s own browser sign-in', () => {
   });
 
   it.each(PATHS)('refuses %s %s to an API key, reads included', async (method, path) => {
-    caller.credential = 'api-key';
+    caller.user = { userId: 'user_owner', credential: 'api-key', credentialId: 'key-1' };
     const res = await request(server)[method](path);
     expect(res.status).toBe(403);
     expect(fake.computer.request).not.toHaveBeenCalled();
   });
 
   it('refuses the stream to an API key before opening anything', async () => {
-    caller.credential = 'api-key';
+    caller.user = { userId: 'user_owner', credential: 'api-key', credentialId: 'key-1' };
     const res = await request(server).get(`${BASE}/sessions/${SESSION}/events`).set(SSE_ACCEPT);
     expect(res.status).toBe(403);
     expect(deps.viewers.open).not.toHaveBeenCalled();
   });
 
   it('refuses a request no one is signed in on', async () => {
-    caller.credential = null;
+    caller.user = undefined;
     const res = await request(server).get('/api/hub/computers');
     expect(res.status).toBe(401);
   });

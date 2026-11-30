@@ -131,13 +131,27 @@ vi.mock('../services/communities/remote/state.js', () => ({
 }));
 
 import { composedListener } from '../http/__tests__/composed-listener.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../services/core/capabilities/index.js';
+import {
+  CLOUD_FOLDER_READS,
+  createCloudReadDomain,
+} from '../services/core/cloud/cloud-read-capabilities.js';
+import { spacesEnabled } from '../services/communities/spaces-config.js';
 
 const target = swappableServer();
 
 /** A finished app with the production API mounts, routed as the running server routes. */
 function bootApp() {
   const admission = new MainRequestAdmission();
-  return target.mount(composedListener(admission));
+  // The hosted-space name check is a capability the mount serves (DOR-4978).
+  const cloudReads = createCloudReadDomain({
+    ...CLOUD_FOLDER_READS,
+    linkSummary: () => ({ linked: false, accountLabel: null, lastHeartbeatAt: null }),
+    spacesEnabled,
+  });
+  const capabilities = composeRegistry([cloudReads], { logger: noopLogger });
+  return target.mount(composedListener(admission, { capabilities }));
 }
 
 describe('Community navigation routes in the booted app', () => {

@@ -280,13 +280,13 @@ export const SETTINGS_SECTIONS: PlaygroundSection[] = [
       'approval code',
     ],
   },
-  // API keys — the Login & security list, with when each key was last used remotely (DOR-4206).
+  // Programs — the owner's API keys in Login & security, each with a level and reach (DOR-5313).
   {
-    id: 'api-keys',
-    title: 'API Keys',
+    id: 'programs',
+    title: 'Programs',
     page: 'settings',
     category: 'Control Center',
-    keywords: ['api key', 'keys', 'mcp', 'remote', 'last used', 'login', 'security'],
+    keywords: ['programs', 'api key', 'keys', 'mcp', 'level', 'reach', 'login', 'security'],
   },
   // Keep awake — the top-bar cup and the Sleep card, on one status.
   {

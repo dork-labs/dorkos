@@ -11,3 +11,4 @@ export * from './resolve-permission.js';
 export * from './permission-api-schemas.js';
 export * from './affected-agents.js';
 export * from './trust-posture.js';
+export * from './member-check.js';

@@ -10,6 +10,8 @@ vi.mock('../../auth/index.js', () => ({
 }));
 vi.mock('../../auth/session-gate.js', () => ({
   verifyRequestAuth: vi.fn(),
+  // A presented key's own rows are `presented-key.integration.test.ts`, on real keys.
+  checkPresentedKey: vi.fn(async () => ({ kind: 'none' })),
 }));
 
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
@@ -18,6 +20,8 @@ import { authorizeStreamUpgrade, type ResolveAgentIdentity } from '../stream-upg
 import { markIngress, type IngressKind } from '../../remote/ingress-mark.js';
 import { configManager } from '../../config-manager.js';
 import { verifyRequestAuth as verifyRequestAuthImport } from '../../auth/session-gate.js';
+import { setPersonGate } from '../../person-gate/person-gate.js';
+import { wirePersonGate } from '../../../../startup/person-gate.js';
 
 const configGet = vi.mocked(configManager.get);
 const verifyRequestAuth = vi.mocked(verifyRequestAuthImport);
@@ -60,6 +64,18 @@ describe('authorizeStreamUpgrade', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resolveAgentIdentityFromHeaders.mockResolvedValue(undefined);
+    // The full server's person gate, over core/auth (spec computer-side-starts-alone §7.5).
+    wirePersonGate();
+  });
+
+  it('REFUSES even a person at this computer when no person gate is wired (C6)', async () => {
+    configGet.mockReturnValue({ enabled: false });
+    setPersonGate(undefined);
+
+    const result = await authorizeStreamUpgrade(upgrade(), resolveAgentIdentityFromHeaders);
+
+    expect(result).toEqual({ ok: false, status: 401, message: 'Unauthorized' });
+    expect(verifyRequestAuth).not.toHaveBeenCalled();
   });
 
   it('passes a person at this computer through with no identity when it asks for no password', async () => {
@@ -100,7 +116,11 @@ describe('authorizeStreamUpgrade', () => {
 
   it('accepts a per-user API key exactly as the HTTP gate does', async () => {
     configGet.mockReturnValue({ enabled: true });
-    verifyRequestAuth.mockResolvedValue({ userId: 'user-1', credential: 'api-key' });
+    verifyRequestAuth.mockResolvedValue({
+      userId: 'user-1',
+      credential: 'api-key',
+      credentialId: 'key-1',
+    });
 
     const result = await authorizeStreamUpgrade(
       upgrade({ authorization: 'Bearer key' }),

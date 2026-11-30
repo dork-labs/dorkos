@@ -14,10 +14,10 @@
  * **Where the words are.** The run record holds no words (§4.1). Until the
  * turn starts they are where the caller keeps them: in its own store, named
  * by `sourceRef` and read back through the {@link WordSource} its kind's owner
- * registered, so a restart in between loses nothing; or, for a caller with no
- * store, in this process only, so a restart in between cancels the run as
- * `start_lost` (§4.7) and its asker hears it. Either way the words are
- * forgotten here the moment the run starts or ends without starting.
+ * registered; or a composer's words with no row yet in the run's own start
+ * (`composer-words.ts`, §3.7); a restart in between loses neither. Any other
+ * caller's are in this process only: a restart cancels the run `start_lost`
+ * (§4.7) and its asker hears it. This process's copy goes once the run ends.
  *
  * **Refusals at the door.** A start the space face can judge itself is
  * refused before anything is saved, with the plain sentence the caller shows:
@@ -42,17 +42,21 @@ import {
   RunIdSchema,
   StartTurnInputSchema,
   wordsWaitInComposer,
+  type RoomTurn,
   type StartTurnInput,
   type StartTurnResult,
   type WaitReason,
 } from '@dorkos/shared/turn-port';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
 import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/schemas';
+import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { logger } from '../../lib/logger.js';
 import { chatKeyOf, type ComputerTurnPort } from '../session/turn-port/index.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { EffectStore } from './effects/effect-store.js';
+import { letGoOfWakeWords, WAKE_SOURCE } from './effects/wakes.js';
 import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects/start-payload.js';
+import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
@@ -159,12 +163,28 @@ export interface SpaceTurnPortDeps {
   starts?: () => StartTurns | undefined;
   /** Every event of a run's turn from now on (`watchRunEvents` on this computer). */
   events?: (runId: string, hear: (event: StreamEvent) => void) => () => void;
+  /**
+   * A room turn's chat events from its own `turn_start` on (`watchRunSessionEvents`
+   * on this computer): what a room reads its turn by (T10).
+   */
+  sessionEvents?: RunSessionEventsWatch;
+  /** Whether a room turn's run is parked on a person (`runTurnWaitsOnPerson` on this computer). */
+  waitsOnPerson?: (runId: string) => boolean;
 }
+
+/** How a room reads its turn: the chat's events of that run's turn, then its end. */
+export type RunSessionEventsWatch = (
+  runId: string,
+  hear: (event: SessionEvent) => void,
+  ended: (err?: Error) => void
+) => () => void;
 
 /** The space face. See the module documentation. */
 export class SpaceTurnPort {
   /** Words held for runs with no source, by run id, until they start or end. */
   private readonly words = new Map<string, string>();
+  /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
+  private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
   private readonly watchers = new Set<{ filter: RunWatchFilter; hear: (run: TurnRun) => void }>();
 
@@ -186,6 +206,7 @@ export class SpaceTurnPort {
    * @param opts.handOverAt - Epoch ms before which the worker leaves its hand-over
    *   alone: a caller handing the run over now (`hand-over-now.ts`) goes first.
    * @returns The run's id, its status (`queued`) and its place among the chat's waiting runs.
+   *   A start under a `startKey` that already made a run saves nothing and answers that run.
    * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
    */
   start(
@@ -214,6 +235,12 @@ export class SpaceTurnPort {
         'The turn could not be started: bad run id.'
       );
     }
+    if ((start.endIfBusy || start.room) && start.origin.kind !== 'room') {
+      throw new TurnStartRefusedError(
+        'invalid_input',
+        'The turn could not be started: only a room’s turn ends when its chat is busy.'
+      );
+    }
     const home = this.deps.agentHome?.();
     if (start.agentId !== undefined && home && home(start.agentId) === undefined) {
       throw new TurnStartRefusedError(
@@ -232,7 +259,10 @@ export class SpaceTurnPort {
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
     }
     const { runs, effects } = this.deps;
-    const run = runs.transaction(() => {
+    const [run, again] = runs.transaction((): [TurnRun, boolean] => {
+      // One key, one run (§6.4): a source asking again is answered, never doubled.
+      const made = start.startKey !== undefined ? runs.findByStartKey(start.startKey) : undefined;
+      if (made) return [made, true];
       let created = runs.create({
         ...(opts.runId !== undefined ? { id: opts.runId } : {}),
         chatKey: start.sessionId,
@@ -242,6 +272,7 @@ export class SpaceTurnPort {
         ...(start.agentId !== undefined ? { agentId: start.agentId } : {}),
         ...(start.sourceRef !== undefined ? { sourceRef: start.sourceRef } : {}),
         ...(start.notAfter !== undefined ? { notAfter: start.notAfter } : {}),
+        ...(start.startKey !== undefined ? { startKey: start.startKey } : {}),
         ...(start.askedByRef !== undefined ? { askedByRef: start.askedByRef } : {}),
       });
       const waits = this.deps.preview?.(created, startPayloadOf(start));
@@ -252,15 +283,18 @@ export class SpaceTurnPort {
         runId: created.id,
         // The chat it orders behind: only a run whose words stay at their
         // source waits in line here; a composer's words wait as a queue row.
-        ...(wordsWaitInComposer(start.origin) ? {} : { sessionId: created.sessionId }),
-        payload: startPayloadOf(start),
+        ...(wordsWaitInComposer(start.origin, start.notAfter)
+          ? {}
+          : { sessionId: created.sessionId }),
+        payload: savedStartOf(start),
         delivery: 'repeatable',
         notAfter: start.notAfter ?? null,
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
       });
-      return created;
+      return [created, false];
     });
-    this.words.set(run.id, start.content);
+    if (!again) this.words.set(run.id, start.content);
+    if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
   }
 
@@ -383,6 +417,45 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Hear a room turn's chat events, from its own `turn_start` to its
+   * `turn_end`, then its end: what a room reads its turn's answer, waits and
+   * canvas changes from (T10). Nothing before the turn is replayed; a watcher
+   * set before the run is handed over misses nothing.
+   *
+   * @param runId - The run.
+   * @param hear - Called with each event.
+   * @param ended - Called once the events are over, with the error that cut them short.
+   * @returns A function that stops listening.
+   */
+  watchSessionEvents(
+    runId: string,
+    hear: (event: SessionEvent) => void,
+    ended: (err?: Error) => void
+  ): () => void {
+    return this.deps.sessionEvents?.(runId, hear, ended) ?? (() => {});
+  }
+
+  /**
+   * Whether a room turn's run is parked on a person right now (an open ask, an
+   * approval, a capability hold), as its computer answers it: what a room's
+   * late ceiling waits on (DOR-3113).
+   *
+   * @param runId - The run.
+   */
+  waitsOnPerson(runId: string): boolean {
+    return this.deps.waitsOnPerson?.(runId) ?? false;
+  }
+
+  /**
+   * A room turn's context, kept in this process until it starts or ends.
+   *
+   * @param runId - The run.
+   */
+  roomContextOf(runId: string): RoomTurn['context'] | undefined {
+    return this.roomContexts.get(runId);
+  }
+
+  /**
    * Hear every committed status change of the runs `filter` names (all, when
    * absent), as the run reads after the transaction that changed it. A
    * listener that throws is logged and never stops the others.
@@ -428,15 +501,16 @@ export class SpaceTurnPort {
   }
 
   /**
-   * A run's words, where its caller keeps them: this process's copy, else
-   * its source. `undefined` once neither has them (a restart took this
-   * process's copy, or the source let them go).
+   * A run's words: this process's copy, else its source, else what its open
+   * start keeps (§3.7). `undefined` once none has them (a restart took this
+   * process's copy, the source let them go, or there never was another).
    *
    * @param run - The run.
    */
   wordsOf(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): string | undefined {
     const held = this.words.get(run.id);
-    if (held !== undefined || run.sourceRef === null) return held;
+    if (held !== undefined) return held;
+    if (run.sourceRef === null) return composerWordsOf(this.deps.effects, run.id);
     const colon = run.sourceRef.indexOf(':');
     return this.sources
       .get(run.sourceRef.slice(0, colon))
@@ -499,6 +573,7 @@ export class SpaceTurnPort {
    */
   forgetWords(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): void {
     this.words.delete(run.id);
+    this.roomContexts.delete(run.id);
     if (run.sourceRef === null) return;
     const colon = run.sourceRef.indexOf(':');
     this.sources.get(run.sourceRef.slice(0, colon))?.forget?.(run.sourceRef.slice(colon + 1), run);
@@ -545,7 +620,14 @@ export class SpaceTurnPort {
   moved(run: TurnRun): void {
     // Kept until the run can no longer come back to `queued`: a pause can cut
     // its turn even after the runtime's first event (transition 15).
-    if (RUN_ENDS.has(run.status)) this.words.delete(run.id);
+    if (RUN_ENDS.has(run.status)) {
+      this.words.delete(run.id);
+      // A wake's words leave its payload with the run (§6.2).
+      if (run.sourceRef?.startsWith(`${WAKE_SOURCE}:`)) {
+        letGoOfWakeWords(this.deps.effects, run.sourceRef.slice(WAKE_SOURCE.length + 1));
+      }
+      this.roomContexts.delete(run.id);
+    }
     if (this.watchers.size === 0) return;
     // After the synchronous transaction it was called inside: a rolled-back
     // move is then read as it really stands, never as it was asked for.

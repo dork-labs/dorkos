@@ -333,7 +333,7 @@ export type PermissionHistoryResponse = z.infer<typeof PermissionHistoryResponse
 
 // === Undo (spec `agent-permissions` D14) ===
 
-/** `POST /api/permissions/history/:eventId/undo` body. */
+/** `POST /api/permissions/history/:eventId/reversal` body. */
 export const UndoPermissionChangeBodySchema = z
   .object({
     /**
@@ -346,7 +346,7 @@ export const UndoPermissionChangeBodySchema = z
   })
   .openapi('UndoPermissionChangeBody');
 
-/** `POST /api/permissions/history/:eventId/undo` body. */
+/** `POST /api/permissions/history/:eventId/reversal` body. */
 export type UndoPermissionChangeBody = z.infer<typeof UndoPermissionChangeBodySchema>;
 
 /**
@@ -376,7 +376,7 @@ export const PermissionUndoSkipSchema = z
 /** One recorded change an Undo did not set back, and why. */
 export type PermissionUndoSkip = z.infer<typeof PermissionUndoSkipSchema>;
 
-/** `POST /api/permissions/history/:eventId/undo` response. */
+/** `POST /api/permissions/history/:eventId/reversal` response. */
 export const UndoPermissionChangeResponseSchema = z
   .object({
     /** Every change the Undo made, recorded as one new `permission.changed` event. */
@@ -388,7 +388,7 @@ export const UndoPermissionChangeResponseSchema = z
   })
   .openapi('UndoPermissionChangeResponse');
 
-/** `POST /api/permissions/history/:eventId/undo` response. */
+/** `POST /api/permissions/history/:eventId/reversal` response. */
 export type UndoPermissionChangeResponse = z.infer<typeof UndoPermissionChangeResponseSchema>;
 
 /**

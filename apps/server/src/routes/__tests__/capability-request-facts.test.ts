@@ -10,11 +10,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import request from '@dorkos/test-utils/supertest';
+import { noopLogger } from '@dorkos/shared/logger';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import {
+  composeRegistry,
   defineCapability,
   type CapabilityDomain,
   type CapabilityHandlerContext,
@@ -22,6 +25,7 @@ import {
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { ApiEnv } from '../../http/api-chain.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const fixtureTarget = swappableServer();
 
@@ -46,7 +50,8 @@ const probeDomain: CapabilityDomain = {
       tier: 'observe',
       area: null,
       areaNote: 'a test probe',
-      input: z.object({}),
+      // A caller may send the facts' names; the handler never reads them from here.
+      input: z.object({ fromWifi: z.boolean().optional(), wifiTurnHeld: z.boolean().optional() }),
       output: z.object({ ok: z.literal(true) }),
       surfaces: { http: { method: 'get', path: '/api/probe-echo' } },
       invoke: async (_deps, _input, context) => {
@@ -56,6 +61,11 @@ const probeDomain: CapabilityDomain = {
     }),
   ],
 };
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([
+  { bearer: 'authorization-secret-value', keyId: 'key-facts', userId: 'user-program' },
+]);
 
 describe('context.request', () => {
   it('hands the handler derived answers, never a cookie or an Authorization value', async () => {
@@ -70,16 +80,33 @@ describe('context.request', () => {
       'accountOwner',
       'atThisComputerWithoutProgramKey',
       'clearsAgentBar',
+      'fromWifi',
       'frontDoorElsewhere',
       'frontDoorOwner',
       'heldWifiOwner',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
+      'wifiTurnHeld',
     ]);
     const everything = JSON.stringify(seen);
     expect(everything).not.toContain('cookie-secret-value');
     expect(everything).not.toContain('authorization-secret-value');
+  });
+  it('never counts a program as the person on a read, with login off (DOR-5313, Security t2d)', async () => {
+    // The answers every person-only read asks: the task list's operator fields
+    // (`clearsAgentBar`), a heartbeat's and a promise's owner details (`accountOwner`).
+    const read = async (headers: Record<string, string>) => {
+      seen = undefined;
+      const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(probeDomain)));
+      expect((await request(server).get('/api/probe-echo').set(headers)).status).toBe(200);
+      return { agentBar: seen!.request!.clearsAgentBar, owner: seen!.request!.accountOwner };
+    };
+    expect(await read({ Authorization: 'Bearer authorization-secret-value' })).toEqual({
+      agentBar: false,
+      owner: false,
+    });
+    expect(await read({})).toEqual({ agentBar: true, owner: true });
   });
   it('takes the front-door and agent-bar answers from the server’s own gate, never a header (DOR-4978)', async () => {
     // Headers a caller could forge to claim the other place, or a session. (A forged
@@ -129,5 +156,44 @@ describe('context.request', () => {
     expect([local, 'refused']).toContainEqual(
       await answers(atThisComputer, { ...forged, 'X-Forwarded-For': '203.0.113.7' })
     );
+  });
+
+  it('works out fromWifi and wifiTurnHeld from the gate on the REST path and /invoke, never from the input (DOR-4978)', async () => {
+    const viaWifi: MiddlewareHandler<ApiEnv> = async (c, next) => {
+      markIngress(c.env.incoming, 'wifi');
+      c.set('user', { userId: 'teammate', credential: 'cookie', sessionId: 's', route: 'wifi' });
+      await next();
+    };
+    const registry = composeRegistry([probeDomain], { logger: noopLogger });
+    const both = (before?: MiddlewareHandler<ApiEnv>) =>
+      fixtureTarget.mount(
+        honoGroupListener(
+          [
+            capabilityGroup(probeDomain),
+            { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+          ],
+          before ? { before } : {}
+        )
+      );
+    const facts = () => {
+      const { fromWifi, wifiTurnHeld } = seen!.request!;
+      return { fromWifi, wifiTurnHeld };
+    };
+    const wifi = both(viaWifi);
+    await request(wifi).get('/api/probe-echo').expect(200);
+    expect(facts()).toEqual({ fromWifi: true, wifiTurnHeld: true });
+    await request(wifi)
+      .post('/api/capabilities/probe.echo/invoke')
+      .send({ fromWifi: false, wifiTurnHeld: false })
+      .expect(200);
+    expect(facts()).toEqual({ fromWifi: true, wifiTurnHeld: true });
+    // Frozen: a handler cannot rewrite what the mount worked out.
+    expect(() => Object.assign(seen!.request!, { fromWifi: false })).toThrow(TypeError);
+    const local = both();
+    await request(local)
+      .post('/api/capabilities/probe.echo/invoke')
+      .send({ fromWifi: true, wifiTurnHeld: true })
+      .expect(200);
+    expect(facts()).toEqual({ fromWifi: false, wifiTurnHeld: false });
   });
 });

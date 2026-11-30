@@ -128,7 +128,20 @@ function openingRunAhead(
  * @param origin - What started the run.
  */
 export function countsTowardCap(origin: TurnOrigin): boolean {
-  return !personTyped(origin);
+  // A room's turn never counted: no room path ever set `countsTowardLaunchCap` (T10).
+  return !personTyped(origin) && origin.kind !== 'room';
+}
+
+/**
+ * Whether a chat's live run is only the tail of a room's own last turn there
+ * (DOR-1230): a room's chat is its (room, member) conversation, so a room's
+ * run in it is that member's own, and a re-mention waits it out in the
+ * dispatcher rather than meeting a busy chat.
+ */
+// T10b removes this: a room run then waits `chat_busy` like any other run and
+// takes the port's own lock identity (spec §3.10).
+function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | undefined): boolean {
+  return run.origin.kind === 'room' && live?.origin?.kind === 'room';
 }
 
 /**
@@ -149,8 +162,8 @@ export function admit(
   const opening = openingRunAhead(run, deps);
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
-  const chatBusy = live !== undefined && live.id !== run.id;
-  const composer = wordsWaitInComposer(run.origin);
+  const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
+  const composer = wordsWaitInComposer(run.origin, run.notAfter);
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
     return { wait: 'machine_full' };

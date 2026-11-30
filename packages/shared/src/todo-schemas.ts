@@ -26,9 +26,6 @@ export const TODO_NOTES_MAX = 2000;
 /** The longest a sort key may be. */
 export const TODO_RANK_MAX = 64;
 
-/** The most to-dos one list request returns. */
-export const TODO_LIST_MAX = 500;
-
 /** Who a to-do is assigned to. */
 export const TodoAssigneeSchema = z
   .discriminatedUnion('kind', [
@@ -162,7 +159,6 @@ export const ListTodosQuerySchema = z
       .optional(),
     /** `due` (soonest first, the default) or `rank` (the assignee's own order). */
     sort: z.enum(['due', 'rank']).optional(),
-    limit: z.coerce.number().int().min(1).max(TODO_LIST_MAX).optional(),
   })
   .openapi('ListTodosQuery');
 

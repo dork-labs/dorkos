@@ -1,9 +1,9 @@
 /**
- * Answering a prompt a session's turn is waiting on: the six answer routes
- * (`approve`, `deny`, `batch-approve`, `batch-deny`, `submit-answers`,
- * `submit-elicitation`), who may answer, and who is named on the receipt
- * (DOR-2335). Split out of `routes/sessions.ts`, which mounts them under
- * `/api/sessions`.
+ * Answering a prompt a session's turn is waiting on: the one answers door,
+ * `POST /api/sessions/:id/answers`, whose body names its `kind` (`approve`,
+ * `deny`, `approve-batch`, `deny-batch`, `answer`, `elicitation`; DOR-4982),
+ * who may answer, and who is named on the receipt (DOR-2335). Split out of
+ * `routes/sessions.ts`, which mounts it under `/api/sessions`.
  *
  * @module routes/session-answers
  */
@@ -17,12 +17,7 @@ import {
 } from './tool-approval-step-up.js';
 import { Hono, type Context } from 'hono';
 import type { Problem } from '@dorkos/shared/problem';
-import {
-  ApprovalRequestSchema,
-  BatchApprovalRequestSchema,
-  SubmitAnswersRequestSchema,
-  SubmitElicitationRequestSchema,
-} from '@dorkos/shared/schemas';
+import { SessionAnswerRequestSchema, type SessionAnswerRequest } from '@dorkos/shared/schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import {
   problem,
@@ -82,7 +77,7 @@ function answerRefusal(refusal: { code: string; error: string }): Problem {
 /**
  * Refuse anything that is not a person in the app answering for themselves.
  *
- * These six routes were protected by the session gate alone, which was defensible
+ * Every kind of answer was protected by the session gate alone, which was defensible
  * while the only way to reach them was the session you were looking at.
  * Broadcasting the Ask to every route makes them reachable from everywhere, and
  * DOR-609's lesson is that _who acted_ is not _who may_.
@@ -179,15 +174,21 @@ function answeredBy(facts: RequestFacts): { answeredBy?: string } {
   }
 }
 
-/** What an answer route has read, once the caller may answer and the session id parses. */
+/** What the answers door has read, once the caller may answer and the session id parses. */
 interface Answering {
   sessionId: string;
   facts: RequestFacts;
 }
 
+/** One kind of answer, as the body names it. */
+type AnswerOf<K extends SessionAnswerRequest['kind']> = Extract<SessionAnswerRequest, { kind: K }>;
+
+/** How the door finds the runtime a chat runs on. */
+type ResolveRuntime = (sessionId: string) => Promise<AgentRuntime>;
+
 /**
- * Run the answer bar, then read the session id: the order every answer route
- * has always refused in.
+ * Run the answer bar, then read the session id: the order every answer has
+ * always been refused in.
  *
  * @returns What the route reads, or the refusal to return.
  */
@@ -218,179 +219,201 @@ const NOTHING_PENDING = (what: 'approval' | 'question' | 'elicitation'): Problem
   });
 
 /**
- * The six answer routes, each behind {@link requirePersonToAnswer}, and behind
- * the session read guard `routes/sessions.ts` puts in front of every path under
- * `/:id` before it mounts these: the Ask is reachable from every route in the
- * app, so who may answer it is a property of the endpoint rather than of
- * where the card happened to be drawn.
+ * `approve`: a yes to one tool call. Away from this computer it waits for the
+ * "Confirm it's you" sheet, bound to the pending request (`holdRemoteToolApproval`).
+ */
+async function approveOne(
+  c: Context<ApiEnv>,
+  { sessionId, facts }: Answering,
+  { toolCallId, alwaysAllow, alwaysAllowBreadth }: AnswerOf<'approve'>,
+  resolveRuntime: ResolveRuntime
+): Promise<Response> {
+  const wifi = refuseApprovalYesFromWifi(facts);
+  if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+  const held = holdRemoteToolApproval(
+    c,
+    { sessionId, ids: [toolCallId], always: alwaysAllow, breadth: alwaysAllowBreadth },
+    async (confirming, hash) => {
+      const refused = requirePersonToAnswer(confirming);
+      if (refused) return { status: refused.status, body: refused };
+      const standing = refuseStandingYesFromWifi(confirming, alwaysAllow === true);
+      if (standing)
+        return { status: 403, body: problemBody('not_from_wifi', { detail: standing.error }) };
+      const runtime = await resolveRuntime(sessionId);
+      if (pendingToolApprovalHash(sessionId, [toolCallId]) !== hash) return DIFFERENT_TOOL_APPROVAL;
+      const approved = runtime.approveTool(sessionId, toolCallId, true, {
+        alwaysAllow,
+        ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
+        ...answeredBy(confirming),
+      });
+      return approved
+        ? { status: 200, body: { ok: true } }
+        : runtime.hasSession(sessionId)
+          ? { status: 409, body: ALREADY_RESOLVED() }
+          : { status: 404, body: NOTHING_PENDING('approval') };
+    }
+  );
+  if (held) return held;
+  const runtime = await resolveRuntime(sessionId);
+  const approved = runtime.approveTool(sessionId, toolCallId, true, {
+    alwaysAllow,
+    ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
+    ...answeredBy(facts),
+  });
+  if (!approved) {
+    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
+    return sendProblem(c, NOTHING_PENDING('approval'));
+  }
+  return c.json({ ok: true });
+}
+
+/**
+ * `deny`: a no to one tool call. Guarded for the same reason as a yes, not as a
+ * symmetry: an agent that can deny can suppress a person's decision and bury the
+ * card that would have told them. Same argument the capability approvals' deny
+ * route makes.
+ */
+async function denyOne(
+  c: Context<ApiEnv>,
+  { sessionId, facts }: Answering,
+  { toolCallId, reason }: AnswerOf<'deny'>,
+  resolveRuntime: ResolveRuntime
+): Promise<Response> {
+  const runtime = await resolveRuntime(sessionId);
+  // A blank field is not a reason. Normalising here keeps every runtime and the
+  // receipt copy from having to re-decide what an empty string means.
+  const denyReason = reason?.trim() ? reason.trim() : undefined;
+  const typed = refuseDenyReason(facts, runtime, sessionId, denyReason);
+  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  const denied = runtime.approveTool(sessionId, toolCallId, false, {
+    denyReason,
+    ...answeredBy(facts),
+  });
+  if (!denied) {
+    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
+    return sendProblem(c, NOTHING_PENDING('approval'));
+  }
+  return c.json({ ok: true });
+}
+
+/**
+ * `approve-batch`, `deny-batch`: several tool calls at once. A batch deny carries
+ * no reason, and the UI offers no field for one: "Deny all" answers a stack of
+ * unrelated asks at once, so a single sentence would be attached to requests it
+ * was never about. Each refusal therefore reports honestly that nobody
+ * explained it, and the transcript receipts say so.
+ */
+async function answerBatch(
+  c: Context<ApiEnv>,
+  { sessionId, facts }: Answering,
+  { kind, toolCallIds }: AnswerOf<'approve-batch' | 'deny-batch'>,
+  resolveRuntime: ResolveRuntime
+): Promise<Response> {
+  const approved = kind === 'approve-batch';
+  if (approved) {
+    const wifi = refuseApprovalYesFromWifi(facts);
+    if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+    // A remote batch of two or more is refused whole, before anything runs;
+    // the app sends remote answers one card at a time. Each is a one-time
+    // Allow, which goes straight through like the single answer's.
+    if (toolCallIds.length > 1 && !isAtThisComputer(facts)) {
+      return problem(c, 'forbidden', { detail: 'Confirm each request separately.' });
+    }
+  }
+  const runtime = await resolveRuntime(sessionId);
+  const answerer = answeredBy(facts);
+  const results = toolCallIds.map((id) => ({
+    toolCallId: id,
+    ok: runtime.approveTool(sessionId, id, approved, { ...answerer }),
+  }));
+  return c.json({ results });
+}
+
+/**
+ * `answer`: answers for AskUserQuestion. A question is answered by a person
+ * too: the three kinds of prompt share one bar, because they are one object to
+ * whoever is being asked.
+ */
+async function answerQuestion(
+  c: Context<ApiEnv>,
+  { sessionId, facts }: Answering,
+  { toolCallId, answers }: AnswerOf<'answer'>,
+  resolveRuntime: ResolveRuntime
+): Promise<Response> {
+  const runtime = await resolveRuntime(sessionId);
+  const typed = refuseTypedAnswers(facts, runtime, sessionId, toolCallId, answers);
+  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  const ok = runtime.submitAnswers(sessionId, toolCallId, answers, answeredBy(facts));
+  if (!ok) {
+    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
+    return sendProblem(c, NOTHING_PENDING('question'));
+  }
+  return c.json({ ok: true });
+}
+
+/** `elicitation`: the response to an MCP server's form. */
+async function answerElicitation(
+  c: Context<ApiEnv>,
+  { sessionId, facts }: Answering,
+  { interactionId, action, content }: AnswerOf<'elicitation'>,
+  resolveRuntime: ResolveRuntime
+): Promise<Response> {
+  const runtime = await resolveRuntime(sessionId);
+  const typed = refuseTypedElicitation(facts, runtime, sessionId, interactionId, action, content);
+  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  const ok = runtime.submitElicitation(
+    sessionId,
+    interactionId,
+    action,
+    content,
+    answeredBy(facts)
+  );
+  if (!ok) {
+    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
+    return sendProblem(c, NOTHING_PENDING('elicitation'));
+  }
+  return c.json({ ok: true });
+}
+
+/**
+ * The answers door, behind {@link requirePersonToAnswer}, and behind the
+ * session read guard `routes/sessions.ts` puts in front of every path under
+ * `/:id` before it mounts it: the Ask is reachable from every route in the
+ * app, so who may answer it is a property of the endpoint rather than of where
+ * the card happened to be drawn.
+ *
+ * The bar and the session id come first, then the body, then each kind's own
+ * checks: the order each kind's own route refused in before they were one door.
  *
  * @returns The routes, for `routes/sessions.ts` to mount at its root.
  */
 export function createSessionAnswerRoutes(
-  deps: { resolveRuntime: (sessionId: string) => Promise<AgentRuntime> } = {
+  deps: { resolveRuntime: ResolveRuntime } = {
     resolveRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
   }
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
-  // POST /api/sessions/:id/approve - Approve pending tool call
-  router.post('/:id/approve', async (c) => {
+  // POST /api/sessions/:id/answers - Answer what the turn waits on, by kind.
+  router.post('/:id/answers', async (c) => {
     const answering = startAnswer(c);
     if (answering instanceof Response) return answering;
-    const { sessionId, facts } = answering;
-    const parsed = ApprovalRequestSchema.safeParse(readJsonBody(c));
+    const parsed = SessionAnswerRequestSchema.safeParse(readJsonBody(c));
     if (!parsed.success) return validationProblem(c, parsed.error);
-    const { toolCallId, alwaysAllow, alwaysAllowBreadth } = parsed.data;
-    const wifi = refuseApprovalYesFromWifi(facts);
-    if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
-    const held = holdRemoteToolApproval(
-      c,
-      { sessionId, ids: [toolCallId], always: alwaysAllow, breadth: alwaysAllowBreadth },
-      async (confirming, hash) => {
-        const refused = requirePersonToAnswer(confirming);
-        if (refused) return { status: refused.status, body: refused };
-        const standing = refuseStandingYesFromWifi(confirming, alwaysAllow === true);
-        if (standing)
-          return { status: 403, body: problemBody('not_from_wifi', { detail: standing.error }) };
-        const runtime = await deps.resolveRuntime(sessionId);
-        if (pendingToolApprovalHash(sessionId, [toolCallId]) !== hash)
-          return DIFFERENT_TOOL_APPROVAL;
-        const approved = runtime.approveTool(sessionId, toolCallId, true, {
-          alwaysAllow,
-          ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
-          ...answeredBy(confirming),
-        });
-        return approved
-          ? { status: 200, body: { ok: true } }
-          : runtime.hasSession(sessionId)
-            ? { status: 409, body: ALREADY_RESOLVED() }
-            : { status: 404, body: NOTHING_PENDING('approval') };
-      }
-    );
-    if (held) return held;
-    const runtime = await deps.resolveRuntime(sessionId);
-    const approved = runtime.approveTool(sessionId, toolCallId, true, {
-      alwaysAllow,
-      ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
-      ...answeredBy(facts),
-    });
-    if (!approved) {
-      if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-      return sendProblem(c, NOTHING_PENDING('approval'));
+    const answer = parsed.data;
+    switch (answer.kind) {
+      case 'approve':
+        return approveOne(c, answering, answer, deps.resolveRuntime);
+      case 'deny':
+        return denyOne(c, answering, answer, deps.resolveRuntime);
+      case 'approve-batch':
+      case 'deny-batch':
+        return answerBatch(c, answering, answer, deps.resolveRuntime);
+      case 'answer':
+        return answerQuestion(c, answering, answer, deps.resolveRuntime);
+      case 'elicitation':
+        return answerElicitation(c, answering, answer, deps.resolveRuntime);
     }
-    return c.json({ ok: true });
-  });
-
-  // POST /api/sessions/:id/deny - Deny pending tool call
-  //
-  // Guarded for the same reason as approve, not as a symmetry: an agent that can
-  // deny can suppress a person's decision and bury the card that would have told
-  // them. Same argument the capability approvals' deny route makes.
-  router.post('/:id/deny', async (c) => {
-    const answering = startAnswer(c);
-    if (answering instanceof Response) return answering;
-    const { sessionId, facts } = answering;
-    const parsed = ApprovalRequestSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-    const { toolCallId, reason } = parsed.data;
-    const runtime = await deps.resolveRuntime(sessionId);
-    // A blank field is not a reason. Normalising here keeps every runtime and the
-    // receipt copy from having to re-decide what an empty string means.
-    const denyReason = reason?.trim() ? reason.trim() : undefined;
-    const typed = refuseDenyReason(facts, runtime, sessionId, denyReason);
-    if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
-    const denied = runtime.approveTool(sessionId, toolCallId, false, {
-      denyReason,
-      ...answeredBy(facts),
-    });
-    if (!denied) {
-      if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-      return sendProblem(c, NOTHING_PENDING('approval'));
-    }
-    return c.json({ ok: true });
-  });
-
-  // POST /api/sessions/:id/batch-approve - Approve multiple pending tool calls
-  //
-  // POST /api/sessions/:id/batch-deny - Deny multiple pending tool calls. Carries
-  // no reason, and the UI offers no field for one: "Deny all" answers a stack of
-  // unrelated asks at once, so a single sentence would be attached to requests it
-  // was never about. Each refusal therefore reports honestly that nobody
-  // explained it, and the transcript receipts say so.
-  for (const [path, approved] of [
-    ['/:id/batch-approve', true],
-    ['/:id/batch-deny', false],
-  ] as const) {
-    router.post(path, async (c) => {
-      const answering = startAnswer(c);
-      if (answering instanceof Response) return answering;
-      const { sessionId, facts } = answering;
-      const parsed = BatchApprovalRequestSchema.safeParse(readJsonBody(c));
-      if (!parsed.success) return validationProblem(c, parsed.error);
-      if (approved) {
-        const wifi = refuseApprovalYesFromWifi(facts);
-        if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
-        // A remote batch of two or more is refused whole, before anything runs;
-        // the app sends remote answers one card at a time. Each is a one-time
-        // Allow, which goes straight through like the single route's.
-        if (parsed.data.toolCallIds.length > 1 && !isAtThisComputer(facts)) {
-          return problem(c, 'forbidden', { detail: 'Confirm each request separately.' });
-        }
-      }
-      const runtime = await deps.resolveRuntime(sessionId);
-      const answerer = answeredBy(facts);
-      const results = parsed.data.toolCallIds.map((id) => ({
-        toolCallId: id,
-        ok: runtime.approveTool(sessionId, id, approved, { ...answerer }),
-      }));
-      return c.json({ results });
-    });
-  }
-
-  // POST /api/sessions/:id/submit-answers - Submit answers for AskUserQuestion.
-  // A question is answered by a person too. The three kinds of prompt share one
-  // bar, because they are one object to whoever is being asked.
-  router.post('/:id/submit-answers', async (c) => {
-    const answering = startAnswer(c);
-    if (answering instanceof Response) return answering;
-    const { sessionId, facts } = answering;
-    const parsed = SubmitAnswersRequestSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-    const { toolCallId, answers } = parsed.data;
-    const runtime = await deps.resolveRuntime(sessionId);
-    const typed = refuseTypedAnswers(facts, runtime, sessionId, toolCallId, answers);
-    if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
-    const ok = runtime.submitAnswers(sessionId, toolCallId, answers, answeredBy(facts));
-    if (!ok) {
-      if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-      return sendProblem(c, NOTHING_PENDING('question'));
-    }
-    return c.json({ ok: true });
-  });
-
-  // POST /api/sessions/:id/submit-elicitation - Submit response to MCP elicitation
-  router.post('/:id/submit-elicitation', async (c) => {
-    const answering = startAnswer(c);
-    if (answering instanceof Response) return answering;
-    const { sessionId, facts } = answering;
-    const parsed = SubmitElicitationRequestSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-    const { interactionId, action, content } = parsed.data;
-    const runtime = await deps.resolveRuntime(sessionId);
-    const typed = refuseTypedElicitation(facts, runtime, sessionId, interactionId, action, content);
-    if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
-    const ok = runtime.submitElicitation(
-      sessionId,
-      interactionId,
-      action,
-      content,
-      answeredBy(facts)
-    );
-    if (!ok) {
-      if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-      return sendProblem(c, NOTHING_PENDING('elicitation'));
-    }
-    return c.json({ ok: true });
   });
 
   return router;

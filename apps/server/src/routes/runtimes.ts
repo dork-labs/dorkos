@@ -222,11 +222,11 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
   });
 
   /**
-   * POST /api/runtimes/opencode/openrouter/oauth/start — begin OAuth-PKCE. Mints
+   * POST /api/runtimes/opencode/openrouter/oauth-flows — begin OAuth-PKCE. Mints
    * a verifier + state (verifier stays server-side) and returns the authorize URL
    * (with a loopback callback embedding the state) plus the state to poll.
    */
-  router.post('/opencode/openrouter/oauth/start', (c) => {
+  router.post('/opencode/openrouter/oauth-flows', (c) => {
     const refused = refuseCredentialChange(c);
     if (refused) return refused;
     const callbackBase = openRouterCallbackBase(c);
@@ -443,7 +443,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
   // mount serves (`services/core/runtime-doors`, DOR-4978).
 
   /**
-   * POST /api/runtimes/claude-code/accounts/:id/probe — read an idle Claude
+   * POST /api/runtimes/claude-code/accounts/:id/usage-checks — read an idle Claude
    * account's usage without running a turn (spec `claude-account-fleet` D3). The
    * id is a registry id or `default`. Always 200 once the account is known: a
    * probe that could not read anything says so in `probe` and records nothing.
@@ -453,7 +453,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
    * an agent. Agents check an account through the `accounts_probe` MCP tool,
    * which runs through the tool gate like every other `act` tool.
    */
-  router.post('/claude-code/accounts/:id/probe', async (c) => {
+  router.post('/claude-code/accounts/:id/usage-checks', async (c) => {
     const caller = honoRequestFacts(c);
     const cookieRefusal = requireOperatorCookieUnderLogin(caller, "an account's usage check");
     if (cookieRefusal) return problem(c, 'person_only', { detail: cookieRefusal.error });

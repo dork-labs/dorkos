@@ -120,7 +120,7 @@ afterEach(async () => {
 });
 
 const create = (body: Record<string, unknown>) =>
-  request(testServer.server).post('/api/agents/create').send(body);
+  request(testServer.server).post('/api/agents').send(body);
 
 describe('creating a marketplace agent in the app', () => {
   it('installs it through the installer, with the name the person chose', async () => {

@@ -41,16 +41,20 @@ function payloadOf(result: CallToolResult): Record<string, unknown> {
   return JSON.parse((first as { text: string }).text) as Record<string, unknown>;
 }
 
-describe('a hand-registered destructive tool waits for the operator', () => {
+describe('a hand-registered tool a person must answer waits for the operator', () => {
   let approvals: ApprovalService;
   let ran: { agentId: string }[];
   let queue: { type: string; data?: unknown }[];
 
-  /** A stand-in for `mesh_unregister`; only its NAME is load-bearing to the gate. */
+  /**
+   * A stand-in for a hand-registered tool a stored Ask stops; only its NAME is load-bearing
+   * to the gate. `binding_delete`, now `mesh_unregister` and `create_agent` are capabilities
+   * (C9b) and no hand tool is destructive.
+   */
   function tool(): SdkMcpTool {
     return {
-      name: 'mesh_unregister',
-      description: 'Unregister an agent by ID.',
+      name: 'binding_delete',
+      description: 'Delete a binding.',
       inputSchema: {},
       async handler(args) {
         ran.push(args as { agentId: string });
@@ -69,8 +73,8 @@ describe('a hand-registered destructive tool waits for the operator', () => {
     queue = [];
     approvals = new ApprovalService(createTestDb());
     initCapabilityTierGate({ approvals });
-    // A person set it to Ask: under Trusted a delete runs, recorded, with no card.
-    askFor('mesh_unregister');
+    // A person set it to Ask: under Trusted it runs, with no card.
+    askFor('binding_delete');
   });
 
   afterEach(() => {

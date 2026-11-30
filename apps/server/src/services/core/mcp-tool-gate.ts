@@ -111,18 +111,20 @@ import type { ApprovalOrigin, ApprovalSubject } from '@dorkos/shared/approval-sc
 
 import type { AgentIdentity } from './agent-identity/agent-identity-service.js';
 import { resolveApprovalSubject, type ApprovalRequestingSession } from './approvals/index.js';
-import { agentComputerActionRefusal } from './agent-computer/hub-owned.js';
+import { agentComputerActionRefusal, memberGateRuns } from './agent-computer/hub-owned.js';
+import { capabilityCaller, memberGate } from './member-checks/member-gate.js';
 import { preGateRefusal } from './capabilities/pre-gate-refusals.js';
 import {
   approvalNoLongerValid,
   awaitCapabilityApproval,
   canRaiseApproval,
   resolveCallPermission,
+  SPACE_NOT_FOUND,
+  spaceInCall,
   type CapabilityApprovalHold,
   type HandToolReach,
 } from './capabilities/index.js';
 import { approvalTokenArgument } from './capabilities/mcp-projection.js';
-import { escalateToolCall, noteEscalatedGrant } from './capabilities/tool-call-escalation.js';
 import {
   CapabilityGateRefusal,
   enforceCapabilityTier,
@@ -135,7 +137,7 @@ import {
 import { CapabilityToolError } from './capabilities/mcp-envelope.js';
 import { gatedActionForMcpTool } from './mcp-tool-tiers.js';
 import { runWithAuditActor } from '../audit/audit-context.js';
-import { auditTrail, recordAudit } from '../audit/audit-trail.js';
+import { auditTrail, recordAudit, runAsAgent } from '../audit/audit-trail.js';
 import { markAfterDorkosTool } from './capabilities/dorkos-tool-reads.js';
 
 /**
@@ -157,6 +159,13 @@ interface GateRun {
   args: unknown;
   /** The calling agent, when the surface resolved one. */
   identity?: AgentIdentity;
+  /**
+   * The signed-in person behind the call and whether an agent token was presented, as the
+   * same surface hands a capability (`CapabilityInvocationContext`), so the member gate
+   * builds the same caller for a hand tool as for a capability (member-checks §6.2).
+   */
+  userId?: string;
+  agentIdentityPresented?: boolean;
   /** Whether the caller can be told to open the approval panel (DOR-1570). */
   interactive: boolean;
   /** Which surface the call arrived over, recorded for an unattributed card. */
@@ -200,6 +209,8 @@ type GateOutcome =
       subject?: ApprovalSubject;
       /** The approval a person granted for this call, when a token was spent. */
       approvalId?: string;
+      /** `'outside'` when the member gate passed on a non-member, for the audit line (§7.2). */
+      member?: 'outside';
     }
   | {
       allowed: false;
@@ -214,8 +225,14 @@ type GateOutcome =
        * their payload unchanged.
        */
       fresh?: ApprovalRequiredPayload;
-      /** What the gate decided, for a caller that raises it as a refusal. */
-      decision: Extract<TierEnforcementDecision, { outcome: 'approval_required' | 'denied' }>;
+      /**
+       * What the gate decided, for a caller that raises it as a refusal: the tier
+       * gate's decision, or the member gate's refusal (member-checks §7.4), which
+       * a caller raises as the capability's own refusal.
+       */
+      decision:
+        | Extract<TierEnforcementDecision, { outcome: 'approval_required' | 'denied' }>
+        | { outcome: 'member_refused'; payload: { error: string; code: string } };
       /**
        * The arguments this pass hashed, already split from any token.
        *
@@ -246,6 +263,37 @@ async function runGate(run: GateRun): Promise<GateOutcome> {
   if (sealed) {
     const decision = { outcome: 'denied', payload: sealed } as const;
     return { allowed: false, result: textResult(sealed), decision, input: args };
+  }
+  // The member gate (member-checks §7.1, §7.4), once per hand-tool call, at the tool's
+  // tier and area from the shared table, before anything a refused caller could learn
+  // from. Not on an agent computer (§5.3). A refusal answers as a refused capability
+  // does over MCP: an error result with the code and the sentence.
+  let outside = false;
+  if (memberGateRuns()) {
+    const space = spaceInCall();
+    const caller = capabilityCaller({
+      ...(identity ? { identity } : {}),
+      ...(run.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
+      ...(run.userId !== undefined ? { userId: run.userId } : {}),
+      ...(requestingSession ? { sessionId: requestingSession.sessionId } : {}),
+    });
+    const gate = space
+      ? memberGate(action, args, caller, space, (line) =>
+          runAsAgent(identity, requestingSession?.sessionId, () => recordAudit(line), {
+            inSession: origin === 'session',
+          })
+        )
+      : ({ allowed: false, refusal: SPACE_NOT_FOUND } as const);
+    if (!gate.allowed) {
+      const payload = { error: gate.refusal.error, code: gate.refusal.code };
+      return {
+        allowed: false,
+        result: { ...textResult(payload), isError: true },
+        decision: { outcome: 'member_refused', payload },
+        input: args,
+      };
+    }
+    outside = gate.member === 'outside';
   }
   // Before the gate, so no level, card or saved "Always allow" reaches it (DOR-4060).
   const early = preGateRefusal(action, args, {
@@ -281,28 +329,17 @@ async function runGate(run: GateRun): Promise<GateOutcome> {
     ...(identity ? { identity } : {}),
     ...(requestingSession ? { sessionId: requestingSession.sessionId } : {}),
   });
-  // Arguments that reach an action of their own are decided as it (DOR-3703).
-  const escalation = await escalateToolCall({
-    action,
-    input,
-    permission: resolved,
-    context: {
-      ...(identity ? { identity } : {}),
-      origin,
-      ...(requestingSession ? { sessionId: requestingSession.sessionId } : {}),
-      ...(requestingSession?.cwd ? { cwd: requestingSession.cwd } : {}),
-    },
-  });
-  const permission = escalation ? escalation.permission : resolved;
+  // No hand tool has arguments that reach an action of their own any more: the
+  // tools that did are capabilities, decided by their `escalate` fields (C9a, C9b).
+  const permission = resolved;
 
   const decision = enforceCapabilityTier({
-    action: escalation?.action ?? action,
+    action,
     input,
     permission,
     ...(identity ? { identity } : {}),
     ...(approvalToken ? { approvalToken } : {}),
     ...(subject ? { subject } : {}),
-    ...(escalation?.change !== undefined ? { change: escalation.change } : {}),
     origin,
     // An MCP client cannot set an HTTP header on a tool call, so the retry
     // instructions must name the tool ARGUMENT this module advertises.
@@ -318,7 +355,6 @@ async function runGate(run: GateRun): Promise<GateOutcome> {
     ...(run.blockedRequest ? { blockedRequest: run.blockedRequest } : {}),
   });
 
-  noteEscalatedGrant(input, escalation, decision, origin);
   if (decision.outcome !== 'allowed') {
     const fresh =
       decision.outcome === 'approval_required' && isFreshApprovalAsk(decision.payload)
@@ -337,6 +373,7 @@ async function runGate(run: GateRun): Promise<GateOutcome> {
     input: (input ?? {}) as Record<string, unknown>,
     ...(subject ? { subject } : {}),
     ...(decision.approval?.via === 'approval' ? { approvalId: decision.approval.approvalId } : {}),
+    ...(outside ? { member: 'outside' as const } : {}),
   };
 }
 
@@ -370,10 +407,10 @@ interface AuditedCall {
  */
 async function invokeAudited(
   call: AuditedCall,
-  allowed: { subject?: ApprovalSubject; approvalId?: string },
+  allowed: { subject?: ApprovalSubject; approvalId?: string; member?: 'outside' },
   handler: () => Promise<CallToolResult>
 ): Promise<CallToolResult> {
-  const { subject, approvalId } = allowed;
+  const { subject, approvalId, member } = allowed;
   // A tool that hands an agent someone else's text marks the turn it ran in (DOR-3969).
   const invoke = async (): Promise<CallToolResult> => {
     const result = await handler();
@@ -403,6 +440,7 @@ async function invokeAudited(
         outcome,
         ...(error ? { error } : {}),
         ...(approvalId ? { links: { approvalId } } : {}),
+        ...(member ? { member } : {}),
         summary: `${outcome === 'ok' ? 'Ran' : 'Tried to run'} ${call.action.title}${
           subject ? ` on ${subject.label}` : ''
         }`,
@@ -607,7 +645,9 @@ export interface SdkMcpTool {
  */
 export function gateHandRegisteredMcpTools<T extends SdkMcpTool>(
   tools: readonly T[],
-  resolveContext?: () => Promise<{ identity?: AgentIdentity } | undefined>,
+  resolveContext?: () => Promise<
+    { identity?: AgentIdentity; userId?: string; agentIdentityPresented?: boolean } | undefined
+  >,
   hold?: CapabilityApprovalHold,
   resolveRequestingSession?: () => ApprovalRequestingSession | undefined
 ): T[] {
@@ -620,13 +660,17 @@ export function gateHandRegisteredMcpTools<T extends SdkMcpTool>(
       handler: async (args: never, extra: unknown): Promise<CallToolResult> => {
         // Resolved ONCE per call: the resolver memoizes per session, but reading
         // it twice here would still be two awaits for one fact.
-        const identity = (await resolveContext?.())?.identity;
+        const context = await resolveContext?.();
+        const identity = context?.identity;
         const requestingSession = resolveRequestingSession?.();
         return runGatedInSession(
           {
             action,
             args,
             ...(identity ? { identity } : {}),
+            // The same caller facts this session's capabilities get (member-checks §6.2).
+            ...(context?.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
+            ...(context?.userId !== undefined ? { userId: context.userId } : {}),
             ...(requestingSession ? { requestingSession } : {}),
             // `interactive: true` — this entry point wraps the IN-SESSION server,
             // where `control_ui` exists, so a gated call may be told to put the
@@ -729,7 +773,12 @@ export function createHandToolReach(
         ...(options.approvalToken ? { approvalToken: options.approvalToken } : {}),
         ...(requestingSession ? { requestingSession } : {}),
       });
-      if (!outcome.allowed) throw new CapabilityGateRefusal(outcome.decision);
+      if (!outcome.allowed) {
+        const { decision } = outcome;
+        throw decision.outcome === 'member_refused'
+          ? new CapabilityToolError(decision.payload)
+          : new CapabilityGateRefusal(decision);
+      }
       const { input } = outcome;
       const result = await invokeAudited(
         {
@@ -815,13 +864,16 @@ const _rawServerIsNotARegistrar: McpServer extends ToolRegistrar ? never : true 
  *   identity token. This server is rebuilt per request, so one identity covers
  *   every tool it registers.
  * @param hiddenToolNames - Tools this caller is not shown.
+ * @param callerFacts - The signed-in person and whether an agent token was presented, as
+ *   this request's capabilities get them, so the member gate sees the same caller.
  * @returns A registrar to hand to the per-domain registration functions, and the
  *   reach the request tool is handed.
  */
 export function gatedToolRegistrar(
   server: McpServer,
   identity?: AgentIdentity,
-  hiddenToolNames: ReadonlySet<string> = new Set()
+  hiddenToolNames: ReadonlySet<string> = new Set(),
+  callerFacts: { readonly userId?: string; readonly agentIdentityPresented?: boolean } = {}
 ): ToolRegistrar & { readonly reach: HandToolReach } {
   const built: SdkMcpTool[] = [];
   const registerTool: ToolRegistrar['registerTool'] = ((
@@ -848,6 +900,9 @@ export function gatedToolRegistrar(
           action,
           args,
           ...(identity ? { identity } : {}),
+          // The same caller facts this request's capabilities get (member-checks §6.2).
+          ...(callerFacts.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
+          ...(callerFacts.userId !== undefined ? { userId: callerFacts.userId } : {}),
           // `interactive: false` — the external `/mcp` server is sessionless, so
           // the UI tools are not registered and must not be suggested.
           interactive: false,

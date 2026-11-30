@@ -11,10 +11,12 @@ import type {
   UpdateTaskRequest,
   TriggerTaskRequest,
   ListTaskRunsQuery,
+  TaskRunPage,
   TaskTemplate,
   CancelTaskRunResponse,
 } from '@dorkos/shared/types';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { fetchJSON } from './http-client';
 
 /** Create all Tasks scheduler methods bound to a base URL. */
@@ -23,17 +25,17 @@ export function createTasksMethods(baseUrl: string) {
   // The document also lists the capability mount's 202 approval answer, which a
   // person's own call never gets; the casts keep today's types.
   return {
+    // The list comes in pages, in its own order (DOR-4982); every screen shows it whole.
     async listTasks(): Promise<Task[]> {
-      return (await api.call('tasks.view_list', {})) as Task[];
+      const read = async (cursor?: string) =>
+        (await api.call('tasks.view_list', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        })) as { tasks: Task[]; nextCursor: string | null };
+      return (await readAllPages(read, (page) => page.tasks, '/tasks')).rows;
     },
 
-    // Stays hand-written: the generated body makes the defaulted `enabled`
-    // required, where the route lets it out (DOR-5473).
-    createTask(opts: CreateTaskInput): Promise<Task> {
-      return fetchJSON<Task>(baseUrl, '/tasks', {
-        method: 'POST',
-        body: JSON.stringify(opts),
-      });
+    async createTask(opts: CreateTaskInput): Promise<Task> {
+      return (await api.call('tasks.create', { body: opts })) as Task;
     },
 
     // `effort: null` clears a schedule's effort, so it reaches the wire as sent.
@@ -45,13 +47,11 @@ export function createTasksMethods(baseUrl: string) {
       return (await api.call('tasks.delete', { path: { id } })) as { success: boolean };
     },
 
-    // Stays hand-written: the document gives `tasks.undoAgentMode` no body, but
-    // the route reads `notificationId` from one (DOR-5473).
-    undoAgentTaskMode(taskId: string, notificationId: string): Promise<Task> {
-      return fetchJSON<Task>(baseUrl, `/tasks/${taskId}/undo-agent-mode`, {
-        method: 'POST',
-        body: JSON.stringify({ notificationId }),
-      });
+    async undoAgentTaskMode(taskId: string, notificationId: string): Promise<Task> {
+      return (await api.call('tasks.undoAgentMode', {
+        path: { id: taskId },
+        body: { notificationId },
+      })) as Task;
     },
 
     async approveTaskFile(taskId: string, capAt: string | null, hash: string): Promise<Task> {
@@ -69,15 +69,16 @@ export function createTasksMethods(baseUrl: string) {
       })) as { runId: string };
     },
 
-    async listTaskRuns(opts?: Partial<ListTaskRunsQuery>): Promise<TaskRun[]> {
+    // One page, newest first; the caller follows `nextCursor` (DOR-4982).
+    async listTaskRuns(opts?: Partial<ListTaskRunsQuery>): Promise<TaskRunPage> {
       return (await api.call('tasks.view_runs', {
         query: {
           scheduleId: opts?.scheduleId,
           status: opts?.status,
           limit: opts?.limit,
-          offset: opts?.offset,
+          cursor: opts?.cursor,
         },
-      })) as TaskRun[];
+      })) as TaskRunPage;
     },
 
     async getTaskRun(id: string): Promise<TaskRun> {

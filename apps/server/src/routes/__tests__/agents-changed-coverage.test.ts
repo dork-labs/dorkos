@@ -46,7 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { meshReadViews } from './mesh/mesh-read-views.js';
+import { meshDoorPorts } from './mesh/mesh-read-views.js';
 
 // Passthrough boundary validation. Every entry point below validates the paths
 // it is handed, and the temp directories these cases use are outside whatever
@@ -94,7 +94,8 @@ vi.mock('../../services/core/config-manager.js', async (importOriginal) => ({
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { setOnAgentCreated } from '../../services/core/agent-created-hook.js';
 import { wireLiveChangeBroadcasts } from '../../services/core/streams/screen/live-change-broadcasts.js';
-import { createMeshRegisterHandler } from '../../services/runtimes/claude-code/mcp-tools/mesh-tools.js';
+import { createMeshRegisterHandler } from '../../services/mesh/agent-tools/mesh-tools.js';
+import { createMeshToolReach } from '../../startup/agent-tool-reach/mesh-tool-reach.js';
 import { createMeshAgentRegistry } from '../../services/marketplace/flows/mesh-agent-registry.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import {
@@ -157,7 +158,7 @@ beforeEach(async () => {
   setOnAgentCreated(null);
 
   app = honoGroupListener([
-    capabilityGroup(meshDomain, { meshDeps: { meshCore: mesh, views: meshReadViews } }),
+    capabilityGroup(meshDomain, { meshDeps: { meshCore: mesh, ...meshDoorPorts } }),
     { path: '/api/mesh', routes: createMeshRoutes({ meshCore: mesh }) },
     { path: '/api/agents', routes: createAgentsRoutes({ meshCore: mesh }) },
   ]);
@@ -237,16 +238,16 @@ describe('every agent mutation entry point broadcasts agents_changed exactly onc
     expect(mesh.get(id)).toBeUndefined();
   });
 
-  it('POST /api/agents — the create-by-writing-a-manifest route', async () => {
+  it('POST /api/agents — the create pipeline', async () => {
     const dir = await makeProjectDir('agents-post');
 
     const res = await request(fixtureServer)
       .post('/api/agents')
-      .send({ path: dir, name: 'agents-post', runtime: 'claude-code' });
+      .send({ directory: dir, name: 'agents-post', runtime: 'claude-code' });
 
     expect(res.status).toBe(201);
-    // It writes the manifest itself and then syncs the DB cache (ADR-0043), so
-    // the one broadcast comes from the sync rather than from the route.
+    // The pipeline writes the manifest itself and then syncs the DB cache
+    // (ADR-0043), so the one broadcast comes from the sync, not the route.
     expect(broadcasts).toHaveLength(1);
     expect(broadcasts[0]).toMatchObject({ kind: 'registered', agentId: res.body.id });
   });
@@ -343,7 +344,10 @@ describe('every agent mutation entry point broadcasts agents_changed exactly onc
 
   it('the in-session mesh_register MCP tool', async () => {
     const dir = await makeProjectDir('mcp-register');
-    const meshRegister = createMeshRegisterHandler({ meshCore: mesh } as unknown as AgentToolDeps);
+    const meshRegister = createMeshRegisterHandler({
+      meshCore: mesh,
+      meshReach: createMeshToolReach(),
+    } as unknown as AgentToolDeps);
 
     const result = await meshRegister({ path: dir, name: 'mcp-register', runtime: 'claude-code' });
 

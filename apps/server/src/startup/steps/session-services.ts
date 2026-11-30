@@ -9,6 +9,10 @@
  */
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
 import { setComputerTurnPort } from '../../services/session/turn-port/index.js';
+import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
+import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
 import { initSeenVersions } from '../../services/session/new-since/seen-versions.js';
 import { IS_DEV_BUILD, SERVER_VERSION } from '../../lib/version.js';
 import {
@@ -32,6 +36,7 @@ import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
 import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
+import { wakeChat } from '../../services/runs/index.js';
 import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
 import { wireWorkClaims } from '../../services/session/claims/work-claim-wiring.js';
 import {
@@ -91,7 +96,7 @@ import {
   setDeclaredReaders,
 } from '../../services/core/turn-power/declared-readers.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
-import type { WireCoreStoresResult } from './core-stores.js';
+import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 
@@ -110,6 +115,8 @@ export interface WireSessionServicesInput {
  */
 export async function wireSessionServices(refs: ServerRefs, built: WireSessionServicesInput) {
   const { db, activityService, dorkHome } = built;
+  // Report-back carries out outbox rows: only under the run record's leases (DOR-5217).
+  requireOutboxLeases('report-back');
   // Who started a chat that no person typed into, and the seam that starts
   // one for an extension (`api.startWork`, `ctx.sessions.start`, spec
   // `flow-multiproject` §7.7). Before extensions start, so a `register()` that
@@ -135,7 +142,13 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     createComputerTurnPort({
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
+      // A room's turn launches on its own path (T10): the registry and the runtime ladder.
+      roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
     })
+  );
+  // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
+  setTurnPreparer('room-files', (preparation, sessionId) =>
+    runRoomFilesStep(preparation, sessionId)
   );
   // The seam behind `ctx.agent.send` (DOR-2683): an extension sending one of
   // the person's agents a message. Built before extensions start, beside the
@@ -172,7 +185,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   const todoPromises = (refs.todoWiring = wireTodos({
     db,
     meshCore: () => refs.meshCore,
-    roomSessionPlace: () => refs.roomSessionPlacePort,
+    wake: (request) => wakeChat(request),
   }));
   // An agent's next queued item starts on its own when a slot frees (DOR-3462).
   const workQueue = (refs.workQueueWiring = wireWorkQueue({

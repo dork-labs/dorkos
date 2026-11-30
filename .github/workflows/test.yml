@@ -548,7 +548,7 @@ jobs:
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-store-${{ runner.os }}-${{ steps.pnpm-store.outputs.image }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @dork-labs/cloud-api build && pnpm --filter @dork-labs/connector-providers build && pnpm --filter @dorkos/shared build && pnpm --filter @dork-labs/ui build && pnpm --filter @dorkos/decisions build
+      - run: pnpm --filter @dork-labs/cloud-api build && pnpm --filter @dork-labs/connector-providers build && pnpm --filter @dorkos/shared build && pnpm --filter @dorkos/doe build && pnpm --filter @dork-labs/ui build && pnpm --filter @dorkos/decisions build
       # The space server's code lives in apps/server and its package, web page
       # and image in apps/space (server-merge step 7d). Each half's tests
       # read the other's files, but an affected-only run picks packages by the

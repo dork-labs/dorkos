@@ -165,7 +165,7 @@ describe('agents_changed', () => {
 /** One connection of every kind the fan-out can hold. */
 const PRINCIPALS: CallerPrincipal[] = [
   { kind: 'operator' },
-  { kind: 'program', userId: 'user-1' },
+  { kind: 'program', userId: 'user-1', keyId: 'key-1' },
   { kind: 'agent' },
   { kind: 'bridged', platform: 'telegram', platformUserId: '42' },
 ];

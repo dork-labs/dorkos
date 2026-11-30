@@ -64,7 +64,8 @@ beforeEach(async () => {
         // A key the gate would have verified, as the chain hands it on.
         before: async (c, next) => {
           const userId = c.req.header(PROGRAM_HEADER);
-          if (userId) c.set('user', { userId, credential: 'api-key' });
+          if (userId)
+            c.set('user', { userId, credential: 'api-key', credentialId: `key-${userId}` });
           await next();
         },
       }

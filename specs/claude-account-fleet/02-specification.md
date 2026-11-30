@@ -217,7 +217,7 @@ The runtime-neutral pieces (the ledger file module, the usage store, the account
 
 Every automated probe test uses a fake query, so one **opt-in live check** proves a real CLI answers the usage call on an idle prompt with `settingSources: []`: `account-probe.live.test.ts`, skipped unless `DORKOS_ACCOUNT_PROBE_LIVE=1` (read at module scope, never passed through turbo), run once by hand against a signed-in account before the task closes. It asserts windows were recorded and no transcript appeared under that account's `projects/`. It runs no turn, so it spends nothing.
 
-Exposed as `POST /api/runtimes/claude-code/accounts/:id/probe` → `200 { account: AccountUsage, probe: 'ok' | 'unavailable' | 'failed' | 'throttled', reason?: string }` and MCP tool **`accounts_probe`** (tier `act`, input `{ account }`, title "Check a Claude account's usage without running a turn"). On demand only.
+Exposed as `POST /api/runtimes/claude-code/accounts/:id/usage-checks` → `200 { account: AccountUsage, probe: 'ok' | 'unavailable' | 'failed' | 'throttled', reason?: string }` and MCP tool **`accounts_probe`** (tier `act`, input `{ account }`, title "Check a Claude account's usage without running a turn"). On demand only.
 
 ### D4. A hard limit on the session, and one notification (DOR-2382)
 
@@ -510,7 +510,7 @@ Types go in `@dorkos/extension-api/server` (it already depends on `@dorkos/share
 | Surface      | Name                                                                                                                                                      | Tier / method   | Spec   |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------ |
 | REST         | `GET /api/runtimes/claude-code/accounts/usage`                                                                                                            | GET             | D2     |
-| REST         | `POST /api/runtimes/claude-code/accounts/:id/probe`                                                                                                       | POST            | D3     |
+| REST         | `POST /api/runtimes/claude-code/accounts/:id/usage-checks`                                                                                                | POST            | D3     |
 | REST         | `GET /api/sessions`, `GET /api/sessions/:id` (+`accountId`, `status`, `trackerItem`; envelope `accountUsage`)                                             | GET             | D7, D8 |
 | REST         | `PATCH /api/config` (+`color`; id pattern on new rows)                                                                                                    | PATCH           | D1     |
 | REST         | task create/update (+`account`)                                                                                                                           | POST/PATCH      | D6     |

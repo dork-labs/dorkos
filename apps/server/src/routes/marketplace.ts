@@ -125,7 +125,7 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
  * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978).
  *
  * - `POST /sources` — add a new source and fetch its listing once (operator-only; agents are refused)
- * - `DELETE /sources/:name` — remove a source (operator-only; agents are refused)
+ * - `DELETE /sources?name=` — remove a source (operator-only; agents are refused)
  * - `POST /sources/refreshes` — force refetch of a source's marketplace.json (`{ name }`)
  * - `DELETE /cache` — clear cache
  * - `POST /cache/prune` — remove cached packages no install needs

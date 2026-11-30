@@ -240,14 +240,14 @@ When `approval_required` is received, approve or deny before the turn continues:
 
 ```bash
 # Approve
-POST /api/sessions/:id/approve
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123" }
+{ "kind": "approve", "toolCallId": "tc_123" }
 
 # Deny
-POST /api/sessions/:id/deny
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123" }
+{ "kind": "deny", "toolCallId": "tc_123" }
 ```
 
 <Callout type="warn">
@@ -257,7 +257,7 @@ Content-Type: application/json
   The tool call is auto-denied only when that runs out.
 </Callout>
 
-Both `/approve`, `/deny`, and `/submit-answers` may return `409` with a problem document whose `code` is `already_resolved` if the SDK resolved the interaction before the request arrived. Treat this as success.
+Every answer may return `409` with a problem document whose `code` is `already_resolved` if the SDK resolved the interaction before the request arrived. Treat this as success.
 
 </Tab>
 
@@ -265,9 +265,9 @@ Both `/approve`, `/deny`, and `/submit-answers` may return `409` with a problem 
 When `question_prompt` is received, submit the user's answer:
 
 ```bash
-POST /api/sessions/:id/submit-answers
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123", "answers": { "0": "option_a" } }
+{ "kind": "answer", "toolCallId": "tc_123", "answers": { "0": "option_a" } }
 ```
 
 </Tab>
@@ -276,17 +276,17 @@ Content-Type: application/json
 When `elicitation_prompt` is received, submit the completed form:
 
 ```bash
-POST /api/sessions/:id/submit-elicitation
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "interactionId": "eli_123", "action": "accept", "content": { "api_key": "sk-..." } }
+{ "kind": "elicitation", "interactionId": "eli_123", "action": "accept", "content": { "api_key": "sk-..." } }
 ```
 
 `action` is one of `accept` (submit `content`), `decline` (user said no, no content), or `cancel` (user dismissed the prompt):
 
 ```bash
-POST /api/sessions/:id/submit-elicitation
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "interactionId": "eli_123", "action": "cancel" }
+{ "kind": "elicitation", "interactionId": "eli_123", "action": "cancel" }
 ```
 
 <Callout type="warn">
@@ -349,7 +349,7 @@ Three routes read and change it. Each answers with the queue as it now stands, s
 | `PATCH /api/sessions/:id/queue/:messageId`  | `{ content?, move? }`, where `move` is `{ before: id }` or `{ after: id }` | `{ message, queue }` |
 | `DELETE /api/sessions/:id/queue/:messageId` | None                                                                       | `{ queue }`          |
 
-`GET` is redundant with the snapshot on purpose: opening a stream to read one small list is a poor trade for a script or a quick round of debugging.
+`GET` is redundant with the snapshot on purpose: opening a stream to read one small list is a poor trade for a script or a quick round of debugging. Only a person reads it: an agent, or a program sending an `Authorization` header, gets `403 person_only`.
 
 A move names another message to land before or after, never an index. An index means something different to every client the moment anyone else edits the queue, and two clients editing one queue is exactly what this surface is for. A `PATCH` that names neither `content` nor `move` is refused as `400`; an id this queue does not hold (including a move anchored to one) is `404 queued_message_not_found`.
 
@@ -470,7 +470,7 @@ These chat-list events keep sidebars and dashboards live without polling `GET /a
 The stream answers `403 person_only` to:
 
 - a caller presenting an `X-DorkOS-Agent` header or an approval token, whatever the settings;
-- a page on another site, including an app's frame (`Origin: null`). A page served at a name in `DORKOS_TRUSTED_HOSTS` counts as DorkOS's own, over `https` (plain `http` only at 127.0.0.1, ::1 or a private network address (10.x, 172.16 to 172.31, 192.168.x, or an IPv6 address starting fc or fd), not a Tailscale or link-local one);
+- a page on another site, including an app's frame (`Origin: null`). A page served at a name in `DORKOS_TRUSTED_HOSTS` counts as DorkOS's own, over `https` (plain `http` only at 127.0.0.1, ::1 or a private network address (10.x, 172.16 to 172.31, 192.168.x, or an IPv6 address starting fc or fd), not a Tailscale or link-local one). A listed name counts on every port;
 - with login on, a caller with an API key who has not signed in through a browser.
 
 With login off, a program with no agent header connects. Over a WebSocket the same refusals

@@ -6,7 +6,7 @@
  *
  * 1. The agent calls a destructive capability with its identity. The gate parks it
  *    and hands back an approval id AND its retry token.
- * 2. The agent calls `POST /api/approvals/:id/grant` with
+ * 2. The agent calls `POST /api/approvals/:id/decision` with
  *    `Authorization: Bearer <its API key>`, omitting `X-DorkOS-Agent` and
  *    `X-DorkOS-Approval`. `sessionGate` resolves a real user from the key, so
  *    `resolveDecisionAuthority` cleared all three of its refusals and answered
@@ -198,9 +198,9 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId, approvalToken } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('Authorization', `Bearer ${apiKey}`)
-        .send({});
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -221,9 +221,9 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/deny`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('Authorization', `Bearer ${apiKey}`)
-        .send({ reason: 'nothing to see here' });
+        .send({ answer: 'deny', reason: 'nothing to see here' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -235,9 +235,9 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('Authorization', `Bearer ${apiKey}`)
-        .send({});
+        .send({ answer: 'once' });
 
       // An agent relays this to a person, so it has to read as an instruction.
       // Naming the header would read as a hint about how to get around the bar.
@@ -252,10 +252,10 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('Authorization', `Bearer ${apiKey}`)
         .set(AGENT_IDENTITY_HEADER, 'agent-token')
-        .send({});
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
@@ -267,9 +267,9 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('Cookie', cookies)
-        .send({});
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(200);
       expect(res.body.outcome).toBe('granted');
@@ -283,14 +283,16 @@ describe('an agent holding the API key cannot approve its own work', () => {
       // owner's session the answer is the step-up, and nothing is decided.
       const { approvalId } = await askAsAgent();
 
-      const bare = await request(fixtureServer).post(`/api/approvals/${approvalId}/grant`).send({});
+      const bare = await request(fixtureServer)
+        .post(`/api/approvals/${approvalId}/decision`)
+        .send({ answer: 'once' });
       expect(bare.status).toBe(401);
 
       // The app's window is asked to step up instead.
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('x-dorkos-app', '1')
-        .send({});
+        .send({ answer: 'once' });
       expect(res.status).toBe(401);
       expect(res.body.code).toBe(PERSON_SESSION_REQUIRED_CODE);
       expect(stillPending(approvalId)).toBe(true);
@@ -300,9 +302,9 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('Cookie', person.cookie!)
-        .send({});
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(401);
       expect(stillPending(approvalId)).toBe(true);
@@ -312,9 +314,9 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set(person)
-        .send({});
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(200);
       expect(res.body.outcome).toBe('granted');
@@ -325,9 +327,9 @@ describe('an agent holding the API key cannot approve its own work', () => {
       const { approvalId } = await askAsAgent();
 
       const res = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set(AGENT_IDENTITY_HEADER, 'agent-token')
-        .send({});
+        .send({ answer: 'once' });
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');

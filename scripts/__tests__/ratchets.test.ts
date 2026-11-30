@@ -11,7 +11,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { failing, parseOptions, selected, summaryLine, type Outcome } from '../ratchets/ratchet.ts';
+import {
+  commandFor,
+  failing,
+  parseOptions,
+  selected,
+  summaryLine,
+  type Outcome,
+} from '../ratchets/ratchet.ts';
 import { RATCHETS, registryProblems, type Ratchet } from '../ratchets/registry.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -109,6 +116,22 @@ describe('pnpm ratchet', () => {
     const names = selected(parseOptions(['--pre-push'], {})).map((r) => r.name);
     expect(names).toEqual(RATCHETS.filter((r) => r.prePush).map((r) => r.name));
     expect(names).not.toContain('knip');
+  });
+
+  it('runs only a ratchet that builds a TypeScript program through the load gate', () => {
+    // Purpose: fails if owner-checks ran outside the load gate, or if any other ratchet
+    // started waiting in it.
+    const options = parseOptions(['--base', 'abc'], {});
+    for (const ratchet of RATCHETS) {
+      const [command, args] = commandFor(ratchet, options);
+      if (ratchet.loadGate) {
+        expect([command, args[0]]).toEqual(['bash', 'scripts/heavy-run-lock.sh']);
+        expect(args.slice(2)).toEqual([ratchet.script, '--base', 'abc']);
+      } else {
+        expect([command, ...args]).toEqual([process.execPath, ratchet.script, '--base', 'abc']);
+      }
+    }
+    expect(RATCHETS.filter((r) => r.loadGate).map((r) => r.name)).toEqual(['owner-checks']);
   });
 
   it('refuses --update under CI, before running anything', () => {

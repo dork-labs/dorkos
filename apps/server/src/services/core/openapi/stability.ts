@@ -139,12 +139,14 @@ export const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   // Paged since DOR-4982, so still settling.
   'GET /api/sessions': 'preview',
   'GET /api/sessions/recent': 'preview',
+  // Not paged yet: it pages when it moves to the capability mount (A5, `routes/mesh.ts`).
+  'GET /api/mesh/agents/paths': 'preview',
   // The app's own plumbing.
-  'POST /api/sessions/{id}/opened': 'internal',
-  'POST /api/sessions/{id}/stream-health': 'internal',
-  'POST /api/sessions/{id}/ui-action': 'internal',
-  'POST /api/sessions/{id}/mcp-app/resource': 'internal',
-  'POST /api/sessions/{id}/command-intents/{intent}': 'internal',
+  'POST /api/sessions/{sessionId}/opened': 'internal',
+  'POST /api/sessions/{sessionId}/stream-health': 'internal',
+  'POST /api/sessions/{sessionId}/ui-action': 'internal',
+  'POST /api/sessions/{sessionId}/mcp-app/resource': 'internal',
+  'POST /api/sessions/{sessionId}/command-intents/{intent}': 'internal',
   'GET /api/sessions/daily-counts': 'internal',
   // Public docs tell outside callers to use these, in groups otherwise internal.
   'PUT /api/runtimes/claude-code/project-accounts': 'preview',
@@ -164,7 +166,7 @@ const OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'opt
 /**
  * The route group of an OpenAPI path: its first segment under `/api`.
  *
- * @param path - The OpenAPI path, such as `/api/sessions/{id}`.
+ * @param path - The OpenAPI path, such as `/api/sessions/{sessionId}`.
  */
 export function routeGroup(path: string): string {
   const [, mount, group] = path.split('/');

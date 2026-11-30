@@ -7,7 +7,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { activityEvents, auditEvents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -23,7 +22,6 @@ import {
 } from '../../capabilities/permission-enforcement.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
-import { gateHandRegisteredMcpTools, type SdkMcpTool } from '../../mcp-tool-gate.js';
 import {
   initApprovalSubjectResolvers,
   resetApprovalSubjectResolvers,
@@ -41,18 +39,18 @@ const IDENTITY: AgentIdentity = {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-/** A capability standing in for `tasks_delete` once it moves, keeping its audit name. */
+/** A capability standing in for `mesh_unregister`, which moved keeping its audit name (C9b). */
 function deleteTask(fail = false) {
   return defineCapability({
     id: 'probe.delete_task',
-    title: 'Delete a scheduled task',
+    title: 'Remove an agent and its setup file, and turn off its scheduled tasks',
     description: 'A probe for a hand tool that moved onto the registry.',
     tier: 'destructive',
-    area: 'tasks',
-    approvalDisplayFields: ['id'],
-    approvalSubject: { field: 'id', kind: 'task' },
-    auditAction: 'mcp.tasks_delete',
-    input: z.object({ id: z.string() }),
+    area: 'agents',
+    approvalDisplayFields: ['agentId'],
+    approvalSubject: { field: 'agentId', kind: 'agent' },
+    auditAction: 'mcp.mesh_unregister',
+    input: z.object({ agentId: z.string() }),
     output: z.object({ ok: z.boolean() }),
     surfaces: {},
     invoke: async () => {
@@ -87,12 +85,15 @@ const plainChange = defineCapability({
   invoke: async () => ({ ok: true }),
 });
 
-/** A fresh audit trail, a registry on it, and the hand tool `tasks_delete` behind its gate. */
+/** A fresh audit trail and a registry on it. */
 function world(opts: { fail?: boolean } = {}) {
   const db = createTestDb();
   const activity = new ActivityService(db);
   wireAuditTrail({ db, activity, installId: 'inst-1', readOwnerAccount: () => null });
-  initApprovalSubjectResolvers({ task: (id) => (id === 't1' ? 'Morning digest' : undefined) });
+  initApprovalSubjectResolvers({
+    task: (id) => (id === 't1' ? 'Morning digest' : undefined),
+    agent: (id) => (id === 't1' ? 'Morning digest' : undefined),
+  });
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
   initCapabilityTierGate({ approvals: new ApprovalService(db) });
   initPermissionGate({
@@ -103,27 +104,7 @@ function world(opts: { fail?: boolean } = {}) {
     { logger: noopLogger },
     createCapabilityAttributionObserver(activity)
   );
-  const handTool: SdkMcpTool = {
-    name: 'tasks_delete',
-    description: 'probe',
-    inputSchema: {},
-    handler: (async () => {
-      if (opts.fail) throw new Error('the task store is closed');
-      return { content: [{ type: 'text', text: '{"ok":true}' }] };
-    }) as unknown as SdkMcpTool['handler'],
-  };
-  const [gated] = gateHandRegisteredMcpTools(
-    [handTool],
-    async () => ({ identity: IDENTITY }),
-    undefined,
-    () => ({ sessionId })
-  );
-  return {
-    db,
-    registry,
-    hand: (args: Record<string, unknown>) =>
-      gated!.handler(args as never, {}) as Promise<CallToolResult>,
-  };
+  return { db, registry };
 }
 
 /** The audit rows, without what differs per write (ids, times, the chain). */
@@ -170,42 +151,40 @@ afterEach(() => {
 });
 
 describe('a capability with an auditAction', () => {
-  it('records its call exactly as the hand gate records the tool it replaces', async () => {
-    const before = world();
-    await before.hand({ id: 't1' });
+  // The row the hand gate wrote for `mesh_unregister` before it moved (C9b), pinned: the
+  // capability writes the same one under the same name.
+  it('records its call exactly as the hand gate recorded the tool it replaces', async () => {
+    const { db, registry } = world();
+    await registry.invoke('probe.delete_task', { agentId: 't1' }, inSession());
     await flush();
-    const handRow = auditRows(before.db).find((row) => row.action === 'mcp.tasks_delete');
+    const rows = auditRows(db);
 
-    const after = world();
-    await after.registry.invoke('probe.delete_task', { id: 't1' }, inSession());
-    await flush();
-    const rows = auditRows(after.db);
-
-    expect(handRow).toMatchObject({
+    expect(rows.find((row) => row.action === 'mcp.mesh_unregister')).toMatchObject({
       operation: 'remove',
       actorKind: 'agent',
       sessionId,
       targetName: 'Morning digest',
       outcome: 'ok',
-      summary: 'Ran Delete a scheduled task on Morning digest',
+      summary:
+        'Ran Remove an agent and its setup file, and turn off its scheduled tasks on Morning digest',
     });
-    expect(rows.find((row) => row.action === 'mcp.tasks_delete')).toEqual(handRow);
     // Recorded once, under its own name: no `capability.invoked` row beside it.
     expect(rows.map((row) => row.action)).not.toContain('capability.invoked');
   });
 
-  it('records a failed call under the same name, as the hand gate does', async () => {
-    const before = world({ fail: true });
-    await expect(before.hand({ id: 't1' })).rejects.toThrow('the task store is closed');
-    const after = world({ fail: true });
+  it('records a failed call under the same name, as the hand gate did', async () => {
+    const { db, registry } = world({ fail: true });
     await expect(
-      after.registry.invoke('probe.delete_task', { id: 't1' }, inSession())
+      registry.invoke('probe.delete_task', { agentId: 't1' }, inSession())
     ).rejects.toThrow('the task store is closed');
     await flush();
 
-    const failed = (db: Db) => auditRows(db).find((row) => row.action === 'mcp.tasks_delete');
-    expect(failed(after.db)).toMatchObject({ outcome: 'failed' });
-    expect(failed(after.db)).toEqual(failed(before.db));
+    expect(auditRows(db).find((row) => row.action === 'mcp.mesh_unregister')).toMatchObject({
+      operation: 'remove',
+      actorKind: 'agent',
+      sessionId,
+      outcome: 'failed',
+    });
   });
 
   it('records a read as nothing, as the hand gate does', async () => {

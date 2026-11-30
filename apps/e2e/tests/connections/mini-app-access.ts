@@ -91,8 +91,8 @@ export function registerMiniAppAccessTests(harness: MiniAppAccessHarness): void 
       expect(config.dorkHome, 'the leg reports its data directory').toBeTruthy();
       extensionDir = path.join(config.dorkHome as string, 'extensions', EXT_ID);
       cpSync(FIXTURE, extensionDir, { recursive: true });
-      await request.post(`${harness.apiUrl}/api/extensions/reload`, { data: {} });
-      const enabled = await request.post(`${harness.apiUrl}/api/extensions/${EXT_ID}/enable`, {
+      await request.post(`${harness.apiUrl}/api/extensions/rescans`, { data: {} });
+      const enabled = await request.put(`${harness.apiUrl}/api/extensions/${EXT_ID}/enabled`, {
         data: {},
       });
       expect(enabled.ok(), await enabled.text()).toBe(true);
@@ -103,23 +103,23 @@ export function registerMiniAppAccessTests(harness: MiniAppAccessHarness): void 
         extensions: Array<{ id: string; manifest: { version: string }; digest?: string }>;
       };
       const shown = listed.extensions.find((ext) => ext.id === EXT_ID);
-      const approved = await request.post(`${harness.apiUrl}/api/extensions/${EXT_ID}/approve`, {
-        data: { version: shown?.manifest.version, expectedDigest: shown?.digest },
-      });
+      const approved = await request.put(
+        `${harness.apiUrl}/api/extensions/${EXT_ID}/run-approval`,
+        {
+          data: { version: shown?.manifest.version, expectedDigest: shown?.digest },
+        }
+      );
       expect(approved.ok(), await approved.text()).toBe(true);
     });
 
     test.afterAll(async ({ request }) => {
       for (const row of await allowedForFixture(request)) {
-        await request.post(
-          `${harness.apiUrl}/api/connectors/mini-app-access/${row.approvalId}/revoke`,
-          { data: {} }
-        );
+        await request.delete(`${harness.apiUrl}/api/connectors/mini-app-access/${row.approvalId}`);
       }
-      await request.post(`${harness.apiUrl}/api/extensions/${EXT_ID}/revoke`, { data: {} });
-      await request.post(`${harness.apiUrl}/api/extensions/${EXT_ID}/disable`, { data: {} });
+      await request.delete(`${harness.apiUrl}/api/extensions/${EXT_ID}/run-approval`);
+      await request.delete(`${harness.apiUrl}/api/extensions/${EXT_ID}/enabled`);
       if (extensionDir) rmSync(extensionDir, { recursive: true, force: true });
-      await request.post(`${harness.apiUrl}/api/extensions/reload`, { data: {} });
+      await request.post(`${harness.apiUrl}/api/extensions/rescans`, { data: {} });
     });
 
     test.beforeEach(async ({ request }) => {
@@ -263,9 +263,8 @@ export function registerMiniAppAccessTests(harness: MiniAppAccessHarness): void 
       expect(allowed).toHaveLength(1);
 
       // The yes shows on the account's panel, where Revoke takes it back.
-      const revoked = await request.post(
-        `${harness.apiUrl}/api/connectors/mini-app-access/${allowed[0]!.approvalId}/revoke`,
-        { data: {} }
+      const revoked = await request.delete(
+        `${harness.apiUrl}/api/connectors/mini-app-access/${allowed[0]!.approvalId}`
       );
       expect(revoked.ok()).toBe(true);
       expect(await allowedForFixture(request)).toEqual([]);

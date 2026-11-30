@@ -373,7 +373,7 @@ export interface ExtensionCopyIdentity {
 }
 
 /**
- * Optional body of `POST /api/extensions/:id/approve`: the copy the person was
+ * Optional body of `PUT /api/extensions/:id/run-approval`: the copy the person was
  * shown. When present, the approval is refused with `412 precondition_failed` unless
  * the copy on disk is still exactly that one, so a click on an old row can
  * never approve a copy that took its place (another plugin, or a project folder
@@ -425,7 +425,7 @@ export const ApproveExtensionRequestSchema = z
   })
   .openapi('ApproveExtensionRequest');
 
-/** Optional body of `POST /api/extensions/:id/approve`. */
+/** Optional body of `PUT /api/extensions/:id/run-approval`. */
 export type ApproveExtensionRequest = z.infer<typeof ApproveExtensionRequestSchema>;
 
 /**

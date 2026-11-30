@@ -196,6 +196,27 @@ describe('Directory Routes', () => {
       expect(res.body.entries).toHaveLength(2);
     });
 
+    it('pages A to Z, and a cursor from one folder is refused in another', async () => {
+      mockValidateBoundaryOrDorkHome.mockResolvedValue(BOUNDARY);
+      mockReaddir.mockResolvedValue(
+        ['c', 'a', 'b'].map((name) => ({ name, isDirectory: () => true }))
+      );
+      const first = await request(testServer).get('/api/directory?limit=2');
+      const rest = await request(testServer)
+        .get('/api/directory')
+        .query({ cursor: first.body.nextCursor });
+      const names = [...first.body.entries, ...rest.body.entries].map(
+        (e: { name: string }) => e.name
+      );
+      expect(names).toEqual(['a', 'b', 'c']);
+      expect(rest.body.nextCursor).toBeNull();
+      mockValidateBoundaryOrDorkHome.mockResolvedValue(`${BOUNDARY}/projects`);
+      const elsewhere = await request(testServer)
+        .get('/api/directory')
+        .query({ path: `${BOUNDARY}/projects`, cursor: first.body.nextCursor });
+      expect(elsewhere.status).toBe(400);
+    });
+
     it('parent navigation stops at boundary root', async () => {
       mockValidateBoundaryOrDorkHome.mockResolvedValue(BOUNDARY);
       mockReaddir.mockResolvedValue([]);
@@ -383,6 +404,19 @@ describe('Directory Routes', () => {
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('outside_boundary');
+    });
+
+    it('refuses an agent on its own path and on /invoke, before anything is made (DOR-4978)', async () => {
+      const body = { parentPath: `${BOUNDARY}/projects`, folderName: 'from-an-agent' };
+      for (const path of ['/api/directory', '/api/capabilities/directory.create/invoke']) {
+        const res = await request(testServer)
+          .post(path)
+          .set('x-dorkos-agent', 'agent-token')
+          .send(body);
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('person_only');
+      }
+      expect(mockMkdir).not.toHaveBeenCalled();
     });
 
     it('returns 400 when parentPath is missing', async () => {

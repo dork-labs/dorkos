@@ -44,6 +44,14 @@ export const FILE_SENTENCES = {
   revealFailed: 'Couldn’t open the file manager.',
 } as const;
 
+/** Every sentence making a folder (`directory.create`) refuses with, as the hand route said it. */
+export const DIRECTORY_SENTENCES = {
+  nameInvalid: 'Use lowercase letters, numbers and hyphens, starting with a letter.',
+  parentMissing: 'The folder to make it in doesn’t exist.',
+  exists: 'A folder with that name is already there.',
+  notMade: 'Couldn’t make that folder. Try again.',
+} as const;
+
 /**
  * Why a chat's canvas will not save its file, for the owner once they are known
  * to be asking (DOR-4442): one sentence per check, never a path. The save
@@ -99,6 +107,11 @@ export const FILE_TOOL_REFUSALS: Readonly<Record<string, FileToolRefusal>> = {
     detail: S.documentUnavailable,
     alsoSays: Object.values(REFUSED_BECAUSE),
   },
+  // Making a folder (`POST /api/directory`, DOR-4978).
+  DIRECTORY_NAME_INVALID: { code: 'invalid_request', detail: DIRECTORY_SENTENCES.nameInvalid },
+  DIRECTORY_PARENT_MISSING: { code: 'not_found', detail: DIRECTORY_SENTENCES.parentMissing },
+  DIRECTORY_EXISTS: { code: 'already_exists', detail: DIRECTORY_SENTENCES.exists },
+  DIRECTORY_NOT_MADE: { code: 'internal_error', detail: DIRECTORY_SENTENCES.notMade },
   FILE_ACTION_FAILED: {
     code: 'internal_error',
     detail: S.readFailed,

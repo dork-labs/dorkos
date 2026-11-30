@@ -192,7 +192,13 @@ describe('GET /api/push/subscriptions', () => {
     // is a different question with a different answer.
     const res = await request(
       fixtureTarget.mount(
-        buildApp({ user: { userId: 'u1', credential: 'api-key' } as unknown as RequestUser })
+        buildApp({
+          user: {
+            userId: 'u1',
+            credential: 'api-key',
+            credentialId: 'key-1',
+          } as unknown as RequestUser,
+        })
       )
     ).get('/api/push/subscriptions');
 

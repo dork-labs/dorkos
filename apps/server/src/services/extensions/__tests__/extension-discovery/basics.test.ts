@@ -181,7 +181,7 @@ describe('ExtensionDiscovery', () => {
         // `ensureCoreExtensions` deletes such a link before staging, but that runs
         // once at boot. `ExtensionManager.reload()` calls exactly the `discover()`
         // below with NO re-staging, and it is reachable from `POST
-        // /api/extensions/reload` and the `reload_extensions` tool — so this is the
+        // /api/extensions/rescans` and the `reload_extensions` tool — so this is the
         // window the boot-time repair does not cover.
         const staged = path.join(dorkHome, 'extensions', 'marketplace');
         await writeManifest(staged, { id: 'marketplace', name: 'Marketplace', version: '1.0.0' });

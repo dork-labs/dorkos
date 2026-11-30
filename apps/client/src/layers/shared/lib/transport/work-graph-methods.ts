@@ -20,7 +20,7 @@ export function createWorkGraphMethods(baseUrl: string) {
   return {
     async getChatTree(chatId: string, query: ChatTreeQuery = {}): Promise<ChatTree> {
       const answer = await api.call('work-graph.chat_tree', {
-        path: { id: chatId },
+        path: { sessionId: chatId },
         query: { cursor: query.cursor },
       });
       return ChatTreeSchema.parse(answer);
@@ -36,7 +36,7 @@ export function createWorkGraphMethods(baseUrl: string) {
 
     async getChatWork(chatId: string, query: ChatWorkQuery = {}): Promise<WorkPage> {
       const answer = await api.call('work-graph.chat_work', {
-        path: { id: chatId },
+        path: { sessionId: chatId },
         query: { kind: query.kind, children: query.children, cursor: query.cursor },
       });
       return WorkPageSchema.parse(answer);

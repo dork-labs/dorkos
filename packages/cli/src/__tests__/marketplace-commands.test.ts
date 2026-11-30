@@ -161,7 +161,7 @@ describe('runMarketplaceRemove', () => {
 
     expect(code).toBe(0);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain('/api/marketplace/sources/dorkos-community');
+    expect(url).toMatch(/\/api\/marketplace\/sources\?name=dorkos-community$/);
     expect(init.method).toBe('DELETE');
 
     const allLogs = logSpy.mock.calls.map((c) => String(c[0])).join('\n');

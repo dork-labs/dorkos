@@ -200,6 +200,11 @@ describe('GET /api/workspaces/disk-checkouts', () => {
       branch: 'scan',
       readable: true,
     });
+    expect(res.body.nextCursor).toBeNull();
+    const refused = await request(fixtureTarget.mount(app))
+      .get('/api/workspaces/disk-checkouts')
+      .query({ cursor: 'bm9wZQ' });
+    expect(refused.status).toBe(400);
   });
 
   it('is not swallowed by the /:id route', async () => {
