@@ -91,10 +91,12 @@ const ALWAYS_ON = 'always on';
  */
 function creatorOf(context: CapabilityHandlerContext): ExtensionCreatorResolver | undefined {
   if (context.mcpServer !== 'in-session') return undefined;
-  const { sessionId, identity, sessionTurnFacts } = context;
+  const { sessionId, identity, agentIdentityPresented, sessionTurnFacts } = context;
   return () => ({
     ...(sessionId ? { sessionId } : {}),
     ...(identity ? { agentPath: identity.agentPath } : {}),
+    // Presented but not verified: never trusted with a folder, never approves (C9b-7).
+    ...(agentIdentityPresented === true && !identity ? { unverified: true, outsider: true } : {}),
     // Absent facts read as not Full and held, never as more (Security S2).
     ...(sessionTurnFacts?.chosenFull === true ? { chosenFull: true } : {}),
     ...(sessionTurnFacts && !sessionTurnFacts.ceilinged ? {} : { ceilinged: true }),

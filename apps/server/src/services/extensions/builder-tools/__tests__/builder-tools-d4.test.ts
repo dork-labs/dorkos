@@ -270,6 +270,26 @@ describe('the mini app builder tools beside one another (D4)', () => {
       expect(opts.approveIfTrusted).toBe(false);
     });
 
+    it('creates nothing for an agent that was presented but not verified, even at Full', async () => {
+      manager.createExtension.mockClear();
+      const result = await invokeCapabilityAsMcpResult(
+        registry,
+        'extensions.create_extension',
+        { name: 'card', scope: 'global' },
+        {
+          sessionId: 'ses-clean',
+          agentIdentityPresented: true,
+          mcpServer: 'in-session',
+          sessionTurnFacts: atFull,
+        }
+      );
+      expect(manager.createExtension).not.toHaveBeenCalled();
+      expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
+        status: 'not_created',
+        reason: 'agent_unverified',
+      });
+    });
+
     it('never approves anything created over /mcp, which cannot carry the session facts', async () => {
       const opts = await create({ ...inSession('ses-clean'), mcpServer: 'external' });
       expect(opts.approveIfTrusted).toBe(false);

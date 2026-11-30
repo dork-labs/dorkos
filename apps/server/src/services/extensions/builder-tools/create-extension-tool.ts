@@ -31,6 +31,8 @@ export type ExtensionCreatorResolver = () => {
   chosenFull?: boolean;
   /** Set when neither the calling session nor a verified agent is known: an outsider's turn. */
   outsider?: boolean;
+  /** Set when an agent identity was presented but DorkOS could not verify it. */
+  unverified?: boolean;
 };
 
 /**
@@ -89,6 +91,16 @@ export function createCreateExtensionHandler(
       // The creating agent's folder: its extension is created there, and keeps
       // path trust only while it runs separately inside it (DOR-3068).
       const creator = resolveCreator?.();
+      // An agent DorkOS could not verify has no folder it may be trusted with, and the scope
+      // argument must not stand in for one: nothing is created and nothing approves (C9b-7).
+      if (creator?.unverified === true) {
+        return jsonContent({
+          status: 'not_created',
+          reason: 'agent_unverified',
+          message:
+            "DorkOS couldn't confirm which agent is asking, so it created nothing. Try again.",
+        });
+      }
       const agentPath = creator?.agentPath;
       // A turn whose file tools may not write the agent's own folder (DOR-4851) gets the rule and
       // the route that works instead: a copy made there now could never be changed this turn,
