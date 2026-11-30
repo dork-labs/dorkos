@@ -118,7 +118,7 @@ describe('ExternalMcpCard', () => {
     expect(screen.getByText('Disabled')).toBeInTheDocument();
   });
 
-  it('points to Security API keys for authentication in the user-keys (login-on) state', async () => {
+  it('points to Security programs for authentication in the user-keys (login-on) state', async () => {
     // Purpose: with login on, the local token is inactive and the card shows the
     // existing personal-API-key guidance instead of a token.
     const user = userEvent.setup();
@@ -282,33 +282,44 @@ describe('ExternalMcpCard', () => {
     expect(await screen.findByText('dork_mcp_local_test')).toBeInTheDocument();
   });
 
-  it('sends other devices to API keys when login is on (QA S2)', async () => {
+  it('sends other devices to programs when login is on (QA S2)', async () => {
     const user = userEvent.setup();
     const { Wrapper } = createWrapper();
     render(<ExternalMcpCard mcp={LOCAL_TOKEN_MCP} authEnabled={true} />, { wrapper: Wrapper });
     await expandCard(user);
     expect(screen.getByText(/Other devices need a personal API key\./)).toBeInTheDocument();
     expect(
-      screen.queryByText('Turn on "Ask for a password" in Login & security, then create a key.')
+      screen.queryByText('Turn on "Ask for a password" in Login & security, then make a program.')
     ).not.toBeInTheDocument();
     await user.click(
-      screen.getByRole('button', { name: 'Create one in Login & security → API keys.' })
+      screen.getByRole('button', { name: 'Make one in Login & security → Programs.' })
     );
     expect(setTabSpy).toHaveBeenCalledWith('security');
   });
 
-  it('says login comes first when it is off, linking to Login & security (QA S2)', async () => {
+  it('sends other devices to programs with login off once there is an owner (DOR-5313)', async () => {
+    const user = userEvent.setup();
+    const { Wrapper } = createWrapper();
+    render(<ExternalMcpCard mcp={LOCAL_TOKEN_MCP} authEnabled={false} ownerExists />, {
+      wrapper: Wrapper,
+    });
+    await expandCard(user);
+    await user.click(
+      screen.getByRole('button', { name: 'Make one in Login & security → Programs.' })
+    );
+    expect(setTabSpy).toHaveBeenCalledWith('security');
+  });
+
+  it('says login comes first when it is off and there is no owner (QA S2)', async () => {
     const user = userEvent.setup();
     const { Wrapper } = createWrapper();
     render(<ExternalMcpCard mcp={LOCAL_TOKEN_MCP} authEnabled={false} />, { wrapper: Wrapper });
     await expandCard(user);
     expect(screen.getByText(/Other devices need a personal API key\./)).toBeInTheDocument();
-    expect(
-      screen.queryByText('Create one in Login & security → API keys.')
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Make one in Login & security → Programs.')).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', {
-        name: 'Turn on "Ask for a password" in Login & security, then create a key.',
+        name: 'Turn on "Ask for a password" in Login & security, then make a program.',
       })
     );
     expect(setTabSpy).toHaveBeenCalledWith('security');

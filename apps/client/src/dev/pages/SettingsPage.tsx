@@ -2,7 +2,7 @@ import { PlaygroundPageLayout } from '../PlaygroundPageLayout';
 import { SETTINGS_SECTIONS } from '../playground-registry';
 import { SettingsShowcases } from '../showcases/SettingsShowcases';
 import { RemoteAccessShowcases } from '../showcases/RemoteAccessShowcases';
-import { ApiKeysShowcases } from '../showcases/ApiKeysShowcases';
+import { ProgramsShowcases } from '../showcases/ProgramsShowcases';
 import { TeamBoardShowcases } from '../showcases/TeamBoardShowcases';
 import { KeepAwakeShowcases } from '../showcases/KeepAwakeShowcases';
 import { CompanyCertificatesShowcases } from '../showcases/CompanyCertificatesShowcases';
@@ -23,7 +23,7 @@ export function SettingsPage() {
       <CreditsOfferShowcases />
       <SettingsShowcases />
       <RemoteAccessShowcases />
-      <ApiKeysShowcases />
+      <ProgramsShowcases />
       <TeamBoardShowcases />
       <KeepAwakeShowcases />
       <CompanyCertificatesShowcases />

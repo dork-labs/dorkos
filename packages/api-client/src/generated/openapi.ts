@@ -8134,7 +8134,7 @@ export interface paths {
         put?: never;
         /**
          * Dispatch a generative-UI widget agent action
-         * @description A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). Unlike the message trigger (which queues instead), this route answers 409 `session_locked` while the agent is still PRODUCING a turn: a widget click is not a person's words waiting to be said, so it is refused rather than queued. A click that lands after the turn ended is accepted, even if the runtime is still closing that turn's stream behind it.
+         * @description A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). The click is saved once per `eventId` (minted by the app per click, else by the server per request), so a retried request starts one turn. While the agent is still working, the click waits for its turn to end, for a few minutes at most; past that it is dropped rather than run against a later turn. It never waits in the composer as a queued message.
          */
         post: operations["sessions.createUiAction"];
         delete?: never;
@@ -14764,7 +14764,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -15840,6 +15840,7 @@ export interface components {
             };
             widgetTitle?: string;
             cwd?: string;
+            eventId?: string;
         };
         McpAppResourceResponse: {
             mimeType: string;
@@ -40155,6 +40156,8 @@ export interface operations {
                             createdAt: string;
                             /** @description When the key stops working, or null for never. */
                             expiresAt: string | null;
+                            /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                            lastUsedRemotelyAt?: string | null;
                         }[];
                         /** @description Pass as `cursor` for the next page; null on the last one. */
                         nextCursor: string | null;
@@ -40348,6 +40351,8 @@ export interface operations {
                         createdAt: string;
                         /** @description When the key stops working, or null for never. */
                         expiresAt: string | null;
+                        /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                        lastUsedRemotelyAt?: string | null;
                         /**
                          * @description The key, shown this once and never again. Send it as `Authorization: Bearer <key>`.
                          * @example <shown once>
@@ -40668,6 +40673,8 @@ export interface operations {
                         createdAt: string;
                         /** @description When the key stops working, or null for never. */
                         expiresAt: string | null;
+                        /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                        lastUsedRemotelyAt?: string | null;
                     };
                 };
             };
@@ -62496,15 +62503,6 @@ export interface operations {
             };
             /** @description Session not found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Session is running a turn (locked) */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

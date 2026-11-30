@@ -15,7 +15,7 @@ import {
 import { useConfig, useIsHub, useUpdateConfig } from '@/layers/entities/config';
 import { OwnerSetupScreen } from './OwnerSetupScreen';
 import { OwnerSignInScreen } from './OwnerSignInScreen';
-import { ApiKeysSection } from './ApiKeysSection';
+import { ProgramsSection } from './ProgramsSection';
 import { SignedInDevicesSection } from './SignedInDevicesSection';
 import { OwnerFactorsSection } from './OwnerFactorsSection';
 import { useCurrentUser, useSignOut } from '../model/use-auth-session';
@@ -28,7 +28,7 @@ type EnableStep = { kind: 'create' } | { kind: 'sign-in'; email: string };
  * login. Other devices always need a password (ADR 261015-125850); the one
  * switch here is "Ask for a password on this computer too" (`auth.enabled`).
  * Progressive disclosure: signed out, only the switch shows (no sign-out, no
- * API keys). Turning it on creates the owner account when there is none, or
+ * programs). Turning it on creates the owner account when there is none, or
  * asks the existing owner to sign in when there is one, and flips
  * `auth.enabled` only after that succeeds. An install
  * with an owner used to get the create form, which can only fail there
@@ -144,16 +144,13 @@ export function SecurityPanel() {
 
       {/* Keys outlive the login flag, so this card must too (DOR-1885). Turning
           "Ask for a password on this computer too" off deletes no key, ends no session and stops nothing
-          working — `/api/config` still reports `authSource: 'user-keys'` and
-          `/mcp` still accepts every one of them. Gating the card on
-          `authEnabled` therefore hid live credentials the owner could neither
-          see nor revoke. It is gated on a SESSION instead, which is exactly when
-          `/api/auth/api-key/*` answers: signed out, those endpoints 401, and a
-          card that can only fail is worse than no card. */}
-      {(authEnabled || currentUser) && (
+          working. A key needs an owner, so the card shows once there is one: the
+          person at this computer reads `/api/programs` with no session, and a
+          change asks for the owner's password there (DOR-5313). */}
+      {(authEnabled || currentUser || ownerEmail) && (
         <FieldCard>
           <FieldCardContent>
-            <ApiKeysSection loginRequired={authEnabled} />
+            <ProgramsSection loginRequired={authEnabled} />
           </FieldCardContent>
         </FieldCard>
       )}

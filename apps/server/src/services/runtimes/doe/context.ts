@@ -131,7 +131,10 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
   // line matches the list (member-checks §7.4).
   const identity =
     options.hostConnected && options.agentPath
-      ? await runtimeFacts().describeAgent(options.agentPath)
+      ? // A failed lookup reads as an agent nobody verified, as it always did here.
+        await runtimeFacts()
+          .describeAgent(options.agentPath)
+          .catch(() => undefined)
       : undefined;
   const visibility = options.hostConnected
     ? await resolveToolVisibilityFor(

@@ -73,7 +73,6 @@
       "apps/client/src/layers/features/approvals/ui/ApprovalSubject.tsx": 1,
       "apps/client/src/layers/features/ask/ui/ApprovalPrompt.tsx": 1,
       "apps/client/src/layers/features/ask/ui/AskCard.tsx": 2,
-      "apps/client/src/layers/features/auth/ui/ApiKeysSection.tsx": 5,
       "apps/client/src/layers/features/auth/ui/DorkOSSignInScreen.tsx": 1,
       "apps/client/src/layers/features/auth/ui/LoginScreen.tsx": 1,
       "apps/client/src/layers/features/auth/ui/OwnerFactorsSection.tsx": 4,
