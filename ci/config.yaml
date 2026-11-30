@@ -75,17 +75,17 @@ tag_gate:
 # reads one of these secrets without naming its environment. Names and
 # settings only, never values.
 #
-# `prevent_self_review` is false on all three for the pilot: Dorian is both
-# the one who dispatches a release and its only reviewer, and with it on he
-# could not approve his own run. It becomes true on `release` and
-# `release-mirrors` once DOR-4036's approver account is the reviewer, so whoever
-# starts a run can never approve it.
+# `release` and `release-mirrors` have had no reviewer since 2026-11-30
+# (Dorian's call): a release run goes straight through, and the lock is the
+# main-only ref plus the tag and release-branch rulesets. With no reviewer rule
+# `prevent_self_review` is off on all three. If a reviewer comes back, list it
+# here and decide `prevent_self_review` with it (DOR-4036).
 secret_environments:
   # Signing: main's own copy of desktop-release.yml, dispatched on main. Never
   # a tag or another branch: those run their own copy of the workflow.
   - name: release
-    reviewers: [doriancollier]
-    prevent_self_review: false # true once DOR-4036's approver account is the reviewer
+    reviewers: []
+    prevent_self_review: false
     refs:
       - { name: main, type: branch }
     secrets:
@@ -96,8 +96,8 @@ secret_environments:
   # Publishing to Docker Hub and the Homebrew tap: main's own copy of
   # publish-docker.yml and update-homebrew.yml, dispatched on main.
   - name: release-mirrors
-    reviewers: [doriancollier]
-    prevent_self_review: false # true once DOR-4036's approver account is the reviewer
+    reviewers: []
+    prevent_self_review: false
     refs:
       - { name: main, type: branch }
     secrets:

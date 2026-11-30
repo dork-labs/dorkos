@@ -79,11 +79,12 @@ name: Desktop Release
 #     no environment, so the run waits for nobody.
 #
 # The signing secrets live only in the `release` environment, which deploys
-# only `main` and needs Dorian's approval; build-macos alone names it. Each job
+# only `main` and has no reviewer (removed 2026-11-30 on Dorian's word);
+# build-macos alone names it. Each job
 # also refuses, as its first step, any run that is not main's copy of this file
 # dispatched on main. That check, and the job-level `if:`s the census reads
 # (tag_gate in ci/config.yaml), are defense in depth. The lock on the
-# certificate is the environment's reviewer (DOR-4036) and the tag and
+# certificate is the environment's main-only rule and the tag and
 # release-branch rulesets.
 #
 # It never creates a release, rewrites its notes, or moves a tag.
