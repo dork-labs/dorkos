@@ -30,12 +30,6 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { registerCapabilitiesAsMcpTools } from '../../external-mcp/capability-mcp-tools.js';
 import { createCapabilityMcpClient } from '../../../runtimes/claude-code/mcp-tools/__tests__/capability-mcp-client.js';
-import {
-  gateHandRegisteredMcpTools,
-  gatedToolRegistrar,
-  type SdkMcpTool,
-} from '../../mcp-tool-gate.js';
-import { createPrivateSpaceDirectory } from '../../member-checks/private-space-directory.js';
 import { env } from '../../../../env.js';
 import { createCapabilityAuthorityBinding } from '../../../connectors/principal/capability-authority-binding.js';
 import { toolRefusalProblem } from '../../../../routes/capability-refusals.js';
@@ -322,91 +316,6 @@ describe('the member gate in registry.invoke', () => {
     expect(seen).toHaveLength(0);
   });
 
-  it('§7.4: a hand tool meets the gate in runGate, and is refused the same way', async () => {
-    // Purpose: fails if a hand-registered tool went around the member gate.
-    setMemberDirectory(answering(GUEST).directory);
-    const ran: string[] = [];
-    // The last hand tool in the shared tier table (C9b): the guest fixture refuses every tier.
-    const probe: SdkMcpTool = {
-      name: 'session_start',
-      description: 'probe',
-      inputSchema: {},
-      handler: async () => {
-        ran.push('session_start');
-        return { content: [{ type: 'text' as const, text: '{"ok":true}' }] };
-      },
-    };
-    const [tool] = gateHandRegisteredMcpTools([probe], async () => ({ identity: AGENT }));
-    expect(refusalOf(await tool!.handler({}, {}))).toEqual(REFUSED);
-    expect(ran).toEqual([]);
-  });
-
-  /** The real private-space directory in a posture, recording every member it answers. */
-  const recording = (login: boolean) => {
-    const answers: unknown[] = [];
-    const real = createPrivateSpaceDirectory({
-      ownerAccountId: () => 'account-owner',
-      ownerExists: () => true,
-      loginOn: () => login,
-    });
-    const directory: MemberDirectory = {
-      ...real,
-      memberOf: (caller, space, access) => {
-        const answer = real.memberOf(caller, space, access);
-        answers.push(answer);
-        return answer;
-      },
-    };
-    return { directory, answers };
-  };
-  const SAME_CALLER = [
-    {
-      name: 'login on, the owner signed in by key, no agent',
-      login: true,
-      facts: { userId: 'account-owner' },
-      member: OWNER,
-    },
-    {
-      name: 'login off, a token that did not verify',
-      login: false,
-      facts: { agentIdentityPresented: true },
-      member: { notAMember: true, refusal: 'AGENT_IDENTITY_UNVERIFIED' },
-    },
-  ];
-
-  it.each(SAME_CALLER)(
-    '§6.2: a hand tool and a capability get the same member for one caller: $name',
-    async ({ login, facts, member }) => {
-      // Purpose: fails if a hand tool's caller lost a fact the same surface hands a capability,
-      // so the gate answered one person two ways (and marked the audit line differently).
-      const { directory, answers } = recording(login);
-      setMemberDirectory(directory);
-      // A capability, with the facts the outside server hands it.
-      await registry(() => ({ private: true }))
-        .invoke('probe.act', {}, facts)
-        .catch(() => undefined);
-      // The same caller's hand tool on the outside server.
-      const server = new McpServer({ name: 'dorkos', version: '0.0.0' });
-      gatedToolRegistrar(server, undefined, new Set(), facts).registerTool(
-        'session_start',
-        { description: 'probe', inputSchema: {} },
-        async () => ({ content: [{ type: 'text' as const, text: '{"ok":true}' }] })
-      );
-      const client = new Client({ name: 'test', version: '0.0.0' });
-      const [a, b] = InMemoryTransport.createLinkedPair();
-      await Promise.all([client.connect(a), server.connect(b)]);
-      await client.callTool({ name: 'session_start', arguments: {} });
-      await client.close();
-      // And in session, where the context resolver hands the same facts to both halves.
-      const probe: SdkMcpTool = {
-        name: 'session_start',
-        description: 'probe',
-        inputSchema: {},
-        handler: async () => ({ content: [{ type: 'text' as const, text: '{"ok":true}' }] }),
-      };
-      const [tool] = gateHandRegisteredMcpTools([probe], async () => facts);
-      await tool!.handler({}, {});
-      expect(answers).toEqual([member, member, member]);
-    }
-  );
+  // The hand-tool rows (§7.4, §6.2) went with the last hand tool (C9b): every tool meets the
+  // member gate in registry.invoke, pinned above.
 });

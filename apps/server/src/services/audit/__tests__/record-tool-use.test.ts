@@ -92,11 +92,11 @@ describe('recordToolUse', () => {
   });
 
   it.each([
-    // A hand tool: Doe's own are read off the hand table, whose last tool is `session_start` (C9b).
+    // Spelled by prefix. Doe's own were read off the hand table, empty since C9b; C9b-10 has
+    // Doe ask the registry instead.
     ['claude-code', 'mcp__dorkos__session_start', 'dorkos_session_start'],
     ['codex', 'mcp__dorkos__session_start', 'dorkos_session_start'],
     ['opencode', 'dorkos_session_start', 'mcp__dorkos__session_start'],
-    ['doe', 'session_start', 'dorkos_session_start'],
   ])(
     "skips DorkOS's own tools as %s spells them, and only that spelling",
     async (runtime, own, other) => {
