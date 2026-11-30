@@ -157,7 +157,7 @@ export class RoomReactions {
     // anybody can reach this line — and a retraction leaves the entry with
     // nothing on it, which is not an answer to anything. A person's reaction
     // marks nothing, because a claim belongs to an agent.
-    if (reacted) this.triggers.noteDeliberateReaction(roomId, viewerAuthorId);
+    if (reacted) this.triggers.noteDeliberateReaction(roomId, viewerAuthorId, entryId);
     this.publisher.publishReactions(roomId, entryId);
     return { reacted, frequents: this.reactions.frequents(viewerAuthorId) };
   }

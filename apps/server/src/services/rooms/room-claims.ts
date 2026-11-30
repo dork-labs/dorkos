@@ -155,6 +155,11 @@ export interface ActiveClaim {
    */
   reactedViaTool: boolean;
   /**
+   * The run chain of a trigger's turn (T10b-2): what it answers with is saved under it
+   * (`turn-answers.ts`), so the room's line is read from what it did. Absent on an aside.
+   */
+  chainId?: string;
+  /**
    * The session this turn is actually running on, once the runtime has named it.
    *
    * **Deliberately reported rather than taken at claim time.** The room binds a

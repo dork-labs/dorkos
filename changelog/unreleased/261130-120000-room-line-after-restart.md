@@ -1,0 +1,3 @@
+### Fixed
+
+- When DorkOS restarts while an agent is answering in a room, the room now says so: "DorkOS restarted while Ana was working here, so Ana couldn’t finish answering." Before, the room stayed silent. You will also see this line after an update that restarts DorkOS while an agent is mid-answer. If the agent had already answered, the room adds nothing. A room line that was due when DorkOS stopped, such as one saying an agent read a question and did not reply, now appears after the restart instead of being lost.

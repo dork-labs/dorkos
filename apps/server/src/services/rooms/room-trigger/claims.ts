@@ -18,6 +18,7 @@ import { ACTIVITY_FANOUT_THROTTLE_MS } from '../../session/index.js';
 import {
   DISPATCH_OUTCOMES,
   PRESENCE_OUTCOMES,
+  agentKey,
   type ActiveClaim,
   type ClaimOutcome,
 } from '../room-claims.js';
@@ -391,4 +392,52 @@ export function publishPresence(
     // nothing durable to explain them — see {@link PRESENCE_OUTCOMES}.
     ...(outcome ? { outcome } : {}),
   });
+}
+
+/**
+ * A turn answered: the claim's mark for this process, and the answer saved under the turn's
+ * run chain (T10b-2), which the room's line reads. A claim with no chain (an aside) is marked
+ * only. A post saves its own stamp in its own write (`room-posting.ts`).
+ *
+ * @param self - The dispatcher.
+ * @param key - The `(room, agent)` claim key.
+ * @param how - How it answered.
+ * @param refId - The entry it reacted to, or the private message.
+ * @param claim - The claim it must still be, when the caller held it earlier.
+ */
+export function noteAnswered(
+  self: RoomTriggerDispatcher,
+  key: string,
+  how: 'reaction' | 'private',
+  refId: string,
+  claim = self.claimed.get(key)
+): void {
+  if (!claim || self.claimed.get(key) !== claim) return;
+  claim.reactedViaTool = true;
+  if (claim.chainId === undefined) return;
+  const stamp = { chainId: claim.chainId, roomId: claim.roomId, authorId: claim.authorId };
+  self.deps.store.turnAnswers.stamp({ ...stamp, how, refId });
+}
+
+/**
+ * The body of {@link RoomTriggerDispatcher.privateAnswerMark}, which documents it.
+ *
+ * @param self - The dispatcher.
+ * @param sessionId - The sending chat.
+ * @param agentPath - The sending agent.
+ */
+export function privateAnswerMark(
+  self: RoomTriggerDispatcher,
+  sessionId: string,
+  agentPath: string
+): ((messageId: string) => void) | undefined {
+  let key = [...self.claimed].find(([, held]) => held.sessionId === sessionId)?.[0];
+  if (key === undefined) {
+    const seat = self.deps.store.sessionLedger.bindingForSession(sessionId);
+    if (seat) key = agentKey(seat.roomId, seat.authorId);
+  }
+  const claim = key === undefined ? undefined : self.claimed.get(key);
+  // Defence in depth: a session is one agent's seat, so this never discriminates today.
+  if (key === undefined || claim === undefined || claim.agentPath !== agentPath) return undefined;
+  return (messageId) => noteAnswered(self, key, 'private', messageId, claim);
 }

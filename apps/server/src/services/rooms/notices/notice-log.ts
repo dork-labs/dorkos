@@ -52,6 +52,7 @@ import {
   buildBusyNotice,
   buildHaltedNotice,
   buildTurnFailedNotice,
+  type TurnCut,
   buildSlotWaitNotice,
   buildWaitingNotice,
   BUSY_CONTEXTS,
@@ -113,7 +114,8 @@ export interface RoomNoticeWriter {
     roomId: string,
     body: RoomEntryBody,
     cascade: CascadeStamp,
-    replyTo?: string
+    replyTo?: string,
+    sourceKey?: string
   ): RoomEntry;
 }
 
@@ -203,6 +205,10 @@ export interface SilenceContext {
    * understand, and the log records the detail on every failure.
    */
   failure?: TurnFailure;
+  /** For a `failed` reason: the turn was cut before it finished, as its saved record says. */
+  cut?: TurnCut;
+  /** The one key the line is written under (`room-outcome:<chainId>`), so two writers write it once. */
+  sourceKey?: string;
 }
 
 /**
@@ -468,7 +474,7 @@ export class RoomNoticeLog {
     // rather than what was intended: a notice the room could not write (an
     // archive between the post and the notice) leaves the person as uninformed
     // as a damped one, and the line has to say so.
-    const written = this.writeNotice(room, entry, agent.authorId, body);
+    const written = this.writeNotice(room, entry, agent.authorId, body, context.sourceKey);
     record(written ? 'shown' : 'silent');
     if (written) {
       // Recorded even when it was never consulted. A failure that writes
@@ -664,6 +670,7 @@ export class RoomNoticeLog {
    * @param authorId - Who the notice is about, for the failure log. `null` when
    *   it is about the room rather than a member.
    * @param body - The notice copy.
+   * @param sourceKey - The one key it is written under, when it has one.
    * @returns `false` when the write failed, so no caller records a line the
    *   room never got.
    */
@@ -671,7 +678,8 @@ export class RoomNoticeLog {
     room: Room,
     entry: RoomEntry,
     authorId: string | null,
-    body: RoomEntryBody
+    body: RoomEntryBody,
+    sourceKey?: string
   ): boolean {
     // Reported where the exchange happened. A refusal at the channel's top
     // level, about a back-and-forth three replies deep inside a thread, is a
@@ -679,6 +687,7 @@ export class RoomNoticeLog {
     return this.write(room.id, body, authorId, {
       cascade: { root: entry.cascadeRoot, depth: entry.cascadeDepth },
       ...(entry.threadRootEntryId !== null ? { replyTo: entry.threadRootEntryId } : {}),
+      ...(sourceKey !== undefined ? { sourceKey } : {}),
     });
   }
 
@@ -697,16 +706,17 @@ export class RoomNoticeLog {
    *   the room rather than a member.
    * @param where.cascade - The cascade to stamp it with.
    * @param where.replyTo - The thread it belongs under, when it belongs in one.
+   * @param where.sourceKey - The one key it is written under, when it has one.
    * @returns `false` when the write failed.
    */
   private write(
     roomId: string,
     body: RoomEntryBody,
     about: string | null,
-    where: { cascade: CascadeStamp; replyTo?: string }
+    where: { cascade: CascadeStamp; replyTo?: string; sourceKey?: string }
   ): boolean {
     try {
-      this.deps.writer.postNotice(roomId, body, where.cascade, where.replyTo);
+      this.deps.writer.postNotice(roomId, body, where.cascade, where.replyTo, where.sourceKey);
       return true;
     } catch (err) {
       // Refusals are evaluated synchronously inside `post`, so a throw here
@@ -926,6 +936,7 @@ export class RoomNoticeLog {
    * @param dispatchId - The turn this belongs to, for the refusal log.
    * @param namedDirectly - This message named the agent by a string no stored
    *   mention records — see {@link SilenceContext.namedDirectly}.
+   * @param sourceKey - The one key the line is written under, as {@link SilenceContext.sourceKey}.
    * @returns Whether a line was written, so a caller can count near-misses.
    */
   reportDeclined(
@@ -933,7 +944,8 @@ export class RoomNoticeLog {
     entry: RoomEntry,
     agent: NoticeSubject,
     dispatchId: string | null,
-    namedDirectly = false
+    namedDirectly = false,
+    sourceKey?: string
   ): boolean {
     if (!directlyAsked(this.deps.authors, room, entry, agent.authorId, namedDirectly)) return false;
     const key = cascadeNoticeKey(room.id, entry.cascadeRoot, agent.authorId);
@@ -955,7 +967,8 @@ export class RoomNoticeLog {
       room,
       entry,
       agent.authorId,
-      buildAgentDeclinedNotice(agent.displayName, agent.authorId)
+      buildAgentDeclinedNotice(agent.displayName, agent.authorId),
+      sourceKey
     );
     record(written ? 'shown' : 'silent');
     if (written) remember(this.noticedDeclines, key);
@@ -1120,13 +1133,14 @@ const SILENCE_BODIES: Record<
   (agent: NoticeSubject, context: SilenceContext & { busyWith: BusyContext }) => RoomEntryBody
 > = {
   busy: (agent, { busyWith }) => buildBusyNotice(agent.displayName, agent.authorId, busyWith),
-  failed: (agent, { outOfUsageUntil, failure, noOtherAccount }) =>
+  failed: (agent, { outOfUsageUntil, failure, noOtherAccount, cut }) =>
     buildTurnFailedNotice(
       agent.displayName,
       agent.authorId,
       outOfUsageUntil,
       failure?.refusal,
-      noOtherAccount
+      noOtherAccount,
+      cut
     ),
   gone: (agent) => buildAgentGoneNotice(agent.displayName, agent.authorId),
   left: (agent) => buildAgentLeftNotice(agent.displayName, agent.authorId),

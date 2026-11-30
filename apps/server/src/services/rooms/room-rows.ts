@@ -94,6 +94,8 @@ export interface NewRoomEntry {
    * this column existed.
    */
   dispatchId?: string | null;
+  /** The key a room line is written under, unique per room (`room-outcome:<chainId>`). */
+  sourceKey?: string | null;
   /** The entry this one answers, or null for a top-level entry. */
   parentEntryId: string | null;
   /** The head of this entry's thread, or null when it is top-level. */

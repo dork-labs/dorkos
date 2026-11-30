@@ -544,24 +544,30 @@ export class RoomSystemPosts {
    *   happened inside a thread. A refusal reported at the channel's top level
    *   while the exchange it refused is three replies deep in a thread is a
    *   notice the reader cannot connect to anything (`I3` — a refusal is visible).
+   * @param sourceKey - The one key this line is written under (`room-outcome:<chainId>`): a
+   *   second write under it returns the first entry and writes nothing (§6.4).
    * @returns The committed entry.
    */
   postNotice(
     roomId: string,
     body: RoomEntryBody,
     cascade?: { root: string; depth: number },
-    replyTo?: string
+    replyTo?: string,
+    sourceKey?: string
   ): RoomEntry {
     const room = this.visibility.requireRoom(roomId);
     // Archived means archived for the room's own voice too. `post` has always
     // refused here; a notice that slipped past would let an archived room keep
     // gaining entries, which is the one thing archiving promises it will not do.
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
+    const written = sourceKey ? this.store.turnAnswers.entryByKey(roomId, sourceKey) : null;
+    if (written) return written;
     const id = ulid();
     const entry = this.store.appendEntry({
       roomId,
       id,
       authorId: this.authors.system().id,
+      ...(sourceKey ? { sourceKey } : {}),
       kind: 'notice',
       body,
       mentions: [],

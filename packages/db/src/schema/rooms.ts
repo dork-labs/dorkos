@@ -693,6 +693,13 @@ export const roomEntries = sqliteTable(
     dispatchId: text('dispatch_id'),
 
     /**
+     * The one key a room line is written under, when one is (spec turns-survive-restarts §6.4):
+     * `room-outcome:<chainId>` for a turn's after-turn line. Unique per room where set, so a line
+     * two writers both reach (the turn's frame, and the outbox after a restart) is written once.
+     */
+    sourceKey: text('source_key'),
+
+    /**
      * The turn marks the post was written under (DOR-3036, `specs/turn-marks`): JSON
      * `{ outsider?: true, teammate?: [{ roomId, authorId }] }`, `{}` for a known unmarked turn, and
      * NULL when nobody knows (an unverified caller, a row from before this column). Kept so a
@@ -750,6 +757,9 @@ export const roomEntries = sqliteTable(
       .on(table.roomId, table.timelineBand, table.timelinePos)
       .where(sql`"timeline_band" IS NOT NULL`),
     uniqueIndex('room_entries_room_id_entry_id_unique').on(table.roomId, table.id),
+    uniqueIndex('room_entries_room_source_key_unique')
+      .on(table.roomId, table.sourceKey)
+      .where(sql`"source_key" IS NOT NULL`),
     // "Which room holds this message?" from its id alone, the one entry read that names no
     // room: a `dork:entry:<id>` link carries only the id (DOR-5046, DOR-5196). The unique
     // index above leads with `room_id`, so without this one the planner (no statistics,
@@ -1264,4 +1274,29 @@ export const canvasDocuments = sqliteTable(
       table.lastTouchedAt
     ),
   ]
+);
+
+/**
+ * What a room turn put in front of a reader, by the run chain that wrote it
+ * (spec `turns-survive-restarts` §3.10, T10b-2): a post, a reaction that landed,
+ * or an accepted private message from the turn's chat. The room's after-turn
+ * line reads these, so a turn a restart cut, or one whose line the next boot
+ * writes, is judged by what it did rather than by marks kept in memory. Read by
+ * chain, so a post in a first attempt counts for the attempt that continues it.
+ */
+export const roomTurnAnswers = sqliteTable(
+  'room_turn_answers',
+  {
+    /** The run chain (`turn_runs.chain_id`) whose turn answered. */
+    chainId: text('chain_id').notNull(),
+    roomId: text('room_id').notNull(),
+    /** The agent member that answered. */
+    authorId: text('author_id').notNull(),
+    /** `post`, `reaction` or `private`. */
+    how: text('how', { enum: ['post', 'reaction', 'private'] }).notNull(),
+    /** The entry, the entry reacted to, or the private message. */
+    refId: text('ref_id').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.chainId, table.how, table.refId] })]
 );

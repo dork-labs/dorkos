@@ -230,7 +230,8 @@ export async function letGo(
   if (!chosen) return { kind: 'nothing', why: 'nothing_to_answer' };
   pickSiblings(self, room, run.id);
   self.comingUp.delete(run.id);
-  const claimed = claimPicked(self, collection, chosen, self.line?.get(run.id)?.sessionId ?? seat);
+  const sessionId = self.line?.get(run.id)?.sessionId ?? seat;
+  const claimed = claimPicked(self, collection, chosen, sessionId, run.chainId);
   if (!claimed) return { kind: 'nothing', why: 'refused' };
   const words = deferred<{ input: StartTurnInput; within: <T>(fn: () => T) => T }>();
   const answer = deferred<HandOverNowAnswer>();

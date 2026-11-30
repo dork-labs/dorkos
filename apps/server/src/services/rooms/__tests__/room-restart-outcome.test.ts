@@ -1,0 +1,95 @@
+/**
+ * A room turn's after-turn line from saved facts (T10b-2, spec
+ * turns-survive-restarts §3.10, §6.2): K7 for a room's line, and the line for a
+ * turn a restart cut and nothing carried on.
+ *
+ * A "kill" here is a boot that stops its worker and is dropped with its frame
+ * still open; the next boot runs on the same database.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
+import { RUN_LEASE_MS } from '../../runs/index.js';
+import { gatedRunner, settleUntil } from './room-test-harness.js';
+import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** The room's lines about Ana: notice code and text. */
+function linesAboutAna(w: World, room: RoomWithRoster): Array<{ notice?: string; text: string }> {
+  return w.h.service
+    .listEntries(room.id, w.h.human, { limit: 100 })
+    .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
+    .map((entry) => ({ notice: entry.body.notice, text: entry.body.text }));
+}
+
+/**
+ * Ana is mid-turn on a person's question, in a boot that then dies. `ending`
+ * ends the turn first (its frame never writes the line); `posted` has her post
+ * an answer through the tool before that.
+ */
+async function dieMidTurn(opts: { ending?: 'completed' | 'failed'; posted?: boolean }) {
+  let skew = 0;
+  const clock = (): number => Date.now() + skew;
+  const runner = gatedRunner();
+  const before = boot(runner, { count: 1, runNow: clock });
+  const room = before.rooms[0]!;
+  before.ask(room, '@ana is the build green?');
+  await settleUntil(() => runner.holdsFor(before.ana) === 1, 'Ana mid-turn');
+  if (opts.posted) {
+    before.h.service.postFromTool(room.id, { authorId: before.ana, text: 'Green.' });
+  }
+  const run = before.runOf(room)!;
+  if (opts.ending) before.h.computer!.end(run.id, opts.ending);
+  await hops();
+  // The process dies with the frame open: its worker stops and nothing else runs.
+  before.h.record.worker.stop();
+  const next = (): World => boot(gatedRunner(), { db: before.h.db, rooms: [room], runNow: clock });
+  const after = next();
+  skew += RUN_LEASE_MS + 1_000;
+  await after.h.record.worker.runOnce();
+  await after.h.record.worker.runOnce();
+  await hops();
+  return { room, after, next };
+}
+
+describe('K7: a turn that ended before its frame wrote its line', () => {
+  it('gets one agent_declined on the next boot, and none on the one after', async () => {
+    const { room, after, next } = await dieMidTurn({ ending: 'completed' });
+    expect(linesAboutAna(after, room).map((line) => line.notice)).toEqual(['agent_declined']);
+    after.h.record.worker.stop();
+    const third = next();
+    await third.h.record.worker.runOnce();
+    await hops();
+    expect(linesAboutAna(third, room)).toHaveLength(1);
+  });
+
+  it('gets no line when it had posted its answer', async () => {
+    const { room, after } = await dieMidTurn({ ending: 'completed', posted: true });
+    expect(linesAboutAna(after, room)).toEqual([]);
+  });
+
+  it('gets turn_failed when it broke', async () => {
+    const { room, after } = await dieMidTurn({ ending: 'failed' });
+    expect(linesAboutAna(after, room).map((line) => line.notice)).toEqual(['turn_failed']);
+  });
+});
+
+describe('a turn DorkOS restarted under, carried on by nothing', () => {
+  it('says DorkOS restarted, points at no chat, and never says it ran into a problem', async () => {
+    const { room, after } = await dieMidTurn({});
+    const lines = linesAboutAna(after, room);
+    expect(lines).toEqual([
+      {
+        notice: 'turn_failed',
+        text: 'DorkOS restarted while Ana was working here, so Ana couldn’t finish answering.',
+      },
+    ]);
+  });
+
+  it('says nothing when the cut attempt had already answered', async () => {
+    const { room, after } = await dieMidTurn({ posted: true });
+    expect(linesAboutAna(after, room)).toEqual([]);
+  });
+});

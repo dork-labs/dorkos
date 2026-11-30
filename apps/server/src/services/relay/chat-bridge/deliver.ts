@@ -62,6 +62,7 @@ import { logger } from '../../../lib/logger.js';
 import type { AuthorRecord } from '../../rooms/author-registry.js';
 import {
   bridgeTurnFailedText,
+  turnCutText,
   bridgeWaitingText,
   buildBridgeBlockedNotice,
   buildBridgeUndeliveredNotice,
@@ -789,7 +790,11 @@ export class ChatBridgeDelivery {
    */
   private buildNoticeContent(entry: RoomEntry): string {
     if (entry.body.notice === 'turn_failed') {
-      return bridgeTurnFailedText(this.subjectName(entry));
+      const name = this.subjectName(entry);
+      // A cut turn says the same thing in a chat as in the room (T10b-2).
+      return entry.body.turnCut
+        ? turnCutText(name, entry.body.turnCut)
+        : bridgeTurnFailedText(name);
     }
     if (entry.body.notice === 'awaiting_approval') {
       // `waitingKind` is absent on entries written before it existed, and
