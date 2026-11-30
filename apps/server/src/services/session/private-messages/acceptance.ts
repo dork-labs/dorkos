@@ -154,7 +154,6 @@ export class PrivateSessionMessageAcceptanceService {
         dispatchAttemptId: null,
         dispatchBootEpoch: null,
         dispatchClaimedAt: null,
-        turnStartSeq: null,
         turnStartedAt: null,
         settledAt: null,
         settleOutcome: null,
@@ -377,7 +376,7 @@ export class PrivateSessionMessageAcceptanceService {
         this.adapterFor(receipt.sourceKind).onTurnStarted?.(tx, receipt, seq, now)
       );
       tx.update(sessionMessageAcceptanceReceipts)
-        .set({ state: 'turn_started', turnStartSeq: seq, turnStartedAt: now })
+        .set({ state: 'turn_started', turnStartedAt: now })
         .where(
           and(
             eq(sessionMessageAcceptanceReceipts.id, receiptId),

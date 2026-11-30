@@ -205,7 +205,7 @@ describe('PrivateSessionMessageAcceptanceService', () => {
         .from(sessionMessageAcceptanceReceipts)
         .where(eq(sessionMessageAcceptanceReceipts.id, accepted.receipt.id))
         .get()
-    ).toMatchObject({ state: 'settled', turnStartSeq: 42, settleOutcome: 'completed' });
+    ).toMatchObject({ state: 'settled', settleOutcome: 'completed' });
     const repeated = service.accept(REF);
     expect(repeated.created).toBe(false);
     expect(repeated.queueRecord).toBeUndefined();

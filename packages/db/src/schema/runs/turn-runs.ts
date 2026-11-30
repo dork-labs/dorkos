@@ -38,6 +38,8 @@ export const TURN_RUN_WAIT_REASONS = [
   'machine_full',
   'paused',
   'held_after_restart',
+  'source_deferred',
+  'account_out',
 ] as const;
 
 /** Who opened a run (§4.1). */

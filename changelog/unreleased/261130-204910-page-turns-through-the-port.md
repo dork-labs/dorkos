@@ -3,6 +3,7 @@ covers:
   - 'feat(runs): source_deferred and account_out as wait reasons (DOR-5500)'
   - "feat(runs): a protected receipt starts with its run's own turn reference (DOR-5500)"
   - "feat(runs): a page's events start through the turn port (DOR-5500)"
+  - 'feat(db): turn_runs waits on source_deferred and account_out; receipts drop turn_start_seq (DOR-5500)'
 ---
 
 ### Changed
