@@ -71,13 +71,19 @@ type McpTool = (typeof ACCOUNT_AGENT_TOOL_NAMES)[number];
 /**
  * The calling session and its agent, on the in-session server, as the registry
  * verified them; none on any other surface, which has no turn to be marked.
+ * Every in-session call is asked about its mark, with whatever the context
+ * carries: a call with no session id is still asked by its agent, and one whose
+ * agent did not verify by its session.
  *
  * @param context - What the registry verified about this call.
  */
 function provenanceOf(context: CapabilityHandlerContext): TaskProvenanceResolver | undefined {
-  if (context.mcpServer !== 'in-session' || !context.sessionId) return undefined;
+  if (context.mcpServer !== 'in-session') return undefined;
   const { sessionId, identity } = context;
-  return () => ({ sessionId, ...(identity ? { agentPath: identity.agentPath } : {}) });
+  return () => ({
+    ...(sessionId ? { sessionId } : {}),
+    ...(identity ? { agentPath: identity.agentPath } : {}),
+  });
 }
 
 /**

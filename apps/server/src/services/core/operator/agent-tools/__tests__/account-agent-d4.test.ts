@@ -196,6 +196,21 @@ describe('the account tools and create_agent beside one another (D4)', () => {
     noteRoomTurnWords('ses-marked', false);
   });
 
+  it('asks an in-session call with no session id about its mark, by its agent', async () => {
+    const reach = createCoreToolReach();
+    const asked = vi.fn(() => true);
+    const tools = { ...deps(), coreReach: { ...reach, turnReadOutsideWords: asked } };
+    const registry = composeRegistry(DOMAINS, { logger: noopLogger, operatorDeps: tools });
+    const result = await invokeCapabilityAsMcpResult(
+      registry,
+      'runtimes.read_account_usage',
+      {},
+      { identity: AGENT, mcpServer: 'in-session' }
+    );
+    expect(asked).toHaveBeenCalledWith(undefined, AGENT.agentPath);
+    expect(payloadOf(result)).toMatchObject({ code: 'MARKED_TURN' });
+  });
+
   it('refuses each with nothing wired to reach', async () => {
     const registry = composeRegistry(DOMAINS, { logger: noopLogger, operatorDeps: deps(false) });
     for (const [id, args, code] of [
