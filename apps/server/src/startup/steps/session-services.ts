@@ -11,6 +11,7 @@ import { createComputerTurnPort } from '../../services/session/turn-port/compute
 import { setComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { readTurnAccountFacts } from '../turn-account-facts.js';
 import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
 import { initSeenVersions } from '../../services/session/new-since/seen-versions.js';
@@ -148,6 +149,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       roomSessionPlace: () => refs.roomSessionPlacePort,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      // The accounts a run could use, read here for the space side's account rule (DOR-5190).
+      accountFacts: readTurnAccountFacts,
     })
   );
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).

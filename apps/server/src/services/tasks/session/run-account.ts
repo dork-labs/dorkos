@@ -1,13 +1,12 @@
 /** Account checks before either scheduled dispatch path starts a conversation. */
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import type { ActivityService } from '../../activity/activity-service.js';
-import { logger } from '../../../lib/logger.js';
 import { isRegisteredClaudeAccount } from '../../runtimes/claude-code/claude-config-dir.js';
 import type { RunExecution } from '../execution/resolve-run-execution.js';
+import type { TaskTurns } from '../execution/task-turns.js';
 import { scheduleAccountRefusal } from '../lifecycle/schedule-account-eligibility.js';
 import { emitUnregisteredAccountActivity } from '../run-activity.js';
 import type { TaskStore } from '../task-store.js';
-import { runAccountDecision, type RunAccountReader } from './run-account-fallback.js';
 import { resolveRunSession } from './sticky-session.js';
 
 /** What the scheduler has resolved before checking the account's project rules. */
@@ -18,20 +17,29 @@ interface RunAccountContext {
   execution: RunExecution;
   placement: { cwd: string; agentPath?: string };
   activityService: ActivityService | null;
-  /** Where the run's account and its alternatives are read; a test hands in its own. */
-  readAccounts?: RunAccountReader;
+  /** Where the run's turn starts, which knows whether admission would keep its account. */
+  turns?: TaskTurns;
+}
+
+/** What the check found. */
+export interface RunAccountCheck {
+  /** Why the run may not start, or `null`. */
+  refusal: Error | null;
+  /**
+   * The run must start in this process: its account is out or signed out, so
+   * admission moves it to another account or holds it until one has room
+   * (DOR-5190), and the relay can do neither.
+   */
+  inProcess: boolean;
 }
 
 /**
  * A resumed conversation keeps its account. A replacement, including an owner
  * change, must pass the account's project rules as every new conversation does.
- * Before that, a run whose account is out of usage or signed out moves to
- * another account with room, said on its run row, or fails plainly when its task
- * is pinned to that account (DOR-5097). Report an unregistered account only when
- * its launch hint would be read.
- *
- * @returns Why the run may not start, or `null`. A move rewrites
- *   `execution.settings.accountHint`, which both dispatch paths launch on.
+ * Which account a new conversation runs on, when its own is out or signed out,
+ * is admission's (DOR-5190): it starts on another account with room, said on
+ * its run row, waits for one, or fails plainly when its task is pinned to that
+ * account. Report an unregistered account only when its launch hint would be read.
  */
 export async function checkRunAccount({
   store,
@@ -40,34 +48,28 @@ export async function checkRunAccount({
   execution,
   placement,
   activityService,
-  readAccounts,
-}: RunAccountContext): Promise<Error | null> {
-  if (execution.runtimeType !== 'claude-code') return null;
-  const { hasStarted } = resolveRunSession(store, task, {
+  turns,
+}: RunAccountContext): Promise<RunAccountCheck> {
+  if (execution.runtimeType !== 'claude-code') return { refusal: null, inProcess: false };
+  const { sessionId, hasStarted } = resolveRunSession(store, task, {
     runtimeType: execution.runtimeType,
     agentPath: placement.agentPath,
   });
-  if (hasStarted) return null;
-  const decision = await runAccountDecision(
-    {
-      accountHint: execution.settings.accountHint,
-      agentPath: placement.agentPath,
-      cwd: placement.cwd,
-    },
-    task.accountPinned === true,
-    readAccounts
-  );
-  if (decision.kind === 'pinned') return new Error(decision.message);
-  if (decision.kind === 'move') {
-    const { move } = decision;
-    execution.settings.accountHint = move.to.id;
-    store.recordRunAccountMove(run.id, move);
-    logger.info(`run ${run.id} starts on ${move.to.id}: ${move.from.id} is ${move.reason}`);
-  }
+  if (hasStarted) return { refusal: null, inProcess: false };
   const account = execution.settings.accountHint;
-  if (!account) return null;
-  if (isRegisteredClaudeAccount(account) === false) {
+  if (account && isRegisteredClaudeAccount(account) === false) {
     emitUnregisteredAccountActivity(activityService, task, run, account);
   }
-  return scheduleAccountRefusal({ account, runtime: 'claude-code', folder: placement.cwd });
+  const refusal = account
+    ? await scheduleAccountRefusal({ account, runtime: 'claude-code', folder: placement.cwd })
+    : null;
+  const keeps = await turns?.keepsAccount?.({
+    sessionId,
+    runtime: execution.runtimeType,
+    cwd: placement.cwd,
+    ...(account ? { accountHint: account } : {}),
+    ...(task.agentId ? { agentId: task.agentId } : {}),
+    pinned: task.accountPinned === true,
+  });
+  return { refusal, inProcess: keeps === false };
 }

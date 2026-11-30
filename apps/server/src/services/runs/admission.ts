@@ -24,8 +24,15 @@
  *    app's message into a busy chat never has). The check and the slot's claim happen in one
  *    synchronous step: nothing awaits between this answer and the computer
  *    face's own claim at the top of `dispatchSessionMessage`.
- * 4. **The account** the caller hinted passes through as `accountRef`
- *    (DOR-5190 replaces the choice).
+ * 4. **The account** ({@link admitAccount}, DOR-5190): asked right after
+ *    `admit` lets a run go, with the facts the computer reported, and in the
+ *    same synchronous step. A scheduled run that opens a chat on an account
+ *    that is out, nearly out or signed out starts on another account with
+ *    room; with none, it waits (`account_out`) until the soonest is usable
+ *    again; a task pinned to its account ends with the line that says so.
+ *    Every other run passes the caller's hint through as `accountRef`, until
+ *    the rest of the turn kinds move onto the rule. The account a run goes on
+ *    is written on it once, so a restart starts it on the same one.
  *
  * 5. **The scheduler's cap.** A timer's fire of a task (nobody watching it)
  *    waits (`machine_full`) while as many task turns as
@@ -58,8 +65,15 @@ import {
   type TurnOrigin,
   type WaitReason,
 } from '@dorkos/shared/turn-port';
+import {
+  type TurnAccountFacts,
+  decideTurnAccount,
+  type AccountLeaveReason,
+  type TurnAccountAnswer,
+} from '@dorkos/shared/turn-account';
 import type { StartPayload } from './effects/start-payload.js';
 import type { RunStore, TurnRun } from './run-store.js';
+import type { AccountMove } from './turn-port.js';
 
 /** Admission's answer for one run. */
 export type AdmissionVerdict =
@@ -201,4 +215,101 @@ export function admit(
     go: true,
     ...(start.accountHint !== undefined ? { accountRef: start.accountHint } : {}),
   };
+}
+
+/**
+ * The turn kinds the account rule decides for today (DOR-5190): a scheduled
+ * run. Room seats and beats keep their own move until they move onto the
+ * rule; every other kind passes its caller's hint through.
+ */
+const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set(['schedule']);
+
+/** Whether the account rule decides a run's account. */
+export function accountRuleDecides(origin: TurnOrigin): boolean {
+  return ACCOUNT_RULE_ORIGINS.has(origin.kind);
+}
+
+/** The account step's answer: go (maybe on another account), wait, or end. */
+export type AccountVerdict =
+  | { go: true; accountRef?: string; moved?: AccountMove }
+  | { wait: 'account_out'; retryAt: number }
+  | {
+      refuse: 'account_pinned';
+      account: { name: string; why: AccountLeaveReason; until: string | null };
+    };
+
+/**
+ * The rule's answer for a run that opens a chat, as admission asks it.
+ *
+ * @param facts - What the computer reported.
+ * @param run.personsOwn - Whether it is a person's own turn.
+ * @param run.pinned - Whether its task runs only on its own account.
+ * @param run.now - Epoch ms now.
+ */
+export function newChatAccount(
+  facts: TurnAccountFacts,
+  run: { personsOwn: boolean; pinned: boolean; now: number }
+): TurnAccountAnswer {
+  return decideTurnAccount(facts, {
+    opensChat: true,
+    personsOwn: run.personsOwn,
+    protectedStart: false,
+    afterLimit: false,
+    // Agent work never lands on the main sign-in on its own (DOR-3145).
+    mainForAgents: false,
+    pin: run.pinned ? 'task' : null,
+    now: run.now,
+  });
+}
+
+/**
+ * Which account a run admission let go runs on (step 4). Synchronous: the
+ * facts were read before `admit`, and nothing awaits between this answer and
+ * the slot's claim.
+ *
+ * @param run - The run, with its origin.
+ * @param start - Its saved start: the hinted account, and the task's pin.
+ * @param facts - What the computer reported about the run's accounts.
+ * @param now - Epoch ms now.
+ */
+export function admitAccount(
+  run: TurnRun & { origin: TurnOrigin },
+  start: Pick<StartPayload, 'accountHint' | 'task' | 'unattended'>,
+  facts: TurnAccountFacts,
+  now: number
+): AccountVerdict {
+  const hinted = start.accountHint !== undefined ? { accountRef: start.accountHint } : {};
+  // Decided once: a run let go before a restart goes on the same account after it.
+  if (run.accountRef !== null) return { go: true, accountRef: run.accountRef };
+  if (!accountRuleDecides(run.origin) || !facts.ledger) return { go: true, ...hinted };
+  // A chat that already runs on an account keeps it, as a resumed task chat
+  // always has, until a chat can be continued on another account.
+  if (facts.chatOpen) return { go: true, accountRef: facts.current.id };
+  const answer = newChatAccount(facts, {
+    personsOwn: personsOwnStart({ origin: run.origin, unattended: start.unattended }),
+    pinned: start.task?.accountPinned === true,
+    now,
+  });
+  switch (answer.kind) {
+    case 'stay':
+      return { go: true, accountRef: facts.current.id };
+    case 'start-on':
+    case 'continue':
+      return {
+        go: true,
+        accountRef: answer.to.id,
+        moved: { from: answer.from, to: answer.to, why: answer.why },
+      };
+    case 'wait':
+      return { wait: 'account_out', retryAt: answer.retryAt };
+    case 'refuse':
+      return {
+        refuse: 'account_pinned',
+        account: {
+          name: facts.current.label ?? facts.current.id,
+          why: answer.why,
+          until: facts.current.usableAgainAt,
+        },
+      };
+  }
 }

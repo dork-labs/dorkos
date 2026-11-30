@@ -8,6 +8,7 @@
  */
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
+import type { TurnAccountFacts, TurnAccountFactsQuestion } from '@dorkos/shared/turn-account';
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
 
 export type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
@@ -71,6 +72,16 @@ export interface ComputerTurnPort {
    *   the run has no turn running on this computer.
    */
   stop(runId: string): Promise<InterruptReceipt | undefined>;
+  /**
+   * What this computer knows about the accounts a run could use (DOR-5190):
+   * the account it would use, its room, and the accounts it could move to,
+   * as plain data the space side's account rule reads. Never throws; nothing
+   * known answers `ledger: false`. Absent on a face that knows nothing,
+   * which reads the same.
+   *
+   * @param question - The run's chat, runtime, folder and hinted account.
+   */
+  accountFacts?(question: TurnAccountFactsQuestion): Promise<TurnAccountFacts>;
 }
 
 let installed: ComputerTurnPort | undefined;

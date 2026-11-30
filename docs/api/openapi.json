@@ -21520,6 +21520,7 @@
             "type": "string",
             "enum": [
               "limited",
+              "nearly-out",
               "signed-out"
             ]
           }

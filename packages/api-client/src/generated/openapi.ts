@@ -15527,7 +15527,7 @@ export interface components {
                 label: string | null;
             };
             /** @enum {string} */
-            reason: "limited" | "signed-out";
+            reason: "limited" | "nearly-out" | "signed-out";
         };
         StoredSessionSettingsResponse: {
             settings: {

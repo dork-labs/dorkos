@@ -42,7 +42,7 @@
  */
 export type AccountRoom = 'ok' | 'nearly-out' | 'out' | 'signed-out' | 'unknown';
 
-/** One account, as the computer reports it. Plain data. */
+/** One account, as the computer reports it. */
 export interface AccountFact {
   /** The account's id. */
   id: string;
@@ -54,15 +54,9 @@ export interface AccountFact {
   room: AccountRoom;
   /** When an `out` or `nearly-out` account is usable again (ISO time), or `null` when unknown. */
   usableAgainAt: string | null;
-  /** How many runs are live on it now. */
+  /** How many turns are running on it on this computer now. */
   liveRuns: number;
 }
-
-/**
- * Why a run is held to its account. `task`: the task runs only on its own
- * account. `person`: a person named the account for this run.
- */
-export type AccountPin = 'task' | 'person';
 
 /** What the computer reports for one run. */
 export type TurnAccountFacts =
@@ -72,17 +66,46 @@ export type TurnAccountFacts =
     }
   | {
       ledger: true;
+      /**
+       * Whether the run's chat already runs on an account (it has a
+       * transcript): then `current` is that account, which the chat keeps.
+       */
+      chatOpen: boolean;
       /** The account the run would use. */
       current: AccountFact;
       /**
        * The other accounts the run could move to, best first: the same
-       * runtime, already without credits, accounts kept out of automatic
-       * moves, and accounts not allowed in the project.
+       * runtime, already without DorkOS credits, accounts kept out of
+       * automatic moves, accounts not allowed in the project, and accounts
+       * not signed in.
        */
       others: readonly AccountFact[];
-      /** The run's pin, or `null`. */
-      pin: AccountPin | null;
     };
+
+/** The answer when nothing is known. */
+export const NO_ACCOUNT_LEDGER: TurnAccountFacts = { ledger: false };
+
+/** What the space side asks the computer about one run. */
+export interface TurnAccountFactsQuestion {
+  /** The chat the run runs in. */
+  sessionId: string;
+  /** The runtime it runs on. */
+  runtime: string;
+  /** Where it runs. */
+  cwd: string;
+  /** The account its caller hinted, if any. */
+  accountHint?: string;
+  /** The agent it runs as, by Mesh id, if any. */
+  agentId?: string;
+}
+
+// === The rule ===
+
+/**
+ * Why a run is held to its account. `task`: the task runs only on its own
+ * account. `person`: a person named the account for this run.
+ */
+export type AccountPin = 'task' | 'person';
 
 /** What the run asks. Read from the run, never from the computer. */
 export interface TurnAccountQuestion {
@@ -96,6 +119,8 @@ export interface TurnAccountQuestion {
   afterLimit: boolean;
   /** Whether the main sign-in may take agent work (a setting; kept for a person's own work by default). */
   mainForAgents: boolean;
+  /** The run's pin, or `null`. */
+  pin: AccountPin | null;
   /** Epoch ms now. */
   now: number;
 }
@@ -184,12 +209,17 @@ export function decideTurnAccount(
   const { current } = facts;
   const why = leaveReason(current, question);
   if (why === null) return { kind: 'stay' };
-  if (facts.pin !== null) return { kind: 'refuse', why, pin: facts.pin };
+  // Nearly out still has room: move only when the run is free to and another
+  // account can take it; otherwise run where it is.
+  const free = question.pin === null && !question.personsOwn && !question.protectedStart;
+  if (why === 'nearly-out' && !free) return { kind: 'stay' };
+  if (question.pin !== null) return { kind: 'refuse', why, pin: question.pin };
   if (question.personsOwn) return { kind: 'refuse', why, pin: null };
 
   const usable = facts.others.filter((account) => account.id !== current.id);
   const allowed = usable.filter((account) => question.mainForAgents || !account.main);
   const to = question.protectedStart ? undefined : leastBusy(allowed.filter(hasRoom));
+  if (to === undefined && why === 'nearly-out') return { kind: 'stay' };
   if (to !== undefined) {
     return {
       kind: question.opensChat ? 'start-on' : 'continue',

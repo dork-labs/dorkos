@@ -41,6 +41,11 @@ export interface RunEndingDetail {
   delivery?: 'unknown';
   /** Why a run that never started was cancelled. */
   cancelledBecause?: string;
+  /**
+   * The account a run is held to, when it could not start there (DOR-5190):
+   * its name, why, and when it is usable again, for the line its caller shows.
+   */
+  account?: { name: string; why: 'out' | 'nearly-out' | 'signed-out'; until: string | null };
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
@@ -100,6 +105,8 @@ export interface TurnRun {
   /** What the launch owed a person to know, from its `started` fact (T3 shows them). */
   warnings: SessionLaunchWarning[];
   runtime: string | null;
+  /** The account admission let the run go on (DOR-5190), written once; `null` until then. */
+  accountRef: string | null;
   runtimeTurnRef: number | null;
   turnBindingId: string | null;
   ownerEpoch: string | null;
@@ -185,6 +192,7 @@ export type RunPatch = Partial<
     TurnRunRow,
     | 'waitReason'
     | 'runtime'
+    | 'accountRef'
     | 'runtimeTurnRef'
     | 'turnBindingId'
     | 'ownerEpoch'

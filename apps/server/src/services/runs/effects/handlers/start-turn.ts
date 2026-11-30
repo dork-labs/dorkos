@@ -41,8 +41,16 @@ import {
   type TurnStartAnswer,
   type TurnStartRequest,
 } from '@dorkos/shared/turn-port';
+import { NO_ACCOUNT_LEDGER, type TurnAccountFacts } from '@dorkos/shared/turn-account';
 import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
-import { admit, type AdmissionDeps, type AdmissionVerdict } from '../../admission.js';
+import {
+  accountRuleDecides,
+  admit,
+  admitAccount,
+  type AccountVerdict,
+  type AdmissionDeps,
+  type AdmissionVerdict,
+} from '../../admission.js';
 import type { RunStore, TurnRun } from '../../run-store.js';
 import type { SpaceTurnPort } from '../../turn-port.js';
 import type { TurnEffect } from '../effect-store.js';
@@ -168,11 +176,21 @@ async function handOver(
     deps.starts.cancel(run.id, 'start_lost');
     return { kind: 'done' };
   }
-  const verdict = (deps.admit ?? admit)({ ...run, origin: run.origin }, start.data, {
+  // Read before admission, so nothing awaits between its answer and the slot's claim.
+  const facts = await accountFactsOf(deps, run, start.data);
+  const admitted = { ...run, origin: run.origin };
+  const opened = (deps.admit ?? admit)(admitted, start.data, {
     runs: deps.runs,
     ...deps.admission,
   });
+  if ('wait' in opened) return endOrWait(deps, run, effect, ctx, opened, start.data);
+  const verdict = admitAccount(admitted, start.data, facts, ctx.now());
   if ('wait' in verdict) return endOrWait(deps, run, effect, ctx, verdict, start.data);
+  if ('refuse' in verdict) {
+    deps.starts.cancel(run.id, verdict.refuse, { account: verdict.account });
+    return { kind: 'done' };
+  }
+  goOnAccount(deps, run, verdict);
   // Nothing awaits between admission's answer and the slot's claim.
   deps.scheduleCap?.claim(run);
   let answer: TurnStartAnswer | undefined;
@@ -194,6 +212,44 @@ async function handOver(
   }
   deps.starts.cancel(run.id, answer.refused);
   return { kind: 'done' };
+}
+
+/**
+ * What the computer knows about the accounts a run could use, when the account
+ * rule decides its account and it has none yet (DOR-5190). Never throws.
+ */
+async function accountFactsOf(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  start: StartPayload
+): Promise<TurnAccountFacts> {
+  if (run.origin === null || !accountRuleDecides(run.origin) || run.accountRef !== null) {
+    return NO_ACCOUNT_LEDGER;
+  }
+  if (start.runtime === undefined || start.cwd === undefined) return NO_ACCOUNT_LEDGER;
+  const face = deps.computer();
+  if (!face?.accountFacts) return NO_ACCOUNT_LEDGER;
+  return face.accountFacts({
+    sessionId: run.sessionId,
+    runtime: start.runtime,
+    cwd: start.cwd,
+    ...(start.accountHint !== undefined ? { accountHint: start.accountHint } : {}),
+    ...(run.agentId !== null ? { agentId: run.agentId } : {}),
+  });
+}
+
+/**
+ * Write the account a run goes on, once, and tell its source when admission
+ * moved it to another (DOR-5190).
+ */
+function goOnAccount(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  verdict: Extract<AccountVerdict, { go: true }>
+): void {
+  if (run.accountRef !== null || verdict.accountRef === undefined) return;
+  deps.runs.annotate(run.id, { accountRef: verdict.accountRef });
+  if (verdict.moved) deps.port.accountMoved(run, verdict.moved);
 }
 
 /**
