@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): marking the Inbox read, push devices, crash reports and the port check move onto the capability mount, keeping their Wi-Fi reach'
+  - 'fix(api): the reviewed network list names the six handler-rules doors, and the CORS tests serve the moved crash intake'
 ---
 
 ### Changed
