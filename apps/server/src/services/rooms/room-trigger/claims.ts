@@ -184,7 +184,9 @@ export function releaseClaim(
   }
   // What this agent was asked while it worked, here or in its other rooms, is
   // a waiting run (T10b): it goes when the run's slot frees, not here.
-  if (claim.aside) self.slots.release(claim.dispatchId);
+  // An aside's slot, or the one a trigger's fresh chat at home took
+  // (`heardHandOver`): keyed by the dispatch, so a release that holds none is a no-op.
+  self.slots.release(claim.dispatchId);
   // A hand-off waiting on this seat, or on this agent's working tree, may run now (DOR-3397).
   // Not after a turn the runtime refused as busy: that turn freed nothing, and waking on it let
   // two waiting hand-offs wake each other with every refusal, ten times a second (DOR-3516).

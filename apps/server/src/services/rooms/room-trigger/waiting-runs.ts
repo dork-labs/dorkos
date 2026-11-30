@@ -294,6 +294,10 @@ export function heardHandOver(
     tell({ kind: 'handed', runId, ...(result.receipt ? { receipt: result.receipt } : {}) });
     return;
   }
+  // The runner starts a fresh chat at home for a conversation its runtime kept
+  // in the room's files, a turn of its own that no room rule sees: it keeps the
+  // place the run just gave up, under this frame's dispatch, until the frame ends.
+  if (answer.refused === 'room_session_moved') keepPlaceForFresh(self, runId);
   tell({
     kind: 'refused',
     runId,
@@ -581,6 +585,18 @@ function pickSiblings(self: RoomTriggerDispatcher, room: Room, runId: string): v
     line.pick(run.id, chosen.held.entry.id);
     self.comingUp.set(run.id, { authorId: hold.authorId, since: new Date().toISOString() });
   }
+}
+
+/** Hold the member's place for the fresh chat a moved session starts, under the frame's claim. */
+function keepPlaceForFresh(self: RoomTriggerDispatcher, runId: string): void {
+  const hold = self.line?.holdOf(runId);
+  const claim = hold ? self.claimed.get(holdKey(hold)) : undefined;
+  if (!claim) return;
+  self.slots.take(claim.dispatchId, {
+    roomId: claim.roomId,
+    authorId: claim.authorId,
+    agentPath: claim.agentPath,
+  });
 }
 
 /** A promise and its resolver. */

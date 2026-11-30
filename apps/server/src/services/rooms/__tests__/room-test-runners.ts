@@ -360,6 +360,12 @@ export function overThePort(runner: RoomTurnRunner, ender: RunEnder): RoomTurnRu
         },
         { runId }
       );
+      // A conversation its runtime kept in the room's files: a fresh chat at
+      // home, a turn of its own, as the production runner starts it.
+      if (answer.kind === 'refused' && answer.reason === 'room_session_moved') {
+        const { handOver: _moved, runId: _run, ...fresh } = request;
+        return runner.run(fresh);
+      }
       if (answer.kind !== 'handed') return endedBeforeTurn(answer, request);
       const end = (ending: RunEnding): void => ender.end(runId, ending);
       const { handOver: _handOver, ...played } = request;
