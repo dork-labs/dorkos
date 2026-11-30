@@ -345,6 +345,11 @@ export function createSessionRoomTurnRunner(
         runOn(port, fresh, null)
       );
     }
+    // Given up at the ceiling before it ever started (a held report that never came):
+    // taken back, quietly (its line is the frame's), so it never starts later.
+    void collecting.afterDeadline
+      .then(() => port.withdraw(runId, 'stopped'))
+      .catch(() => undefined);
     const canonicalId = answer.receipt?.canonicalId ?? sessionId;
     if (!request.externalAuthor && !request.outsideWords) noteRoomTurnWords(sessionId, false);
     // The runtime renamed the chat, so a late halt may ask under either name.
