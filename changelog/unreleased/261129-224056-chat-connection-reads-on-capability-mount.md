@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): five chat-connection reads move onto the capability mount (DOR-4978)'
+  - 'refactor(server): the MCP-server-management deps move out of the capabilities step'
 ---
 
 ### Changed
