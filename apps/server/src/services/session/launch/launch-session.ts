@@ -61,6 +61,11 @@ import {
   type SessionLauncher,
 } from './launch-caller.js';
 import { auditLaunched, auditRefusedLaunch } from './launch-audit.js';
+import {
+  PACKAGE_COMMAND_UNAVAILABLE,
+  acceptPersonPackageCommand,
+} from '../package-commands/package-command-turn.js';
+import { PACKAGE_COMMAND_MESSAGE } from './turn-not-started.js';
 import { launchBindingSourceArgs, resolveChatPlace } from './resolve-chat-place.js';
 import { registeredChatAgentPath } from './verify-chat-agent.js';
 import { recordedAgentOf, sessionToolWarnings } from './session-tool-warnings.js';
@@ -193,7 +198,8 @@ export interface SessionLaunchRefusal {
     | 'ROOM_SESSION_MOVED'
     | 'DESK_NOT_OWN'
     | 'ACCOUNT_NOT_ALLOWED'
-    | 'AGENT_PAUSED';
+    | 'AGENT_PAUSED'
+    | typeof PACKAGE_COMMAND_UNAVAILABLE;
   /** The sentence a caller shows as-is. */
   message: string;
   /** With `AGENT_PAUSED`: the paused agent's mesh id, so the app can resume it. */
@@ -650,6 +656,18 @@ async function launchSessionMessage(
       accountError: accountRefusal,
     };
   }
+
+  const packageCommand = await acceptPersonPackageCommand(
+    () => runtimeRegistry.get(runtimeType),
+    opts.launcher?.kind === 'person' &&
+      origin.kind === 'interactive' &&
+      resolvedChatPlace.forAgent === undefined,
+    effectiveCwd,
+    opts.request
+  );
+  if (packageCommand === 'unavailable') {
+    return { refused: PACKAGE_COMMAND_UNAVAILABLE, message: PACKAGE_COMMAND_MESSAGE };
+  }
   // The registry seeds this session's model, effort and trust stop from the
   // server defaults if this call is what BINDS it — see `resolveSessionDefaults`
   // — filling only what nobody chose, and re-checking a mode chosen before the
@@ -764,6 +782,7 @@ async function launchSessionMessage(
       ...(warnings ? { launchWarnings: warnings } : {}),
       cwd: effectiveCwd,
       context,
+      ...(packageCommand ? { packageCommand } : {}),
       // Background this turn's opener attached to it. It rides the neutral
       // context bag, never `content`: the prompt stays the person's message
       // byte for byte, and the seed is stripped from every rendered transcript.

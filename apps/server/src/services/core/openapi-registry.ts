@@ -995,7 +995,8 @@ registry.registerPath({
         '(`desk_not_own`, `room_session_moved`), or because the account may not work in ' +
         'this project (`account_not_allowed_here`, whose body also names `project` and ' +
         '`accountId`), or because the agent is paused (`agent_paused`, whose body also ' +
-        'names `agentId`); the body says what to do instead'
+        'names `agentId`), or because the installed command the message runs is gone or ' +
+        'changed (`package_command_unavailable`); the body says what to do instead'
     ),
   },
 });

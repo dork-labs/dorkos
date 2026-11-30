@@ -12,7 +12,10 @@
  */
 import type { StreamEvent } from '@dorkos/shared/types';
 
-/** The `error` code a runtime puts on a turn it refused before the agent saw it. */
+/** Shared wording for a command that changed between selection and dispatch. */
+export const PACKAGE_COMMAND_MESSAGE = 'This command isn’t available in this workspace.';
+
+/** The native turn stopped before the agent saw the message. */
 export const TURN_NOT_STARTED_CODE = 'turn_not_started';
 
 /**
@@ -20,7 +23,12 @@ export const TURN_NOT_STARTED_CODE = 'turn_not_started';
  * message is written for the person in the refusing chat; a chat that sent the
  * message needs different words, chosen from this.
  */
-export type TurnRefusal = 'warm-ceiling' | 'pending-interaction' | 'crash-loop' | 'account-pin';
+export type TurnRefusal =
+  | 'warm-ceiling'
+  | 'pending-interaction'
+  | 'crash-loop'
+  | 'account-pin'
+  | 'package-command-unavailable';
 
 /**
  * The terminal pair for a turn refused before any output: an `error` carrying
@@ -176,4 +184,9 @@ export function watchNotStarted(
     },
   };
   return watched;
+}
+
+/** One failed turn for a previously accepted command whose revision is unavailable. */
+export async function* installedCommandNotStarted(sessionId: string): AsyncGenerator<StreamEvent> {
+  yield* turnNotStarted(sessionId, 'package-command-unavailable', PACKAGE_COMMAND_MESSAGE);
 }

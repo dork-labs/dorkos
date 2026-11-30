@@ -6,6 +6,10 @@ import { holdRunStopper, runEventTeller } from '../turn-port/run-events.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
 import { getPrivateSessionMessageAcceptanceService } from '../private-messages/acceptance.js';
+import {
+  packageCommandTurn,
+  prepareQueuedPackageCommand,
+} from '../package-commands/package-command-turn.js';
 
 /**
  * Build the runtime-neutral port `triggerTurn` needs from a resolved runtime.
@@ -17,7 +21,13 @@ export function turnDeps(runtime: AgentRuntime): TriggerTurnDeps {
     type: runtime.type,
     acquireLock: (sid, cid, lifecycle, token) => runtime.acquireLock(sid, cid, lifecycle, token),
     releaseLock: (sid, cid, token) => runtime.releaseLock(sid, cid, token),
-    sendMessage: (sid, text, opts) => runtime.sendMessage(sid, text, opts),
+    // A runtime refuses an installed command by throwing; the chat reads it as a line.
+    sendMessage: (sid, text, opts) =>
+      opts.packageCommand
+        ? packageCommandTurn(sid, runtime.sendMessage(sid, text, opts))
+        : runtime.sendMessage(sid, text, opts),
+    preparePackageCommand: (sid, text, cwd, choice) =>
+      prepareQueuedPackageCommand(runtime, sid, text, cwd, choice),
     // Omitted rather than stubbed when the runtime cannot strand a turn: the
     // absence is what `triggerTurn` reads as "nothing to settle", and a stub
     // answering `false` would only hide which runtimes have the exposure.

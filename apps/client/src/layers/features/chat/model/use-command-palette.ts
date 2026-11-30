@@ -8,6 +8,7 @@ import {
 
 interface UseCommandPaletteOptions {
   commands: PaletteCommandEntry[];
+  onCommandPick?: (cmd: CommandEntry, value: string, leading: boolean) => void;
   input: string;
   cursorPos: number;
 }
@@ -54,6 +55,7 @@ export function useCommandPalette({
   commands,
   input,
   cursorPos: _cursorPos,
+  onCommandPick,
 }: UseCommandPaletteOptions): UseCommandPaletteReturn {
   const [showCommands, setShowCommands] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
@@ -124,9 +126,14 @@ export function useCommandPalette({
       // the text the palette consumed; everything past it is the tail.
       const after = input.slice(slashTriggerPos + 1 + commandQuery.length);
       setShowCommands(false);
-      return before + cmd.fullCommand + (after.startsWith(' ') ? '' : ' ') + after;
+      const gap = (cmd.packageCommandReference ? /^\s/u.test(after) : after.startsWith(' '))
+        ? ''
+        : ' ';
+      const inserted = before + cmd.fullCommand + gap + after;
+      onCommandPick?.(cmd, inserted, before.trim() === '');
+      return inserted;
     },
-    [input, commandQuery, slashTriggerPos]
+    [input, commandQuery, slashTriggerPos, onCommandPick]
   );
 
   const handleArrowDown = useCallback(() => {

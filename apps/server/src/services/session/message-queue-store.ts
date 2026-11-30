@@ -37,7 +37,11 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import type { ClientContext } from '@dorkos/shared/additional-context';
-import { ClientContextSchema } from '@dorkos/shared/additional-context';
+import {
+  decodeQueueContext,
+  encodeQueueContext,
+} from './package-commands/queue-package-command.js';
+import type { QueuedPackageCommand } from './package-commands/queue-package-command.js';
 import type { MessageDisposition, QueuedMessage, QueuedWaitingOn } from '@dorkos/shared/schemas';
 import type { SessionMessageQueueRow } from '@dorkos/db';
 import { logger } from '../../lib/logger.js';
@@ -100,6 +104,8 @@ export interface QueuedMessageRecord extends QueuedMessage {
   position: number;
   /** The `ClientContext` captured at enqueue time; `null` when none was sent. */
   context: ClientContext | null;
+  /** Stored command identity is private to the dispatch owner. */
+  packageCommand?: QueuedPackageCommand;
   /**
    * Whether the turn this row starts runs at the runtime's default level at
    * most: its words came from somewhere DorkOS cannot vouch for, such as a
@@ -233,7 +239,7 @@ export function toQueuedMessage(record: QueuedMessageRecord): QueuedMessage {
   return {
     ...base,
     ...(record.restored ? { restored: true } : {}),
-    ...(isPersonWindowClientId(enqueuedBy) && !record.heldToDefault
+    ...(isPersonWindowClientId(enqueuedBy) && !record.heldToDefault && !record.packageCommand
       ? { canRestoreToComposer: true }
       : {}),
     ...(waitingOn ? { waitingOn } : {}),
@@ -301,6 +307,8 @@ export interface EnqueueInput {
   disposition?: MessageDisposition;
   /** Client context captured at enqueue time, if the sender had any. */
   context?: ClientContext | null;
+  /** Verified installed-command choice. */
+  packageCommand?: QueuedPackageCommand;
   /**
    * The message id, when the caller has already minted one and promised it to
    * somebody. Absent mints a fresh uuid here.
@@ -325,23 +333,17 @@ export interface EnqueueInput {
  */
 export type MoveTarget = { before: string } | { after: string };
 
-/** Read a stored `context_json` cell, degrading a poisoned row to no context. */
-function parseContext(row: SessionMessageQueueRow): ClientContext | null {
-  if (row.contextJson === null) return null;
-  try {
-    const parsed = ClientContextSchema.safeParse(JSON.parse(row.contextJson));
-    if (parsed.success) return parsed.data;
-  } catch {
-    // fall through to the warn below
-  }
-  // We authored the JSON, so this is unreachable in practice — but a poisoned
-  // row must cost one message its context, never the whole queue read. The
-  // person's words are in `content` and are not at risk either way.
+/** Keep an unreadable legacy context from breaking the rest of the queue. */
+function readContext(
+  row: SessionMessageQueueRow
+): Pick<QueuedMessageRecord, 'context' | 'packageCommand'> {
+  const context = decodeQueueContext(row.contextJson);
+  if (context) return context;
   logger.warn('[MessageQueueStore] unreadable context on a queued message', {
     sessionId: row.sessionId,
     messageId: row.id,
   });
-  return null;
+  return { context: null };
 }
 
 /** Present a stored row as the record every caller reads. */
@@ -353,7 +355,7 @@ function toRecord(row: SessionMessageQueueRow): QueuedMessageRecord {
     enqueuedAt: row.enqueuedAt,
     enqueuedBy: row.clientId,
     position: row.position,
-    context: parseContext(row),
+    ...readContext(row),
     heldToDefault: row.heldToDefault,
     carriedLimits: parseQueuedLimits(row.carriedLimitsJson, row.id),
     inTurn: row.state === 'in_turn',
@@ -388,7 +390,7 @@ export class MessageQueueStore {
       disposition: input.disposition ?? 'queue',
       clientId: input.clientId,
       enqueuedAt: Date.now(),
-      contextJson: input.context ? JSON.stringify(input.context) : null,
+      contextJson: encodeQueueContext(input.context, input.packageCommand),
       heldToDefault: input.heldToDefault === true,
       carriedLimitsJson: serializeQueuedLimits(input.carriedLimits),
       state: 'waiting',
@@ -562,7 +564,7 @@ export class MessageQueueStore {
         disposition: record.disposition,
         clientId: record.enqueuedBy,
         enqueuedAt: record.enqueuedAt,
-        contextJson: record.context ? JSON.stringify(record.context) : null,
+        contextJson: encodeQueueContext(record.context, record.packageCommand),
         heldToDefault: record.heldToDefault,
         carriedLimitsJson: serializeQueuedLimits(record.carriedLimits),
         state: 'waiting',

@@ -1373,10 +1373,20 @@ export const QueuedMessageSchema = z
 /** One message waiting on a session's queue. See {@link QueuedMessageSchema}. */
 export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 
+/** Opaque identity for the current installed command in one workspace. */
+export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
+
+const PackageCommandRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('typed') }).strict(),
+  z.object({ kind: z.literal('selected'), reference: PackageCommandReferenceSchema }).strict(),
+]);
+
 export const SendMessageRequestSchema = z
   .object({
     content: z.string().min(1, 'content is required'),
     cwd: z.string().optional(),
+    /** Optional installed-command intent from the ordinary person composer. */
+    packageCommand: PackageCommandRequestSchema.optional(),
     /**
      * Start a new session under this id if none exists yet. Without it, an id
      * this server does not know is a `404 SESSION_NOT_FOUND` and nothing is
@@ -1446,6 +1456,20 @@ export const SendMessageRequestSchema = z
   .openapi('SendMessageRequest');
 
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
+
+/** Optional body fields carried by a browser chat message. */
+export type BrowserMessageOptions = Pick<
+  SendMessageRequest,
+  | 'create'
+  | 'packageCommand'
+  | 'clientMessageId'
+  | 'context'
+  | 'runtime'
+  | 'agentPath'
+  | 'account'
+  | 'seedContext'
+  | 'disposition'
+>;
 
 /**
  * The `202 Accepted` body for `POST /api/sessions/:id/messages` (ADR-0264,
@@ -3990,6 +4014,8 @@ export interface HistoryReadQuery {
 
 export const CommandEntrySchema = z
   .object({
+    /** Exact revision of a verified local installation, carried from picker to Send. */
+    packageCommandReference: PackageCommandReferenceSchema.optional(),
     namespace: z.string().optional(),
     command: z.string().optional(),
     fullCommand: z.string(),

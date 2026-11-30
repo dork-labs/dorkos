@@ -63,7 +63,7 @@ import {
   createCapabilityHttpRoutes,
   mountedCapabilities,
 } from '../routes/capability-http.js';
-import commandRoutes from '../routes/commands.js';
+import { createCommandRoutes } from '../routes/commands.js';
 import { createCommunityConnectionsRoutes } from '../routes/community-connections.js';
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
@@ -370,7 +370,14 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // upgrade, answered before any route (`routes/events-socket.ts`).
   app.route('/api/events', eventsRoutes);
   app.route('/api/models', modelRoutes);
-  app.route('/api/commands', commandRoutes);
+  app.route(
+    '/api/commands',
+    createCommandRoutes({
+      personBirth: deps.sessionLocations ?? deps.sessions?.personBirth,
+      meshCore: deps.sessions?.meshCore,
+      roomSessionPlace: deps.sessions?.roomSessionPlace,
+    })
+  );
   app.route('/api/subagents', subagentRoutes);
   app.route('/api/system', createSystemRoutes());
   app.route('/api/workspaces', workspaceRoutes);

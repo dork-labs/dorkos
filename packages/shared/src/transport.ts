@@ -116,7 +116,7 @@ import type {
   WorkbenchProbeResponse,
   WorkbenchSignResponse,
   ForkShapeRequest,
-  MessageDisposition,
+  BrowserMessageOptions,
   QueueMoveTarget,
   QueuedMessage,
   InterruptReceipt,
@@ -124,7 +124,6 @@ import type {
   UiCanvasContent,
 } from './schemas.js';
 import type { TemplateEntry } from './template-catalog.js';
-import type { ClientContext } from './additional-context.js';
 import type {
   AgentPermissionsResponse,
   PatchAgentPermissionsBody,
@@ -842,16 +841,7 @@ export interface Transport extends TransportSlices {
     sessionId: string,
     content: string,
     cwd?: string,
-    options?: {
-      create?: boolean;
-      clientMessageId?: string;
-      context?: ClientContext;
-      runtime?: string;
-      agentPath?: string;
-      account?: string;
-      seedContext?: string;
-      disposition?: MessageDisposition;
-    }
+    options?: BrowserMessageOptions
   ): Promise<{ sessionId: string }>;
   /**
    * Change a waiting message's words, its place in the queue, or both.
