@@ -322,6 +322,11 @@ gates:
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Opens a revert PR for the bisected merge through auto-revert.sh's revert path, only while the AUTO_REVERT repo variable is on (DOR-5122).
 
+  # --- main-red-alarm.yml ---
+  - id: wf.main-red-alarm.poll
+    source: .github/workflows/main-red-alarm.yml
+    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, assigned to doriancollier, comments after 60 minutes and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
+
   # --- daily-sweep.yml ---
   - id: wf.daily-sweep.due
     source: .github/workflows/daily-sweep.yml
