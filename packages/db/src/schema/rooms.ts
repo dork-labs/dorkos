@@ -1292,9 +1292,12 @@ export const roomTurnAnswers = sqliteTable(
     roomId: text('room_id').notNull(),
     /** The agent member that answered. */
     authorId: text('author_id').notNull(),
-    /** `post`, `reaction` or `private`. */
-    how: text('how', { enum: ['post', 'reaction', 'private'] }).notNull(),
-    /** The entry, the entry reacted to, or the private message. */
+    /**
+     * `post`, `reaction` or `private`; or `settled`: the turn's frame decided the chain's line at
+     * turn_end (written, or none), so the outbox, if it runs, writes nothing.
+     */
+    how: text('how', { enum: ['post', 'reaction', 'private', 'settled'] }).notNull(),
+    /** The entry, the entry reacted to, or the private message; the chain itself for `settled`. */
     refId: text('ref_id').notNull(),
     createdAt: text('created_at').notNull(),
   },

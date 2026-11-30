@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { RUN_LEASE_MS } from '../../runs/index.js';
-import { gatedRunner, settleUntil } from './room-test-harness.js';
+import { gatedRunner, outcomeRunner, settleUntil } from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
 
 afterEach(() => {
@@ -110,6 +110,45 @@ describe('a frame that is still open', () => {
     runner.releaseAll();
     await w.h.service.triggersIdle();
     expect(linesAboutAna(w, room)).toEqual([]);
+  });
+});
+
+describe('a frame that finishes before its run is recorded ended (production’s order)', () => {
+  it('writes its line at turn_end, and the run’s end adds nothing', async () => {
+    const w = boot(
+      outcomeRunner(() => ({ text: null })),
+      { count: 1 }
+    );
+    w.h.computer!.deferEnds = 'held';
+    const room = w.rooms[0]!;
+    w.ask(room, '@ana is the build green?');
+    await settleUntil(() => linesAboutAna(w, room).length === 1, 'the frame’s line');
+    expect(w.runOf(room)!.status).not.toBe('ended');
+    w.h.computer!.flushEnds();
+    await w.h.record.worker.runOnce();
+    await hops();
+    expect(linesAboutAna(w, room).map((line) => line.notice)).toEqual(['agent_declined']);
+  });
+
+  it('a crash after the frame wrote its line adds no second one on the next boot', async () => {
+    let skew = 0;
+    const clock = (): number => Date.now() + skew;
+    const before = boot(
+      outcomeRunner(() => ({ text: null })),
+      { count: 1, runNow: clock }
+    );
+    before.h.computer!.deferEnds = 'held';
+    const room = before.rooms[0]!;
+    before.ask(room, '@ana is the build green?');
+    await settleUntil(() => linesAboutAna(before, room).length === 1, 'the frame’s line');
+    // The process dies before its run is recorded ended.
+    before.h.record.worker.stop();
+    const after = boot(gatedRunner(), { db: before.h.db, rooms: [room], runNow: clock });
+    skew += RUN_LEASE_MS + 1_000;
+    await after.h.record.worker.runOnce();
+    await after.h.record.worker.runOnce();
+    await hops();
+    expect(linesAboutAna(after, room).map((line) => line.notice)).toEqual(['agent_declined']);
   });
 });
 

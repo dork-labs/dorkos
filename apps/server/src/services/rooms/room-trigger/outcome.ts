@@ -108,17 +108,23 @@ export function outcomeKeyOf(
 }
 
 /**
- * The frame has written its turn's line (or decided there is none): end the
- * chain's `post_room_outcome` and forget its answers, in one write. Nothing
- * while the run has not ended, since its effect does not exist yet.
+ * The frame has decided its turn's line at turn_end: written under the chain's
+ * key, or none (an answer, a halt, a damped line, a re-seat's own line). The
+ * decision is saved (`settled`), so the outbox, which runs only once the run is
+ * recorded ended (long after turn_end while background work drains), finds it
+ * decided and writes nothing; the line itself never waits for that. When the
+ * run has already ended, its effect is ended here with the chain's answers.
  *
  * @param self - The dispatcher.
  * @param target - The claimed turn.
  */
-export function settleOutcome(self: RoomTriggerDispatcher, target: TriggerTarget): void {
+export function frameDecided(self: RoomTriggerDispatcher, target: TriggerTarget): void {
   const chainId = chainOf(self, target);
-  if (chainId === undefined) return;
-  self.line?.settleOutcome(chainId, () => self.deps.store.turnAnswers.forget(chainId));
+  const roomId = target.port ? self.line?.holdOf(target.port.runId)?.roomId : undefined;
+  if (chainId === undefined || roomId === undefined) return;
+  const { turnAnswers } = self.deps.store;
+  turnAnswers.stamp({ chainId, roomId, authorId: target.authorId, how: 'settled', refId: chainId });
+  self.line?.settleOutcome(chainId, () => turnAnswers.forget(chainId));
 }
 
 /**
@@ -155,6 +161,8 @@ export function postSavedOutcome(
 ): 'posted' | 'later' {
   if (self.frames.has(owed.runId)) return 'later';
   const { store, authors } = self.deps;
+  // The frame decided this chain's line at turn_end: nothing more to write.
+  if (store.turnAnswers.settled(owed.chainId)) return 'posted';
   const run = self.line?.get(owed.runId);
   const hold = self.line?.holdOf(owed.runId);
   const room = hold ? store.getRoom(hold.roomId) : null;
@@ -179,5 +187,6 @@ export function connectOutcome(self: RoomTriggerDispatcher, line: RoomLine): () 
   return line.registerOutcome({
     post: (owed) => postSavedOutcome(self, owed),
     forget: (chainId) => self.deps.store.turnAnswers.forget(chainId),
+    chains: () => self.deps.store.turnAnswers.chains(),
   });
 }

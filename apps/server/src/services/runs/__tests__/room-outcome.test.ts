@@ -17,24 +17,27 @@ function world() {
     effects: record.effects,
     now: () => Date.now(),
   });
-  const at = Date.now();
-  const entryId = 'room-a-e1';
-  const run = record.line.save({
-    sessionId: crypto.randomUUID(),
-    hold: {
-      roomId: 'room-a',
-      authorId: 'ana',
-      agentPath: '/agents/ana',
-      displayName: 'Ana',
-      firstEntryId: entryId,
-      firstAt: at,
-      triggers: [{ entryId, reason: 'mention', depth: 0, engaged: null, duringTurn: false, at }],
-      parked: false,
-    },
-    availableAt: at,
-  });
+  const save = (roomId: string) => {
+    const at = Date.now();
+    const entryId = `${roomId}-e1`;
+    return record.line.save({
+      sessionId: crypto.randomUUID(),
+      hold: {
+        roomId,
+        authorId: 'ana',
+        agentPath: '/agents/ana',
+        displayName: 'Ana',
+        firstEntryId: entryId,
+        firstAt: at,
+        triggers: [{ entryId, reason: 'mention', depth: 0, engaged: null, duringTurn: false, at }],
+        parked: false,
+      },
+      availableAt: at,
+    });
+  };
+  const run = save('room-a');
   const owed = () => record.effects.byKey(`room-outcome:${run.chainId}`);
-  return { record, outcomes, run, owed };
+  return { record, outcomes, run, owed, save };
 }
 
 describe('a cut chain recovery did not carry on', () => {
@@ -64,5 +67,23 @@ describe('the frame settling a chain’s line', () => {
     outcomes.settle(run.chainId, forget);
     expect(forget).toHaveBeenCalledTimes(1);
     expect(owed()?.state).toBe('done');
+  });
+});
+
+describe('the sweep when the rooms domain registers', () => {
+  it('forgets the answers of chains nothing will write a line for, and keeps the rest', () => {
+    const { outcomes, run, record, save } = world();
+    outcomes.owe(run);
+    const done = save('room-b');
+    outcomes.owe(done);
+    record.effects.settleKey(`room-outcome:${done.chainId}`, 'done');
+    const waiting = save('room-c');
+    const forget = vi.fn();
+    const chains = [run.chainId, done.chainId, waiting.chainId, 'a-chain-with-no-run'];
+    outcomes.register({ post: () => 'posted', forget, chains: () => chains });
+    expect(forget.mock.calls.map(([chainId]) => chainId)).toEqual([
+      done.chainId,
+      'a-chain-with-no-run',
+    ]);
   });
 });

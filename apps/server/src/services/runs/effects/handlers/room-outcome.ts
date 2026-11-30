@@ -58,6 +58,8 @@ export interface RoomOutcomeOwner {
    * @param chainId - The chain.
    */
   forget(chainId: string): void;
+  /** Every chain with saved answers, for the sweep at registration. */
+  chains(): string[];
 }
 
 /** The key a chain's line, and its effect, are kept under. */
@@ -79,6 +81,7 @@ export class RoomOutcomes {
    */
   register(owner: RoomOutcomeOwner): () => void {
     this.owner = owner;
+    this.sweep(owner);
     return () => {
       if (this.owner === owner) this.owner = undefined;
     };
@@ -140,6 +143,26 @@ export class RoomOutcomes {
     });
   }
 
+  /**
+   * Forget the saved answers of every chain whose line nothing will write any
+   * more: its effect has ended (done, expired, dropped), or it has none and its
+   * run is over (a room since removed, a chain whose line was never owed). Run
+   * once when the rooms domain registers, at boot.
+   *
+   * @param owner - The rooms domain.
+   */
+  private sweep(owner: RoomOutcomeOwner): void {
+    const { runs, effects } = this.deps;
+    for (const chainId of owner.chains()) {
+      const effect = effects.byKey(keyOf(chainId));
+      const open = effect?.state === 'pending' || effect?.state === 'leased';
+      const status = runs.get(chainId)?.status;
+      const live = status === 'queued' || status === 'starting' || status === 'started';
+      if (open || (!effect && (live || status === 'running' || status === 'ended'))) continue;
+      owner.forget(chainId);
+    }
+  }
+
   /** The `post_room_outcome` handler. */
   handler(): EffectHandler {
     return {
@@ -157,6 +180,11 @@ export class RoomOutcomes {
           ctx.markDone();
         });
         return { kind: 'done' };
+      },
+      // Past its day nothing will write the line: its answers go too.
+      onExpired: (effect) => {
+        const chainId = (effect.payload as { chainId?: unknown } | null)?.chainId;
+        if (typeof chainId === 'string') this.owner?.forget(chainId);
       },
     };
   }

@@ -12,12 +12,12 @@
  *
  * @module services/rooms/turn-answers/turn-answers
  */
-import { and, eq, roomEntries, roomTurnAnswers, type Db, type DbTransaction } from '@dorkos/db';
+import { and, eq, ne, roomEntries, roomTurnAnswers, type Db, type DbTransaction } from '@dorkos/db';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { toEntry } from '../room-rows.js';
 
-/** How a turn answered. */
-export type TurnAnswerHow = 'post' | 'reaction' | 'private';
+/** How a turn answered; `settled` records that its frame decided the line. */
+export type TurnAnswerHow = 'post' | 'reaction' | 'private' | 'settled';
 
 /** One answer to stamp. */
 export interface TurnAnswerStamp {
@@ -61,9 +61,32 @@ export class RoomTurnAnswers {
     const row = this.db
       .select({ chainId: roomTurnAnswers.chainId })
       .from(roomTurnAnswers)
-      .where(eq(roomTurnAnswers.chainId, chainId))
+      .where(and(eq(roomTurnAnswers.chainId, chainId), ne(roomTurnAnswers.how, 'settled')))
       .get();
     return row !== undefined;
+  }
+
+  /**
+   * Whether the turn's frame decided a chain's line (`settled`): written, or none.
+   *
+   * @param chainId - The run chain.
+   */
+  settled(chainId: string): boolean {
+    const row = this.db
+      .select({ chainId: roomTurnAnswers.chainId })
+      .from(roomTurnAnswers)
+      .where(and(eq(roomTurnAnswers.chainId, chainId), eq(roomTurnAnswers.how, 'settled')))
+      .get();
+    return row !== undefined;
+  }
+
+  /** Every chain with saved answers. */
+  chains(): string[] {
+    return this.db
+      .selectDistinct({ chainId: roomTurnAnswers.chainId })
+      .from(roomTurnAnswers)
+      .all()
+      .map((row) => row.chainId);
   }
 
   /**

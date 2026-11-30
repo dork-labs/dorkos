@@ -15,7 +15,7 @@ import { pausedDuringTurnOf } from '../turn-guards/paused-turn.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { takeContinuation } from './reseat.js';
-import { chainOf, decideOutcome, outcomeKeyOf, settleOutcome, writeOutcome } from './outcome.js';
+import { chainOf, decideOutcome, frameDecided, outcomeKeyOf, writeOutcome } from './outcome.js';
 import type { SilenceContext } from '../notices/notice-log.js';
 
 /**
@@ -230,7 +230,7 @@ export function deliverLate(
       // here: this claim has been held across the whole late wait, so a halt
       // and a fresh message have had minutes rather than milliseconds to hand
       // the key to somebody else.
-      settleOutcome(self, opts.target);
+      frameDecided(self, opts.target);
       self.releaseOwnClaim(key, opts.target.dispatchId, outcome);
       // The last delivery this turn had, so the halt mark ends here.
       self.forgetHalt(opts.target.dispatchId);

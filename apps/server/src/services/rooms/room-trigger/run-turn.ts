@@ -28,7 +28,7 @@ import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
-import { outcomeKeyOf, settleOutcome } from './outcome.js';
+import { frameDecided, outcomeKeyOf } from './outcome.js';
 
 /**
  * The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope.
@@ -333,8 +333,9 @@ export async function runOneInDispatch(
     // it went late), and whether the claim under this key is still THIS turn's
     // to release ({@link RoomTriggerDispatcher.releaseOwnClaim}).
     if (self.claimed.get(key)?.pastDeadline !== true) {
-      // The frame has written this turn's line, or decided it has none (T10b-2).
-      settleOutcome(self, target);
+      // The frame has written this turn's line, or decided it has none (T10b-2);
+      // a turn back in line decided nothing.
+      if (outcome !== 'busy') frameDecided(self, target);
       self.releaseOwnClaim(key, target.dispatchId, outcome);
     }
     // **Unconditional, and safe even for a turn `deliverLate` still owes an

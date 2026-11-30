@@ -395,9 +395,11 @@ export function publishPresence(
 }
 
 /**
- * A turn answered: the claim's mark for this process, and the answer saved under the turn's
- * run chain (T10b-2), which the room's line reads. A claim with no chain (an aside) is marked
- * only. A post saves its own stamp in its own write (`room-posting.ts`).
+ * A turn answered: the claim's mark for this process, and, for a private message, the answer
+ * saved under the turn's run chain (T10b-2), which the room's line reads. A claim with no
+ * chain (an aside) is marked only. A post and a reaction save theirs in their own write
+ * (`room-posting.ts`, `room-reactions.ts`). The message has already been accepted, so a stamp
+ * that cannot be written is logged, never thrown back at the send.
  *
  * @param self - The dispatcher.
  * @param key - The `(room, agent)` claim key.
@@ -414,9 +416,17 @@ export function noteAnswered(
 ): void {
   if (!claim || self.claimed.get(key) !== claim) return;
   claim.reactedViaTool = true;
-  if (claim.chainId === undefined) return;
+  if (claim.chainId === undefined || how !== 'private') return;
   const stamp = { chainId: claim.chainId, roomId: claim.roomId, authorId: claim.authorId };
-  self.deps.store.turnAnswers.stamp({ ...stamp, how, refId });
+  try {
+    self.deps.store.turnAnswers.stamp({ ...stamp, how, refId });
+  } catch (err) {
+    logger.warn('[rooms] could not save that a turn answered privately', {
+      roomId: claim.roomId,
+      authorId: claim.authorId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 /**
