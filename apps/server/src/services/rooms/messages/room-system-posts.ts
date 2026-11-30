@@ -27,6 +27,7 @@ import type { RoomLimitsResolver } from '../limits/room-limits.js';
 import type { RoomCore } from '../service/room-core.js';
 import { threadPointers } from './room-entry-writer.js';
 import { RoomError } from '../room-errors.js';
+import { ROOM_OUTCOME_PREFIX } from '../turn-answers/turn-answers.js';
 import type { RoomPosting } from './room-posting.js';
 import type { RoomPublisher } from '../service/room-publisher.js';
 import type { RoomStore } from '../room-store.js';
@@ -563,21 +564,43 @@ export class RoomSystemPosts {
     const written = sourceKey ? this.store.turnAnswers.entryByKey(roomId, sourceKey) : null;
     if (written) return written;
     const id = ulid();
-    const entry = this.store.appendEntry({
-      roomId,
-      id,
-      authorId: this.authors.system().id,
-      ...(sourceKey ? { sourceKey } : {}),
-      kind: 'notice',
-      body,
-      mentions: [],
-      mentionSpans: [],
-      sessionId: null,
-      ...threadPointers(this.store, roomId, replyTo),
-      cascadeRoot: cascade?.root ?? id,
-      cascadeDepth: cascade?.depth ?? 0,
-      createdAt: new Date().toISOString(),
-    });
+    // A turn's line marks its chain decided in the same write (`settled`, T10b-2).
+    const chainId = sourceKey?.startsWith(ROOM_OUTCOME_PREFIX)
+      ? sourceKey.slice(ROOM_OUTCOME_PREFIX.length)
+      : undefined;
+    const settled =
+      chainId === undefined
+        ? undefined
+        : (tx: DbTransaction) =>
+            this.store.turnAnswers.stamp(
+              {
+                chainId,
+                roomId,
+                authorId: body.subjectAuthorId ?? '',
+                how: 'settled',
+                refId: chainId,
+              },
+              tx
+            );
+    const entry = this.store.appendEntry(
+      {
+        roomId,
+        id,
+        authorId: this.authors.system().id,
+        ...(sourceKey ? { sourceKey } : {}),
+        kind: 'notice',
+        body,
+        mentions: [],
+        mentionSpans: [],
+        sessionId: null,
+        ...threadPointers(this.store, roomId, replyTo),
+        cascadeRoot: cascade?.root ?? id,
+        cascadeDepth: cascade?.depth ?? 0,
+        createdAt: new Date().toISOString(),
+      },
+      undefined,
+      settled
+    );
     this.publisher.publishEntry(entry);
     return entry;
   }

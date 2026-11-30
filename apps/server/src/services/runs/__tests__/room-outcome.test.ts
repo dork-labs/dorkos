@@ -86,4 +86,19 @@ describe('the sweep when the rooms domain registers', () => {
       'a-chain-with-no-run',
     ]);
   });
+  it('keeps the answers of a chain whose first run is over while its continuation waits', () => {
+    const { outcomes, run, record } = world();
+    // The first attempt is over and a continuation carries the chain on.
+    record.store.move(record.store.get(run.id)!, 'cancelled', {});
+    record.store.create({
+      chatKey: run.sessionId,
+      status: 'queued',
+      openedBy: 'recovery',
+      origin: run.origin,
+      continues: run,
+    });
+    const forget = vi.fn();
+    outcomes.register({ post: () => 'posted', forget, chains: () => [run.chainId] });
+    expect(forget).not.toHaveBeenCalled();
+  });
 });

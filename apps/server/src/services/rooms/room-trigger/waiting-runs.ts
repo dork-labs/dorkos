@@ -251,7 +251,10 @@ export async function letGo(
     () => 'failed' as const
   );
   void frame.then((outcome) => {
-    self.frames.delete(run.id);
+    // A turn past the room's wait still has its line to decide: its late delivery
+    // holds the run until it has (`deliver.ts`), so the outbox never decides first.
+    const late = self.claimed.get(holdKey(hold))?.dispatchId === claimed.target.dispatchId;
+    if (!late) self.frames.delete(run.id);
     self.letGos.delete(run.id);
     if (outcome !== 'busy') {
       self.settleRun(run.id);

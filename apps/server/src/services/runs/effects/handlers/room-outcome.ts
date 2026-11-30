@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { RUNS } from '../../../../config/constants.js';
 import { ROOM_TRIGGER_SOURCE } from '../../room-hold.js';
 import type { RestartDecision, RunStore, TurnRun } from '../../run-store.js';
+import { isUndecided } from '../../run-types.js';
 import type { EffectStore } from '../effect-store.js';
 import type { EffectHandler } from '../worker.js';
 import { EFFECT_TICK_MS } from '../worker.js';
@@ -61,6 +62,9 @@ export interface RoomOutcomeOwner {
   /** Every chain with saved answers, for the sweep at registration. */
   chains(): string[];
 }
+
+/** The statuses of a run that has not ended. */
+const LIVE = new Set<TurnRun['status']>(['queued', 'starting', 'started', 'running']);
 
 /** The key a chain's line, and its effect, are kept under. */
 function keyOf(chainId: string): string {
@@ -145,9 +149,11 @@ export class RoomOutcomes {
 
   /**
    * Forget the saved answers of every chain whose line nothing will write any
-   * more: its effect has ended (done, expired, dropped), or it has none and its
-   * run is over (a room since removed, a chain whose line was never owed). Run
-   * once when the rooms domain registers, at boot.
+   * more: its effect has ended (done, expired, dropped), or it has none and no
+   * run of the chain is live or undecided (a room since removed, a chain whose
+   * line was never owed). A chain is judged by every run in it, so a first run
+   * that a continuation carries on keeps its answers. Run once when the rooms
+   * domain registers, at boot.
    *
    * @param owner - The rooms domain.
    */
@@ -156,9 +162,10 @@ export class RoomOutcomes {
     for (const chainId of owner.chains()) {
       const effect = effects.byKey(keyOf(chainId));
       const open = effect?.state === 'pending' || effect?.state === 'leased';
-      const status = runs.get(chainId)?.status;
-      const live = status === 'queued' || status === 'starting' || status === 'started';
-      if (open || (!effect && (live || status === 'running' || status === 'ended'))) continue;
+      const live = runs
+        .runsInChain(chainId)
+        .some((run) => LIVE.has(run.status) || isUndecided(run));
+      if (open || (!effect && live)) continue;
       owner.forget(chainId);
     }
   }

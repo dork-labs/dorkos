@@ -130,6 +130,29 @@ describe('a frame that finishes before its run is recorded ended (production’s
     expect(linesAboutAna(w, room).map((line) => line.notice)).toEqual(['agent_declined']);
   });
 
+  it('leaves a line it could not write to the outbox, which writes it', async () => {
+    const w = boot(
+      outcomeRunner(() => ({ text: null })),
+      { count: 1 }
+    );
+    w.h.computer!.deferEnds = 'held';
+    const room = w.rooms[0]!;
+    const write = w.h.service.postNotice.bind(w.h.service);
+    vi.spyOn(w.h.service, 'postNotice').mockImplementationOnce(() => {
+      throw new Error('database is locked');
+    });
+    w.ask(room, '@ana is the build green?');
+    await w.h.service.triggersIdle();
+    expect(linesAboutAna(w, room)).toEqual([]);
+    vi.mocked(w.h.service.postNotice).mockImplementation(write);
+    w.h.computer!.flushEnds();
+    await w.h.record.worker.runOnce();
+    await hops();
+    expect(linesAboutAna(w, room).map((line) => line.notice)).toEqual(['agent_declined']);
+  });
+
+  // Held twice: the `settled` row the frame's line wrote, and the unique index on
+  // (room_id, source_key). The one-key row below is this guard's red proof.
   it('a crash after the frame wrote its line adds no second one on the next boot', async () => {
     let skew = 0;
     const clock = (): number => Date.now() + skew;

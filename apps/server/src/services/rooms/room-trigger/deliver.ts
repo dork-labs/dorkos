@@ -231,6 +231,7 @@ export function deliverLate(
       // and a fresh message have had minutes rather than milliseconds to hand
       // the key to somebody else.
       frameDecided(self, opts.target);
+      if (opts.target.port) self.frames.delete(opts.target.port.runId);
       self.releaseOwnClaim(key, opts.target.dispatchId, outcome);
       // The last delivery this turn had, so the halt mark ends here.
       self.forgetHalt(opts.target.dispatchId);

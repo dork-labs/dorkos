@@ -29,9 +29,12 @@ export interface TurnAnswerStamp {
   refId: string;
 }
 
+/** The prefix of a turn's line key. */
+export const ROOM_OUTCOME_PREFIX = 'room-outcome:';
+
 /** The key a turn's after-turn line is written under: one per chain. */
 export function roomOutcomeKey(chainId: string): string {
-  return `room-outcome:${chainId}`;
+  return `${ROOM_OUTCOME_PREFIX}${chainId}`;
 }
 
 /** The room's answer stamps and its keyed lines, on the room store's database. */

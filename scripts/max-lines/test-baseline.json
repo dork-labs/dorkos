@@ -218,7 +218,6 @@
     "apps/server/src/services/rooms/repo/__tests__/room-repo-service.test.ts": 564,
     "apps/server/src/services/rooms/repo/__tests__/room-turn-place.test.ts": 622,
     "apps/server/src/services/rooms/repo/__tests__/room-worktree-refresh.test.ts": 665,
-    "apps/server/src/services/rooms/reseat/__tests__/reseat-in-room.test.ts": 618,
     "apps/server/src/services/runs/__tests__/dispatcher-feed.test.ts": 985,
     "apps/server/src/services/runs/__tests__/turn-port-door.test.ts": 843,
     "apps/server/src/services/runtimes/claude-code/__tests__/claude-code-runtime-interactive.test.ts": 534,

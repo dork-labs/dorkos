@@ -209,6 +209,8 @@ export interface SilenceContext {
   cut?: TurnCut;
   /** The one key the line is written under (`room-outcome:<chainId>`), so two writers write it once. */
   sourceKey?: string;
+  /** Told when the line could not be written, so a turn's frame leaves the line to the outbox. */
+  failed?: () => void;
 }
 
 /**
@@ -476,6 +478,7 @@ export class RoomNoticeLog {
     // as a damped one, and the line has to say so.
     const written = this.writeNotice(room, entry, agent.authorId, body, context.sourceKey);
     record(written ? 'shown' : 'silent');
+    if (!written) context.failed?.();
     if (written) {
       // Recorded even when it was never consulted. A failure that writes
       // unconditionally still arms the key a LATER busy line reads, which is
@@ -654,11 +657,21 @@ export class RoomNoticeLog {
    * @param entry - The message the move was made to answer, for the cascade
    *   stamp and the thread; `null` for a move nobody's message caused (by hand).
    * @param body - The line, from `buildAgentReseatedNotice`.
+   * @param keyed - The key a turn's line is written under, when the move is that turn's line.
    * @returns Whether it landed.
    */
-  reportReseat(room: Room, entry: RoomEntry | null, body: RoomEntryBody): boolean {
+  reportReseat(
+    room: Room,
+    entry: RoomEntry | null,
+    body: RoomEntryBody,
+    keyed: Pick<SilenceContext, 'sourceKey' | 'failed'> = {}
+  ): boolean {
     const about = body.subjectAuthorId ?? null;
-    if (entry !== null) return this.writeNotice(room, entry, about, body);
+    if (entry !== null) {
+      const written = this.writeNotice(room, entry, about, body, keyed.sourceKey);
+      if (!written) keyed.failed?.();
+      return written;
+    }
     return this.write(room.id, body, about, { cascade: { root: room.id, depth: 0 } });
   }
 
@@ -936,7 +949,8 @@ export class RoomNoticeLog {
    * @param dispatchId - The turn this belongs to, for the refusal log.
    * @param namedDirectly - This message named the agent by a string no stored
    *   mention records — see {@link SilenceContext.namedDirectly}.
-   * @param sourceKey - The one key the line is written under, as {@link SilenceContext.sourceKey}.
+   * @param keyed - The one key the line is written under, and who to tell when it could not be
+   *   written, as {@link SilenceContext}.
    * @returns Whether a line was written, so a caller can count near-misses.
    */
   reportDeclined(
@@ -945,7 +959,7 @@ export class RoomNoticeLog {
     agent: NoticeSubject,
     dispatchId: string | null,
     namedDirectly = false,
-    sourceKey?: string
+    keyed: Pick<SilenceContext, 'sourceKey' | 'failed'> = {}
   ): boolean {
     if (!directlyAsked(this.deps.authors, room, entry, agent.authorId, namedDirectly)) return false;
     const key = cascadeNoticeKey(room.id, entry.cascadeRoot, agent.authorId);
@@ -968,9 +982,10 @@ export class RoomNoticeLog {
       entry,
       agent.authorId,
       buildAgentDeclinedNotice(agent.displayName, agent.authorId),
-      sourceKey
+      keyed.sourceKey
     );
     record(written ? 'shown' : 'silent');
+    if (!written) keyed.failed?.();
     if (written) remember(this.noticedDeclines, key);
     return written;
   }

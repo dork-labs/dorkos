@@ -2,6 +2,7 @@
 covers:
   - "feat(rooms): a room turn's line is written from saved facts, and a turn a restart cut says so"
   - "fix(rooms): the frame's decision on a turn's line stands when its run is recorded ended after it"
+  - "fix(rooms): a turn's decided line is saved with the line itself, and a lost write is left to the outbox"
 ---
 
 ### Fixed

@@ -18,6 +18,7 @@ import type { NoticeSubject, RoomTurnUnanswered, SilenceContext } from '../notic
 import type { TriggerTarget } from '../room-claims.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { roomOutcomeKey } from '../turn-answers/turn-answers.js';
+import { logger } from '../../../lib/logger.js';
 
 /** What a turn's chain did, as the room's line reads it. */
 export interface OutcomeFacts {
@@ -79,7 +80,7 @@ export function writeOutcome(
       cut: outcome.cut,
     });
   } else if (outcome.line === 'declined') {
-    self.notices.reportDeclined(room, entry, agent, dispatchId, false, context.sourceKey);
+    self.notices.reportDeclined(room, entry, agent, dispatchId, false, context);
   }
 }
 
@@ -102,18 +103,22 @@ export function chainOf(self: RoomTriggerDispatcher, target: TriggerTarget): str
 export function outcomeKeyOf(
   self: RoomTriggerDispatcher,
   target: TriggerTarget
-): { sourceKey?: string } {
+): Pick<SilenceContext, 'sourceKey' | 'failed'> {
   const chainId = chainOf(self, target);
-  return chainId === undefined ? {} : { sourceKey: roomOutcomeKey(chainId) };
+  if (chainId === undefined) return {};
+  // A line that could not be written is left to the outbox: the frame does not mark it decided.
+  return { sourceKey: roomOutcomeKey(chainId), failed: () => (target.lineFailed = true) };
 }
 
 /**
  * The frame has decided its turn's line at turn_end: written under the chain's
- * key, or none (an answer, a halt, a damped line, a re-seat's own line). The
- * decision is saved (`settled`), so the outbox, which runs only once the run is
- * recorded ended (long after turn_end while background work drains), finds it
- * decided and writes nothing; the line itself never waits for that. When the
- * run has already ended, its effect is ended here with the chain's answers.
+ * key, or none (an answer, a halt, a damped line). A line written under the key
+ * saves `settled` in its own write (`room-system-posts.ts`); a decision for none
+ * saves it here, in its own. The outbox runs only once the run is recorded ended
+ * (long after turn_end while background work drains), finds it decided and
+ * writes nothing; the line itself never waits for that. A line that could not
+ * be written is not marked: the outbox writes it. When the run has already
+ * ended, its effect is ended here with the chain's answers.
  *
  * @param self - The dispatcher.
  * @param target - The claimed turn.
@@ -121,10 +126,25 @@ export function outcomeKeyOf(
 export function frameDecided(self: RoomTriggerDispatcher, target: TriggerTarget): void {
   const chainId = chainOf(self, target);
   const roomId = target.port ? self.line?.holdOf(target.port.runId)?.roomId : undefined;
-  if (chainId === undefined || roomId === undefined) return;
+  if (chainId === undefined || roomId === undefined || target.lineFailed) return;
   const { turnAnswers } = self.deps.store;
-  turnAnswers.stamp({ chainId, roomId, authorId: target.authorId, how: 'settled', refId: chainId });
-  self.line?.settleOutcome(chainId, () => turnAnswers.forget(chainId));
+  // Never thrown into the frame's release: the outbox is the backstop for a decision not saved.
+  try {
+    turnAnswers.stamp({
+      chainId,
+      roomId,
+      authorId: target.authorId,
+      how: 'settled',
+      refId: chainId,
+    });
+    self.line?.settleOutcome(chainId, () => turnAnswers.forget(chainId));
+  } catch (err) {
+    logger.warn('[rooms] could not save that a turn decided its line', {
+      roomId,
+      authorId: target.authorId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 /**
