@@ -158,7 +158,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       type Page = { adapters: AdapterListItem[]; nextCursor: string | null };
       const { rows } = await readAllPages(
         async (cursor) =>
-          (await api.call('relay.listAdapters', {
+          (await api.call('relay.list_connections', {
             query: { cursor, limit: LIST_PAGE_LIMIT },
           })) as Page,
         (p) => p.adapters,
@@ -177,7 +177,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       type Page = { entries: CatalogEntry[]; nextCursor: string | null };
       const { rows } = await readAllPages(
         async (cursor) =>
-          (await api.call('relay.listAdaptersCatalog', {
+          (await api.call('relay.list_connection_kinds', {
             query: { cursor, limit: LIST_PAGE_LIMIT },
           })) as Page,
         (p) => p.entries,
@@ -251,7 +251,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       type Page = { bindings: AdapterBinding[]; nextCursor: string | null };
       const { rows } = await readAllPages(
         async (cursor) =>
-          (await api.call('relay.listBindings', {
+          (await api.call('relay.list_chat_routes', {
             query: { cursor, limit: LIST_PAGE_LIMIT },
           })) as Page,
         (p) => p.bindings,

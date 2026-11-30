@@ -21,6 +21,11 @@ import type {
   withoutPrivateToTheAgent,
 } from '../../../mesh/doors/agent-current-capability.js';
 import type { forReader } from '../../../mesh/doors/mesh-read-capabilities.js';
+import type { probeAccount } from '../../../runtimes/claude-code/accounts/account-probe.js';
+import type { getAccountUsageStore } from '../../usage/current-usage-store.js';
+import type { turnReadOutsideWords } from '../../turn-power/outsider-turn.js';
+import type { markedTurnRunsAtFull } from '../../turn-power/full-autonomy.js';
+import type { createAgentWorkspace } from '../../agent-creator.js';
 
 /** The helpers the core tools call in other domains. */
 export interface CoreToolReach {
@@ -40,6 +45,22 @@ export interface CoreToolReach {
    * decide it: the `mesh_*` tools filter by the same rule (DOR-5300).
    */
   forReader: typeof forReader;
+  /** Read one idle Claude account's usage without a turn (Claude's own probe, C9b). */
+  probeAccount: typeof probeAccount;
+  /** The words of a probe refusal (an unknown account, or one with no plan usage), or `undefined`. */
+  accountProbeRefusal: (err: unknown) => string | undefined;
+  /** The account usage store, once boot has made it. */
+  accountUsageStore: typeof getAccountUsageStore;
+  /** Whether the calling turn read words from outside the team. */
+  turnReadOutsideWords: typeof turnReadOutsideWords;
+  /** Whether a marked turn runs anyway because its chat is set to Full, writing its Activity line. */
+  markedTurnRunsAtFull: typeof markedTurnRunsAtFull;
+  /** Create an agent's workspace and register it. */
+  createAgentWorkspace: (
+    ...args: Parameters<typeof createAgentWorkspace>
+  ) => ReturnType<typeof createAgentWorkspace>;
+  /** A creation refusal's words and code, or `undefined` when `err` is not one. */
+  agentCreationRefusal: (err: unknown) => { message: string; code: string } | undefined;
 }
 
 /**

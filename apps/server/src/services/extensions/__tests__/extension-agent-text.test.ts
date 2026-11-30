@@ -13,7 +13,7 @@ import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js'
 import {
   createGetExtensionErrorsHandler,
   createListExtensionsHandler,
-} from '../../runtimes/claude-code/mcp-tools/extension-tools.js';
+} from '../builder-tools/builder-tools.js';
 import type { ExtensionManager } from '../extension-manager.js';
 import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval-schemas';
 import { EXTENSION_TEXT_NOTE, waitingForAgents } from '../extension-agent-text.js';

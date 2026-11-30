@@ -75,13 +75,15 @@ vi.mock('fs/promises', () => ({
   },
 }));
 
-import { createCreateAgentHandler } from '../../runtimes/claude-code/mcp-tools/agent-tools.js';
+import { createCreateAgentHandler } from '../operator/agent-tools/create-agent-tool.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 
 function createMockDeps(): AgentToolDeps {
   return {
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
     defaultCwd: '/test',
     dorkHome: '/tmp/dorkos-test-home',
+    coreReach: createCoreToolReach(),
     meshCore: {
       syncFromDisk: vi.fn().mockResolvedValue(true),
     } as unknown as AgentToolDeps['meshCore'],

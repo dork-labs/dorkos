@@ -1,15 +1,19 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import type { AccountUsageStore } from '../../../../core/usage/account-usage-store.js';
-import { setAccountUsageStore } from '../../../../core/usage/current-usage-store.js';
-import { resetAccountProbeState } from '../../accounts/account-probe.js';
+import type { AccountUsageStore } from '../../../usage/account-usage-store.js';
+import { setAccountUsageStore } from '../../../usage/current-usage-store.js';
+import { resetAccountProbeState } from '../../../../runtimes/claude-code/accounts/account-probe.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
+import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
 import {
-  getAccountTools,
-  handleAccountsProbe,
-  handleAccountsUsage,
+  ACCOUNTS_PROBE_INPUT,
+  runAccountsProbe,
+  runAccountsUsage,
   usageAttention,
 } from '../account-tools.js';
-import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
+import type { AgentToolDeps } from '../../../agent-tool-kit/agent-tool-kit.js';
+
+/** The tool deps boot hands the account tools: the live reach. */
+const deps = { coreReach: createCoreToolReach() } as unknown as AgentToolDeps;
 
 describe('accounts_usage', () => {
   afterEach(() => setAccountUsageStore(undefined));
@@ -19,7 +23,7 @@ describe('accounts_usage', () => {
     setAccountUsageStore({
       list: vi.fn().mockReturnValue(accounts),
     } as unknown as AccountUsageStore);
-    const result = await handleAccountsUsage();
+    const result = await runAccountsUsage(deps);
     expect('structuredContent' in result && result.structuredContent).toEqual({
       attention: [],
       accounts,
@@ -52,7 +56,7 @@ describe('accounts_usage', () => {
   });
 
   it('answers an error before the store is running', async () => {
-    const result = await handleAccountsUsage();
+    const result = await runAccountsUsage(deps);
     expect('isError' in result && result.isError).toBe(true);
   });
 });
@@ -67,19 +71,28 @@ describe('accounts_probe', () => {
     setAccountUsageStore({
       listAccounts: vi.fn().mockReturnValue([]),
     } as unknown as AccountUsageStore);
-    const result = await handleAccountsProbe({ account: 'nobody' });
+    const result = await runAccountsProbe(deps, { account: 'nobody' });
     expect('isError' in result && result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toContain('nobody');
   });
 
   it('answers an error before the store is running', async () => {
-    const result = await handleAccountsProbe({ account: 'work' });
+    const result = await runAccountsProbe(deps, { account: 'work' });
     expect('isError' in result && result.isError).toBe(true);
   });
 
   it('is declared with an `account` input', () => {
-    const probe = getAccountTools({} as AgentToolDeps).find((t) => t.name === 'accounts_probe');
-    expect(probe).toBeDefined();
-    expect(Object.keys(probe!.inputSchema)).toEqual(['account']);
+    expect(Object.keys(ACCOUNTS_PROBE_INPUT)).toEqual(['account']);
+  });
+
+  it('refuses both with nothing wired to reach, rather than answering from nothing', async () => {
+    const unwired = {} as AgentToolDeps;
+    for (const result of [
+      await runAccountsUsage(unwired),
+      await runAccountsProbe(unwired, { account: 'work' }),
+    ]) {
+      expect('isError' in result && result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain('ACCOUNTS_UNWIRED');
+    }
   });
 });

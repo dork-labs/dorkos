@@ -28,10 +28,6 @@ import { MeshCore } from '@dorkos/mesh';
 import { frontDoorListener } from './http/front-door.js';
 import { composeFrontDoor } from './http/hono-api.js';
 import { MainRequestAdmission } from './services/core/lifecycle/main-request-admission.js';
-import { ulid } from 'ulidx';
-import { installRunRecord, startRunEffects, uninstallRunRecord } from './services/runs/index.js';
-import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
-import { setComputerTurnPort } from './services/session/turn-port/index.js';
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
@@ -63,6 +59,18 @@ import {
 } from './services/rooms/index.js';
 import { LocalRoomAttachmentStore } from './services/rooms/attachments/local-room-attachment-store.js';
 import { wireScheduledChatMoves, wireSessionListSpaceView } from './startup/space-views.js';
+import { ulid } from 'ulidx';
+import {
+  handOverTurn,
+  installRunRecord,
+  startRunEffects,
+  turnPort,
+  uninstallRunRecord,
+} from './services/runs/index.js';
+import { setComputerTurnPort } from './services/session/turn-port/index.js';
+import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
+import { isAgentLaunchCapFull } from './services/session/launch/launch-cap.js';
+import { agentPause } from './services/mesh/pause/agent-pause.js';
 
 /** A booted in-process harness server: its routing plus a DB-closing teardown. */
 export interface InProcessTestServer {
@@ -182,12 +190,23 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     rows: rooms.attachments,
   });
 
-  // **Wakes go through the run record (T7, DOR-5215).** A widget click, a
-  // browser hand-back or a sign-in resume saves a wake that the outbox worker
-  // turns into a run, which reaches the dispatcher through the computer face,
-  // as in `start()`. Without them the `widget-round-trip` click is saved
-  // nowhere and its turn never comes.
-  installRunRecord(db, { epoch: ulid() });
+  // **The run record and the turn port, as in `start()`.** A message from the
+  // chat box starts its turn through the port (T6c), so a driven turn takes
+  // the path it takes on a running server: saved as a run, admitted, handed to
+  // this computer's face over the dispatcher. Wakes go through it too (T7,
+  // DOR-5215): without it the `widget-round-trip` click is saved nowhere and
+  // its turn never comes.
+  installRunRecord(db, {
+    epoch: ulid(),
+    agentHome: () => (agentId) => mesh.getProjectPath(agentId),
+    admission: {
+      admission: {
+        pausedAgent: (agentId, cwd, sessionId) =>
+          agentPause()?.pausedAgentOfStart(agentId, cwd, sessionId, () => undefined),
+        machineFull: isAgentLaunchCapFull,
+      },
+    },
+  });
   setComputerTurnPort(
     createComputerTurnPort({ meshCore: () => mesh, roomSessionPlace: () => undefined })
   );
@@ -232,7 +251,10 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
         // The session routes read the registry. `POST /api/test/seed-agent`
         // gets it too; harness cases seed on disk instead, but a route that
         // answers 500 for a missing registry is worse than one wired.
-        sessions: { meshCore: mesh },
+        sessions: {
+          meshCore: mesh,
+          turns: { handOver: (input) => handOverTurn(input), port: turnPort },
+        },
         capabilities,
         onboarding: { meshCore: () => mesh },
         testControl: { meshCore: () => mesh },
@@ -240,6 +262,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     ),
     dispose: () => {
       uninstallRunRecord();
+      setComputerTurnPort(undefined);
       // Close the underlying better-sqlite3 handle so the sandbox teardown can
       // remove the db (and its WAL sidecars) without a lingering open descriptor.
       db.$client.close();

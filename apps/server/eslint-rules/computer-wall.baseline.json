@@ -201,48 +201,13 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/mcp-tools/account-tools.ts": {
-      "space": 2,
-      "frontDoor": 1,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/agent-tools.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/binding-tools.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/mcp-tools/capability-mcp-tools.ts": {
       "space": 6,
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/mcp-tools/extension-create-tool.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/extension-tools.ts": {
-      "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/mcp-tools/index.ts": {
       "space": 8,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/relay-helpers.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/relay-notify-tools.ts": {
-      "space": 3,
       "frontDoor": 0,
       "tables": 0
     },

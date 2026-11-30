@@ -53,6 +53,12 @@ interface Row {
 
 const rows = Object.entries(baseline.routes as Record<string, Row>);
 const pending = new Set(pendingFile.routes);
+/** The rows held by hand until a ruled ticket lands; each keeps its signed row for then. */
+const heldByHand = new Set(
+  HAND_ROUTE_ALLOWLIST.filter((entry) =>
+    (['person-bar-differs', 'confirm-binds-at-ask'] as const).some((c) => c === entry.category)
+  ).map((entry) => `${entry.method} ${entry.path}`)
+);
 const RULES: ReadonlySet<string> = new Set<WifiHandlerRule>([
   'no-raise',
   'no-yes',
@@ -97,7 +103,7 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
 describe('the Wi-Fi reach baseline', () => {
-  it('holds its rows: 126, by reach (Security signed the first 122)', () => {
+  it('holds its rows: 131, by reach (Security signed the first 122)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -108,20 +114,21 @@ describe('the Wi-Fi reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 126,
+      all: 131,
       list: 9,
       refused: 39,
-      observe: 14,
+      observe: 19,
       handlerRules: 64,
-      barred: 9,
+      barred: 12,
       movesWith: 2,
     });
   });
 
   it.each(rows)('%s is well formed', (entry, row) => {
     expect(row.reason.trim()).not.toBe('');
-    // A row is pending or moved, never gone: a deleted route takes its row with it.
-    expect(pending.has(entry) || movedTo(entry) !== undefined, 'still served').toBe(true);
+    // A row is pending, moved or held by hand for now, never gone: a deleted route takes
+    // its row with it.
+    expect(pending.has(entry) || movedTo(entry) !== undefined || heldByHand.has(entry)).toBe(true);
     if (row.reach !== 'handler-rules') {
       expect([row.rules, row.bar, row.movesWith]).toEqual([undefined, undefined, undefined]);
       return;

@@ -10,7 +10,9 @@
  * from Wi-Fi on purpose until the mount can tell an API key from a person
  * (`network-reachable`, DOR-5267), and three confirm-first connector writes
  * wait until the mount can hand a confirm what was bound at the ask
- * (`confirm-binds-at-ask`, DOR-5540). Each entry says which, and why.
+ * (`confirm-binds-at-ask`, DOR-5540). Three approval answers stay until
+ * DOR-5542 rules their person bar (`person-bar-differs`). Each entry says
+ * which, and why.
  *
  * `../__tests__/hand-route-census.test.ts` holds the line: every served `/api`
  * route is a mounted capability, on this list, or on the pending list
@@ -43,7 +45,13 @@ export type HandRouteCategory =
    * these wait for DOR-5540 and leave this list when it lands. The architect's
    * ruling, 2026-12-01.
    */
-  | 'confirm-binds-at-ask';
+  | 'confirm-binds-at-ask'
+  /**
+   * A person-only approval answer that stays a hand route until DOR-5542 rules
+   * its person bar. NOT a hand route for good: these leave this list when it
+   * lands. The architect's ruling.
+   */
+  | 'person-bar-differs';
 
 /** One route that stays a hand route. */
 export interface HandRouteAllowlistEntry {
@@ -63,6 +71,9 @@ const TASK_WRITE_HELD = 'network-reachable by design, waits for A5 (API-key audi
 /** Why the confirm-first connector writes stay by hand for now (the architect's ruling). */
 const CONFIRM_BINDS_AT_ASK =
   'The confirm must run what the ask bound, which the mount cannot hand it yet, DOR-5540';
+
+/** Why the approval answers stay by hand for now (the architect's ruling). */
+const PERSON_BAR_DIFFERS = 'Stays a hand route until DOR-5542 rules its person bar';
 
 /** Every route that stays a hand route, grouped by category. */
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
@@ -481,6 +492,31 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     path: '/api/connectors/connections/:connectionId/resume',
     category: 'confirm-binds-at-ask',
     reason: CONFIRM_BINDS_AT_ASK,
+  },
+  {
+    method: 'POST',
+    path: '/api/connectors/reviews/:reviewRequestId/decision',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
+  },
+  // Approval answers, until DOR-5542 rules their person bar.
+  {
+    method: 'POST',
+    path: '/api/approvals/:id/ask-again',
+    category: 'person-bar-differs',
+    reason: PERSON_BAR_DIFFERS,
+  },
+  {
+    method: 'POST',
+    path: '/api/approvals/:id/decision',
+    category: 'person-bar-differs',
+    reason: PERSON_BAR_DIFFERS,
+  },
+  {
+    method: 'POST',
+    path: '/api/approvals/:id/dismiss-suggestion',
+    category: 'person-bar-differs',
+    reason: PERSON_BAR_DIFFERS,
   },
 
   // The generic door every capability already runs through.

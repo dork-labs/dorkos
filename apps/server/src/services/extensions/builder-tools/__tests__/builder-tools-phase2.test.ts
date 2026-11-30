@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createGetExtensionApiHandler, createTestExtensionHandler } from '../extension-tools.js';
-import type { ExtensionManager } from '../../../../extensions/extension-manager.js';
+import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import { createGetExtensionApiHandler, createTestExtensionHandler } from '../builder-tools.js';
+import type { ExtensionManager } from '../../extension-manager.js';
 
 // --- Helpers ---
 
