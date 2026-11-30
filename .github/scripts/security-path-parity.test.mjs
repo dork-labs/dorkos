@@ -184,11 +184,13 @@ const additions = [
   ],
   ['packages/shared/src/work-graph-reads.ts', 'packages/shared/src/work-graph-reads-old.ts'],
   ['packages/shared/src/wire/features.ts', 'packages/shared/src/wired/features.ts'],
-  ['packages/shared/src/session-relay.ts', 'packages/shared/src/session-relay-link.ts'],
+  ['packages/shared/src/session-relay.ts', 'packages/shared/src/session-relays.ts'],
   [
     'packages/shared/src/session-relay-agent-computer.ts',
     'packages/shared/src/session-relay-agent-computers.ts',
   ],
+  // DOR-5286 (W2): the link messages and their signed transcripts, v1 of them.
+  ['packages/shared/src/session-relay-link.ts', 'packages/shared/src/session-relay-links.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

@@ -31138,65 +31138,125 @@
           "Hub"
         ],
         "summary": "Link a computer with a code",
-        "description": "**Preview.** This operation may change in any release.\n\nOpen only on a hub; on a computer it asks for a sign-in like anywhere else. Sent by DorkOS on the computer, never a browser, with no sign-in: the link code is the credential. The request is signed with the computer's own key; the answer carries the hub's key and is signed with it. A wrong, expired or used code and a bad signature get the same 401.",
+        "description": "**Preview.** This operation may change in any release.\n\nOpen only on a hub; on a computer it asks for a sign-in like anywhere else. Sent by DorkOS on the computer, never a browser, with no sign-in: the link code is the credential. The request is signed with the computer's own key; the answer carries the hub's key and is signed with it. A wrong, expired or used code and a bad signature get the same 401. A v2 request gets a v2 answer, which also signs what the code linked the computer as, the pipe it linked over and the path it dials; a v1 request gets v1.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "v": {
-                    "type": "number",
-                    "enum": [
-                      1
-                    ]
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "v": {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "computerId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[\\w.:-]+$"
+                      },
+                      "computerKey": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "secretHash": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "computerName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                      },
+                      "signature": {
+                        "type": "string",
+                        "minLength": 86,
+                        "maxLength": 86,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "v",
+                      "code",
+                      "computerId",
+                      "computerKey",
+                      "secretHash",
+                      "computerName",
+                      "signature"
+                    ],
+                    "additionalProperties": false
                   },
-                  "code": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  },
-                  "computerId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64,
-                    "pattern": "^[\\w.:-]+$"
-                  },
-                  "computerKey": {
-                    "type": "string",
-                    "minLength": 43,
-                    "maxLength": 43,
-                    "pattern": "^[A-Za-z0-9_-]+$"
-                  },
-                  "secretHash": {
-                    "type": "string",
-                    "minLength": 43,
-                    "maxLength": 43,
-                    "pattern": "^[A-Za-z0-9_-]+$"
-                  },
-                  "computerName": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64,
-                    "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
-                  },
-                  "signature": {
-                    "type": "string",
-                    "minLength": 86,
-                    "maxLength": 86,
-                    "pattern": "^[A-Za-z0-9_-]+$"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "v": {
+                        "type": "number",
+                        "enum": [
+                          2
+                        ]
+                      },
+                      "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "computerId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[\\w.:-]+$"
+                      },
+                      "computerKey": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "secretHash": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "computerName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                      },
+                      "signature": {
+                        "type": "string",
+                        "minLength": 86,
+                        "maxLength": 86,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "v",
+                      "code",
+                      "computerId",
+                      "computerKey",
+                      "secretHash",
+                      "computerName",
+                      "signature"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "v",
-                  "code",
-                  "computerId",
-                  "computerKey",
-                  "secretHash",
-                  "computerName",
-                  "signature"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -31207,45 +31267,115 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "v": {
-                      "type": "number",
-                      "enum": [
-                        1
-                      ]
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "hubKey": {
+                          "type": "string",
+                          "minLength": 43,
+                          "maxLength": 43,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        "ownerAccountId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "issuer": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "signature": {
+                          "type": "string",
+                          "minLength": 86,
+                          "maxLength": 86,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "hubKey",
+                        "signature"
+                      ],
+                      "additionalProperties": false
                     },
-                    "hubKey": {
-                      "type": "string",
-                      "minLength": 43,
-                      "maxLength": 43,
-                      "pattern": "^[A-Za-z0-9_-]+$"
-                    },
-                    "ownerAccountId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 128,
-                      "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
-                    },
-                    "issuer": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 512,
-                      "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
-                    },
-                    "signature": {
-                      "type": "string",
-                      "minLength": 86,
-                      "maxLength": 86,
-                      "pattern": "^[A-Za-z0-9_-]+$"
+                    {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            2
+                          ]
+                        },
+                        "hubKey": {
+                          "type": "string",
+                          "minLength": 43,
+                          "maxLength": 43,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        "ownerAccountId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "issuer": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "signature": {
+                          "type": "string",
+                          "minLength": 86,
+                          "maxLength": 86,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "computer",
+                            "agent-computer"
+                          ]
+                        },
+                        "linkedVia": {
+                          "type": "string",
+                          "enum": [
+                            "https",
+                            "ssh-forward",
+                            "local-vm"
+                          ]
+                        },
+                        "dialPath": {
+                          "type": "string",
+                          "enum": [
+                            "/api/relay/computer",
+                            "/relay/computer"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "hubKey",
+                        "signature",
+                        "role",
+                        "linkedVia",
+                        "dialPath"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "v",
-                    "hubKey",
-                    "signature"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -31291,7 +31421,7 @@
             }
           },
           "409": {
-            "description": "That computer id is already linked under another key (`already_linked`), or the hub cannot link another (`computer_limit_reached`)",
+            "description": "That computer id is already linked under another key or as another role (`already_linked`), or the hub cannot link another (`computer_limit_reached`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31302,6 +31432,16 @@
           },
           "413": {
             "description": "The body is over 4 KB (`request_too_large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "A v1 request redeemed a code minted for an agent computer; the code is spent (`needs_update`)",
             "content": {
               "application/problem+json": {
                 "schema": {
