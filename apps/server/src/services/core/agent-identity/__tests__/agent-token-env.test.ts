@@ -290,4 +290,31 @@ describe('createInSessionContextResolver', () => {
       agentIdentityPresented: true,
     });
   });
+
+  it('asks again after a lookup that failed, and keeps what it finds then', async () => {
+    initAgentIdentityService(createTestDb());
+    await resolveAgentTokenEnv(AGENT_PATH, 'Researcher');
+    const spy = vi
+      .spyOn(AgentIdentityService.prototype, 'describeAgent')
+      .mockRejectedValueOnce(new Error('db busy'));
+    const resolve = createInSessionContextResolver(resolveAgentHome(AGENT_PATH));
+
+    // The failed call reads as nobody's, never the person; the failure is not kept.
+    expect(await resolve()).toEqual({ agentIdentityPresented: true });
+    expect((await resolve())?.identity).toMatchObject({ agentPath: AGENT_PATH });
+    expect((await resolve())?.identity).toMatchObject({ agentPath: AGENT_PATH });
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a clean "nobody": one lookup across two calls', async () => {
+    initAgentIdentityService(createTestDb());
+    const spy = vi
+      .spyOn(AgentIdentityService.prototype, 'describeAgent')
+      .mockResolvedValue(undefined);
+    const resolve = createInSessionContextResolver(resolveAgentHome(AGENT_PATH));
+
+    expect(await resolve()).toEqual({ agentIdentityPresented: true });
+    expect(await resolve()).toEqual({ agentIdentityPresented: true });
+    expect(spy).toHaveBeenCalledOnce();
+  });
 });
