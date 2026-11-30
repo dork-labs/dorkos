@@ -244,7 +244,7 @@ describe('a page’s run hands over through the real launch path', () => {
 
 describe('a page’s run waits for its delivery to run (source_deferred)', () => {
   it('waits while the delivery is stopped, and is handed over once, at once, when it starts (F72)', async () => {
-    // Needs migration 232 (`source_deferred` in the record's CHECK).
+    // Needs migration 231 (`source_deferred` in the record's CHECK).
     const w = world({ hostRunning: false });
     const receipt = w.accept();
     const runId = receipt.queueMessageId;
@@ -286,7 +286,7 @@ describe('a page’s run waits for its delivery to run (source_deferred)', () =>
   });
 
   it('a budget deferral waits its time, counts no attempts, and is built once over ten still passes (F71)', async () => {
-    // Needs migration 232 (`source_deferred` in the record's CHECK).
+    // Needs migration 231 (`source_deferred` in the record's CHECK).
     const w = world();
     w.page.defer = new Date(Date.now() + 60 * 60_000).toISOString();
     const receipt = w.accept();
