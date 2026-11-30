@@ -152,10 +152,9 @@ describe('a message that named somebody else', () => {
   });
 
   it('A-02 for a sibling: a run due in the same moment that another run picked for is still gated', async () => {
-    // Max's run for Nova's hand-off and Ana's are saved together, and the worker
-    // takes either first (their start effects' ids are random within the same
-    // millisecond). Taken first, Max picks for Ana; eight rooms make that near
-    // certain to happen at least once.
+    // Max's run for Nova's hand-off is let go first, and picks for Ana's when
+    // hers is already waiting by then, which depends on timing the test does
+    // not control: eight rooms make it near certain at least once.
     for (let round = 0; round < 8; round += 1) {
       const w = open({
         roster: ['/agents/nova', '/agents/max', '/agents/ana'],
