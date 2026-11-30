@@ -63,6 +63,9 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['relay.ignore_unclaimed_chat', 'handler-rules'],
   ['relay.block_unclaimed_chat', 'handler-rules'],
   ['relay.leave_unclaimed_chat', 'handler-rules'],
+  // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
+  ['extensions.follow_folder', 'handler-rules'],
+  ['workspaces.read_ports', 'handler-rules'],
 ]);
 
 /**

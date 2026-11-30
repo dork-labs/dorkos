@@ -8,6 +8,8 @@
  * | `extensions.list_approval_sets` | `GET /api/extensions/approval-sets` |
  * | `extensions.list_trusted_sources` | `GET /api/extensions/trusted-sources` |
  *
+ * Its domain also carries the two rescans (`extension-folder-capabilities.ts`).
+ *
  * ## Who may read them: the hand routes' readers
  *
  * Neither hand route asked who was calling, so neither is person-only: an
@@ -42,6 +44,10 @@ import {
   installedExtensionRows,
 } from '../listing/extension-list-pages.js';
 import { extensionPersonDepsOf } from './extension-person-capabilities.js';
+import {
+  followFolderCapability,
+  rescanExtensionsCapability,
+} from './extension-folder-capabilities.js';
 
 /** Why these reads need no permission area. */
 const AREA_NOTE = 'reading which mini apps the team installed';
@@ -168,7 +174,10 @@ export const listTrustedSourcesCapability = defineCapability({
   },
 });
 
-/** The mini app lists and the trusted sources, served on `/api/extensions` by the mount. */
+/**
+ * The mini app lists, the trusted sources and the two rescans, served on
+ * `/api/extensions` by the mount.
+ */
 export const extensionListDomain: CapabilityDomain = {
   name: 'extensions',
   assertDeps: extensionPersonDepsOf,
@@ -176,5 +185,7 @@ export const extensionListDomain: CapabilityDomain = {
     listExtensionsCapability,
     listApprovalSetsCapability,
     listTrustedSourcesCapability,
+    rescanExtensionsCapability,
+    followFolderCapability,
   ],
 };

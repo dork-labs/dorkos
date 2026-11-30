@@ -579,17 +579,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.mcpServers) {
     app.route(
       '/api/mcp-servers',
-      createMcpServerRoutes(
-        deps.mcpServers,
-        (id) => deps.mesh?.meshCore.get(id),
-        undefined,
-        () =>
-          (deps.mesh?.meshCore.listWithPaths() ?? []).map((agent) => ({
-            id: agent.id,
-            name: agent.displayName ?? agent.name,
-            home: agent.projectPath,
-          }))
-      )
+      createMcpServerRoutes(deps.mcpServers, (id) => deps.mesh?.meshCore.get(id))
     );
   }
   mountComputerRoutes(app, deps.computers, deps.mesh?.meshCore);

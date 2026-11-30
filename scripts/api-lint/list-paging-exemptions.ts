@@ -123,6 +123,8 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/health/deep', 'small-fixed', 'One row per setup check.'),
   e('/api/local-browser/handoff/state', 'small-fixed', "This computer's one browser hand-off."),
   e('/api/local-browser/state', 'small-fixed', 'One browser connection.'),
+  e('/api/mcp-servers', 'small-fixed', 'The few MCP servers a person typed in for every agent.'),
+  e('/api/mcp-servers/{name}/allows', 'small-fixed', "One server's standing yes per agent."),
   e('/api/models', 'small-fixed', 'The models a runtime offers: a short fixed list.'),
   e('/api/owner-factors', 'small-fixed', "The owner's few sign-in factors."),
   e('/api/permissions', 'small-fixed', 'The default permissions: one view per area.'),

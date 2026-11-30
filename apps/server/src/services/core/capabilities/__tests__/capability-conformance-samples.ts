@@ -43,13 +43,21 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
  * parity check sees them. Kept here so the suite file stays under its line budget.
  *
- * @returns The chat, audit, pause and chat-connection read domains' deps, each answering on its own.
+ * @returns The chat, audit, pause, chat-connection read and Shape list domains' deps, each
+ *   answering on its own.
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
-  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps' | 'relaySetupReadDeps' | 'programClaimDeps'
+  | 'chatMessageDeps'
+  | 'auditDeps'
+  | 'agentPauseDeps'
+  | 'relaySetupReadDeps'
+  | 'programClaimDeps'
+  | 'shapeListDeps'
 > {
   return {
+    // `GET /api/shapes` (DOR-4978): a data directory with no Shapes installed.
+    shapeListDeps: { dorkHome: '/nonexistent-conformance-home', activeShape: () => null },
     // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
     relaySetupReadDeps: {
       adapterManager: {
@@ -337,6 +345,11 @@ export function conformanceSampleInputs(
     // An absolute path is required; the conformance read finds no folder there.
     'harness.status': { projectPath: '/conformance-no-such-project' },
     'mcp.check_global_tools': { name: 'conformance-srv' },
+    // The lists refuse a caller the mount handed no answer about (DOR-4978).
+    'mcp.list_global_allows': { name: 'conformance-srv' },
+    // A mini app folder change to none, and a workspace's ports for a folder in none (DOR-4978).
+    'extensions.follow_folder': { cwd: null },
+    'workspaces.read_ports': { path: '/nonexistent-conformance-folder' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',
       agentId: 'conformance-agent',

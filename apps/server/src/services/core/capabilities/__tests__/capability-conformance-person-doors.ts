@@ -47,6 +47,9 @@ export const conformancePersonDoorDeps: Pick<
       listPublic: () => [],
       listShadowedPublic: () => [],
       listRecords: () => [],
+      // The rescans (DOR-4978): nothing to scan, and no folder's mini apps change.
+      requestRefresh: () => undefined,
+      updateCwd: async () => ({ added: [], removed: [] }),
     } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
   },

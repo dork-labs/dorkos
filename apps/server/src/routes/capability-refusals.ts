@@ -271,6 +271,11 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   },
   DIFF_WRITE_NOT_ALLOWED: { code: 'forbidden', detail: 'DorkOS isn’t allowed to write this file.' },
   WORKSPACE_NOT_FOUND: { code: 'not_found', detail: 'No workspace with that id.' },
+  // A workspace's dev ports (DOR-4978): the hand route's sentence.
+  WORKSPACE_NOT_MANAGED: {
+    code: 'not_found',
+    detail: 'That path isn’t inside a managed workspace.',
+  },
   // A person's work queue doors kept the hand routes' sentences when they moved
   // onto the mount (`services/work-queue/work-queue-person-capabilities.ts`).
   WORK_QUEUE_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent on the team has that id.' },

@@ -63,11 +63,11 @@
       "desktop": 1,
       "diff": 1,
       "extension-frame": 2,
-      "extensions": 31,
+      "extensions": 29,
       "feedback": 3,
       "files": 4,
       "mcp-config": 1,
-      "mcp-servers": 3,
+      "mcp-servers": 1,
       "mesh": 3,
       "openapi.json": 1,
       "owner-sign-in": 2,
@@ -86,7 +86,7 @@
       "uploads": 2,
       "wifi-sign-in": 2,
       "workbench": 1,
-      "workspaces": 3
+      "workspaces": 2
     },
     "unserved-operation": {
       "computers": 10

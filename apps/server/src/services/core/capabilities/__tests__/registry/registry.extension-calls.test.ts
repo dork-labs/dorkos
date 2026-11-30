@@ -176,7 +176,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and nine handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and fourteen handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -204,6 +204,13 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         'person',
       ],
       ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
+      [
+        'extensions.follow_folder',
+        'handler-rules',
+        'post',
+        '/api/extensions/cwd-changed',
+        undefined,
+      ],
       [
         'heartbeat.choose_triage_credits',
         'person-held',
@@ -274,6 +281,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         'person',
       ],
       ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
+      ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);
   });
 });

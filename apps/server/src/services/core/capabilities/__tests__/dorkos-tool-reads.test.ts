@@ -417,3 +417,12 @@ describe('the kinds of chat connection (DOR-4978)', () => {
     expect(check({ entries: [kind(true), kind(false)], nextCursor: null })).toBe(true);
   });
 });
+
+describe('the mini app rescan (DOR-4978)', () => {
+  it('marks only when a rescanned mini app came inside a plugin, as the list does', () => {
+    const check = dorkosToolReadOf('extensions.rescan');
+    if (typeof check !== 'function') throw new Error('extensions.rescan is checked');
+    expect(check([{ id: 'mine' }])).toBe(false);
+    expect(check([{ id: 'mine' }, { id: 'theirs', sourcePlugin: 'acme' }])).toBe(true);
+  });
+});

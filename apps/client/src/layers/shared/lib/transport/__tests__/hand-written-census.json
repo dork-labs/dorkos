@@ -35,8 +35,6 @@
     "feedback-methods.ts#listMyFeedback": "GET /feedback/mine",
     "feedback-methods.ts#previewRoomTranscript": "GET /feedback/room-transcript",
     "feedback-methods.ts#sendFeedback": "POST /feedback",
-    "global-mcp-methods.ts#listGlobalMcpServers": "GET /mcp-servers",
-    "global-mcp-methods.ts#listGlobalMcpStandingAllows": "GET /mcp-servers/{name}/allows",
     "global-mcp-methods.ts#patchGlobalMcpServer": "PATCH /mcp-servers/{name}",
     "instructions-methods.ts#getAgentInstructionsPreview": "GET /agents/{id}/instructions",
     "instructions-methods.ts#getAgentInstructionsTemplate": "GET /agent-instructions",

@@ -91,6 +91,7 @@ import { isPersonalComputer } from '../../services/core/server-role/role-checks.
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
 import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
+import { shapeListDepsFrom } from '../../services/shapes/shape-list-capability.js';
 import {
   projectComputerPlacement,
   projectComputerPlacementById,
@@ -231,6 +232,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...(deps.harness && {
         harnessStatusDeps: { read: harnessStatusReader({ dorkHome: deps.harness.dorkHome }) },
       }),
+      // The installed Shapes, where the marketplace mounted the Shape routes (DOR-4978).
+      ...(deps.shapes && { shapeListDeps: shapeListDepsFrom(deps.shapes) }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private

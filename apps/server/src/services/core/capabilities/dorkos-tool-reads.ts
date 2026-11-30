@@ -60,6 +60,10 @@ const anyExtensionFromPlugin =
     );
   };
 
+/** Whether a rescan's list (a bare array of mini apps) holds one a plugin brought, as above. */
+const anyRescannedFromPlugin: ReturnsOutsideText = (returned) =>
+  anyExtensionFromPlugin('extensions')({ extensions: returned });
+
 /**
  * Whether any kind of chat connection on a page came with a plugin, not with DorkOS: its setup
  * words (descriptions, help, guides) are the plugin author's.
@@ -218,6 +222,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.list_approval_sets': anyRow('sets'),
   // The trusted code sources (DOR-4978): `owner/repo` names a person on this computer chose.
   'extensions.list_trusted_sources': 'local',
+  // The rescan answers the same list, bare (DOR-4978).
+  'extensions.rescan': anyRescannedFromPlugin,
   // The kinds of chat connection on `/api/relay` (DOR-4978): one a plugin brought marks.
   'relay.list_connection_kinds': anyConnectionKindFromPlugin,
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
@@ -288,6 +294,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.remove': 'local',
   'extensions.forget_approval': 'local',
   'extensions.restart': 'local',
+  // Which mini app ids a folder change loaded and put away (DOR-4978).
+  'extensions.follow_folder': 'local',
   // The chat-connection setup reads (DOR-4978): settings with secrets masked, statuses and
   // routes, as `relay_list_adapters` reads them.
   'relay.list_connections': 'local',
@@ -330,6 +338,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.browser_preset': 'local',
   // A person's MCP servers for every agent: agents are refused, and all but the tool check
   // return what the person typed or the team's own settings.
+  // A person's MCP servers for every agent and who uses one without asking (DOR-4978): what
+  // the person typed, secrets by name only; the handler refuses an agent anyway.
+  'mcp.list_global_servers': 'local',
+  'mcp.list_global_allows': 'local',
   'mcp.check_global_args': 'local',
   'mcp.add_global_server': 'local',
   'mcp.replace_global_server': 'local',
@@ -419,6 +431,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'permissions.list': 'local',
   'permissions.change': 'local',
   // Settings, the same an agent reads on the permissions page (DOR-4978).
+  // The default layer on `/api/permissions` (DOR-4978): settings a person made.
+  'permissions.get': 'local',
   'permissions.view_agent': 'local',
   'permissions.view_agent_level': 'local',
   // The history: DorkOS's own summaries of each change, and who made it (DOR-4982).
@@ -473,6 +487,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.list': 'local',
   'workspaces.scan': 'local',
   'workspaces.pin': 'local',
+  // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
+  'workspaces.read_ports': 'local',
   // The file browser (DOR-4978): a file's text can come from anywhere.
   'files.read_text': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
@@ -483,6 +499,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'files.rename': 'local',
   'files.reveal': 'local',
   'templates.list': 'local',
+  // The installed Shapes on `/api/shapes` (DOR-4978): names and flags of what the team installed.
+  'shapes.list': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

@@ -3233,20 +3233,6 @@ const LocalApplyShapeResultSchema = z
   })
   .openapi('ApplyShapeResult');
 
-/** Simplified documentation mirror of {@link import('../shapes/shape-services.js').InstalledShapeSummary}. */
-const LocalInstalledShapeSummarySchema = z.object({
-  name: z.string(),
-  displayName: z.string().optional(),
-  active: z.boolean(),
-  lineage: z
-    .object({
-      forkedFrom: z.string(),
-      forkedFromVersion: z.string().optional(),
-      forkedAt: z.string(),
-    })
-    .optional(),
-});
-
 /** Simplified documentation mirror of {@link import('../shapes/fork.js').ForkShapeResult}. */
 const LocalForkShapeResultSchema = z
   .object({
@@ -3257,36 +3243,6 @@ const LocalForkShapeResultSchema = z
     manifest: z.record(z.string(), z.unknown()),
   })
   .openapi('ForkShapeResult');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/shapes',
-  tags: ['Shapes'],
-  summary: 'List installed Shapes',
-  description:
-    'Every installed Shape with its display name, active flag (`ui.shapes.active`), and fork ' +
-    'lineage, A to Z by name, a page at a time: pass `nextCursor` back as `cursor` for the ' +
-    'next page. A Shape installed or removed while paging can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    400: problemResponse(
-      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
-        'was not given by this list'
-    ),
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'One page of installed Shapes',
-      content: {
-        'application/json': {
-          schema: z.object({
-            shapes: z.array(LocalInstalledShapeSummarySchema),
-            nextCursor: nextCursorOutput,
-          }),
-        },
-      },
-    },
-  },
-});
 
 registry.registerPath({
   method: 'post',
@@ -3875,23 +3831,6 @@ const PERMISSION_WRITE_REFUSALS = {
     '`precondition_failed`: permissions changed while the person was choosing; look again'
   ),
 } as const;
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/permissions',
-  tags: ['Permissions'],
-  summary: 'Read what agents may do by default',
-  description:
-    'The preset, the changes a person made on top of it, every area with its actions and the ' +
-    'state each resolves to for everyone, and the agents that are set differently.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'The default layer',
-      content: { 'application/json': { schema: PermissionsResponseSchema } },
-    },
-  },
-});
 
 registry.registerPath({
   method: 'put',
