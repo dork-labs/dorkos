@@ -37,7 +37,6 @@ import { MessageQueueStore, setMessageQueueStore } from '../../message-queue-sto
 import type {
   DispatchSessionMessageOpts,
   DispatchSessionMessageResult,
-  LaunchCapFull,
 } from '../../launch/launch-session.js';
 import type { SessionFacts } from '../../../extensions/agent-send/agent-send-defaults.js';
 import { MACHINE_FULL_NOTE } from '../sending/chat-turn-hand-over.js';
@@ -82,9 +81,7 @@ let sessions: Map<string, SessionFacts>;
 let busy: Set<string>;
 let levels: Map<string, TurnPermissionLevel>;
 let dispatched: DispatchSessionMessageOpts[];
-let dispatchImpl: (
-  opts: DispatchSessionMessageOpts
-) => Promise<DispatchSessionMessageResult | LaunchCapFull>;
+let dispatchImpl: (opts: DispatchSessionMessageOpts) => Promise<DispatchSessionMessageResult>;
 let interruptTurn: ReturnType<typeof vi.fn<(sessionId: string) => Promise<boolean>>>;
 let steerInto: ReturnType<
   typeof vi.fn<(sessionId: string, content: string, messageId: string) => Promise<boolean>>
@@ -414,7 +411,8 @@ describe('send — refusals', () => {
     ({
       capFull: true,
       message: 'Too many spin-off chats are running (8). Try again when one finishes.',
-    }) as const;
+      // The launch path's cap answer (`LaunchCapFull`), which only the computer face reads.
+    }) as never;
 
   // The port holds it and starts it when a slot frees (`runs/__tests__/hand-over-now-chat.test.ts`).
   it('a brand-new chat at a full machine waits for a slot, keeping its message and its chat', async () => {

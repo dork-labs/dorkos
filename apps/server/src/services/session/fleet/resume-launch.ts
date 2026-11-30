@@ -23,7 +23,6 @@ import { ACCOUNT_RESUME_PROMPT } from '@dorkos/shared/account-usage';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import type { MeshCore } from '@dorkos/mesh';
@@ -79,20 +78,37 @@ function stillWaitsFor(sessionId: string, reset: string): boolean {
   );
 }
 
-/** The resume's word source (§3.9): the prompt while its plan waits; the mark rolled back on a cancel. */
-export const resumeWords: ResumeWordSource = {
-  read(id) {
-    const named = parseSourceId(id);
-    return named && stillWaitsFor(named.sessionId, named.reset) ? ACCOUNT_RESUME_PROMPT : undefined;
-  },
-  endedWithoutTurn(id) {
-    const named = parseSourceId(id);
-    if (!named) return;
-    // Only this reset's mark: one a later reset wrote stays.
-    if (runtimeRegistry.getLastAutoResumeFor(named.sessionId) !== named.reset) return;
-    runtimeRegistry.markAutoResumed(named.sessionId, null);
-  },
-};
+/** The one-resume-per-reset mark (`session_metadata.last_auto_resume_for`), as its owner keeps it. */
+export interface ResumeMarks {
+  /** The reset a chat was last resumed for, or null for none. */
+  last(sessionId: string): string | null;
+  /** Record the reset a chat was resumed for, or null to say none. */
+  mark(sessionId: string, reset: string | null): void;
+}
+
+/**
+ * The resume's word source (§3.9): the prompt while its plan waits; the
+ * reset's mark rolled back on a cancel before a turn.
+ *
+ * @param marks - Where the mark is kept.
+ */
+export function resumeWordsOver(marks: ResumeMarks): ResumeWordSource {
+  return {
+    read(id) {
+      const named = parseSourceId(id);
+      return named && stillWaitsFor(named.sessionId, named.reset)
+        ? ACCOUNT_RESUME_PROMPT
+        : undefined;
+    },
+    endedWithoutTurn(id) {
+      const named = parseSourceId(id);
+      if (!named) return;
+      // Only this reset's mark: one a later reset wrote stays.
+      if (marks.last(named.sessionId) !== named.reset) return;
+      marks.mark(named.sessionId, null);
+    },
+  };
+}
 
 /** The resume's run, by chat, while it may still be taken back. */
 const pendingRuns = new Map<string, string>();
@@ -126,6 +142,7 @@ export interface ResumeSend {
   /** The continuation's hold, when the chat's latest turn was held (`ceilingForContinuation`). */
   hold: { permissionCeiling?: TurnPermissionBound; continuationHold?: true };
   port: ResumeRunPort | undefined;
+  marks: ResumeMarks;
   launch: { meshCore: MeshCore | undefined; roomSessionPlace: RoomSessionPlacePort | undefined };
 }
 
@@ -138,10 +155,10 @@ export interface ResumeSend {
  * @returns Whether a run was saved (or, directly, a turn accepted).
  */
 export async function sendResume(send: ResumeSend): Promise<boolean> {
-  const { stored, previous, cwd, port, hold } = send;
+  const { stored, previous, cwd, port, hold, marks } = send;
   const sessionId = stored.sessionId;
   const reset = resumeKeyOf(stored);
-  runtimeRegistry.markAutoResumed(sessionId, reset);
+  marks.mark(sessionId, reset);
   try {
     if (port) {
       const ref = `${ACCOUNT_RESUME_SOURCE}:${sourceIdOf(sessionId, reset)}`;
@@ -183,6 +200,6 @@ export async function sendResume(send: ResumeSend): Promise<boolean> {
       err: err instanceof Error ? err.message : String(err),
     });
   }
-  runtimeRegistry.markAutoResumed(sessionId, previous);
+  marks.mark(sessionId, previous);
   return false;
 }

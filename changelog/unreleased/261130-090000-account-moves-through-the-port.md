@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(fleet): account moves and resumes start through the turn port (DOR-5511)'
+  - 'fix(fleet): the resume mark comes from its owner; the contract proof uses a real chat (DOR-5511)'
 ---
 
 ### Changed

@@ -8,11 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ACCOUNT_RESUME_PROMPT } from '@dorkos/shared/account-usage';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
-import {
-  ACCOUNT_RESUME_SOURCE,
-  resumeWords,
-  sendResume,
-} from '../../session/fleet/resume-launch.js';
+import { ACCOUNT_RESUME_SOURCE, sendResume } from '../../session/fleet/resume-launch.js';
+import { resumeMarks, resumeWords } from '../../session/fleet/resume-service.js';
 import {
   SessionLimitStore,
   setSessionLimitStore,
@@ -82,6 +79,7 @@ async function resumeWaitsThenDies(): Promise<string> {
       stored: limits.get(h.sessionId)!,
       previous: null,
       hold: {},
+      marks: resumeMarks,
       cwd: AGENT.home,
       port: dying.port,
       launch: { meshCore: undefined, roomSessionPlace: undefined },

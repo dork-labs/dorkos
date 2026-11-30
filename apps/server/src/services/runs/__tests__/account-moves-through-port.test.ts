@@ -17,10 +17,10 @@ import {
 } from '../../session/fleet/carry-over-launch.js';
 import {
   ACCOUNT_RESUME_SOURCE,
-  resumeWords,
   sendResume,
   withdrawResume,
 } from '../../session/fleet/resume-launch.js';
+import { resumeMarks, resumeWords } from '../../session/fleet/resume-service.js';
 import {
   SessionLimitStore,
   setSessionLimitStore,
@@ -201,6 +201,7 @@ function resume(stored: StoredSessionLimit): Promise<boolean> {
     stored,
     previous: null,
     hold: {},
+    marks: resumeMarks,
     cwd: AGENT.home,
     port: record.port,
     launch: { meshCore: undefined, roomSessionPlace: undefined },
@@ -295,6 +296,7 @@ describe('an account’s resume through the port (§3.9)', () => {
       stored,
       previous: 'an-earlier-reset',
       hold: {},
+      marks: resumeMarks,
       cwd: AGENT.home,
       port: {
         start: () => {

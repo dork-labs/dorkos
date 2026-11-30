@@ -2,11 +2,22 @@
  * T6e (DOR-5511, spec `turns-survive-restarts` §3.9): a move to another
  * account is a person's own start only when a route proved the person asked
  * for it. A caller that presents an agent identity is refused at the continue
- * route, and no start is saved: nothing an agent sends makes a move a person's.
+ * route, before the continue service runs, so no start is saved: nothing an
+ * agent sends makes a move a person's.
  */
+import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BOOT_HOOK_TIMEOUT_MS, bootComposedServer, type ComposedServer } from './harness.js';
+
+/** The repository root: the composed server's directory boundary. */
+const REPO_ROOT = realpathSync(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../..')
+);
+/** The folder the chat runs in, git-ignored. */
+const WORK = path.join(REPO_ROOT, '.temp', `contract-account-move-${randomUUID().slice(0, 8)}`);
 
 /** An agent's identity, as an agent's tool call presents it. */
 const AGENT = { 'X-DorkOS-Agent': 'not-a-real-token' };
@@ -14,23 +25,41 @@ const AGENT = { 'X-DorkOS-Agent': 'not-a-real-token' };
 describe('a move asked for with an agent identity (§3.9)', () => {
   let server: ComposedServer | undefined;
   beforeAll(async () => {
+    mkdirSync(WORK, { recursive: true });
     server = await bootComposedServer();
   }, BOOT_HOOK_TIMEOUT_MS);
   afterAll(async () => {
     await server?.close();
+    rmSync(WORK, { recursive: true, force: true });
   }, 30_000);
 
-  it('is refused at the route and saves no start', async () => {
+  /** POST a JSON body to the composed server. */
+  const post = (url: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(new URL(url, server!.baseUrl), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+
+  it('is refused at the route, before anything is started', async () => {
     // Purpose: fails if an agent's request can start a move as a person's own.
     const chat = randomUUID();
-    const res = await fetch(new URL(`/api/sessions/${chat}/continue`, server!.baseUrl), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...AGENT },
-      body: JSON.stringify({ account: 'spare' }),
+    const opened = await post(`/api/sessions/${chat}/messages`, {
+      content: 'hello',
+      create: true,
+      cwd: WORK,
     });
-    // Refused before the continue service runs (`requirePersonAndSession`), so no start is saved.
-    expect([401, 403]).toContain(res.status);
+    expect(opened.status).toBe(202);
+    // The id the runtime knows the chat by, as every trigger answers.
+    const { sessionId } = (await opened.json()) as { sessionId: string };
+
+    const res = await post(`/api/sessions/${sessionId}/continue`, { account: 'spare' }, AGENT);
+    // An unproven agent is refused (401), a proven one is not a person (403), and
+    // a chat it may not see is not found to it (404): each before the service runs.
     const body = (await res.json()) as { code?: string };
-    expect(['agent_identity_unverified', 'person_only']).toContain(body.code);
+    expect({ status: res.status, code: body.code }).toMatchObject({
+      status: expect.toBeOneOf([401, 403, 404]),
+    });
+    expect(body.code).toMatch(/^(agent_identity_unverified|person_only|(session_)?not_found)$/u);
   });
 });
