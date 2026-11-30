@@ -10,7 +10,9 @@ import { OpenCodeRuntime } from '../opencode-runtime.js';
 
 let folder: Promise<string> | undefined;
 const projectDir = () =>
-  (folder ??= mkdtemp(path.join(tmpdir(), 'opencode-package-commands-')).then(realpath));
+  (folder ??= mkdtemp(path.join(tmpdir(), 'opencode-package-commands-')).then((dir) =>
+    realpath(dir)
+  ));
 
 afterAll(async () => {
   setPackageCommandSource(undefined);
