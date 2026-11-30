@@ -46,6 +46,9 @@ function refusedForMark(
 ): boolean {
   if (!resolveProvenance) return false;
   const p = resolveProvenance();
+  // A session caller with neither a chat nor a verified agent: nothing vouches for it, and no
+  // chat of its can be set to Full, so it is refused as a marked turn is (Security on C9b-6).
+  if (!p.sessionId && !p.agentPath) return true;
   // The outside-words note counts as the mark does (DOR-4587).
   if (!reach.turnReadOutsideWords(p.sessionId, p.agentPath)) return false;
   return !reach.markedTurnRunsAtFull({

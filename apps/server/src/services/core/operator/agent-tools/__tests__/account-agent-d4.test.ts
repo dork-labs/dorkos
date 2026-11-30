@@ -111,7 +111,8 @@ const registered = (server: unknown) =>
 const payloadOf = (result: CallToolResult) =>
   JSON.parse((result.content[0] as { text: string }).text) as Record<string, unknown>;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+// A real in-session server always serves one chat, so the server here names one.
+const inSession = registered(createDorkOsToolServer(deps(), undefined, 'ses-d4').instance);
 const external = registered(createExternalMcpServer(deps()));
 
 const ACCOUNTS = [{ runtime: 'claude-code', accountId: 'default', state: 'ok' }];
@@ -209,6 +210,17 @@ describe('the account tools and create_agent beside one another (D4)', () => {
     );
     expect(asked).toHaveBeenCalledWith(undefined, AGENT.agentPath);
     expect(payloadOf(result)).toMatchObject({ code: 'MARKED_TURN' });
+  });
+
+  it('refuses an in-session call with no session id and no verified agent', async () => {
+    const registry = composeRegistry(DOMAINS, { logger: noopLogger, operatorDeps: deps() });
+    for (const id of ['runtimes.read_account_usage', 'runtimes.probe_account_usage']) {
+      const input = id === 'runtimes.probe_account_usage' ? { account: 'default' } : {};
+      const result = await invokeCapabilityAsMcpResult(registry, id, input, {
+        mcpServer: 'in-session',
+      });
+      expect(payloadOf(result)).toMatchObject({ code: 'MARKED_TURN' });
+    }
   });
 
   it('refuses each with nothing wired to reach', async () => {
