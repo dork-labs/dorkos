@@ -117,7 +117,7 @@ export const ACCOUNT_WAIT_SUPERSEDED = 'account_out_superseded';
  * agents use it.
  */
 export const MAIN_SIGN_IN_KEPT_LINE =
-  'Your main sign-in has room and is kept for your own work. To let agents use it, run `dorkos config set runtimes.agentsUseMainSignIn true`.';
+  'Your main sign-in has room and is kept for your own work. To let agents use it, go to Settings → Runtimes.';
 
 // === The rule ===
 
