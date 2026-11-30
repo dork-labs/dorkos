@@ -54,6 +54,11 @@ describe('when each frame finishes before its run is recorded ended (productionâ
     });
     await postInOrder(w);
     expect(w.notices().map((n) => n.notice)).toEqual(['turn_failed']);
+    // And the frame still let its claim go: Ana is not left working in the room.
+    const triggers = (
+      w.harness.service as unknown as { triggers: { claimed: Map<string, unknown> } }
+    ).triggers;
+    expect(triggers.claimed.size).toBe(0);
   });
 
   it('keeps a re-run that continues an answer from being called a decline', async () => {
