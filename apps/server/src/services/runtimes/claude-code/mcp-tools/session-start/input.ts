@@ -1,6 +1,6 @@
 /**
  * The `session_start` tool's contract: the arguments it parses to and the
- * result it returns. The input it accepts is `@dorkos/shared/session-start`,
+ * result it returns. The input it accepts is `lib/session-start/input.ts`,
  * which the capability lists; `session-tools.ts` holds the handler.
  *
  * @module services/runtimes/claude-code/mcp-tools/session-start/input
@@ -10,7 +10,7 @@ import type { WaitReason } from '@dorkos/shared/turn-port';
 import type { SessionStartPermission } from '../session-start-permission.js';
 import type { SessionAlreadyRunningResult } from '../../../../session/claims/work-claim-start.js';
 
-export { SessionStartInputShape } from '@dorkos/shared/session-start';
+export { SessionStartInputShape } from '../../../../../lib/session-start/input.js';
 
 /** Parsed `session_start` arguments. */
 export interface SessionStartArgs {

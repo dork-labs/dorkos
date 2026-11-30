@@ -1,13 +1,17 @@
 /**
  * The input an agent's spin-off chat start accepts (`session_start`, the
  * `chat.start_spin_off` capability): one shape for the capability that lists
- * it and the handler that enforces it, in a package both may import.
+ * it and the handler that enforces it, in a runtime-neutral server module both may import.
  *
- * @module shared/session-start
+ * @module lib/session-start/input
  */
 import { z } from 'zod';
-import { EffortLevelSchema, PermissionModeSchema, SEED_CONTEXT_MAX_LENGTH } from './schemas.js';
-import { START_WORK_LIMITS } from './extension-decision-schemas.js';
+import {
+  EffortLevelSchema,
+  PermissionModeSchema,
+  SEED_CONTEXT_MAX_LENGTH,
+} from '@dorkos/shared/schemas';
+import { START_WORK_LIMITS } from '@dorkos/shared/extension-decision-schemas';
 
 /** The longest key a work claim takes, after it is normalised. */
 export const CLAIM_KEY_MAX_LENGTH = 120;

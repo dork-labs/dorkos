@@ -6,7 +6,7 @@
  * What a person or an agent sees does not change:
  *
  * - **Name, words and input.** It keeps its MCP tool name, description and input
- *   (`@dorkos/shared/session-start`); an unknown argument is still dropped, and
+ *   (`lib/session-start/input.ts`); an unknown argument is still dropped, and
  *   the search hint still comes from the description.
  * - **The gate.** Gated by its old tool name (`gateActionId`), so a stored
  *   setting, an approval, the card, the protected-folder check before the gate
@@ -31,7 +31,7 @@
  * @module services/core/operator/agent-tools/start-spin-off-capability
  */
 import { z } from 'zod';
-import { SessionStartInputShape } from '@dorkos/shared/session-start';
+import { SessionStartInputShape } from '../../../../lib/session-start/input.js';
 import {
   CapabilityToolError,
   defineCapability,

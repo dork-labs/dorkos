@@ -24,7 +24,7 @@
  *
  * @module services/session/claims/work-claim-service
  */
-import { CLAIM_KEY_MAX_LENGTH } from '@dorkos/shared/session-start';
+import { CLAIM_KEY_MAX_LENGTH } from '../../../lib/session-start/input.js';
 import { and, eq, workClaims, type Db, type DbTransaction, type WorkClaimRow } from '@dorkos/db';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { logger } from '../../../lib/logger.js';
