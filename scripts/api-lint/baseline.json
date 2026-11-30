@@ -101,8 +101,7 @@
       "devices": 1,
       "hub": 1,
       "marketplace": 1,
-      "owner-factors": 3,
-      "session-relay": 3,
+      "session-relay": 1,
       "sessions": 1
     }
   }

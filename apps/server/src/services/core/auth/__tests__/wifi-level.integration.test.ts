@@ -60,7 +60,7 @@ const REFUSED: readonly [string, Method, string][] = [
   ['remote access', 'post', '/api/remote-access/enrolment'],
   ['the own tunnel', 'put', '/api/tunnel'],
   ['Wi-Fi itself', 'post', '/api/lan-access'],
-  ['the session relay', 'post', '/api/session-relay/link'],
+  ['the session relay', 'post', '/api/session-relay/hub-link'],
   ["a runtime's key", 'post', '/api/runtimes/claude-code/credential'],
   ['package sources', 'post', '/api/marketplace/sources'],
   ['trusted sources', 'post', '/api/extensions/trusted-sources'],
