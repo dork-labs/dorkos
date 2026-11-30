@@ -6,6 +6,7 @@ covers:
   - 'feat(db): turn_runs waits on source_deferred and account_out; receipts drop turn_start_seq (DOR-5500)'
   - 'feat(db): migration 231, turn_runs waits on source_deferred and account_out; receipts drop turn_start_seq (F78) (DOR-5500)'
   - "refactor(session): the dispatcher's own claim path for a private message goes (DOR-5500)"
+  - 'refactor(session): the receipts table is space side; the queue store no longer joins it (DOR-5500)'
 ---
 
 ### Changed
