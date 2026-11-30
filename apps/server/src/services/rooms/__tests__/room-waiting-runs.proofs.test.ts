@@ -8,7 +8,6 @@
  * admission and slots, with the turn scripted.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HandOverResult } from '@dorkos/shared/turn-hand-over';
 import { gatedRunner, settleUntil } from './room-test-harness.js';
 import { boot, hops } from './room-waiting-runs.fixtures.js';
 
@@ -25,12 +24,10 @@ describe('a waiting run, where a row could not fail before', () => {
     const real = computer.handOver.bind(computer);
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
-    const handOver = vi
-      .spyOn(computer, 'handOver')
-      .mockImplementationOnce(async (request): Promise<HandOverResult> => {
-        await gate;
-        return real(request);
-      });
+    const handOver = vi.spyOn(computer, 'handOver').mockImplementationOnce(async (request) => {
+      await gate;
+      return real(request);
+    });
     const cursorOf = () => w.h.store.getMember(room.id, w.ana)?.lastReadSeq ?? 0;
     const before = cursorOf();
     const asked = w.ask(room);
