@@ -611,4 +611,6 @@ export const RUNS = {
   RESTART_AGE_BOUND_MS: 24 * 60 * 60 * 1000,
   /** How long a continuation or a lost-work wake may wait to be made (§6.2). */
   RESTART_FOLLOW_UP_MS: 60 * 60 * 1000,
+  /** How long a room turn's owed line is still written (`post_room_outcome`, §6.2). */
+  ROOM_OUTCOME_TTL_MS: 24 * 60 * 60 * 1000,
 } as const;

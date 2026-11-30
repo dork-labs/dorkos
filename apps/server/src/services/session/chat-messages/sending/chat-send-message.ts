@@ -69,7 +69,7 @@ export async function answeringRoomTurn(
       ? deps.seatMessages?.()?.privateAnswerMark(caller.sessionId, caller.agentPath)
       : undefined;
   const receipt = await send();
-  if (receipt.status !== 'failed') answered?.();
+  if (receipt.status !== 'failed') answered?.(receipt.messageId);
   return receipt;
 }
 

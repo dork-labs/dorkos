@@ -272,6 +272,7 @@
       "roomSeatMoves",
       "roomSessionRetirements",
       "roomSessions",
+      "roomTurnAnswers",
       "roomTurnSpend",
       "rooms",
       "searchSources",

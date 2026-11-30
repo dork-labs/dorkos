@@ -15590,6 +15590,14 @@
           "waitingKind": {
             "$ref": "#/components/schemas/RoomWaitingKind"
           },
+          "turnCut": {
+            "type": "string",
+            "enum": [
+              "restart",
+              "stopped"
+            ],
+            "description": "Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see."
+          },
           "greeting": {
             "type": "string",
             "enum": [

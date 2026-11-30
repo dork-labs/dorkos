@@ -14005,6 +14005,11 @@ export interface components {
             fileChange?: components["schemas"]["RoomFileChangeEvent"];
             waitingKind?: components["schemas"]["RoomWaitingKind"];
             /**
+             * @description Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see.
+             * @enum {string}
+             */
+            turnCut?: "restart" | "stopped";
+            /**
              * @description Set on an agent's scripted greeting DorkOS wrote for it, such as DorkBot's first-run welcome in #team. It woke nobody, and it stays in the app: a chat bridge never delivers it.
              * @enum {string}
              */
