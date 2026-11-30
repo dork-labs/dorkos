@@ -59,7 +59,7 @@ import {
   readRelayPin,
   updateRelayPin,
   writeRelayPin,
-  RELAY_PIN_V2_READS_AS,
+  RELAY_HUB_COMPUTER_LINK,
 } from '../../services/core/session-relay/pin-store.js';
 import {
   addApprovalKey,
@@ -87,7 +87,7 @@ const PASSWORD = 'correct horse';
 let closed: ReturnType<typeof vi.fn<() => void>>;
 
 const PIN = {
-  ...RELAY_PIN_V2_READS_AS,
+  ...RELAY_HUB_COMPUTER_LINK,
   computerId: 'computer-1',
   hubOrigin: 'https://me.dorkos.test',
   hubKey: randomBytes(32).toString('base64url'),

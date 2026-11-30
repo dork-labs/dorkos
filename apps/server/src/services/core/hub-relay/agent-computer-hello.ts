@@ -56,7 +56,10 @@ export const HOME_MAX_REFUSALS = 32;
 /** The window {@link HOME_MAX_REFUSALS} is counted over. */
 export const HOME_REFUSAL_WINDOW_MS = 60_000;
 
-/** A call past {@link AGENT_COMPUTER_MAX_INFLIGHT_CALLS}: the computer should have kept it waiting. */
+/**
+ * A call past {@link AGENT_COMPUTER_MAX_INFLIGHT_CALLS}. The computer sends
+ * every call at once today; its own wait at the cap comes with step W7.
+ */
 const TOO_MANY_CALLS: RelayError = {
   status: 429,
   code: 'rate_limited',

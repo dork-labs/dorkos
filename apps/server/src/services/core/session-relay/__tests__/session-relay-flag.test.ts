@@ -31,7 +31,7 @@ import {
 } from '../index.js';
 import { RelayDialer } from '../relay-dialer.js';
 import {
-  RELAY_PIN_V2_READS_AS,
+  RELAY_HUB_COMPUTER_LINK,
   readRelayPin,
   withRelayPinLock,
   writeRelayPin,
@@ -39,7 +39,7 @@ import {
 } from '../pin-store.js';
 
 const PIN: RelayPin = {
-  ...RELAY_PIN_V2_READS_AS,
+  ...RELAY_HUB_COMPUTER_LINK,
   computerId: 'computer-1',
   hubOrigin: 'https://dorian.hub.example.test',
   hubKey: randomBytes(32).toString('base64url'),

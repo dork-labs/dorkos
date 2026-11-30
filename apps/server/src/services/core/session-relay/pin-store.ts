@@ -105,8 +105,12 @@ const RelayPinV2Schema = z.strictObject({
   accountId: z.string().min(1).max(128).optional(),
 });
 
-/** What a format 2 pin reads as: a computer dialing a hub over https. */
-export const RELAY_PIN_V2_READS_AS = {
+/**
+ * What a link to a hub without roles makes a computer: a `computer` dialing
+ * the hub's `/api/relay/computer` over `https`. Two things read as it, and
+ * mean the same: a format 2 pin, and a v1 link answer (a hub from before v2).
+ */
+export const RELAY_HUB_COMPUTER_LINK = {
   v: 3,
   role: 'computer',
   dialPath: RELAY_HUB_DIAL_PATH,
@@ -130,7 +134,7 @@ export type RelayPin = z.infer<typeof RelayPinSchema>;
 /** A stored pin of either format, read as format 3. */
 const StoredPinSchema = z.union([
   RelayPinSchema,
-  RelayPinV2Schema.transform((old): RelayPin => ({ ...old, ...RELAY_PIN_V2_READS_AS })),
+  RelayPinV2Schema.transform((old): RelayPin => ({ ...old, ...RELAY_HUB_COMPUTER_LINK })),
 ]);
 
 /** A pin as a writer hands it over: the level and the pause may be left to their defaults. */

@@ -18,8 +18,11 @@
  * v2 one, nor either for a handshake.
  *
  * **Older peers.** A hub from before v2 refuses a v2 request before it spends
- * the code (its request schema is strict), with the one answer
- * {@link isOlderHubVersionRefusal} recognises. A computer linking as a
+ * the code (its request schema is strict), with one of the two exact answers
+ * {@link isOlderHubVersionRefusal} recognises: the problem document hubs send
+ * from v0.143.0, or the `{ error, code }` body of v0.141.0 and earlier. Each
+ * hub sends that same answer for any request it cannot read, so the answer
+ * says "this hub could not read it", never "this hub is old". A computer linking as a
  * `computer` then sends the same request once as v1 and pins `computer`; one
  * linking as an agent computer never does, since an older hub cannot mark one.
  * A hub answers a v1 request with a v1 answer, and refuses one that redeems an
@@ -164,21 +167,38 @@ function linkTranscript(kind: string, input: RelayLinkTranscriptInput, tail: str
 }
 
 /**
- * The sentence a hub from before v2 answers any request it cannot read with,
- * and so a v2 request, before it spends the code (`routes/hub-link.ts`).
+ * The sentence a hub answers any link request it cannot read with, a v2
+ * request on a hub from before v2 among them, before it spends the code
+ * (`routes/hub-link.ts`; problem code `invalid_request`, from v0.143.0).
  */
 export const RELAY_LINK_NOT_A_REQUEST = 'That isn’t a link request.';
 
 /**
- * Whether a refused link request was refused as one an older hub cannot read:
- * status 400, problem code `invalid_request`, and exactly that hub's sentence.
- * Any other refusal, a 400 among them, is not.
+ * The body hubs of v0.141.0 and earlier answer any link request they cannot
+ * read with, status 400, before they spend the code. Kept exactly: it is how
+ * this build tells such a hub refused a v2 request it cannot read.
+ */
+export const RELAY_LINK_OLDER_NOT_A_REQUEST = {
+  error: 'That request is not valid.',
+  code: 'INVALID',
+} as const;
+
+/**
+ * Whether a refused link request was refused as one the hub cannot read, in
+ * one of the two exact answers hubs from before v2 send before they spend the
+ * code: status 400 with problem code `invalid_request` and
+ * {@link RELAY_LINK_NOT_A_REQUEST} (v0.143.0), or status 400 with
+ * {@link RELAY_LINK_OLDER_NOT_A_REQUEST} (v0.141.0 and earlier). Any other
+ * refusal, a 400 among them, is not.
  *
  * @param status - The answer's HTTP status.
  * @param body - The answer's parsed body, or `null`.
  */
 export function isOlderHubVersionRefusal(status: number, body: unknown): boolean {
   if (status !== 400 || typeof body !== 'object' || body === null) return false;
-  const { code, detail } = body as { code?: unknown; detail?: unknown };
-  return code === 'invalid_request' && detail === RELAY_LINK_NOT_A_REQUEST;
+  const { code, detail, error } = body as { code?: unknown; detail?: unknown; error?: unknown };
+  if (code === 'invalid_request') return detail === RELAY_LINK_NOT_A_REQUEST;
+  return (
+    code === RELAY_LINK_OLDER_NOT_A_REQUEST.code && error === RELAY_LINK_OLDER_NOT_A_REQUEST.error
+  );
 }

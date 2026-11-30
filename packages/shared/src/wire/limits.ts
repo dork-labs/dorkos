@@ -8,9 +8,9 @@
 
 /**
  * Most calls (`tools.call`, `asks.raise`) one agent computer may have in flight
- * on one connection. The computer keeps further calls waiting in order; the
- * home refuses one past the cap with `rate_limited` and counts it as a refusal,
- * so a computer that ignores the cap is closed like any other that keeps
- * sending what it should not.
+ * on one connection. The home refuses one past the cap with `rate_limited` and
+ * counts it as a refusal toward closing the connection. The computer does not
+ * wait at the cap yet: keeping further calls waiting in order on the computer
+ * comes with step W7's channel limits (spec §4.8).
  */
 export const AGENT_COMPUTER_MAX_INFLIGHT_CALLS = 16;

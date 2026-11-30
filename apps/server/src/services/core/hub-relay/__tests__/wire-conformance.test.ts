@@ -21,7 +21,7 @@ import {
 } from '@dorkos/test-utils/wire-conformance';
 import { pinnableKey } from '../../session-relay/channel.js';
 import { RelayDialer } from '../../session-relay/relay-dialer.js';
-import { RELAY_PIN_V2_READS_AS, type RelayPin } from '../../session-relay/pin-store.js';
+import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../../session-relay/pin-store.js';
 import { HubFeatureLink } from '../../session-relay/wire-clients/hub-features.js';
 import { AgentComputerLink } from '../agent-computer-hello.js';
 import { HubComputerConnection } from '../computer-connection.js';
@@ -40,7 +40,7 @@ const EXPERIMENT_ON = () => true;
 
 /** The computer's pin, linked as `role`. */
 const pinAs = (role: WireRole): RelayPin => ({
-  ...RELAY_PIN_V2_READS_AS,
+  ...RELAY_HUB_COMPUTER_LINK,
   role,
   computerId: 'computer-1',
   hubOrigin: ORIGIN,

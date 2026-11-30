@@ -32,7 +32,7 @@ import {
   type RelayRequestServer,
   type RelaySocket,
 } from '../relay-dialer.js';
-import { RELAY_PIN_V2_READS_AS, type RelayPin } from '../pin-store.js';
+import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../pin-store.js';
 
 const ORIGIN = 'https://dorian.hub.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -76,7 +76,7 @@ function keys() {
 
 function pinFor(hubKey: KeyObject): RelayPin {
   return {
-    ...RELAY_PIN_V2_READS_AS,
+    ...RELAY_HUB_COMPUTER_LINK,
     computerId: 'computer-1',
     hubOrigin: ORIGIN,
     hubKey: pinnableKey(hubKey),

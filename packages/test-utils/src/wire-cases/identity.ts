@@ -30,6 +30,10 @@ export const IDENTITY_CASES: readonly WireCase[] = [
   {
     name: 'H6: a call from a computer the home’s record calls a computer closes the connection, unserved',
     async run(runner) {
+      // In process this proves only that the server opens no agent-computer
+      // link for such a record (a link would serve the call and stay up); the
+      // close itself is the harness's stand-in. Over the wire, the real
+      // connection decodes the call with the chat schema and closes.
       const ends = await runner.startUnchecked({ ...SPEAKS, homeRole: 'computer' });
       // No `features` frame: the home names nothing it would ask a computer.
       expect(ends.received().map((frame) => frame.type)).not.toContain('features');

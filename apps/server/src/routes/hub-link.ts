@@ -223,7 +223,7 @@ export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<Api
             hubKey: signer.publicKey,
             ...(owner ?? {}),
             role: redeemed.role,
-            // Set from the code, never from the request; a hub links over https only.
+            // A hub links over https only; never from the request. W6 binds the pipe to the code.
             linkedVia: 'https',
             dialPath: RELAY_HUB_DIAL_PATH,
           };

@@ -41,7 +41,7 @@ const { relaySecretHash } = await import('../computer-store.js');
 const { LinkedComputerKeyMismatchError, linkComputer } = await import('../index.js');
 const { hubRelayComputerRoute, setHubRelaySigner, setRemoteComputersExperiment } =
   await import('../relay-endpoint.js');
-const { RELAY_PIN_V2_READS_AS } = await import('../../session-relay/pin-store.js');
+const { RELAY_HUB_COMPUTER_LINK } = await import('../../session-relay/pin-store.js');
 const { computerConnection, onConnectionPromoted } = await import('../hub-relay-registry.js');
 type Deps = import('../relay-endpoint.js').HubRelayEndpointDeps;
 type Attempt = import('../../streams/upgrade-router.js').UpgradeAttempt;
@@ -210,7 +210,7 @@ describe('a computer dialing its hub for real', () => {
     });
     const dialer = new RelayDialer({
       readPin: () => ({
-        ...RELAY_PIN_V2_READS_AS,
+        ...RELAY_HUB_COMPUTER_LINK,
         role: as.pin ?? 'computer',
         computerId: 'computer-1',
         hubOrigin: ORIGIN,

@@ -66,7 +66,7 @@ import { relaySecretHash } from '../hub-relay/computer-store.js';
 import { captureCloudV1Context, resolveCloudIdentity } from '../cloud/v1-client.js';
 import { signRelayLinkRequest, verifyRelayLinkResponse } from './link-signature.js';
 import {
-  RELAY_PIN_V2_READS_AS,
+  RELAY_HUB_COMPUTER_LINK,
   computerSigningKey,
   readRelayPin,
   writeRelayPin,
@@ -395,8 +395,12 @@ export async function linkToHub(
     logger.warn('[SessionRelay] The hub’s link answer was not signed by its key; nothing pinned');
     return refused('signature-failed');
   }
-  // What the link makes this computer: the signed v2 answer's, or v1's only reading.
-  const made = answer.v === 2 ? answer : RELAY_PIN_V2_READS_AS;
+  // What the link makes this computer: the signed v2 answer's, or what a v1 answer always means.
+  const made = answer.v === 2 ? answer : RELAY_HUB_COMPUTER_LINK;
+  // The hub has already stored its row and spent the code. For W6: the row is
+  // an orphan this computer holds no secret for, and a relink with a code of
+  // the right role is refused 409 until the owner removes it (as with
+  // `different-account` today).
   if (made.role !== input.role) {
     logger.warn('[SessionRelay] The hub’s code links another kind of computer; nothing pinned');
     return refused('hub-refused');

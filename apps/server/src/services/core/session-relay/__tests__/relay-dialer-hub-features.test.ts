@@ -22,7 +22,7 @@ import {
 import { Wire } from '@dorkos/test-utils/relay-socket-pair';
 import { answerHello, pinnableKey, type PendingHubChannel, type RelayChannel } from '../channel.js';
 import { RelayDialer } from '../relay-dialer.js';
-import { RELAY_PIN_V2_READS_AS, readRelayPin, type RelayPin } from '../pin-store.js';
+import { RELAY_HUB_COMPUTER_LINK, readRelayPin, type RelayPin } from '../pin-store.js';
 
 const ORIGIN = 'https://home.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -38,7 +38,7 @@ function rawHome(features: readonly string[], readPin?: () => RelayPin | null) {
   const wire = new Wire();
   const dialed: string[] = [];
   const pin: RelayPin = {
-    ...RELAY_PIN_V2_READS_AS,
+    ...RELAY_HUB_COMPUTER_LINK,
     role: 'agent-computer',
     computerId: 'computer-1',
     hubOrigin: ORIGIN,
@@ -115,7 +115,7 @@ describe('the computer’s half of the hello', () => {
   it('reads a pin from before roles as before: the hub’s path, and no agent-computer frame', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-relay-v2-pin-'));
     try {
-      const { role: _r, dialPath: _d, linkedVia: _l, ...rest } = RELAY_PIN_V2_READS_AS;
+      const { role: _r, dialPath: _d, linkedVia: _l, ...rest } = RELAY_HUB_COMPUTER_LINK;
       const v2 = {
         ...rest,
         v: 2,

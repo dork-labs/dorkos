@@ -1,8 +1,9 @@
 ---
 covers:
   - 'feat(relay): a home marks which linked computers are agent computers, from the link code (DOR-5286)'
+  - "fix(relay): the v1 fallback also reads the v0.141.0 hubs' answer, and the notes say what is built (DOR-5286)"
 ---
 
 ### Note for people upgrading
 
-- If you go back to an older DorkOS after this update, your linked computers are forgotten: a hub no longer knows the computers this version saved, and a computer no longer knows its hub. Link them again after going back (DOR-5286).
+- Going back to an older DorkOS after this update can unlink your computers, and then you link them again. On a hub, linking or removing any computer after the update makes an older DorkOS forget every linked computer, old ones included. On a linked computer, linking it, pausing it or changing what the web may do there makes an older DorkOS forget its hub (DOR-5286).

@@ -4,7 +4,7 @@
  * signs with `relayLinkAnswerBytes`, exactly as `routes/hub-link.ts` does, so a
  * pass means both ends agree on the transcripts. It answers a request in its
  * own version; an `older` hub reads v1 alone and refuses a v2 request with the
- * one answer a hub from before v2 gives.
+ * exact answer a hub of that release gives.
  */
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { vi } from 'vitest';
@@ -37,14 +37,26 @@ export interface FakeHubOptions {
   role?: ComputerRole;
   /** The path its v2 answer names; the hub's own by default. */
   dialPath?: RelayDialPath;
-  /** A hub from before v2: it reads v1 requests only. */
-  older?: boolean;
+  /** A hub from before v2, of this release: it reads v1 requests only. */
+  older?: OlderHub;
   /** Change the answer after it is signed, as someone between the two might. */
   tamper?: (answer: Record<string, unknown>) => Record<string, unknown>;
 }
 
-/** The exact refusal a hub from before v2 gives a request it cannot read. */
-export function olderHubRefusal(): Response {
+/** The two releases whose hubs refuse a v2 request in different words. */
+export type OlderHub = 'v0.143.0' | 'v0.141.0';
+
+/**
+ * The exact refusal a hub from before v2 gives a request it cannot read: the
+ * problem document of v0.143.0, or the `{ error, code }` body of v0.141.0 and
+ * earlier (`git show v0.141.0:apps/server/src/routes/hub-link.ts`).
+ *
+ * @param release - Which hub answers.
+ */
+export function olderHubRefusal(release: OlderHub = 'v0.143.0'): Response {
+  if (release === 'v0.141.0') {
+    return Response.json({ error: 'That request is not valid.', code: 'INVALID' }, { status: 400 });
+  }
   return Response.json(
     {
       code: 'invalid_request',
@@ -69,7 +81,7 @@ export function fakeHub(options: FakeHubOptions = {}) {
     const read = (options.older ? RelayLinkRequestSchema : AnyRelayLinkRequestSchema).safeParse(
       body
     );
-    if (!read.success) return olderHubRefusal();
+    if (!read.success) return olderHubRefusal(options.older);
     const request: AnyRelayLinkRequest | RelayLinkRequest = read.data;
     seen.push(request);
     const codeHash = relayLinkCodeHash(request.code);

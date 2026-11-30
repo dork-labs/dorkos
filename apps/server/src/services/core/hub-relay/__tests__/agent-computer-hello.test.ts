@@ -15,7 +15,7 @@ import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { logger } from '../../../../lib/logger.js';
 import { pinnableKey } from '../../session-relay/channel.js';
 import { RelayDialer, type RelayRequestServer } from '../../session-relay/relay-dialer.js';
-import { RELAY_PIN_V2_READS_AS, type RelayPin } from '../../session-relay/pin-store.js';
+import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../../session-relay/pin-store.js';
 import {
   HOME_MAX_REFUSALS,
   HOME_REFUSAL_WINDOW_MS,
@@ -91,7 +91,7 @@ function server(features: readonly string[]): RelayRequestServer {
 /** The real computer end, dialed against `home` and run to the end of the handshake. */
 function dial(features: readonly string[], options: HomeOptions = {}) {
   const pin: RelayPin = {
-    ...RELAY_PIN_V2_READS_AS,
+    ...RELAY_HUB_COMPUTER_LINK,
     role: 'agent-computer',
     computerId: 'computer-1',
     hubOrigin: ORIGIN,

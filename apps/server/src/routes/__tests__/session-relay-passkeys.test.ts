@@ -101,7 +101,7 @@ import {
   clearRelayPin,
   readRelayPin,
   writeRelayPin,
-  RELAY_PIN_V2_READS_AS,
+  RELAY_HUB_COMPUTER_LINK,
 } from '../../services/core/session-relay/pin-store.js';
 import { sessionRelayGroups, type SessionRelayRouteDeps } from './session-relay-groups.js';
 import { RELAY_PASSKEY_CSP, createRelayPasskeyPageRoutes } from '../relay-passkey-page.js';
@@ -115,7 +115,7 @@ const OWNER_COOKIE: RequestUser = {
 };
 
 const PIN = {
-  ...RELAY_PIN_V2_READS_AS,
+  ...RELAY_HUB_COMPUTER_LINK,
   computerId: 'computer-1',
   hubOrigin: 'https://me.dorkos.test',
   hubKey: randomBytes(32).toString('base64url'),
