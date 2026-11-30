@@ -421,14 +421,16 @@ describe('MCP Tool Handlers', () => {
   });
 
   describe('createDorkOsToolServer', () => {
-    it('registers 64 tools including the five document-channel verbs', () => {
+    it('registers 69 tools including the five document-channel verbs', () => {
       // Regression guard against accidental tool omissions or additions. The
       // count changes on purpose when a tool is added or retired; the history
       // of each step is in this file's git log.
       const server = createDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
       // +8 (C9b-5): the agent directory tools are listed with no registry handed in, since
       // Mesh has no switch; each answers that the directory is off.
-      expect(server.tools).toHaveLength(64);
+      // +5 (C9b-7): the mini app builder tools are listed with no extension manager handed in,
+      // since the extension system has no switch; each answers that it is not available.
+      expect(server.tools).toHaveLength(69);
       for (const name of [
         'configure_doc_channel',
         'approve_doc_route',

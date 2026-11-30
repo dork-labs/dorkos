@@ -42,7 +42,10 @@ const CUT_AT_END = ['content', 'seedContext', 'chatBox'] as const;
 export function keepsWordsInPayload(
   start: Pick<StartTurnInput, 'origin' | 'sourceRef' | 'chatBox'>
 ): boolean {
-  return wordsWaitInComposer(start) && start.sourceRef === undefined;
+  return (
+    wordsWaitInComposer({ origin: start.origin, chatBox: start.chatBox }) &&
+    start.sourceRef === undefined
+  );
 }
 
 /**

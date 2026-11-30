@@ -247,11 +247,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // A count, so a composer that silently registered nothing cannot make every
       // other check in this file vacuously green. Browser, canvas and chat tools are
       // capabilities, gated in `registry.invoke`, so they are not counted here.
-      // The tasks tools (C9a), and the core, chat-connection, trace and agent directory tools
-      // (C9b) are capabilities now, gated by these same names.
-      expect(registeredByServer['in-session']).toHaveLength(16);
-      expect(registeredByServer.external).toHaveLength(14);
-      expect(declaredNames).toHaveLength(16);
+      // The tasks tools (C9a), and the core, chat-connection, trace, agent directory, account,
+      // agent-creation and mini app builder tools (C9b) are capabilities now, gated by these names.
+      expect(registeredByServer['in-session']).toHaveLength(7);
+      expect(registeredByServer.external).toHaveLength(5);
+      expect(declaredNames).toHaveLength(7);
     });
 
     it('names exactly two tools destructive', () => {
@@ -568,7 +568,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         }),
       });
       // A person set both to Ask: under Trusted a delete runs, recorded, with no card.
-      askFor('tasks_delete', 'mesh_unregister', 'create_agent');
+      askFor('tasks_delete', 'mesh_unregister', 'binding_delete');
     });
 
     afterEach(() => {
@@ -754,7 +754,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // set per server rather than merely accepted by the gate.
       it(`${server}: tells the agent to surface the approval to the operator`, async () => {
         // A hand tool's poll answer (a stored Ask): the moved tools answer as every capability does.
-        const payload = payloadOf(await toolsFor(AGENT).get('create_agent')!.call({ name: 'p' }));
+        const payload = payloadOf(await toolsFor(AGENT).get('binding_delete')!.call({ id: 'b1' }));
         const instructions = String((payload.retry as { instructions: string }).instructions);
 
         expect(instructions).toContain('waiting on their approval');
@@ -771,11 +771,10 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       });
 
       it(`${server}: an observe call is not touched`, async () => {
-        // `get_extension_api` answers the API reference as plain text, so this asserts
-        // the VALUE: a gate result is JSON. (`ping` is a capability since C9b; its rows
-        // are in `core-tools-d4.test.ts`.)
-        const api = await toolsFor(AGENT).get('get_extension_api')!.call({});
-        expect((api.content[0] as { text: string }).text).toMatch(/^[^{]/);
+        // The tool's own answer, not a gate's: no approval and no block. (`ping` and
+        // `get_extension_api` are capabilities since C9b; their rows are in their d4 tests.)
+        const result = payloadOf(await toolsFor(AGENT).get('relay_list_endpoints')!.call({}));
+        expect([result.status, result.reason]).toEqual([undefined, undefined]);
       });
 
       it(`${server}: an act call is not touched`, async () => {

@@ -72,11 +72,11 @@ describe('registerFromDefinitions', () => {
       registrar,
       [
         definition('binding_list', 'List bindings.', {}),
-        definition('accounts_usage', 'Health.', {}),
+        definition('binding_list_sessions', 'Health.', {}),
       ],
       {
         binding_list: { annotations: ToolAnnotationPresets.readOnlyLocal, outputSchema },
-        accounts_usage: { annotations: ToolAnnotationPresets.readOnlyLocal },
+        binding_list_sessions: { annotations: ToolAnnotationPresets.readOnlyLocal },
       }
     );
 

@@ -240,6 +240,11 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     fingerprint: 'fp-1',
   },
   'agent.folder_rules_too_long': { agentId: 'agent-1', agentName: 'Scout', hash: 'h-1' },
+  'program.carried_over': {
+    since: '2026-11-29T00:00:00.000Z',
+    names: ['Nightly report'],
+    total: 1,
+  },
   'extension.stopped': {
     extensionId: 'people',
     name: 'People',
@@ -335,6 +340,8 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'signin.check_removed': 'notable',
   'agent.secret_files': 'notable',
   'agent.folder_rules_too_long': 'notable',
+  // Carried-over programs still reach all chats: the owner sets each (DOR-5313).
+  'program.carried_over': 'notable',
   // The fixture is a restart: history only. One that stays off is notable (DOR-4785).
   'extension.stopped': 'quiet',
   // A start a mini app was answered for never ran: worth a glance (DOR-5232).
@@ -362,6 +369,7 @@ const STANDING: NotificationKind[] = [
   'session.error',
   'signin.required',
   'shell.check_down',
+  'program.carried_over',
   'extension.approval',
   'extension.decision',
 ];
@@ -448,6 +456,7 @@ describe('notification registry', () => {
       'mcp-server.reserved_name',
       'mcp-server.tool_added',
       'mention.received',
+      'program.carried_over',
       'report.daily',
       'report.undelivered',
       'run.completed',
@@ -480,7 +489,7 @@ describe('notification registry', () => {
     expect([...standing].sort()).toEqual([...STANDING].sort());
   });
 
-  it('lets exactly two kinds record their own arrival, and says which', () => {
+  it('lets exactly three kinds record their own arrival, and says which', () => {
     // `standing-recorded` is the deliberate hole in the storage split: a kind
     // that reaches BOTH `notify()` and `resolveStanding()`. It is affordable
     // only for a condition with no durable owner AND wording that never goes
@@ -489,7 +498,7 @@ describe('notification registry', () => {
     const recorded = NOTIFICATION_KINDS.filter(
       (k) => notificationEntry(k).storage === 'standing-recorded'
     );
-    expect(recorded).toEqual(['signin.required', 'shell.check_down']);
+    expect(recorded).toEqual(['signin.required', 'program.carried_over', 'shell.check_down']);
   });
 
   it('words a recorded standing kind so both of its rows stay true', () => {
@@ -506,6 +515,24 @@ describe('notification registry', () => {
     expect(entry.title(raised)).not.toBe(entry.title(cleared));
     // One episode, so one key — the ladder arms and disarms on this string.
     expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));
+  });
+
+  it('words the carried-over programs notice so both rows stay true (DOR-5313)', () => {
+    const entry = notificationEntry('program.carried_over');
+    const raised = PAYLOADS['program.carried_over'];
+    const cleared = { ...raised, clearedAt: '2026-11-30T00:00:00.000Z' };
+    const many = { ...raised, names: ['A', 'B‮x', 'C'], total: 5 };
+    expect(entry.title(raised)).toBe('Nightly report kept access to all chats');
+    expect(entry.title(many)).toBe('A, B?x, C and 2 more kept access to all chats');
+    expect(entry.title(cleared)).toBe('Every program from before the update is set');
+    // The spec's line, word for word (§8.5), and Review only while it stands.
+    expect(entry.body?.(raised)).toBe(
+      'These programs run at the lowest level and reach all chats. Change them in Settings.'
+    );
+    expect(entry.actions?.(raised)).toEqual([{ id: 'open', label: 'Review', style: 'primary' }]);
+    expect(entry.actions?.(cleared)).toEqual([]);
+    expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));
+    expect(resolvePerKind(entry.relay, raised)).toBe('never');
   });
 
   it('lets a failed run reach out unconditionally and a successful one only on opt-in', () => {

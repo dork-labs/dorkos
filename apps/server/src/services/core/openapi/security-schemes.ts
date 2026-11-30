@@ -71,8 +71,7 @@ const API_KEY = {
   scheme: 'bearer',
   description:
     'A personal API key, sent as `Authorization: Bearer <key>`. Create one in DorkOS under ' +
-    'Settings → Login & security → API keys, shown while you are signed in or "Ask for a ' +
-    'password on this computer too" is on. The `dorkos` command line sends the key in ' +
+    'Settings → Login & security → Programs, shown once this DorkOS has an owner. The `dorkos` command line sends the key in ' +
     '`DORKOS_API_KEY`, or the one saved in `api-key` in its data folder. A few operations ' +
     "take only a key, even from this computer, such as running a connected app's action " +
     `from a script. ${LOCAL_CALLS}`,

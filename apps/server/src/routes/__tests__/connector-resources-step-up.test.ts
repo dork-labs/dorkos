@@ -15,11 +15,20 @@ import { withOwnerDoors } from './connector-owner-doors.js';
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
 const CONNECTION = '/api/connectors/connections/connection-a';
+/** An address this server starts or stops serving while a hold waits (a tunnel). */
+const TUNNEL = 'https://northwind-tunnel.example.test';
 
 describe('connection confirmation', () => {
+  let served: string[] = [ORIGIN];
   const authentication = {
-    start: vi.fn(async () => ({ flowId: 'flow-a', state: 'pending' })),
-    reconnect: vi.fn(async () => ({ flowId: 'flow-b', state: 'pending' })),
+    start: vi.fn(async (_owner: unknown, _start: object) => ({
+      flowId: 'flow-a',
+      state: 'pending',
+    })),
+    reconnect: vi.fn(async (_owner: unknown, _id: string, _key: string, _options: object) => ({
+      flowId: 'flow-b',
+      state: 'pending',
+    })),
     poll: vi.fn(),
   };
   const lifecycle = {
@@ -35,7 +44,7 @@ describe('connection confirmation', () => {
       resolveOwner: () => OWNER,
       loginEnabled: () => true,
       trustedOrigins: () => [ORIGIN],
-      servedOrigins: () => [ORIGIN],
+      servedOrigins: () => served,
       query: {},
       logos: { get: vi.fn() },
       authentication,
@@ -47,6 +56,7 @@ describe('connection confirmation', () => {
   );
   beforeEach(() => {
     vi.clearAllMocks();
+    served = [ORIGIN];
   });
 
   const raises: [string, string, object, Mock, number][] = [
@@ -81,6 +91,50 @@ describe('connection confirmation', () => {
     });
     expect(write).toHaveBeenCalledOnce();
   });
+
+  // The way back is decided when the owner asks, and the confirm runs exactly
+  // that: an address served only once the sheet was up is not forwarded, and
+  // one that stopped being served is still the one the hold named.
+  const wayBack: [string, string[], string[], string | undefined][] = [
+    ['served only after the ask', [ORIGIN], [ORIGIN, TUNNEL], undefined],
+    ['no longer served at the confirm', [ORIGIN, TUNNEL], [ORIGIN], `${TUNNEL}/connections`],
+  ];
+
+  it.each(wayBack)(
+    'connects with the way back the ask kept, for an address %s',
+    async (_name, atAsk, atConfirm, kept) => {
+      served = atAsk;
+      const held = await owner.call('post', '/api/connectors/connections', 'own-tunnel').send({
+        providerInstanceId: 'provider-a',
+        toolkit: 'gmail',
+        idempotencyKey: 'connect-way-back',
+        returnTo: `${TUNNEL}/connections`,
+      });
+      expect(held.status).toBe(428);
+      served = atConfirm;
+      expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body.status).toBe(201);
+      const start = authentication.start.mock.calls[0]?.[1] as { returnTo?: string } | undefined;
+      expect(start).toMatchObject({ idempotencyKey: 'connect-way-back' });
+      expect(start?.returnTo).toBe(kept);
+    }
+  );
+
+  it.each(wayBack)(
+    'signs back in with the way back the ask kept, for an address %s',
+    async (_name, atAsk, atConfirm, kept) => {
+      served = atAsk;
+      const held = await owner
+        .call('post', `${CONNECTION}/reconnect`, 'own-tunnel')
+        .send({ idempotencyKey: 'reconnect-way-back', returnTo: `${TUNNEL}/connections` });
+      expect(held.status).toBe(428);
+      served = atConfirm;
+      expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body.status).toBe(201);
+      const options = authentication.reconnect.mock.calls[0]?.[3] as
+        { returnTo?: string } | undefined;
+      expect(authentication.reconnect.mock.calls[0]?.[2]).toBe('reconnect-way-back');
+      expect(options?.returnTo).toBe(kept);
+    }
+  );
 
   it('keeps connecting an account from Wi-Fi refused', async () => {
     const res = await owner

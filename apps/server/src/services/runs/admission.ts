@@ -163,7 +163,11 @@ export function admit(
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
   const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
-  const composer = wordsWaitInComposer({ origin: run.origin, chatBox: start.chatBox });
+  const composer = wordsWaitInComposer({
+    origin: run.origin,
+    chatBox: start.chatBox,
+    notAfter: run.notAfter,
+  });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
     return { wait: 'machine_full' };

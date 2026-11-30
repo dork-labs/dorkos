@@ -69,6 +69,11 @@ import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabil
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
+import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
+import {
+  agentsCreateAgentToolsDomain,
+  runtimesAccountToolsDomain,
+} from '../operator/agent-tools/account-agent-capabilities.js';
 import {
   CAPABILITY_SERVICES,
   type CapabilityService,
@@ -281,6 +286,11 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
   // service; with no registry (a failed start) each answers that the directory is off.
   domains.push(meshAgentToolsDomain);
+  // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired.
+  domains.push(runtimesAccountToolsDomain, agentsCreateAgentToolsDomain);
+  // Unconditional too (C9b): the mini app builder tools. The extension system has no switch, so
+  // they need no service; with no extension manager each answers that it is not available.
+  domains.push(extensionBuilderToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -353,6 +363,9 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySettingsAgentToolsDomain,
     relayTraceAgentToolsDomain,
     meshAgentToolsDomain,
+    runtimesAccountToolsDomain,
+    agentsCreateAgentToolsDomain,
+    extensionBuilderToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
     connectorDomain,

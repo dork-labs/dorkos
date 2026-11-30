@@ -193,7 +193,9 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // **The run record and the turn port, as in `start()`.** A message from the
   // chat box starts its turn through the port (T6c), so a driven turn takes
   // the path it takes on a running server: saved as a run, admitted, handed to
-  // this computer's face over the dispatcher.
+  // this computer's face over the dispatcher. Wakes go through it too (T7,
+  // DOR-5215): without it the `widget-round-trip` click is saved nowhere and
+  // its turn never comes.
   installRunRecord(db, {
     epoch: ulid(),
     agentHome: () => (agentId) => mesh.getProjectPath(agentId),

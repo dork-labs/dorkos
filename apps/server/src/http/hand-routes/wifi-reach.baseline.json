@@ -1,0 +1,587 @@
+{
+  "$comment": "Each pending hand route's Wi-Fi reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central Wi-Fi list refuses it before routing), refused (the mount refuses it not_from_wifi), observe (a read), handler-rules (the mount lets Wi-Fi through and the handler keeps its rules). rules: the Wi-Fi rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from Wi-Fi still runs (wifi-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. Checked by apps/server/src/http/__tests__/wifi-reach-census.test.ts.",
+  "routes": {
+    "POST /api/approvals/:id/ask-again": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "person",
+      "reason": "An answer to what waits on a person, on the hand route's own terms."
+    },
+    "POST /api/approvals/:id/decision": {
+      "reach": "handler-rules",
+      "rules": ["no-yes", "no-reason-on-held-deny"],
+      "bar": "person",
+      "reason": "An answer to an approval: from Wi-Fi only a Deny, and a held Deny carries no reason."
+    },
+    "POST /api/approvals/:id/dismiss-suggestion": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "person",
+      "reason": "An answer to what waits on a person, on the hand route's own terms."
+    },
+    "GET /api/approvals/:id/full-detail": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "GET /api/approvals/declined-hooks": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "GET /api/approvals/pending": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "POST /api/browser-viewers": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "DELETE /api/browser-viewers/:viewerId": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/browser-viewers/:viewerId/copy": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/browser-viewers/:viewerId/hand-back": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/browser-viewers/:viewerId/input": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/browser-viewers/:viewerId/paste": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/browser-viewers/:viewerId/take-over": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/canvas/docs/:id/events": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "PUT /api/canvas/docs/:id/routes/:routeId/grant": {
+      "reach": "refused",
+      "reason": "Allowing a document route is a standing grant: refused from Wi-Fi."
+    },
+    "POST /api/cloud/account-link/checks": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/cloud/account/exports": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities/:communityId/restorations": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities/moves/:moveId/cancel": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/cloud/credits/notices/dismiss": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/cloud/credits/undo-filled": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/cloud/link/cancel": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/cloud/seats/:seatId/release": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "PUT /api/config/agents/defaultAgent": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: which agent a new chat starts with, as the hand route allowed."
+    },
+    "DELETE /api/config/backups/:name": {
+      "reach": "refused",
+      "reason": "Backups: the handler’s own person bar refuses plain-http Wi-Fi."
+    },
+    "PATCH /api/config/backups/:name": {
+      "reach": "refused",
+      "reason": "Backups: the handler’s own person bar refuses plain-http Wi-Fi."
+    },
+    "GET /api/connectors/connections": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "DELETE /api/connectors/connections/:connectionId": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "GET /api/connectors/connections/:connectionId": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "POST /api/connectors/connections/:connectionId/pause": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "POST /api/connectors/holds/:holdId/cancel": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "An answer to what waits on a person, on the hand route's own terms."
+    },
+    "DELETE /api/connectors/mini-app-access/:approvalId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "An answer to what waits on a person, on the hand route's own terms."
+    },
+    "DELETE /api/connectors/providers/:provider/credential": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "POST /api/connectors/reviews/:reviewRequestId/decision": {
+      "reach": "handler-rules",
+      "rules": ["no-yes"],
+      "bar": "account-decision",
+      "reason": "An answer to an agent’s request: a no from Wi-Fi runs; a yes is refused there. Its batch proves deny-runs."
+    },
+    "PUT /api/connectors/sessions/:sessionId/connections/:connectionId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-decision",
+      "reason": "An answer to what waits on a person, on the hand route's own terms."
+    },
+    "DELETE /api/devices/sessions/:id": {
+      "reach": "handler-rules",
+      "rules": ["own-sign-out-only"],
+      "reason": "Your own sign-out from anywhere; from Wi-Fi the handler refuses signing out any other device."
+    },
+    "POST /api/errors": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "GET /api/extensions/:id/data": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "PUT /api/extensions/:id/data": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/extensions/:id/media-tickets": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "GET /api/extensions/:id/prefs": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "PUT /api/extensions/:id/prefs": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "GET /api/extensions/:id/project-settings": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "PUT /api/extensions/:id/project-settings": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "POST /api/extensions/cwd-changed": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/feedback": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "GET /api/hub/computers": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "DELETE /api/hub/computers/:computerId": {
+      "reach": "refused",
+      "reason": "Hub only: a hub has no Wi-Fi listener."
+    },
+    "GET /api/hub/computers/:computerId/agents/:agentId/chats": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "POST /api/hub/computers/link-code": {
+      "reach": "refused",
+      "reason": "Hub only: a hub has no Wi-Fi listener."
+    },
+    "POST /api/hub/link": {
+      "reach": "refused",
+      "reason": "Hub only: a hub has no Wi-Fi listener."
+    },
+    "POST /api/local-browser/disconnect": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "DELETE /api/local-browser/handoff": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/handoff/hand-back": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/history": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/navigate": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/pause": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/profiles": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "DELETE /api/local-browser/profiles/:id": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/profiles/:id/agents": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "DELETE /api/local-browser/profiles/:id/agents/:agentId": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/profiles/:id/forget-sign-ins": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/resume": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "DELETE /api/local-browser/sign-in-window": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/sign-in-window": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/tabs/:id/select": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/take-over": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/local-browser/windows": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "DELETE /api/marketplace/cache": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/marketplace/cache/prune": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "DELETE /api/marketplace/dev-links/:name": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "POST /api/marketplace/dev-links/previews": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "POST /api/marketplace/held-back/:name/review": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/marketplace/packages/:name/check-files": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/marketplace/packages/:name/preview": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/marketplace/packages/:name/update-checks": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "DELETE /api/marketplace/sources": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "POST /api/marketplace/sources/refreshes": {
+      "reach": "list",
+      "reason": "The central Wi-Fi list refuses it before routing."
+    },
+    "PATCH /api/notifications": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "PATCH /api/notifications/:id": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/onboarding/first-run": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/onboarding/welcome": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "The owner’s welcome note after setup: only the owner bar, with no Wi-Fi check, as the hand route ran it."
+    },
+    "PATCH /api/permissions/defaults": {
+      "reach": "handler-rules",
+      "rules": ["no-raise"],
+      "reason": "Only narrows from Wi-Fi: the handler refuses a raise."
+    },
+    "POST /api/permissions/history/:eventId/reversal": {
+      "reach": "refused",
+      "reason": "From Wi-Fi the handler refuses every Undo; the mount answers not_from_wifi."
+    },
+    "PUT /api/permissions/preset": {
+      "reach": "handler-rules",
+      "rules": ["no-raise"],
+      "reason": "Only narrows from Wi-Fi: the handler refuses a raise."
+    },
+    "PATCH /api/profile": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Your own things: your profile, this device’s notifications, your own sign-out."
+    },
+    "DELETE /api/profile/avatar": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Your own things: your profile, this device’s notifications, your own sign-out."
+    },
+    "DELETE /api/profile/identities/:authorId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Your own things: your profile, this device’s notifications, your own sign-out."
+    },
+    "POST /api/profile/identities/:authorId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Your own things: your profile, this device’s notifications, your own sign-out."
+    },
+    "POST /api/push/subscriptions": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Your own things: your profile, this device’s notifications, your own sign-out."
+    },
+    "DELETE /api/push/subscriptions/:id": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Your own things: your profile, this device’s notifications, your own sign-out."
+    },
+    "PUT /api/read-cursors/:kind/:id": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/relay/unclaimed-chats/:id/block": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/relay/unclaimed-chats/:id/ignore": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/relay/unclaimed-chats/:id/leave": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/session-locations": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/session-locations/:id/chats": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/session-locations/chats": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "PATCH /api/sessions/:id": {
+      "reach": "handler-rules",
+      "rules": ["no-raise"],
+      "reason": "Only narrows from Wi-Fi: the handler refuses a raise of the chat’s mode."
+    },
+    "POST /api/sessions/:id/answers": {
+      "reach": "handler-rules",
+      "rules": ["no-yes", "no-standing-yes", "turn-limit", "no-reason-on-held-deny"],
+      "reason": "An answer inside a chat: from Wi-Fi no yes and no standing yes; a held turn takes only offered answers and a Deny with no reason."
+    },
+    "GET /api/sessions/:id/canvas": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "POST /api/sessions/:id/canvas": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "DELETE /api/sessions/:id/canvas/:documentId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "GET /api/sessions/:id/canvas/:documentId": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "PATCH /api/sessions/:id/canvas/:documentId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/sessions/:id/canvas/:documentId/editing": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/sessions/:id/command-intents/:intent": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "movesWith": "DOR-5521",
+      "reason": "A chat command starts a turn at the chat’s level, as the hand route did."
+    },
+    "DELETE /api/sessions/:id/continue": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/sessions/:id/devtools/action": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/sessions/:id/devtools/ingest": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "GET /api/sessions/:id/limit-history": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "POST /api/sessions/:id/mcp-app/resource": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/sessions/:id/opened": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "POST /api/sessions/:id/stream-health": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
+    "GET /api/sessions/:id/tasks": {
+      "reach": "observe",
+      "reason": "A read: Wi-Fi reads."
+    },
+    "POST /api/sessions/:id/ui-action": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "movesWith": "DOR-5521",
+      "reason": "A widget action starts a turn: a held Wi-Fi request runs it at the runtime’s default at most."
+    },
+    "POST /api/shapes/:name/fork": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/sign-in-landings/:id/retry": {
+      "reach": "refused",
+      "reason": "This computer only: the group middleware refuses every other caller."
+    },
+    "POST /api/system/load-gate/jobs/:id/front": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/system/load-gate/jobs/:id/let-through": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/system/load-gate/jobs/:id/urgent": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/system/shell-check/continue": {
+      "reach": "refused",
+      "reason": "This computer only: the handler refuses every other caller."
+    },
+    "POST /api/workbench/bridge": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/workbench/port-checks": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/workbench/sign": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/workspaces/ports": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "A read-ish mark, preview or report that changes no power."
+    }
+  }
+}

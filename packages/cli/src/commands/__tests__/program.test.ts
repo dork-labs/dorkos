@@ -80,7 +80,7 @@ describe('dorkos program list', () => {
     expect(printed).toContain('--cursor c-2');
   });
 
-  it('tells a key only a person can see programs', async () => {
+  it('tells a key that programs are managed in the app', async () => {
     await serve((response) => {
       response.writeHead(403, { 'Content-Type': 'application/problem+json' });
       response.end(
@@ -99,7 +99,7 @@ describe('dorkos program list', () => {
     expect(headers[0]?.authorization).toBe('Bearer made-up-key');
   });
 
-  it('tells an agent, with no key, only a person can, and sends its token, never a key', async () => {
+  it('tells an agent, with no key, the same, and sends its token, never a key', async () => {
     await serve((response) => {
       response.writeHead(403, { 'Content-Type': 'application/problem+json' });
       response.end(
@@ -108,7 +108,7 @@ describe('dorkos program list', () => {
           title: 'Person only',
           status: 403,
           code: 'person_only',
-          detail: 'Agents can’t manage programs. Only a person can.',
+          detail: 'Agents can’t manage programs. Programs are managed in the app, in Settings.',
         })
       );
     });

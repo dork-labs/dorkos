@@ -10,7 +10,6 @@
  */
 import type {
   AggregatedPackage,
-  PackageFilter,
   MarketplacePackageDetail,
   InstallOptions,
   InstallResult,
@@ -40,7 +39,6 @@ import type {
 import type { CapabilityApprovalRequired, DevLinkCreateResult } from '@dorkos/shared/transport';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { createTransportApiClient } from './api-client';
-import { fetchAllPages } from './http-client';
 
 // The five marketplace lists come in pages (DOR-4982); the app shows each
 // whole, so these read every page, in the list's own order.
@@ -54,12 +52,16 @@ export function createMarketplaceMethods(baseUrl: string) {
   return {
     // --- Browse / discovery ---
 
-    // Stays hand-written: the API document leaves out its `marketplace` and `q` queries (DOR-5473).
-    async listMarketplacePackages(filter?: PackageFilter): Promise<AggregatedPackage[]> {
+    async listMarketplacePackages(): Promise<AggregatedPackage[]> {
       type Page = { packages: AggregatedPackage[]; nextCursor: string | null };
-      const params = { marketplace: filter?.marketplace, q: filter?.q };
-      const path = '/marketplace/packages';
-      const { rows } = await fetchAllPages(baseUrl, path, params, (p: Page) => p.packages);
+      const { rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('marketplace.browse', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as Page,
+        (p) => p.packages,
+        '/marketplace/packages'
+      );
       return rows;
     },
 
