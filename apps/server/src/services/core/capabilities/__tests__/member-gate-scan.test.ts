@@ -35,6 +35,10 @@ const CALLEES = new Set(['memberGate', 'gateMember', 'memberGateFor', 'memberGat
 const EXPECTED = [
   // The hand-route helper asks the gate once.
   'http/member-gate.ts › memberGateForRoute › memberGate × 1',
+  // G7's hand routes, once per route: the two Direct chats routes, the search, the receipts.
+  'routes/direct-chats.ts › createDirectChatRoutes › memberGateForRoute × 2',
+  'routes/relay-delivery-receipts.ts › createReceiptStatusHandler › memberGateForRoute × 1',
+  'routes/search.ts › createSearchRoutes › memberGateForRoute × 1',
   // The registry's one call of the gate, which both of its paths share.
   'services/core/capabilities/registry.ts › gateMember › memberGate × 1',
   'services/core/capabilities/registry.ts › invoke › gateMember × 1',

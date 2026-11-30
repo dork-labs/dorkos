@@ -17,8 +17,9 @@ import { OpenDirectChatRequestSchema } from '@dorkos/shared/room-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { getDirectChats, type DirectChat } from '../services/rooms/direct-chat/index.js';
+import { memberGateForRoute, memberMayAtRoute } from '../http/member-gate.js';
+import { namedRouteAction } from '../services/core/member-checks/member-gate.js';
 import { RoomError } from '../services/rooms/index.js';
-import { isOwnerCaller } from './room-error-response.js';
 import { parseOrRefuse, roomRoute } from './room-route.js';
 
 /** The mesh read this route needs: whether a directory is a registered agent. */
@@ -38,10 +39,11 @@ export function createDirectChatRoutes(mesh: () => DirectChatMesh | undefined): 
     const body = parseOrRefuse(c, OpenDirectChatRequestSchema, readJsonBody(c));
     if (body instanceof Response) return body;
     return roomRoute(c, 'POST /direct-chats', (caller) => {
-      const viewer = caller();
-      if (viewer.kind !== 'human' || !isOwnerCaller(viewer)) {
-        throw new RoomError('OPERATOR_ONLY', 'Only the person who owns DorkOS has Direct chats.');
-      }
+      caller(); // the ladder's own refusals come first
+      const name = 'direct_chats.open';
+      const gate = memberGateForRoute(c, 'POST /api/direct-chats', namedRouteAction(name));
+      if (gate instanceof Response) return gate;
+      if (!memberMayAtRoute(c, gate.member, name)) throw notYours();
       const chats = getDirectChats();
       if (!chats) return problem(c, 'temporarily_unavailable', { detail: 'Rooms aren’t running.' });
       if ('agentPath' in body) {
@@ -65,10 +67,12 @@ export function createDirectChatRoutes(mesh: () => DirectChatMesh | undefined): 
    */
   router.get('/by-session/:sessionId', (c) =>
     roomRoute(c, 'GET /direct-chats/by-session/:sessionId', (caller) => {
-      const viewer = caller();
-      if (viewer.kind !== 'human' || !isOwnerCaller(viewer)) {
-        throw new RoomError('OPERATOR_ONLY', 'Only the person who owns DorkOS has Direct chats.');
-      }
+      caller(); // the ladder's own refusals come first
+      const name = 'direct_chats.read';
+      const route = namedRouteAction(name);
+      const gate = memberGateForRoute(c, 'GET /api/direct-chats/by-session/:sessionId', route);
+      if (gate instanceof Response) return gate;
+      if (!memberMayAtRoute(c, gate.member, name)) throw notYours();
       const chat = getDirectChats()?.forSession(c.req.param('sessionId'));
       if (!chat) return problem(c, 'not_found', { detail: 'That chat isn’t a Direct chat.' });
       return c.json(wire(chat));
@@ -77,6 +81,10 @@ export function createDirectChatRoutes(mesh: () => DirectChatMesh | undefined): 
 
   return router;
 }
+
+/** Anyone but the owner, as `direct_chats.open` and `direct_chats.read` answer them (§8.5). */
+const notYours = () =>
+  new RoomError('OPERATOR_ONLY', 'Only the person who owns DorkOS has Direct chats.');
 
 /** A Direct chat as the wire carries it: never the agent's author id. */
 function wire(chat: DirectChat) {
