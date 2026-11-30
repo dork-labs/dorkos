@@ -47,6 +47,7 @@ import { capabilitiesDomain } from '../../self-description/capabilities-domain.j
 import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
+import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
@@ -154,20 +155,20 @@ async function fetchLiveTools(): Promise<ToolListEntry[]> {
 }
 
 describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
-  it('has exactly 30 members (the audited read-only set)', () => {
+  it('has exactly 25 members (the audited read-only set)', () => {
     // A hard count anchors the constant against silent additions/removals.
-    // 11 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 19 registry-derived carve-outs:
+    // 5 legacy (`LEGACY_READ_ONLY_TOOL_NAMES`) + 20 registry-derived carve-outs:
     // 5 operator, 5 marketplace, 2 connector, `mcp_list_server` from the
     // MCP-server-management domain, `list_capabilities` from the self-description
-    // domain, the two tasks reads (C9a), three of the core reads and `relay_get_metrics`
-    // (C9b), which moved from the legacy list; `get_agent`, `relay_list_adapters` and
+    // domain, the two tasks reads (C9a), three of the core reads and `relay_get_metrics` (C9b),
+    // which moved from the legacy list; the four agent directory reads need the local token too; `get_agent`, `relay_list_adapters` and
     // `relay_get_trace` need the local token since C9b. A carve-out only counts when its tool reaches the
     // `external` server, which is what `readOnlyCarveOutToolNames` checks.
     //
     // 31 -> 32 for `feedback_draft` (DOR-2056). It is tokenless on the login-off
     // external server deliberately: it discloses a strict SUBSET of `config_get`,
     // which is already in this set, and it sends nothing.
-    expect(READ_ONLY_MCP_TOOL_NAMES.size).toBe(29);
+    expect(READ_ONLY_MCP_TOOL_NAMES.size).toBe(25);
   });
 
   it('every live tool with readOnlyHint === true is accounted for', async () => {
@@ -288,6 +289,8 @@ describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
       ...relaySettingsAgentToolsDomain.capabilities,
       // The trace tools: `relay_get_metrics` tokenless by its own declaration, `relay_get_trace` guarded (C9b).
       ...relayTraceAgentToolsDomain.capabilities,
+      // The agent directory tools: none tokenless; the four reads need the local token (C9b).
+      ...meshAgentToolsDomain.capabilities,
     ];
     const derived = readOnlyCarveOutToolNames(migratedCapabilities);
     const migratedToolNames = new Set(
@@ -361,6 +364,15 @@ describe('tokenless reads come from the registry boot hands in (C9b)', () => {
     expect((await tokenless('relay_get_trace')).status).toBe(401);
     expect((await tokenless('relay_get_metrics')).status).toBe(200);
   });
+
+  it.each(['mesh_list', 'mesh_inspect', 'mesh_query_topology', 'mesh_status'])(
+    'asks for the local token before %s (C9b)',
+    async (name) => {
+      bindReadOnlyMcpToolRegistry(liveRegistry);
+      expect(GUARDED_READ_ONLY_TOOL_NAMES.has(name)).toBe(true);
+      expect((await tokenless(name)).status).toBe(401);
+    }
+  );
 
   it('imports no domain and not the composition root', () => {
     const source = fs.readFileSync(new URL('../tool-security.ts', import.meta.url), 'utf8');

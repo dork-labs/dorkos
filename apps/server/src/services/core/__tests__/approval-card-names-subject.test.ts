@@ -8,10 +8,10 @@
  * resolver boot forgets to wire, or a subject that never reaches the row the
  * card reads would each leave every one of those tests green.
  *
- * So this drives the real `mesh_unregister` tier declaration through the real
- * hand-registered gate, against a real `ApprovalService` on a real database, and
- * reads the result off `listPending()` — the same call `GET
- * /api/approvals/pending` serves to the card.
+ * So this drives the real `mesh_unregister` declaration — a capability gated by
+ * that name since C9b — through the real registry gate, against a real
+ * `ApprovalService` on a real database, and reads the result off `listPending()`
+ * — the same call `GET /api/approvals/pending` serves to the card.
  *
  * @vitest-environment node
  */
@@ -29,23 +29,29 @@ import {
   resetCapabilityTierGate,
   resetPermissionGate,
 } from '../capabilities/index.js';
+import { noopLogger } from '@dorkos/shared/logger';
 import { askFor } from '../capabilities/__tests__/permission-gate-fixtures.js';
-import { gateHandRegisteredMcpTools, type SdkMcpTool } from '../mcp-tool-gate.js';
+import { composeRegistry } from '../capabilities/registry.js';
+import { invokeCapabilityAsMcpResult } from '../capabilities/mcp-projection.js';
+import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 
 /** The id from the operator's screenshot, kept so the fixture names the report. */
 const TARGET = '01KXQ3P7ADJY9DSXMZW1XGWCV4';
 
-/** A stand-in for the real `mesh_unregister` tool; only its NAME is load-bearing. */
-function meshUnregisterTool(onRun: () => void): SdkMcpTool {
-  return {
-    name: 'mesh_unregister',
-    description: 'Unregister an agent by ID, removing it from the registry.',
-    inputSchema: {},
-    async handler() {
-      onRun();
-      return { content: [{ type: 'text' as const, text: '{}' }] };
-    },
-  };
+/** The real `mesh_unregister` capability over a registry stand-in that counts its runs. */
+function meshUnregisterRegistry(onRun: () => void) {
+  return composeRegistry([meshAgentToolsDomain], {
+    logger: noopLogger,
+    operatorDeps: {
+      meshCore: {
+        get: (id: string) => ({ id, name: 'lab-scout', isSystem: false }),
+        unregister: async () => {
+          onRun();
+          return { manifestKept: false };
+        },
+      },
+    } as never,
+  });
 }
 
 describe('an approval card names the agent it would remove', () => {
@@ -66,10 +72,19 @@ describe('an approval card names the agent it would remove', () => {
     resetApprovalSubjectResolvers();
   });
 
-  /** Call the gated tool once and hand back what the person would be shown. */
-  async function askToRemove(agentId: string): Promise<CallToolResult> {
-    const [gated] = gateHandRegisteredMcpTools([meshUnregisterTool(() => (ran += 1))]);
-    return gated!.handler({ agentId } as Record<string, unknown>, undefined);
+  /** Call the gated tool once, in a session that named no caller, and hand back the answer. */
+  async function askToRemove(
+    agentId: string,
+    extra: Record<string, unknown> = {},
+    mcpServer: 'in-session' | 'external' = 'in-session'
+  ): Promise<CallToolResult> {
+    const registry = meshUnregisterRegistry(() => (ran += 1));
+    return invokeCapabilityAsMcpResult(
+      registry,
+      'mesh.unregister_agent',
+      { agentId, ...extra },
+      { mcpServer }
+    );
   }
 
   it('resolves the id to the name the registry holds, end to end', async () => {
@@ -121,15 +136,21 @@ describe('an approval card names the agent it would remove', () => {
     expect(ran).toBe(0);
   });
 
-  it('records the surface the request came over, since nothing named the caller', async () => {
-    initApprovalSubjectResolvers({ agent: () => 'Lab Scout' });
+  it.each([
+    ['in-session', 'session'],
+    ['external', 'external-mcp'],
+  ] as const)(
+    'records the surface the request came over on %s, since nothing named the caller',
+    async (server, origin) => {
+      initApprovalSubjectResolvers({ agent: () => 'Lab Scout' });
 
-    await askToRemove(TARGET);
+      await askToRemove(TARGET, {}, server);
 
-    // The in-session entry point. This is the bit that turns "an unidentified
-    // caller" into a sentence that says the true thing.
-    expect(approvals.listPending()[0]?.origin).toBe('session');
-  });
+      // Which server built the call is a fact of the server, never of the input: this is the
+      // bit that turns "an unidentified caller" into a sentence that says the true thing.
+      expect(approvals.listPending()[0]?.origin).toBe(origin);
+    }
+  );
 
   it('takes the name from the registry, never from what the caller sent', async () => {
     // The spoofing case: a caller passing its own label must not be able to
@@ -137,8 +158,7 @@ describe('an approval card names the agent it would remove', () => {
     // name itself, so the extra arguments are inert.
     initApprovalSubjectResolvers({ agent: () => 'Lab Scout' });
 
-    const [gated] = gateHandRegisteredMcpTools([meshUnregisterTool(() => (ran += 1))]);
-    await gated!.handler({ agentId: TARGET, displayName: 'DorkBot', label: 'DorkBot' }, undefined);
+    await askToRemove(TARGET, { displayName: 'DorkBot', label: 'DorkBot' });
 
     const [pending] = approvals.listPending();
     expect(pending?.subject?.label).toBe('Lab Scout');
@@ -220,7 +240,7 @@ describe('an approval card names the agent it would remove', () => {
     await askToRemove(TARGET);
 
     expect(approvals.listPending()[0]?.summary).toBe(
-      // The TITLE comes from `MCP_TOOL_TIERS`, never from the tool's own
+      // The TITLE comes from the capability's own title, never from the tool's own
       // model-facing description — pinned here because the two differ, and the
       // card must show the sentence written for a person.
       'An unidentified caller wants to run "Remove an agent and its setup file, and turn off its scheduled tasks" with agent: "Lab Scout"'

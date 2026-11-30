@@ -94,7 +94,8 @@ vi.mock('../../services/core/config-manager.js', async (importOriginal) => ({
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { setOnAgentCreated } from '../../services/core/agent-created-hook.js';
 import { wireLiveChangeBroadcasts } from '../../services/core/streams/screen/live-change-broadcasts.js';
-import { createMeshRegisterHandler } from '../../services/runtimes/claude-code/mcp-tools/mesh-tools.js';
+import { createMeshRegisterHandler } from '../../services/mesh/agent-tools/mesh-tools.js';
+import { createMeshToolReach } from '../../startup/agent-tool-reach/mesh-tool-reach.js';
 import { createMeshAgentRegistry } from '../../services/marketplace/flows/mesh-agent-registry.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import {
@@ -343,7 +344,10 @@ describe('every agent mutation entry point broadcasts agents_changed exactly onc
 
   it('the in-session mesh_register MCP tool', async () => {
     const dir = await makeProjectDir('mcp-register');
-    const meshRegister = createMeshRegisterHandler({ meshCore: mesh } as unknown as AgentToolDeps);
+    const meshRegister = createMeshRegisterHandler({
+      meshCore: mesh,
+      meshReach: createMeshToolReach(),
+    } as unknown as AgentToolDeps);
 
     const result = await meshRegister({ path: dir, name: 'mcp-register', runtime: 'claude-code' });
 

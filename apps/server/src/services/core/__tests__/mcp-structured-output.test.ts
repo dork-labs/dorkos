@@ -35,6 +35,7 @@ import type { Task } from '@dorkos/shared/schemas';
 import type { DeliveryMetrics } from '@dorkos/shared/relay-schemas';
 import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
+import { createMeshToolReach } from '../../../startup/agent-tool-reach/mesh-tool-reach.js';
 import { createExternalMcpServer } from '../mcp-server.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
@@ -173,6 +174,7 @@ describe('external MCP structured-output tools (real tools/call pipeline)', () =
       } as unknown as AgentToolDeps['taskStore'],
       tasksReach: createTaskToolReach(),
       coreReach: createCoreToolReach(),
+      meshReach: createMeshToolReach(),
       relayCore: {} as unknown as AgentToolDeps['relayCore'],
       traceStore: {
         getMetrics: () => METRICS,
@@ -314,6 +316,7 @@ describe('mesh_list on /mcp seals its cursor to the request’s caller (DOR-5480
     defaultCwd: tmpdir(),
     dorkHome: '/tmp/dorkos-test-home',
     coreReach: createCoreToolReach(),
+    meshReach: createMeshToolReach(),
     meshCore: {
       list: () => [MANIFEST, OLDER],
       listWithPaths: () => [],

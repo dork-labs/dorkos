@@ -68,6 +68,7 @@ import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabi
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
+import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   CAPABILITY_SERVICES,
   type CapabilityService,
@@ -277,6 +278,9 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(relaySettingsAgentToolsDomain);
   // Unconditional too (C9b): the trace tools, listed and run only while Relay runs (`requires`).
   domains.push(relayTraceAgentToolsDomain);
+  // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
+  // service; with no registry (a failed start) each answers that the directory is off.
+  domains.push(meshAgentToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -348,6 +352,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     coreAgentToolsDomain,
     relaySettingsAgentToolsDomain,
     relayTraceAgentToolsDomain,
+    meshAgentToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
     connectorDomain,

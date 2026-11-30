@@ -11,9 +11,10 @@ import {
   createMeshStatusHandler,
   createMeshInspectHandler,
   createMeshQueryTopologyHandler,
-} from '../../runtimes/claude-code/mcp-tools/index.js';
-import { type AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import { runWithAuditActor } from '../../audit/audit-context.js';
+} from '../mesh-tools.js';
+import { type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import type { PageCaller } from '../../../../lib/paging/caller-reader-key.js';
+import { runWithAuditActor } from '../../../audit/audit-context.js';
 
 vi.mock('@dorkos/shared/manifest', () => ({
   readManifest: vi.fn().mockResolvedValue(null),
@@ -22,9 +23,9 @@ vi.mock('@dorkos/shared/manifest', () => ({
 // Boundary validation is exercised in the HTTP route tests; here it passes
 // through by default so path handling stays under test, and individual cases
 // override it to assert rejection.
-vi.mock('../../../lib/boundary.js', async () => {
-  const actual = await vi.importActual<typeof import('../../../lib/boundary.js')>(
-    '../../../lib/boundary.js'
+vi.mock('../../../../lib/boundary.js', async () => {
+  const actual = await vi.importActual<typeof import('../../../../lib/boundary.js')>(
+    '../../../../lib/boundary.js'
   );
   return {
     ...actual,
@@ -33,15 +34,15 @@ vi.mock('../../../lib/boundary.js', async () => {
   };
 });
 
-import { meshToolDefinitions } from '../../runtimes/claude-code/mcp-tools/mesh/mesh-tool-definitions.js';
+import { meshAgentToolsDomain } from '../mesh-agent-capabilities.js';
 import { readManifest } from '@dorkos/shared/manifest';
 import {
   validateBoundary,
   validateBoundaryOrDorkHome,
   BoundaryError,
-} from '../../../lib/boundary.js';
-import { setOnAgentCreated } from '../agent-created-hook.js';
-import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
+} from '../../../../lib/boundary.js';
+import { setOnAgentCreated } from '../../../core/agent-created-hook.js';
+import { createMeshToolReach } from '../../../../startup/agent-tool-reach/mesh-tool-reach.js';
 
 /** Registration times for listed agents: the roster pages newest first by them. */
 const AT = '2026-11-02T00:00:00.000Z';
@@ -71,7 +72,8 @@ function createMockDeps(meshEnabled = true): AgentToolDeps {
   return {
     transcriptReader: {} as AgentToolDeps['transcriptReader'],
     defaultCwd: '/test',
-    coreReach: createCoreToolReach(),
+    dorkHome: '/test-home',
+    meshReach: createMeshToolReach(),
     ...(meshEnabled && { meshCore: mockMeshCore as unknown as AgentToolDeps['meshCore'] }),
   };
 }
@@ -98,7 +100,7 @@ describe('Mesh MCP Tools', () => {
     ['mesh_inspect', () => createMeshInspectHandler(createMockDeps(false))({ agentId: 'a1' })],
     ['mesh_query_topology', () => createMeshQueryTopologyHandler(createMockDeps(false))({})],
   ] as const)('%s refuses with MESH_DISABLED when mesh is off', async (_tool, call) => {
-    const result = await call();
+    const result = (await call()) as { isError?: boolean; content: { text: string }[] };
     expect(result.isError).toBe(true);
     expect(JSON.parse(result.content[0].text)).toMatchObject({ code: 'MESH_DISABLED' });
   });
@@ -340,8 +342,8 @@ describe('Mesh MCP Tools', () => {
     // DOR-2790: agents message each other with chat_send, which takes an agent id
     // as "to". Telling them to send to relaySubject pointed at a retired path.
     it('mesh_list and mesh_inspect point agents at the id for chat_send, not relaySubject', () => {
-      const defs = meshToolDefinitions(createMockDeps(true));
-      const descriptionOf = (name: string) => defs.find((d) => d.name === name)?.description ?? '';
+      const descriptionOf = (name: string) =>
+        meshAgentToolsDomain.capabilities.find((c) => c.gateActionId === name)?.description ?? '';
       for (const name of ['mesh_list', 'mesh_inspect']) {
         const text = descriptionOf(name);
         expect(text).toMatch(/the chat send tool/);
@@ -454,11 +456,14 @@ describe('mesh_list, a page at a time like GET /api/mesh/agents (DOR-5480)', () 
     { id: 'agent-b', name: 'b', registeredAt: at(3) },
     { id: 'agent-c', name: 'c', registeredAt: at(2) },
   ];
-  const agentReader = () => ({ identity: { agentPath: '/agents/scout' } });
+  const agentReader = (): PageCaller => ({ identity: { agentPath: '/agents/scout' } });
 
   async function page(deps: AgentToolDeps, args: Record<string, unknown>, reader = agentReader) {
-    const result = await createMeshListHandler(deps, reader)(args);
-    return { isError: result.isError, data: JSON.parse(result.content[0].text) };
+    const result = (await createMeshListHandler(deps, reader)(args)) as {
+      isError?: boolean;
+      content: { text: string }[];
+    };
+    return { isError: result.isError, data: JSON.parse(result.content[0]!.text) };
   }
 
   it('reads every agent once, newest registered first, by following nextCursor', async () => {

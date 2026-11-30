@@ -7,7 +7,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { activityEvents, auditEvents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -23,7 +22,6 @@ import {
 } from '../../capabilities/permission-enforcement.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
-import { gateHandRegisteredMcpTools, type SdkMcpTool } from '../../mcp-tool-gate.js';
 import {
   initApprovalSubjectResolvers,
   resetApprovalSubjectResolvers,
@@ -41,7 +39,7 @@ const IDENTITY: AgentIdentity = {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-/** A capability standing in for `mesh_unregister` once it moves, keeping its audit name. */
+/** A capability standing in for `mesh_unregister`, which moved keeping its audit name (C9b). */
 function deleteTask(fail = false) {
   return defineCapability({
     id: 'probe.delete_task',
@@ -87,7 +85,7 @@ const plainChange = defineCapability({
   invoke: async () => ({ ok: true }),
 });
 
-/** A fresh audit trail, a registry on it, and the hand tool `mesh_unregister` behind its gate. */
+/** A fresh audit trail and a registry on it. */
 function world(opts: { fail?: boolean } = {}) {
   const db = createTestDb();
   const activity = new ActivityService(db);
@@ -106,27 +104,7 @@ function world(opts: { fail?: boolean } = {}) {
     { logger: noopLogger },
     createCapabilityAttributionObserver(activity)
   );
-  const handTool: SdkMcpTool = {
-    name: 'mesh_unregister',
-    description: 'probe',
-    inputSchema: {},
-    handler: (async () => {
-      if (opts.fail) throw new Error('the task store is closed');
-      return { content: [{ type: 'text', text: '{"ok":true}' }] };
-    }) as unknown as SdkMcpTool['handler'],
-  };
-  const [gated] = gateHandRegisteredMcpTools(
-    [handTool],
-    async () => ({ identity: IDENTITY }),
-    undefined,
-    () => ({ sessionId })
-  );
-  return {
-    db,
-    registry,
-    hand: (args: Record<string, unknown>) =>
-      gated!.handler(args as never, {}) as Promise<CallToolResult>,
-  };
+  return { db, registry };
 }
 
 /** The audit rows, without what differs per write (ids, times, the chain). */
@@ -173,18 +151,15 @@ afterEach(() => {
 });
 
 describe('a capability with an auditAction', () => {
-  it('records its call exactly as the hand gate records the tool it replaces', async () => {
-    const before = world();
-    await before.hand({ agentId: 't1' });
+  // The row the hand gate wrote for `mesh_unregister` before it moved (C9b), pinned: the
+  // capability writes the same one under the same name.
+  it('records its call exactly as the hand gate recorded the tool it replaces', async () => {
+    const { db, registry } = world();
+    await registry.invoke('probe.delete_task', { agentId: 't1' }, inSession());
     await flush();
-    const handRow = auditRows(before.db).find((row) => row.action === 'mcp.mesh_unregister');
+    const rows = auditRows(db);
 
-    const after = world();
-    await after.registry.invoke('probe.delete_task', { agentId: 't1' }, inSession());
-    await flush();
-    const rows = auditRows(after.db);
-
-    expect(handRow).toMatchObject({
+    expect(rows.find((row) => row.action === 'mcp.mesh_unregister')).toMatchObject({
       operation: 'remove',
       actorKind: 'agent',
       sessionId,
@@ -193,23 +168,23 @@ describe('a capability with an auditAction', () => {
       summary:
         'Ran Remove an agent and its setup file, and turn off its scheduled tasks on Morning digest',
     });
-    expect(rows.find((row) => row.action === 'mcp.mesh_unregister')).toEqual(handRow);
     // Recorded once, under its own name: no `capability.invoked` row beside it.
     expect(rows.map((row) => row.action)).not.toContain('capability.invoked');
   });
 
-  it('records a failed call under the same name, as the hand gate does', async () => {
-    const before = world({ fail: true });
-    await expect(before.hand({ agentId: 't1' })).rejects.toThrow('the task store is closed');
-    const after = world({ fail: true });
+  it('records a failed call under the same name, as the hand gate did', async () => {
+    const { db, registry } = world({ fail: true });
     await expect(
-      after.registry.invoke('probe.delete_task', { agentId: 't1' }, inSession())
+      registry.invoke('probe.delete_task', { agentId: 't1' }, inSession())
     ).rejects.toThrow('the task store is closed');
     await flush();
 
-    const failed = (db: Db) => auditRows(db).find((row) => row.action === 'mcp.mesh_unregister');
-    expect(failed(after.db)).toMatchObject({ outcome: 'failed' });
-    expect(failed(after.db)).toEqual(failed(before.db));
+    expect(auditRows(db).find((row) => row.action === 'mcp.mesh_unregister')).toMatchObject({
+      operation: 'remove',
+      actorKind: 'agent',
+      sessionId,
+      outcome: 'failed',
+    });
   });
 
   it('records a read as nothing, as the hand gate does', async () => {
