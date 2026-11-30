@@ -3558,7 +3558,7 @@
     "apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/doc-revoke-principal.test.ts": 6477,
     "apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/extension-tool-listing.test.ts": 418,
     "apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/extension-tools-every-list.test.ts": 4838,
-    "apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/extension-tools-phase2.test.ts": 12,
+    "apps/server/src/services/extensions/builder-tools/__tests__/builder-tools-phase2.test.ts": 12,
     "apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/mcp-default-arguments.test.ts": 328,
     "apps/server/src/services/tasks/agent-tools/__tests__/security-proofs-dor3703-1cd399a.test.ts": 11373,
     "apps/server/src/services/tasks/agent-tools/__tests__/security-proofs-dor3703-c49e3e9.test.ts": 7262,

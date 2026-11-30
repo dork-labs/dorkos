@@ -65,6 +65,13 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   'accounts_usage',
   'accounts_probe',
   'create_agent',
+  // C9b: the mini app builder tools.
+  'get_extension_api',
+  'list_extensions',
+  'get_extension_errors',
+  'create_extension',
+  'reload_extensions',
+  'test_extension',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */

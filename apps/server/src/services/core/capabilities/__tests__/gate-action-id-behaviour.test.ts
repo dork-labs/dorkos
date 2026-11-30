@@ -41,6 +41,7 @@ import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
 } from '../../operator/agent-tools/account-agent-capabilities.js';
+import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
 import { gatedTaskTools } from '../../../tasks/agent-tools/__tests__/gated-task-tools.js';
 import {
   actionTitleFor,
@@ -63,6 +64,7 @@ const capabilityOf = (gateId: string) =>
     ...meshAgentToolsDomain.capabilities,
     ...runtimesAccountToolsDomain.capabilities,
     ...agentsCreateAgentToolsDomain.capabilities,
+    ...extensionBuilderToolsDomain.capabilities,
   ].find((c) => c.gateActionId === gateId)!;
 
 const payloadOf = (result: { content: unknown[] }) =>

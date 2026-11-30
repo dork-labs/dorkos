@@ -74,10 +74,6 @@ import { readOnlyCarveOutToolNames, type CapabilityRegistry } from '../capabilit
 const LEGACY_READ_ONLY_TOOL_NAMES: readonly string[] = [
   // binding
   'binding_list',
-  // agent + extension
-  'get_extension_api',
-  'list_extensions',
-  'get_extension_errors',
   // relay
   'relay_list_endpoints',
 ];
@@ -180,6 +176,9 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   'relay_list_adapters',
   // `relay_get_trace` needs the local token.
   'relay_get_trace',
+  // `list_extensions` and `get_extension_errors` need the local token.
+  'list_extensions',
+  'get_extension_errors',
   // The agent directory reads need the local token.
   'mesh_list',
   'mesh_inspect',

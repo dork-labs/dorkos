@@ -251,16 +251,6 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       )[0]!;
     let chatInUse = '';
 
-    it('marks the turn that read what a mini app test printed', async () => {
-      chatInUse = fresh();
-      await ranAtFull(chatInUse);
-      await (tool('test_extension').handler as (a: unknown, b: unknown) => Promise<unknown>)(
-        {},
-        {}
-      );
-      expect(held(chatInUse)).toBe(true);
-    });
-
     it('leaves a turn that read only the endpoint list clean', async () => {
       chatInUse = fresh();
       await ranAtFull(chatInUse);
@@ -272,9 +262,11 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
     });
   });
   describe('a list that may name a third-party package', () => {
+    // Moved onto the registry gated by these names (C9b): read through a stand-in there.
+    const MOVED_READS = ['mesh_list', 'mesh_inspect', 'list_extensions', 'test_extension'] as const;
     // The agent directory reads are capabilities gated by their old names (C9b): a stand-in
     // under that name answers `body`, so only the marking by that name is under test.
-    const viaRegistry = (gateId: 'mesh_list' | 'mesh_inspect', body: unknown) =>
+    const viaRegistry = (gateId: (typeof MOVED_READS)[number], body: unknown) =>
       composeRegistry(
         [
           {
@@ -307,8 +299,8 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
         }
       );
     const call = (name: string, body: unknown) =>
-      name === 'mesh_list' || name === 'mesh_inspect'
-        ? viaRegistry(name, body)
+      (MOVED_READS as readonly string[]).includes(name)
+        ? viaRegistry(name as (typeof MOVED_READS)[number], body)
         : (
             gateHandRegisteredMcpTools(
               [
@@ -345,6 +337,13 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       await call('mesh_inspect', { agent: { id: 'a1' } });
       await call('list_extensions', { extensions: [{ id: 'garden-board' }], count: 1 });
       expect(held(chat)).toBe(false);
+    });
+
+    it('marks the turn that read what a mini app test printed', async () => {
+      chat = fresh();
+      await ranAtFull(chat);
+      await call('test_extension', { status: 'ok' });
+      expect(held(chat)).toBe(true);
     });
 
     it('marks an extension list naming one from a package', async () => {
