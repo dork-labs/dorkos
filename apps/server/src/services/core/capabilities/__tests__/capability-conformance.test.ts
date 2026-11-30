@@ -425,7 +425,6 @@ const registry = composeDorkOsCapabilityRegistry({
   workQueuePersonDeps: {
     service: {} as NonNullable<CapabilityDeps['workQueuePersonDeps']>['service'],
     agentExists: () => false,
-    isOwner: () => true,
   },
   // The agent registry's doors on `/api/mesh/*` (DOR-4978), over an empty registry.
   meshDeps: conformanceMeshDeps,

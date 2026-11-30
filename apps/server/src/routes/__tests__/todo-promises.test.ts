@@ -507,14 +507,10 @@ describe('to-do routes', () => {
     expect(res.body.detail).toBe('That promise is open now, not kept. Nothing changed.');
   });
 
-  it('shows the source chat to the owner only', async () => {
+  it('shows the source chat to the owner; an agent never sees it (the next two tests)', async () => {
     service.create('agent-ana', { what: 'Ship it', sourceSessionId: 'chat-1' });
     const mine = await request(fixtureServer).get('/api/todo-promises');
     expect(mine.body.todoPromises[0].sourceSessionId).toBe('chat-1');
-    owner = false;
-    const theirs = await request(fixtureServer).get('/api/todo-promises');
-    expect(theirs.body.todoPromises[0].sourceSessionId).toBeNull();
-    expect(theirs.body.todoPromises[0].what).toBe('Ship it');
   });
 
   it('serves the promise list to an agent whose token no longer resolves, as the plain route did (DOR-4978)', async () => {
