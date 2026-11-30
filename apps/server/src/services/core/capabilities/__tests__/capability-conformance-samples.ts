@@ -238,6 +238,8 @@ export function conformanceSampleInputs(
     'work-queue.requeue': { id: 'conformance-item' },
     // No workspace subsystem here, so the pin answers its own `WORKSPACE_NOT_FOUND`.
     'workspaces.pin': { id: 'conformance-workspace', pinned: true },
+    'marketplace.review_held_back': { name: 'nonexistent-conformance-pkg' },
+    'marketplace.check_files': { name: 'nonexistent-conformance-pkg' },
     // Outside a beat, so the handler answers its own `NOT_A_BEAT` refusal.
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.

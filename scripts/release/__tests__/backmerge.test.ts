@@ -1,17 +1,13 @@
 /**
  * The back-merge commit: create-only on release-backmerge/v<semver>, the tree
  * checked before any write and after it, reuse only of an identical branch on
- * main, the CLI's exits and output, and the adapter that loads the release
- * lead's Git Data library. The library is a fake (backmerge-fixtures.ts).
+ * main, the CLI's exits and output, and the port onto the release lead's Git
+ * Data library. The library is a fake (backmerge-fixtures.ts).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareBackmerge, type PreparedBackmerge } from '../backmerge-pick.ts';
-import {
-  BACKMERGE_BRANCH,
-  commitBackmergeViaGitData,
-  loadGitDataPort,
-  main,
-} from '../backmerge.ts';
+import { commitFilesViaGitData } from '../git-data.ts';
+import { BACKMERGE_BRANCH, commitBackmergeViaGitData, gitDataPort, main } from '../backmerge.ts';
 import { BackmergeRepo, fakePort, NEW_COMMIT, REPO, V } from './backmerge-fixtures.ts';
 
 let repo: BackmergeRepo;
@@ -161,30 +157,12 @@ describe('the CLI', () => {
   });
 });
 
-describe('loadGitDataPort (the adapter)', () => {
-  const lib =
-    (extra: Record<string, unknown> = {}) =>
-    async (url: string) =>
-      url.endsWith('/git-data.ts')
-        ? {
-            commitFilesViaGitData: async () => ({}),
-            BACKMERGE_BRANCH: /^release-backmerge\/v1$/,
-            EXPECTED_REPO: REPO,
-            ...extra,
-          }
-        : { ghFetchCaller: () => async () => ({}) };
-
-  it('refuses while the library is not there', async () => {
-    await expect(loadGitDataPort('t', REPO, async () => ({}))).rejects.toThrow(/not on main yet/);
-    await expect(
-      loadGitDataPort('t', REPO, lib({ commitFilesViaGitData: undefined }))
-    ).rejects.toThrow(/not on main yet/);
-  });
-  it('holds the library to its own repository and branch rule', async () => {
-    await expect(loadGitDataPort('t', 'someone/else', lib())).rejects.toThrow(
-      /must be dork-labs\/dorkos/
-    );
-    const port = await loadGitDataPort('t', REPO, lib());
-    expect(port.branchPattern?.source).toBe('^release-backmerge\\/v1$');
+describe('gitDataPort, the release lead library', () => {
+  it('is the library, held to its repository and branch rule', () => {
+    expect(() => gitDataPort('t', 'someone/else')).toThrow(/must be dork-labs\/dorkos/);
+    const port = gitDataPort('t', REPO);
+    expect(port.commitFiles).toBe(commitFilesViaGitData);
+    expect(port.branchPattern?.test(`release-backmerge/v${V}`)).toBe(true);
+    expect(port.branchPattern?.test(`release-commit/v${V}`)).toBe(false);
   });
 });

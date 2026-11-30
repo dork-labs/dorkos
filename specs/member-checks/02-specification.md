@@ -561,6 +561,15 @@ A caller that is refused `person_only` or by the hub-owned rule today gets the s
 - **The table is merged before any site moves:** the caller matrix (`member-checks/__tests__/parity/caller-matrix.ts`, written once for G7 to G11) and today's answers as a committed literal, with rows holding today's check and `memberMay` each equal to it. A step that deletes an old check keeps its rows, which then compare `memberMay` to the literal; no expected value is edited.
 - **The receipts rule ties the receipts with no owner to the Owner member, not to login off.** A signed-in account must be the Owner member whatever the login setting. With no account, login off still sees every receipt and login on is still refused. So a signed-in account that is not the owner sees only its own receipts in every posture, as today, Wi-Fi with login off included. The owner sees their own and the ones with no owner, never another user's, as today.
 
+**As built (G7, the move).**
+
+- **Each of the nine sites asks its named action.** The work queue's owner-only doors ask `work_queue.owner_action`, the Direct chats routes `direct_chats.open` and `direct_chats.read`, the search `search.all_sessions` for its session scope and `rooms.see_error_detail` for a refusal's wording, the receipt status `relay.see_all_receipts`, and the promise list `todos.see_promise_source`. Where `memberMay` says no, each answers with today's code and words. The promise writes keep today's owner test: it decides who is calling, so it stays allowed (class e).
+- **A hand route takes its member from the helper.** Each route calls `memberGateForRoute` with its own name and the named action's tier and area (`namedRouteAction`, beside `memberMay`), then asks `memberMayAtRoute` (`http/member-gate.ts`), which hands `memberMay` that member, the space from the one builder and the request's account and agent. The room ladder still runs first in the Direct chats routes and the search, so its own refusals come first. On an agent computer no member is handed on, so each says no, as today for the one caller admitted there. `memberMay` says no as well when a call carries no space.
+- **The work queue's `isOwner` wiring is gone.** The capability asks `memberMay` over the member and space the registry hands it, so the owner read lives only in the member directory.
+- **The search's agent branch stays scope.** A caller that presented an agent identity still gets agent work sessions through `readableSessionIds`; that is what the agent may read, not a member decision.
+- **The receipt status passes the caller's own id as the receipts' owner only when `memberMay` allows**, and no id otherwise. The store and the `401` are unchanged.
+- **The rows hold it at the doors.** Every parity row is kept, and no literal value changed. The work queue's `today` is now the real capability, held to the literal. The routes are also held through the real routes, for every cell (`member-checks/__tests__/parity/g7-doors.test.ts`). `services/work-queue/` and `services/todos/` joined Security's path list.
+
 ## 8. The inventory (P-5)
 
 ### 8.1 The five classes

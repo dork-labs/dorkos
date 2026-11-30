@@ -67,7 +67,7 @@ describe('chat from the web confirmation', () => {
   });
 
   describe.each([
-    ['post', '/link', { linkCode: 'ABCD-EFGH-JKMN-PQRS@northwind.example.test' }, link],
+    ['post', '/hub-link', { linkCode: 'ABCD-EFGH-JKMN-PQRS@northwind.example.test' }, link],
     ['patch', '/level', { level: 'full' }, updatePin],
     ['post', '/resume', {}, updatePin],
   ] as const)('%s %s', (method, path, body, effect) => {
@@ -99,7 +99,7 @@ describe('chat from the web confirmation', () => {
 
   it('holds starting approvals passkey enrolment at this computer', async () => {
     const held = await owner
-      .call('post', '/api/session-relay/passkeys/start')
+      .call('post', '/api/session-relay/passkeys/options')
       .send({ label: 'Northwind passkey' });
     expect(held.status).toBe(428);
     expect(checkPassword).not.toHaveBeenCalled();

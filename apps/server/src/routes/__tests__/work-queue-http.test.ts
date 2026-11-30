@@ -7,13 +7,15 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
+import { user } from '@dorkos/db';
 
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { CapabilityDeps } from '../../services/core/capabilities/index.js';
+import { readAuthDb } from '../../services/core/auth/index.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { workQueuePersonDomain } from '../../services/work-queue/work-queue-person-capabilities.js';
 import { WorkQueueError } from '../../services/work-queue/work-queue-service.js';
@@ -46,7 +48,6 @@ function serve(signedInAs?: string) {
   const deps: QueueDeps = {
     service: service as unknown as QueueDeps['service'],
     agentExists: (id) => id === 'scout',
-    isOwner: (userId) => userId === 'owner',
   };
   return fixtureTarget.mount(
     honoGroupListener(capabilityGroup(workQueuePersonDomain, { workQueuePersonDeps: deps }), {
@@ -108,6 +109,17 @@ describe('work queue doors', () => {
   });
 
   it('refuses a signed-in person who is not the owner, on both path families', async () => {
+    // In the keys' auth store: `owner` registered first, so the member directory makes it the Owner.
+    const at = (ms: number) => ({ createdAt: new Date(ms), updatedAt: new Date(ms) });
+    const accounts = readAuthDb()!;
+    accounts
+      .insert(user)
+      .values([
+        { id: 'owner', name: 'Owner', email: 'owner@example.test', ...at(1) },
+        { id: 'guest', name: 'Guest', email: 'guest@example.test', ...at(2) },
+      ])
+      .run();
+    onTestFinished(() => void accounts.delete(user).run());
     const guest = serve('guest');
     const read = await request(guest).get('/api/agents/scout/work-queue');
     expect(read.status).toBe(403);

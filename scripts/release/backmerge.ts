@@ -57,6 +57,12 @@ import {
   type PreparedBackmerge,
 } from './backmerge-pick.ts';
 import { ReleaseCommitError } from './errors.ts';
+import { ghFetchCaller } from './gh-fetch.ts';
+import {
+  BACKMERGE_BRANCH as LIB_BRANCH,
+  commitFilesViaGitData,
+  EXPECTED_REPO,
+} from './git-data.ts';
 
 /** The only branch shape this writes: `release-backmerge/v<X.Y.Z>`. */
 export const BACKMERGE_BRANCH =
@@ -67,7 +73,7 @@ const REPO = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
 
 export type { FileWrite, PreparedBackmerge, TreeBlob };
 
-// --- The release lead's Git Data library, behind one adapter --------------
+// --- The release lead's Git Data library ------------------------------------
 
 /** One GitHub REST call (the release lead's `GhCaller`). */
 export type GhCaller = (
@@ -108,40 +114,18 @@ export interface GitDataPort {
   branchPattern?: RegExp;
 }
 
-/** Loads a module by URL; injectable so a test can stand in for the library. */
-export type ModuleLoader = (url: string) => Promise<Record<string, unknown>>;
-
 /**
- * THE ADAPTER. The release lead's `commitFilesViaGitData`, `BACKMERGE_BRANCH`
- * and `EXPECTED_REPO` (scripts/release/git-data.ts) and `ghFetchCaller`
- * (scripts/release/gh-fetch.ts, PR #4809) are not on main yet, so they are
- * loaded here, by name, and refused when absent. Once they land, this body
- * becomes static imports:
- *
- *   import { BACKMERGE_BRANCH as LIB_BRANCH, commitFilesViaGitData, EXPECTED_REPO } from './git-data.ts';
- *   import { ghFetchCaller } from './gh-fetch.ts';
+ * The release lead's library (scripts/release/git-data.ts, gh-fetch.ts; #4809),
+ * held to its own repository and its own branch rule as well as this module's.
+ * The assignment to {@link GitDataPort} is the type check that keeps the local
+ * types above in step with the library's.
  */
-export async function loadGitDataPort(
-  token: string,
-  repo: string,
-  load: ModuleLoader = async (url) => (await import(url)) as Record<string, unknown>
-): Promise<GitDataPort> {
-  const gitData = await load(new URL('./git-data.ts', import.meta.url).href).catch(() => ({}));
-  const ghFetch = await load(new URL('./gh-fetch.ts', import.meta.url).href).catch(() => ({}));
-  const commitFiles = (gitData as Record<string, unknown>).commitFilesViaGitData;
-  const ghFetchCaller = (ghFetch as Record<string, unknown>).ghFetchCaller;
-  if (typeof commitFiles !== 'function' || typeof ghFetchCaller !== 'function')
-    throw new ReleaseCommitError(
-      'commitFilesViaGitData and ghFetchCaller are not on main yet (scripts/release/git-data.ts, gh-fetch.ts), so no back-merge can be committed.'
-    );
-  const expected = (gitData as Record<string, unknown>).EXPECTED_REPO;
-  if (typeof expected === 'string' && repo !== expected)
-    throw new UsageError(`GITHUB_REPOSITORY must be ${expected}.`);
-  const branchPattern = (gitData as Record<string, unknown>).BACKMERGE_BRANCH;
+export function gitDataPort(token: string, repo: string): GitDataPort {
+  if (repo !== EXPECTED_REPO) throw new UsageError(`GITHUB_REPOSITORY must be ${EXPECTED_REPO}.`);
   return {
-    gh: (ghFetchCaller as (options: { token: string; repo: string }) => GhCaller)({ token, repo }),
-    commitFiles: commitFiles as CommitFiles,
-    ...(branchPattern instanceof RegExp ? { branchPattern } : {}),
+    gh: ghFetchCaller({ token, repo }),
+    commitFiles: commitFilesViaGitData,
+    branchPattern: LIB_BRANCH,
   };
 }
 
@@ -271,7 +255,7 @@ export async function main(
     }
     const outcome = await commitBackmergeViaGitData(
       prepared,
-      port ?? (await loadGitDataPort(token, repo)),
+      port ?? gitDataPort(token, repo),
       repo,
       dir
     );

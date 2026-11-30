@@ -3,8 +3,10 @@
  * `today`, the owner check called as its site calls it; `member`, `memberMay` with the member
  * the gate hands that site. The rest of a site's flow is its own on both sides: the room
  * ladder's refusals (held by V7) and the search's agent branch (not a member decision) come
- * first; where `memberMay` says no, the site answers with §8.5's words. The work queue's check
- * and its wiring are one decision (`isOwner` is the wiring's).
+ * first; where `memberMay` says no, the site answers with §8.5's words. G7 deleted the work
+ * queue's check and its `isOwner` wiring, so its `today` is the real capability, now asking
+ * `memberMay`, held to the literal; the routes' doors are held through the real routes too
+ * (`routes/__tests__/g7-doors.test.ts`).
  *
  * @module services/core/member-checks/__tests__/parity/g7-sites
  */
@@ -26,7 +28,6 @@ import {
 import { memberGateRuns } from '../../../agent-computer/hub-owned.js';
 import { readOwnerAccount } from '../../../auth/index.js';
 import { credentialGated } from '../../../auth/gate-policy.js';
-import { isInstallOwner } from '../../../auth/install-owner.js';
 import {
   composeRegistry,
   spaceInCall,
@@ -84,13 +85,12 @@ export function routeMemberMay(cell: ParityCell, method: string, name: NamedActi
   return memberMay(routeContext(requestFactsOf(cell, method), name), name);
 }
 
-/** The capability deps G7's two capabilities need: a queue that records, the real owner read. */
+/** The capability deps G7's two capabilities need: a queue that records. */
 const capabilityDeps = (): CapabilityDeps => ({
   logger: noopLogger,
   workQueuePersonDeps: {
     service: { setAllStopped: () => {} } as never,
     agentExists: () => true,
-    isOwner: (userId) => isInstallOwner({ userId }), // as work-queue-wiring.ts wires it
   },
   todoPromiseHttpDeps: {} as never,
 });
@@ -190,17 +190,21 @@ function receipts(cell: ParityCell, ask: Ask, read: ReceiptReader) {
   return read({ loginEnabled: true, userId, installOwnerUserId });
 }
 
-/** The work queue's owner-only doors: `assertOwner` in the real capability, or the named action. */
+/** The work queue's owner-only doors: the real capability (`today`), or the named action. */
 async function workQueue(cell: ParityCell, ask: Ask, registry: CapabilityRegistry) {
-  const context = capabilityContextOf(cell, 'PUT');
   const input = { stopped: true };
+  const ctx = capabilityContext(
+    registry,
+    'work-queue.stop_all',
+    input,
+    capabilityContextOf(cell, 'PUT')
+  );
   if (ask === 'member') {
-    const ctx = capabilityContext(registry, 'work-queue.stop_all', input, context);
     const name = 'work_queue.owner_action';
     return memberMay(ctx, name) ? 'allow' : tableRefusal(name);
   }
   try {
-    await workQueueStopAllCapability.invoke(capabilityDeps(), input, context);
+    await workQueueStopAllCapability.invoke(capabilityDeps(), input, ctx);
     return 'allow';
   } catch (err) {
     return refusalOf(err);
