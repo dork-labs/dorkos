@@ -37,6 +37,7 @@ import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capa
 import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
+import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
 import { gatedTaskTools } from '../../../tasks/agent-tools/__tests__/gated-task-tools.js';
 import {
   actionTitleFor,
@@ -57,6 +58,7 @@ const capabilityOf = (gateId: string) =>
     ...relaySettingsAgentToolsDomain.capabilities,
     ...relayTraceAgentToolsDomain.capabilities,
     ...meshAgentToolsDomain.capabilities,
+    ...extensionBuilderToolsDomain.capabilities,
   ].find((c) => c.gateActionId === gateId)!;
 
 const payloadOf = (result: { content: unknown[] }) =>

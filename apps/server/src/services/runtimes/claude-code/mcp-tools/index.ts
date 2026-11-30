@@ -27,7 +27,6 @@ import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
 import { getBindingTools } from './binding-tools.js';
 import { getAgentTools } from './agent-tools.js';
-import { getExtensionTools } from './extension-tools.js';
 import {
   registerClaudeCapabilityTools,
   registerClaudeConnectorCapabilityTools,
@@ -75,14 +74,6 @@ export {
   createBindingListSessionsHandler,
 } from './binding-tools.js';
 export { createCreateAgentHandler } from './agent-tools.js';
-export {
-  createListExtensionsHandler,
-  createGetExtensionErrorsHandler,
-  createGetExtensionApiHandler,
-  createCreateExtensionHandler,
-  createReloadExtensionsHandler,
-  createTestExtensionHandler,
-} from './extension-tools.js';
 
 /**
  * Whether the session's reads answer narrowed right now, read at call time: its turn runs where the
@@ -257,18 +248,6 @@ export function handRegisteredInSessionToolSet(
     }),
     ...getBindingTools(deps),
     ...getAgentTools(deps),
-    // The same provenance the task tools read: present in a session, so a
-    // Trusted install approves an extension an agent at Full creates (ADR 261006-225605,
-    // DOR-3440). A turn below Full, or under a ceiling, records no author (DOR-3068).
-    ...getExtensionTools(
-      deps,
-      resolveTaskProvenance &&
-        (() => ({
-          ...resolveTaskProvenance(),
-          ...(session && heldToACeiling(session) ? { ceilinged: true } : {}),
-          ...(session && chosenFullAutonomy(session) ? { chosenFull: true } : {}),
-        }))
-    ),
   ];
 
   // Exposure is applied AFTER the gate, never before: the gate rebuilds each
@@ -411,6 +390,16 @@ export function createDorkOsToolServer(
       turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
       // Read live: an unasked read leaves out words a stranger may have chosen (DOR-4601).
       ...(turnNarrowsReads(session) ? { narrowedReads: true as const } : {}),
+      // Read live and frozen for this call: whether the chat is at Full and whether a ceiling
+      // holds the turn, so create_extension approves only what an agent at Full may (S2, C9b).
+      ...(session
+        ? {
+            sessionTurnFacts: Object.freeze({
+              chosenFull: chosenFullAutonomy(session),
+              ceilinged: heldToACeiling(session),
+            }),
+          }
+        : {}),
       ...(signal ? { signal } : {}),
       // Forwarded by the registry only to the request tool. Read at call time,
       // so the set built below (after the hold) is the one handed on.

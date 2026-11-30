@@ -12,6 +12,7 @@ import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/
 import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/relay/agent-tools/relay-settings-capabilities.js';
 import { TRACE_TOOL_NAMES } from '../../services/relay/agent-tools/trace-capabilities.js';
 import { MESH_AGENT_TOOL_NAMES } from '../../services/mesh/agent-tools/mesh-agent-capabilities.js';
+import { EXTENSION_BUILDER_TOOL_NAMES } from '../../services/extensions/builder-tools/builder-tool-capabilities.js';
 
 /** Tool names hidden from the loopback runtimes until each group's C12 step. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
@@ -25,4 +26,6 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...TRACE_TOOL_NAMES,
   // The eight agent directory tools until C12i.
   ...MESH_AGENT_TOOL_NAMES,
+  // The six mini app builder tools until C12k.
+  ...EXTENSION_BUILDER_TOOL_NAMES,
 ];

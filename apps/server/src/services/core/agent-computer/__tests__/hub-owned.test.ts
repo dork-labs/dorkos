@@ -156,6 +156,9 @@ describe('the gates that run actions', () => {
     ['mesh.register_folder', 'mesh_register', 'agents'],
     ['mesh.deny_path', 'mesh_deny', 'agents'],
     ['mesh.unregister_agent', 'mesh_unregister', 'agents'],
+    ['extensions.create_extension', 'create_extension', 'extensions'],
+    ['extensions.reload_extensions', 'reload_extensions', 'extensions'],
+    ['extensions.test_extension', 'test_extension', 'extensions'],
   ])('refuses %s as %s, before it runs', async (id, gateId, what) => {
     const registry = composeCapabilityRegistryForDocs();
     const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);

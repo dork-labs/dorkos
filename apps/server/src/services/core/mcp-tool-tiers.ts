@@ -268,39 +268,8 @@ export const MCP_TOOL_TIERS = {
   },
 
   // ── Extensions ──────────────────────────────────────────────────────────
-  get_extension_api: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read the extension API reference',
-  },
-  list_extensions: { tier: 'observe', area: null, areaNote: ALWAYS_ON, title: 'List extensions' },
-  get_extension_errors: {
-    tier: 'observe',
-    area: null,
-    areaNote: ALWAYS_ON,
-    title: 'Read extension errors',
-  },
-  // Cannot clobber: the scaffolder throws when the directory already exists, so
-  // this only ever writes into a fresh one.
-  create_extension: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['name', 'scope'],
-    title: 'Scaffold a new extension',
-  },
-  reload_extensions: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['id'],
-    title: 'Reload extensions',
-  },
-  test_extension: {
-    tier: 'act',
-    area: 'packages',
-    approvalDisplayFields: ['id'],
-    title: 'Compile and test an extension',
-  },
+  // The six mini app builder tools are capabilities now, gated by these same
+  // names (`extensions/builder-tools/builder-tool-capabilities.ts`, C9b).
 
   // ── The app and its preview ─────────────────────────────────────────────
   // Nothing here any more. `control_ui`, `get_ui_state` and every `browser_*`

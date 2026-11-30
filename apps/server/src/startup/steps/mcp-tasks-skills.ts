@@ -51,6 +51,7 @@ import { createTaskToolReach } from '../agent-tool-reach/task-tool-reach.js';
 import { createCoreToolReach } from '../agent-tool-reach/core-tool-reach.js';
 import { createRelayToolReach } from '../agent-tool-reach/relay-tool-reach.js';
 import { createMeshToolReach } from '../agent-tool-reach/mesh-tool-reach.js';
+import { createBuilderToolReach } from '../agent-tool-reach/builder-tool-reach.js';
 import { configManager } from '../../services/core/config-manager.js';
 import type { McpServerFactory } from '../../routes/mcp.js';
 import { broadcastExtensionReloaded } from '../../routes/extensions.js';
@@ -314,6 +315,8 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       relayReach: createRelayToolReach(),
       // What the agent directory tools read in other domains (C9b).
       meshReach: createMeshToolReach(),
+      // What create_extension reads in other domains: the deny helpers among them (C9b).
+      extensionsReach: createBuilderToolReach(),
       // A getter, not the registrar: these deps are assembled ~120 lines before
       // `TaskRegistrar` is constructed, so the value read here would be
       // `undefined` for the life of the process — which is exactly why the task

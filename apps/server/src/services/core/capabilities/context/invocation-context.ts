@@ -18,6 +18,9 @@ import type { GateMember } from '../../member-checks/member-gate.js';
 import type { ServerPrincipalProof } from '../../connections-lease/index.js';
 import type { CapabilityAuthorityBindingProof } from '../../../connectors/principal/capability-authority-binding.js';
 
+/** One session turn's live facts, frozen when the in-session server reads them for a call. */
+export type SessionTurnFacts = Readonly<{ chosenFull: boolean; ceilinged: boolean }>;
+
 /**
  * What a transport adapter supplies to {@link CapabilityRegistry.invoke}.
  *
@@ -152,6 +155,13 @@ export interface CapabilityInvocationContext {
    * that hands back words a stranger may have chosen leaves them out.
    */
   narrowedReads?: true;
+  /**
+   * The invoking session's turn, as the in-session server read it from the live session for
+   * this one call: whether its chat is set to Full, and whether it runs held to a ceiling.
+   * Set only by the in-session server, frozen, never from input; absent everywhere else,
+   * where absence means not Full and is read as asking (Security S2, C9b).
+   */
+  sessionTurnFacts?: SessionTurnFacts;
   /**
    * What the server worked out about the HTTP request this call arrived on
    * (`capabilityRequestFacts` in `routes/capability-dispatch.ts`): whether the caller clears the owner bar,
@@ -350,6 +360,8 @@ export interface CapabilityHandlerContext {
   turnSessionIds?: readonly string[];
   /** See {@link CapabilityInvocationContext.narrowedReads}. */
   narrowedReads?: true;
+  /** See {@link CapabilityInvocationContext.sessionTurnFacts}. Only on the in-session server. */
+  sessionTurnFacts?: SessionTurnFacts;
   /** See {@link CapabilityInvocationContext.request}. */
   request?: CapabilityRequestFacts;
   /** See {@link CapabilityInvocationContext.space}. Always set by `registry.invoke`. */
