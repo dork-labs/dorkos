@@ -97,7 +97,8 @@ export interface DispatchSessionMessageOpts {
    * Count this launch against {@link agentLaunchMaxLive}: a session nobody
    * typed into (an agent's `session_start`, an automatic carry-over) holds one
    * slot from dispatch until its turn settles, and a launch that finds every
-   * slot taken is refused with `LAUNCH_CAP_FULL` before anything is written.
+   * slot taken answers {@link LaunchCapFull} before anything is written. Only
+   * the turn port's computer face sets it (spec `turns-survive-restarts` §3.9).
    */
   countsTowardLaunchCap?: boolean;
   /**
@@ -177,8 +178,6 @@ export {
  * - `DESK_NOT_OWN` — the turn would stand inside a room's files, or a room's
  *   agent would stand in a folder that is not its own (`409`); or, with
  *   `launcherRefused`, the caller may not run a chat there (`403`, DOR-3644).
- * - `LAUNCH_CAP_FULL` — a capped launch found {@link agentLaunchMaxLive}
- *   turns already live.
  * - `ACCOUNT_NOT_ALLOWED` — the account this new session would run on may not
  *   work in its folder's project, whoever picked it (`409
  *   account_not_allowed_here`, spec `flow-multiproject` §8.4).
@@ -193,7 +192,6 @@ export interface SessionLaunchRefusal {
     | 'UNKNOWN_RUNTIME'
     | 'ROOM_SESSION_MOVED'
     | 'DESK_NOT_OWN'
-    | 'LAUNCH_CAP_FULL'
     | 'ACCOUNT_NOT_ALLOWED'
     | 'AGENT_PAUSED';
   /** The sentence a caller shows as-is. */
@@ -206,6 +204,18 @@ export interface SessionLaunchRefusal {
   launcherRefused?: LaunchPlaceRefusalCode;
 }
 
+/**
+ * A capped launch found {@link agentLaunchMaxLive} turns already live, so
+ * nothing started (§3.5). Not a refusal any caller shows: only the turn port's
+ * computer face sets `countsTowardLaunchCap`, and it reads this as `capFull`,
+ * which admission turns into a wait for a slot.
+ */
+export interface LaunchCapFull {
+  capFull: true;
+  /** Why, for the log. */
+  message: string;
+}
+
 /** The dispatcher's result for a message that went through, or why none did. */
 export type DispatchSessionMessageResult =
   (MessageDispatchResult & { warnings?: SessionLaunchWarning[] }) | SessionLaunchRefusal;
@@ -216,7 +226,7 @@ export type DispatchSessionMessageResult =
  * @param result - What {@link dispatchSessionMessage} answered.
  */
 export function isSessionLaunchRefusal(
-  result: DispatchSessionMessageResult
+  result: DispatchSessionMessageResult | LaunchCapFull
 ): result is SessionLaunchRefusal {
   return 'refused' in result;
 }
@@ -309,9 +319,15 @@ export async function resolveRuntimeTypeForNewSession(opts: {
  * @returns The dispatcher's result, or a {@link SessionLaunchRefusal} when the
  *   launch was refused (nothing was started or written).
  */
+export function dispatchSessionMessage(
+  opts: DispatchSessionMessageOpts & { countsTowardLaunchCap?: false }
+): Promise<DispatchSessionMessageResult>;
+export function dispatchSessionMessage(
+  opts: DispatchSessionMessageOpts
+): Promise<DispatchSessionMessageResult | LaunchCapFull>;
 export async function dispatchSessionMessage(
   opts: DispatchSessionMessageOpts
-): Promise<DispatchSessionMessageResult> {
+): Promise<DispatchSessionMessageResult | LaunchCapFull> {
   // A message that is not a beat's, into a chat a beat is running in, makes
   // that turn somebody's own (spec `heartbeats` §7.2).
   if (opts.origin.kind !== 'heartbeat') noteNonBeatMessage(opts.sessionId);
@@ -319,7 +335,7 @@ export async function dispatchSessionMessage(
   // Taken before any await, so two launches racing for the last slot cannot
   // both get it.
   if (isAgentLaunchCapFull()) {
-    return { refused: 'LAUNCH_CAP_FULL', message: agentLaunchCapMessage() };
+    return { capFull: true, message: agentLaunchCapMessage() };
   }
   const release = claimCappedLaunch();
   try {

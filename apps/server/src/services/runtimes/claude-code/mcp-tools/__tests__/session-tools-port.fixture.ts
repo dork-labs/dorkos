@@ -79,7 +79,9 @@ export function installSpinOffPort(listed: () => readonly ListedAgent[]): () => 
           if (record && opts.runId) finishRun(record, opts.runId, outcome, refusal);
         },
       });
-      if (opts.runId && ('refused' in result || !result.accepted)) releaseRun(opts.runId);
+      if (opts.runId && ('refused' in result || 'capFull' in result || !result.accepted)) {
+        releaseRun(opts.runId);
+      }
       return result;
     },
   });

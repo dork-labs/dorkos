@@ -53,7 +53,7 @@
  * @module services/runs/admission
  */
 import {
-  personTyped,
+  personsOwnStart,
   wordsWaitInComposer,
   type TurnOrigin,
   type WaitReason,
@@ -132,14 +132,15 @@ function openingRunAhead(
 }
 
 /**
- * Whether a run counts toward the launch cap: every turn nobody typed into
- * (§3.5; `countsTowardLaunchCap` in `launch-session.ts`).
+ * Whether a run counts toward the launch cap: every start that is not a
+ * person's own (§3.5, §3.9; `countsTowardLaunchCap` in `launch-session.ts`).
  *
  * @param origin - What started the run.
+ * @param unattended - Whether nobody is watching it (its start's `unattended`).
  */
-export function countsTowardCap(origin: TurnOrigin): boolean {
+export function countsTowardCap(origin: TurnOrigin, unattended?: boolean): boolean {
   // A room's turn never counted: no room path ever set `countsTowardLaunchCap` (T10).
-  return !personTyped(origin) && origin.kind !== 'room';
+  return !personsOwnStart({ origin, unattended }) && origin.kind !== 'room';
 }
 
 /**
@@ -168,7 +169,8 @@ export function admit(
   start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox'>,
   deps: AdmissionDeps
 ): AdmissionVerdict {
-  if (!personTyped(run.origin) && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
+  const ownStart = personsOwnStart({ origin: run.origin, unattended: start.unattended });
+  if (!ownStart && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
     return { wait: 'paused' };
   const opening = openingRunAhead(run, deps);
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
@@ -182,7 +184,11 @@ export function admit(
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;
   if (room) return room;
-  if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
+  if (
+    countsTowardCap(run.origin, start.unattended) &&
+    !(composer && chatBusy) &&
+    deps.machineFull()
+  ) {
     return { wait: 'machine_full' };
   }
   if (run.origin.kind === 'schedule' && start.unattended === true && deps.scheduleFull?.()) {

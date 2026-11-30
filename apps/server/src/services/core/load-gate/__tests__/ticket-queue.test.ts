@@ -154,6 +154,19 @@ describe('slots and load', () => {
     expect(queue.runningOwners()).toEqual([]);
   });
 
+  it('says when each running job took its slot, and nothing for a waiting one', () => {
+    const clock = clocks();
+    const queue = new TicketQueue({ dir, now: clock.now, monoNow: clock.monoNow });
+    const a = queue.enqueue({ job: 'pnpm' });
+    const waiting = queue.enqueue({ job: 'tsc' });
+    expect(queue.runningSince()).toEqual([]);
+    expect(queue.tryAcquire(a, OPEN)).toBe('slot');
+    expect(queue.runningSince()).toEqual([clock.state.wall]);
+    queue.release(a);
+    queue.release(waiting);
+    expect(queue.runningSince()).toEqual([]);
+  });
+
   it('releases safely twice, leaving only number claims behind', () => {
     const queue = new TicketQueue({ dir });
     const a = queue.enqueue({ job: 'pnpm' });

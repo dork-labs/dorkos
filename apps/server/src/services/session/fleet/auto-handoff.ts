@@ -31,6 +31,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import { isAgentLaunchCapFull } from '../launch/launch-session.js';
 import { carryOverSession, unpointedCarryOver } from './carry-over.js';
+import type { CarryOverTurns } from './carry-over-launch.js';
 import {
   ContinueError,
   continueInFlight,
@@ -54,10 +55,11 @@ import type { StoredSessionLimit } from './session-limit-store.js';
 export interface AutoHandoffDeps {
   /** The Activity feed writer, when the server has one. */
   activity: () => ActivityService | undefined;
-  /** Mesh and the room port, for the launch. */
+  /** Mesh, the room port and the turn port the move starts through (T6e), for the launch. */
   launchDeps: () => {
     meshCore: MeshCore | undefined;
     roomSessionPlace: RoomSessionPlacePort | undefined;
+    turns?: CarryOverTurns;
   };
 }
 

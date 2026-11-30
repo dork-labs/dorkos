@@ -1,0 +1,8 @@
+{
+  "id": "261130-135314",
+  "slug": "chat-continues-on-another-runtime",
+  "title": "Continue a chat on another runtime: a new chat with a saved link, never a runtime change inside one chat",
+  "created": "2026-11-30",
+  "status": "specified",
+  "linearIssue": "DOR-5552"
+}

@@ -55,7 +55,7 @@
 import type { MeshCore } from '@dorkos/mesh';
 import {
   isRelayOrigin,
-  personTyped,
+  personsOwnStart,
   TurnStartRequestSchema,
   wordsWaitInComposer,
   type RefusalReason,
@@ -73,6 +73,7 @@ import {
   isSessionLaunchRefusal,
   type DispatchSessionMessageOpts,
   type DispatchSessionMessageResult,
+  type LaunchCapFull,
   type SessionLaunchRefusal,
 } from '../launch/launch-session.js';
 import { HEARTBEAT_CLIENT_PREFIX } from '../launch/dispatch-options.js';
@@ -95,16 +96,15 @@ export interface ComputerTurnPortDeps {
   /** The room binding port, read at call time. */
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
   /** The launch path; tests stand in a thinner one. */
-  dispatch?: (opts: DispatchSessionMessageOpts) => Promise<DispatchSessionMessageResult>;
+  dispatch?: (
+    opts: DispatchSessionMessageOpts
+  ) => Promise<DispatchSessionMessageResult | LaunchCapFull>;
   /** What a room turn's launch needs (T10); without it this computer refuses room turns. */
   roomLaunch?: RoomLaunchDeps;
 }
 
 /** The launch path's refusals, as the port names them. */
-const DOOR_REFUSALS: Record<
-  Exclude<SessionLaunchRefusal['refused'], 'LAUNCH_CAP_FULL'>,
-  RefusalReason
-> = {
+const DOOR_REFUSALS: Record<SessionLaunchRefusal['refused'], RefusalReason> = {
   INVALID_AGENT_PATH: 'invalid_agent_path',
   UNKNOWN_RUNTIME: 'unknown_runtime',
   ROOM_SESSION_MOVED: 'room_session_moved',
@@ -119,9 +119,11 @@ const DOOR_REFUSALS: Record<
  * asking again cannot change it.
  */
 async function dispatchOrRefuse(
-  dispatch: (opts: DispatchSessionMessageOpts) => Promise<DispatchSessionMessageResult>,
+  dispatch: (
+    opts: DispatchSessionMessageOpts
+  ) => Promise<DispatchSessionMessageResult | LaunchCapFull>,
   opts: DispatchSessionMessageOpts
-): Promise<DispatchSessionMessageResult | 'runtime_mismatch'> {
+): Promise<DispatchSessionMessageResult | LaunchCapFull | 'runtime_mismatch'> {
   try {
     return await dispatch(opts);
   } catch (err) {
@@ -143,6 +145,8 @@ function clientIdOf(runId: string, origin: TurnOrigin, askedByRef: string | unde
   }
   if (origin.kind === 'chat-message') return chatClientId(senderOf(askedByRef));
   if (origin.kind === 'session-relay') return relayClientId(runId);
+  // An account move and an account's resume keep the identity their direct call gave (T6e).
+  if (origin.kind === 'account-handoff' || origin.kind === 'account-resume') return origin.kind;
   return `${origin.kind === 'heartbeat' ? HEARTBEAT_CLIENT_PREFIX : TURN_PORT_CLIENT_PREFIX}${runId}`;
 }
 
@@ -252,7 +256,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       ...(request.launcher ? { launcher: request.launcher } : {}),
       // A composer's words into a busy chat add no turn beside the running one.
       countsTowardLaunchCap:
-        !personTyped(request.origin) && request.origin.kind !== 'room' && !(composer && chatBusy),
+        !personsOwnStart(request) && request.origin.kind !== 'room' && !(composer && chatBusy),
       ...(request.permissionCeiling !== undefined
         ? { permissionCeiling: request.permissionCeiling }
         : {}),
@@ -279,10 +283,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       },
     }).finally(() => inFlight.delete(request.runId));
     if (result === 'runtime_mismatch') return { answer: { refused: 'runtime_mismatch' } };
+    if ('capFull' in result) return { answer: { refused: 'chat_busy' }, capFull: true };
     if (isSessionLaunchRefusal(result)) {
-      if (result.refused === 'LAUNCH_CAP_FULL') {
-        return { answer: { refused: 'chat_busy' }, capFull: true };
-      }
       return {
         answer: { refused: DOOR_REFUSALS[result.refused] },
         refusal: {

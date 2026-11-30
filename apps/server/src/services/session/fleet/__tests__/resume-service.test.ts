@@ -59,13 +59,15 @@ import { continueSession, installContinueService, waitForReset } from '../contin
 import {
   RESET_MAX_RECHECKS,
   RESET_RECHECK_MS,
-  RESUME_CAP_RETRY_MS,
   UNPROBED_RESET_GRACE_MS,
   confirmsReset,
   installResumeService,
   resumeConfirmedWait,
   type ResetProbe,
 } from '../resume-service.js';
+
+/** A minute: what the 60-second cap retry waited, before the turn port held a resume (T6e). */
+const A_MINUTE = 60_000;
 
 const NOW = new Date('2026-09-27T12:00:00.000Z');
 const SINCE = '2026-09-27T11:59:00.000Z';
@@ -356,7 +358,6 @@ describe('waiting for the reset', () => {
       origin: { kind: 'account-resume' },
       request: { content: ACCOUNT_RESUME_PROMPT, cwd: '/work/project' },
       unattended: true,
-      countsTowardLaunchCap: true,
     });
     expect(plan('s-1')).toMatchObject({ mode: 'waiting', resetConfirmedAt: RESETS });
     expect(store.get('s-1')?.limit.state).toBe('reset-ready');
@@ -529,7 +530,7 @@ describe('resuming', () => {
     });
     await resumeConfirmedWait('s-codex');
     restart();
-    await vi.advanceTimersByTimeAsync(RESUME_CAP_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(A_MINUTE);
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
     expect(runtimeRegistry.getLastAutoResumeFor('s-codex')).toBeNull();
   });
@@ -566,20 +567,6 @@ describe('resuming', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('retries a minute later when the launch cap is full', async () => {
-    await waitingSession('s-1');
-    readings.set('main', MOVED_ON);
-    vi.mocked(isAgentLaunchCapFull).mockReturnValue(true);
-    await vi.advanceTimersByTimeAsync(TO_RESET);
-    expect(dispatchSessionMessage).not.toHaveBeenCalled();
-    expect(runtimeRegistry.getLastAutoResumeFor('s-1')).toBeNull();
-    await vi.advanceTimersByTimeAsync(RESUME_CAP_RETRY_MS);
-    expect(dispatchSessionMessage).not.toHaveBeenCalled();
-    vi.mocked(isAgentLaunchCapFull).mockReturnValue(false);
-    await vi.advanceTimersByTimeAsync(RESUME_CAP_RETRY_MS);
-    expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
-  });
-
   it('forgets the record when the resume is not accepted, and resumes once after a restart', async () => {
     await waitingSession('s-1');
     readings.set('main', MOVED_ON);
@@ -588,11 +575,11 @@ describe('resuming', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
     expect(runtimeRegistry.getLastAutoResumeFor('s-1')).toBeNull();
     restart();
-    await vi.advanceTimersByTimeAsync(RESUME_CAP_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(A_MINUTE);
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(2);
     expect(runtimeRegistry.getLastAutoResumeFor('s-1')).toBe(RESETS);
     restart();
-    await vi.advanceTimersByTimeAsync(RESUME_CAP_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(A_MINUTE);
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(2);
   });
 
@@ -604,11 +591,11 @@ describe('resuming', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
     expect(runtimeRegistry.getLastAutoResumeFor('s-1')).toBeNull();
     restart();
-    await vi.advanceTimersByTimeAsync(RESUME_CAP_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(A_MINUTE);
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(2);
     expect(runtimeRegistry.getLastAutoResumeFor('s-1')).toBe(RESETS);
     restart();
-    await vi.advanceTimersByTimeAsync(RESUME_CAP_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(A_MINUTE);
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(2);
   });
 

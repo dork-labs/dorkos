@@ -111,8 +111,6 @@ export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefu
   // A turn refused for WHERE it would stand is a conflict with the session.
   if (result.refused === 'ROOM_SESSION_MOVED') return problem(c, 'room_session_moved', { detail });
   if (result.refused === 'DESK_NOT_OWN') return problem(c, 'desk_not_own', { detail });
-  // Too many spin-off chats running at once: try again when one finishes.
-  if (result.refused === 'LAUNCH_CAP_FULL') return problem(c, 'rate_limited', { detail });
   // A request naming something that does not exist is the caller's mistake.
   return problem(c, 'invalid_request', { detail });
 }
