@@ -10,6 +10,7 @@
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
+import { t6CapabilityDeps } from './capability-wiring/t6-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
@@ -282,6 +283,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
+      ...t6CapabilityDeps(deps), // the claim feed (DOR-4978)
       // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
       // agent has in the rooms it belongs to. The SAME service instances the
       // REST routes and the trigger dispatcher hold — one set of membership

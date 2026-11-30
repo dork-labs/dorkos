@@ -154,9 +154,6 @@ const EXCEPTIONS: Record<string, string> = {
   'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
   'relay-adapters DELETE /bindings/:id': 'Removes a chat route.',
   'relay-adapters POST /bindings/:id/test': 'Sends a test message on a saved chat route.',
-  'unclaimed-chats POST /:id/ignore': 'Ignores a chat nobody answers yet.',
-  'unclaimed-chats POST /:id/block': 'Blocks a chat.',
-  'unclaimed-chats POST /:id/leave': 'Leaves a chat.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',

@@ -40,6 +40,7 @@ import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors
 import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
 import { HARNESS_TOOL_REFUSALS } from '../services/core/runtime-doors/harness-status-capability.js';
+import { CLAIM_FEED_TOOL_REFUSALS } from '../services/relay/claim-feed/claim-feed-words.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -358,6 +359,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...RELAY_SETUP_TOOL_REFUSALS,
   // A project's agent-file status kept its hand route's codes and sentences (DOR-4978).
   ...HARNESS_TOOL_REFUSALS,
+  // The claim feed kept its hand routes' codes and sentences (DOR-4978).
+  ...CLAIM_FEED_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */

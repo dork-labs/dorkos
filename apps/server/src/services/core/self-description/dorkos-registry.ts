@@ -76,6 +76,7 @@ import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabil
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
 import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
+import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
@@ -252,6 +253,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
   if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
+  // The claim feed on `/api/relay/unclaimed-chats`, where its hand routes were (DOR-4978).
+  if (deps.claimFeedDeps) domains.push(claimFeedDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomain);
@@ -429,6 +432,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
+    claimFeedDomain,
     roomsDomain,
     sessionDomain,
     chatDomain,
@@ -499,6 +503,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
+    claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
     sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],

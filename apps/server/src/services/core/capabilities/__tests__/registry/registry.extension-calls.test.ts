@@ -222,6 +222,27 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       ],
       ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
       [
+        'relay.block_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/block',
+        undefined,
+      ],
+      [
+        'relay.ignore_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/ignore',
+        undefined,
+      ],
+      [
+        'relay.leave_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/leave',
+        undefined,
+      ],
+      [
         'sessions.interrupt',
         'lowers-power',
         'post',

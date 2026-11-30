@@ -101,7 +101,6 @@ import {
   MoveBindingRequestSchema,
   BindingResponseSchema,
   UpdateBindingRequestSchema,
-  UnclaimedChatListResponseSchema,
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
@@ -3712,29 +3711,8 @@ registry.registerPath({
   },
 });
 
-// --- Unclaimed chats — the claim feed (connection-scoping spec §Part 3) ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/unclaimed-chats',
-  tags: ['Relay'],
-  summary: 'List chats with no binding to route them (default: pending)',
-  description:
-    'Chats an adapter heard from with no binding — the durable, damped record of what used ' +
-    'to be a silent drop. Carries only sender identity metadata, never a message body.',
-  request: {
-    query: z.object({
-      status: z.enum(['pending', 'claimed', 'ignored', 'blocked']).optional(),
-    }),
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Matching unclaimed chats',
-      content: { 'application/json': { schema: UnclaimedChatListResponseSchema } },
-    },
-  },
-});
+// --- Unclaimed chats — claiming one (connection-scoping spec §Part 3). The list and
+// Ignore, Block and Leave are capabilities (`services/relay/claim-feed/`, DOR-4978). ---
 
 registry.registerPath({
   method: 'post',
@@ -3761,36 +3739,6 @@ registry.registerPath({
     400: problemResponse('Unknown agent'),
     404: problemResponse('Unknown unclaimed chat'),
     409: problemResponse('The chat was bound by something else in the meantime'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/ignore',
-  tags: ['Relay'],
-  summary: 'Mute an unclaimed chat (idempotent)',
-  description: 'Future sightings still bump counters, silently — the chat never resurfaces.',
-  request: {
-    params: z.object({ id: z.string() }),
-  },
-  responses: {
-    204: { description: 'Muted' },
-    404: problemResponse('Unknown unclaimed chat'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/block',
-  tags: ['Relay'],
-  summary: 'Block an unclaimed chat (idempotent)',
-  description: 'Drops all future traffic from this chat recordless — no further row writes.',
-  request: {
-    params: z.object({ id: z.string() }),
-  },
-  responses: {
-    204: { description: 'Blocked' },
-    404: problemResponse('Unknown unclaimed chat'),
   },
 });
 

@@ -294,6 +294,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.get_connection': 'local',
   'relay.list_chat_routes': 'local',
   'relay.get_chat_route': 'local',
+  // The claim feed (DOR-4978): ids, counts and the chat's and sender's names the platform gave,
+  // never a message body.
+  'relay.list_unclaimed_chats': 'local',
+  'relay.ignore_unclaimed_chat': 'local',
+  'relay.block_unclaimed_chat': 'local',
+  'relay.leave_unclaimed_chat': 'local',
   // Where network access stands (DOR-4978): this computer's own setting and addresses.
   'lan-access.status': 'local',
   // Where remote access stands (DOR-4978): this computer's own setting and address.

@@ -273,6 +273,10 @@ export function conformanceSampleInputs(
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
+    // The claim feed (DOR-4978): nothing has these ids.
+    'relay.ignore_unclaimed_chat': { id: 'conformance-chat' },
+    'relay.block_unclaimed_chat': { id: 'conformance-chat' },
+    'relay.leave_unclaimed_chat': { id: 'conformance-chat' },
     // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
     'program.create': { name: 'Conformance' },
     'program.update': { programId: 'conformance-key', name: 'Conformance' },

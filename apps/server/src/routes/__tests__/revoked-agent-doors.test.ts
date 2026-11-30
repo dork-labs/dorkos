@@ -4,9 +4,10 @@
  * the capability mount (DOR-4978), before any handler runs. On purpose: a
  * revoked token reaches nothing above reading. The hand routes answered it
  * `operator_only`, or ran the crash report, the port check, a window's
- * missed-turn report and the terminal close. One route per area: the Inbox,
- * push devices, crash reports, the port check, the chats train's report and
- * the terminal.
+ * missed-turn report, the terminal close and the claim feed's Ignore. One route
+ * per area: the Inbox, push devices, crash reports, the port check, the chats
+ * train's report, the terminal and the claim feed (the Claude sign-in list's
+ * row is in `account-signin.test.ts`).
  *
  * @vitest-environment node
  */
@@ -31,6 +32,7 @@ import {
 import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
+import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
 
 const REVOKED: AgentIdentity = {
   agentPath: '/projects/revoked',
@@ -69,6 +71,10 @@ const server = listeningServer(
       capabilityGroup(extensionListDomain, {
         extensionPersonDeps: { manager: {} as never, broadcastReloaded: () => undefined },
       }),
+      // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
+      capabilityGroup(claimFeedDomain, {
+        claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
+      }),
     ],
     {
       before: async (c, next) => {
@@ -101,6 +107,7 @@ describe('a revoked agent on the moved doors', () => {
       { kind: 'silent-turn', silentMs: 1, lastSeq: 0, connectionState: 'connected' },
     ],
     ['delete', '/api/terminal/t-1', {}],
+    ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);

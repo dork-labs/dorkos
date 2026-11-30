@@ -9,8 +9,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
- * crash-report intake, the port check, closing a terminal and a project's
- * agent-file status.
+ * crash-report intake, the port check, closing a terminal, a project's
+ * agent-file status and an empty claim feed.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -28,6 +28,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
   | 'harnessStatusDeps'
+  | 'claimFeedDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -82,6 +83,15 @@ export const conformancePersonDoorDeps: Pick<
   terminalCloseDeps: { destroy: () => undefined },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+  // `/api/relay/unclaimed-chats`: an empty feed, and no connection here can leave a chat.
+  claimFeedDeps: {
+    store: {
+      list: () => [],
+      getById: () => undefined,
+      ignore: () => undefined,
+      block: () => undefined,
+    },
+  },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.

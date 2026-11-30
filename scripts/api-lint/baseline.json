@@ -72,7 +72,7 @@
       "openapi.json": 1,
       "owner-sign-in": 2,
       "person-session": 1,
-      "relay": 16,
+      "relay": 15,
       "remote-access": 2,
       "runtimes": 8,
       "sessions": 7,

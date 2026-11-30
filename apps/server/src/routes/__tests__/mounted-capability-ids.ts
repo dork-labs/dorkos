@@ -81,6 +81,11 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.get_connection',
   'relay.list_chat_routes',
   'relay.get_chat_route',
+  // The claim feed, right after the setup reads (DOR-4978).
+  'relay.list_unclaimed_chats',
+  'relay.ignore_unclaimed_chat',
+  'relay.block_unclaimed_chat',
+  'relay.leave_unclaimed_chat',
   'chat.view_received_message',
   'todos.view_promises',
   'todos.add_promise_for_agent',

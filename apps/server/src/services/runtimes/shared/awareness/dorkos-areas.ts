@@ -184,6 +184,11 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.get_connection',
       'relay.list_chat_routes',
       'relay.get_chat_route',
+      // The claim feed's list, Ignore, Block and Leave (DOR-4978), the same way.
+      'relay.list_unclaimed_chats',
+      'relay.ignore_unclaimed_chat',
+      'relay.block_unclaimed_chat',
+      'relay.leave_unclaimed_chat',
       'relay_list_adapters',
       'relay_enable_adapter',
       'relay_disable_adapter',
