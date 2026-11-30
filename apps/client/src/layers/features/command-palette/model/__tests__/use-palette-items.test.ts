@@ -563,37 +563,20 @@ describe('usePaletteItems', () => {
       createdAt: '2026-08-09T09:00:00.000Z',
     };
 
-    it('names the active directory and its Codex conversation with the stored path spelling', () => {
+    it('names the directory, its conversation and that runtime, and follows a switch', () => {
+      // The server already scoped the list, so the row keeps its stored path spelling.
       mockUseAgentSessions.mockImplementation((cwd: string) => ({
         sessions: cwd === '/projects/a' ? [{ ...activeSession, cwd: '/physical/a' }] : [],
-      }));
-
-      renderHook(() => usePaletteItems('/projects/a', NOW));
-
-      expect(mockUseAgentSessions).toHaveBeenCalledWith('/projects/a');
-      expect(mockUseCommands).toHaveBeenCalledWith('/projects/a', 'session-codex', 'codex');
-    });
-
-    it('names the directory alone when no conversation is open there yet', () => {
-      // A directory with no sessions still narrows the answer — project skills
-      // live under it — so the cwd goes even when there is nothing else to say.
-      mockUseAgentSessions.mockReturnValue({ sessions: [] });
-
-      renderHook(() => usePaletteItems('/projects/a', NOW));
-
-      expect(mockUseCommands).toHaveBeenCalledWith('/projects/a', undefined, undefined);
-    });
-
-    it('requests commands for the current project after switching directories', () => {
-      mockUseAgentSessions.mockImplementation((cwd: string) => ({
-        sessions: cwd === '/projects/a' ? [activeSession] : [],
       }));
 
       const { rerender } = renderHook(({ cwd }) => usePaletteItems(cwd, NOW), {
         initialProps: { cwd: '/projects/a' },
       });
+      expect(mockUseAgentSessions).toHaveBeenCalledWith('/projects/a');
       expect(mockUseCommands).toHaveBeenLastCalledWith('/projects/a', 'session-codex', 'codex');
 
+      // A directory with no conversation still narrows the answer (project skills
+      // live under it), so the cwd goes alone.
       rerender({ cwd: '/projects/elsewhere' });
       expect(mockUseCommands).toHaveBeenLastCalledWith('/projects/elsewhere', undefined, undefined);
     });
