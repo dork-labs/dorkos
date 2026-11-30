@@ -232,7 +232,7 @@ describe('the extension namespace (DOR-2685)', () => {
     ]);
     expect(capabilityNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
     const handNames = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-    expect(handNames.length).toBeGreaterThan(20);
+    expect(handNames.length).toBeGreaterThan(10);
     expect(handNames.filter((name) => name.startsWith('ext_') || name.includes('__'))).toEqual([]);
   });
 

@@ -67,7 +67,7 @@ function destructiveActions(): (GatedAction & PermissionGatedAction)[] {
     .capabilities.filter((cap) => cap.tier === 'destructive')
     .map((cap) => gateViewOf(cap));
   const tools = Object.entries(MCP_TOOL_TIERS)
-    .filter(([, tool]) => tool.tier === 'destructive')
+    .filter(([, tool]) => (tool.tier as string) === 'destructive')
     .map(([name]) => gatedActionForMcpTool(name));
   return [...capabilities, ...tools, APPLY_SHAPE_ACTION];
 }

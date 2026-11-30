@@ -1,26 +1,30 @@
+/**
+ * The eight `mesh_*` tools' handlers, as plain functions the capabilities in
+ * `./mesh-agent-capabilities.ts` run (spec `computer-side-starts-alone` §5.1,
+ * C9b). They left Claude Code's folder: what they read in other domains comes
+ * through `AgentToolDeps.meshReach` (`./mesh-tool-reach.ts`), and every read of
+ * an agent goes through the registry's own rule (`forReader`).
+ *
+ * @module services/mesh/agent-tools/mesh-tools
+ */
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { readManifest } from '@dorkos/shared/manifest';
 import { AgentRuntimeSchema } from '@dorkos/shared/mesh-schemas';
 import { INVALID_CURSOR_DETAIL, PAGE_LIMIT_DEFAULT } from '@dorkos/shared/paging';
-import {
-  agentRosterPage,
-  assertAgentRosterCursor,
-} from '../../../../lib/paging/agent-roster-page.js';
-import { callerReaderKey, type PageCaller } from '../../../../lib/paging/caller-reader-key.js';
-import type { KeysetPage } from '../../../../lib/paging/keyset-page.js';
+import { agentRosterPage, assertAgentRosterCursor } from '../../../lib/paging/agent-roster-page.js';
+import { callerReaderKey, type PageCaller } from '../../../lib/paging/caller-reader-key.js';
+import type { KeysetPage } from '../../../lib/paging/keyset-page.js';
 import {
   validateBoundary,
   validateBoundaryOrDorkHome,
   BoundaryError,
-} from '../../../../lib/boundary.js';
-import { logger } from '../../../../lib/logger.js';
-import { createScanBrowserWarner } from '../../../browser/agent-browser-lint.js';
-import { notifyAgentCreated } from '../../../core/agent-created-hook.js';
-import { resolveNamedAgentIdentity } from '../../../mesh/normalize-agent-identity.js';
-import { currentCreatorAccountId } from '../../../heartbeats/reports-to.js';
-import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { jsonContent, structuredJsonContent } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { installedFromOutside } from '../../../marketplace/installed-metadata.js';
+} from '../../../lib/boundary.js';
+import { logger } from '../../../lib/logger.js';
+import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import { jsonContent, structuredJsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import { resolveNamedAgentIdentity } from '../normalize-agent-identity.js';
+import { forReader } from '../doors/mesh-read-capabilities.js';
+import { MESH_UNWIRED, type MeshToolReach } from './mesh-tool-reach.js';
 
 /**
  * An agent as `mesh_list` and `mesh_inspect` return it: with its `dork:agent:` reference as `ref`,
@@ -30,27 +34,40 @@ import { installedFromOutside } from '../../../marketplace/installed-metadata.js
  */
 async function asListedAgent<T extends { id: string }>(
   mesh: NonNullable<AgentToolDeps['meshCore']>,
+  reach: MeshToolReach,
   agent: T
 ): Promise<T & { ref: string | null; fromPackage?: true }> {
   const home = mesh.getProjectPath(agent.id);
   const named = { ...agent, ref: dorkReferenceOrNull('agent', agent.id) };
-  return home && (await installedFromOutside(home)) ? { ...named, fromPackage: true } : named;
+  return home && (await reach.installedFromOutside(home)) ? { ...named, fromPackage: true } : named;
 }
 
 /**
  * What `caller` may read of each agent: the registry's own rule
- * (`mesh/doors/mesh-read-capabilities.ts`, handed in through `coreReach`), so
- * an agent reading ANOTHER agent gets no persona, conventions, permissions,
- * MCP servers, workspace or folder (DOR-5300). The person reads every field.
- * An agent asking with nothing wired is refused: unwired never answers whole.
+ * (`mesh/doors/mesh-read-capabilities.ts`), so an agent reading ANOTHER agent
+ * gets no persona, conventions, permissions, MCP servers, workspace or folder
+ * (DOR-5300). The person reads every field.
  */
-async function readerFor(
+function readerFor(
   deps: AgentToolDeps,
   caller: PageCaller
 ): Promise<<T extends { id?: string }>(agent: T) => T> {
-  if (!caller.identity && caller.agentIdentityPresented !== true) return (agent) => agent;
-  if (!deps.coreReach) throw new Error('The agent directory has no reader wired.');
-  return deps.coreReach.forReader({ meshCore: deps.meshCore! }, caller);
+  return forReader({ meshCore: deps.meshCore! }, caller);
+}
+
+/**
+ * The reach a tool needs, or the refusal it answers when nothing was wired:
+ * unwired never answers without the helper.
+ *
+ * @param deps - Shared MCP tool dependencies.
+ */
+function reachFor(
+  deps: AgentToolDeps
+): { reach: MeshToolReach } | { error: ReturnType<typeof jsonContent> } {
+  if (!deps.meshReach) {
+    return { error: jsonContent({ error: MESH_UNWIRED, code: 'MESH_UNWIRED' }, true) };
+  }
+  return { reach: deps.meshReach };
 }
 
 /** Guard that returns an error response when Mesh is disabled. */
@@ -103,6 +120,8 @@ export function createMeshDiscoverHandler(
   return async (args: { roots: string[]; maxDepth?: number; includeRegistered?: boolean }) => {
     const err = requireMesh(deps);
     if (err) return err;
+    const wired = reachFor(deps);
+    if ('error' in wired) return wired.error;
 
     // Boundary-validate every scan root — external /mcp callers bypass the HTTP
     // route guard otherwise.
@@ -117,7 +136,7 @@ export function createMeshDiscoverHandler(
       const candidates = [];
       const autoImported = [];
       // A folder the scan finds may hold a browser server outside DorkOS's guard (DOR-3957).
-      const warnBrowsers = createScanBrowserWarner(logger);
+      const warnBrowsers = wired.reach.createScanBrowserWarner(logger);
       for await (const event of deps.meshCore!.discover(validatedRoots, {
         maxDepth: args.maxDepth,
       })) {
@@ -187,6 +206,8 @@ export function createMeshRegisterHandler(
   }) => {
     const err = requireMesh(deps);
     if (err) return err;
+    const wired = reachFor(deps);
+    if ('error' in wired) return wired.error;
 
     // Boundary-validate the path (external /mcp callers bypass the HTTP guard).
     // Agent-registry seam: allow dork-home so system/marketplace agents under
@@ -246,7 +267,7 @@ export function createMeshRegisterHandler(
           ...(args.capabilities && { capabilities: args.capabilities }),
           // The calling agent (or person), recorded once on a minted manifest
           // (spec `heartbeats` §4.1). An adopted manifest keeps its own.
-          createdBy: currentCreatorAccountId(),
+          createdBy: wired.reach.currentCreatorAccountId(),
         },
         'mcp-tool'
       );
@@ -255,7 +276,7 @@ export function createMeshRegisterHandler(
       // route notifies it: `registerByPath` bypasses `createAgentWorkspace`, so
       // without this an agent registered by another agent only took its #team
       // seat at the next server boot (DOR-1042). Never throws.
-      await notifyAgentCreated({
+      await wired.reach.notifyAgentCreated({
         id: agent.id,
         name: agent.name,
         displayName: agent.displayName,
@@ -313,6 +334,8 @@ export function createMeshListHandler(deps: AgentToolDeps, reader: () => PageCal
   }) => {
     const err = requireMesh(deps);
     if (err) return err;
+    const wired = reachFor(deps);
+    if ('error' in wired) return wired.error;
     const { cursor, limit = PAGE_LIMIT_DEFAULT, ...filters } = args;
     const mesh = deps.meshCore!;
     const caller = reader();
@@ -333,7 +356,10 @@ export function createMeshListHandler(deps: AgentToolDeps, reader: () => PageCal
       page.items.map(async (agent) => {
         const relaySubject = mesh.getSubject(agent.id);
         return readable(
-          await asListedAgent(mesh, { ...agent, ...(relaySubject ? { relaySubject } : {}) })
+          await asListedAgent(mesh, wired.reach, {
+            ...agent,
+            ...(relaySubject ? { relaySubject } : {}),
+          })
         );
       })
     );
@@ -422,6 +448,8 @@ export function createMeshInspectHandler(
   return async (args: { agentId: string }) => {
     const err = requireMesh(deps);
     if (err) return err;
+    const wired = reachFor(deps);
+    if ('error' in wired) return wired.error;
     const result = deps.meshCore!.inspect(args.agentId);
     if (!result) {
       return {
@@ -432,7 +460,7 @@ export function createMeshInspectHandler(
     const readable = await readerFor(deps, reader());
     return structuredJsonContent({
       ...result,
-      agent: readable(await asListedAgent(deps.meshCore!, result.agent)),
+      agent: readable(await asListedAgent(deps.meshCore!, wired.reach, result.agent)),
     });
   };
 }

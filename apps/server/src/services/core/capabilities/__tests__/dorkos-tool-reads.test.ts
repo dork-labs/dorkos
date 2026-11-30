@@ -251,10 +251,13 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       )[0]!;
     let chatInUse = '';
 
-    it('marks the turn that read what discovery found', async () => {
+    it('marks the turn that read what a mini app test printed', async () => {
       chatInUse = fresh();
       await ranAtFull(chatInUse);
-      await (tool('mesh_discover').handler as (a: unknown, b: unknown) => Promise<unknown>)({}, {});
+      await (tool('test_extension').handler as (a: unknown, b: unknown) => Promise<unknown>)(
+        {},
+        {}
+      );
       expect(held(chatInUse)).toBe(true);
     });
 
@@ -269,24 +272,60 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
     });
   });
   describe('a list that may name a third-party package', () => {
-    const call = (name: string, body: unknown) =>
-      (
-        gateHandRegisteredMcpTools(
-          [
-            {
-              name,
-              description: 'probe',
-              inputSchema: {},
-              handler: async () => ({
-                content: [{ type: 'text' as const, text: JSON.stringify(body) }],
+    // The agent directory reads are capabilities gated by their old names (C9b): a stand-in
+    // under that name answers `body`, so only the marking by that name is under test.
+    const viaRegistry = (gateId: 'mesh_list' | 'mesh_inspect', body: unknown) =>
+      composeRegistry(
+        [
+          {
+            name: 'probe',
+            capabilities: [
+              defineCapability({
+                id: `probe.${gateId}`,
+                gateActionId: gateId,
+                title: 'Probe',
+                description: 'A stand-in handler under a moved tool name.',
+                tier: 'observe',
+                area: null,
+                input: z.object({}),
+                output: z.unknown(),
+                surfaces: { mcp: { toolName: gateId, servers: ['in-session'] } },
+                invoke: async () => body,
               }),
-            },
-          ],
-          async () => ({ identity: AGENT }),
-          undefined,
-          () => ({ sessionId: chat })
-        )[0]!.handler as (a: unknown, b: unknown) => Promise<unknown>
-      )({}, {});
+            ],
+          },
+        ],
+        { logger: { debug() {}, info() {}, warn() {}, error() {} } }
+      ).invoke(
+        `probe.${gateId}`,
+        {},
+        {
+          identity: AGENT,
+          sessionId: chat,
+          mcpServer: 'in-session',
+          retryChannel: 'mcp-argument',
+        }
+      );
+    const call = (name: string, body: unknown) =>
+      name === 'mesh_list' || name === 'mesh_inspect'
+        ? viaRegistry(name, body)
+        : (
+            gateHandRegisteredMcpTools(
+              [
+                {
+                  name,
+                  description: 'probe',
+                  inputSchema: {},
+                  handler: async () => ({
+                    content: [{ type: 'text' as const, text: JSON.stringify(body) }],
+                  }),
+                },
+              ],
+              async () => ({ identity: AGENT }),
+              undefined,
+              () => ({ sessionId: chat })
+            )[0]!.handler as (a: unknown, b: unknown) => Promise<unknown>
+          )({}, {});
     let chat = '';
 
     it('marks an agent list naming an agent installed from a marketplace package', async () => {

@@ -95,7 +95,7 @@ export const UNREGISTERED_TOOL_FAMILIES: readonly string[] = [
   // `tasks` left with C9a: the five tasks tools are capabilities now, in the catalog.
   // `relay` left with C9b-3: the chat-connection tools (`relay_*_adapter(s)`) are in it too.
   // `trace` left with C9b-4: `relay_get_trace` and `relay_get_metrics` are in it.
-  'mesh',
+  // `mesh` left with C9b-5: the eight `mesh_*` tools are in it.
   'binding',
   'extension',
 ];
@@ -148,8 +148,7 @@ export const capabilitiesDomain: CapabilityDomain = {
         ' tools are registered directly on the MCP server, so they appear in your own tool list ' +
         'rather than in this catalog and cannot be reached by `dorkos call`. They carry a ' +
         'permission tier all the same and answer to the same approval gate, so a tool being ' +
-        'absent here is not a tool that runs unasked: unregistering an agent is ' +
-        'destructive and stops for a person. A destructive tool advertises an `approvalToken` ' +
+        'absent here is not a tool that runs unasked. A destructive tool advertises an `approvalToken` ' +
         'argument, which is how you can tell one from its own schema. Call this to find out what ' +
         'is invocable by capability id and at what tier; look at your tool list for the rest. ' +
         'By default a call returns a compact entry per capability (id, title, tier, and a one line ' +

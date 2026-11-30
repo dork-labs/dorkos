@@ -23,7 +23,11 @@ export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
     transcriptReader: {},
     activityService: { list: async () => ({ items: [], nextCursor: null }) },
     runtimeRegistry: { listRuntimes: () => [] },
-    meshCore: { listWithPaths: () => [] },
+    meshCore: {
+      listWithPaths: () => [],
+      getStatus: () => ({ totalAgents: 0, byProject: {} }),
+      getTopology: () => ({ callerNamespace: '*', namespaces: [], accessRules: [] }),
+    },
     adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
     relayCore: {},
     traceStore: {
@@ -101,6 +105,12 @@ export function conformanceSampleInputs(
     'relay.disable_adapter': { id: 'conformance-connection' },
     // The trace tools (C9b): the stub store holds no trace, so the read answers that.
     'relay.get_trace': { messageId: 'conformance-message' },
+    // The agent directory tools (C9b): the smallest valid call of each.
+    'mesh.discover_agents': { roots: [fixture.sandboxCwd] },
+    'mesh.register_folder': { path: fixture.sandboxCwd },
+    'mesh.deny_path': { path: fixture.sandboxCwd },
+    'mesh.unregister_agent': { agentId: 'conformance-agent' },
+    'mesh.inspect_agent': { agentId: 'conformance-agent' },
     // Destructive, and `nopeContent` is REQUIRED — a fixture without it fails the
     // Zod parse before the gate ever runs, which would read as "the gate did not
     // refuse this" (DOR-1698).
@@ -265,6 +275,10 @@ export function conformanceSampleInputs(
     'connectors.list_session_connections': { sessionId: 'conformance-session' },
     'connectors.list_reviews': {},
     'connectors.list_exclusions': { connectionId: 'conformance-connection' },
+    'connectors.list_connections': {},
+    'connectors.get_connection': { connectionId: 'conformance-connection' },
+    'connectors.disconnect_connection': { connectionId: 'conformance-connection' },
+    'connectors.pause_connection': { connectionId: 'conformance-connection' },
     // Behind the person bar: refused before the handler without the mount's pass.
     'extensions.dismiss_approval': {
       id: 'conformance-ext',

@@ -55,6 +55,7 @@ import { programDomain } from '../auth/programs/program-capabilities.js';
 import { connectionOwnerDomain } from '../../connectors/resources/owner-capabilities.js';
 import { connectionManagementDomain } from '../../connectors/resources/owner-management-capabilities.js';
 import { connectionListDomain } from '../../connectors/owner-lists/owner-list-capabilities.js';
+import { connectionAccountDomain } from '../../connectors/owner-accounts/owner-account-capabilities.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
@@ -67,6 +68,7 @@ import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabi
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
+import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   CAPABILITY_SERVICES,
   type CapabilityService,
@@ -199,7 +201,12 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.programDeps) domains.push(programDomain);
   // The owner's connection doors, on `/api/connectors` behind the account-decision bar (DOR-4978).
   if (deps.connectionOwnerDeps) {
-    domains.push(connectionOwnerDomain, connectionManagementDomain, connectionListDomain);
+    domains.push(
+      connectionOwnerDomain,
+      connectionManagementDomain,
+      connectionListDomain,
+      connectionAccountDomain
+    );
   }
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
@@ -271,6 +278,9 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(relaySettingsAgentToolsDomain);
   // Unconditional too (C9b): the trace tools, listed and run only while Relay runs (`requires`).
   domains.push(relayTraceAgentToolsDomain);
+  // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
+  // service; with no registry (a failed start) each answers that the directory is off.
+  domains.push(meshAgentToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -342,6 +352,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     coreAgentToolsDomain,
     relaySettingsAgentToolsDomain,
     relayTraceAgentToolsDomain,
+    meshAgentToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
     connectorDomain,
@@ -353,6 +364,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectionOwnerDomain,
     connectionManagementDomain,
     connectionListDomain,
+    connectionAccountDomain,
     extensionPersonDomain,
     extensionListDomain,
     notificationReadDomain,
