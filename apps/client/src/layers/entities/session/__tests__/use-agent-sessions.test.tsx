@@ -101,6 +101,7 @@ describe('useAgentSessions', () => {
     const foreign = makeSession({ id: 'foreign', cwd: other });
     const listSessions = vi.fn(async (cwd?: string) => ({
       sessions: cwd === alias ? [older, native] : cwd === other ? [foreign] : [],
+      nextCursor: null,
     }));
     const transport = createMockTransport({ listSessions });
 

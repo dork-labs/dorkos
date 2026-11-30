@@ -116,6 +116,7 @@ describe('reconcileSessionsCache', () => {
     const transport = createMockTransport({
       listSessions: async (cwd) => ({
         sessions: cwd === '/before' ? [original, removed] : [newer],
+        nextCursor: null,
       }),
     });
 
@@ -132,7 +133,9 @@ describe('reconcileSessionsCache', () => {
     reconcileSessionsCache(queryClient, { s1: original }, {});
     try {
       noteSessionListsResetStamp('2026-06-10T01:00:00.000Z');
-      const transport = createMockTransport({ listSessions: async () => ({ sessions: [] }) });
+      const transport = createMockTransport({
+        listSessions: async () => ({ sessions: [], nextCursor: null }),
+      });
       expect(
         await sessionListQueryOptions({ queryClient, transport }, original.cwd!).queryFn()
       ).toEqual([]);
@@ -192,7 +195,7 @@ describe('reconcileRetiredSessions', () => {
       'canonical-id',
     ]);
     const transport = createMockTransport({
-      listSessions: async () => ({ sessions: [placeholder] }),
+      listSessions: async () => ({ sessions: [placeholder], nextCursor: null }),
     });
     const listedThroughAlias = await sessionListQueryOptions(
       { queryClient, transport },
@@ -302,6 +305,7 @@ describe('useGlobalSessionStream', () => {
     ]);
     const listSessions = vi.fn(async (cwd?: string) => ({
       sessions: serverLists.get(cwd ?? '') ?? [],
+      nextCursor: null,
     }));
     const transport = createMockTransport({ listSessions });
     const unsubscribers: (() => void)[] = [];
