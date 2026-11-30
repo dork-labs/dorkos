@@ -67,8 +67,6 @@
     "src/services/core/__tests__/config-manager.test.ts", // 1
     "src/services/core/__tests__/context-builder.test.ts", // 5
     "src/services/core/__tests__/error-reporter.test.ts", // 2
-    "src/services/core/__tests__/mcp-mesh-tools.test.ts", // 5
-    "src/services/core/__tests__/mcp-relay-tools.test.ts", // 6
     "src/services/core/__tests__/mcp-resources.test.ts", // 8
     "src/services/core/__tests__/mcp-tool-gate.test.ts", // 7
     "src/services/core/__tests__/mcp-tool-server.test.ts", // 11
@@ -109,7 +107,6 @@
     "src/services/observability/__tests__/file-span-processor.test.ts", // 1
     "src/services/observability/__tests__/trace-proxies.test.ts", // 1
     "src/services/relay/__tests__/binding-router.integration.test.ts", // 1
-    "src/services/runtimes/claude-code/__tests__/claude-code-runtime-models.test.ts", // 1
     "src/services/runtimes/claude-code/__tests__/claude-code-runtime-session-contract.test.ts", // 5
     "src/services/runtimes/claude-code/__tests__/claude-code-runtime.test.ts", // 6
     "src/services/runtimes/claude-code/__tests__/elicitation.test.ts", // 1

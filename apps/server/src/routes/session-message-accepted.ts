@@ -26,9 +26,17 @@ import { recordWroteIfPerson } from './session-touch-handler.js';
  * @param chatId - The chat's canonical id.
  * @param work - What that sign-in sent there.
  */
+/** Takes back a run the turn port holds for a message, when the route sent it through the port. */
+let withdrawRun: ((runId: string) => boolean) | undefined;
+
 function stopSignedInWork(chatId: string, work: SignedInChatWork): void {
   try {
-    for (const messageId of work.messageIds) cancelQueuedMessage(chatId, messageId);
+    // A message sent through the turn port is noted by its run's id too: a run
+    // still waiting without a queue row is taken back there (T6c); a queue
+    // row is removed by its own id.
+    for (const messageId of work.messageIds) {
+      if (!withdrawRun?.(messageId)) cancelQueuedMessage(chatId, messageId);
+    }
   } catch (err) {
     logger.warn('[Sessions] Could not remove a signed-out message', { chatId, ...logError(err) });
   }
@@ -52,15 +60,21 @@ function stopSignedInWork(chatId: string, work: SignedInChatWork): void {
  * @param accepted - The dispatch's answer: the chat's canonical id and the message's.
  * @param sessionId - The id the request named, when no canonical one came back.
  * @param clientId - The sending window's `X-Client-Id`.
+ * @param withdraw - Takes back a waiting run by its id, when the message went through the turn port.
+ * @param runId - The message's run, when it went through the turn port: a sign-out takes it back.
  */
 export function recordAccepted(
   facts: RequestFacts,
   accepted: { readonly canonicalId?: string; readonly outcome: { readonly messageId: string } },
   sessionId: string,
-  clientId: string
+  clientId: string,
+  withdraw?: (runId: string) => boolean,
+  runId?: string
 ): void {
   const chatId = accepted.canonicalId ?? sessionId;
   recordWroteIfPerson(facts, chatId);
+  if (withdraw) withdrawRun = withdraw;
   setSignedInWorkStopper(stopSignedInWork);
   noteChatTurnSender(chatId, facts.user, clientId, accepted.outcome.messageId);
+  if (runId !== undefined) noteChatTurnSender(chatId, facts.user, clientId, runId);
 }

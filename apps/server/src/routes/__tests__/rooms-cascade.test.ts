@@ -15,6 +15,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  * assert the honest position, not a comfortable one: the cascade guard is
  * defeated by this move, and the turn budget is what holds.
  */
+import { testTurnLine } from '../../services/rooms/__tests__/room-test-record.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
@@ -147,10 +148,12 @@ describe('/api/rooms — what a headerless caller gets', () => {
     runner = scriptedRunner(() => null);
     perRoomCap = perRoom;
     globalCap = global;
+    // A trigger is a waiting run on the turn port (T10b): the test's own record.
+    const line = testTurnLine(db, runner);
     setRoomService(
       createRoomSubsystem({
         db,
-        turns: runner,
+        turns: line.turns,
         // Read through the mutable locals, so a test can raise a cap mid-run the
         // way Settings does rather than rebuilding the service.
         budget: new RoomTurnBudget({
@@ -159,6 +162,7 @@ describe('/api/rooms — what a headerless caller gets', () => {
         }),
       }).service
     );
+    line.connect(getRoomService());
   }
 
   /** Let the live budget spend again, so the notice re-arms on the next exhaustion. */
@@ -241,11 +245,14 @@ describe('/api/rooms — what a headerless caller gets', () => {
   });
 
   it('does not let a headerless caller outspend the room budget', async () => {
-    // The attack, run end to end: 30 headerless posts into a two-agent `always`
-    // room. Before the budget this was 60 turns and no refusal of any kind.
+    // The attack, run end to end: headerless posts into a two-agent `always`
+    // room. Before the budget every post was two turns and no refusal of any
+    // kind. Eight posts ask for 16 turns against a cap of 4, which is all the
+    // check needs; each post is a round trip that waits for the room to settle,
+    // so more posts only add time (30 timed out on a busy CI runner, DOR-5551).
     wire(4);
     const roomId = await loudRoom();
-    for (let i = 0; i < 30; i++) await post(roomId, `spam ${i}`);
+    for (let i = 0; i < 8; i++) await post(roomId, `spam ${i}`);
 
     expect(runner.turns).toHaveLength(4);
     const notices = (await entries(roomId)).filter((e) => e.kind === 'notice');

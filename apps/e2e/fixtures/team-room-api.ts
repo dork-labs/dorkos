@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
+import { pendingApprovalIds } from './pending-approvals';
 
 /**
  * Where this helper's agents live — inside the repo's gitignored `.temp`, and
@@ -415,10 +416,7 @@ export class TeamRoomApi {
 
   /** The ids still waiting on a person. */
   async pendingApprovalIds(): Promise<string[]> {
-    const res = await this.request.get('/api/approvals/pending');
-    if (!res.ok()) throw new Error(`Could not read approvals: ${await res.text()}`);
-    const { approvals } = (await res.json()) as { approvals: { approvalId: string }[] };
-    return approvals.map((approval) => approval.approvalId);
+    return pendingApprovalIds(this.request);
   }
 
   /**
@@ -452,9 +450,14 @@ export class TeamRoomApi {
     );
     // Tasks can be switched off on a server, and then the app reads no
     // schedules at all — so a refused read here is "none waiting", not an error.
-    const tasksRes = await this.request.get('/api/tasks');
+    // One page of 200 (DOR-4982) holds every schedule a test install makes.
+    const tasksRes = await this.request.get('/api/tasks?limit=200');
     const tasks = tasksRes.ok()
-      ? ((await tasksRes.json()) as { status: string; enabled: boolean; origin: string | null }[])
+      ? (
+          (await tasksRes.json()) as {
+            tasks: { status: string; enabled: boolean; origin: string | null }[];
+          }
+        ).tasks
       : [];
     // The app's own rule (`isScheduleAwaitingApproval`): a shipped-off file
     // schedule parked for approval is not asking to run.
@@ -638,7 +641,7 @@ export class TeamRoomApi {
     }
     for (const approvalId of this.seededApprovalIds) {
       await this.request
-        .post(`/api/approvals/${approvalId}/deny`, { data: { reason: 'e2e teardown' } })
+        .post(`/api/approvals/${approvalId}/decision`, { data: { answer: 'deny' } })
         .catch(() => {});
     }
     for (const id of this.agentIds) {

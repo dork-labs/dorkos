@@ -3,9 +3,10 @@
  * boundary every connector route group asks before it changes or reveals
  * anything that belongs to the owner.
  *
- * Only a person at the DorkOS app clears it: never a program (any
- * program credential header: Authorization, X-API-Key or Proxy-Authorization), an agent (an `X-DorkOS-Agent` header, verified or
- * not) or a caller holding an approval token, and never a page on an origin
+ * Only a person at the DorkOS app clears it: never a program (a program
+ * credential, `lib/http/program-credential.ts`; a tunnel's Basic auth is not
+ * one), an agent (an `X-DorkOS-Agent` header, verified or not) or a caller
+ * holding an approval token, and never a page on an origin
  * this server does not serve. With login on it takes the owner's browser
  * session, so another signed-in account and an API key are refused too.
  *

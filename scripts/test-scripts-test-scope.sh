@@ -127,5 +127,52 @@ else
   echo "FAIL: a mid-stream match under pipefail: got '${out:-}' (status $?)" >&2
 fi
 
+# --- the fixtures mode (DOR-5535) ---------------------------------------------
+# Read only by attest-pr-check.sh in the queue: a file here that main changed
+# since a PR head was tested means the head's fixtures pass cannot be reused.
+expect_mode() { # <mode> <want> <label> <paths...>
+  local mode=$1 want=$2 label=$3
+  shift 3
+  local got
+  got=$(printf '%s\n' "$@" | bash "$scope" "$mode" 2>/dev/null)
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1))
+  else
+    fail=$((fail + 1))
+    echo "FAIL: $mode: $label: expected '$want', got '$got' for: $*" >&2
+  fi
+}
+for path in \
+  .github/workflows/security-gate.yml \
+  .github/scripts/fixtures/security-path-pattern.regex \
+  .github/scripts/security-path-parity.test.mjs \
+  tools/security-approve/Policy.swift \
+  .github/workflows/lint.yml \
+  scripts/open-pr.sh \
+  ci/required-checks.json \
+  ci/ledger/261129-000000-x.md \
+  .claude/hooks/guard.mjs \
+  .agents/skills/x/SKILL.md \
+  .dork/plugins/flow/config/x.json \
+  contributing/INDEX.md \
+  packages/ci-steward/src/cli.ts \
+  packages/shared/src/transport.ts \
+  package.json; do
+  expect_mode fixtures true "fixtures reads $path" "$path"
+done
+expect_mode fixtures false 'app code outside the CI surface' apps/client/src/a.ts apps/site/src/b.tsx docs/c.mdx
+expect_mode fixtures false 'an empty list' ''
+expect_mode fixtures false 'a .github look-alike outside the root' apps/server/.github/x.yml
+expect_mode harness false 'harness keeps its own list: the gate workflow' .github/workflows/security-gate.yml
+expect_mode harness true 'harness by name is the default list' scripts/a.sh
+got=$(printf 'scripts/a.sh\n' | bash "$scope" bogus 2>/dev/null)
+rc=$?
+if [ -z "$got" ] && [ "$rc" -eq 2 ]; then
+  pass=$((pass + 1))
+else
+  fail=$((fail + 1))
+  echo "FAIL: an unknown mode must print no verdict and exit 2; got '$got' (status $rc)" >&2
+fi
+
 echo "scripts-test-scope: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

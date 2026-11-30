@@ -7,6 +7,7 @@
 import type { HeartbeatStatus, TriageCreditsChoice } from '@dorkos/shared/heartbeat-schemas';
 import type { WakersOff } from '@dorkos/shared/waker-schemas';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 
 /**
  * Create the heartbeat methods bound to a base URL.
@@ -26,8 +27,13 @@ export function createHeartbeatMethods(baseUrl: string) {
         body: { useCredits },
       })) as TriageCreditsChoice;
     },
+    // The list comes in pages, longest off first (DOR-4982); the team page shows it whole.
     async listWakersOff(): Promise<WakersOff> {
-      return (await api.call('heartbeat.wakers_off', {})) as WakersOff;
+      const read = async (cursor?: string) =>
+        (await api.call('heartbeat.wakers_off', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        })) as WakersOff & { nextCursor: string | null };
+      return { wakers: (await readAllPages(read, (page) => page.wakers, '/wakers-off')).rows };
     },
   };
 }

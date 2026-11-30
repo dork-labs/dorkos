@@ -34,7 +34,7 @@ export type {
 // The projector's own reading of one tool call, reused rather than re-derived:
 // a room's live lane names the same tool, with the same basename rule and the
 // same truncation, as the session pane two panes away (DOR-1351).
-export { deriveSessionActivity } from './activity/derive-activity.js';
+export { deriveSessionActivity } from '@dorkos/shared/session-activity';
 export { persistenceModeFor } from './projector-persistence.js';
 export { wireSessionEventStore, sweepIdleProjectors } from './replay/projector-idle-sweep.js';
 export type { ProjectorPersistenceMode } from './projector-persistence.js';

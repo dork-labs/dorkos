@@ -316,7 +316,11 @@ describe('PATCH /api/config, who may write what', () => {
       // browser does (DOR-474), and dropping its agent header clears
       // `trustedCaller`. Before DOR-505 it could turn login off.
       await enableLogin();
-      caller.signedInUser = { userId: 'user_program', credential: 'api-key' };
+      caller.signedInUser = {
+        userId: 'user_program',
+        credential: 'api-key',
+        credentialId: 'key-1',
+      };
 
       const refused = await send({ auth: { enabled: false } }).expect(403);
       expect(refused.body.code).toBe('person_only');

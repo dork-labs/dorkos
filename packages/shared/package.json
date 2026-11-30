@@ -25,6 +25,10 @@
       "types": "./src/connector-hold-schemas.ts",
       "default": "./dist/connector-hold-schemas.js"
     },
+    "./connector-accessible-schemas": {
+      "types": "./src/connector-accessible-schemas.ts",
+      "default": "./dist/connector-accessible-schemas.js"
+    },
     "./connector-exclusion-schemas": {
       "types": "./src/connector-exclusion-schemas.ts",
       "default": "./dist/connector-exclusion-schemas.js"
@@ -160,6 +164,10 @@
     "./paging": {
       "types": "./src/paging.ts",
       "default": "./dist/paging.js"
+    },
+    "./program-schemas": {
+      "types": "./src/program-schemas.ts",
+      "default": "./dist/program-schemas.js"
     },
     "./work-graph-reads": {
       "types": "./src/work-graph-reads.ts",
@@ -505,9 +513,21 @@
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
     },
+    "./turn-chat-box": {
+      "types": "./src/turn-chat-box.ts",
+      "default": "./dist/turn-chat-box.js"
+    },
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",
       "default": "./dist/turn-hand-over.js"
+    },
+    "./room-session-copy": {
+      "types": "./src/room-session-copy.ts",
+      "default": "./dist/room-session-copy.js"
+    },
+    "./session-activity": {
+      "types": "./src/session-activity.ts",
+      "default": "./dist/session-activity.js"
     },
     "./bounded-json": {
       "types": "./src/bounded-json.ts",

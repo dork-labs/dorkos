@@ -105,7 +105,7 @@ function setup(initial: Partial<TunnelReport> = {}) {
    * Change what the server WOULD answer, without asking it.
    *
    * For the case a real server always produces and a naive fixture never does:
-   * `POST /api/tunnel/start` returns only once the tunnel is up, so the very
+   * `PUT /api/tunnel` returns only once the tunnel is up, so the very
    * next `GET /api/config` reports it on. A fixture whose config stayed `off`
    * through a successful start describes a server contradicting itself, and the
    * shared model is right to correct the optimism rather than leave the dialog

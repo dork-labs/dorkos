@@ -70,7 +70,7 @@ User responds (clicks button / selects option)
   v
 Transport method called (submitAnswers / approveTool / denyTool)
   |
-  |  HttpTransport: POST to /api/sessions/:id/submit-answers (or /approve, /deny)
+  |  HttpTransport: POST to /api/sessions/:id/answers (kind answer, approve or deny)
   |
   v
 Runtime resolves the deferred Promise
@@ -554,7 +554,7 @@ await transport.submitElicitation(sessionId, elicitationId, { action: 'cancel' }
 
 **5. Transport resolves the deferred promise**
 
-`POST /api/sessions/:id/submit-elicitation` calls `runtime.submitElicitation(sessionId, elicitationId, result)`, resolving the pending interaction. The MCP SDK receives the submitted values and the MCP server can proceed.
+`POST /api/sessions/:id/answers` with `kind: "elicitation"` calls `runtime.submitElicitation(sessionId, elicitationId, result)`, resolving the pending interaction. The MCP SDK receives the submitted values and the MCP server can proceed.
 
 ### Implementation Files
 
@@ -562,7 +562,7 @@ await transport.submitElicitation(sessionId, elicitationId, { action: 'cancel' }
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `services/runtimes/claude-code/messaging/interactive-handlers.ts` | `handleElicitation()` — deferred promise, event queue push                  |
 | `services/runtimes/claude-code/messaging/interaction-wait.ts`     | The pending-entry shapes, the park/refusal timers, the notices and the logs |
-| `apps/server/src/routes/sessions.ts`                              | `POST /:id/submit-elicitation` route                                        |
+| `apps/server/src/routes/session-answers.ts`                       | `POST /:id/answers` route, `elicitation` kind                               |
 | `apps/client/src/layers/features/ask/ui/ElicitationPrompt.tsx`    | Dynamic form renderer from JSON Schema                                      |
 | `packages/shared/src/schemas.ts`                                  | `ElicitationPromptEventSchema`, `ElicitationResultSchema`                   |
 
@@ -1032,7 +1032,7 @@ The snapshot reads the selector `listPendingInteractions(entries, Date.now())` (
 
 `HttpTransport` implements the `Transport` interface, so interactive tool components share one contract across the browser, phone web app, and desktop renderer:
 
-- **HttpTransport** (standalone web): Makes POST requests to server routes (`/approve`, `/deny`, `/submit-answers`). The route handler calls the runtime methods.
+- **HttpTransport** (standalone web): Makes POST requests to the server's one answers door (`/answers`, by `kind`). The route handler calls the runtime methods.
 
 Components use `useTransport()` to get the current transport and never know which adapter is active.
 
@@ -1061,8 +1061,8 @@ vi.mock('../../services/core/runtime-registry.js', () => ({
 it('returns 200 when pending question exists', async () => {
   mockSubmitAnswers.mockReturnValue(true);
   const res = await request(app)
-    .post('/api/sessions/test-session/submit-answers')
-    .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+    .post('/api/sessions/test-session/answers')
+    .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
   expect(res.status).toBe(200);
 });
 ```

@@ -55,7 +55,6 @@
  * @module services/core/agent-identity/capability-attribution
  */
 import type { ActivityService } from '../../activity/activity-service.js';
-import { PROGRAM_ACTOR_LABEL } from '@dorkos/shared/activity-schemas';
 import { activityActorForIdentity } from '../../activity/activity-actor.js';
 import { auditTrail, recordAudit, runAsAgent } from '../../audit/audit-trail.js';
 import {
@@ -160,6 +159,7 @@ export function personReadRecorder(): (
       }
     }
     recordAudit({
+      ...outsideMark(context),
       action: PERSON_READ_ACTION,
       operation: 'access',
       target: { type: 'capability', id: capability.id, name: capability.title },
@@ -200,6 +200,7 @@ function recordUnderAuditAction(
     context.sessionId,
     () =>
       recordAudit({
+        ...outsideMark(context),
         action: auditAction,
         operation: capability.tier === 'destructive' ? 'remove' : 'execute',
         target: subject ? { type: subject.kind, id: subject.id, name: subject.label } : null,
@@ -214,6 +215,17 @@ function recordUnderAuditAction(
       }),
     { inSession: context.mcpServer === 'in-session' }
   );
+}
+
+/**
+ * The audit row's member mark for a call (spec `member-checks` §7.2): `'outside'` when
+ * the member gate passed on a caller the directory made no member of, read only from
+ * the gate's server-made `context.member`, never from input; nothing for a member.
+ *
+ * @param context - The context the handler was invoked with.
+ */
+function outsideMark(context: CapabilityHandlerContext): { member?: 'outside' } {
+  return context.member === 'outside' ? { member: 'outside' } : {};
 }
 
 /**
@@ -248,16 +260,14 @@ export function createCapabilityAttributionObserver(
       // In session, the scope around this observer is the person whose message
       // started the turn, and an in-session call with no identity is still an
       // agent's: name it unidentified, the same as the call ran under.
-      // Behind the person bar, a program with a key is named as one, never as
-      // the person whose request scope it ran in (DOR-4978).
-      const accounts = auditTrail()?.accounts;
+      // A program with a key needs no naming here: the gate verified its key,
+      // so the request's own scope is that program (DOR-5313).
       const actor =
         context.mcpServer === 'in-session'
-          ? accounts?.unidentified('Unidentified caller')
-          : context.personBar?.caller === 'program'
-            ? accounts?.system(PROGRAM_ACTOR_LABEL)
-            : undefined;
+          ? auditTrail()?.accounts.unidentified('Unidentified caller')
+          : undefined;
       recordAudit({
+        ...outsideMark(context),
         ...(actor ? { actor } : {}),
         action: ok ? 'capability.invoked' : 'capability.failed',
         operation: 'execute',
@@ -284,6 +294,7 @@ export function createCapabilityAttributionObserver(
 
     void activityService.emit({
       ...actor,
+      ...(context.member === 'outside' ? { auditMember: 'outside' as const } : {}),
       category: 'agent',
       eventType: request?.eventType ?? (ok ? 'capability.invoked' : 'capability.failed'),
       resourceType: 'capability',

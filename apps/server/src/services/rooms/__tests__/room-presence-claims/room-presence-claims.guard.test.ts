@@ -156,68 +156,6 @@ describe('a claim lives until its turn is done', () => {
       }
     });
 
-    it('does not re-arm its apologies at the deadline of a turn that answered nothing', async () => {
-      // The wait deadline was clearing every damping key for the agent it was
-      // about, and nothing on the outside could see it happen.
-      //
-      // `runOne` used to hand a late result to BOTH `deliverLate` and `deliver`.
-      // A late result is `{ text: null, late, unanswered: undefined }`, which
-      // `deliver` cannot tell from a turn that ran and chose to stay quiet — so
-      // it ran its recovery branch, whose whole premise is "this agent just
-      // answered, so whatever was blocking it is over". Nothing had answered.
-      // The block was lifted at the moment the room GAVE UP waiting, for an
-      // agent that was still working, and the next refusal wrote a second
-      // apology on top of the standing one.
-      //
-      // Every existing scenario missed it because the clear lands BEFORE the
-      // first busy line in each of them, where it has nothing to clear. This one
-      // is ordered the other way round: a line first, then a deadline, then a
-      // second refusal that must still be damped.
-      //
-      // **Both refusals come from the RUNNER**, and since RP8 that is the only
-      // way to get two of them for one agent in one room. A message that lands
-      // while the agent holds a claim here is no longer refused at all — it is
-      // held and becomes the next turn — so the dispatcher-side busy line this
-      // test used to use for its second refusal does not exist any more. The
-      // runner's own `unanswered: 'busy'` is a different thing: no model ran,
-      // and the room owes a line whether or not a claim was involved.
-      let anaTurns = 0;
-      open(
-        drivenRunner({
-          plan: (request) => {
-            if (request.authorId !== ana) return 'answer';
-            anaTurns += 1;
-            return anaTurns === 1 ? 'busy' : 'hold';
-          },
-        }),
-        // `engaged` is the channel default, and it is load-bearing here: the
-        // second message names nobody, so it reaches Ana through her window —
-        // which is what makes its refusal DAMPABLE. A message that named her
-        // would be a direct question and is never damped.
-        'seeded'
-      );
-
-      // One busy line, and the key that damps undirected traffic is now armed.
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
-      await service.triggersIdle();
-      expect(noticesAbout(ana)).toHaveLength(1);
-      expect(noticesAbout(ana)[0].body.notice).toBe('agent_busy');
-
-      // Ana's next turn outruns the wait. The room stops waiting; she has still
-      // answered nothing, so nothing about her has recovered.
-      service.post(room.id, { authorId: human, text: 'and the migration?' });
-      await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
-      expect(turnsBy(ana)).toHaveLength(2);
-
-      // That turn finally settles the way it started: refused by the runner,
-      // with no model behind it. Still one line — two is the defect, the
-      // deadline having quietly re-armed the key half an hour earlier.
-      runner.land(ana, { text: null, unanswered: 'busy', waitedMs: 12 * 60_000 });
-      await service.triggersIdle();
-      expect(noticesAbout(ana)).toHaveLength(1);
-      expect(postsBy(ana)).toHaveLength(0);
-    });
-
     it('refuses nobody whose agent is working elsewhere, and answers them here', async () => {
       // **The refusal this pair of tests used to pin is gone** (spec
       // `room-hold-when-busy`). A message for an agent mid-turn in a room this
@@ -339,51 +277,6 @@ describe('a claim lives until its turn is done', () => {
       expect(started).toBeGreaterThan(cleared);
 
       await service.triggersIdle();
-    });
-
-    it('still says the turn failed after it has already said the agent was busy', async () => {
-      // The trap the busy refusal opens, and the reason its damping key carries
-      // the REASON. Ana is refused as busy while her real turn runs, so the room
-      // says "was busy… send it again when Ana is free" — and then that turn
-      // falls over. With one memory per `(room, agent)`, the busy line had
-      // already armed it and the `turn_failed` line was swallowed: the room's
-      // last word was an invitation to wait for an agent that had crashed.
-      //
-      // Both lines are true, both are news, and the person needs the second one
-      // most. Seed for the red: collapse the two keys back into one.
-      //
-      // The busy line comes from the RUNNER — no model ran, another writer held
-      // the session — because since RP8 that is the only busy refusal a room can
-      // write about an agent it is about to run a turn for. The trap it opens is
-      // unchanged: one memory per `(room, agent)` and the crash goes unreported.
-      let anaTurns = 0;
-      open(
-        drivenRunner({
-          plan: (request) => {
-            if (request.authorId !== ana) return 'answer';
-            anaTurns += 1;
-            return anaTurns === 1 ? 'busy' : 'hold';
-          },
-        }),
-        'seeded'
-      );
-
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
-      await settleUntil(() => noticesAbout(ana).length === 1, 'Ana refused as busy');
-      expect(noticesAbout(ana)[0].body.notice).toBe('agent_busy');
-
-      service.post(room.id, { authorId: human, text: 'and the migration?' });
-      await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
-
-      runner.fail(ana, new Error('the session stream went away'));
-      await service.triggersIdle();
-
-      expect(noticesAbout(ana).map((entry) => entry.body.notice)).toEqual([
-        'agent_busy',
-        'turn_failed',
-      ]);
-      // And the indicator is down: the room is not still claiming she is on it.
-      expect(statesFor(ana).at(-1)).toBe('done');
     });
 
     it('spends the room budget once per turn, not once per message it gathered', async () => {

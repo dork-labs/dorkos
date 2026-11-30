@@ -70,9 +70,7 @@ import { createConfigBackupsRoutes } from '../routes/config-backups.js';
 import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
 import { createDebugRoutes, type DebugDeps } from '../routes/debug.js';
 import diffRoutes from '../routes/diff.js';
-import directoryRoutes from '../routes/directory.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
-import errorRoutes from '../routes/errors.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
 import { createExtensionsRoutes, type ExtensionsRouterDeps } from '../routes/extensions.js';
 import { createExtensionFrameRoutes } from '../routes/extension-frame.js';
@@ -97,7 +95,6 @@ import { createMeshRoutes, type MeshRouterDeps } from '../routes/mesh.js';
 import { createMockMcpOAuthRoutes } from '../routes/mock-mcp-oauth-server.js';
 import modelRoutes from '../routes/models.js';
 import { createOnboardingRoutes, productionOnboardingDeps } from '../routes/onboarding.js';
-import { createNotificationsRoutes } from '../routes/notifications.js';
 import { createPermissionsRoutes, type PermissionsRouterDeps } from '../routes/permissions.js';
 import { createProfileRouter, type ProfileRouterDeps } from '../routes/profile.js';
 import projectRoutes from '../routes/projects.js';
@@ -270,8 +267,8 @@ export interface ComposedGroupDeps {
    */
   testControl?: TestControlDeps;
   /**
-   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`, its
-   * legacy alias, `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
+   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`,
+   * `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
    * `/a2a`. Not under `/api`, but behind the same chain. Only handed over when
    * A2A is on, Relay and the mesh started, and the exposure guard allowed it.
    */
@@ -376,8 +373,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/commands', commandRoutes);
   app.route('/api/subagents', subagentRoutes);
   app.route('/api/system', createSystemRoutes());
-  app.route('/api/errors', errorRoutes);
-  app.route('/api/directory', directoryRoutes);
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
   app.route('/api/read-cursors', readCursorRoutes);
@@ -472,9 +467,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/tasks', createTasksRoutes(deps.tasks));
   }
   if (deps.connectors) app.route('/api/connectors', createConnectorRoutes(deps.connectors));
-  if (deps.notifications) {
-    app.route('/api/notifications', createNotificationsRoutes(deps.notifications));
-  }
   if (deps.push) app.route('/api/push', createPushRoutes(deps.push));
   if (deps.approvals) {
     const { service, options } = deps.approvals;

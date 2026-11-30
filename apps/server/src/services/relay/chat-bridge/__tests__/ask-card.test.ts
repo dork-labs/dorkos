@@ -153,8 +153,8 @@ describe('BridgedAskDelivery', () => {
     expect(payload).toMatchObject({
       type: 'approval_required',
       data: {
-        // The interaction's OWN id — the same value `POST /api/sessions/:id/approve`
-        // passes to `approveTool`, so the click round-trips to one place.
+        // The interaction's OWN id — the same value an `approve` answer passes to
+        // `approveTool`, so the click round-trips to one place.
         toolCallId: 'tc-1',
         toolName: 'Bash',
         ccaSessionKey: ROOM_SESSION,

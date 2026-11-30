@@ -21,6 +21,7 @@
  *
  * @module server/services/rooms/room-service
  */
+import type { RoomLine, RoomSlotSeat } from '../runs/index.js';
 import type { ReseatOptions } from '@dorkos/shared/room-schemas';
 import { RoomSeatMessages } from './handoff/seat-messages.js';
 import type { RoomSeatMessageFactory } from './handoff/seat-message-types.js';
@@ -225,6 +226,18 @@ export class RoomService {
    */
   triggersIdle(): Promise<void> {
     return this.triggers.idle();
+  }
+
+  /**
+   * Connect the turn port's room line (T10b): a held trigger is a waiting run
+   * there, and the rooms domain builds its turn when it is let go.
+   *
+   * @param line - The run record's room line.
+   * @returns The room's slots, for startup to register as admission's seat, and
+   *   a way to disconnect.
+   */
+  connectTurnLine(line: RoomLine): { slots: RoomSlotSeat; disconnect: () => void } {
+    return { slots: this.triggers.slots, disconnect: this.triggers.connect(line) };
   }
   /**
    * This agent's live turn in this room, or `undefined` when it is not mid-turn here.

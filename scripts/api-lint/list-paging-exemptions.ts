@@ -55,6 +55,8 @@ const RELAY = 'Relay message view; the one message system (roadmap item 17) reti
 const EVENTS = 'Connection events wait for one wake (roadmap item 9).';
 const PER_CHAT = "One chat's own read; the architect keeps per-chat reads out of paging.";
 const ROOMS = 'Room lists wait for the rooms and mini app rework; paged then if still a list.';
+const MESH_PATHS =
+  'Every agent, unpaged; the A5 paging work pages it with the reads routes/mesh.ts:6 names.';
 const RUNTIME = "One runtime's accounts on this computer: a handful at most.";
 
 const e = (
@@ -68,16 +70,16 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   // The architect's avoid list.
   e('/api/relay/dead-letters', 'avoid-list', RELAY),
   e('/api/relay/endpoints', 'avoid-list', RELAY),
-  e('/api/relay/messages', 'avoid-list', RELAY),
+  e('/api/relay/metrics', 'avoid-list', RELAY),
   e('/api/relay/unclaimed-chats', 'avoid-list', RELAY),
   e('/api/connectors/connections/{connectionId}/events/definitions', 'avoid-list', EVENTS),
   e('/api/connectors/connections/{connectionId}/events/subscriptions', 'avoid-list', EVENTS),
-  e('/api/sessions/{id}/canvas', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/chat-messages', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/limit-history', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/messages', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/queue', 'avoid-list', PER_CHAT),
-  e('/api/sessions/{id}/tasks', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/canvas', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/chat-messages', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/limit-history', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/messages', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/queue', 'avoid-list', PER_CHAT),
+  e('/api/sessions/{sessionId}/tasks', 'avoid-list', PER_CHAT),
   // No order that holds still between two pages.
   e(
     '/api/sessions/pending-interactions',
@@ -92,8 +94,28 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One agent's Heartbeat page: its last 50 beats."
   ),
   e('/api/agents/{agentId}/permissions', 'small-fixed', "One agent's state per area and action."),
+  e(
+    '/api/agents/{agentId}/work-queue',
+    'small-fixed',
+    "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
+  ),
+  e(
+    '/api/canvas/docs/{id}/file-saves',
+    'small-fixed',
+    "One document file's latest 25 saves: a fixed window, read under the file's lock."
+  ),
   e('/api/canvas/docs/{id}/routes', 'small-fixed', "One document's declared event routes."),
   e('/api/config/backups', 'small-fixed', 'The few database backups kept on this computer.'),
+  e(
+    '/api/connectors/apps/{toolkit}/actions',
+    'small-fixed',
+    "One app's actions, fixed per service version (up to 2,000 actions); it does not grow with use."
+  ),
+  e(
+    '/api/connectors/mini-app-access',
+    'small-fixed',
+    'What each installed mini app waits for and holds: one per mini app and service.'
+  ),
   e('/api/connectors/providers', 'small-fixed', 'One setup state per provider: a fixed set.'),
   e('/api/connectors/spending', 'small-fixed', "This month's spend limit and spending: one view."),
   e('/api/devices/sign-in-requests', 'small-fixed', 'Open sign-in requests expire in minutes.'),
@@ -119,7 +141,18 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     'read-whole',
     'A graph needs every node and edge to draw; bounded by the agents on this computer.'
   ),
+  e(
+    '/api/marketplace/updates',
+    'read-whole',
+    'One update check across every installation in view, asked of each source per read.'
+  ),
+  e(
+    '/api/documents/index',
+    'read-whole',
+    'Wiki links resolve against the whole index; a timed walk capped at 2,000 docs.'
+  ),
   // Wait for a later item that reshapes them.
+  e('/api/mesh/agents/paths', 'waits-later-item', MESH_PATHS),
   e('/api/rooms', 'waits-later-item', ROOMS),
   e('/api/rooms/threads', 'waits-later-item', ROOMS),
   e('/api/rooms/{id}/canvas', 'waits-later-item', ROOMS),

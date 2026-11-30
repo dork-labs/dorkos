@@ -1,24 +1,19 @@
 /**
  * Proof D6, fixture part (spec `computer-side-starts-alone` §5.1, step C8): a
  * capability's `escalate` field, run in `registry.invoke`, decides a call the
- * way the hand-registered tool gate decides it for a tool with an escalator
- * registered by name. Each case drives ONE escalator through both gates and
- * expects the same answer, so a tool moved from one to the other decides the
- * same either way.
- *
- * The hand gate needs a tool in its tier table, so `relay_enable_adapter`
- * stands in, with the fixture escalator registered under its name in place of
- * its own. The fixture capability copies that row's tier and area.
+ * way the hand-registered tool gate decided it for a tool with an escalator
+ * registered by name. Until C9b-3 each case drove one escalator through both
+ * gates; the name registry went with its last escalator
+ * (`relay_enable_adapter`'s, now on its capability), so the cases run on the
+ * registry alone. `relay-settings-d4.test.ts` holds that tool's own rows.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
-import { gateHandRegisteredMcpTools, type SdkMcpTool } from '../../mcp-tool-gate.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
 import { defineCapability } from '../capability-definition.js';
 import { composeRegistry, type CapabilityRegistry } from '../registry.js';
@@ -32,7 +27,6 @@ import { registerPreGateRefusal } from '../pre-gate-refusals.js';
 import { trustedCaller } from '../trusted-caller.js';
 import {
   escalatedGrantFor,
-  registerToolCallEscalator,
   type EscalatedGrant,
   type ToolCallEscalator,
 } from '../tool-call-escalation.js';
@@ -43,7 +37,6 @@ const AGENT: AgentIdentity = {
   createdAt: '2026-11-01T00:00:00.000Z',
 };
 
-const HAND_TOOL = 'relay_enable_adapter';
 const CAPABILITY = 'probe.enable';
 const RAISED = 'probe.raised';
 const CHANGE = 'Turn the probe connection back on, so its people can reach your agents.';
@@ -51,7 +44,6 @@ const CHANGE = 'Turn the probe connection back on, so its people can reach your 
 let config: PermissionConfigInput;
 let approvals: ApprovalService;
 let registry: CapabilityRegistry;
-let unregister: () => void;
 /** What the fixture escalator answers; each test sets it. */
 let decide: ToolCallEscalator;
 /** The action id each escalator call was asked about. */
@@ -69,7 +61,7 @@ const raiseToCard: ToolCallEscalator = async ({ action, permission }) => ({
   change: CHANGE,
 });
 
-/** The fixture escalator, as both gates ask it. */
+/** The fixture escalator, as the registry asks it. */
 const fixture: ToolCallEscalator = (call) => {
   asked.push(call.action.id);
   return decide(call);
@@ -99,21 +91,10 @@ const probe = defineCapability({
 const sealed = defineCapability({ ...probe, id: 'probe.sealed' });
 registerPreGateRefusal('probe.sealed', () => 'That folder is protected.');
 
-/** The hand tool, behind the hand gate, as an agent's own chat. */
-const handTool: SdkMcpTool = {
-  name: HAND_TOOL,
-  description: 'probe',
-  inputSchema: {},
-  handler: (async (input: unknown) => {
-    reached.push(input);
-    return { content: [{ type: 'text', text: JSON.stringify({ ran: true }) }] };
-  }) as unknown as SdkMcpTool['handler'],
-};
-
 type Answer = Record<string, unknown>;
 
-/** Each gate, called as an agent in its own chat; a refusal comes back as its payload. */
-const GATES: Record<'registry' | 'hand', (input: unknown, token?: string) => Promise<Answer>> = {
+/** The registry gate, called as an agent in its own chat; a refusal comes back as its payload. */
+const GATES: Record<'registry', (input: unknown, token?: string) => Promise<Answer>> = {
   registry: async (input, token) => {
     try {
       return (await registry.invoke(CAPABILITY, input, {
@@ -127,21 +108,10 @@ const GATES: Record<'registry' | 'hand', (input: unknown, token?: string) => Pro
       throw err;
     }
   },
-  hand: async (input, token) => {
-    const [tool] = gateHandRegisteredMcpTools(
-      [handTool],
-      async () => ({ identity: AGENT }),
-      undefined,
-      () => ({ sessionId: 'ses-a' })
-    );
-    const args = { ...(input as object), ...(token ? { approvalToken: token } : {}) };
-    const result = (await tool!.handler(args as never, {})) as CallToolResult;
-    return JSON.parse((result.content[0] as { text: string }).text) as Answer;
-  },
 };
 
 /** The gate's own action id: what an escalation that keeps the tool's action names. */
-const OWN_ID = { registry: CAPABILITY, hand: HAND_TOOL } as const;
+const OWN_ID = { registry: CAPABILITY } as const;
 
 /** How the last call reached its handler, as the gate noted it. */
 function lastGrant(): EscalatedGrant | undefined {
@@ -160,17 +130,15 @@ beforeEach(() => {
   registry = composeRegistry([{ name: 'probe', capabilities: [probe, sealed] }], {
     logger: noopLogger,
   });
-  unregister = registerToolCallEscalator(HAND_TOOL, fixture);
 });
 
 afterEach(() => {
-  unregister();
   resetCapabilityTierGate();
   resetPermissionGate();
   vi.restoreAllMocks();
 });
 
-describe.each(['registry', 'hand'] as const)('an escalator on the %s gate', (gate) => {
+describe.each(['registry'] as const)('an escalator on the %s gate', (gate) => {
   const call = GATES[gate];
 
   it('raises its own escalated card, and the yes lets this exact call through, noted', async () => {

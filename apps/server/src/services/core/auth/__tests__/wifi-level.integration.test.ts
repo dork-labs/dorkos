@@ -39,6 +39,7 @@ import { attachUpgradeRouter } from '../../streams/upgrade-router.js';
 import { env } from '../../../../env.js';
 import census from '../../../../http/__tests__/route-census.baseline.json' with { type: 'json' };
 import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';
@@ -57,13 +58,15 @@ const REFUSED: readonly [string, Method, string][] = [
   ['a new file', 'post', '/api/files'],
   ["a room's file", 'put', '/api/rooms/r1/files/content'],
   ['remote access', 'post', '/api/remote-access/enrolment'],
-  ['the own tunnel', 'post', '/api/tunnel/start'],
+  ['the own tunnel', 'put', '/api/tunnel'],
   ['Wi-Fi itself', 'post', '/api/lan-access'],
   ['the session relay', 'post', '/api/session-relay/hub-link'],
   ["a runtime's key", 'post', '/api/runtimes/claude-code/credential'],
   ['package sources', 'post', '/api/marketplace/sources'],
   ['trusted sources', 'post', '/api/extensions/trusted-sources'],
   ['a restart', 'post', '/api/admin/restart'],
+  // Refused in the chain, before the mount's `directory.create` as before the hand route (DOR-4978).
+  ['a new folder', 'post', '/api/directory'],
   ['a package install', 'post', '/api/marketplace/packages/p1/install'],
   ['revealing the MCP token', 'post', '/api/config/mcp/reveal-token'],
   ['signing out everywhere', 'post', '/api/devices/sign-out-all'],
@@ -89,7 +92,12 @@ const doorManager = {
 };
 
 /** The four doors that moved onto the mount, as they were refused from Wi-Fi on the hand routes. */
-const MOVED_DOORS = ['dismiss-approval', 'remove', 'forget', 'restart'] as const;
+const MOVED_DOORS = [
+  ['post', 'dismiss-approval'],
+  ['delete', 'installation'],
+  ['post', 'forget'],
+  ['post', 'restart'],
+] as const;
 
 /** The real chain and Better Auth, with a stub at every path above. */
 function buildApp(): RequestListener {
@@ -309,21 +317,24 @@ describe('the Wi-Fi level, end to end', () => {
   // Today's answer, pinned (DOR-4978): the moved doors stay refused from Wi-Fi by the same
   // refused-route entry the hand routes met, with its status, code and sentence, for a held
   // device and for the owner's own device alike, and no door runs.
-  it.each(MOVED_DOORS)('refuses /%s from Wi-Fi as before the move, held or not', async (verb) => {
-    const at = `/api/extensions/my-ext/${verb}`;
-    const before = matchWifiRefusedRoute('POST', [at], false);
-    expect(before, at).toBeDefined();
-    for (const allowed of [false, true]) {
-      db.update(session)
-        .set({ wifiAgentTurnsAt: allowed ? new Date() : null })
-        .where(eq(session.route, 'wifi'))
-        .run();
-      const res = await call('post', at, 'wifi', wifi);
-      expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: before!.reason });
+  it.each(MOVED_DOORS)(
+    'refuses %s /%s from Wi-Fi as before the move, held or not',
+    async (method, door) => {
+      const at = `/api/extensions/my-ext/${door}`;
+      const before = matchWifiRefusedRoute(method.toUpperCase(), [at], false);
+      expect(before, at).toBeDefined();
+      for (const allowed of [false, true]) {
+        db.update(session)
+          .set({ wifiAgentTurnsAt: allowed ? new Date() : null })
+          .where(eq(session.route, 'wifi'))
+          .run();
+        const res = await call(method, at, 'wifi', wifi);
+        expect(res.status).toBe(403);
+        expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: before!.reason });
+      }
+      for (const method of Object.values(doorManager)) expect(method).not.toHaveBeenCalled();
     }
-    for (const method of Object.values(doorManager)) expect(method).not.toHaveBeenCalled();
-  });
+  );
 
   it('names only routes that exist: every pattern matches a mounted route', () => {
     // The census lists every mounted route; Better Auth's own endpoints sit

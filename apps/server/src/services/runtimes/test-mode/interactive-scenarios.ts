@@ -5,11 +5,9 @@
  * instant they start, which is what makes them good at proving a turn renders
  * and useless at proving what happens after somebody answers it. These are the
  * other half: each one parks on its `ScenarioContext` (`interaction-gate.ts`)
- * until the real
- * product route delivers an answer (`/approve`, `/deny`, `/submit-answers`,
- * `/submit-elicitation`) or until the test releases a step
- * (`POST /api/test/step`), then carries on differently depending on what it was
- * told.
+ * until the real product route delivers an answer (`/answers`, one door for
+ * every kind) or until the test releases a step (`POST /api/test/step`), then
+ * carries on differently depending on what it was told.
  *
  * They exist for the interactive-session rows of `contributing/capabilities/chat.md`
  * that had only unit or live-self-test coverage — I-01 to I-04, R-05 to R-07 —

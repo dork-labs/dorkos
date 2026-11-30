@@ -1,12 +1,15 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTransport } from '@/layers/shared/model';
-import type { ListTaskRunsQuery, TaskRun } from '@dorkos/shared/types';
+import type { ListTaskRunsQuery, TaskRun, TaskRunPage } from '@dorkos/shared/types';
 
 /** Query-key prefix for every Task-runs cache. Exported so cross-cutting freshness bridges can invalidate it. */
 export const TASK_RUNS_KEY = ['tasks', 'runs'] as const;
 
+/** The runs one page holds. */
+const runsOf = (page: TaskRunPage) => page.runs;
+
 /**
- * Fetch Task runs with optional filters.
+ * Fetch the first page of Task runs (newest first) with optional filters.
  *
  * @param opts - Optional query filters (taskId, status, limit).
  * @param enabled - When false, the query is skipped entirely (Tasks feature gate).
@@ -17,16 +20,17 @@ export function useTaskRuns(opts?: Partial<ListTaskRunsQuery>, enabled = true) {
   return useQuery({
     queryKey: [...TASK_RUNS_KEY, opts],
     queryFn: () => transport.listTaskRuns(opts),
+    select: runsOf,
     refetchInterval: (query) =>
-      query.state.data?.some((r) => r.status === 'running') ? 10_000 : false,
+      query.state.data?.runs.some((r) => r.status === 'running') ? 10_000 : false,
     refetchIntervalInBackground: false,
     enabled,
   });
 }
 
-/** Options for {@link useInfiniteTaskRuns} — the same filters as {@link useTaskRuns}, minus the offset it owns. */
-export type InfiniteTaskRunsOptions = Omit<Partial<ListTaskRunsQuery>, 'offset'> & {
-  /** Page size. Also the "is there another page?" test: a short page is the last one. */
+/** Options for {@link useInfiniteTaskRuns} — the same filters as {@link useTaskRuns}, minus the cursor it owns. */
+export type InfiniteTaskRunsOptions = Omit<Partial<ListTaskRunsQuery>, 'cursor' | 'offset'> & {
+  /** Page size. */
   limit: number;
 };
 
@@ -59,18 +63,18 @@ export type InfiniteTaskRunsOptions = Omit<Partial<ListTaskRunsQuery>, 'offset'>
  */
 export function useInfiniteTaskRuns(opts: InfiniteTaskRunsOptions, enabled = true) {
   const transport = useTransport();
-  const { limit } = opts;
 
   return useInfiniteQuery({
     queryKey: [...TASK_RUNS_KEY, 'infinite', opts],
-    queryFn: ({ pageParam }) => transport.listTaskRuns({ ...opts, offset: pageParam }),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage: TaskRun[], _pages, lastPageParam: number) =>
-      lastPage.length < limit ? undefined : lastPageParam + limit,
+    queryFn: ({ pageParam }) =>
+      transport.listTaskRuns(pageParam ? { ...opts, cursor: pageParam } : opts),
+    initialPageParam: undefined as string | undefined,
+    // The server says where the next page starts; null on the last one.
+    getNextPageParam: (lastPage: TaskRunPage) => lastPage.nextCursor ?? undefined,
     // Same poll as `useTaskRuns`, asked across every loaded page: one run still
     // going anywhere in the history keeps the whole list refreshing.
     refetchInterval: (query) =>
-      query.state.data?.pages.some((page) => page.some((run) => run.status === 'running'))
+      query.state.data?.pages.some((page) => page.runs.some((run) => run.status === 'running'))
         ? 10_000
         : false,
     refetchIntervalInBackground: false,
@@ -121,10 +125,12 @@ function recentTaskRunsOptions<T>(
   return {
     queryKey: [...TASK_RUNS_KEY, 'recent'] as const,
     queryFn: () => transport.listTaskRuns({ limit: RECENT_RUNS_LIMIT }),
-    select,
+    select: (page: TaskRunPage) => select(page.runs),
     enabled,
-    refetchInterval: (query: { state: { data?: TaskRun[] } }) =>
-      query.state.data?.some((run) => run.status === 'running') ? RUNNING_POLL_MS : IDLE_POLL_MS,
+    refetchInterval: (query: { state: { data?: TaskRunPage } }) =>
+      query.state.data?.runs.some((run) => run.status === 'running')
+        ? RUNNING_POLL_MS
+        : IDLE_POLL_MS,
     refetchIntervalInBackground: false,
   };
 }

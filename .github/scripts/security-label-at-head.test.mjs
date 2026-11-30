@@ -136,24 +136,33 @@ const fastPoll = (onSleep = () => {}) => {
 };
 const check = (api, botUserId = '0', poll = fastPoll()) =>
   checkPullRequest(api, event, pattern, { botUserId, deepPattern, poll });
-const queued = (api, botUserId = '0') =>
-  checkMergeGroup(api, group, pattern, botUserId, deepPattern);
+// With no App set the queue asks for pr-gates' sign-off (DOR-5119), never a label: by
+// default none is given, so labels alone refuse there; SIGNED stands for a real one.
+const NO_SIGNOFF = async () => ({
+  passed: false,
+  reason: 'no signed review and no passing cloud verdict',
+});
+const SIGNED = async () => ({ passed: true, reason: 'SIGNOFF pass: test' });
+const queued = (api, botUserId = '0', signoff = NO_SIGNOFF) =>
+  checkMergeGroup(api, group, pattern, botUserId, deepPattern, { signoff });
 
 test('label then push fails: a new push voids the label', async () => {
   const api = gate({ timeline: [labelled(EARLY)], activity: [push(LATE)] });
   await assert.rejects(check(api), /older than the last push; remove it and add it again/);
-  await assert.rejects(queued(api), /no security-review success/);
+  await assert.rejects(queued(api), /no Security sign-off/);
 });
 
-test('push then label passes, in the PR run and in the queue', async () => {
+test('push then label passes the PR run; the queue takes the sign-off, not the label', async () => {
   const api = gate({ timeline: [labelled(LATE)], activity: [push(EARLY)] });
   assert.equal(await check(api), 'Security status verified');
-  assert.match(await queued(api), /Security status verified/);
+  await assert.rejects(queued(api), /no Security sign-off/);
+  assert.match(await queued(api, '0', SIGNED), /Security sign-off verified/);
 });
 
 const WAITING =
-  /^Waiting for Security: no security-reviewed label yet on head1\. security-review decides/;
-const HELD = /^Waiting for Security: the hold label is on .* on head1\. security-review decides/;
+  /^security-review is waiting: no security-reviewed label yet on head1\. This record is not success yet; pr-gates decides the merge/;
+const HELD =
+  /^security-review is waiting: the hold label is on .* on head1\. This record is not success yet; pr-gates decides the merge/;
 
 test('label and hold waits in the PR run, and fails in the queue', async () => {
   const api = gate({
@@ -168,7 +177,7 @@ test('label and hold waits in the PR run, and fails in the queue', async () => {
 test('no label waits in the PR run, and fails in the queue', async () => {
   const api = gate({ labels: [], activity: [push(EARLY)] });
   assert.match(await check(api), WAITING);
-  await assert.rejects(queued(api), /no security-reviewed/);
+  await assert.rejects(queued(api), /no Security sign-off/);
 });
 
 test('docs-only passes without a label', async () => {
@@ -291,8 +300,12 @@ describe('security-deep-reviewed on a P0 identity path (#dorkos, 2026-11-02)', (
 
   test('a P0 path with only security-reviewed waits in the PR run, and fails in the queue', async () => {
     const api = gate({ files: [DEEP], timeline: [labelled(LATE)], activity: [push(EARLY)] });
-    assert.match(await check(api), /^Waiting for Security: no security-deep-reviewed label yet/);
-    await assert.rejects(queued(api), /no security-deep-reviewed label/);
+    assert.match(
+      await check(api),
+      /^security-review is waiting: no security-deep-reviewed label yet/
+    );
+    await assert.rejects(queued(api), /no Security sign-off/);
+    assert.match(await queued(api, '0', SIGNED), /Security sign-off verified/);
   });
 
   test('a stale security-reviewed on a P0 path fails, never waits for the deep label', async () => {
@@ -308,7 +321,8 @@ describe('security-deep-reviewed on a P0 identity path (#dorkos, 2026-11-02)', (
       activity: [push(EARLY)],
     });
     assert.equal(await check(api), 'Security status verified');
-    assert.match(await queued(api), /Security status verified/);
+    await assert.rejects(queued(api), /no Security sign-off/);
+    assert.match(await queued(api, '0', SIGNED), /Security sign-off verified/);
   });
 
   test('a push voids the deep label too', async () => {
@@ -342,7 +356,7 @@ describe('security-deep-reviewed on a P0 identity path (#dorkos, 2026-11-02)', (
       activity: [push(EARLY)],
     });
     assert.match(await check(deepOnly), WAITING);
-    await assert.rejects(queued(deepOnly), /no security-reviewed label/);
+    await assert.rejects(queued(deepOnly), /no Security sign-off/);
     const held = gate({
       files: [DEEP],
       labels: ['security-reviewed', DEEP_LABEL, 'hold'],
@@ -350,13 +364,13 @@ describe('security-deep-reviewed on a P0 identity path (#dorkos, 2026-11-02)', (
       activity: [push(EARLY)],
     });
     assert.match(await check(held), HELD);
-    await assert.rejects(queued(held), /hold label is on/);
+    await assert.rejects(queued(held, '0', SIGNED), /hold label is on/);
   });
 
   test('a sensitive path outside the P0 list needs only security-reviewed', async () => {
     const api = gate({ files: [SENSITIVE], timeline: [labelled(LATE)], activity: [push(EARLY)] });
     assert.equal(await check(api), 'Security status verified');
-    assert.match(await queued(api), /Security status verified/);
+    assert.match(await queued(api, '0', SIGNED), /Security sign-off verified/);
   });
 
   test('a mixed diff takes the stricter rule', async () => {
@@ -365,8 +379,11 @@ describe('security-deep-reviewed on a P0 identity path (#dorkos, 2026-11-02)', (
       timeline: [labelled(LATE)],
       activity: [push(EARLY)],
     });
-    assert.match(await check(api), /^Waiting for Security: no security-deep-reviewed label yet/);
-    await assert.rejects(queued(api), /no security-deep-reviewed label/);
+    assert.match(
+      await check(api),
+      /^security-review is waiting: no security-deep-reviewed label yet/
+    );
+    await assert.rejects(queued(api), /no Security sign-off/);
   });
 
   test('a missing P0 list refuses a sensitive diff rather than reading it as none', async () => {
@@ -679,9 +696,9 @@ describe("the PR run waits for main's verdict on a label change (DOR-3710)", () 
     assert.equal(api.statusReads, 2);
   });
 
-  test('the merge queue never waits and still refuses a stale failure', async () => {
+  test('the merge queue never waits, and with no sign-off refuses', async () => {
     const api = gate({ ...covered, statuses: [review('failure', STALE)] });
-    await assert.rejects(queued(api), /security-review is failure/);
+    await assert.rejects(queued(api), /no Security sign-off/);
     assert.equal(api.statusReads, 1);
   });
 
@@ -826,7 +843,10 @@ describe('waiting is never green where a merge is decided (DOR-4459)', () => {
       // Waiting reads no required checks and never polls main's verdict.
       assert.match(await check(api), said);
       assert.equal(api.requiredReads, 0);
-      await assert.rejects(queued(gate(input)), /no security-review success/);
+      await assert.rejects(
+        queued(gate(input), '0', input.labels?.includes('hold') ? SIGNED : NO_SIGNOFF),
+        /no Security sign-off/
+      );
       // `security-review`, the status arm.sh and merge-tail require to be success.
       const main = await verdict(gate(input));
       assert.notEqual(main.state, 'success');

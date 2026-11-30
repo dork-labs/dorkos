@@ -22,7 +22,8 @@
  *    stream's first frame.
  * 3. Relay on, login on: no credential is refused at the gate, the webhook
  *    receiver included; the owner's cookie passes.
- * 4. Relay off: none of these paths exist.
+ * 4. Relay off: none of these paths exist; the setup reads the capability
+ *    mount serves say they aren't on this computer.
  *
  * Nothing leaves the machine: the webhook connection's outbound address is a
  * listener this file opens on loopback.
@@ -44,6 +45,7 @@ import {
   stepUpAt,
   confirmSetupAnswer,
 } from './harness.js';
+import { ADAPTERS, BINDINGS, CATALOG, ENDPOINTS, MESSAGE_PAGE } from './fixtures/relay-shapes.js';
 import { problemBody } from '@dorkos/http-kit';
 
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
@@ -61,12 +63,6 @@ const CORS_REFUSED = z.object({ code: z.literal('origin_not_allowed') }).loose()
 const TOO_LARGE = z.object({ code: z.literal('request_too_large') }).loose();
 const HOST_REFUSED = z.object({ code: z.literal('host_not_allowed') }).loose();
 const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
-const MESSAGE_PAGE = z.object({ messages: z.array(z.unknown()) }).loose();
-const ENDPOINTS = z.array(z.object({ subject: z.string() }).loose());
-const page = (noun: string, row: z.ZodType) => z.object({ [noun]: z.array(row) }).loose();
-const ADAPTERS = page('adapters', z.object({ config: z.object({ id: z.string() }).loose() }));
-const CATALOG = page('entries', z.object({ manifest: z.object({ type: z.string() }).loose() }));
-const BINDINGS = page('bindings', z.unknown());
 const BINDING_NOT_FOUND = problemBody('not_found', { detail: 'That chat route doesn’t exist.' });
 const CONNECTION_NOT_FOUND = problemBody('not_found', { detail: 'That connection doesn’t exist.' });
 const ENDPOINT_NOT_FOUND = problemBody('not_found', { detail: 'That address has no mailbox.' });
@@ -367,7 +363,7 @@ contractSuite('the Relay groups, login off, nothing set up', [
   {
     name: 'POST /adapters/test with no type is a validation failure',
     method: 'POST',
-    path: '/api/relay/adapters/test',
+    path: '/api/relay/adapters/config-tests',
     body: { config: {} },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
@@ -436,14 +432,14 @@ contractSuite('the Relay groups, login off, nothing set up', [
   },
   {
     name: 'POST enable on an unknown connection is refused',
-    method: 'POST',
-    path: '/api/relay/adapters/contract-nobody/enable',
+    method: 'PUT',
+    path: '/api/relay/adapters/contract-nobody/enabled',
     expect: { status: 404, body: CONNECTION_NOT_FOUND },
   },
   {
     name: 'POST disable on an unknown connection is refused',
-    method: 'POST',
-    path: '/api/relay/adapters/contract-nobody/disable',
+    method: 'DELETE',
+    path: '/api/relay/adapters/contract-nobody/enabled',
     expect: { status: 404, body: CONNECTION_NOT_FOUND },
   },
   {
@@ -490,16 +486,16 @@ contractSuite('the Relay groups, login off, nothing set up', [
     },
   },
   {
-    name: 'POST move with no agent is a validation failure',
-    method: 'POST',
-    path: '/api/relay/bindings/contract-nobody/move',
-    body: {},
+    name: 'a move with an empty agent is a validation failure',
+    method: 'PATCH',
+    path: '/api/relay/bindings/contract-nobody',
+    body: { agentId: '' },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST move onto an agent the registry does not know is refused',
-    method: 'POST',
-    path: '/api/relay/bindings/contract-nobody/move',
+    name: 'a move onto an agent the registry does not know is refused',
+    method: 'PATCH',
+    path: '/api/relay/bindings/contract-nobody',
     body: { agentId: 'contract-no-agent' },
     expect: {
       status: 400,
@@ -601,7 +597,7 @@ contractSuite('the Relay groups, login off, nothing set up', [
   {
     name: 'POST claim on an unknown chat is a 404, before the body is read',
     method: 'POST',
-    path: '/api/relay/unclaimed-chats/contract-nobody/claim',
+    path: '/api/relay/unclaimed-chats/contract-nobody/binding',
     body: { nope: true },
     expect: { status: 404, body: CHAT_NOT_FOUND },
   },
@@ -1128,8 +1124,8 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
       },
     });
     await check(server, {
-      method: 'POST',
-      path: `/api/relay/bindings/${binding.id}/move`,
+      method: 'PATCH',
+      path: `/api/relay/bindings/${binding.id}`,
       body: { agentId: agent!.agentId },
       expect: {
         status: 200,
@@ -1137,8 +1133,8 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
       },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/relay/bindings/contract-nobody/move',
+      method: 'PATCH',
+      path: '/api/relay/bindings/contract-nobody',
       body: { agentId: agent!.agentId },
       expect: { status: 404, body: BINDING_NOT_FOUND },
     });
@@ -1286,9 +1282,10 @@ contractSuite(
       expect: { status: 404, body: NOT_FOUND },
     },
     {
-      name: 'GET /adapters does not exist',
+      // A capability the mount serves (DOR-4978): its path is declared on every server.
+      name: 'GET /adapters is not on this computer',
       path: '/api/relay/adapters',
-      expect: { status: 404, body: NOT_FOUND },
+      expect: { status: 404, schema: problemWith('unknown_capability') },
     },
     {
       name: 'GET /unclaimed-chats does not exist',

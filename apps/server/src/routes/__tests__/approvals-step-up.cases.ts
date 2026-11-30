@@ -116,7 +116,10 @@ export function registerApprovalStepUpCases(): void {
       });
     }
     const grant = (id: string, ingress?: IngressKind) =>
-      request(app(ingress)).post(`/api/approvals/${id}/grant`).set('Origin', ORIGIN).send({});
+      request(app(ingress))
+        .post(`/api/approvals/${id}/decision`)
+        .set('Origin', ORIGIN)
+        .send({ answer: 'once' });
     const confirm = (id: string, ingress: IngressKind = 'own-tunnel', sessionId?: string) =>
       request(app(ingress, sessionId))
         .post(`/api/step-up/${id}/password`)
@@ -155,9 +158,9 @@ export function registerApprovalStepUpCases(): void {
     it('refuses a remote API key instead of holding an answer for it', async () => {
       const ticket = ask();
       const res = await request(app('own-tunnel', 'browser-a', 'api-key'))
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .set('Origin', ORIGIN)
-        .send({});
+        .send({ answer: 'once' });
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
       expect(res.body.heldActionId).toBeUndefined();
@@ -176,7 +179,7 @@ export function registerApprovalStepUpCases(): void {
         });
       const deskAlways = (id: string) =>
         request(app())
-          .post(`/api/approvals/${id}/grant`)
+          .post(`/api/approvals/${id}/decision`)
           .set('Origin', ORIGIN)
           .send({ answer: 'always' });
       afterEach(() => setTestOwner(null));
@@ -211,24 +214,19 @@ export function registerApprovalStepUpCases(): void {
           summary: 'Allow Kestrel to reach outside services.',
           requestedBy: 'Kestrel',
         });
-      const deskOnce = (id: string) =>
-        request(app())
-          .post(`/api/approvals/${id}/grant`)
-          .set('Origin', ORIGIN)
-          .send({ answer: 'once' });
       afterEach(() => setTestOwner(null));
 
       it('holds an Allow once once an owner exists: the change lasts, like Always allow', async () => {
         setTestOwner('owner');
         const ticket = permissionCard();
-        const held = await deskOnce(ticket.approvalId);
+        const held = await grant(ticket.approvalId);
         expect(held.status).toBe(428);
         expect(approvals.answerScope(ticket.approvalId)?.state).toBe('pending');
       });
 
       it('allows it at once while no owner exists, with no password to ask for', async () => {
         const ticket = permissionCard();
-        expect((await deskOnce(ticket.approvalId)).status).toBe(200);
+        expect((await grant(ticket.approvalId)).status).toBe(200);
       });
     });
 
@@ -244,11 +242,6 @@ export function registerApprovalStepUpCases(): void {
           noteConfigPatchCard(ticket.approvalId, 'operator.config_patch', { patch });
         return ticket;
       };
-      const deskGrant = (id: string, ingress?: IngressKind) =>
-        request(app(ingress))
-          .post(`/api/approvals/${id}/grant`)
-          .set('Origin', ORIGIN)
-          .send({ answer: 'once' });
       beforeEach(() => {
         resetFrontDoorCardsForTests();
         setTestOwner('owner');
@@ -257,7 +250,7 @@ export function registerApprovalStepUpCases(): void {
 
       it('holds it at this computer too, and writes it only once confirmed', async () => {
         const ticket = settingsCard({ tunnel: { auth: { mode: 'open' } } });
-        const held = await deskGrant(ticket.approvalId);
+        const held = await grant(ticket.approvalId);
         expect(held.status).toBe(428);
         expect(approvals.answerScope(ticket.approvalId)?.state).toBe('pending');
         const confirmed = await request(app())
@@ -279,7 +272,7 @@ export function registerApprovalStepUpCases(): void {
         'holds an Allow-once of a front-door settings card (%s, %o) and writes nothing',
         async (via, patch) => {
           const ticket = settingsCard(patch);
-          const held = await deskGrant(ticket.approvalId, via);
+          const held = await grant(ticket.approvalId, via);
           expect(held.status).toBe(428);
           expect(held.body.heldActionId).toEqual(expect.any(String));
           expect(approvals.answerScope(ticket.approvalId)?.state).toBe('pending');
@@ -327,7 +320,7 @@ export function registerApprovalStepUpCases(): void {
             });
             expect(decision.outcome, JSON.stringify(decision)).toBe('approval_required');
             if (decision.outcome !== 'approval_required') return;
-            expect((await deskGrant(decision.payload.approvalId)).status).toBe(status);
+            expect((await grant(decision.payload.approvalId)).status).toBe(status);
           } finally {
             resetCapabilityTierGate();
             resetPermissionGate();
@@ -358,20 +351,20 @@ export function registerApprovalStepUpCases(): void {
         'treats a spending change %o like #3878 does: %i at this computer',
         async (patch, status) => {
           const ticket = settingsCard(patch);
-          expect((await deskGrant(ticket.approvalId)).status).toBe(status);
+          expect((await grant(ticket.approvalId)).status).toBe(status);
         }
       );
 
       it('leaves an ordinary settings card immediate at this computer', async () => {
         const ticket = settingsCard({ ui: { theme: 'dark' } });
-        const res = await deskGrant(ticket.approvalId);
+        const res = await grant(ticket.approvalId);
         expect(res.status).toBe(200);
         expect(approvals.answerScope(ticket.approvalId)?.state).toBe('granted');
       });
 
       it('holds a settings card whose patch this process never saw', async () => {
         const ticket = settingsCard();
-        expect((await deskGrant(ticket.approvalId)).status).toBe(428);
+        expect((await grant(ticket.approvalId)).status).toBe(428);
       });
     });
 
@@ -393,7 +386,7 @@ export function registerApprovalStepUpCases(): void {
           area: 'rooms',
         });
         const held = await request(app(via))
-          .post(`/api/approvals/${ticket.approvalId}/grant`)
+          .post(`/api/approvals/${ticket.approvalId}/decision`)
           .set('Origin', ORIGIN)
           .send({ answer: 'always' });
         expect(held.status).toBe(428);
@@ -452,7 +445,7 @@ export function registerApprovalStepUpCases(): void {
     it('keeps Wi-Fi’s destructive and standing refusals', async () => {
       const once = ask();
       const always = await request(app('wifi'))
-        .post(`/api/approvals/${once.approvalId}/grant`)
+        .post(`/api/approvals/${once.approvalId}/decision`)
         .set('Origin', ORIGIN)
         .send({ answer: 'always' });
       expect(always.status).toBe(403);
@@ -569,8 +562,8 @@ export function registerApprovalStepUpCases(): void {
     it('denies remotely without a hold', async () => {
       const ticket = ask();
       const res = await request(app('own-tunnel'))
-        .post(`/api/approvals/${ticket.approvalId}/deny`)
-        .send({});
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
+        .send({ answer: 'deny' });
       expect(res.status).toBe(200);
       expect(approvals.answerScope(ticket.approvalId)?.state).toBe('denied');
     });

@@ -30,10 +30,13 @@ export function createPushMethods(baseUrl: string) {
       return api.call('push.getVapidPublicKey', {});
     },
 
-    registerPushSubscription(
+    // A capability on the mount (DOR-4978) with no permission area: it never waits on an approval.
+    async registerPushSubscription(
       subscription: RegisterPushSubscriptionRequest
     ): Promise<RegisterPushSubscriptionResponse> {
-      return api.call('push.createSubscriptions', { body: subscription });
+      return (await api.call('push.save_subscription', {
+        body: subscription,
+      })) as RegisterPushSubscriptionResponse;
     },
 
     // The list pages (DOR-4982), newest first; Settings shows it whole, in that order.
@@ -47,8 +50,10 @@ export function createPushMethods(baseUrl: string) {
       return { subscriptions: rows };
     },
 
-    deletePushSubscription(id: string): Promise<DeletePushSubscriptionResponse> {
-      return api.call('push.deleteSubscriptions', { path: { id } });
+    async deletePushSubscription(id: string): Promise<DeletePushSubscriptionResponse> {
+      return (await api.call('push.remove_subscription', {
+        path: { id },
+      })) as DeletePushSubscriptionResponse;
     },
   };
 }

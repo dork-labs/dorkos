@@ -1,4 +1,5 @@
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
+import { getRunRecord, setRoomSlotSeat } from '../../services/runs/index.js';
 import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
 /**
  * Rooms: read state, the rooms graph, remote community mirrors and
@@ -87,6 +88,8 @@ import {
 } from '../../services/tasks/approvals/marked-schedules.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
+import { requireMemberDirectory } from '../member-directory.js';
+import { requireOutboxLeases } from './core-stores.js';
 import {
   createRoomSeatMover,
   setRoomSeatMover,
@@ -105,7 +108,11 @@ export interface WireRoomsInput {
  * @param built - What the steps before this one built.
  */
 export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
+  // Every room caller asks the member directory; without one, boot stops here and says why.
+  requireMemberDirectory();
   const { db, dorkHome } = built;
+  // Room hand-offs carry out outbox rows: only under the run record's leases (DOR-5217).
+  requireOutboxLeases('the rooms');
   // Rooms subsystem (spec `rooms`, ADR 260726-170125) — channels, DMs and
   // threads. Unconditional: a room is a durable store plus an in-process
   // broadcaster, so an install with no rooms in it costs one object graph and
@@ -172,6 +179,12 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     },
   });
   setRoomService(roomService);
+  // A held room trigger is a waiting run (T10b, spec turns-survive-restarts
+  // §3.10): the rooms domain builds its turn when the turn port lets it go, and
+  // its slots are the seat admission asks. Before the effects worker starts
+  // (`after-listen.ts`), which rebuilds the slots from the record first.
+  const runRecord = getRunRecord();
+  if (runRecord) setRoomSlotSeat(roomService.connectTurnLine(runRecord.line).slots);
   // A post's turn marks survive a restart on its row (DOR-3036).
   setEntryMarksStore(createEntryMarksStore(db));
   // A parked schedule's card names the teammate and the space room a mark came from (DOR-3036).

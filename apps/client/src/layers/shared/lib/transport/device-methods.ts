@@ -77,9 +77,9 @@ export function createDeviceMethods(baseUrl: string) {
     },
     async approveWifiSignIn(id: string, passkey?: unknown): Promise<WifiSignInApprovalStep> {
       try {
-        const approved = (await api.call('devices.approveSignInRequests', {
+        const approved = (await api.call('devices.answer_sign_in_request', {
           path: { id },
-          body: passkey === undefined ? {} : { passkey },
+          body: passkey === undefined ? { answer: 'approve' } : { answer: 'approve', passkey },
         })) as { code: string; expiresAt: string };
         return { kind: 'approved', ...approved };
       } catch (error) {
@@ -89,8 +89,11 @@ export function createDeviceMethods(baseUrl: string) {
       }
     },
     async declineWifiSignIn(id: string): Promise<void> {
-      // Sends no body: the document gives it none and the route reads none.
-      await api.call('devices.declineSignInRequests', { path: { id } });
+      // Never carries a passkey: declining only turns a device away.
+      await api.call('devices.answer_sign_in_request', {
+        path: { id },
+        body: { answer: 'decline' },
+      });
     },
     async listOwnerFactors(): Promise<OwnerFactorList> {
       return (await api.call('ownerFactors.list', {})) as OwnerFactorList;

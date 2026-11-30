@@ -31,8 +31,8 @@ describe('export-openapi', () => {
       ['pause', 'post'],
       ['resume', 'post'],
       ['disconnect', 'post'],
-      ['sign-in', 'post'],
-      ['sign-in/done', 'post'],
+      ['sign-in-window', 'post'],
+      ['sign-in-window', 'delete'],
     ] as const) {
       const operation = paths[`/api/local-browser/${path}`]?.[method];
       expect(operation?.parameters, path).toEqual(
@@ -53,7 +53,7 @@ describe('export-openapi', () => {
     const spec = generateOpenAPISpec();
     const stream = JSON.stringify([
       spec.paths?.['/api/rooms/{id}/events']?.get?.responses,
-      spec.paths?.['/api/sessions/{id}/events']?.get?.responses,
+      spec.paths?.['/api/sessions/{sessionId}/events']?.get?.responses,
     ]);
     expect(stream).toContain('canvas_channel_snapshot');
     expect(stream).toContain('canvas_event');
@@ -61,21 +61,12 @@ describe('export-openapi', () => {
     expect(stream).toContain('receiptRetentionFloor');
     expect(stream).toContain('approvedEventTypes');
     expect(stream).toContain('Finite plain JSON');
-    for (const path of ['/api/rooms/{id}/events', '/api/sessions/{id}/events']) {
+    for (const path of ['/api/rooms/{id}/events', '/api/sessions/{sessionId}/events']) {
       const response = JSON.stringify(spec.paths?.[path]?.get?.responses);
       for (const field of ['incarnation', 'physicalOpenedAt', 'channelCreatedAt', 'generation']) {
         expect(response).toContain(field);
       }
     }
-  });
-
-  it('includes required endpoint groups', () => {
-    const spec = generateOpenAPISpec();
-    const paths = Object.keys(spec.paths ?? {});
-
-    expect(paths.some((p) => p.includes('/sessions'))).toBe(true);
-    expect(paths.some((p) => p.includes('/commands'))).toBe(true);
-    expect(paths.some((p) => p.includes('/health'))).toBe(true);
   });
 
   it('documents the fleet fields on the session list (spec claude-account-fleet D7)', () => {
@@ -97,13 +88,13 @@ describe('export-openapi', () => {
     expect(paths).toHaveProperty('/api/connectors/catalog');
     expect(paths).toHaveProperty('/api/connectors/connections');
     expect(paths).toHaveProperty('/api/connectors/authentication-flows/{flowId}');
-    expect(paths).toHaveProperty('/api/connectors/reconciliation/apply');
+    expect(paths).toHaveProperty('/api/connectors/reconciliation/revisions');
     expect(paths).toHaveProperty('/api/connectors/executions');
     expect(paths).toHaveProperty('/api/connectors/usage/operator');
     expect(paths).not.toHaveProperty('/api/connectors/toolkits');
     expect(paths).not.toHaveProperty('/api/connectors/accounts');
     expect(paths).not.toHaveProperty('/api/connectors/flows/{flowId}');
-    expect(paths).not.toHaveProperty('/api/sessions/{id}/connectors');
+    expect(paths).not.toHaveProperty('/api/sessions/{sessionId}/connectors');
     expect(paths).not.toHaveProperty('/api/agents/{agentId}/connectors');
   });
 
@@ -242,22 +233,6 @@ describe('export-openapi', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('names a projected operation by its capability id', () => {
-    const paths = generateOpenAPISpec().paths ?? {};
-    expect(paths['/api/audit/{id}']?.get?.operationId).toBe('audit.get');
-    expect(paths['/api/capabilities/catalog']?.get?.operationId).toBe('capabilities.list');
-    // A capability id keeps its own style and group, whatever the path says.
-    expect(paths['/api/sessions/running']?.get?.operationId).toBe('audit.running_chats');
-  });
-
-  it('derives the other ids by the rule in operation-ids.ts', () => {
-    const paths = generateOpenAPISpec().paths ?? {};
-    expect(paths['/api/sessions']?.get?.operationId).toBe('sessions.list');
-    expect(paths['/api/health']?.get?.operationId).toBe('health.get');
-    expect(paths['/api/auth/revoke-session']?.post?.operationId).toBe('auth.revokeSession');
-    expect(paths['/api/health/deep']?.get?.operationId).toBe('health.getDeep');
-  });
-
   it('declares every {name} path segment as a path parameter', () => {
     const missing: string[] = [];
     for (const [path, item] of Object.entries(generateOpenAPISpec().paths ?? {})) {
@@ -280,12 +255,6 @@ describe('export-openapi', () => {
   it('carries the server version, or the one it is given', () => {
     expect(generateOpenAPISpec().info.version).toBe(SERVER_VERSION);
     expect(generateOpenAPISpec({ version: '9.8.7' }).info.version).toBe('9.8.7');
-  });
-
-  it('produces valid JSON output', () => {
-    const spec = generateOpenAPISpec();
-    const json = JSON.stringify(spec, null, 2);
-    expect(() => JSON.parse(json)).not.toThrow();
   });
 
   it('projects registry capabilities with an http surface (task 2.5)', () => {

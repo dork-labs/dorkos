@@ -3,8 +3,8 @@
  * the effect recovery saves for a turn a restart cut in the middle, when its
  * runtime declares `continuesInterruptedTurn`. Its handler makes the
  * continuation: a new run in the same chat (`attempt` + 1, `attempt_reason:
- * 'restart'`, the same chain, `opened_by: 'recovery'`, the dead run's origin)
- * with its `start_turn`, in one transaction. Safe to repeat by key: the run's
+ * 'restart'`, the same chain, `opened_by: 'recovery'`, the dead run's origin
+ * and asker) with its `start_turn`, in one transaction. Safe to repeat by key: the run's
  * `start_key` is `continue:<deadRunId>` and `continues_run_id` is unique.
  *
  * **The words** are fixed DorkOS copy, never the dead turn's content (§7.4),
@@ -101,7 +101,8 @@ export interface ContinueAfterRestartDeps {
  * that was never saved (a caller not yet on the port) gives the outsider mark
  * to any turn the person did not type. Where its words wait and what prepares
  * them are the continuation's own, and a new direct chat's birth record is the
- * first attempt's alone (the chat exists by then): none of these is carried.
+ * first attempt's alone (the chat exists by then): none of these is carried,
+ * nor the words a composer kept there (`StartPayloadSchema` strips them, §3.7).
  *
  * @param dead - The run it continues.
  * @param effects - The outbox, where the dead run's start was saved.
@@ -110,12 +111,14 @@ export function carriedStartOf(dead: TurnRun, effects: EffectStore): StartPayloa
   const saved = effects.byKey(`start:${dead.id}:${dead.attempt}`);
   const parsed = saved ? StartPayloadSchema.safeParse(saved.payload) : undefined;
   if (parsed?.success) {
-    // A new direct chat's birth record is the first attempt's alone: the chat
-    // exists by now, and the computer face refuses it on any later attempt.
+    // A new direct chat's birth record and the chat box's launch details are
+    // the first attempt's alone: the computer face refuses each on any later
+    // attempt, and a continuation's words are DorkOS's own (§3.8).
     const {
       prepare: _prepare,
       seedContext: _seedContext,
       newDirectChat: _newDirectChat,
+      chatBox: _chatBox,
       ...carried
     } = parsed.data;
     return carried;
@@ -156,6 +159,8 @@ export function continueAfterRestartHandler(deps: ContinueAfterRestartDeps): Eff
           sourceRef: `${RESTART_SOURCE}:${dead.id}`,
           notAfter: ctx.now() + RUNS.RESTART_FOLLOW_UP_MS,
           ...(dead.agentId !== null ? { agentId: dead.agentId } : {}),
+          // Who asked stays who asked: a chat message runs as the chat that sent it.
+          ...(dead.askedByRef !== null ? { askedByRef: dead.askedByRef } : {}),
         });
         const carried = carriedStartOf(dead, effects);
         const payload: StartPayload = {

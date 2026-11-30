@@ -7,6 +7,7 @@ import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js'
 import { attachUpgradeRouter, type UpgradeDecision, type UpgradeRoute } from '../upgrade-router.js';
 import { authorizeStreamUpgrade } from '../stream-upgrade-auth.js';
 import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 vi.mock('../../tunnel-manager.js', () => ({
   tunnelManager: { status: { enabled: false, connected: false, url: null } },

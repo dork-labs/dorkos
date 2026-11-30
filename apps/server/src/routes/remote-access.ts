@@ -1,6 +1,7 @@
 /**
- * Remote access routes (DOR-2086): the one report every surface reads, and the
- * actions a person takes on DorkOS managed remote access.
+ * Remote access routes (DOR-2086): the actions a person takes on DorkOS managed
+ * remote access. The one report every surface reads is `remote-access.report`
+ * on the capability mount (DOR-4978).
  *
  * ## Which actions are guarded, and why
  *
@@ -28,7 +29,7 @@
  * down. The unlink step withdraws through the coordinator directly, never
  * through this route.
  *
- * Closing (`POST /close`) runs no bar, like `POST /api/tunnel/stop`: it only
+ * Closing (`POST /close`) runs no bar, like `DELETE /api/tunnel`: it only
  * narrows exposure, changes no consent, and gating it once stranded an open
  * tunnel (DOR-574).
  *
@@ -94,7 +95,7 @@ export interface RemoteAccessRouteDeps {
   >;
   /** The exposure guard: a real login and an owner account. */
   canExpose: () => boolean;
-  /** Stop the person's own tunnel and remember it is off, as `POST /api/tunnel/stop` does. */
+  /** Stop the person's own tunnel and remember it is off, as `DELETE /api/tunnel` does. */
   stopOwnTunnel: () => Promise<void>;
 }
 
@@ -160,8 +161,7 @@ export function createRemoteAccessRoutes(
     return problem(c, 'auth_required_for_exposure', { detail: EXPOSURE_REQUIRES_LOGIN_MESSAGE });
   }
 
-  /** GET /api/remote-access/report — where remote access stands. */
-  router.get('/report', (c) => answer(c));
+  // GET /api/remote-access/report is `remote-access.report` on the capability mount (DOR-4978).
 
   /** POST /api/remote-access/enrolment — a person starts managed setup on this computer. */
   router.post('/enrolment', async (c) => {

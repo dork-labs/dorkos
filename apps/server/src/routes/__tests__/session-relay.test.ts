@@ -115,7 +115,8 @@ const OWNER_COOKIE: RequestUser = {
   credential: 'cookie',
   sessionId: FIXTURE_SESSION,
 };
-const OWNER_KEY: RequestUser = { userId: 'user_owner', credential: 'api-key' };
+/** A program: the owner's per-user key, with its record id, as the gate resolves one. */
+const OWNER_KEY: RequestUser = { userId: 'user_owner', credential: 'api-key', credentialId: 'k1' };
 
 function makeDeps(overrides: Partial<SessionRelayRouteDeps> = {}) {
   closed = vi.fn<() => void>();

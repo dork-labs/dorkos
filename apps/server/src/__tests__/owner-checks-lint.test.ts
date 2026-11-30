@@ -1,7 +1,7 @@
 /**
  * The owner-checks ratchet's lint rule (`eslint-rules/owner-checks.js`, spec `member-checks`
  * §11, V1): a file adds no owner test past its classed entry in `owner-checks.baseline.json`,
- * and the two places exempt by name are not checked. Linted with the package's real config, so a
+ * and the places exempt by name are not checked. Linted with the package's real config, so a
  * rule left unwired fails here.
  */
 import { fileURLToPath } from 'node:url';
@@ -43,10 +43,16 @@ describe('the owner-checks lint rule', { timeout: LINT_TIMEOUT_MS }, () => {
     ]);
   });
 
-  it('V1: reads nothing in the two places exempt by name', async () => {
-    // Purpose: fails if the member checks' own module or the computer-owner wiring were counted.
+  it('V1: reads nothing in the places exempt by name, and only those', async () => {
+    // Purpose: fails if the member checks' own module, the computer-owner wiring, the member
+    // directory's wiring or the person gate's two files were counted, or if an exact file's
+    // exemption widened to its neighbours.
     expect(await owners('src/services/core/member-checks/example.ts', READS)).toEqual([]);
     expect(await owners('src/startup/steps/computer-owner.ts', READS)).toEqual([]);
+    expect(await owners('src/startup/member-directory.ts', READS)).toEqual([]);
+    expect(await owners('src/services/core/person-gate/person-gate.ts', READS)).toEqual([]);
+    expect(await owners('src/startup/person-gate.ts', READS)).toEqual([]);
+    expect(await owners('src/startup/member-directory-old.ts', READS)).not.toEqual([]);
   });
 
   it('counts no literal field, schema field, import or type position', async () => {

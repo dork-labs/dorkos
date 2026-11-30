@@ -7,7 +7,7 @@
  * answering first reaches them not at all. That is the difference between "the
  * ladder works" and "the ladder is plugged in".
  */
-import { createTaskToolReach } from '../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';

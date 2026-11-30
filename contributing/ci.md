@@ -128,11 +128,14 @@ SHA/state transition, recording that observation's status author and ID. Replaci
 a status with the same state adds no comment. It never renders `target_url`.
 After Security approves, rerun the PR verifier. While a PR is only waiting (no
 Security label yet, or `hold` on and no Security label on it is wrong), the PR
-run of `security-gate` succeeds with a "Waiting for Security" annotation instead
+run of `security-gate` succeeds with a "security-review is waiting" annotation instead
 of failing, and main's `security-review` status says `pending` rather than `failure`
 (a P0 path still lacking `security-deep-reviewed` is waiting too; a workflow or
-judge-file edit lacking it stays `failure`). It approves nothing: `security-review` stays short of `success`, so
-`pr-gates` stays red, and the merge-queue run still refuses (DOR-4459).
+judge-file edit lacking it stays `failure`). `security-review` is a record, not a required check:
+**`pr-gates` decides**, and it passes on the cloud Security lens's passing `security-verdict` or on
+Security's signed review (DOR-5119). No PR waits for a label. Only PRs the cloud lens can't settle
+wait for Security's signed review: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles, edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. The bot comment that records each
+`security-review` change says `pr-gates` decides, first (Dorian, Nov 30).
 A stale label with no `hold`, or a label a bot added, still fails. A fully classified nonsensitive
 PR with no security-review status can pass read-only as "no security paths
 (computed)". The queue can do the same using `base...queuedHead`, never the current

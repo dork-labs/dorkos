@@ -67,7 +67,6 @@ import {
   chatAlreadyBound,
 } from './relay-problems.js';
 import { registerSettingRoutes } from './relay-adapter-setting-routes.js';
-import { registerAdapterListRoutes } from './relay-adapter-lists.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import { readActivityActor } from '../services/activity/activity-actor.js';
 import { bindingChanged, registerBindingWrites } from './relay-binding-step-up.js';
@@ -190,8 +189,8 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   const { adapterManager, traceStore, activity } = deps;
   const router = new Hono<ApiEnv>();
 
-  // The three lists, a page at a time (DOR-4982), before the `/:id` reads.
-  registerAdapterListRoutes(router, adapterManager);
+  // The lists and the `/:id` reads are capabilities the mount serves
+  // (`services/relay/setup-reads/`, DOR-4978).
 
   router.post('/adapters/reload', async (c) => {
     try {
@@ -201,12 +200,6 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
       logger.error('[relay] POST /adapters/reload failed', { err });
       return problem(c, 'internal_error', { detail: 'Couldn’t reload connections. Try again.' });
     }
-  });
-
-  router.get('/adapters/:id', (c) => {
-    const adapter = adapterManager.getAdapter(c.req.param('id'));
-    if (!adapter) return problem(c, 'not_found', { detail: CONNECTION_NOT_FOUND });
-    return c.json(adapter);
   });
 
   // Test, add and save: held for "Confirm it's you" when they hand a
@@ -245,7 +238,7 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
 
   registerEnableRoute(router, adapterManager);
 
-  router.post('/adapters/:id/disable', async (c) => {
+  router.delete('/adapters/:id/enabled', async (c) => {
     try {
       await adapterManager.disable(c.req.param('id'));
       return c.json({ ok: true });
@@ -279,14 +272,6 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   });
 
   // --- Binding Management Routes ---
-  router.get('/bindings/:id', (c) => {
-    const bindingStore = adapterManager.getBindingStore();
-    if (!bindingStore) return problem(c, 'temporarily_unavailable', { detail: BINDINGS_STARTING });
-    const binding = bindingStore.getById(c.req.param('id'));
-    if (!binding) return problem(c, 'not_found', { detail: BINDING_NOT_FOUND });
-    return c.json({ binding });
-  });
-
   const createBinding = async (c: Context<ApiEnv>): Promise<Response> => {
     const bindingStore = adapterManager.getBindingStore();
     if (!bindingStore) return problem(c, 'temporarily_unavailable', { detail: BINDINGS_STARTING });
@@ -344,11 +329,11 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   };
 
   /**
-   * Re-point an existing binding to a different agent (connection-scoping
-   * spec §Part 2 Move semantics) — the client's answer to "This chat reaches
-   * X. Move it to Y?" after a 409 above. Clears the binding's stale session
-   * mappings (created under the OLD agent's project) so the next inbound
-   * message starts fresh under the new one.
+   * Re-point an existing binding to a different agent (`PATCH /bindings/:id
+   * {agentId}`, spec §Part 2) — the answer to "This chat reaches X. Move it
+   * to Y?" after a 409 above. Clears the binding's stale session mappings
+   * (created under the OLD agent's project) so the next inbound message
+   * starts fresh under the new one.
    */
   const moveBinding = async (c: Context<ApiEnv>): Promise<Response> => {
     const bindingStore = adapterManager.getBindingStore();

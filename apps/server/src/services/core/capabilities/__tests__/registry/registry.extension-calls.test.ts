@@ -176,7 +176,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, a person’s four to-do writes and the credits answer', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and six handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -189,11 +189,36 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+      ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
       [
         'heartbeat.choose_triage_credits',
         'person-held',
         'put',
         '/api/heartbeats/triage-credits',
+        'person',
+      ],
+      ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
+      ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
+      [
+        'push.remove_subscription',
+        'handler-rules',
+        'delete',
+        '/api/push/subscriptions/{id}',
+        undefined,
+      ],
+      ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
+      [
+        'sessions.interrupt',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/interrupt',
+        'person',
+      ],
+      [
+        'sessions.stop_task',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/tasks/{taskId}/stop',
         'person',
       ],
       ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
@@ -206,6 +231,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         '/api/todo-promises/{id}/confirmation',
         'person',
       ],
+      ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
     ]);
   });
 });
@@ -301,6 +327,8 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       ['heartbeat.choose_triage_credits', 'account-owner'],
       ['mcp.add_global_server', 'front-door'],
       ['mcp.replace_global_server', 'front-door'],
+      ['program.create', 'front-door'],
+      ['program.update', 'front-door'],
     ]);
     expect(Object.fromEntries(declaring)).toEqual(Object.fromEntries(CONFIRM_FIRST_CAPABILITY_IDS));
   });

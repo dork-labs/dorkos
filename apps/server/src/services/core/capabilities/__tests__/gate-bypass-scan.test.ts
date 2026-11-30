@@ -119,7 +119,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // `approvedToRun` are all `operator-only` in `config-write-policy.ts` and
     // the extensions manager writes them straight through here — true, and by
     // design, but nothing anywhere could tell that from a check. The real
-    // defect that shape hides is at the DOOR: `POST /api/extensions/:id/enable`
+    // defect that shape hides is at the DOOR: `PUT /api/extensions/:id/enabled`
     // and `/disable` ran no bar at all, so an agent could flip an operator-only
     // setting through a plain HTTP call while the config route refused it the
     // same write. Exactly the DOR-1738 tunnel shape, one router over.
@@ -132,7 +132,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'configManager.set(',
     allowed: {
       'services/extensions/removal/extension-removal.ts':
-        'drops the "Not now" and on/off choice recorded for one extension id, only from removeExtension and forgetStaleApproval, whose only callers are POST /api/extensions/:id/remove and /:id/forget in routes/extensions-removal.ts: both run the id check and refusedNotAPerson (agents 403, other sites refused, pinned in extensions-load-approval.test.ts) before it, and each leaves a config.extension_updated Activity row; it only ever forgets (logConfigWrite: "removing an extension" / "forgetting the approval of an extension that is gone")',
+        'drops the "Not now" and on/off choice recorded for one extension id, only from removeExtension and forgetStaleApproval, whose only callers are DELETE /api/extensions/:id/installation and POST /:id/forget in routes/extensions-removal.ts: both run the id check and refusedNotAPerson (agents 403, other sites refused, pinned in extensions-load-approval.test.ts) before it, and each leaves a config.extension_updated Activity row; it only ever forgets (logConfigWrite: "removing an extension" / "forgetting the approval of an extension that is gone")',
       'services/extensions/pin/path-trust-edits.ts':
         'pins or unpins one path-trust approval from what the scan read, never from a caller: only the digest moves, on a copy already approved, and it follows the agent’s own level (logConfigWrite: "an extension following its agent")',
       'services/core/operator/config-patch.ts':
@@ -150,9 +150,9 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/tunnel.ts':
         'start/stop — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here; stop runs neither on purpose, because stopping only narrows exposure (DOR-1738)',
       'routes/remote-access.ts':
-        '`POST /api/remote-access/mode` with `off` writes `tunnel.enabled: false`, exactly as `POST /api/tunnel/stop` does, and only after the cookie, trusted-caller and local-caller bars; it only ever narrows (logConfigWrite: "turning remote access off")',
+        '`POST /api/remote-access/mode` with `off` writes `tunnel.enabled: false`, exactly as `DELETE /api/tunnel` does, and only after the cookie, trusted-caller and local-caller bars; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':
-        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `/api/tunnel/stop`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Wi-Fi access"',
+        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Wi-Fi access"',
       'routes/runtimes-doe-setup.ts':
         'PUT /api/runtimes/doe/inference writes only the fixed DorkOS inference metadata leaf after the loopback and refuseUnlessAccountOwner bars: identified agents and approval-token requesters are refused in every posture; under login an install-owner cookie is required. logConfigWrite records the before/after runtimes section as the DorkOS model setup. Moved with its routes from services/runtimes/connect/doe-setup-router.ts when they left Express (DOR-2802); the bars run on the request facts the Hono chain resolved, the same ones the Express pair carried',
       'services/core/agent-creator.ts':
@@ -344,8 +344,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'scaffolds an extension and turns it on in one step, which is the one path to `extensions.enabled` an agent can reach unaided',
     call: 'createExtension(',
     allowed: {
-      'services/runtimes/claude-code/mcp-tools/extension-create-tool.ts':
-        'the `create_extension` MCP tool, tier `act` (its handler, split from `extension-tools.ts`). Ungated, and safe ONLY because `scaffoldExtension` refuses an id taken in any root it writes to, and for an agent any id DorkOS knows (DOR-1507, DOR-3068) — so the id it enables is genuinely new, therefore never in `extensions.approvedToRun` unless the Trusted scaffold approval just wrote it for exactly that new folder and its files. Read the invalidation conditions above this entry before adding a second caller or a third scope',
+      'services/extensions/builder-tools/create-extension-tool.ts':
+        "the `create_extension` capability, tier `act`, gated by the registry under its old name (its handler, moved from Claude Code's folder in C9b). Ungated by its own handler, and safe ONLY because `scaffoldExtension` refuses an id taken in any root it writes to, and for an agent any id DorkOS knows (DOR-1507, DOR-3068) — so the id it enables is genuinely new, therefore never in `extensions.approvedToRun` unless the Trusted scaffold approval just wrote it for exactly that new folder and its files. Read the invalidation conditions above this entry before adding a second caller or a third scope",
       'services/extensions/extension-manager.ts': 'the definition itself',
     },
   },
@@ -737,7 +737,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/runtimes.ts':
         "two person bars on this router, each for a person in their own app. (1) `POST /claude-code/accounts/:id/probe`: checking an idle Claude account's usage (DOR-2381). Gated: the cookie bar under login, then this one, because the route starts the Claude binary in a registered account's folder; agents check usage with the `accounts_probe` MCP tool, which runs through the tool gate at the act tier. (2) `POST /claude-code/accounts/found/dismiss`: hiding a found Claude account folder, which writes the operator-only `runtimes.claudeCode.dismissedFolders`, so it runs both bars from `PATCH /api/config` for such a leaf, in the same order: the cookie bar under login, then this one. It writes only that fixed leaf (see its `configManager.setDot(` entry) and takes a JSON body, so a plain cross-site form POST cannot reach the write (it is refused at parsing)",
       'routes/tunnel.ts':
-        'a person turning Remote Access on in their own cockpit, which publishes this machine and writes `tunnel.enabled` (DOR-1738). Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because `tunnel.*` IS operator-only in config-write-policy and this route writes the flag straight through `configManager`, around the door that enforces that. `POST /api/tunnel/stop` deliberately runs neither bar and reaches no effect on this list: stopping only ever narrows exposure, and gating it stranded a running tunnel once already (DOR-574)',
+        'a person turning Remote Access on in their own cockpit, which publishes this machine and writes `tunnel.enabled` (DOR-1738). Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because `tunnel.*` IS operator-only in config-write-policy and this route writes the flag straight through `configManager`, around the door that enforces that. `DELETE /api/tunnel` deliberately runs neither bar and reaches no effect on this list: stopping only ever narrows exposure, and gating it stranded a running tunnel once already (DOR-574)',
       'routes/remote-access.ts':
         'a person starting DorkOS remote access setup or choosing a remote access mode on this computer (DOR-2086). Gated: the cookie bar under login, then this one, then `isLocalCaller` (a phone over a tunnel or managed access is not at this computer), then `canExpose` for anything managed. `POST /withdraw` runs the cookie, trusted-caller and local-caller bars but never `canExpose`, so it works with login or Cloud down; `POST /close` runs no bar on purpose: it only narrows',
       'routes/lan-access.ts':
@@ -846,7 +846,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'extensionManager.enable(',
     allowed: {
       'routes/extensions.ts':
-        "`POST /api/extensions/:id/enable`: waits for the owner to confirm it's them (DOR-4355)",
+        "`PUT /api/extensions/:id/enabled`: waits for the owner to confirm it's them (DOR-4355)",
       'services/marketplace/flows/install-plugin.ts':
         "the install flow; the person's install request is held at `POST /api/marketplace/packages/:name/install` (DOR-4355), an agent's asks on a card",
       'services/shapes/apply-shape.ts':
@@ -858,7 +858,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'approveToRun(',
     allowed: {
       'routes/extensions-approval.ts':
-        '`POST /api/extensions/:id/approve`: held in DOR-3648 (remote approval step-up), which merges first or in the same release',
+        '`PUT /api/extensions/:id/run-approval`: held in DOR-3648 (remote approval step-up), which merges first or in the same release',
       'services/extensions/groups/extension-approval-set.ts':
         '`POST /api/extensions/approve-set`: held in DOR-3648, which merges first or in the same release',
       'services/extensions/extension-manager.ts': 'the definition itself',
@@ -871,7 +871,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/relay-adapters.ts':
         "`POST /api/relay/bindings`: a route that starts looser than the defaults waits for the owner to confirm it's them (DOR-4355)",
       'routes/unclaimed-chats.ts':
-        "`POST /api/relay/unclaimed-chats/:id/claim`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
+        "`POST /api/relay/unclaimed-chats/:id/binding`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
     },
   },
   {
@@ -879,7 +879,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'moveToAgent(',
     allowed: {
       'routes/relay-adapters.ts':
-        "`POST /api/relay/bindings/:id/move`: always waits for the owner to confirm it's them (DOR-4355)",
+        "`PATCH /api/relay/bindings/:id` with `{ agentId }`: a move always waits for the owner to confirm it's them (DOR-4355)",
       'services/relay/binding-store.ts': 'the definition itself',
     },
   },

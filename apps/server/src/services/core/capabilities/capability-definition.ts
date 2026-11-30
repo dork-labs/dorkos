@@ -47,6 +47,7 @@ import type { GrantedApproval } from './tier-enforcement.js';
 import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
 import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-escalation.js';
 import type { LegacyGateActionId } from './declarations/gate-action.js';
+import type { CapabilityService } from './declarations/requires.js';
 
 /**
  * The service-dependency bag threaded into every capability's `invoke` at boot,
@@ -63,6 +64,11 @@ import type { LegacyGateActionId } from './declarations/gate-action.js';
 export interface CapabilityDeps {
   /** Structured logger threaded at boot; any capability may log through it. */
   logger: Logger;
+  /**
+   * Which services this server runs, read at call time (C9b): the one fact a
+   * capability's `requires` is decided by on every surface. Absent, none runs.
+   */
+  runningServices?: () => ReadonlySet<CapabilityService>;
 }
 
 /**
@@ -79,8 +85,16 @@ export interface CapabilityDeps {
  *   (`context.request.ownerProven` is false) and says so
  *   (`context.request.heldWifiOwner`), so the handler can give no more than its
  *   no-owner allowance.
+ * - `handler-rules`: a hand route that answered Wi-Fi on purpose, moved onto
+ *   the mount (DOR-4978). The mount lets the call through and the handler's
+ *   own Wi-Fi rules decide: no raise, no standing yes, the turn limit, no
+ *   reason on a held Deny, each read from `context.request.fromWifi` or
+ *   `context.request.wifiTurnHeld`. It grants nothing the hand route did not:
+ *   each moved route's reach and rules are pinned by method and path in
+ *   `http/hand-routes/wifi-reach.baseline.json`. Behind a caller bar it is the
+ *   only mode allowed, and only on the routes that baseline marks barred.
  */
-export type CapabilityWifiMode = 'lowers-power' | 'person-held';
+export type CapabilityWifiMode = 'lowers-power' | 'person-held' | 'handler-rules';
 
 /** A refusal status a capability's HTTP route may document on its own. */
 export type CapabilityHttpErrorStatus = 400 | 403 | 404 | 409 | 412 | 413 | 415 | 500 | 503;
@@ -366,6 +380,12 @@ export interface CapabilityDefinition<
    */
   gateActionId?: LegacyGateActionId;
   /**
+   * The services this capability needs running (`declarations/requires.ts`,
+   * C9b). When one is not, it is listed on no MCP server and in no catalog, and
+   * a call answers one named refusal. Only names on the closed list.
+   */
+  requires?: readonly CapabilityService[];
+  /**
    * Draw an inline CARD in the conversation this capability was called from
    * (DOR-1004) — a surface the person acts on, in the chat, instead of a link
    * pasted into the agent's reply.
@@ -524,10 +544,9 @@ export interface CapabilityDomain {
 }
 
 /**
- * A capability handler outcome that must surface to the MCP client as an
- * `isError` result. Carries the plain payload the handler produced (already the
- * structured `{ error, code, ... }` shape) so the transport adapter re-wraps it
- * verbatim.
+ * A capability handler outcome that must surface to the MCP client as an `isError` result. Carries
+ * the plain payload the handler produced (already the structured `{ error, code, ... }` shape) so
+ * the transport adapter re-wraps it verbatim.
  *
  * A capability's `invoke` throws this (via {@link unwrapMcpEnvelope}) instead of
  * returning it, so the registry's plain-data contract holds while the exact
@@ -543,6 +562,21 @@ export class CapabilityToolError extends Error {
     super('Capability invocation returned an error result.');
     this.name = 'CapabilityToolError';
   }
+}
+
+/**
+ * A capability result that is plain text, not JSON: the MCP adapters emit it as
+ * the one text block, word for word, as a hand tool that answered with text did
+ * (`get_extension_api`'s reference, C9b). A class, as {@link CapabilityToolError}
+ * is one, so no wire payload can claim to be one.
+ */
+export class CapabilityTextResult {
+  /**
+   * Wrap the text a capability answers with.
+   *
+   * @param text - The text, emitted as it is.
+   */
+  constructor(readonly text: string) {}
 }
 
 /**
@@ -599,3 +633,5 @@ export function isInvalidCursor(error: unknown): boolean {
 
 /** Seal server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`), for a handler to compare. */
 export { sealHeldState } from './declarations/held-state.js';
+/** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
+export { callerChatOf } from './context/caller-chat.js';

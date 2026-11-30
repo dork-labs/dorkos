@@ -57,7 +57,7 @@ afterEach(() => disconnect.splice(0).forEach((off) => off()));
 function stream(userId: string) {
   const send = vi.fn();
   const client: FanOutClient = { send, drop: vi.fn(), gone: false, bufferedBytes: 0 };
-  disconnect.push(eventFanOut.addClient(client, { kind: 'program', userId }));
+  disconnect.push(eventFanOut.addClient(client, { kind: 'program', userId, keyId: 'key-1' }));
   return send;
 }
 const rooms = {

@@ -4,30 +4,30 @@ The audit log is one append-only, hash-chained table, `audit_events`, that recor
 
 ## Where things live
 
-| Piece                            | File                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| Table, CHECK constraints         | `packages/db/src/schema/audit/audit-events.ts`                               |
-| Migration + the three triggers   | `packages/db/drizzle/20261006231015_audit_events.sql`                        |
-| Wire shapes                      | `packages/shared/src/audit-schemas.ts` (`@dorkos/shared/audit-schemas`)      |
-| The one writer                   | `apps/server/src/services/audit/audit-log.ts` (`AuditLog`)                   |
-| Canonical JSON for the hash      | `apps/server/src/services/audit/canonical-json.ts`                           |
-| Stable actor ids                 | `apps/server/src/services/audit/account-ids.ts` (`AccountIds`)               |
-| Activity → audit copy            | `apps/server/src/services/audit/activity-tee.ts`                             |
-| The `audit.*` capabilities       | `apps/server/src/services/audit/audit-capabilities.ts`                       |
-| `/api/audit` routes              | the capability mount, `apps/server/src/routes/capability-http.ts`            |
-| The one reader rule              | `apps/server/src/services/audit/visibility.ts` (`canRead`)                   |
-| Who may read a session           | `apps/server/src/services/audit/session-visibility.ts`                       |
-| The reader of an HTTP request    | `apps/server/src/routes/audit-reader.ts`                                     |
-| The `/api/sessions/:id` guard    | `apps/server/src/routes/session-read-guard.ts`                               |
-| Who may read a room turn         | `apps/server/src/services/rooms/session-bindings/room-session-visibility.ts` |
-| Audit rows as a reader sees them | `apps/server/src/services/audit/audit-session-scrub.ts`                      |
-| Secret sweep before hashing      | `apps/server/src/services/audit/audit-redaction.ts`                          |
+| Piece                            | File                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table, CHECK constraints         | `packages/db/src/schema/audit/audit-events.ts`                                                                                                          |
+| Migration + the three triggers   | `packages/db/drizzle/20261006231015_audit_events.sql`; rebuilt by `20261129095931_dor5313_audit_program_actor.sql`, triggers in `AUDIT_EVENTS_TRIGGERS` |
+| Wire shapes                      | `packages/shared/src/audit-schemas.ts` (`@dorkos/shared/audit-schemas`)                                                                                 |
+| The one writer                   | `apps/server/src/services/audit/audit-log.ts` (`AuditLog`)                                                                                              |
+| Canonical JSON for the hash      | `apps/server/src/services/audit/canonical-json.ts`                                                                                                      |
+| Stable actor ids                 | `apps/server/src/services/audit/account-ids.ts` (`AccountIds`)                                                                                          |
+| Activity → audit copy            | `apps/server/src/services/audit/activity-tee.ts`                                                                                                        |
+| The `audit.*` capabilities       | `apps/server/src/services/audit/audit-capabilities.ts`                                                                                                  |
+| `/api/audit` routes              | the capability mount, `apps/server/src/routes/capability-http.ts`                                                                                       |
+| The one reader rule              | `apps/server/src/services/audit/visibility.ts` (`canRead`)                                                                                              |
+| Who may read a session           | `apps/server/src/services/audit/session-visibility.ts`                                                                                                  |
+| The reader of an HTTP request    | `apps/server/src/routes/audit-reader.ts`                                                                                                                |
+| The `/api/sessions/:id` guard    | `apps/server/src/routes/session-read-guard.ts`                                                                                                          |
+| Who may read a room turn         | `apps/server/src/services/rooms/session-bindings/room-session-visibility.ts`                                                                            |
+| Audit rows as a reader sees them | `apps/server/src/services/audit/audit-session-scrub.ts`                                                                                                 |
+| Secret sweep before hashing      | `apps/server/src/services/audit/audit-redaction.ts`                                                                                                     |
 
 ## The invariants
 
 1. **Append-only, enforced by SQLite.** `BEFORE UPDATE` and `BEFORE DELETE` triggers abort. Never write a code path that updates or deletes an audit row; there is no prune.
 2. **The chain is enforced on insert.** A `BEFORE INSERT` trigger refuses a row whose `seq` is not `max + 1` or whose `prev_hash` is not the last row's `hash`. Only `AuditLog.record` computes those, inside one `IMMEDIATE` transaction. Do not insert into `audit_events` any other way.
-3. **The hash contract.** `hash = sha256(prev_hash + canonicalJson(hashInput(row)))`. `hashInput` lists every column except `hash`, keyed by SQL column name, with NULL as `null`. Adding a column to `hashInput` changes what every existing row hashes to, so `verify` would call the whole log tampered. A new column must leave old rows hashing exactly as before (for example, include its key only when it is not NULL), and a test must prove an old row still verifies.
+3. **The hash contract.** `hash = sha256(prev_hash + canonicalJson(hashInput(row)))`. `hashInput` lists every column except `hash`, keyed by SQL column name, with NULL as `null`. Adding a column to `hashInput` changes what every existing row hashes to, so `verify` would call the whole log tampered. A new column must leave old rows hashing exactly as before (for example, include its key only when it is not NULL, as `actor_program_id` is), and a test must prove an old row still verifies (`audit-program-rebuild.test.ts` does it for that column). A rebuild of the table drops the three triggers, so it must end with `AUDIT_EVENTS_TRIGGERS`, copied exactly; the same test holds every migration that makes the table to that.
 4. **Actors are stable ids.** Never record an agent's path or the word "You". Use `AccountIds`: an agent is its mesh ULID (read from the `agents` table, so it works before the mesh boots), an unregistered agent is `unregistered:<hash>`, the owner is their account id or `install:<install id>`.
 5. **Redaction is the writer's job.** `record` sweeps every free-text field for anything that looks like a password or key (known prefixes, long hex, JWTs, URL passwords, `name=value` and `"name": "value"` where the name says secret), empties any member whose name says secret, and empties the values of any `change` on a `SENSITIVE_CONFIG_KEYS` field or a field whose path names a secret. It is best effort, and it is linear: free text is cut to 16,000 characters before the sweep and every pattern is bounded, because a quadratic pattern let one long string block the server for seconds. A test pins that. Numbers and yes/no values are never blanked (`maxTokens: 4096` is a setting, not a secret). Pass raw values; do not pre-redact. Redaction is a net, not a licence: never put a secret's value in `summary`; write "used secret X".
 6. **`record` never throws.** It logs a warn and returns `undefined`, so a failing audit write cannot fail the action it records.
@@ -36,7 +36,7 @@ The audit log is one append-only, hash-chained table, `audit_events`, that recor
 
 `services/audit/audit-context.ts` carries the actor across one async chain (an `AsyncLocalStorage`, like `lib/dispatch-context.ts`). Deep writers call `recordAudit(...)` from `services/audit/audit-trail.ts`, which takes the actor, surface, session and credential from the scope and falls back to DorkOS itself. Three edges enter a scope:
 
-- `middleware/audit-actor.ts`, per request, after `sessionGate` and `resolveAgentIdentity`: the agent a token names (or `unidentified`), the account an API key or cookie proves, or the owner with login off.
+- `middleware/audit-actor.ts`, per request, after `sessionGate` and `resolveAgentIdentity`: the agent a token names (or `unidentified`), the program an API key is (kind `program`: the owner's account, the key's id as `programId`, the key's name), the account a cookie proves, a peer credential by its own name (kind `external`: "MCP override key", "Local MCP token", "Legacy MCP key"), or the owner with login off. A key is never recorded as its owner (spec `send-to-an-agent` §8.4).
 - `core/mcp-tool-gate.ts`, per allowed hand-registered tool call, in session always (the scope there would otherwise be the person whose message started the turn) and on `/mcp` when the call carries an identity.
 - `core/capabilities/registry.ts`, per invocation with an identity (`runAsAgent`).
 
@@ -48,7 +48,7 @@ The request scope is lazy: the actor and credential are read the first time some
 
 ## The request fallback
 
-`middleware/audit-request-fallback.ts`, mounted right after `auditActor`, records `http.<method>` (route pattern with ids as `:id`, outcome from the status; never body or query) for any mutating `/api` request that finished with nothing recorded under its scope. Every successful `AuditLog.record` marks its scope and every enclosing scope as recorded (`markAuditScopeRecorded`), so a request a choke point covered, even in a narrower agent scope, adds nothing. A precise choke point is always better than this line: when you see `http.*` rows for a route that matters, add one. Conversation is never recorded here (`CONVERSATION`: chat messages, queued-message edits, room entries, reactions, threads, message attachments): it is speech, not action, and a person's private chat must not surface as rows the space can read. Requests that change nothing (`/read`, `/preview`, `/check`, `/probe`, `/heartbeat`, devtools ingest, …) are listed in `NOT_ACTIONS`. A row keeps the route with only id-shaped segments masked, so non-id segments such as a package name or the NAME of a secret setting do appear; values never do, because the body and query are never read.
+`middleware/audit-request-fallback.ts`, mounted right after `auditActor`, records `http.<method>` (route pattern with ids as `:id`, outcome from the status; never body or query) for any mutating `/api` request that finished with nothing recorded under its scope. Every successful `AuditLog.record` marks its scope and every enclosing scope as recorded (`markAuditScopeRecorded`), so a request a choke point covered, even in a narrower agent scope, adds nothing. A precise choke point is always better than this line: when you see `http.*` rows for a route that matters, add one. Conversation is never recorded here (`CONVERSATION`: chat messages, queued-message edits, room entries, reactions, threads, message attachments): it is speech, not action, and a person's private chat must not surface as rows the space can read. Requests that change nothing (`/read`, `/preview`, `/check`, `/usage-checks`, `/heartbeat`, devtools ingest, …) are listed in `NOT_ACTIONS`. A row keeps the route with only id-shaped segments masked, so non-id segments such as a package name or the NAME of a secret setting do appear; values never do, because the body and query are never read.
 
 `recordAudit` does nothing before `initAuditTrail` (set by `wireAuditTrail` at startup), so a unit test that does not set one up is unaffected.
 

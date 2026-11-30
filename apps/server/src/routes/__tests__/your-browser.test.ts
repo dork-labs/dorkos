@@ -91,7 +91,8 @@ describe('Your browser metadata route', () => {
       const call = request(server).post('/api/your-browser/profile-scans').set('Host', 'localhost');
       if (caller === 'agent') call.set('X-DorkOS-Agent', '');
       if (caller === 'bearer') call.set('Authorization', 'Bearer not-a-person');
-      if (caller === 'api-key') user = { userId: 'user_owner', credential: 'api-key' };
+      if (caller === 'api-key')
+        user = { userId: 'user_owner', credential: 'api-key', credentialId: 'key-1' };
       if (caller === 'approval') call.set('X-DorkOS-Approval', 'not-a-person');
       if (caller === 'other-person') user = { userId: 'user_guest', credential: 'cookie' };
       if (caller === 'no-session') user = undefined;

@@ -5,9 +5,9 @@
  * | Capability                | Tool             | Path                              | What it answers                                  |
  * | ------------------------- | ---------------- | --------------------------------- | ------------------------------------------------ |
  * | `work-graph.agent_chats`  | `agent_chats`    | `GET /api/agents/{agentId}/chats` | Every chat this DorkOS bound to an agent, ended ones too |
- * | `work-graph.chat_tree`    | `chat_tree`      | `GET /api/sessions/{id}/tree`     | A chat's ancestors and the chats below it        |
+ * | `work-graph.chat_tree`    | `chat_tree`      | `GET /api/sessions/{sessionId}/tree`     | A chat's ancestors and the chats below it        |
  * | `work-graph.agent_work`   | `work_for_agent` | `GET /api/agents/{agentId}/work`  | The PRs and tickets an agent's chats are linked to |
- * | `work-graph.chat_work`    | `work_for_chat`  | `GET /api/sessions/{id}/work`     | The same, for a chat and the chats below it      |
+ * | `work-graph.chat_work`    | `work_for_chat`  | `GET /api/sessions/{sessionId}/work`     | The same, for a chat and the chats below it      |
  * | `work-graph.work_item_chats` | `work_item_chats` | `GET /api/work-items/chats?ref=` | The chats that claimed a ticket or PR, and when (DOR-4972) |
  *
  * **Doors that take a chat id (step 10's D13 census, PR #4460 §8.7):**
@@ -226,7 +226,11 @@ export function createWorkGraphReadDomain(ports: WorkGraphReadPorts): Capability
         output: ChatTreeSchema,
         surfaces: {
           mcp: { toolName: 'chat_tree', ...READ_TOOL, servers: [...READ_TOOL.servers] },
-          http: { method: 'get', path: '/api/sessions/{id}/tree', params: { id: 'chatId' } },
+          http: {
+            method: 'get',
+            path: '/api/sessions/{sessionId}/tree',
+            params: { sessionId: 'chatId' },
+          },
         },
         invoke: async (deps, input, context) => {
           const reader = ports.readerOf(requireAuditDeps(deps), context);
@@ -306,7 +310,11 @@ export function createWorkGraphReadDomain(ports: WorkGraphReadPorts): Capability
         output: WorkPageSchema,
         surfaces: {
           mcp: { toolName: 'work_for_chat', ...READ_TOOL, servers: [...READ_TOOL.servers] },
-          http: { method: 'get', path: '/api/sessions/{id}/work', params: { id: 'chatId' } },
+          http: {
+            method: 'get',
+            path: '/api/sessions/{sessionId}/work',
+            params: { sessionId: 'chatId' },
+          },
         },
         invoke: async (deps, input, context) => {
           const reader = ports.readerOf(requireAuditDeps(deps), context);

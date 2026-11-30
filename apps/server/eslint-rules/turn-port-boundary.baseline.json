@@ -58,7 +58,6 @@
     "src/services/rooms/reseat/seat-replacement.ts": 1,
     "src/services/rooms/room-trigger/claims.ts": 1,
     "src/services/rooms/room-trigger/failed-seat-recovery.ts": 1,
-    "src/services/rooms/room-turn-runner.ts": 2,
     "src/services/rooms/session-bindings/room-binding-transcripts.ts": 1,
     "src/services/rooms/session-bindings/room-session-convergence.ts": 1,
     "src/services/rooms/turn-guards/turn-waits.ts": 1,
@@ -85,7 +84,6 @@
     "src/services/tasks/sync/file-agent-level.ts": 2,
     "src/services/tasks/task-scheduler-service.ts": 1,
     "src/services/todos/todo-direct-chat.ts": 1,
-    "src/services/todos/todo-turn-wiring.ts": 1,
     "src/services/work-queue/work-queue-wiring.ts": 4
   }
 }

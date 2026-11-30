@@ -37,6 +37,7 @@ export * from './mock-connector-writes-back-transport.js';
 export * from './mock-remote-access.js';
 export * from './mock-todos.js';
 export * from './mock-global-mcp.js';
+export * from './mock-programs.js';
 export * from './runtime-conformance.js';
 export * from './runtime-conformance-session-list.js';
 export * from './runtime-guard-conformance.js';

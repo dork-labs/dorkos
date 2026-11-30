@@ -2,7 +2,8 @@
  * Projects: the git main checkouts this machine knows (spec
  * `flow-multiproject` §6.1).
  *
- * - `GET /api/projects` lists every known project whose folder exists. It
+ * - `GET /api/projects` lists every known project whose folder exists, a page
+ *   at a time (`cursor`, `limit`, `nextCursor`; DOR-4982). It
  *   answers the person, so it is not scoped the way `ctx.projects.list()` is
  *   for an extension.
  * - `GET /api/projects/lookup?cwd=` names the project a folder belongs to.
@@ -38,6 +39,8 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { readQuery } from '../http/request-query.js';
 import { assessPerson, PERSON_BAR_CROSS_SITE, type PersonBarCopy } from '../lib/http/person-bar.js';
 import { problem, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { answerPage } from '../lib/paging/hand-route-page.js';
+import { listPosition } from '../lib/paging/keyset-page.js';
 
 /** What `GET /api/projects/lookup` says when the caller is not a person. */
 const PROJECT_LOOKUP_BAR: PersonBarCopy = {
@@ -48,9 +51,19 @@ const PROJECT_LOOKUP_BAR: PersonBarCopy = {
 
 const router = new Hono<ApiEnv>();
 
+// A page at a time, A to Z by name as the list always came (DOR-4982). Every
+// reader sees the same projects, so the cursor is plain; the key is each
+// project's place in that order, so every page read in turn keeps it.
 router.get('/', async (c) => {
   try {
-    return c.json({ projects: await projectRegistry.list() });
+    return await answerPage(c, {
+      list: 'projects',
+      noun: 'projects',
+      read: async () =>
+        (await projectRegistry.list()).map((project, index) => ({ project, index })),
+      keyOf: ({ project, index }) => [listPosition(index), project.root],
+      show: ({ project }) => project,
+    });
   } catch (err) {
     logger.error('[projects] GET / failed', { err });
     return problem(c, 'internal_error', { detail: 'Couldn’t list projects. Try again.' });

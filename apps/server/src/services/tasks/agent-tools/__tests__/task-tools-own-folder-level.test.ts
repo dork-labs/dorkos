@@ -4,7 +4,7 @@
  * would be. The data folder is refused at every level, since no run could ever start there. The
  * level is the one the calling turn really ran at, read from the server's own turn record.
  */
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';

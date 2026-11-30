@@ -11,6 +11,7 @@
  * @module shared/project-schemas
  */
 import { z } from 'zod';
+import { nextCursorOutput } from './paging.js';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
@@ -52,8 +53,9 @@ export type ProjectInfo = z.infer<typeof ProjectInfoSchema>;
 /** Response body of `GET /api/projects`. */
 export const ProjectListResponseSchema = z
   .object({
-    /** Every known project whose folder exists, by name. */
+    /** One page of the known projects whose folder exists, by name. */
     projects: z.array(ProjectInfoSchema),
+    nextCursor: nextCursorOutput,
   })
   .openapi('ProjectListResponse');
 

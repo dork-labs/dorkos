@@ -328,7 +328,7 @@ export class TunnelManager extends EventEmitter {
 
   /**
    * Close the person's own tunnel only, leaving managed access alone — what
-   * `POST /api/tunnel/stop` does. Like {@link stop}, the local state is reset
+   * `DELETE /api/tunnel` does. Like {@link stop}, the local state is reset
    * even when ngrok fails to close, and the error still propagates.
    */
   stopOwnTunnel(): Promise<void> {

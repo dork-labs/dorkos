@@ -22,8 +22,12 @@ import {
   useMarketplaceRoutes,
   writePackageManifest,
 } from './marketplace.fixtures.js';
+import { useProgramKeys } from '../../../http/__tests__/program-keys.js';
 
 const h = useMarketplaceRoutes();
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
 
 describe('who reads', () => {
   it('lets an agent read the sources, cache, installs, updates and held-back packages', async () => {

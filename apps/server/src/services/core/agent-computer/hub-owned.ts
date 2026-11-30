@@ -88,6 +88,25 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['binding_delete', 'connections'],
 ]);
 
+/**
+ * The DorkOS account's reads (DOR-4978), refused on an agent computer whatever
+ * door they come through. The account is the hub's: the agent gate refuses
+ * `/api/cloud/*` (`./agent-gate.ts`), and these are the same reads reached
+ * through `POST /api/capabilities/{id}/invoke` or `dorkos call`.
+ */
+export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
+  'cloud.link_summary',
+  'cloud.plan',
+  'cloud.usage',
+  'cloud.nudge',
+  'cloud.offers',
+  'cloud.check_community_name',
+]);
+
+/** The sentence a refused account read carries. */
+const HUB_ACCOUNT_READ_MESSAGE =
+  'This is an agent computer. Its DorkOS account belongs to its hub.';
+
 /** The sentence a refused hub-owned action carries. */
 function hubOwnedMessage(what: string): string {
   return `This is an agent computer. Only its hub changes its ${what}.`;
@@ -104,6 +123,16 @@ export interface SealableAction {
 }
 
 /**
+ * Whether the member gate runs on this server (spec `member-checks` §5.3): on
+ * `computer` and `hub`, never on an agent computer, where the hub-owned refusal
+ * above already answers for the space and no space data lives. Read per call,
+ * beside {@link agentComputerActionRefusal}, by every caller of the gate.
+ */
+export function memberGateRuns(): boolean {
+  return !isAgentComputer();
+}
+
+/**
  * The refusal for an action on an agent computer, or `null` when it may go
  * on. Refused: every hub-owned action, and every `destructive` one, since
  * nobody there can approve it. Never approvable, so an agent does not ask
@@ -117,7 +146,8 @@ export interface SealableAction {
 export function agentComputerActionRefusal(action: SealableAction): TierDeniedPayload | null {
   if (!isAgentComputer()) return null;
   const what = HUB_OWNED_ACTIONS.get(action.id);
-  if (what === undefined && action.tier !== 'destructive') return null;
+  const accountRead = HUB_ACCOUNT_READS.has(action.id);
+  if (what === undefined && !accountRead && action.tier !== 'destructive') return null;
   return {
     status: 'denied',
     capabilityId: action.id,
@@ -125,8 +155,9 @@ export function agentComputerActionRefusal(action: SealableAction): TierDeniedPa
     tier: action.tier,
     reason: 'permission_blocked',
     approvable: false,
-    message:
-      what === undefined
+    message: accountRead
+      ? HUB_ACCOUNT_READ_MESSAGE
+      : what === undefined
         ? 'This is an agent computer. Nobody here can approve this, so it does not run.'
         : hubOwnedMessage(what),
   };

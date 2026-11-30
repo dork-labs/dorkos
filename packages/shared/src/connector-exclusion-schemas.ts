@@ -13,7 +13,7 @@
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
-import { nextCursorOutput } from './paging.js';
+import { nextCursorOutput, pageCursorInput, pageLimitInput } from './paging.js';
 
 extendZodWithOpenApiOnce();
 
@@ -109,23 +109,29 @@ export const ConnectorAccessChangeSchema = z
 /** One access change, as the person sees it. */
 export type ConnectorAccessChange = z.infer<typeof ConnectorAccessChangeSchema>;
 
-/** Access changes, newest first. */
+/** One page of access changes, newest first (`createdAt`, then id). */
 export const ConnectorAccessChangeListSchema = z
-  .object({ changes: z.array(ConnectorAccessChangeSchema) })
+  .object({ changes: z.array(ConnectorAccessChangeSchema), nextCursor: nextCursorOutput })
   .strict()
   .openapi('ConnectorAccessChangeList');
-/** Access changes, newest first. */
+/** One page of access changes, newest first (`createdAt`, then id). */
 export type ConnectorAccessChangeList = z.infer<typeof ConnectorAccessChangeListSchema>;
 
-/** Filters for the person's list of access changes. */
+/**
+ * Filters and page for the person's list of access changes. A cursor is bound
+ * to the filters it was given under.
+ */
 export const ConnectorAccessChangeListQuerySchema = z
   .object({
     connectionId: z.string().min(1).optional(),
     agentId: z.string().min(1).optional(),
-    limit: z.coerce.number().int().min(1).max(200).optional(),
+    cursor: pageCursorInput,
+    limit: pageLimitInput(),
   })
   .strict()
   .openapi('ConnectorAccessChangeListQuery');
+/** Filters and page for the person's list of access changes, as parsed. */
+export type ConnectorAccessChangeListQuery = z.infer<typeof ConnectorAccessChangeListQuerySchema>;
 
 /** What a person's Undo did. */
 export const ConnectorAccessChangeUndoSchema = z

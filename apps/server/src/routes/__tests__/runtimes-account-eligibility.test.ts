@@ -55,6 +55,7 @@ import { setAccountUsageStore } from '../../services/core/usage/current-usage-st
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const emit = vi.fn(async () => undefined);
 const server = listeningServer(accountRulesListener(emit));
@@ -112,6 +113,9 @@ function row(body: { accounts: Row[] }, id: string): Row {
   if (!found) throw new Error(`no row ${id}`);
   return found;
 }
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'fixture-token', keyId: 'key-fixture-token', userId: 'user-program' }]);
 
 describe('GET /api/runtimes/claude-code/account-eligibility — the launch it would make', () => {
   // Purpose: the picker's "Default" row names what the ladder will actually
@@ -209,8 +213,7 @@ describe('GET /api/runtimes/claude-code/account-eligibility', () => {
       const res = await request(server)
         .get('/api/runtimes/claude-code/account-eligibility')
         .set(header, value);
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('person_only');
+      expect([res.status, res.body.code]).toEqual([403, 'person_only']);
     }
   });
 
@@ -278,8 +281,7 @@ describe('PUT /api/runtimes/claude-code/project-accounts', () => {
     const res = await request(server)
       .put('/api/runtimes/claude-code/project-accounts')
       .send({ project: dotted, allow: ['work', 'ghost'] });
-    expect(res.status).toBe(400);
-    expect(res.body.code).toBe('invalid_request');
+    expect([res.status, res.body.code]).toEqual([400, 'invalid_request']);
     expect(state.sets).toBe(0);
     expect(emit).not.toHaveBeenCalled();
   });

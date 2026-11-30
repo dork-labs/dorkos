@@ -6,12 +6,12 @@ import {
   type BrowserBinding,
 } from '@dorkos/browser';
 import type { Db } from '@dorkos/db';
-import type { Auth } from '../../../../core/auth/index.js';
 import type { ConfigManager } from '../../../../core/config-manager.js';
 import type { createServerInventory } from '../server-inventory.js';
 import type { DestinationResolver } from '../../resolution.js';
 import {
   createLiveBrowserAuthority,
+  type BrowserPersonChecks,
   type PrivateWorkspaceBrowserGrant,
   type PrivateLiveNetworkPeer,
 } from './live-authority.js';
@@ -27,7 +27,7 @@ import type { OwnedListener } from '../transport.js';
 export function createPrivateLiveBrowserComposition(options: {
   scope: 'private-fixture';
   db: Db;
-  auth: Auth;
+  person: BrowserPersonChecks;
   config: Pick<ConfigManager, 'get' | 'onChange'>;
   inventory: ReturnType<typeof createServerInventory>;
   engineConfiguration: unknown;

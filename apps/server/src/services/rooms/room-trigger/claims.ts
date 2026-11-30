@@ -128,14 +128,27 @@ export function releaseClaim(
   // The turn that owned these messages is over, so their 👀 comes off: up to
   // the message it answered, never one that arrived later and still waits.
   // A turn about a room's start answered nothing, so it clears nothing (DOR-4619).
-  self.receipts.clearUpTo(
-    key,
-    isRoomStartAnchor(claim.entryId)
-      ? 0
-      : (self.deps.store.getEntryById(claim.roomId, claim.entryId)?.seq ?? Number.POSITIVE_INFINITY)
-  );
+  // A run back in line on a busy chat answered nothing yet either: it keeps
+  // its receipts while it waits (T10b).
+  if (outcome !== 'busy')
+    self.receipts.clearUpTo(
+      key,
+      isRoomStartAnchor(claim.entryId)
+        ? 0
+        : (self.deps.store.getEntryById(claim.roomId, claim.entryId)?.seq ??
+            Number.POSITIVE_INFINITY)
+    );
   const before = self.workingCount(claim.roomId);
   self.claimed.delete(key);
+  // A waiting run of this member let go while this claim was still held went
+  // back in line (`waiting-runs.ts`): it may go now. Only then, never on every
+  // release: a turn the computer sent back as busy would be handed straight
+  // back. Again a moment later, for a run whose start is still between the
+  // worker's lease and its return to the line, which a wake does not reach.
+  if (self.bounced.delete(key)) {
+    self.line?.wake();
+    setTimeout(() => self.line?.wake(), 0).unref?.();
+  }
   // Before the `done`, in the same block that stops the republish timer: an
   // armed trailing publish for a claim nobody holds is a `working` frame
   // landing AFTER the `done` that retired it, which is a lane that never
@@ -169,22 +182,11 @@ export function releaseClaim(
     clearInterval(self.republishing);
     self.republishing = null;
   }
-  // **The steer's other half, and it belongs exactly here** (RP8). Whatever
-  // this agent was asked while it was working has been held rather than
-  // refused, and this is the moment it can be answered. Hung off the one place
-  // every claim is released — the ordinary terminal, a late answer settling,
-  // and a halt all reach it — so there is no path that can forget to look. A
-  // halt has already dropped the room's collections by the time it gets here,
-  // which is why stopping a room does not answer the messages it was stopped
-  // over.
-  self.collector.resume(claim.roomId, claim.authorId);
-  // **And the cross-room half of it** (spec `room-hold-when-busy`). One agent
-  // is one working directory, so the rooms this agent was asked something in
-  // while it worked here have been waiting rather than being refused, and this
-  // is the moment they can run. Hung off the same one seam for the same reason:
-  // the ordinary terminal, a late answer settling, a failure and a halt all
-  // reach it, so a held message runs however the blocking turn ended.
-  self.resumeElsewhere(claim.agentPath);
+  // What this agent was asked while it worked, here or in its other rooms, is
+  // a waiting run (T10b): it goes when the run's slot frees, not here.
+  // An aside's slot, or the one a trigger's fresh chat at home took
+  // (`heardHandOver`): keyed by the dispatch, so a release that holds none is a no-op.
+  self.slots.release(claim.dispatchId);
   // A hand-off waiting on this seat, or on this agent's working tree, may run now (DOR-3397).
   // Not after a turn the runtime refused as busy: that turn freed nothing, and waking on it let
   // two waiting hand-offs wake each other with every refusal, ten times a second (DOR-3516).
@@ -301,14 +303,16 @@ export function disarmActivityFlush(self: RoomTriggerDispatcher, claim: ActiveCl
  *
  * Holds ride the same tick, and must: the client expires an indicator it has
  * not heard about for 30 s, so a hold that was not restated would blink off
- * the lane while it was still true. The tick runs whenever any claim exists,
- * and a hold cannot exist without one.
+ * the lane while it was still true. The tick runs whenever any claim exists;
+ * a hold whose blocking turn runs in another process is restated when its run
+ * is next met by admission.
  */
 export function republishPresence(self: RoomTriggerDispatcher): void {
-  // Before the re-state, so nothing that has outlived the room's patience is
-  // announced one more time on its way out.
-  self.expireHolds();
-  self.resumeFreedHolds();
+  // A raised `rooms.maxConcurrentTurnsPerAgent` frees a place with no turn
+  // ending: the beat lets the runs waiting on that agent go.
+  for (const agentPath of new Set([...self.held.values()].map((record) => record.agentPath))) {
+    self.wakeIfFree(agentPath);
+  }
   const rooms = new Set<string>();
   for (const claim of self.claimed.values()) {
     self.publishPresence(claim, claim.pastDeadline ? 'working_late' : 'working');

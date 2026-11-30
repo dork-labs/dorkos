@@ -26,14 +26,14 @@ describe('createTodoPromiseMethods', () => {
     let fetchMock = answer({ todoPromises: [] });
     await methods.listTodoPromises({ agentId: 'a b', state: 'open', to: 'me' });
     expect(sent(fetchMock)).toEqual({
-      url: '/api/todo-promises?agentId=a+b&state=open&to=me',
+      url: '/api/todo-promises?agentId=a+b&state=open&to=me&limit=200',
       method: 'GET',
       body: undefined,
     });
 
     fetchMock = answer({ todoPromises: [] });
     await methods.listTodoPromises({ agentId: '' });
-    expect(sent(fetchMock).url).toBe('/api/todo-promises');
+    expect(sent(fetchMock).url).toBe('/api/todo-promises?limit=200');
   });
 
   it('adds, changes and confirms a promise at its encoded id', async () => {

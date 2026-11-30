@@ -117,23 +117,6 @@ function buildStubDeps(): MarketplaceMcpDeps {
 }
 
 describe('marketplace MCP tools/list discovery', () => {
-  it(`registers all ${EXPECTED_TOOLS.length} marketplace tools on a real McpServer`, () => {
-    const server = new McpServer({ name: 'tools-list-smoke', version: '1.0.0' });
-    const deps = buildStubDeps();
-
-    registerMarketplaceTools(server, deps);
-
-    // Inspect the SDK's internal `_registeredTools` record. The MCP SDK uses
-    // this same record to respond to standard `tools/list` requests, so an
-    // entry being present here is equivalent to the tool being discoverable
-    // by an external MCP client (Claude Code, Cursor, Codex).
-    const registered = (server as unknown as RegisteredToolsContainer)._registeredTools;
-
-    for (const toolName of EXPECTED_TOOLS) {
-      expect(toolName in registered, `Expected tool '${toolName}' to be registered`).toBe(true);
-    }
-  });
-
   it('registers exactly the expected set with no stragglers from earlier suites', () => {
     const server = new McpServer({ name: 'tools-list-smoke', version: '1.0.0' });
     const deps = buildStubDeps();

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { formatRoomContext } from '../../../runtimes/shared/room-context-block.js';
-import { outcomeRunner, scriptedRunner } from '../room-test-harness.js';
+import { gatedRunner, outcomeRunner, settleUntil } from '../room-test-harness.js';
 
 import {
   ana,
@@ -149,17 +149,20 @@ describe('the room context a trigger derives', () => {
 
   describe('who is working right now', () => {
     it('names the other agent mid-turn, and never itself', async () => {
-      // Both are addressed by one message, so both hold a claim while either
-      // runs. Presence, not arbitration: neither waits for the other.
-      open({
-        agentPaths: ['/agents/ana', '/agents/bo'],
-        runner: scriptedRunner(() => null),
-      });
-      await say('is the build green?');
+      // Both are addressed by one message, so both work at once. Presence, not
+      // arbitration: neither waits for the other. The first turn let go names the
+      // other, whose run came due in the same moment and is about to claim; the
+      // second names the first, mid-turn.
+      const held = gatedRunner();
+      open({ agentPaths: ['/agents/ana', '/agents/bo'], runner: held });
+      service.post(room.id, { authorId: human, text: 'is the build green?' });
+      await settleUntil(() => held.turns.length === 2, 'both agents mid-turn');
 
       expect(contextFor(ana).working.map((agent) => agent.handle)).toEqual(['bo']);
       expect(contextFor(bo).working.map((agent) => agent.handle)).toEqual(['ana']);
       expect(contextFor(ana).working[0].since).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      held.releaseAll();
+      await service.triggersIdle();
     });
 
     it('is empty when nobody else is on it', async () => {

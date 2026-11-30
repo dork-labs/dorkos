@@ -8,6 +8,11 @@
  * with that setting off passes with nothing. Read per request, so changing the
  * setting needs no restart.
  *
+ * **A presented key is always checked** ({@link checkPresentedKey}, DOR-5313):
+ * on `/api/*`, a request carrying any program credential is a program in every
+ * posture, and passes only as one live `Authorization: Bearer` per-user key
+ * with no session beside it. Anything else is the same `401`.
+ *
  * ## Exemptions (always reach their handler; `./gated-paths.ts`)
  *
  * - **Non-API paths** — static SPA assets and `index.html`, so the login screen
@@ -57,7 +62,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import { logger } from '../../../lib/logger.js';
 // `getAuth` is a hoisted accessor called at request time, so this back-import to
 // the auth barrel (which re-exports this module) is a safe function-level cycle.
-import { getAuth } from './index.js';
+import { getAuth, readAuthDb } from './index.js';
 import type { RequestFacts } from '../../../http/request-facts.js';
 import { isGateExemptPath, isSessionGatedPath } from './gated-paths.js';
 import { gateAccessFor, type GateAccess } from './gate-policy.js';
@@ -76,6 +81,12 @@ import { inRestartWindow, sessionRecentlyEnded } from './sessions/live-connectio
 import { noteWifiSessionUsed } from './sessions/wifi-activity.js';
 import { personProofMatches } from './person-proof.js';
 import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
+import {
+  presentedCredential,
+  type CredentialHeaders,
+} from '../../../lib/http/program-credential.js';
+import { isLegacyMcpKey } from './programs/credential-marks.js';
+import { isProgramsOwnCall } from '../../../lib/http/program-call.js';
 
 /** The identity resolved from a request's credentials, set on the request as `c.var.user`. */
 export interface RequestUser {
@@ -94,8 +105,17 @@ export interface RequestUser {
    * that resolves an identity states which credential it verified.
    */
   credential: 'cookie' | 'api-key';
-  /** Stable Better Auth API-key record id, present only for an API-key credential. */
+  /**
+   * Stable Better Auth API-key record id. Every site that verifies a key sets
+   * it, and it is the program's own identity (spec `send-to-an-agent` §8.2):
+   * a key user without one is named as nobody, never by its owner's id.
+   */
   credentialId?: string;
+  /**
+   * Set when the key is the seeded legacy MCP key (`programs/credential-marks.ts`):
+   * a peer, never a program (spec `send-to-an-agent` §6.2).
+   */
+  readonly legacyMcpKey?: true;
   /** The Better Auth session id, present only for a cookie credential. */
   readonly sessionId?: string;
   /**
@@ -121,13 +141,11 @@ export interface VerifyRequestAuthOptions {
    * into a `0600` file and never inserted into the `apikey` table.
    *
    * Skips the API-key leg. It could not have matched, and asking anyway is not
-   * free: better-auth's apiKey plugin logs its own untagged, `error`-level
-   * `"Failed to validate API key: … Invalid API key."` from plugin internals
-   * before returning `{ valid: false }` — it does not throw, so the debug-level
-   * catch below never gets the chance to quiet it. Every JSON-RPC round trip to
-   * `/mcp` is a separate POST (`initialize`, `tools/list`, each `tools/call`),
-   * so on a default install that was roughly four bogus error lines per agent
-   * turn drowning real failures in the log.
+   * free: every JSON-RPC round trip to `/mcp` is a separate POST
+   * (`initialize`, `tools/list`, each `tools/call`), so on a default install
+   * that was roughly four wasted key lookups per agent turn. (The apiKey
+   * plugin's own `"Failed to validate API key: …"` line each one wrote is now
+   * dropped by the auth logger, `isBetterAuthKeyRefusal`.)
    *
    * The session-cookie leg still runs, so identity attribution is unchanged.
    */
@@ -199,26 +217,153 @@ export async function verifyRequestAuth(
   //    already established that this bearer is one of its own non-Better-Auth
   //    secrets (see `bearerIsNotAnApiKey`).
   const token = options.bearerIsNotAnApiKey ? null : extractBearerToken(req.headers.authorization);
-  if (token) {
-    try {
-      const result = await auth.api.verifyApiKey({ body: { key: token } });
-      // The apiKey plugin stores the owning user id in `referenceId`. Require it
-      // to be non-empty: a valid key must resolve to an owner, never `''`.
-      if (result.valid && result.key?.referenceId) {
-        return {
-          userId: result.key.referenceId,
-          credential: 'api-key',
-          credentialId: result.key.id,
-        };
-      }
-    } catch (error) {
-      logger.debug('[Auth] API key verification failed', {
-        error: error instanceof Error ? error.message : String(error),
-      });
+  return token ? verifyApiKeyBearer(token, isProgramsOwnCall(req.headers)) : null;
+}
+
+/** Who hears that a program's key just verified. */
+let programVerifiedListener: ((keyId: string) => void) | null = null;
+
+/**
+ * Hear every time a program makes a call with its verified key, on any surface
+ * that verifies one (the session gate, a stream upgrade, `/mcp`): a program's
+ * claims on work stay alive while it calls (DOR-5463). Only the program's own
+ * calls count, by the rule `context.caller` follows (`isProgramsOwnCall`): a
+ * request with an agent's token is that agent, and an approval retry has no
+ * caller, whatever key rides beside either. Set once at boot. Never the seeded
+ * legacy MCP key, which is a peer, and never the key itself: only its record
+ * id. A listener's failure never fails the request.
+ *
+ * @param listener - Called with the key's record id.
+ * @returns A function that removes it, if it is still the one set.
+ */
+export function onProgramKeyVerified(listener: (keyId: string) => void): () => void {
+  programVerifiedListener = listener;
+  return () => {
+    if (programVerifiedListener === listener) programVerifiedListener = null;
+  };
+}
+
+/** Tell the listener a program's key verified, swallowing anything it throws. */
+function noteProgramVerified(keyId: string): void {
+  try {
+    programVerifiedListener?.(keyId);
+  } catch (error) {
+    logger.warn('[Auth] Could not note a program call', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+}
+
+/**
+ * Verify one bearer as a live per-user API key: known, enabled, not expired,
+ * and owned by an account. Read from the store on every call, so a key revoked
+ * a moment ago is refused on its next request.
+ *
+ * @param token - The bearer's value.
+ * @param programsOwnCall - Whether the request's caller is the program itself
+ *   (`isProgramsOwnCall`), so the call keeps its claims alive.
+ * @returns The program it names, or `null`. Never throws.
+ */
+async function verifyApiKeyBearer(
+  token: string,
+  programsOwnCall: boolean
+): Promise<RequestUser | null> {
+  const auth = getAuth();
+  if (!auth) return null;
+  try {
+    const result = await auth.api.verifyApiKey({ body: { key: token } });
+    // The apiKey plugin stores the owning user id in `referenceId`. Require it
+    // to be non-empty: a valid key must resolve to an owner, never `''`.
+    if (result.valid && result.key?.referenceId) {
+      const db = readAuthDb();
+      const legacy = db !== undefined && isLegacyMcpKey(db, result.key.id);
+      if (!legacy && programsOwnCall) noteProgramVerified(result.key.id);
+      return {
+        userId: result.key.referenceId,
+        credential: 'api-key',
+        credentialId: result.key.id,
+        ...(legacy ? { legacyMcpKey: true as const } : {}),
+      };
+    }
+  } catch (error) {
+    // Never the plugin's own words: they could say why, which no caller may learn.
+    logger.debug('[Auth] API key verification failed', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+  return null;
+}
+
+/** Why a presented key was refused, for the log only. Never in an answer. */
+export type PresentedKeyRefusal =
+  /** Not one bearer key: another scheme, `x-api-key`, a malformed value. */
+  | 'not-one-bearer'
+  /** More than one `Authorization` header. */
+  | 'two-authorizations'
+  /** A signed-in session rode beside the key. */
+  | 'session-and-key'
+  /** The key is unknown, revoked, disabled, expired or malformed. */
+  | 'not-verified';
+
+/** What {@link checkPresentedKey} decided. */
+export type PresentedKeyOutcome =
+  /** The request carries no DorkOS credential: the gate decides as before. */
+  | { readonly kind: 'none' }
+  /** One live per-user key: the program it names. */
+  | { readonly kind: 'program'; readonly user: RequestUser }
+  /** Refused, `401`. */
+  | { readonly kind: 'refused'; readonly reason: PresentedKeyRefusal };
+
+/** A request's facts as the presented-key check reads them, raw headers included. */
+export type PresentedKeyRequest = Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'> &
+  Pick<CredentialHeaders, 'rawHeaders'>;
+
+/**
+ * Check the key a request presents, in every posture (DOR-5313, spec
+ * `send-to-an-agent` §6.2, Security t1j).
+ *
+ * What a request presents is {@link presentedCredential}'s answer, the one
+ * rule (`lib/http/program-credential.ts`): a Bearer key, in any case, must
+ * verify; a tunnel's Basic auth is no credential at all; anything else is
+ * refused. A key must also come with no signed-in session beside it (a cookie
+ * and a key are two callers in one request). Before this, a person at this
+ * computer who does not ask passed with nothing, and a key riding along was
+ * never read, so a script with a revoked key acted as the person.
+ *
+ * Every failure answers the same `401`, so no answer tells an unknown key from
+ * a revoked one, and is logged by its code alone. `/mcp` is not decided here:
+ * its own authorizer (`middleware/mcp-auth.ts`) takes its own credentials.
+ *
+ * @param request - The request's headers, raw headers, TCP peer and listener.
+ * @param options - Whether a write must see the server's own session row.
+ * @returns See {@link PresentedKeyOutcome}.
+ */
+export async function checkPresentedKey(
+  request: PresentedKeyRequest,
+  options: Pick<VerifyRequestAuthOptions, 'sessionFreshness'> = {}
+): Promise<PresentedKeyOutcome> {
+  const outcome = await decidePresentedKey(request, options);
+  if (outcome.kind === 'refused') {
+    logger.debug('[Auth] A presented key was refused', { code: outcome.reason });
+  }
+  return outcome;
+}
+
+async function decidePresentedKey(
+  request: PresentedKeyRequest,
+  options: Pick<VerifyRequestAuthOptions, 'sessionFreshness'>
+): Promise<PresentedKeyOutcome> {
+  const presented = presentedCredential(request);
+  if (presented.kind === 'none') return { kind: 'none' };
+  if (presented.kind === 'refused') return { kind: 'refused', reason: presented.reason };
+  const auth = getAuth();
+  if (auth && mayCarrySessionCookie(request.headers.cookie ?? '')) {
+    if (await verifySessionCookie(auth, request, options)) {
+      return { kind: 'refused', reason: 'session-and-key' };
     }
   }
-
-  return null;
+  const user = await verifyApiKeyBearer(presented.token, isProgramsOwnCall(request.headers));
+  return user ? { kind: 'program', user } : { kind: 'refused', reason: 'not-verified' };
 }
 
 /** The body of the session gate's `401`. */
@@ -269,14 +414,15 @@ export type SessionGateDecision =
  *
  * @param method - The request method.
  * @param path - The path the chain's router matches, without the query string.
- * @param request - The request's facts: headers, TCP peer and ingress.
+ * @param request - The request's facts: headers (raw ones too, to count a
+ *   repeated `Authorization`), TCP peer and ingress.
  * @param access - What the request needs; computed from `request` when omitted.
  * @returns The decision.
  */
 export async function decideSessionGate(
   method: string,
   path: string,
-  request: Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>,
+  request: PresentedKeyRequest,
   access: GateAccess = gateAccessFor(request)
 ): Promise<SessionGateDecision> {
   // Normalize case before the gate checks. The router matches case-sensitively
@@ -304,6 +450,15 @@ export async function decideSessionGate(
   // A signed cache may outlive a revoked session. Writes must observe the current
   // server row; GET/HEAD/OPTIONS keep the existing cache behavior for stream reads.
   const readOnly = ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
+  const freshness = readOnly ? {} : { sessionFreshness: 'server-store' as const };
+
+  // A presented key is a program in every posture, and must verify
+  // (`checkPresentedKey`). A path that takes credentials of its own keeps them.
+  if (!takesItsOwnCredentials(lowered)) {
+    const presented = await checkPresentedKey(request, freshness);
+    if (presented.kind === 'refused') return { allowed: false };
+    if (presented.kind === 'program') return { allowed: true, user: presented.user };
+  }
 
   if (access === 'open') {
     // An open request passes with or without a session, but one it carries
@@ -313,21 +468,44 @@ export async function decideSessionGate(
     // every other port on this computer (`./person-proof.ts`).
     const auth = getAuth();
     if (!auth || !mayCarrySessionCookie(request.headers.cookie ?? '')) return { allowed: true };
-    const user = await verifySessionCookie(
-      auth,
-      request,
-      readOnly ? {} : { sessionFreshness: 'server-store' }
-    );
+    const user = await verifySessionCookie(auth, request, freshness);
     const proved =
       user?.sessionId !== undefined &&
       (await personProofMatches(user.sessionId, request.headers[PERSON_PROOF_HEADER]));
     return proved ? { allowed: true, user } : { allowed: true };
   }
-  const user = await verifyRequestAuth(
-    request,
-    readOnly ? {} : { sessionFreshness: 'server-store' }
-  );
+  const user = await verifyRequestAuth(request, freshness);
   return user ? { allowed: true, user } : { allowed: false };
+}
+
+/**
+ * The test-mode stand-ins for outside services that take bearers of their own:
+ * the mock OAuth-protected MCP server's tokens (`routes/mock-mcp-oauth-server.ts`)
+ * and the fake Cloud's inference stream, called with the fake token
+ * (`startup/test-composition/compose-test-cloud.ts`). Mounted only in test
+ * mode; anywhere else the path answers `404`.
+ */
+export const TEST_SERVICES_WITH_OWN_BEARERS: readonly string[] = [
+  '/api/test/mcp-oauth',
+  '/api/test/fake-inference',
+];
+
+/**
+ * Whether a lowercased path takes credentials of its own, which are not
+ * per-user keys: the outside MCP endpoint (its authorizer, `mcp-auth.ts`,
+ * accepts the override key and the local token), and
+ * {@link TEST_SERVICES_WITH_OWN_BEARERS}. The gate decides these as it did
+ * before DOR-5313.
+ */
+function takesItsOwnCredentials(lowered: string): boolean {
+  return (
+    lowered === '/mcp' ||
+    lowered.startsWith('/mcp/') ||
+    // On a path segment boundary: `/api/test/mcp-oauth-x` is not one of them.
+    TEST_SERVICES_WITH_OWN_BEARERS.some(
+      (prefix) => lowered === prefix || lowered.startsWith(`${prefix}/`)
+    )
+  );
 }
 
 /**

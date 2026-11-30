@@ -144,7 +144,7 @@ describe('an app whose only new thing is places keeps running (DOR-4282, option 
       name: 'Flow',
       contributions: { 'right-panel': true, pages: true, dialog: true },
     });
-    const first = await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+    const first = await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
     expect(first.status).toBe(200);
     approvedOnly(['right-panel']);
     await h.queue.sync();
@@ -156,7 +156,7 @@ describe('an app whose only new thing is places keeps running (DOR-4282, option 
     expect(row).toMatchObject({ id: EXT_ID, placesOnly: true, changedFiles: null });
     expect((row.added as { slots?: string[] }).slots).toEqual(['dialog', 'pages']);
 
-    const again = await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+    const again = await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
     expect(again.status).toBe(200);
     await h.queue.sync();
     expect(await pending()).toEqual([]);
@@ -173,7 +173,7 @@ describe('an app whose only new thing is places keeps running (DOR-4282, option 
       name: 'Flow',
       contributions: { 'right-panel': true, pages: true },
     });
-    await request(server).post(`/api/extensions/${EXT_ID}/approve`).send(card());
+    await request(server).put(`/api/extensions/${EXT_ID}/run-approval`).send(card());
     approvedOnly(['right-panel']);
     await h.queue.sync();
     const [row] = await pending();

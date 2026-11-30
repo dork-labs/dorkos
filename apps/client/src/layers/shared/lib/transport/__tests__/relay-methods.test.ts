@@ -19,10 +19,22 @@ describe('createRelayMethods', () => {
       [
         () => methods.moveBinding('b 1/x', 'agent-2'),
         {
-          url: '/api/relay/bindings/b%201%2Fx/move',
-          method: 'POST',
+          url: '/api/relay/bindings/b%201%2Fx',
+          method: 'PATCH',
           body: '{"agentId":"agent-2"}',
         },
+      ],
+      [
+        () => methods.updateBinding('b1', { label: 'Ops' }),
+        { url: '/api/relay/bindings/b1', method: 'PATCH', body: '{"label":"Ops"}' },
+      ],
+      [
+        () => methods.toggleRelayAdapter('tg', true),
+        { url: '/api/relay/adapters/tg/enabled', method: 'PUT', body: undefined },
+      ],
+      [
+        () => methods.toggleRelayAdapter('tg', false),
+        { url: '/api/relay/adapters/tg/enabled', method: 'DELETE', body: undefined },
       ],
       [
         () => methods.listUnclaimedChats(),
@@ -35,7 +47,7 @@ describe('createRelayMethods', () => {
       [
         () => methods.claimUnclaimedChat('c/1', { agentId: 'agent-2', label: 'Ops', bridge: true }),
         {
-          url: '/api/relay/unclaimed-chats/c%2F1/claim',
+          url: '/api/relay/unclaimed-chats/c%2F1/binding',
           method: 'POST',
           body: '{"agentId":"agent-2","label":"Ops","bridge":true}',
         },

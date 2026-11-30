@@ -7,9 +7,9 @@
  *
  * @module startup/steps/capabilities
  */
-import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
-import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
+import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
@@ -41,6 +41,7 @@ import {
 import {
   AgentIdentitySnapshotPrincipalPort,
   startConnectorRuntimeMcpListener,
+  agentRuntimeCallerFacts,
   createAgentRuntimeMcpServer,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
@@ -56,7 +57,7 @@ import { getExtensionConnectionServices } from '../../services/connectors/extens
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
 import { env } from '../../env.js';
-import { workGraphCapabilityDeps } from './work-graph.js';
+import { chatTurnCapabilityDeps } from './work-graph.js';
 import { createDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-probe.js';
 import { configureDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-scenario.js';
 import type {
@@ -75,14 +76,19 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { wirePrograms } from '../programs.js';
 import {
   connectionOwnerDepsFor,
   type ConnectionOwnerServices,
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
+import { captureClientError } from '../../services/core/error-reporter.js';
+import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
+import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
+import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import {
   projectComputerPlacement,
   projectComputerPlacementById,
@@ -112,6 +118,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   todoPromises: WireSessionServicesResult['todoPromises'];
   workQueue: WireSessionServicesResult['workQueue'];
   workClaims: WireSessionServicesResult['workClaims'];
+  programClaims: WireSessionServicesResult['programClaims'];
   activityService: WireCoreStoresResult['activityService'];
   roomStore: WireRoomsResult['roomStore'];
   approvalService: WireConnectorEventsAndApprovalsResult['approvalService'];
@@ -156,6 +163,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     todoPromises,
     workQueue,
     workClaims,
+    programClaims,
     activityService,
     roomStore,
     approvalService,
@@ -185,36 +193,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // made by an agent that presented an identity token (spec `agent-trust`
   // §3.1). Unattributed calls write nothing, so the no-token path is unchanged.
   //
-  // The MCP-server-management domain (spec `mcp-server-management` §5): the
-  // eight `mcp.*` verbs over the same service the injection factory reads, so a
-  // server added through the gated capability is what the next session injects.
-  // Built here (not inline) so `meshCore` narrows for the fallback closure.
-  // Present only when meshCore initialized (the service needs the agent registry
-  // to resolve workspace paths). `resolveDiscoveredFallback` backs `mcp.import`
-  // when a workspace `.mcp.json` cannot resolve a name: the agent's own runtime
-  // may hold an already-captured connection from a prior turn (claude-code's
-  // cache). Resolved lazily and only on the file miss, so it never runs for the
-  // common `.mcp.json` case.
-  let mcpDeps: McpCapabilityDeps | undefined;
-  if (refs.agentMcpServerService && refs.meshCore) {
-    const agentRegistry = refs.meshCore.agentRegistry;
-    mcpDeps = {
-      service: refs.agentMcpServerService,
-      agents: agentRegistry,
-      // The OAuth engine backing `mcp.signin`/`mcp.poll_signin` (DOR-942); the
-      // same instance the injection token provider reads and the callback route
-      // completes into.
-      ...(refs.agentMcpOAuthService && { oauth: refs.agentMcpOAuthService }),
-      resolveDiscoveredFallback: (agentId: string, name: string) => {
-        const agent = agentRegistry.get(agentId);
-        if (!agent) return null;
-        const runtime = runtimeRegistry.has(agent.runtime)
-          ? runtimeRegistry.get(agent.runtime)
-          : runtimeRegistry.getDefault();
-        return runtime.getMcpServerConfig?.(agent.projectPath, name) ?? null;
-      },
-    };
-  }
+  // The MCP-server-management domain's deps: `capability-wiring/mcp-capability-deps.ts`.
+  const mcpDeps = mcpCapabilityDepsOf(refs);
   refs.capabilityRegistry = composeDorkOsCapabilityRegistry(
     {
       logger,
@@ -230,6 +210,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       permissionService,
       // The Activity feed is on every server, whatever runtimes started.
       activityDeps: { activityService },
+      // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
+      ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
+      // The push devices, on `/api/push/subscriptions` (DOR-4978).
+      ...(deps.push && { pushDoorDeps: { subscriptions: deps.push.subscriptions } }),
+      // The app's crash reports and the dev-server port check, on every server (DOR-4978).
+      clientErrorDeps: { capture: captureClientError },
+      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
@@ -267,6 +254,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
+      // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
+      // `program.revoke` and `wirePrograms`: `session/claims/__tests__/program-claim-doors.test.ts`.
+      ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
       connectionOwnerDeps: connectionOwnerDepsFor(
@@ -276,6 +267,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ),
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
+      ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
       // agent has in the rooms it belongs to. The SAME service instances the
       // REST routes and the trigger dispatcher hold — one set of membership
@@ -338,7 +330,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,
-      workGraphDeps: workGraphCapabilityDeps(() => refs.meshCore),
+      // A program's claims on work, behind the program bar (DOR-5463).
+      programClaimDeps: programClaims.capabilityDeps,
+      ...chatTurnCapabilityDeps(() => refs.meshCore),
       sessionCompactionDeps: {
         compaction: new AgentCompactionService({
           resolveRuntime: (sessionId: string) => runtimeRegistry.resolveForSession(sessionId),
@@ -466,9 +460,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         if (!identity) return null;
         // What a Blocked permission hides from this agent (spec
         // `agent-permissions` D15), read fresh for this turn.
-        const visibility = await resolveToolVisibilityFor(identity.agentPath, {
-          inactive: Boolean(identity.inactive),
-        });
+        // And what its level refuses (member-checks §7.4), for the facts its calls carry.
+        const visibility = await resolveToolVisibilityFor(
+          identity.agentPath,
+          { inactive: Boolean(identity.inactive) },
+          agentRuntimeCallerFacts(principal, identity)
+        );
         // A runtime that cannot summarize on request is not offered the tool
         // that asks it to (DOR-2732).
         const claims = principal.claims;
@@ -479,11 +476,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 .find((runtime) => runtime.type === claims.runtime)
                 ?.getCapabilities()
             : undefined;
-        // The tasks tools stay with Claude Code and the external server until C12d shows
-        // them here, whatever runtime is asking (C9a).
+        // Converted tools stay off this listener until their C12 step (C9a, C9b).
         const hidden = new Set([
           ...visibility.hiddenToolNames,
-          ...TASKS_AGENT_TOOL_NAMES,
+          ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);

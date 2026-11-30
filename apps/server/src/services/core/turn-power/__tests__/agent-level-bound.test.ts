@@ -38,7 +38,8 @@ import {
   turnPermissionMode,
 } from '../../../runtimes/claude-code/turn-permission.js';
 import { choseFullAutonomy, resetChosenTurns } from '../full-autonomy.js';
-import { getAccountTools } from '../../../runtimes/claude-code/mcp-tools/account-tools.js';
+import { runAccountsUsage } from '../../operator/agent-tools/account-tools.js';
+import { createCoreToolReach } from '../../../../startup/agent-tool-reach/core-tool-reach.js';
 import {
   registerTestHomes,
   clearTestHomes,
@@ -447,13 +448,11 @@ describe('an agent’s level bounds every turn it starts (DOR-3175)', () => {
       ).toBe(false);
       expect(choseFullAutonomy('seat-lwp')).toBe(false);
       // So what a marked turn may do only at Full is refused again: the account usage read.
-      const usage = getAccountTools({} as never, () => ({
+      const usage = await runAccountsUsage({ coreReach: createCoreToolReach() } as never, () => ({
         sessionId: 'seat-lwp',
         agentPath: ANA,
-      })).find((t) => (t as { name: string }).name === 'accounts_usage') as unknown as {
-        handler: (args: object, extra: unknown) => Promise<{ content: { text: string }[] }>;
-      };
-      expect((await usage.handler({}, {})).content[0]!.text).toContain('MARKED_TURN');
+      }));
+      expect(usage.content[0]!.text).toContain('MARKED_TURN');
       resetChosenTurns();
     });
 

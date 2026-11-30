@@ -77,7 +77,8 @@ describe('POST /api/tasks/:id/trigger', () => {
   let active: Task;
   let parked: Task;
   let scheduler: TaskSchedulerService;
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
 
   beforeEach(() => {
     state.authEnabled = false;

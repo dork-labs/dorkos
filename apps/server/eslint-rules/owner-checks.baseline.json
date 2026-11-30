@@ -182,7 +182,7 @@
       ]
     },
     "services/browser/egress/broker/live/live-authority.ts": {
-      "findOwnerAccount": [
+      "ownerAccount": [
         {
           "class": "d",
           "n": 1,
@@ -507,7 +507,7 @@
       "owner": [
         {
           "class": "e",
-          "n": 2,
+          "n": 1,
           "reason": "who is calling, or names the owner: the audit actor for the owner"
         }
       ]
@@ -944,15 +944,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: managed remote access"
-        }
-      ]
-    },
-    "routes/room-caller.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: resolve the room caller as owner"
         }
       ]
     },
@@ -1559,15 +1550,6 @@
           "class": "e",
           "n": 5,
           "reason": "who is calling, or names the owner: room authority (view/post/seed)"
-        }
-      ]
-    },
-    "services/rooms/service/room-caller-author.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: caller author"
         }
       ]
     },

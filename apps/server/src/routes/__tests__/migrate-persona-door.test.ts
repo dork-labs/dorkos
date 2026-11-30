@@ -26,6 +26,7 @@ import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../services/core/agent-identity/__tests__/agent-home-fixture.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const target = swappableServer();
 let root: string;
@@ -77,6 +78,9 @@ afterEach(() => {
   clearTestHomes();
   rmSync(root, { recursive: true, force: true });
 });
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
 
 describe('POST /api/agents/current/migrate-persona', () => {
   it('refuses an agent, even for its own home, and a program, writing nothing', async () => {

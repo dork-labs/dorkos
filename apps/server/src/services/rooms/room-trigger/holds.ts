@@ -1,25 +1,21 @@
 /**
- * Messages waiting on an agent that is busy elsewhere: the held indicator,
- * re-arming, expiry, and the retries that run when the agent is free.
- *
- * Split out of `room-trigger.ts` without changing a line of logic. Each function
- * here is the body of a {@link RoomTriggerDispatcher} method of the same name,
- * which delegates to it with itself as `self`.
+ * Messages waiting on an agent that is busy elsewhere: the held indicator, and
+ * the room's lines when a waiting run is given up on. From T10b a held message
+ * is a waiting run (`waiting-runs.ts`): its wait, its expiry and its start are
+ * the turn port's, and there is no retry. Each function here is the body of a
+ * {@link RoomTriggerDispatcher} method of the same name, which delegates to it
+ * with itself as `self`.
  *
  * @module server/services/rooms/room-trigger/holds
  */
-import type { Room, RoomEntry, RoomHeldBehind } from '@dorkos/shared/room-schemas';
+import type { Room, RoomHeldBehind } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
-import {
-  agentKey,
-  type ClaimBusy,
-  type HeldRecord,
-  type HoldEnd,
-  type TriggerTarget,
-} from '../room-claims.js';
-import { toAuthorRef } from '../author-registry.js';
+import type { RoomHold } from '../../runs/index.js';
+import { agentKey, type HeldRecord, type HoldEnd } from '../room-claims.js';
 import { type RoomCollection } from '../room-collect.js';
+import type { SlotBusy } from '../limits/room-slots.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
+import { collectionOf, withdrawWaiting } from './waiting-runs.js';
 
 /**
  * Record that this room's message is waiting behind a turn somewhere else, and
@@ -45,7 +41,7 @@ export function noteHold(
   authorId: string,
   agentPath: string,
   entryId: string,
-  busy: ClaimBusy
+  busy: SlotBusy
 ): void {
   const key = agentKey(roomId, authorId);
   const open = self.held.get(key);
@@ -100,16 +96,25 @@ export function restateSiblingHolds(self: RoomTriggerDispatcher, record: HeldRec
  * **It writes no notice, whatever the reason**, and each reason has a durable
  * sibling written by the path that caused it: `started` is the turn itself,
  * `halted` is the room-wide `halted` line, `refused` is the guard's or the
- * budget's own notice, and `expired` is the one `agent_busy` line
- * {@link RoomTriggerDispatcher.expireHolds} writes — there, because only there
- * is the dropped collection in hand to write it about.
+ * budget's own notice, and `expired` is the one `busy` line the waiting run's
+ * ending writes (`heardRun` in `waiting-runs.ts`), because only there is the
+ * dropped collection in hand to write it about.
  *
  * @param key - The `(room, agent)` key whose hold is ending.
  * @param reason - How it ended, for the log. Never rendered.
+ * @param clearReceipts - Whether every 👀 under the key comes off with it. A
+ *   waiting run's end ({@link endHold}) clears only its own and passes false.
  */
-export function releaseHold(self: RoomTriggerDispatcher, key: string, reason: HoldEnd): void {
+export function releaseHold(
+  self: RoomTriggerDispatcher,
+  key: string,
+  reason: HoldEnd,
+  clearReceipts = true
+): void {
   // Nothing will answer a hold that ends any way but starting, so its 👀 goes.
-  if (reason !== 'started') self.receipts.clearUpTo(key, Number.POSITIVE_INFINITY);
+  if (clearReceipts && reason !== 'started') {
+    self.receipts.clearUpTo(key, Number.POSITIVE_INFINITY);
+  }
   const record = self.held.get(key);
   if (record === undefined) return;
   self.held.delete(key);
@@ -129,26 +134,14 @@ export function releaseHold(self: RoomTriggerDispatcher, key: string, reason: Ho
 }
 
 /**
- * Re-arm every held collection for one agent, and re-point the ones that are
- * still blocked.
+ * A slot freed somewhere for this agent: say again, for each of its rooms still
+ * waiting, which room is in the way now. A room whose run now goes resolves
+ * into `working` when its claim is taken.
  *
- * Two halves, and the second is what keeps the lane honest. Re-arming is the
- * cross-room `resume`. Re-pointing is for the collections that will find
- * ANOTHER claim in the way when they reach `claimCollected` a macrotask later:
- * their indicator has to name the room that is in the way now, not the one
- * that just finished. A hold with nothing left in its way is left alone — the
- * turn it is waiting for is about to start, and `holdClaim` resolves it then.
- *
- * @param agentPath - The working directory whose claim just released.
- * @param from - The clock reading to arm from, passed through to
- *   {@link RoomCollector.resumeAgent}. Omitted means now.
+ * @param self - The dispatcher.
+ * @param agentPath - The agent's folder.
  */
-export function resumeElsewhere(
-  self: RoomTriggerDispatcher,
-  agentPath: string,
-  from?: number
-): void {
-  self.collector.resumeAgent(agentPath, from);
+export function restateHolds(self: RoomTriggerDispatcher, agentPath: string): void {
   for (const record of self.held.values()) {
     if (record.agentPath !== agentPath) continue;
     const busy = self.busyWith(record.roomId, record.authorId, record.agentPath);
@@ -159,128 +152,25 @@ export function resumeElsewhere(
 }
 
 /**
- * Re-arm the waits whose agent has room for another turn without any turn
- * having ended — which only a raised `rooms.maxConcurrentTurnsPerAgent` does.
- *
- * A held collection is otherwise re-armed by a claim RELEASING
- * ({@link RoomTriggerDispatcher.resumeElsewhere}), which is the only event
- * that frees a slot while the limit stands still. Raising the limit in
- * Settings frees one too, and without this the message that had been waiting
- * longest would sit parked behind a turn it no longer needs to wait for —
- * while a message sent a second later started at once. Riding the republish
- * tick bounds that to one beat; the tick is running, because a hold cannot
- * exist without a claim.
- *
- * Nothing is decided here: re-arming routes each collection back through
- * `claimCollected`, which asks the ceiling again and re-parks any that still
- * do not fit.
- *
- * Also called by {@link RoomTriggerDispatcher.collectOne} for the one agent a
- * fresh message is for, which is what keeps the order first-come: without it,
- * a message sent inside that beat would take the freed slot ahead of one that
- * had been waiting.
- *
- * @param onlyPath - Consider only this agent's waits. Omitted on the beat,
- *   which considers every agent's.
- * @param from - The clock reading to arm the waits from. `collectOne` passes
- *   the fresh message's `arrivedAt`, so the re-armed waits are due no later
- *   than it and share its sweep, oldest first; a later reading could put
- *   them one millisecond behind and let the fresh message take the slot.
- */
-export function resumeFreedHolds(
-  self: RoomTriggerDispatcher,
-  onlyPath?: string,
-  from?: number
-): void {
-  const freed = new Set<string>();
-  for (const record of self.held.values()) {
-    if (onlyPath !== undefined && record.agentPath !== onlyPath) continue;
-    if (freed.has(record.agentPath)) continue;
-    if (self.busyWith(record.roomId, record.authorId, record.agentPath) === null) {
-      freed.add(record.agentPath);
-    }
-  }
-  for (const agentPath of freed) self.resumeElsewhere(agentPath, from);
-}
-
-/**
- * Give up on the holds that have waited longer than the room's late ceiling,
- * and say so once each.
- *
- * **The bound exists to stop a chain, not to hurry anybody.** A blocks B and B
- * blocks C is a wait with no natural end, and a lane that says "it will pick
- * this up" for an hour has stopped being a promise and become furniture.
- * `rooms.lateReplyCeilingMinutes` is reused rather than a new setting invented:
- * it already means "when the room stops listening", which is this same fact at
- * a different grain.
- *
- * The notice is written HERE rather than in `releaseHold`, because only here is
- * the dropped collection in hand — a notice has to be about a message somebody
- * actually sent, and the newest one in the batch is the one they are waiting on.
- */
-export function expireHolds(self: RoomTriggerDispatcher): void {
-  const ceiling = self.deps.holdCeilingMs();
-  const now = Date.now();
-  for (const [key, record] of [...self.held]) {
-    if (now - Date.parse(record.since) < ceiling) continue;
-    // A list, because one key can hold both a cap-closed batch and the fresh
-    // collection behind it — see {@link RoomCollector.dropOne}. The NEWEST of
-    // them is what the notice is about, and every one of them owes a credit.
-    const dropped = self.collector.dropOne(record.roomId, record.authorId);
-    self.releaseHold(key, 'expired');
-    const last = dropped.at(-1);
-    // One credit back per collection, exactly as a halt returns them.
-    for (const _each of dropped) self.settleOne();
-    if (last === undefined) continue;
-    const newest = last.entries.at(-1);
-    const room = self.deps.store.getRoom(record.roomId);
-    if (newest === undefined || room === null) continue;
-    self.notices.reportSilence(
-      room,
-      newest.entry,
-      { authorId: last.authorId, displayName: last.displayName },
-      'busy',
-      // No dispatch of its own: no turn was ever started for this batch.
-      null,
-      { busyWith: 'held-too-long' }
-    );
-  }
-}
-
-/**
  * The body of {@link RoomTriggerDispatcher.abandonHolds}, which documents it.
  *
  * @param self - The dispatcher whose state this reads and writes.
  */
 export function abandonHolds(self: RoomTriggerDispatcher, roomId: string, authorId?: string): void {
-  const dropped =
-    authorId === undefined ? self.collector.drop(roomId) : self.collector.dropOne(roomId, authorId);
-  // Read fresh rather than taken from `collection.room`, which is the room as
-  // it stood when the message was posted: the whole reason this method runs is
-  // that something about the room has just changed.
   const room = self.deps.store.getRoom(roomId);
-  for (const collection of dropped) {
+  for (const hold of withdrawWaiting(self, roomId, 'left', authorId)) {
     logger.info('[rooms] a waiting message was given up on: the agent is no longer in the room', {
       roomId,
-      authorId: collection.authorId,
-      waiting: collection.entries.length,
+      authorId: hold.authorId,
+      waiting: hold.triggers.length,
     });
-    self.reportLeft(room, collection);
-    self.settleCollection(collection, 'left');
+    if (room) self.reportLeft(room, collectionOf(self, room, hold));
   }
-  // A hold with no collection behind it should not exist — but if one ever
-  // did, the indicator is the promise, so it goes either way.
   for (const [key, record] of [...self.held]) {
     if (record.roomId !== roomId) continue;
     if (authorId !== undefined && record.authorId !== authorId) continue;
     self.releaseHold(key, 'left');
   }
-  // And the Stop mark goes too. It is otherwise cleared only by the next claim
-  // there ({@link RoomTriggerDispatcher.stoppedHere}), and a room that has been
-  // archived — or an agent taken off its roster — will never claim again, so
-  // without this the key would outlive everything it is about. Nothing is
-  // weakened by dropping it: the pair has no room to speak into any more, and
-  // an agent added back is being asked to take part again.
   for (const [key, stopped] of [...self.stoppedHere]) {
     if (stopped.roomId !== roomId) continue;
     if (authorId !== undefined && stopped.authorId !== authorId) continue;
@@ -386,116 +276,27 @@ export function heldBehind(self: RoomTriggerDispatcher, record: HeldRecord): Roo
     othersWaiting = true;
     break;
   }
-  let running = 0;
-  for (const claim of self.claimed.values()) {
-    if (claim.agentPath === record.agentPath) running += 1;
-  }
+  const running = self.slots.heldBy(record.agentPath);
   return { roomId: record.behindRoomId, othersWaiting, severalInTheWay: running > 1 };
 }
 
 /**
- * End one collection's accounting AND its hold, in one call.
+ * A waiting run is over, however it ended: its 👀 receipts come down and its
+ * held indicator resolves. Only its own: a message after its newest belongs
+ * to a newer waiting run of the same member (one opened while this one's turn
+ * ran), which keeps its 👀 and its held indicator.
  *
- * **The seam that makes "no hold is ever forgotten" structural.**
- * `claimCollected` gives up in four places and each one used to call
- * `settleOne` alone; a fifth added later would have had to remember the hold.
- * The same shape {@link RoomTriggerDispatcher.releaseClaim} uses for claims:
- * one function, every terminal.
- *
- * @param collection - The batch that will not become a turn.
- * @param reason - How it ended, for the log.
+ * @param self - The dispatcher.
+ * @param hold - What the run held.
+ * @param reason - How the wait ended.
  */
-export function settleCollection(
-  self: RoomTriggerDispatcher,
-  collection: RoomCollection,
-  reason: HoldEnd
-): void {
-  const key = agentKey(collection.room.id, collection.authorId);
-  const newest = collection.entries.at(-1)?.entry.seq;
-  if (newest !== undefined) self.receipts.clearUpTo(key, newest);
-  self.releaseHold(key, reason);
-  self.settleOne();
-}
-
-/**
- * Put a launch the runtime refused as busy back in line, instead of dropping
- * it (DOR-2823). The agent was working in its own chat, or finishing work the
- * runtime would not interrupt; neither is a reason to leave a person without
- * an answer. Tried again on a backoff (`BUSY_RETRY_DELAYS_MS`), through
- * the same collector a new message goes through, so a room archived or an
- * agent removed in the meantime is handled the way it always is. The first
- * retry writes the one notice that says so, and it is true.
- *
- * @param room - The room.
- * @param entry - The message the refused turn would have answered.
- * @param target - The refused turn.
- * @returns `false` once every retry is spent, so the caller says the room
- *   gave up.
- */
-export function retryWhenFree(
-  self: RoomTriggerDispatcher,
-  room: Room,
-  entry: RoomEntry,
-  target: TriggerTarget
-): boolean {
-  const next = self.receipts.scheduleRetry(room.id, target.authorId, entry.id, () =>
-    self.retryNow(room.id, entry.id, target)
-  );
-  if (next === null) return false;
-  if (next.attempt === 1) {
-    self.notices.reportSilence(room, entry, target, 'busy', target.dispatchId, {
-      busyWith: 'retrying',
-    });
-  }
-  logger.info('[rooms] a busy agent will be tried again', {
-    roomId: room.id,
-    authorId: target.authorId,
-    entryId: entry.id,
-    attempt: next.attempt,
-    inMs: next.inMs,
-  });
-  return true;
-}
-
-/**
- * Put one busy launch back through the collector, as it was first picked.
- *
- * @param roomId - The room.
- * @param entryId - The message to answer.
- * @param target - The turn that was refused.
- */
-export function retryNow(
-  self: RoomTriggerDispatcher,
-  roomId: string,
-  entryId: string,
-  target: TriggerTarget
-): void {
-  const room = self.deps.store.getRoom(roomId);
-  const entry = self.deps.store.getEntryById(roomId, entryId);
-  const record = self.deps.authors.getById(target.authorId);
-  const member = self.deps.store.listMembers(roomId).find((m) => m.authorId === target.authorId);
-  // Nothing to answer any more: the room or the agent is gone, or a turn the
-  // agent took since has already read this message.
-  if (!room || room.archived || !entry || !record || !member || member.lastReadSeq >= entry.seq) {
-    self.receipts.forgetRetry(roomId, target.authorId, entryId);
-    self.receipts.clear(roomId, target.authorId, entryId);
-    return;
-  }
-  self.collectOne(
-    room,
-    entry,
-    {
-      authorId: target.authorId,
-      agentPath: target.agentPath,
-      displayName: target.displayName,
-      author: toAuthorRef(record),
-      depth: target.depth,
-      engaged: target.engaged,
-      reason: target.reason ?? 'mention',
-    },
-    Date.now()
-  );
-  if (self.deps.authors.getById(entry.authorId)?.kind === 'human') {
-    self.receipts.mark(roomId, entry, target.authorId);
-  }
+export function endHold(self: RoomTriggerDispatcher, hold: RoomHold, reason: HoldEnd): void {
+  const key = agentKey(hold.roomId, hold.authorId);
+  const room = self.deps.store.getRoom(hold.roomId);
+  const newest = room ? collectionOf(self, room, hold).entries.at(-1)?.entry.seq : undefined;
+  self.receipts.clearUpTo(key, newest ?? Number.POSITIVE_INFINITY);
+  const record = self.held.get(key);
+  const recordSeq = record && room ? self.deps.store.getEntryById(room.id, record.entryId)?.seq : 0;
+  if (newest !== undefined && recordSeq !== undefined && recordSeq > newest) return;
+  releaseHold(self, key, reason, false);
 }

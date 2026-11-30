@@ -114,7 +114,7 @@ const ROUTES: Array<{ name: string; drive: Drive; expectStatus: number; agentsRe
     agentsRefused: true,
     drive: (headers) =>
       request(fixtureServer)
-        .post(`/api/relay/bindings/${bindingId}/move`)
+        .patch(`/api/relay/bindings/${bindingId}`)
         .set(headers)
         .send({ agentId: 'agent-b' }),
   },

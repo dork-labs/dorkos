@@ -20,7 +20,7 @@
  *
  * @vitest-environment node
  */
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -140,8 +140,9 @@ describe('in-session and external MCP surface parity', () => {
     const externalByName = new Map(external.map((tool) => [tool.name, tool]));
     const shared = inSession.filter((tool) => externalByName.has(tool.name));
     // A fixture that stopped building one of the two servers would otherwise pass
-    // by comparing nothing at all.
-    expect(shared.length).toBeGreaterThan(30);
+    // by comparing nothing at all. The floor falls as groups become capabilities (C9a,
+    // C9b), which the registry projects onto both servers from one declaration.
+    expect(shared.length).toBeGreaterThan(0);
 
     const mismatches: string[] = [];
     for (const tool of shared) {
@@ -167,8 +168,10 @@ describe('in-session and external MCP surface parity', () => {
   });
 
   it('keeps the in-session-only tools off the external server', async () => {
-    // Two tools are deliberately in-session-only, and nothing external-only
-    // exists. Pinned so neither half of that changes by accident.
+    // No hand tool is in-session-only any more, and nothing external-only exists.
+    // Pinned so neither half of that changes by accident. The last two,
+    // `relay_notify_user` and `binding_list_sessions`, are capabilities declaring
+    // `servers: ['in-session']` (C9b), pinned in `relay/agent-tools/__tests__/relay-message-d4.test.ts`.
     //
     // It used to be fifteen. Thirteen of them — `control_ui`, `get_ui_state` and
     // every `browser_*` verb — are `ui` CAPABILITIES now (spec
@@ -180,10 +183,7 @@ describe('in-session and external MCP surface parity', () => {
     const external = new Set((await fetchExternalTools()).map((tool) => tool.name));
     const inSession = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
 
-    expect([...inSession].filter((name) => !external.has(name)).sort()).toEqual([
-      'binding_list_sessions',
-      'relay_notify_user',
-    ]);
+    expect([...inSession].filter((name) => !external.has(name)).sort()).toEqual([]);
   });
 
   it('keeps browser and UI control verbs session-only, with the two declared document operations external', async () => {

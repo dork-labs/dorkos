@@ -9,6 +9,12 @@
  * `resolvePermission` the gate runs, over the same sources, so a hidden tool is
  * exactly a tool the gate would refuse.
  *
+ * The member filter (spec `member-checks` §7.4) is a second leg over the same
+ * actions: a tool the caller's level refuses is hidden too, though not listed as a
+ * Blocked area, since no request lifts a level. It is a required argument, so a
+ * builder that forgets it does not compile; where the member gate does not run, the
+ * filter itself says so.
+ *
  * Hiding is a courtesy to the agent, never the enforcement: the gate resolves on
  * every call. A change takes effect the next time a list is built (the next
  * turn); a call made before then is still refused or asked about correctly.
@@ -31,9 +37,14 @@ import {
 } from '@dorkos/shared/permissions';
 
 import {
+  capabilityListFilter,
+  listShows,
   permissionAreaLabel,
   permissionGateSources,
   REQUEST_PERMISSION_TOOL,
+  type CapabilityCallerFacts,
+  type MemberListFilter,
+  type PermissionListedAction,
 } from '../../core/capabilities/index.js';
 
 /** The tools one agent should not be shown, and the areas that hid them. */
@@ -50,34 +61,36 @@ export interface ToolVisibility {
   blockedAreas: readonly PermissionAreaId[];
 }
 
-/** Nothing hidden. */
-const NOTHING_HIDDEN: ToolVisibility = { hiddenToolNames: new Set(), blockedAreas: [] };
-
 /**
- * Resolve which tools an agent should not see.
- *
- * @param agent - The agent's stored overrides; `undefined` for an agent with
- *   none, or for a caller that is not an agent (the defaults decide).
- * @param options - `inactive` for a revoked or expired identity (everything
- *   with an area is Blocked).
- * @returns The hidden tool names and the Blocked areas.
+ * The tools the caller's level refuses (member-checks §7.4): every listed action,
+ * with an area or not, that the member filter does not show.
  */
-export function resolveToolVisibility(
+function memberHidden(
+  actions: readonly PermissionListedAction[],
+  member: MemberListFilter
+): string[] {
+  return actions
+    .filter((action) => action.toolName && !listShows(member, action))
+    .map((action) => action.toolName!);
+}
+
+/** What Blocked hides: its tool names and its areas; nothing when no config can be read. */
+function blockedLeg(
   agent: AgentPermissions | undefined,
-  options: { inactive?: boolean } = {}
+  options: { inactive?: boolean },
+  actions: readonly PermissionListedAction[]
 ): ToolVisibility {
-  const sources = permissionGateSources();
   let config;
   try {
-    config = sources.readConfig();
+    config = permissionGateSources().readConfig();
   } catch {
     // A config nobody can read hides nothing: the gate refuses every call in
     // that state anyway, and an empty list would only hide the refusal's reason.
-    return NOTHING_HIDDEN;
+    return { hiddenToolNames: new Set(), blockedAreas: [] };
   }
   const hidden = new Set<string>();
   const areasWithBlockedMembers = new Set<PermissionAreaId>();
-  for (const action of sources.listActions()) {
+  for (const action of actions) {
     if (action.area === null) continue;
     const resolved = resolvePermission({
       area: action.area,
@@ -107,29 +120,90 @@ export function resolveToolVisibility(
 }
 
 /**
- * {@link resolveToolVisibility} for an agent named by its project directory,
- * reading its overrides fresh off its manifest the way the gate does.
+ * Resolve which tools an agent should not see: what Blocked hides, and what the
+ * caller's level refuses.
  *
- * A manifest that cannot be read hides nothing: the gate refuses every call
- * with an area in that state, with a sentence saying why, which is more useful
- * to the agent than a list that silently lost its tools.
+ * @param agent - The agent's stored overrides; `undefined` for an agent with
+ *   none, or for a caller that is not an agent (the defaults decide).
+ * @param options - `inactive` for a revoked or expired identity (everything
+ *   with an area is Blocked).
+ * @param member - The caller's member filter, built for this one list.
+ * @returns The hidden tool names and the Blocked areas.
+ */
+export function resolveToolVisibility(
+  agent: AgentPermissions | undefined,
+  options: { inactive?: boolean },
+  member: MemberListFilter
+): ToolVisibility {
+  const actions = permissionGateSources().listActions();
+  const blocked = blockedLeg(agent, options, actions);
+  return {
+    hiddenToolNames: new Set([...memberHidden(actions, member), ...blocked.hiddenToolNames]),
+    blockedAreas: blocked.blockedAreas,
+  };
+}
+
+/**
+ * An agent's stored overrides, read fresh off its manifest the way the gate does:
+ * `undefined` for no agent or none stored, `'unreadable'` for a manifest that
+ * cannot be read.
+ */
+async function readAgent(
+  agentPath: string | undefined
+): Promise<AgentPermissions | undefined | 'unreadable'> {
+  if (!agentPath) return undefined;
+  try {
+    return await permissionGateSources().readAgentPermissions(agentPath);
+  } catch {
+    return 'unreadable';
+  }
+}
+
+/**
+ * {@link resolveToolVisibility} for an agent named by its project directory, and
+ * for the caller its calls carry.
+ *
+ * A manifest that cannot be read hides nothing by permission: the gate refuses
+ * every call with an area in that state, with a sentence saying why, which is more
+ * useful to the agent than a list that silently lost its tools. The member leg
+ * still hides what the caller's level refuses.
  *
  * @param agentPath - The agent's directory, or `undefined` for a caller that is
  *   not an agent (the defaults decide).
  * @param options - `inactive` for a revoked or expired identity.
+ * @param caller - The facts this builder's tool calls carry, so a list and a call
+ *   from one caller name the same member.
  */
 export async function resolveToolVisibilityFor(
   agentPath: string | undefined,
-  options: { inactive?: boolean } = {}
+  options: { inactive?: boolean },
+  caller: CapabilityCallerFacts
 ): Promise<ToolVisibility> {
-  if (!agentPath) return resolveToolVisibility(undefined, options);
-  let agent: AgentPermissions | undefined;
-  try {
-    agent = await permissionGateSources().readAgentPermissions(agentPath);
-  } catch {
-    return NOTHING_HIDDEN;
-  }
-  return resolveToolVisibility(agent, options);
+  const member = capabilityListFilter(caller);
+  const agent = await readAgent(agentPath);
+  if (agent !== 'unreadable') return resolveToolVisibility(agent, options, member);
+  return {
+    hiddenToolNames: new Set(memberHidden(permissionGateSources().listActions(), member)),
+    blockedAreas: [],
+  };
+}
+
+/**
+ * The Blocked areas alone, for the context lines of a turn whose tool list another
+ * builder makes (the runtime listener's). Builds no list, so it takes no member
+ * filter: a level hides tools but names no area.
+ *
+ * @param agentPath - The agent's directory, or `undefined` for a caller that is
+ *   not an agent.
+ * @param options - `inactive` for a revoked or expired identity.
+ */
+export async function resolveBlockedAreasFor(
+  agentPath: string | undefined,
+  options: { inactive?: boolean } = {}
+): Promise<readonly PermissionAreaId[]> {
+  const agent = await readAgent(agentPath);
+  if (agent === 'unreadable') return [];
+  return blockedLeg(agent, options, permissionGateSources().listActions()).blockedAreas;
 }
 
 /**

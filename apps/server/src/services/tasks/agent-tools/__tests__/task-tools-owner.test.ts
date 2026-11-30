@@ -4,7 +4,7 @@
  * `/mcp` server: only its own, or a global one; never another agent's. Every
  * change leaves an audit row naming what it changed.
  */
-import { createTaskToolReach } from '../../../../startup/task-tool-reach.js';
+import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';

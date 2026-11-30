@@ -14,7 +14,7 @@
 import type { NotificationActionDTO } from '@dorkos/shared/notification-schemas';
 import type { NotificationRegistryEntry } from './notification-registry.js';
 
-/** The intent behind Undo: `POST /api/connectors/access-changes/:changeId/undo`. */
+/** The intent behind Undo: `POST /api/connectors/access-changes/:changeId/reversal`. */
 export const UNDO_ACCESS_CHANGE_ACTION_ID = 'undo-access-change';
 
 /** The intent behind Keep the change: mark the row read. */

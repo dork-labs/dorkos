@@ -83,7 +83,7 @@ export const MiniAppAccessListSchema = z
 /** `GET /api/connectors/mini-app-access`. */
 export type MiniAppAccessList = z.infer<typeof MiniAppAccessListSchema>;
 
-/** Path parameters of `POST /api/connectors/mini-app-access/{approvalId}/revoke`. */
+/** Path parameters of `DELETE /api/connectors/mini-app-access/{approvalId}`. */
 export const MiniAppAccessRevokeParamsSchema = z
   .object({ approvalId: z.string().min(1) })
   .openapi('MiniAppAccessRevokeParams');

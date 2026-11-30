@@ -82,10 +82,8 @@ describe('the Always allow suggestion', () => {
     const id = ask({ capabilityId });
     const res =
       kind === 'deny'
-        ? await request(app).post(`/api/approvals/${id}/deny`)
-        : await request(app)
-            .post(`/api/approvals/${id}/grant`)
-            .send(kind === 'always' ? { answer: 'always' } : {});
+        ? await request(app).post(`/api/approvals/${id}/decision`).send({ answer: 'deny' })
+        : await request(app).post(`/api/approvals/${id}/decision`).send({ answer: kind });
     expect(res.status).toBe(200);
   }
 
@@ -94,7 +92,10 @@ describe('the Always allow suggestion', () => {
     await answer('once');
     const third = ask();
     expect(approvals.getPending(third)?.suggestAlways).toBeUndefined();
-    await request(app).post(`/api/approvals/${third}/grant`).expect(200);
+    await request(app)
+      .post(`/api/approvals/${third}/decision`)
+      .send({ answer: 'once' })
+      .expect(200);
 
     const fourth = ask();
 
@@ -115,7 +116,10 @@ describe('the Always allow suggestion', () => {
 
     expect(res.status).toBe(200);
     expect(approvals.getPending(fourth)?.suggestAlways).toBeUndefined();
-    await request(app).post(`/api/approvals/${fourth}/grant`).expect(200);
+    await request(app)
+      .post(`/api/approvals/${fourth}/decision`)
+      .send({ answer: 'once' })
+      .expect(200);
     expect(approvals.getPending(ask())?.suggestAlways).toBeUndefined();
     // Recorded in the permission history's category, for that agent and action.
     const events = await activity.list({ limit: 50, categories: 'permissions' });

@@ -69,27 +69,27 @@ describe('createDeviceMethods', () => {
       [
         () => methods.approveWifiSignIn('r/1'),
         {
-          url: '/api/devices/sign-in-requests/r%2F1/approve',
+          url: '/api/devices/sign-in-requests/r%2F1/decision',
           method: 'POST',
-          body: '{}',
+          body: '{"answer":"approve"}',
           type: json,
         },
       ],
       [
         () => methods.approveWifiSignIn('r/1', { id: 'cred' }),
         {
-          url: '/api/devices/sign-in-requests/r%2F1/approve',
+          url: '/api/devices/sign-in-requests/r%2F1/decision',
           method: 'POST',
-          body: '{"passkey":{"id":"cred"}}',
+          body: '{"answer":"approve","passkey":{"id":"cred"}}',
           type: json,
         },
       ],
       [
         () => methods.declineWifiSignIn('r/1'),
         {
-          url: '/api/devices/sign-in-requests/r%2F1/decline',
+          url: '/api/devices/sign-in-requests/r%2F1/decision',
           method: 'POST',
-          body: undefined,
+          body: '{"answer":"decline"}',
           type: json,
         },
       ],

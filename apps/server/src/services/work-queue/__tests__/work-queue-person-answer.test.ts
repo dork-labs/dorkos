@@ -59,7 +59,7 @@ it.each(['agent', 'schedule', 'heartbeat', 'wifi'] as const)(
       raisesPermissions: true,
     });
     const result = await request(app(kind))
-      .post(`/api/approvals/${ticket.approvalId}/grant`)
+      .post(`/api/approvals/${ticket.approvalId}/decision`)
       .send({ answer: 'once' });
     expect(result.status).toBe(403);
     expect(approvals.consume(ticket.token, binding).outcome).toBe('pending');
@@ -79,12 +79,12 @@ it('a person can answer once, and a remote Always allow saves no standing grant'
     raisesPermissions: true,
   });
   const remote = await request(app('remote'))
-    .post(`/api/approvals/${ticket.approvalId}/grant`)
+    .post(`/api/approvals/${ticket.approvalId}/decision`)
     .send({ answer: 'always' });
   expect(remote.status).toBe(409);
   expect(approvals.consume(ticket.token, binding).outcome).toBe('pending');
   const person = await request(app('person'))
-    .post(`/api/approvals/${ticket.approvalId}/grant`)
+    .post(`/api/approvals/${ticket.approvalId}/decision`)
     .send({ answer: 'once' });
   expect(person.status).toBe(200);
   expect(approvals.consume(ticket.token, binding).outcome).toBe('granted');
