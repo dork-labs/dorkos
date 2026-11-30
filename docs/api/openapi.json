@@ -71,7 +71,7 @@
       "apiKey": {
         "type": "http",
         "scheme": "bearer",
-        "description": "A personal API key, sent as `Authorization: Bearer <key>`. Create one in DorkOS under Settings → Login & security → API keys, shown while you are signed in or \"Ask for a password on this computer too\" is on. The `dorkos` command line sends the key in `DORKOS_API_KEY`, or the one saved in `api-key` in its data folder. A few operations take only a key, even from this computer, such as running a connected app's action from a script. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device needs one, with one exception for now: a browser reaching a Docker container through its published port, while the container runs with `DORKOS_ALLOW_INSECURE_BIND` and has no owner account yet."
+        "description": "A personal API key, sent as `Authorization: Bearer <key>`. Create one in DorkOS under Settings → Login & security → Programs, shown once this DorkOS has an owner. The `dorkos` command line sends the key in `DORKOS_API_KEY`, or the one saved in `api-key` in its data folder. A few operations take only a key, even from this computer, such as running a connected app's action from a script. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device needs one, with one exception for now: a browser reaching a Docker container through its published port, while the container runs with `DORKOS_ALLOW_INSECURE_BIND` and has no owner account yet."
       }
     },
     "schemas": {
@@ -18832,6 +18832,7 @@
           "signin.check_removed",
           "agent.secret_files",
           "agent.folder_rules_too_long",
+          "program.carried_over",
           "account.signin_review",
           "shell.check_down",
           "report.undelivered",
@@ -37362,6 +37363,78 @@
         "operationId": "relay.getMetrics",
         "x-stability": "preview",
         "description": "**Preview.** This operation may change in any release."
+      }
+    },
+    "/api/mesh/agents/paths": {
+      "get": {
+        "tags": [
+          "Mesh"
+        ],
+        "summary": "List agent folders",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.",
+        "responses": {
+          "200": {
+            "description": "Every agent, with its folder",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "type": "string"
+                          },
+                          "projectPath": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": "string"
+                          },
+                          "effectiveRuntimeId": {
+                            "type": "string",
+                            "description": "The runtime its turns run on, when its folder is bound to one."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "agents"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the registry could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "mesh.getAgentsPaths",
+        "x-stability": "preview"
       }
     },
     "/api/mesh/agents/{id}": {
@@ -70249,7 +70322,46 @@
         },
         "responses": {
           "201": {
-            "description": "Created: the agent manifest, with `_path`"
+            "description": "Created: the agent manifest, with `_path`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentManifest"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "_path": {
+                          "type": "string",
+                          "description": "The folder the agent lives in."
+                        },
+                        "_meta": {
+                          "type": "object",
+                          "properties": {
+                            "hasPostInstall": {
+                              "type": "boolean"
+                            },
+                            "templateMethod": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "hasPostInstall",
+                            "templateMethod"
+                          ],
+                          "description": "How the template landed, when one was used."
+                        }
+                      },
+                      "required": [
+                        "_path"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
           },
           "202": {
             "description": "A template waits on a person’s approval card",
@@ -82400,6 +82512,13 @@
                       ],
                       "description": "When the key stops working, or null for never."
                     },
+                    "lastUsedRemotelyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only."
+                    },
                     "key": {
                       "type": "string",
                       "description": "The key, shown this once and never again. Send it as `Authorization: Bearer <key>`.",
@@ -82740,6 +82859,13 @@
                               "null"
                             ],
                             "description": "When the key stops working, or null for never."
+                          },
+                          "lastUsedRemotelyAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only."
                           }
                         },
                         "required": [
@@ -83179,6 +83305,13 @@
                         "null"
                       ],
                       "description": "When the key stops working, or null for never."
+                    },
+                    "lastUsedRemotelyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only."
                     }
                   },
                   "required": [

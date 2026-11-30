@@ -48,6 +48,10 @@ import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capa
 import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
+import {
+  agentsCreateAgentToolsDomain,
+  runtimesAccountToolsDomain,
+} from '../../operator/agent-tools/account-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
@@ -293,6 +297,9 @@ describe('READ_ONLY_MCP_TOOL_NAMES drift guard', () => {
       ...relayTraceAgentToolsDomain.capabilities,
       // The agent directory tools: none tokenless; the four reads need the local token (C9b).
       ...meshAgentToolsDomain.capabilities,
+      // The account tools and create_agent: none tokenless; accounts_usage is guarded (C9b).
+      ...runtimesAccountToolsDomain.capabilities,
+      ...agentsCreateAgentToolsDomain.capabilities,
       // The mini app builder tools: `get_extension_api` tokenless by its own declaration (C9b).
       ...extensionBuilderToolsDomain.capabilities,
     ];

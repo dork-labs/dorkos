@@ -75,11 +75,11 @@ const NEEDS_LOCAL_TOKEN = z
     id: z.null(),
   })
   .strict();
-/** The 401 where no local token applies and login is on: it points at API keys. */
+/** The 401 where no local token applies and login is on: it points at Programs. */
 const NEEDS_PERSONAL_KEY = rpcError(
   -32001,
   'Unauthorized. Send a personal API key as "Authorization: Bearer <key>". ' +
-    'Create one in DorkOS: Settings → Login & security → API keys.'
+    'Create one in DorkOS: Settings → Login & security → Programs.'
 );
 /** The 401 where MCP_API_KEY replaces the local token: it names that key and no page. */
 const NEEDS_SERVER_KEY = rpcError(

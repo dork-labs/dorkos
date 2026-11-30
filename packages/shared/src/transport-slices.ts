@@ -44,6 +44,7 @@ import type { AgentInstructionsTransport } from './transport-agent-instructions.
 import type { ApprovalTransport } from './transport-approvals.js';
 import type { TaskModeUndoTransport, TaskRunPageTransport } from './transport-task-mode.js';
 import type { GlobalMcpTransport } from './transport-global-mcp.js';
+import type { ProgramsTransport } from './transport-programs.js';
 import type { ShellCheckTransport } from './transport-shell-check.js';
 import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
@@ -92,6 +93,7 @@ export interface TransportSlices
     TaskModeUndoTransport,
     TaskRunPageTransport,
     GlobalMcpTransport,
+    ProgramsTransport,
     ShellCheckTransport,
     LoadGateTransport,
     QueuedChatTransport,

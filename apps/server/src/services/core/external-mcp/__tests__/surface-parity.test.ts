@@ -142,7 +142,7 @@ describe('in-session and external MCP surface parity', () => {
     // A fixture that stopped building one of the two servers would otherwise pass
     // by comparing nothing at all. The floor falls as groups become capabilities (C9a,
     // C9b), which the registry projects onto both servers from one declaration.
-    expect(shared.length).toBeGreaterThan(5);
+    expect(shared.length).toBeGreaterThan(3);
 
     const mismatches: string[] = [];
     for (const tool of shared) {

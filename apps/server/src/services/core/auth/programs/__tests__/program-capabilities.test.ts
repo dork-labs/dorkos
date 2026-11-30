@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apikey, eq, user as userTable } from '@dorkos/db';
+import { apikey, eq, programCallers, user as userTable } from '@dorkos/db';
 import {
   PROGRAM_LEVELS,
   PROGRAM_NAME_MAX,
@@ -18,7 +18,7 @@ import {
 } from '@dorkos/shared/program-schemas';
 
 import { AccountIds } from '../../../../audit/account-ids.js';
-import type { AuditLog } from '../../../../audit/audit-log.js';
+import { AuditLog } from '../../../../audit/audit-log.js';
 import { initAuditTrail, recordAudit, resetAuditTrail } from '../../../../audit/audit-trail.js';
 import { logger } from '../../../../../lib/logger.js';
 import { composeRegistry } from '../../../capabilities/index.js';
@@ -38,6 +38,7 @@ import {
   type ProgramDeps,
 } from '../program-capabilities.js';
 import { programDepsFor } from '../program-deps.js';
+import { lastRemoteMcpUseAt, recordRemoteMcpSession } from '../../remote-mcp-audit.js';
 
 const home = mkdtempSync(path.join(tmpdir(), 'dorkos-programs-'));
 afterAll(() => rmSync(home, { recursive: true, force: true }));
@@ -45,9 +46,24 @@ afterAll(() => rmSync(home, { recursive: true, force: true }));
 let deps: ProgramDeps;
 let registry: ReturnType<typeof composeRegistry>;
 
+/** The carried-over notice's Inbox half: what was raised and closed, and the open one. */
+const inbox = { said: [] as string[], open: undefined as string | undefined };
+const notice = {
+  raise: (n: { since: string }) => void (inbox.said.push('raise'), (inbox.open = n.since)),
+  resolve: () => void (inbox.said.push('resolve'), (inbox.open = undefined)),
+  openSince: () => inbox.open,
+};
+
 const owner = frontDoorStepUpHarness(() => {
   const ownerId = () => owner.db().select().from(userTable).get()?.id ?? null;
-  deps = programDepsFor(owner.db(), home, recordAudit, ownerId).programDeps;
+  deps = programDepsFor(
+    owner.db(),
+    home,
+    recordAudit,
+    ownerId,
+    notice,
+    lastRemoteMcpUseAt
+  ).programDeps;
   registry = composeRegistry([programDomain], { logger: logger as never, programDeps: deps });
   return [
     {
@@ -72,7 +88,10 @@ beforeEach(() => {
     return row ? { id: row.id, name: row.name } : null;
   };
   initAuditTrail({
-    log: { record: (row: never) => (audited.push(row), row) } as never as AuditLog,
+    log: {
+      record: (row: never) => (audited.push(row), row),
+      query: () => ({ events: [] }),
+    } as never as AuditLog,
     accounts: new AccountIds({ db: owner.db(), installId: 'inst-1', readOwnerAccount }),
   });
 });
@@ -239,6 +258,23 @@ describe('changing a program (Security t1j round 2)', () => {
     }
   });
 
+  it('keeps a carried-over program at All chats in one save, and closes the notice', async () => {
+    const made = await seed('Old calendar sync');
+    owner
+      .db()
+      .update(programCallers)
+      .set({ reach: 'all', carriedOver: true })
+      .where(eq(programCallers.keyId, made.id))
+      .run();
+    inbox.open = '2026-11-29T00:00:00.000Z';
+    inbox.said = [];
+    // Its reach is already all chats, so naming it gives nothing and asks no confirm.
+    const res = await patch(made.id, { reach: 'all' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ reach: 'all', carriedOver: false });
+    expect(inbox.said).toEqual(['resolve']);
+  });
+
   it('runs a change that only lowers, narrows or renames at once', async () => {
     const made = await seed('Lower', PROGRAM_LEVELS['Full autonomy'], 'all');
     const res = await patch(made.id, {
@@ -326,6 +362,40 @@ describe('a program that is not yours', () => {
 });
 
 describe('listing', () => {
+  it('says when a remote tool last used a key, from the audit trail (DOR-4206)', async () => {
+    const used = await seed('Remote report');
+    const unused = await seed('Never remote');
+    // The real audit log on this database, as boot hands the reader in.
+    initAuditTrail({
+      log: new AuditLog(owner.db()),
+      accounts: new AccountIds({
+        db: owner.db(),
+        installId: 'inst-1',
+        readOwnerAccount: () => null,
+      }),
+    });
+    recordRemoteMcpSession({
+      headers: { host: 'localhost' },
+      peerAddress: '198.51.100.4',
+      forwardedAddress: '198.51.100.4',
+      connectionEncrypted: false,
+      ingress: 'direct',
+      agentIdentity: undefined,
+      user: { userId: deps.ownerId()!, credential: 'api-key', credentialId: used.id },
+    });
+    const res = await owner.call('get', '/api/programs?limit=200');
+    const byId = new Map(
+      res.body.programs.map((p: { programId: string; lastUsedRemotelyAt: unknown }) => [
+        p.programId,
+        p.lastUsedRemotelyAt,
+      ])
+    );
+    expect(byId.get(used.id)).toBe(lastRemoteMcpUseAt(used.id));
+    expect(typeof byId.get(used.id)).toBe('string');
+    expect(byId.get(unused.id)).toBeNull();
+    expect(JSON.stringify(res.body)).not.toContain(used.key);
+  });
+
   it('pages newest first, with an id tie-break, with no repeat or gap', async () => {
     // Three keys made in the same instant: only the id can order them.
     const tied = [await seed('Tie 1'), await seed('Tie 2'), await seed('Tie 3')];
