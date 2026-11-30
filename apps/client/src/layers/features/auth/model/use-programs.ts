@@ -20,7 +20,7 @@ import type {
 import { useTransport } from '@/layers/shared/model';
 
 /** TanStack Query key for the owner's programs. */
-export const programsKey = ['programs'] as const;
+const programsKey = ['programs'] as const;
 
 /** The biggest page the server answers, so a list is one call for nearly everyone. */
 const PAGE = 200;

@@ -180,7 +180,7 @@ describe('the sheet', () => {
 
   it('offers the command line’s own key no raise, at the level its row shows', async () => {
     const user = userEvent.setup();
-    setup([{ ...CLI, level: PROGRAM_LEVELS.Act }]);
+    setup([{ ...CLI, level: PROGRAM_LEVELS.Act, wordsTrusted: true }]);
     expect(await screen.findByText('Read only · Own chats')).toBeInTheDocument();
     const sheet = await open(user, 'This laptop');
     expect(within(sheet).getByText(PROGRAM_SAVED_KEY_LINE)).toBeInTheDocument();
@@ -188,7 +188,9 @@ describe('the sheet', () => {
     for (const level of ['Ask first', 'Act', 'Full autonomy']) {
       expect(within(sheet).getByRole('radio', { name: level })).toBeDisabled();
     }
-    expect(within(sheet).getByRole('switch', { name: 'Trust its words' })).toBeDisabled();
+    const trust = within(sheet).getByRole('switch', { name: 'Trust its words' });
+    expect(trust).toBeDisabled();
+    expect(trust).not.toBeChecked();
   });
 
   it('revokes only after a yes', async () => {

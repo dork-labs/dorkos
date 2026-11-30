@@ -48,7 +48,7 @@ export function ProgramsSection({ loginRequired = true }: ProgramsSectionProps =
     <div className="space-y-4">
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <KeyRound className="text-muted-foreground size-4" />
+          <KeyRound className="text-muted-foreground size-(--size-icon-sm)" />
           <p className="text-sm font-medium">Programs</p>
         </div>
         <p className="text-muted-foreground text-xs">
@@ -140,11 +140,11 @@ function CreatedKeyReveal({ created, onDone }: { created: ProgramCreated; onDone
           aria-label={failed ? 'Couldn’t copy the key. Try again' : 'Copy the key'}
         >
           {copied ? (
-            <Check className="text-status-success size-4" />
+            <Check className="text-status-success size-(--size-icon-sm)" />
           ) : failed ? (
-            <X className="text-destructive size-4" />
+            <X className="text-destructive size-(--size-icon-sm)" />
           ) : (
-            <Copy className="size-4" />
+            <Copy className="size-(--size-icon-sm)" />
           )}
         </button>
       </div>
@@ -201,7 +201,7 @@ function ProgramRow({ program, onEdit }: { program: ProgramView; onEdit: () => v
         )}
       </div>
       <Button variant="ghost" size="sm" onClick={onEdit} aria-label={`Change ${program.name}`}>
-        <Pencil className="size-3.5" />
+        <Pencil className="size-(--size-icon-xs)" />
       </Button>
     </div>
   );

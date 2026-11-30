@@ -74,14 +74,16 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
   const shownLevel = programLevelName(program.savedKey ? null : program.level);
   const [levelName, setLevelName] = useState(shownLevel);
   const [reach, setReach] = useState(program.reach);
-  const [wordsTrusted, setWordsTrusted] = useState(program.wordsTrusted);
+  // Its words are always marked, whatever is stored (spec §7.4).
+  const shownTrusted = program.savedKey ? false : program.wordsTrusted;
+  const [wordsTrusted, setWordsTrusted] = useState(shownTrusted);
 
   const change: ProgramChange = {
     ...(name.trim() !== program.name ? { name: name.trim() } : {}),
     ...(levelName !== shownLevel ? { level: levelOfName(levelName) } : {}),
     // A carried-over reach was never chosen: saving chooses it, even unchanged.
     ...(reach !== program.reach || program.carriedOver ? { reach } : {}),
-    ...(wordsTrusted !== program.wordsTrusted ? { wordsTrusted } : {}),
+    ...(wordsTrusted !== shownTrusted ? { wordsTrusted } : {}),
   };
   const changed = Object.keys(change).length > 0;
   const gains = gainTexts(program, change);
@@ -154,7 +156,7 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
           description="Its messages count as yours. Leave off unless you wrote it."
           checked={wordsTrusted}
           onCheckedChange={setWordsTrusted}
-          disabled={program.savedKey && !program.wordsTrusted}
+          disabled={program.savedKey}
         />
         {gains.length > 0 && (
           <div className="bg-muted/50 space-y-1 rounded-md p-3 text-xs" role="status">

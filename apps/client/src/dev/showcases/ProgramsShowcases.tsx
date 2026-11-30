@@ -70,7 +70,12 @@ function programsTransport(): Transport {
       if (prop === 'updateProgram') {
         return async (programId: string, change: Partial<ProgramView>) => {
           const at = programs.findIndex((p) => p.programId === programId);
-          programs[at] = { ...programs[at]!, ...change };
+          programs[at] = {
+            ...programs[at]!,
+            ...change,
+            // Setting the reach is a choice: it ends "carried over", as on the server.
+            ...(change.reach !== undefined ? { carriedOver: false } : {}),
+          };
           return programs[at];
         };
       }

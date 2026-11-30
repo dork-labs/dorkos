@@ -17,3 +17,4 @@ covers:
 ### Removed
 
 - Making a program has no expiry choice; the old API key form offered one. A key made before keeps its expiry, shown on its row. Revoke a program when you no longer need it. (DOR-5313)
+- Rows no longer show a key's first characters; tell programs apart by name. (DOR-5313)
