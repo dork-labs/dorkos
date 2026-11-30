@@ -4,21 +4,21 @@
  * (Re-seat P0, `kept-from-auto-moves.ts`). Runs after the config migrations,
  * which set the flag, and once the Activity service exists.
  *
- * @module startup/steps/record-kept-from-auto-moves
+ * @module startup/steps/boot-upgrades/record-kept-from-auto-moves
  */
 import path from 'node:path';
 
-import { logger } from '../../lib/logger.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
-import { configManager } from '../../services/core/config-manager.js';
+import { logger } from '../../../lib/logger.js';
+import type { ActivityService } from '../../../services/activity/activity-service.js';
+import { configManager } from '../../../services/core/config-manager.js';
 import {
   KEPT_FROM_AUTO_MOVES_NOTE,
   configAutoMoveFlagPort,
   recordKeptFromAutoMoves,
   setAutoMoveFlagPort,
-} from '../../services/core/permissions/kept-from-auto-moves.js';
+} from '../../../services/core/permissions/kept-from-auto-moves.js';
 import { historyHoldsNote } from './raise-existing-chats.js';
-import type { ServerRefs } from '../server-refs.js';
+import type { ServerRefs } from '../../server-refs.js';
 
 /**
  * Wire the port and record the line. Never throws: a failure is logged and the

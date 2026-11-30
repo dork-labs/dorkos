@@ -3,17 +3,17 @@
  * (DOR-3074, `dm-view-upgrade.ts`). Runs after the config and database
  * migrations, and once the audit log is wired so the change is recorded.
  *
- * @module startup/steps/apply-dm-view-upgrade
+ * @module startup/steps/boot-upgrades/apply-dm-view-upgrade
  */
 import path from 'node:path';
 
 import type { Db } from '@dorkos/db';
-import type { ServerRefs } from '../server-refs.js';
-import { logger } from '../../lib/logger.js';
-import { configManager } from '../../services/core/config-manager.js';
-import { applyDmViewUpgrade } from '../../services/core/config/dm-view-upgrade.js';
-import { logConfigWrite } from '../../services/core/operator/config-write.js';
-import { getDirectChats } from '../../services/rooms/direct-chat/index.js';
+import type { ServerRefs } from '../../server-refs.js';
+import { logger } from '../../../lib/logger.js';
+import { configManager } from '../../../services/core/config-manager.js';
+import { applyDmViewUpgrade } from '../../../services/core/config/dm-view-upgrade.js';
+import { logConfigWrite } from '../../../services/core/operator/config-write.js';
+import { getDirectChats } from '../../../services/rooms/direct-chat/index.js';
 
 /**
  * Run the upgrade. Never throws: a failure is logged, the server starts as it

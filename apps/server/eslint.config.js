@@ -95,6 +95,18 @@ const CALLER_OWNER_READER_SLOT_BAN = {
     "Only startup/steps/core-stores.ts hands the capability caller the owner's account id reader (DOR-5313).",
 };
 
+// Only the startup step that composes the computer-owner check may fill its slot (member
+// checks G10, DOR-5150; Security t2d, the same ruling as the other slot setters): any other
+// module setting it could name anybody this computer's owner. Tests may set it. Rides
+// `@typescript-eslint/no-restricted-imports`, so every block below that sets that rule
+// restates it.
+const COMPUTER_OWNER_SLOT_BAN = {
+  regex: '(?:^|/)computer-owner/computer-owner(?:\\.js)?$',
+  importNames: ['setComputerOwner'],
+  message:
+    'Only startup/steps/computer-owner.ts fills the computer-owner check (member checks G10). Call wireComputerOwner(), which always builds its own.',
+};
+
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
 // so every block below that configures `no-restricted-imports` must restate
@@ -632,6 +644,7 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
           ],
         },
       ],
@@ -639,12 +652,14 @@ export default defineConfig([
   },
   // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`), the outbox lease slot ban
   // (`OUTBOX_LEASES_SLOT_BAN`), the registry bind bans (`REGISTRY_BIND_BANS`), the member
-  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`) and the capability caller's owner reader
-  // slot ban (`CALLER_OWNER_READER_SLOT_BAN`) everywhere else in the server,
-  // `services/spaces/**` included (a lint rule over it, no change to its code). The four startup
+  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`), the capability caller's owner reader
+  // slot ban (`CALLER_OWNER_READER_SLOT_BAN`) and the computer-owner slot ban
+  // (`COMPUTER_OWNER_SLOT_BAN`) everywhere else in the server,
+  // `services/spaces/**` included (a lint rule over it, no change to its code). The five startup
   // files that may import one of them get their own block below, keeping the other bans
-  // (`__tests__/member-directory-slot-lint.test.ts`, `__tests__/outbox-leases-slot.test.ts` and
-  // `__tests__/caller-owner-reader-lint.test.ts` pin the reach of theirs).
+  // (`__tests__/member-directory-slot-lint.test.ts`, `__tests__/outbox-leases-slot.test.ts`,
+  // `__tests__/caller-owner-reader-lint.test.ts` and `__tests__/computer-owner-slot-lint.test.ts`
+  // pin the reach of theirs).
   {
     files: [
       'src/*.{ts,tsx}',
@@ -669,6 +684,7 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
           ],
         },
       ],
@@ -685,6 +701,7 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
           ],
         },
       ],
@@ -701,6 +718,7 @@ export default defineConfig([
             OUTBOX_LEASES_SLOT_BAN,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
           ],
         },
       ],
@@ -717,6 +735,7 @@ export default defineConfig([
             OUTBOX_LEASES_SLOT_BAN,
             ...REGISTRY_BIND_BANS,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
           ],
         },
       ],
@@ -729,7 +748,32 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS, MEMBER_DIRECTORY_SLOT_BAN] },
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  // The step that fills the computer-owner check keeps every other ban (Security t2d).
+  {
+    files: ['src/startup/steps/computer-owner.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+          ],
+        },
       ],
     },
   },
