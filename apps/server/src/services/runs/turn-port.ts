@@ -840,10 +840,13 @@ export class SpaceTurnPort {
   }
 
   /**
-   * Whether admission would let a scheduled run that opens a chat go on the
-   * account it was going to use (DOR-5190): its account has room, or nothing
-   * is known. A caller that cannot wait or move a run (the relay's delivery
-   * of a task) starts it here instead when this says no. Never throws.
+   * A preview, read-only (DOR-5190): whether admission would let a scheduled
+   * run that opens a chat go on the account it was going to use. It never
+   * writes, moves or decides anything; a caller uses it only to choose how
+   * to start (the relay's delivery of a task cannot wait or move a run, so a
+   * run this says no to starts here instead). Admission's own answer at the
+   * start is the one acted on, including one this did not predict. Never
+   * throws.
    *
    * @param probe - The run's chat, runtime, folder, hinted account and agent,
    *   and whether its task runs only on its own account.

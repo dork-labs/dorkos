@@ -226,6 +226,32 @@ describe('a scheduled run’s account', () => {
   });
 });
 
+describe('a preview is never the decision', () => {
+  it('a run the preview said would stay still waits when admission meets no account with room', async () => {
+    facts = { ledger: true, chatOpen: false, current: account('meadow'), others: [] };
+    const probe = {
+      sessionId: 'chat-preview',
+      runtime: 'claude-code',
+      cwd: '/demo',
+      pinned: false,
+    };
+    expect(await turnPort()!.keepsAccount(probe)).toBe(true);
+
+    // The account ran out between the preview and the start.
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [],
+    };
+    const run = fire();
+    await pass();
+
+    expect(handed).toEqual([]);
+    expect(turnRunOf(run)).toMatchObject({ status: 'queued', waitReason: 'account_out' });
+  });
+});
+
 describe('a scheduled run’s account wait is bounded', () => {
   const allOut = (usableAgainAt: string | null): TurnAccountFacts => ({
     ledger: true,
