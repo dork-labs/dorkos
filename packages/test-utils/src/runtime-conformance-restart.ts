@@ -16,15 +16,18 @@
  *
  * **What a pass proves.** The runtime's SDK or binary is mocked in every
  * conformance file, so a pass proves DorkOS's side of a continuation only,
- * never that the real program resumes. Today that is only that a fresh
- * instance takes the next turn on a chat whose turn was cut; test-mode's
- * `true` is a scripted stand-in for the restart proofs. A real runtime flips
- * the flag with a measured run recorded in the spec's §7.6.
+ * never that the real program resumes. Here that is that a fresh instance,
+ * sent the next turn without being told about the chat first, takes it on a
+ * chat whose turn was cut; test-mode's `true` is a scripted stand-in for the
+ * restart proofs. A real runtime flips the flag with a measured run recorded
+ * in the spec's §7.6, as Claude Code did in T18.
  *
  * **What it does not assert yet.** The spec's case also reads the chat's
  * history back and expects the cut turn's tool result in it. A cut turn of a
  * log-backed runtime leaves no durable rows today (the projector flushes only
  * a finished turn), so that half waits for recovery's run record (T15).
+ * Claude Code's driver checks it at its own edge, since its history is the
+ * transcript the cut turn wrote as it ran.
  *
  * Kept apart from `runtime-conformance.ts`, which registers it, and exported so
  * the suite and its proof of failure (`__tests__/runtime-conformance-restart.test.ts`)
@@ -210,6 +213,8 @@ export function runtimeRestartConformance(
     if (restartContinueTurn) {
       // For test-mode, whose `true` is a scripted stand-in for the restart
       // proofs, this is the whole claim: a fresh instance takes the next turn.
+      // A runtime's driver can ask more of its mocked backend: Claude Code's
+      // answers only once the fresh instance resumed the cut conversation.
       it('a fresh instance takes the next turn on a chat cut after a tool call', async () => {
         const sessionId = nextSessionId();
         const first = await restartContinueTurn.start(sessionId);
@@ -217,8 +222,10 @@ export function runtimeRestartConformance(
         first.ensureSession(sessionId, sessionOpts(first));
         const cut = await readUntilToolEnds(first, sessionId, messageContent, cwd);
 
+        // No `ensureSession` on the fresh instance: a restarted server sends the
+        // continuation straight to it, so the runtime must find the chat in its
+        // own storage. Ensuring it first would hide a runtime that cannot.
         const second = await restartContinueTurn.restart(sessionId);
-        second.ensureSession(sessionId, sessionOpts(second));
         const continuation: StreamEvent[] = [];
         for await (const event of second.sendMessage(sessionId, RESTART_CONTINUE_CONTENT, {
           cwd,

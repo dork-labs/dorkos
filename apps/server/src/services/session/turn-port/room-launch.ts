@@ -193,8 +193,9 @@ export async function launchRoomTurn(
     projector,
     runtime,
     // A stranger is refused at acceptance; the room's own last turn is waited out (DOR-1230).
-    // T10b removes this and the room's lock identity above: a room run then waits
-    // `chat_busy` like any other run and takes the port's own identity (spec §3.10).
+    // It stays with the room's lock identity above: a room trigger's waiting run
+    // meets its member's own turn in admission's room rule, and asides and
+    // hand-off seat turns still end when busy (T10b-1, ruling Q4).
     whenBusy: 'refuse-foreign',
     onTurnStart: (seq) => {
       startSeq = seq;

@@ -32,6 +32,10 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
     ...(supplied.cwd ? { cwd: supplied.cwd } : {}),
     ...(supplied.narrowedReads ? { narrowedReads: true as const } : {}),
     ...(supplied.turnSessionIds ? { turnSessionIds: supplied.turnSessionIds } : {}),
+    // Only the in-session server's own facts, frozen again so no handler can change them (S2).
+    ...(supplied.mcpServer === 'in-session' && supplied.sessionTurnFacts
+      ? { sessionTurnFacts: Object.freeze({ ...supplied.sessionTurnFacts }) }
+      : {}),
     ...(supplied.request ? { request: supplied.request } : {}),
     ...(supplied.serverPrincipal ? { serverPrincipal: supplied.serverPrincipal } : {}),
     ...(supplied.mcpServer ? { mcpServer: supplied.mcpServer } : {}),

@@ -107,6 +107,9 @@ it('keeps an accepted waiting handoff readable after rebuilding the service over
 
     // A second connection and entirely new service retain no process-local handoff maps.
     const reopened = open();
+    // Only read here: its run worker would take the first service's waiting runs
+    // on the shared database, which two live boots never share (the instance lock).
+    reopened.record.worker.stop();
     const registry = composeRegistry([roomsDomain], {
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       roomDeps: { rooms: reopened.service },

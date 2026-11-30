@@ -34,10 +34,12 @@ import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capa
 import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
+import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
 } from '../../operator/agent-tools/account-agent-capabilities.js';
+import { relayMessageAgentToolsDomain } from '../../../relay/agent-tools/relay-message-capabilities.js';
 import {
   gatedTaskTools,
   taskToolRegistry,
@@ -94,6 +96,18 @@ describe('term 1: a closed list', () => {
       'accounts_usage',
       'accounts_probe',
       'create_agent',
+      'get_extension_api',
+      'list_extensions',
+      'get_extension_errors',
+      'create_extension',
+      'reload_extensions',
+      'test_extension',
+      'relay_list_endpoints',
+      'relay_notify_user',
+      'binding_list',
+      'binding_create',
+      'binding_delete',
+      'binding_list_sessions',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
@@ -101,12 +115,12 @@ describe('term 1: a closed list', () => {
   it('refuses an id off the list', () => {
     expect(() =>
       composeRegistry(
-        [{ name: 'probe', capabilities: [gated('binding_create', 'binding_create')] }],
+        [{ name: 'probe', capabilities: [gated('session_start', 'session_start')] }],
         {
           logger: noopLogger,
         }
       )
-    ).toThrow(/may not be gated as "binding_create"/);
+    ).toThrow(/may not be gated as "session_start"/);
   });
 
   it('refuses an id that is not the capability’s own tool name', () => {
@@ -143,6 +157,8 @@ describe('term 1: a closed list', () => {
       ...meshAgentToolsDomain.capabilities,
       ...runtimesAccountToolsDomain.capabilities,
       ...agentsCreateAgentToolsDomain.capabilities,
+      ...extensionBuilderToolsDomain.capabilities,
+      ...relayMessageAgentToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
@@ -171,6 +187,18 @@ describe('term 1: a closed list', () => {
       ['runtimes.read_account_usage', 'accounts_usage'],
       ['runtimes.probe_account_usage', 'accounts_probe'],
       ['agents.create_agent', 'create_agent'],
+      ['extensions.get_extension_api', 'get_extension_api'],
+      ['extensions.list_extensions', 'list_extensions'],
+      ['extensions.get_extension_errors', 'get_extension_errors'],
+      ['extensions.create_extension', 'create_extension'],
+      ['extensions.reload_extensions', 'reload_extensions'],
+      ['extensions.test_extension', 'test_extension'],
+      ['relay.list_endpoints', 'relay_list_endpoints'],
+      ['relay.notify_user', 'relay_notify_user'],
+      ['relay.list_bindings', 'binding_list'],
+      ['relay.create_binding', 'binding_create'],
+      ['relay.delete_binding', 'binding_delete'],
+      ['relay.list_binding_chats', 'binding_list_sessions'],
     ]);
   });
 });

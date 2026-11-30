@@ -35,6 +35,7 @@ import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources
 import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
 import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
 import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
+import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -343,6 +344,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The DorkOS account reads kept the hand routes' codes and sentences (DOR-4978).
   ...CLOUD_READ_TOOL_REFUSALS,
   ...PERSON_DOOR_TOOL_REFUSALS,
+  // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
+  ...RELAY_SETUP_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */

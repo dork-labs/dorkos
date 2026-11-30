@@ -48,6 +48,12 @@ export interface HandOverRefusal {
   launcherRefused?: string;
   /** With a chat bound to a runtime this server does not run: that runtime's type (a room turn). */
   runtime?: string;
+  /**
+   * With `ACCOUNT_NOT_ALLOWED`: the refused account's plain fields, so a caller
+   * answers as the launch path's own refusal let it (T6c): the project by name
+   * only, never its folder, and the account's id.
+   */
+  account?: { projectName: string | null; accountId: string | null };
 }
 
 /**

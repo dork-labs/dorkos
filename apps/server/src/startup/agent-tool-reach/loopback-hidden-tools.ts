@@ -16,6 +16,11 @@ import {
   ACCOUNT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,
 } from '../../services/core/operator/agent-tools/account-agent-capabilities.js';
+import { EXTENSION_BUILDER_TOOL_NAMES } from '../../services/extensions/builder-tools/builder-tool-capabilities.js';
+import {
+  BINDING_TOOL_NAMES,
+  RELAY_MESSAGE_TOOL_NAMES,
+} from '../../services/relay/agent-tools/relay-message-capabilities.js';
 
 /** Tool names hidden from the loopback runtimes until each group's C12 step. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
@@ -33,4 +38,10 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...ACCOUNT_TOOL_NAMES,
   // `create_agent` until C12j.
   ...CREATE_AGENT_TOOL_NAMES,
+  // The six mini app builder tools until C12k.
+  ...EXTENSION_BUILDER_TOOL_NAMES,
+  // The two relay messaging tools until C12e.
+  ...RELAY_MESSAGE_TOOL_NAMES,
+  // The four chat route tools until C12h.
+  ...BINDING_TOOL_NAMES,
 ];

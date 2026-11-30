@@ -16,6 +16,9 @@ import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js'
 import type { escalatedGrantFor } from '../../core/capabilities/tool-call-escalation.js';
 import type { gateCallerOf } from '../../tasks/agent-mode/agent-mode-escalation.js';
 import type { readOutside } from '../../tasks/credits/credits-work.js';
+import type { noteBeatBypass } from '../../heartbeats/beat-turns.js';
+import type { deliverOverRelay, RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
+import type { readableSessionIds } from '../../audit/session-visibility.js';
 
 /** The helpers the relay tools call in other domains. */
 export interface RelayToolReach {
@@ -25,6 +28,22 @@ export interface RelayToolReach {
   gateCallerOf: typeof gateCallerOf;
   /** Whether that caller's turn read words from outside the team. */
   readOutside: typeof readOutside;
+  /** Count a note sent from a running beat outside `end_beat` (`relay_notify_user`). */
+  noteBeatBypass: typeof noteBeatBypass;
+  /** Deliver a note on a bound chat, or the person's DorkOS direct message. */
+  deliverOverRelay: typeof deliverOverRelay;
+  /** Record an agent's note in the inbox, with where it landed. */
+  notifyAgentNote: (
+    payload: { agentId: string; agentName: string; message: string },
+    delivered: RelayDeliveryOutcome
+  ) => void;
+  /** Which chat session ids a reader may see (`binding_list_sessions`). */
+  readableSessionIds: typeof readableSessionIds;
+  /**
+   * Whether a new chat route starts looser than a route's defaults: the rule
+   * `POST /api/relay/bindings` holds for the owner's confirm (`binding_create`).
+   */
+  bindingCreateRaises: (body: unknown) => boolean;
 }
 
 /**

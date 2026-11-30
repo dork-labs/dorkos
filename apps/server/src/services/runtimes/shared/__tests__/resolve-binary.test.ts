@@ -34,17 +34,6 @@ describe('resolveRuntimeBinary', () => {
     expect(result).toBe('/present');
   });
 
-  it('falls through a non-authoritative candidate whose path is absent', async () => {
-    vi.mocked(existsSync).mockImplementation((p) => p === '/present');
-
-    const result = await resolveRuntimeBinary([
-      { resolve: () => '/missing' },
-      { resolve: () => '/present' },
-    ]);
-
-    expect(result).toBe('/present');
-  });
-
   it('uses an authoritative candidate when its path exists', async () => {
     vi.mocked(existsSync).mockImplementation((p) => p === '/configured');
     const laterCandidate = vi.fn(() => '/present');

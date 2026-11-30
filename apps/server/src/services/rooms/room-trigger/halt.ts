@@ -12,6 +12,7 @@ import type { InterruptReceipt } from '@dorkos/shared/types';
 import { logger } from '../../../lib/logger.js';
 import { agentKey, type ActiveClaim } from '../room-claims.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
+import { withdrawWaiting } from './waiting-runs.js';
 
 /**
  * Say, in the log, that a Stop found no turn to stop (DOR-1425).
@@ -59,7 +60,6 @@ export function reportUnreachedStop(
  * @param self - The dispatcher whose state this reads and writes.
  */
 export async function halt(self: RoomTriggerDispatcher, room: Room): Promise<number> {
-  self.receipts.cancelRetries(room.id);
   const claims = [...self.claimed.values()].filter((claim) => claim.roomId === room.id);
   // **Marked before anything else, and before the first `await`.** A turn
   // whose stream closes while this method is still delivering interrupts must
@@ -102,18 +102,18 @@ export async function halt(self: RoomTriggerDispatcher, room: Room): Promise<num
   // a halted room half a second after it went quiet. Nothing is lost that the
   // room log does not still hold: a collection is a marker of what has not
   // been read, and the next message a person sends collects afresh.
-  for (const dropped of self.collector.drop(room.id)) {
+  for (const dropped of withdrawWaiting(self, room.id, 'halted')) {
     logger.info('[rooms] a halt dropped messages that were waiting for a turn', {
       roomId: room.id,
       authorId: dropped.authorId,
-      waiting: dropped.entries.length,
+      waiting: dropped.triggers.length,
     });
     // Its held indicator goes with it, and the `halted` line written a few
     // lines above is its durable sibling. Stopping THIS room drops what it was
     // waiting for; stopping the room that was in the way is the opposite case
     // and runs the wait, because the person stopped one conversation and not
     // the other.
-    self.settleCollection(dropped, 'halted');
+    self.endHold(dropped, 'halted');
   }
   for (const claim of claims) {
     try {
@@ -163,7 +163,6 @@ export async function haltAgent(
   authorId: string,
   byAuthorId: string
 ): Promise<number> {
-  self.receipts.cancelRetries(room.id, authorId);
   const key = agentKey(room.id, authorId);
   const claim = self.claimed.get(key);
   // Read BEFORE the mark, or it would always be true. A press that is still
@@ -196,12 +195,12 @@ export async function haltAgent(
   // Dropped before the notice only to KNOW what to say; nothing here can
   // yield, so the durable-write-before-release ordering is untouched. Scoped
   // to this agent, so what anybody else is waiting to answer is left alone.
-  const waiting = self.collector.dropOne(room.id, authorId);
+  const waiting = withdrawWaiting(self, room.id, 'halted', authorId);
   for (const dropped of waiting) {
     logger.info('[rooms] a stop dropped messages that were waiting for a turn', {
       roomId: room.id,
       authorId,
-      waiting: dropped.entries.length,
+      waiting: dropped.triggers.length,
     });
     // Through the seam, so the held indicator goes with the collection rather
     // than standing until the next republish tick with nothing durable under
@@ -210,7 +209,7 @@ export async function haltAgent(
     // waiting. The `halted` line written just below is its durable sibling —
     // and the turn in the OTHER room is untouched, which is the whole
     // difference between this and stopping the room that is in the way.
-    self.settleCollection(dropped, 'halted');
+    self.endHold(dropped, 'halted');
   }
 
   self.notices.reportAgentHalted(room, {

@@ -724,7 +724,7 @@ export async function aggregateTeamRoster(sources: TeamRosterSources): Promise<T
   // The claim an agent is holding, by AUTHOR id — the id a claim carries.
   //
   // An agent may hold several claims at once — up to
-  // `rooms.maxConcurrentTurnsPerAgent`, one per room (`claimBusyWith`) — and
+  // `rooms.maxConcurrentTurnsPerAgent`, one per room (`RoomSlots.busyWith`) — and
   // this surface names one of them. It keeps the one held LONGEST rather than
   // whichever the map iterated first, so two reads of the same state say the
   // same thing.

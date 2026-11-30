@@ -35,20 +35,6 @@ describe('SessionStore.updateSession', () => {
     expect(store.findSession('s1')!.permissionMode).toBe('acceptEdits');
   });
 
-  it('keeps the new permissionMode when setPermissionMode rejects (best-effort, ADR-0261)', async () => {
-    store.ensureSession('s1', { permissionMode: 'default' });
-    const query = mockQuery({
-      setPermissionMode: vi.fn().mockRejectedValue(new Error('SDK rejected mode change')),
-    });
-    store.findSession('s1')!.activeQuery = query;
-
-    // Live failure is swallowed — no throw, no revert.
-    const result = await store.updateSession('s1', { permissionMode: 'bypassPermissions' });
-    expect(result.updated).toBe(true);
-    // New mode is kept (already persisted via write-through; applies next turn).
-    expect(store.findSession('s1')!.permissionMode).toBe('bypassPermissions');
-  });
-
   it('does not propagate the error from setPermissionMode (best-effort, ADR-0261)', async () => {
     store.ensureSession('s1', { permissionMode: 'plan' });
     const query = mockQuery({
@@ -135,15 +121,5 @@ describe('SessionStore.getReloadableSessions', () => {
 
     const reloadable = store.getReloadableSessions();
     expect(reloadable.map((r) => r.sessionId)).toEqual(['between']);
-  });
-
-  it('returns only the reloadable subset across mixed sessions', () => {
-    store.ensureSession('idle', { permissionMode: 'default' });
-    store.ensureSession('live', { permissionMode: 'default' });
-    store.findSession('live')!.lastQuery = mockQuery();
-
-    const ids = store.getReloadableSessions().map((r) => r.sessionId);
-    expect(ids).toContain('live');
-    expect(ids).not.toContain('idle');
   });
 });

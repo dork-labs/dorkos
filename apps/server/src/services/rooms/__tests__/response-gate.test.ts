@@ -53,6 +53,7 @@ vi.mock('../response-gate/routing-rules.js', async (importOriginal) => {
 const AGENTS = agentLookupFor({
   '/agents/ana': { name: 'ana' },
   '/agents/nova': { name: 'nova' },
+  '/agents/max': { name: 'max' },
 });
 
 interface Wired {
@@ -71,9 +72,18 @@ interface Wired {
  *
  * @param opts.responseGate - The setting under test; defaults to the shipped one.
  * @param opts.perRoom - The hourly ceiling, for the case about spending it.
+ * @param opts.roster - The room's agents, in roster order; Ana and Nova by default.
+ * @param opts.reply - What each turn says.
  */
-function open(opts: { responseGate?: ResponseGateMode; perRoom?: number } = {}): Wired {
-  const runner = scriptedRunner(() => 'on it');
+function open(
+  opts: {
+    responseGate?: ResponseGateMode;
+    perRoom?: number;
+    roster?: string[];
+    reply?: (request: RoomTurnRequest) => string | null;
+  } = {}
+): Wired {
+  const runner = scriptedRunner(opts.reply ?? (() => 'on it'));
   const harness = createRoomHarness({
     agents: AGENTS,
     runner,
@@ -85,7 +95,7 @@ function open(opts: { responseGate?: ResponseGateMode; perRoom?: number } = {}):
       kind: 'channel',
       title: 'Backend',
       members: [],
-      agentPaths: ['/agents/ana', '/agents/nova'],
+      agentPaths: opts.roster ?? ['/agents/ana', '/agents/nova'],
     },
     harness.human
   );
@@ -139,6 +149,26 @@ describe('a message that named somebody else', () => {
     // that out (`meta/agent-etiquette.md` E7).
     expect(turnsFor(w, w.nova)).toBe(1);
     expect(turnsFor(w, w.ana)).toBe(0);
+  });
+
+  it('A-02 for a sibling: a run due in the same moment that another run picked for is still gated', async () => {
+    // Max's run for Nova's hand-off is let go first, and picks for Ana's when
+    // hers is already waiting by then, which depends on timing the test does
+    // not control: eight rooms make it near certain at least once.
+    for (let round = 0; round < 8; round += 1) {
+      const w = open({
+        roster: ['/agents/nova', '/agents/max', '/agents/ana'],
+        reply: (request) => (request.prompt.includes('ship') ? '@max over to you' : null),
+      });
+      await engageAna(w);
+      await say(w, '@nova can you ship the release?');
+      const maxTurns = w.runner.turns.filter((t) => t.authorId !== w.ana && t.authorId !== w.nova);
+      expect(turnsFor(w, w.nova)).toBe(1);
+      expect(maxTurns).toHaveLength(1);
+      // Nova's post named Max, not Ana: she only overheard it.
+      expect(turnsFor(w, w.ana)).toBe(0);
+      expect(maxTurns[0]!.roomContext.working.map((each) => each.handle)).not.toContain('ana');
+    }
   });
 
   it('T2 — writes nothing into the room', async () => {

@@ -90,6 +90,16 @@ export interface AdmissionDeps {
   webChatsFull?: () => boolean;
   /** Whether a run's start opens a new direct chat (its `start_turn` carries `newDirectChat`). */
   opensChat?: (runId: string) => boolean;
+  /**
+   * The room rule (T10b, §3.10): a room trigger's run waits while its room and
+   * member's hold is taken (`chat_busy`) or its agent has no place left, or a
+   * run ahead of it in the agent's line may go first (`agent_busy`). Absent
+   * where no rooms domain is wired.
+   */
+  roomRule?: (
+    run: TurnRun,
+    start: Pick<StartPayload, 'roomTrigger'>
+  ) => Extract<AdmissionVerdict, { wait: unknown }> | undefined;
 }
 
 /** A run that has not started yet: waiting, or its launch under way. */
@@ -138,8 +148,9 @@ export function countsTowardCap(origin: TurnOrigin): boolean {
  * run in it is that member's own, and a re-mention waits it out in the
  * dispatcher rather than meeting a busy chat.
  */
-// T10b removes this: a room run then waits `chat_busy` like any other run and
-// takes the port's own lock identity (spec §3.10).
+// It stays: a room trigger's waiting run meets its own member's turn in the
+// room rule (`room-admission.ts`) first, and a room's asides and hand-off seat
+// turns still end when busy rather than wait (T10b-1, ruling Q4).
 function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | undefined): boolean {
   return run.origin.kind === 'room' && live?.origin?.kind === 'room';
 }
@@ -154,7 +165,7 @@ function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | unde
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended'>,
+  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox'>,
   deps: AdmissionDeps
 ): AdmissionVerdict {
   if (!personTyped(run.origin) && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
@@ -163,8 +174,14 @@ export function admit(
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
   const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
-  const composer = wordsWaitInComposer(run.origin, run.notAfter);
+  const composer = wordsWaitInComposer({
+    origin: run.origin,
+    chatBox: start.chatBox,
+    notAfter: run.notAfter,
+  });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
+  const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;
+  if (room) return room;
   if (countsTowardCap(run.origin) && !(composer && chatBusy) && deps.machineFull()) {
     return { wait: 'machine_full' };
   }

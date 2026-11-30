@@ -199,12 +199,13 @@ describe('a room turn that speaks only through the tool', () => {
       // `notices.recovered` at step 3 and `reportDeclined` at step 6 of the SAME
       // call, so a key `recovered` could clear would be cleared by the very turn
       // that set it. The declined memory is its own set for that reason, and this
-      // is what would catch it being folded back into `noticedSilence`: a busy
-      // refusal after a decline must still be shown, and the decline must not be
-      // re-armed inside its own cascade.
+      // is what would catch it being folded back into `noticedSilence`: a failed
+      // turn after a decline must still be shown, and the decline must not be
+      // re-armed inside its own cascade. (A busy chat no longer writes a line at
+      // all from T10b; a failure is the refusal that still does.)
       let refuse = false;
       open(
-        outcomeRunner(() => (refuse ? { text: null, unanswered: 'busy' as const } : { text: null }))
+        outcomeRunner(() => ({ text: null, ...(refuse ? { unanswered: 'failed' as const } : {}) }))
       );
 
       await seedAndSettle('@ana are you there?');
@@ -212,7 +213,7 @@ describe('a room turn that speaks only through the tool', () => {
 
       refuse = true;
       await seedAndSettle('@ana anyone home?');
-      expect(notices().map((n) => n.body.notice)).toEqual(['agent_declined', 'agent_busy']);
+      expect(notices().map((n) => n.body.notice)).toEqual(['agent_declined', 'turn_failed']);
     });
   });
 

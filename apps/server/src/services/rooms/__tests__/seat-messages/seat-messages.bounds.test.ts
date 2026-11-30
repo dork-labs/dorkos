@@ -51,6 +51,7 @@ import {
   setSeatInbox,
   turns,
   useSeatMessageRoom,
+  seatClaims,
 } from './seat-messages.fixtures.js';
 
 useSeatMessageRoom();
@@ -75,7 +76,7 @@ it('M9: the global pending bound cannot be bypassed by creating more seats', asy
   vi.useFakeTimers();
   const triggers = (harness.service as unknown as { triggers: { claimed: Map<string, unknown> } })
     .triggers;
-  triggers.claimed.set(agentKey(roomId, bo), {
+  seatClaims(triggers).set(agentKey(roomId, bo), {
     roomId,
     authorId: bo,
     sessionId: 'seat-chat',
@@ -428,7 +429,7 @@ it('M9: production messaging cleanup settles live receipts while the database is
     await import('../../../session/chat-messages/chat-message-current.js');
   const triggers = (harness.service as unknown as { triggers: { claimed: Map<string, unknown> } })
     .triggers;
-  triggers.claimed.set(agentKey(roomId, bo), {
+  seatClaims(triggers).set(agentKey(roomId, bo), {
     roomId,
     authorId: bo,
     sessionId: 'seat-chat',
