@@ -33,6 +33,7 @@ import {
 import { coreAgentToolsDomain } from '../../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
+import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   gatedTaskTools,
   taskToolRegistry,
@@ -78,19 +79,24 @@ describe('term 1: a closed list', () => {
       'relay_reload_adapters',
       'relay_get_trace',
       'relay_get_metrics',
+      'mesh_discover',
+      'mesh_register',
+      'mesh_list',
+      'mesh_deny',
+      'mesh_unregister',
+      'mesh_status',
+      'mesh_inspect',
+      'mesh_query_topology',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
 
   it('refuses an id off the list', () => {
     expect(() =>
-      composeRegistry(
-        [{ name: 'probe', capabilities: [gated('mesh_unregister', 'mesh_unregister')] }],
-        {
-          logger: noopLogger,
-        }
-      )
-    ).toThrow(/may not be gated as "mesh_unregister"/);
+      composeRegistry([{ name: 'probe', capabilities: [gated('create_agent', 'create_agent')] }], {
+        logger: noopLogger,
+      })
+    ).toThrow(/may not be gated as "create_agent"/);
   });
 
   it('refuses an id that is not the capability’s own tool name', () => {
@@ -124,6 +130,7 @@ describe('term 1: a closed list', () => {
       ...coreAgentToolsDomain.capabilities,
       ...relaySettingsAgentToolsDomain.capabilities,
       ...relayTraceAgentToolsDomain.capabilities,
+      ...meshAgentToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
@@ -141,6 +148,14 @@ describe('term 1: a closed list', () => {
       ['relay.reload_adapters', 'relay_reload_adapters'],
       ['relay.get_trace', 'relay_get_trace'],
       ['relay.get_metrics', 'relay_get_metrics'],
+      ['mesh.discover_agents', 'mesh_discover'],
+      ['mesh.register_folder', 'mesh_register'],
+      ['mesh.list_roster', 'mesh_list'],
+      ['mesh.deny_path', 'mesh_deny'],
+      ['mesh.unregister_agent', 'mesh_unregister'],
+      ['mesh.read_status', 'mesh_status'],
+      ['mesh.inspect_agent', 'mesh_inspect'],
+      ['mesh.query_topology', 'mesh_query_topology'],
     ]);
   });
 });

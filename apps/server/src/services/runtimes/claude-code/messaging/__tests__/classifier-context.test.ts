@@ -338,6 +338,11 @@ describe('the matcher the CLI is handed', () => {
 
 describe('the PostToolUse hook', () => {
   const hookOptions = { sessionId: 'sess-1', enabled: true };
+  // `mesh_list` and `mesh_unregister` moved onto the registry (C9b): their notes read the
+  // moved tiers boot binds, so this binds them too.
+  const movedRegistry = composeCapabilityRegistryForDocs();
+  beforeEach(() => bindMovedToolTiers((bare) => movedToolTierOf(movedRegistry, bare)));
+  afterEach(() => bindMovedToolTiers(() => undefined));
 
   /** Argument and output shapes written to talk their way into a note. */
   const HOSTILE = [

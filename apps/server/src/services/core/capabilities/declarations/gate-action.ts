@@ -52,6 +52,15 @@ export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   // C9b: the trace tools.
   'relay_get_trace',
   'relay_get_metrics',
+  // C9b: the agent directory tools.
+  'mesh_discover',
+  'mesh_register',
+  'mesh_list',
+  'mesh_deny',
+  'mesh_unregister',
+  'mesh_status',
+  'mesh_inspect',
+  'mesh_query_topology',
 ] as const);
 
 /** One id on {@link LEGACY_GATE_ACTION_IDS}. */

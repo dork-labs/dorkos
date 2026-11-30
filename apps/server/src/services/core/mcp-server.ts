@@ -6,7 +6,6 @@ import { registerAccountTools } from './external-mcp/account-tools.js';
 import { registerSessionTools } from './external-mcp/session-tools.js';
 import { registerRelayTools } from './external-mcp/relay-tools.js';
 import { registerBindingTools } from './external-mcp/binding-tools.js';
-import { registerMeshTools } from './external-mcp/mesh-tools.js';
 import { registerAgentAndExtensionTools } from './external-mcp/agent-extension-tools.js';
 import { registerDorkOsResources } from './mcp-resources/index.js';
 import type { MarketplaceMcpDeps } from '../marketplace-mcp/marketplace-mcp-tools.js';
@@ -143,8 +142,6 @@ export function createExternalMcpServer(
   registerSessionTools(registrar, deps, identity);
   registerRelayTools(registrar, deps, relayIdentity);
   registerBindingTools(registrar, deps);
-  // Who this request is from: the mesh tools and the agent resources read by it.
-  registerMeshTools(registrar, deps, facts);
   registerAgentAndExtensionTools(registrar, deps);
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
