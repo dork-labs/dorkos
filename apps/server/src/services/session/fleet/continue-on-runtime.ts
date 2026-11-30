@@ -5,10 +5,11 @@
  * A chat never changes runtime. The move makes a NEW chat, on the same
  * computer and in the same folder, as a carry-over does: its settings row (the
  * old chat's trust stop in the new runtime's words, never higher), its seed (a
- * summary of the old chat that no model writes), and the old chat's marks. It
- * starts no turn. The settings row and the link (`chat_links`, the one record
- * of the move) are written in one transaction, the seed on the link; the turn
- * port moves the seed into the person's first message there, once.
+ * summary of the old chat that no model writes), and the old chat's marks and
+ * saved hold. It starts no turn. The settings row, the hold and the link
+ * (`chat_links`, the one record of the move) are written in one transaction,
+ * the seed on the link; the turn port moves the seed into the person's first
+ * message there, once.
  *
  * The person's pick is the approval: there is no card. A runtime the old
  * chat's trust stop cannot cross to, or a source whose history the summary
@@ -142,7 +143,11 @@ const REFUSALS: Record<RuntimeMoveUnavailable, string> = {
  * computer wall, spec `computer-side-starts-alone` §5).
  */
 export interface RuntimeMovePorts {
-  /** Give the new chat every mark the old one carries (`carrySessionMarks`). */
+  /**
+   * Give the new chat every mark the old one carries and its saved hold
+   * (`carryMovedChatMarks`). Called inside the move's transaction; throws when
+   * the hold cannot be written.
+   */
   carryMarks: (from: string, to: string) => void;
 }
 
@@ -238,11 +243,14 @@ export async function continueOnRuntime(
       createdBy: by,
       seed,
     },
-    (db) => writeSessionSettings(db, newId, settings)
+    (db) => {
+      writeSessionSettings(db, newId, settings);
+      // The seed carries the old chat's words, strangers' included: the new
+      // chat starts with every mark the old one carries, and its saved hold,
+      // with the link. If they cannot be carried, no link is kept.
+      space.carryMarks(sessionId, newId);
+    }
   );
-  // The seed carries the old chat's words, strangers' included: the new chat
-  // starts with every mark the old one carried, as a carry-over does.
-  space.carryMarks(sessionId, newId);
   return { sessionId: newId, runtime: targetRuntime, cwd: source.cwd };
 }
 

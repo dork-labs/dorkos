@@ -85,7 +85,7 @@ import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-c
 import { readableSessionIds } from '../../services/audit/session-visibility.js';
 import { readerFor } from '../../services/audit/audit-capabilities.js';
 import { auditTrail } from '../../services/audit/audit-trail.js';
-import { carrySessionMarks } from '../../services/core/turn-power/seat-marks.js';
+import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -204,7 +204,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // the port takes it with the new chat's first message.
   const chatLinks = new ChatLinkStore(db);
   setChatLinkStore(chatLinks);
-  installRuntimeMove({ carryMarks: carrySessionMarks });
+  installRuntimeMove({ carryMarks: carryMovedChatMarks });
   setRuntimeMove({
     // The session read guard's rule, as the turn controls fold it in.
     mayReadChat: (context, chatId) =>
@@ -217,8 +217,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   });
   const runs = installRunRecord(db, {
     epoch: ulid(),
-    takeSeed: (sessionId) => chatLinks.takeSeed(sessionId),
-    returnSeed: (sessionId, seed) => chatLinks.returnSeed(sessionId, seed),
+    takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
+    returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
     // The turn port's door (spec §3.1, §3.5): Mesh and the pause service are
     // read at call time, since both start later in boot.
     agentHome: () => {

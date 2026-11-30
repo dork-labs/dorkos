@@ -17,6 +17,9 @@ import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { CODEX_CAPABILITIES } from '../../../runtimes/codex/runtime-constants.js';
 import { ChatLinkStore, setChatLinkStore } from '../chat-link-store.js';
+import { noteTurnHold, setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
+import { resetHeldChatMarks, withHeldChatMark } from '../../../core/turn-power/held-chat-mark.js';
+import { carryMovedChatMarks } from '../../../core/turn-power/seat-marks.js';
 import {
   continueOnRuntime,
   installRuntimeMove,
@@ -116,20 +119,45 @@ describe('continueOnRuntime', () => {
     expect(ports.carryMarks).toHaveBeenCalledWith(source, moved.sessionId);
   });
 
-  it('leaves nothing behind when the link cannot be written', async () => {
-    // Purpose: fails if the new chat's row and its link are not one transaction.
-    vi.spyOn(ChatLinkStore.prototype, 'insertWithin').mockImplementationOnce(() => {
-      throw new Error('disk full');
-    });
+  it.each([
+    [
+      'the link cannot be written',
+      () =>
+        vi.spyOn(ChatLinkStore.prototype, 'insertWithin').mockImplementationOnce(() => {
+          throw new Error('disk full');
+        }),
+    ],
+    [
+      'the marks cannot be carried',
+      () =>
+        ports.carryMarks.mockImplementationOnce(() => {
+          throw new Error('disk full');
+        }),
+    ],
+  ])('leaves nothing behind when %s', async (_when, fail) => {
+    // Purpose: fails if the new chat's row, its marks and its link are not one transaction.
+    fail();
     await expect(continueOnRuntime(source, 'codex', null)).rejects.toThrow('disk full');
-    expect(
-      db
-        .select()
-        .from(sessionMetadata)
-        .all()
-        .map((r) => r.sessionId)
-    ).toEqual([source]);
+    const rows = db.select().from(sessionMetadata).all();
+    expect(rows.map((r) => r.sessionId)).toEqual([source]);
     expect(db.select().from(chatLinks).all()).toEqual([]);
+  });
+
+  it('starts a held chat’s move held, and a restart keeps it', async () => {
+    // Purpose: fails if the new chat's marks live only in memory: after a
+    // restart a turn nobody newly asked for would run unmarked.
+    setContinuationHoldDb(db);
+    noteTurnHold(source, true);
+    installRuntimeMove({ carryMarks: carryMovedChatMarks });
+    const moved = await continueOnRuntime(source, 'codex', null);
+    // The restart: every in-memory record of the hold is gone.
+    setContinuationHoldDb(db);
+    resetHeldChatMarks();
+    // A first message not sent from the chat box, and a later scheduled turn.
+    for (const messageId of ['relay-msg-1', 'schedule-run-1']) {
+      expect(withHeldChatMark(moved.sessionId, { messageId })?.carriedMarks?.outsider).toBe(true);
+    }
+    setContinuationHoldDb(undefined);
   });
 
   it('shows a runtime with no mode at or below the chat’s stop as unavailable, and refuses it', async () => {
