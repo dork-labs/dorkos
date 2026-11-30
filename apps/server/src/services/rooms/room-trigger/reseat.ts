@@ -330,7 +330,11 @@ export async function reseatByHand(
   accountId: string | undefined,
   byAgent = false
 ): Promise<{ sessionId: string }> {
-  if (self.claimed.has(agentKey(room.id, agent.authorId))) {
+  // Its claim, or a slot its run took at admission and has not claimed with yet.
+  if (
+    self.claimed.has(agentKey(room.id, agent.authorId)) ||
+    self.slots.holdTaken(room.id, agent.authorId, '')
+  ) {
     throw new RoomError(
       'AGENT_WORKING',
       `${agent.displayName} is answering here right now. Move it when it's done.`
