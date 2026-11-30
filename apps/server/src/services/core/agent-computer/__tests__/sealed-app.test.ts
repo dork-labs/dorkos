@@ -162,14 +162,16 @@ describe('the API on an agent computer', () => {
     expect(res.body.code, path).toBe('forbidden');
   });
 
-  // Two of those spellings reach the real settings route on a person's own
-  // computer, so the refusal above is the gate's, not a 404 by accident.
+  // Two of those spellings reach the real settings door on a person's own
+  // computer, so the refusal above is the gate's, not a 404 by accident. The
+  // door is the capability mount's (DOR-4978); this app is handed no registry,
+  // so it answers that DorkOS is still starting.
   it.each(['/api/%63onfig/agents/defaultAgent', '/api/x/../config/agents/defaultAgent'])(
     'routes %s to the settings write on a person`s own computer',
     async (path) => {
       boot('computer');
       const res = await request(target.server).put(path).set(LOOPBACK).send({ value: 'x' });
-      expect(res.status, path).toBe(200);
+      expect([res.status, res.body.code], path).toEqual([503, 'temporarily_unavailable']);
     }
   );
 

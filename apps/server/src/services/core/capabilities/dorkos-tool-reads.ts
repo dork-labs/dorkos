@@ -206,6 +206,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
+  // A check whose fetch failed says why in git's or the remote's own words (DOR-4978).
+  'marketplace.check_files': (returned) =>
+    (returned as { outcome?: unknown } | null)?.outcome === 'fetch-failed',
   mesh_list: anyFromPackage('agents'),
   mesh_inspect: anyFromPackage('agent'),
   // The registry's doors on `/api/mesh/*` (DOR-4978): an agent a package brought marks, as
@@ -238,6 +241,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.link': 'local',
   'marketplace.cache_status': 'local',
   'marketplace.list_dev_links': 'local',
+  // The cache, and raising a held-back card again (DOR-4978): counts, paths and `asked`.
+  'marketplace.clear_cache': 'local',
+  'marketplace.prune_cache': 'local',
+  'marketplace.review_held_back': 'local',
   'connectors.list_granted_connections': 'local',
   'connectors.request_connection': 'local',
   'connectors.get_connection_request': 'local',
@@ -449,6 +456,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.list': 'local',
   'workspaces.scan': 'local',
   'workspaces.pin': 'local',
+  // The default agent (DOR-4978): the name the caller sent.
+  'config.set_default_agent': 'local',
   // The file browser (DOR-4978): a file's text can come from anywhere.
   'files.read_text': 'outside',
   'files.save': 'local',

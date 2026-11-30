@@ -27,6 +27,7 @@ import type { PackageCacheRetention } from '../marketplace/cache/package-cache-r
 import type { UninstallFlow } from '../marketplace/flows/uninstall/uninstall.js';
 import type { UpdateFlow } from '../marketplace/flows/update.js';
 import type { GlobalConsentRecorder } from '../marketplace/consent/global-plugin-consent.js';
+import type { AskAboutWithheldGlobalPluginsOptions } from '../marketplace/consent/ask-withheld-global-plugins.js';
 import type { AgentScopeRef } from '../marketplace/installed-scanner.js';
 import type { NotifyPluginsChanged } from '../marketplace/types.js';
 import type { DevLinkService } from '../marketplace/dev-links/index.js';
@@ -91,9 +92,16 @@ export interface MarketplaceMcpDeps {
   devLinks?: DevLinkService;
   /**
    * The package cache's cleanup, whose state the cache read reports
-   * (`GET /api/marketplace/cache`). Absent in a test that does not read it.
+   * (`GET /api/marketplace/cache`) and whose sweep `POST /cache/prune` runs.
+   * Absent in a test that does not read it.
    */
-  cacheRetention?: Pick<PackageCacheRetention, 'status'>;
+  cacheRetention?: Pick<PackageCacheRetention, 'status' | 'sweep'>;
+  /**
+   * How a held-back global package's card is raised when a person asks for it
+   * (`POST /api/marketplace/held-back/{name}/review`), and what runs after a
+   * yes. Absent in a test that does not raise one.
+   */
+  heldBackCards?: Pick<AskAboutWithheldGlobalPluginsOptions, 'approvals' | 'onGranted'>;
   /** Structured logger. */
   logger: Logger;
 }
