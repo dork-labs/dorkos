@@ -537,28 +537,46 @@ export interface InSessionContext {
 }
 
 /**
- * Who the agent behind a session is, read once on first use and shared by
- * every tool call after it. A refused anchor presents an identity that is
- * nobody's, so a call is never decided as the operator's; no home is no
- * identity. A home whose lookup finds nobody, or fails, presents one too: a
- * session that is an agent's never reads as the person (C9b-5).
+ * Who the agent behind a session is, read on first use and shared by every
+ * tool call after it. A refused anchor presents an identity that is nobody's,
+ * so a call is never decided as the operator's; no home is no identity. A home
+ * whose lookup finds nobody, or fails, presents one too: a session that is an
+ * agent's never reads as the person (C9b-5).
+ *
+ * What is kept: an identity found, and a clean "nobody" (the lookup resolved
+ * empty). A lookup that fails is not kept: that call reads as nobody's, and the
+ * next call asks again, so one passing failure does not hold the session for
+ * its whole life.
  *
  * @param anchor - The session's home resolution, or `undefined`.
- * @param describe - Who an agent is; may resolve `undefined`. A rejection reads as nobody found.
+ * @param describe - Who an agent is; may resolve `undefined`, or reject when the lookup fails.
  */
 export function createInSessionContextResolver(
   anchor: HomeResolution | undefined,
   describe: (agentPath: string) => Promise<AgentIdentityFact | undefined>
 ): () => Promise<InSessionContext | undefined> {
-  let pending: Promise<InSessionContext | undefined> | undefined;
+  const unverified = (): InSessionContext => ({ agentIdentityPresented: true });
+  let kept: Promise<InSessionContext | undefined> | undefined;
   return () => {
-    pending ??= (async () => {
-      if (anchor?.kind === 'refused') return { agentIdentityPresented: true as const };
+    if (kept) return kept;
+    let failed = false;
+    const attempt = (async (): Promise<InSessionContext | undefined> => {
+      if (anchor?.kind === 'refused') return unverified();
       const agentPath = anchor ? homeOf(anchor) : undefined;
       if (!agentPath) return undefined;
-      const identity = await describe(agentPath).catch(() => undefined);
-      return identity ? { identity } : { agentIdentityPresented: true as const };
+      try {
+        const identity = await describe(agentPath);
+        return identity ? { identity } : unverified();
+      } catch {
+        failed = true;
+        return unverified();
+      }
     })();
-    return pending;
+    kept = attempt;
+    // A failed lookup is not kept: this call reads as nobody's, and the next one asks again.
+    void attempt.then(() => {
+      if (failed && kept === attempt) kept = undefined;
+    });
+    return attempt;
   };
 }

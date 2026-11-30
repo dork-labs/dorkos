@@ -44,47 +44,52 @@ export class AuthPage {
     return this.settingsDialog.getByRole('button', { name: /^sign out$/i });
   }
 
-  // ---------- API keys (Settings → Login & security) ----------
+  // ---------- Programs (Settings → Login & security) ----------
 
-  /** The "API keys" block inside Settings → Login & security. */
-  get apiKeysHeading() {
-    return this.settingsDialog.getByText('API keys', { exact: true });
+  /** The "Programs" block inside Settings → Login & security. */
+  get programsHeading() {
+    return this.settingsDialog.getByText('Programs', { exact: true });
   }
 
-  /** The name field of the create-a-key form. */
-  get apiKeyNameInput() {
+  /** The name field of the make-a-program form. */
+  get programNameInput() {
     return this.settingsDialog.getByRole('textbox', { name: /^name$/i });
   }
 
-  /** The "Create key" button. */
-  get createApiKeyButton() {
-    return this.settingsDialog.getByRole('button', { name: /^create key$/i });
+  /** The "Make program" button. */
+  get makeProgramButton() {
+    return this.settingsDialog.getByRole('button', { name: /^make program$/i });
   }
 
-  /** The one-time plaintext reveal shown immediately after creation. */
-  get apiKeyReveal() {
-    return this.settingsDialog.getByText(/copy your key now/i);
-  }
-
-  /**
-   * The row for an existing key, addressed by its revoke button — the only
-   * control on the row that carries the key's name in its accessible name.
-   *
-   * @param name - The key's name, as typed into the create form.
-   */
-  apiKeyRow(name: string) {
-    return this.settingsDialog.getByRole('button', { name: `Revoke ${name}` });
+  /** The one-time key reveal shown right after a program is made. */
+  get programKeyReveal() {
+    return this.settingsDialog.getByText(/copy the key for/i);
   }
 
   /**
-   * Create a key and dismiss its one-time reveal, leaving the list on screen.
+   * The row for an existing program, addressed by the button that opens it,
+   * the one control on the row that carries the program's name.
    *
-   * @param name - The name to give the key.
+   * @param name - The program's name, as typed into the form.
    */
-  async createApiKey(name: string) {
-    await this.apiKeyNameInput.fill(name);
-    await this.createApiKeyButton.click();
-    await this.apiKeyReveal.waitFor({ state: 'visible' });
+  programRow(name: string) {
+    return this.settingsDialog.getByRole('button', { name: `Change ${name}` });
+  }
+
+  /**
+   * Make a program, confirm it's the owner, and dismiss the one-time key,
+   * leaving the list on screen.
+   *
+   * @param name - The name to give the program.
+   * @param password - The owner's password, for "Confirm it's you".
+   */
+  async createProgram(name: string, password: string) {
+    await this.programNameInput.fill(name);
+    await this.makeProgramButton.click();
+    const sheet = this.page.getByRole('alertdialog', { name: 'Confirm it’s you' });
+    await sheet.getByLabel('DorkOS password').fill(password);
+    await sheet.getByRole('button', { name: 'Make program', exact: true }).click();
+    await this.programKeyReveal.waitFor({ state: 'visible' });
     await this.settingsDialog.getByRole('button', { name: /^done$/i }).click();
   }
 

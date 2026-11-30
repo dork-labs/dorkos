@@ -1,0 +1,81 @@
+/**
+ * Where each moved route proves its handler still keeps a Wi-Fi rule its hand
+ * route had (Security t2d term 2, DOR-4978): for every rule a `handler-rules`
+ * row of `../hand-routes/wifi-reach.baseline.json` names, a test on the
+ * capability's own REST path and one on `/invoke` that a Wi-Fi caller is still
+ * refused. `wifi-reach-census.test.ts` fails a moved row with a rule and no
+ * proof here, and a proof whose file or test title is missing.
+ *
+ * A Wi-Fi batch adds its routes here in the same change that moves them.
+ *
+ * @module http/__tests__/wifi-reach-proofs
+ */
+
+import { lexWithoutComments } from '../../../../../scripts/lib/code-only.mjs';
+
+/** A Wi-Fi rule a `handler-rules` handler keeps from its hand route. */
+export type WifiHandlerRule =
+  | 'no-raise'
+  | 'no-yes'
+  | 'no-standing-yes'
+  | 'turn-limit'
+  | 'no-reason-on-held-deny'
+  /** Wi-Fi may sign out only its own sign-in, never another device's. */
+  | 'own-sign-out-only';
+
+/**
+ * What a moved route must prove: each rule its row keeps, and for a `no-yes`
+ * row also `deny-runs`, that a no from Wi-Fi still runs.
+ */
+export type WifiProofKey = WifiHandlerRule | 'deny-runs';
+
+/**
+ * The proofs a row's rules require.
+ *
+ * @param rules - The row's rules.
+ */
+export function requiredProofs(rules: readonly (WifiHandlerRule | 'none')[]): WifiProofKey[] {
+  const kept = rules.filter((rule): rule is WifiHandlerRule => rule !== 'none');
+  return kept.includes('no-yes') ? [...kept, 'deny-runs'] : kept;
+}
+
+/** The two tests that prove one rule on a moved route. */
+export interface WifiRuleProof {
+  /** The test file, relative to `apps/server/src`. */
+  readonly file: string;
+  /** The title of the test that is refused from Wi-Fi on the REST path. */
+  readonly rest: string;
+  /** The title of the test that is refused from Wi-Fi on `/invoke`. */
+  readonly invoke: string;
+}
+
+/** The proofs, by the baseline's route key (`METHOD /path`), then by {@link requiredProofs}. */
+export const WIFI_REACH_PROOFS: Readonly<
+  Record<string, Readonly<Partial<Record<WifiProofKey, WifiRuleProof>>>>
+> = {};
+
+/** Any call that would skip, park or narrow the tests in a file. */
+const SKIPS =
+  /\b(?:it|test|describe|suite)\s*\.\s*(?:skip|todo|only|skipIf|runIf|fails|concurrent\.skip)\b/;
+
+/** Escape a title for a regular expression. */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether a test file's source defines exactly one runnable test with this
+ * title: a plain `it('…')` or `test('…')` call, outside any comment, in a
+ * file that skips, parks or narrows nothing. A title in a comment, a string
+ * elsewhere, an `it.skip` or an `it.todo` proves nothing.
+ *
+ * @param source - The test file's text.
+ * @param title - The exact title the proof names.
+ */
+export function definesRunnableTest(source: string, title: string): boolean {
+  const { code } = lexWithoutComments(source);
+  if (SKIPS.test(code)) return false;
+  const call = new RegExp(
+    `(?:^|[^.\\w])(?:it|test)\\s*\\(\\s*(['"\`])${escape(title)}\\1\\s*,`,
+    'g'
+  );
+  return (code.match(call) ?? []).length === 1;
+}

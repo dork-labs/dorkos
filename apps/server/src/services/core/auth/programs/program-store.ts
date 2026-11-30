@@ -210,3 +210,31 @@ export function sweepOrphanedPrograms(db: Db): number {
     .run();
   return result.changes;
 }
+
+/**
+ * The owner's programs whose reach is still the one an upgrade kept, for the
+ * owner's notice (spec §8.5), oldest key first. Scoped to the owner as the
+ * list is, so the notice never names a key the owner can't see or set.
+ *
+ * @param db - The server's database.
+ * @param ownerId - The install owner's account id.
+ */
+export function carriedOverPrograms(
+  db: Db,
+  ownerId: string
+): { programId: string; name: string }[] {
+  return selectPrograms(db)
+    .where(
+      and(
+        eq(programCallers.carriedOver, true),
+        eq(apikey.referenceId, ownerId),
+        isNull(credentialMarks.keyId)
+      )
+    )
+    .all()
+    .sort(
+      (a, b) =>
+        a.createdAt.getTime() - b.createdAt.getTime() || (a.programId < b.programId ? -1 : 1)
+    )
+    .map((row) => ({ programId: row.programId, name: nameOf(row.name, row.start) }));
+}

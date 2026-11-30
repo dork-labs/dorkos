@@ -8,7 +8,9 @@
  * cookie, an HTML page, the health and docs routes, or the invoke endpoint
  * every capability already runs through. One more holds writes the app makes
  * from Wi-Fi on purpose until the mount can tell an API key from a person
- * (`network-reachable`, DOR-5267). Each entry says which, and why.
+ * (`network-reachable`, DOR-5267), and three confirm-first connector writes
+ * wait until the mount can hand a confirm what was bound at the ask
+ * (`confirm-binds-at-ask`, DOR-5540). Each entry says which, and why.
  *
  * `../__tests__/hand-route-census.test.ts` holds the line: every served `/api`
  * route is a mounted capability, on this list, or on the pending list
@@ -33,7 +35,15 @@ export type HandRouteCategory =
    * A write reachable from Wi-Fi by design, held by hand until the mount can
    * tell an API key from a person (A5, DOR-5267). Security's ruling, 2026-11-25.
    */
-  | 'network-reachable';
+  | 'network-reachable'
+  /**
+   * A confirm-first write whose confirm must run values the hand route worked
+   * out at the ask (a connection's way back into the app). NOT a hand route for
+   * good: the mount can't yet hand a confirm the values bound at the ask, so
+   * these wait for DOR-5540 and leave this list when it lands. The architect's
+   * ruling, 2026-12-01.
+   */
+  | 'confirm-binds-at-ask';
 
 /** One route that stays a hand route. */
 export interface HandRouteAllowlistEntry {
@@ -49,6 +59,10 @@ export interface HandRouteAllowlistEntry {
 
 /** Why the scheduled-task writes stay by hand (Security's ruling on DOR-4978). */
 const TASK_WRITE_HELD = 'network-reachable by design, waits for A5 (API-key audience), DOR-5267';
+
+/** Why the confirm-first connector writes stay by hand for now (the architect's ruling). */
+const CONFIRM_BINDS_AT_ASK =
+  'The confirm must run what the ask bound, which the mount cannot hand it yet, DOR-5540';
 
 /** Every route that stays a hand route, grouped by category. */
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
@@ -319,6 +333,26 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'sign-in-handshake',
     reason: "The owner's password step-up, which sets its cookie.",
   },
+  // "Confirm it's you" before one held action (Security t2d, DOR-4978): these
+  // stay hand routes; a password is never a capability input.
+  {
+    method: 'POST',
+    path: '/api/step-up/:heldActionId/password',
+    category: 'sign-in-handshake',
+    reason: 'The password that confirms one held action; never a capability input.',
+  },
+  {
+    method: 'POST',
+    path: '/api/step-up/:heldActionId/change-password',
+    category: 'sign-in-handshake',
+    reason: 'A new password set while confirming one held action; never a capability input.',
+  },
+  {
+    method: 'DELETE',
+    path: '/api/step-up/:heldActionId',
+    category: 'sign-in-handshake',
+    reason: 'Drops one held action, part of the same confirm handshake.',
+  },
 
   // HTML pages and the files they load.
   {
@@ -427,6 +461,26 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     path: '/api/tasks/:id/undo-agent-mode',
     category: 'network-reachable',
     reason: TASK_WRITE_HELD,
+  },
+
+  // Confirm-first connector writes, until a confirm can run what was asked (DOR-5540).
+  {
+    method: 'POST',
+    path: '/api/connectors/connections',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
+  },
+  {
+    method: 'POST',
+    path: '/api/connectors/connections/:connectionId/reconnect',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
+  },
+  {
+    method: 'POST',
+    path: '/api/connectors/connections/:connectionId/resume',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
   },
 
   // The generic door every capability already runs through.

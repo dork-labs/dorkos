@@ -159,15 +159,34 @@ describe.each(READS)('%s', (_name, read) => {
     const agents = await read(deps(), { agentIdentityPresented: true });
     for (const field of PRIVATE) expect(byId(agents, SCOUT.id)).not.toHaveProperty(field);
   });
+});
 
-  it('never answers an agent whole with nothing wired: it refuses, or reads by the rule', async () => {
-    // The topology needs no reach and reads by the registry's own rule; the others refuse.
-    const outcome = await read(deps(false), { identity: { agentPath: scoutHome } }).catch(
-      (err: unknown) => err
-    );
-    if (outcome instanceof Error) return;
-    for (const field of PRIVATE)
-      expect(byId(outcome as Agent[], RANGER.id)).not.toHaveProperty(field);
+describe('with nothing wired to reach', () => {
+  const asScout = () => ({ identity: { agentPath: scoutHome } });
+  const payloadOf = (result: unknown) =>
+    JSON.parse((result as { content: Array<{ text: string }> }).content[0]!.text) as Record<
+      string,
+      unknown
+    >;
+
+  it.each([
+    ['mesh_list', () => createMeshListHandler(deps(false), asScout)({})],
+    ['mesh_inspect', () => createMeshInspectHandler(deps(false), asScout)({ agentId: RANGER.id })],
+    [
+      'mesh_discover',
+      () =>
+        createMeshDiscoverHandler(deps(false), asScout)({ roots: [root], includeRegistered: true }),
+    ],
+  ])('%s refuses, rather than answering without the reach', async (_name, call) => {
+    const result = (await call()) as { isError?: boolean };
+    expect(result.isError).toBe(true);
+    expect(payloadOf(result)).toMatchObject({ code: 'MESH_UNWIRED' });
+  });
+
+  it('mesh_query_topology needs no reach, and still leaves another agent’s private fields out', async () => {
+    const res = await createMeshQueryTopologyHandler(deps(false), asScout)({});
+    const agents = answer<{ namespaces: Array<{ agents: Agent[] }> }>(res).namespaces[0]!.agents;
+    for (const field of PRIVATE) expect(byId(agents, RANGER.id)).not.toHaveProperty(field);
   });
 });
 
