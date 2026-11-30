@@ -249,6 +249,10 @@ export function conformanceSampleInputs(
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
+    // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
+    'program.create': { name: 'Conformance' },
+    'program.update': { programId: 'conformance-key', name: 'Conformance' },
+    'program.revoke': { programId: 'conformance-key' },
     // Behind the account-decision bar: refused before the handler without the mount's proof.
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },

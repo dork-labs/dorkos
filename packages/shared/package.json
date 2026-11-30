@@ -165,6 +165,10 @@
       "types": "./src/paging.ts",
       "default": "./dist/paging.js"
     },
+    "./program-schemas": {
+      "types": "./src/program-schemas.ts",
+      "default": "./dist/program-schemas.js"
+    },
     "./work-graph-reads": {
       "types": "./src/work-graph-reads.ts",
       "default": "./dist/work-graph-reads.js"

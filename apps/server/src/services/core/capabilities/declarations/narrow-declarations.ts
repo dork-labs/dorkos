@@ -64,6 +64,9 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   ['connectors.let_agent_back_in', 'front-door'],
   ['connectors.answer_agent_request', 'front-door'],
   ['connectors.start_agent_request_sign_in', 'front-door'],
+  // Making a program, and giving one more (DOR-5313, Security t1j round 2).
+  ['program.create', 'front-door'],
+  ['program.update', 'front-door'],
 ]);
 
 /**
