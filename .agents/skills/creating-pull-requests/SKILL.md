@@ -406,9 +406,11 @@ Raise light to deep with `--extra-label review:deep`; it never lowers deep.
 **Never add or remove a `security-*` label** (`security-reviewed`,
 `security-deep-reviewed`). Only Security's `label-pr.sh` adds them, after its own
 review of the exact head (DOR-4711). No PR needs one to merge: `pr-gates` takes the
-cloud Security lens's verdict or Security's signed review, and Security signs only
-where the lens can't run (Dependabot and fork PRs, edits to the review's own
-workflow, lens outages).
+cloud Security lens's verdict or Security's signed review. Security signs only
+where the lens can't settle a PR: Dependabot and fork PRs, outside PRs changing
+workflows, scripts, manifests or lockfiles, edits to the review's own workflow,
+lens outages, and a lens false alarm Security confirms. Those PRs wait for its
+signed review; no other PR waits for a local review.
 
 Request a re-review after pushing fixes:
 
@@ -438,7 +440,7 @@ a hold, a freeze or release, and a missing Security sign-off each block the merg
 their own. GitHub queues the PR once every required check is green. It prints
 `auto-merge: on`, or `auto-merge: off: <why>` for a draft or a `--hold` PR. Security's
 sign-off is a passing `security-verdict` status from the cloud review or Security's
-`security-reviewed` label; QA's and the designer's labels are notes, not gates (they
+signed review (a `security-reviewed` label alone is not one); QA's and the designer's labels are notes, not gates (they
 sweep each day's merges). `arm.sh`, `arm-door.yml` and merge-tail's arming are
 retired. The detail is in `contributing/ci.md`, "Merging".
 

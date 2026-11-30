@@ -504,7 +504,7 @@ test('a PR still waiting for its label does not read required checks', async () 
   });
   assert.match(
     await runPullRequest(f.api, prEvent, pattern, { botUserId: '0', deepPattern }),
-    /^Waiting for Security:/
+    /^security-review is waiting:/
   );
   assert.deepEqual(f.requiredReads, []);
 });
@@ -1028,6 +1028,31 @@ test('the audit comment says pr-gates decides, not a label (Nov 30)', async () =
     body.indexOf('Not a merge requirement') < body.indexOf('For the record'),
     'what decides the merge comes first'
   );
+});
+
+test('label-at-head: the audit comment says pr-gates decides, then the label rule', async () => {
+  const f = fixture();
+  await checkPullRequest(f.api, prEvent, pattern, {
+    write: true,
+    requireApproval: false,
+    botUserId: '0',
+  });
+  assert.equal(f.comments.length, 1);
+  const [body] = f.comments.map((c) => c.body);
+  assert.match(body, /^Security gate: .*\n.*\n\nNot a merge requirement: `pr-gates` decides/s);
+  assert.match(
+    body,
+    /For the record, the `security-review` status itself turns success only on a security-reviewed label/
+  );
+  assert.doesNotMatch(body, /approvals require/i);
+});
+
+test('a sensitive head gets a pending security-review that says it is not required', async () => {
+  const f = fixture({ labels: [] });
+  await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
+  const review = (f.statuses.head1 ?? []).find((s) => s.context === 'security-review');
+  assert.equal(review?.state, 'pending');
+  assert.equal(review?.description, 'Not required: pr-gates decides (cloud lens or signed review)');
 });
 
 /** Local model of GitHub selecting main's workflow, followed by base checkout.
