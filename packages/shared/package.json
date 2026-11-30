@@ -149,6 +149,10 @@
       "types": "./src/error-report.ts",
       "default": "./dist/error-report.js"
     },
+    "./chat-links": {
+      "types": "./src/chat-links.ts",
+      "default": "./dist/chat-links.js"
+    },
     "./session-link": {
       "types": "./src/session-link.ts",
       "default": "./dist/session-link.js"

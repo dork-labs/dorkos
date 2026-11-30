@@ -19,6 +19,7 @@ export default defineConfig({
     './src/schema/session-events.ts',
     './src/schema/session/message-acceptance.ts',
     './src/schema/session/session-limits.ts',
+    './src/schema/session/chat-links.ts',
     './src/schema/session/session-limit-history.ts',
     './src/schema/session/session-context.ts',
     './src/schema/session/room-seat-launch-requirements.ts',

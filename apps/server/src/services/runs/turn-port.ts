@@ -228,6 +228,14 @@ export interface SpaceTurnPortDeps {
   sessionEvents?: RunSessionEventsWatch;
   /** Whether a room turn's run is parked on a person (`runTurnWaitsOnPerson` on this computer). */
   waitsOnPerson?: (runId: string) => boolean;
+  /**
+   * Take the seed a person's move to another runtime saved for this chat's
+   * first message (ADR `261130-135004`), and the runtime it was saved for.
+   * Called inside the transaction that saves a person's message, so the seed
+   * moves into that run's saved start exactly once; the caller's own store
+   * keeps it until then. Absent, nothing is taken.
+   */
+  takeSeed?: (sessionId: string) => { seedContext: string; runtime: string } | undefined;
 }
 
 /** How a room reads its turn: the chat's events of that run's turn, then its end. */
@@ -321,6 +329,7 @@ export class SpaceTurnPort {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
       const made = start.startKey !== undefined ? runs.findByStartKey(start.startKey) : undefined;
       if (made) return [made, true];
+      const saved = this.withSavedSeed(start);
       let created = runs.create({
         ...(opts.runId !== undefined ? { id: opts.runId } : {}),
         chatKey: start.sessionId,
@@ -333,7 +342,7 @@ export class SpaceTurnPort {
         ...(start.startKey !== undefined ? { startKey: start.startKey } : {}),
         ...(start.askedByRef !== undefined ? { askedByRef: start.askedByRef } : {}),
       });
-      const waits = this.deps.preview?.(created, startPayloadOf(start));
+      const waits = this.deps.preview?.(created, startPayloadOf(saved));
       if (waits !== undefined) created = runs.move(created, 'queued', { waitReason: waits });
       effects.insert({
         kind: 'start_turn',
@@ -342,7 +351,7 @@ export class SpaceTurnPort {
         // The chat it orders behind: only a run whose words stay at their
         // source waits in line here; a composer's words wait as a queue row.
         ...(wordsWaitInComposer(start) ? {} : { sessionId: created.sessionId }),
-        payload: savedStartOf(start),
+        payload: savedStartOf(saved),
         delivery: 'repeatable',
         notAfter: start.notAfter ?? null,
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
@@ -352,6 +361,17 @@ export class SpaceTurnPort {
     if (!again) this.words.set(run.id, start.content);
     if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
+  }
+
+  /**
+   * A person's message with the seed a move saved for the chat, when one
+   * waits; any other start as it came. Inside `start()`'s transaction only.
+   * The move's runtime binds the chat, whatever the window asked for.
+   */
+  private withSavedSeed(start: StartTurnInput): StartTurnInput {
+    if (start.origin.kind !== 'interactive' || start.seedContext !== undefined) return start;
+    const taken = this.deps.takeSeed?.(start.sessionId);
+    return taken ? { ...start, seedContext: taken.seedContext, runtime: taken.runtime } : start;
   }
 
   /**

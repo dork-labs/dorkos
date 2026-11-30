@@ -74,6 +74,18 @@ import {
 } from '../../services/core/turn-power/chat-rise-facts.js';
 import { installSessionStatusHydration } from '../../services/session/fleet/session-status-hydration.js';
 import { SessionContextStore } from '../../services/session/fleet/session-context-store.js';
+import { ChatLinkStore, setChatLinkStore } from '../../services/session/fleet/chat-link-store.js';
+import {
+  chatLinks as chatLinkLines,
+  continueOnRuntime,
+  installRuntimeMove,
+  runtimeMoveTargets,
+} from '../../services/session/fleet/continue-on-runtime.js';
+import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-capabilities.js';
+import { readableSessionIds } from '../../services/audit/session-visibility.js';
+import { readerFor } from '../../services/audit/audit-capabilities.js';
+import { auditTrail } from '../../services/audit/audit-trail.js';
+import { carrySessionMarks } from '../../services/core/turn-power/seat-marks.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -188,8 +200,24 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // starts (spec `turns-survive-restarts` §6.1). Before anything can launch a turn.
   // Its outbox names a chat by the folder it runs in, when the emitter's own
   // naming did not travel with the notice.
+  // A person's move to another runtime saves its seed here (ADR 261130-135004);
+  // the port takes it with the new chat's first message.
+  const chatLinks = new ChatLinkStore(db);
+  setChatLinkStore(chatLinks);
+  installRuntimeMove({ carryMarks: carrySessionMarks });
+  setRuntimeMove({
+    // The session read guard's rule, as the turn controls fold it in.
+    mayReadChat: (context, chatId) =>
+      readableSessionIds(readerFor({ accounts: auditTrail()?.accounts }, context), [chatId]).has(
+        chatId
+      ),
+    targets: runtimeMoveTargets,
+    move: continueOnRuntime,
+    links: chatLinkLines,
+  });
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    takeSeed: (sessionId) => chatLinks.takeSeed(sessionId),
     // The turn port's door (spec §3.1, §3.5): Mesh and the pause service are
     // read at call time, since both start later in boot.
     agentHome: () => {

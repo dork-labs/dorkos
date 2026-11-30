@@ -1,0 +1,155 @@
+/**
+ * A person continues a started chat on another runtime (ADR `261130-135004`,
+ * spec `chat-continues-on-another-runtime` B, DOR-5552), over the real
+ * registry, `session_metadata` and `chat_links` tables. Only the runtimes are
+ * doubles, each declaring a real runtime's permission modes.
+ */
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chatLinks, sessionMetadata, type Db } from '@dorkos/db';
+import { FakeAgentRuntime } from '@dorkos/test-utils';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
+import { initBoundary } from '../../../../lib/boundary.js';
+import { runtimeRegistry } from '../../../core/runtime-registry.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import { CODEX_CAPABILITIES } from '../../../runtimes/codex/runtime-constants.js';
+import { ChatLinkStore, setChatLinkStore } from '../chat-link-store.js';
+import {
+  continueOnRuntime,
+  installRuntimeMove,
+  runtimeMoveTargets,
+} from '../continue-on-runtime.js';
+
+let db: Db;
+let home: string;
+let source: string;
+const runtimes: Record<string, FakeAgentRuntime> = {};
+const ports = { carryMarks: vi.fn() };
+
+/** A runtime double declaring `modes` as its permission modes. */
+function runtimeOf(type: string, modes: RuntimeCapabilities['permissionModes']): void {
+  const runtime = new FakeAgentRuntime(type);
+  const base = runtime.getCapabilities();
+  runtime.getCapabilities.mockReturnValue({ ...base, type, permissionModes: modes });
+  runtimeRegistry.register(runtime);
+  runtimes[type] = runtime;
+}
+
+beforeEach(async () => {
+  await initBoundary(realpathSync(tmpdir()));
+  home = realpathSync(mkdtempSync(join(tmpdir(), 'move-runtime-')));
+  db = createTestDb();
+  runtimeRegistry.setDb(db);
+  runtimeOf('claude-code', CLAUDE_CODE_CAPABILITIES.permissionModes);
+  runtimeOf('codex', CODEX_CAPABILITIES.permissionModes);
+  // A runtime that declares nothing below full autonomy.
+  runtimeOf('opencode', {
+    ...CODEX_CAPABILITIES.permissionModes,
+    values: CODEX_CAPABILITIES.permissionModes.values.filter((d) => d.stop === 'autonomy'),
+  });
+  runtimeRegistry.setDefault('claude-code');
+  runtimes['claude-code']!.getMessageHistory.mockResolvedValue([
+    { id: 'm1', role: 'user', content: 'Ship the invoice page' },
+    { id: 'm2', role: 'assistant', content: 'The form is done; the tests are next.' },
+  ]);
+  source = crypto.randomUUID();
+  db.insert(sessionMetadata)
+    .values({
+      sessionId: source,
+      runtime: 'claude-code',
+      agentPath: home,
+      // Full autonomy: never carried across runtimes.
+      permissionMode: 'bypassPermissions',
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+  setChatLinkStore(new ChatLinkStore(db));
+  installRuntimeMove(ports);
+});
+
+afterEach(() => {
+  setChatLinkStore(undefined);
+  installRuntimeMove(undefined);
+  vi.restoreAllMocks();
+});
+
+/** The id Codex declares at a stop. */
+function codexModeAt(stop: 'ask' | 'act'): string {
+  return CODEX_CAPABILITIES.permissionModes.values.find(
+    (d) => d.stop === stop && d.axis !== 'working'
+  )!.id;
+}
+
+describe('continueOnRuntime', () => {
+  it('writes the new chat and its link with the summary, never above the old stop, and runs nothing', async () => {
+    // Purpose: fails if the move starts a turn, carries autonomy across, or
+    // saves the link without the summary the first message needs.
+    const moved = await continueOnRuntime(source, 'codex', 'user-ana');
+
+    expect(moved).toMatchObject({ runtime: 'codex', cwd: home });
+    expect(moved.sessionId).not.toBe(source);
+    const row = db
+      .select()
+      .from(sessionMetadata)
+      .all()
+      .find((r) => r.sessionId === moved.sessionId);
+    expect(row?.permissionMode).toBe(codexModeAt('act'));
+    // A preference, not a binding: the first message binds it.
+    expect(row?.runtime).toBeNull();
+    const [link] = db.select().from(chatLinks).all();
+    expect(link).toMatchObject({
+      toSessionId: moved.sessionId,
+      fromSessionId: source,
+      why: 'person',
+      fromRuntime: 'claude-code',
+      toRuntime: 'codex',
+      createdBy: 'user-ana',
+    });
+    expect(link!.seed).toContain('on Claude Code, which a person moved to Codex');
+    expect(link!.seed).toContain('Ship the invoice page');
+    expect(runtimes['claude-code']!.sendMessage).not.toHaveBeenCalled();
+    expect(runtimes.codex!.sendMessage).not.toHaveBeenCalled();
+    // The summary carries the old chat's words on, so the new chat carries its marks.
+    expect(ports.carryMarks).toHaveBeenCalledWith(source, moved.sessionId);
+  });
+
+  it('leaves nothing behind when the link cannot be written', async () => {
+    // Purpose: fails if the new chat's row and its link are not one transaction.
+    vi.spyOn(ChatLinkStore.prototype, 'insertWithin').mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    await expect(continueOnRuntime(source, 'codex', null)).rejects.toThrow('disk full');
+    expect(
+      db
+        .select()
+        .from(sessionMetadata)
+        .all()
+        .map((r) => r.sessionId)
+    ).toEqual([source]);
+    expect(db.select().from(chatLinks).all()).toEqual([]);
+  });
+
+  it('shows a runtime with no mode at or below the chat’s stop as unavailable, and refuses it', async () => {
+    // Purpose: fails if a runtime that would raise the chat's power can be picked.
+    await expect(runtimeMoveTargets(source)).resolves.toEqual([
+      { runtime: 'codex', available: true },
+      { runtime: 'opencode', available: false, why: 'no_mode' },
+    ]);
+    await expect(continueOnRuntime(source, 'opencode', null)).rejects.toMatchObject({
+      code: 'NO_MODE',
+    });
+    expect(db.select().from(chatLinks).all()).toEqual([]);
+  });
+
+  it('refuses a chat whose runtime’s history cannot be read, rather than send an empty summary', async () => {
+    // Purpose: fails if a signed-out source quietly moves with no summary.
+    runtimes['claude-code']!.getMessageHistory.mockRejectedValue(new Error('signed out'));
+    await expect(continueOnRuntime(source, 'codex', null)).rejects.toMatchObject({
+      code: 'HISTORY_UNREADABLE',
+    });
+    expect(db.select().from(chatLinks).all()).toEqual([]);
+  });
+});

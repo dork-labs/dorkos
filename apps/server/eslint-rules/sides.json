@@ -144,6 +144,7 @@
       "browserAttachments",
       "browserInstances",
       "browserProfiles",
+      "chatLinks",
       "codexThreads",
       "opencodeSessions",
       "sessionBirthAllocations",

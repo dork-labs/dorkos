@@ -112,6 +112,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  // A chat continued on another runtime folds it in too (`runtime-doors/runtime-move-capabilities.ts`).
+  'GET /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/links skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
   'GET /api/connectors/connections/:connectionId/disconnect-impact skips ALL /api/connectors/*':

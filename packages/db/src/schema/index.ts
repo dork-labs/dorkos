@@ -22,6 +22,7 @@ export * from './opencode.js';
 export * from './session-events.js';
 export * from './session/message-acceptance.js';
 export * from './session/session-limits.js';
+export * from './session/chat-links.js';
 export * from './session/session-limit-history.js';
 export * from './session/session-context.js';
 export * from './session/session-started-by.js';

@@ -47,7 +47,7 @@ import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-t
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import { admit } from './admission.js';
-import { SpaceTurnPort } from './turn-port.js';
+import { SpaceTurnPort, type SpaceTurnPortDeps } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
 import { RunRecovery, type BootFacts, type RunRecoveryDeps } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
@@ -167,6 +167,8 @@ export interface RunRecordOptions {
    * room run. Absent where no rooms domain is wired.
    */
   roomSlots?: () => RoomSlotSeat | undefined;
+  /** A person's move's saved seed, taken with the chat's first message (`SpaceTurnPortDeps.takeSeed`). */
+  takeSeed?: SpaceTurnPortDeps['takeSeed'];
   recovery?: Pick<
     RunRecoveryDeps,
     'capabilitiesOf' | 'runtimeOf' | 'settledElsewhere' | 'ceilingOf' | 'cwdOf' | 'reportLost'
@@ -190,6 +192,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     onResumed: _onResumed,
     recovery: recoveryDeps,
     roomSlots,
+    takeSeed,
     ...storeOpts
   } = opts;
   // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
@@ -266,6 +269,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     events: watchRunEvents,
     sessionEvents: watchRunSessionEvents,
     waitsOnPerson: runTurnWaitsOnPerson,
+    ...(takeSeed ? { takeSeed } : {}),
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {

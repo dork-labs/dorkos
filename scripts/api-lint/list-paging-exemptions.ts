@@ -129,6 +129,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/runtimes/{type}/accounts/usage', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/account-eligibility', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/accounts/found', 'small-fixed', RUNTIME),
+  e(
+    '/api/sessions/{sessionId}/continue-on-runtime',
+    'small-fixed',
+    'The other runtimes on this computer a chat could continue on: a handful at most.'
+  ),
   e('/api/runtimes/claude-code/signins', 'small-fixed', RUNTIME),
   e('/api/session-relay/devices', 'small-fixed', 'Browsers seen at this computer: a few.'),
   e('/api/session-relay/passkeys', 'small-fixed', "The owner's few passkeys."),
