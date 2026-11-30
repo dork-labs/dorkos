@@ -84,6 +84,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/work-queue/
 ^apps/server/src/services/todos/
 ^apps/server/src/startup/steps/computer-owner\.ts$
+^apps/server/src/services/core/computer-owner/
 ^apps/server/src/services/rooms/(author-registry|operator-author|room-trigger/turn-starter|service/room-caller-author)\.ts$
 ^tools/security-approve/
 ^apps/desktop/
