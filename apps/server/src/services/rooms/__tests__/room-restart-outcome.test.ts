@@ -74,6 +74,25 @@ describe('K7: a turn that ended before its frame wrote its line', () => {
     expect(linesAboutAna(third, room)).toHaveLength(1);
   });
 
+  it('still gets its one line when the computer was off past the line’s day, then forgets', async () => {
+    const { room, after, run } = await dieMidTurn({
+      ending: 'completed',
+      downMs: RUNS.ROOM_OUTCOME_TTL_MS,
+    });
+    expect(linesAboutAna(after, room).map((line) => line.notice)).toEqual(['agent_declined']);
+    expect(after.h.record.effects.listForRun(run.id).map((effect) => effect.state)).toContain(
+      'expired'
+    );
+    // One that had answered keeps no line, and its saved answers go with the day.
+    const answered = await dieMidTurn({
+      ending: 'completed',
+      posted: true,
+      downMs: RUNS.ROOM_OUTCOME_TTL_MS,
+    });
+    expect(linesAboutAna(answered.after, answered.room)).toEqual([]);
+    expect(answered.after.h.store.turnAnswers.chains()).not.toContain(answered.run.chainId);
+  });
+
   it('gets no line when it had posted its answer', async () => {
     const { room, after } = await dieMidTurn({ ending: 'completed', posted: true });
     expect(linesAboutAna(after, room)).toEqual([]);

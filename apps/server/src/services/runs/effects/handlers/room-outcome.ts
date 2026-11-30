@@ -142,8 +142,9 @@ export class RoomOutcomes {
     runs.transaction(() => {
       const effect = effects.byKey(keyOf(chainId));
       if (effect?.state !== 'pending' && effect?.state !== 'leased') return;
-      forget();
+      // Done first, forgotten after: the order that holds when the stores part.
       effects.settleKey(keyOf(chainId), 'done');
+      forget();
     });
   }
 
@@ -183,15 +184,19 @@ export class RoomOutcomes {
           return { kind: 'wait', retryAt: ctx.now() + EFFECT_TICK_MS };
         }
         this.deps.runs.transaction(() => {
-          owner.forget(parsed.data.chainId);
           ctx.markDone();
+          owner.forget(parsed.data.chainId);
         });
         return { kind: 'done' };
       },
-      // Past its day nothing will write the line: its answers go too.
+      // Past its day the line is still written once, from saved facts, and wakes nothing
+      // (a computer off for longer than a day must not leave the room silent); then its
+      // answers go. A frame still open here writes its own and keeps them.
       onExpired: (effect) => {
-        const chainId = (effect.payload as { chainId?: unknown } | null)?.chainId;
-        if (typeof chainId === 'string') this.owner?.forget(chainId);
+        const parsed = RoomOutcomePayloadSchema.safeParse(effect.payload);
+        const owner = this.owner;
+        if (!parsed.success || !owner || owner.post(parsed.data) === 'later') return;
+        owner.forget(parsed.data.chainId);
       },
     };
   }
