@@ -46,7 +46,7 @@
  * ## A tool that kept its audit name
  *
  * A capability that declares an `auditAction` is a tool that moved here from
- * the hand-registered tool gate (`mcp-tool-gate.ts`), whose rows people may
+ * the hand-registered tool gate (gone since C9b), whose rows people may
  * already filter on. It is recorded the way that gate recorded it, and only
  * that way: one audit row per `act` or `destructive` call under that name, as
  * the calling agent, and no Activity row; a read records nothing
@@ -174,7 +174,7 @@ export function personReadRecorder(): (
 
 /**
  * Record one call of a capability with an `auditAction`, as the hand-registered
- * tool gate records its tools (`invokeAudited` in `mcp-tool-gate.ts`): the
+ * tool gate recorded its tools (gone since C9b): the
  * action name, `remove` for a destructive call and `execute` otherwise, what it
  * acted on, the approval a person spent, and the error when it threw. It runs as
  * the calling agent, or as an unidentified one in session, exactly as the

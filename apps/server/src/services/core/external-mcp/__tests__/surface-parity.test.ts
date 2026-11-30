@@ -9,11 +9,9 @@
  * copy omitted `includeRegistered`, a field the shared handler reads, so no
  * external caller could reach that branch).
  *
- * They now come from one definition per tool, projected onto the external server by
- * `register-from-definitions.ts`. That makes drift structurally impossible for
- * anything registered that way — which is exactly why this test is here: it fails
- * the moment someone goes back to hand-writing a description or a schema at a
- * registration site, which is the only way the old bug can return.
+ * They now come from one declaration per tool: every DorkOS tool is a capability (C9b), which
+ * the registry projects onto both servers, so drift has no place left to happen. What this file
+ * still pins is which tools each server lists.
  *
  * It reads the LIVE servers rather than the definition tables, so it cannot be
  * satisfied by a table that agrees with itself.
@@ -36,7 +34,6 @@ import { createMcpRoutes } from '../../../../routes/mcp.js';
 import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js';
 import { initConfigManager } from '../../config-manager.js';
 import { rotateMcpLocalToken } from '../../auth/mcp-local-token.js';
-import { handRegisteredInSessionTools } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
@@ -133,60 +130,6 @@ async function fetchExternalTools(): Promise<ToolListEntry[]> {
 }
 
 describe('in-session and external MCP surface parity', () => {
-  it('describes every shared tool identically on both servers', async () => {
-    const external = await fetchExternalTools();
-    const inSession = handRegisteredInSessionTools(createFullDeps());
-
-    const externalByName = new Map(external.map((tool) => [tool.name, tool]));
-    const shared = inSession.filter((tool) => externalByName.has(tool.name));
-    // A fixture that stopped building one of the two servers would otherwise pass
-    // by comparing nothing at all. The floor falls as groups become capabilities (C9a,
-    // C9b), which the registry projects onto both servers from one declaration.
-    // No hand tool is left (C9b): both servers project every tool from one declaration.
-    expect(shared).toEqual([]);
-
-    const mismatches: string[] = [];
-    for (const tool of shared) {
-      const externalTool = externalByName.get(tool.name);
-      if (externalTool?.description !== tool.description) {
-        mismatches.push(
-          `${tool.name}: description differs\n  external:   ${externalTool?.description}\n  in-session: ${tool.description}`
-        );
-      }
-      const externalKeys = Object.keys(externalTool?.inputSchema?.properties ?? {}).sort();
-      const inSessionKeys = Object.keys(tool.inputSchema ?? {}).sort();
-      if (externalKeys.join(',') !== inSessionKeys.join(',')) {
-        mismatches.push(
-          `${tool.name}: input schema differs\n  external:   ${externalKeys.join(', ')}\n  in-session: ${inSessionKeys.join(', ')}`
-        );
-      }
-    }
-
-    expect(
-      mismatches,
-      'these tools are described differently on the two servers, so one of them was hand-written instead of projected from the shared definition'
-    ).toEqual([]);
-  });
-
-  it('keeps the in-session-only tools off the external server', async () => {
-    // No hand tool is in-session-only any more, and nothing external-only exists.
-    // Pinned so neither half of that changes by accident. The last two,
-    // `relay_notify_user` and `binding_list_sessions`, are capabilities declaring
-    // `servers: ['in-session']` (C9b), pinned in `relay/agent-tools/__tests__/relay-message-d4.test.ts`.
-    //
-    // It used to be fifteen. Thirteen of them — `control_ui`, `get_ui_state` and
-    // every `browser_*` verb — are `ui` CAPABILITIES now (spec
-    // `canvas-agent-seat` §5), so they are not hand-registered at all and this
-    // list cannot speak for them. The property they were on this list for is
-    // unchanged and is asserted where it now lives: the `ui` domain declares
-    // `servers: ['in-session']` and nothing else, pinned by
-    // `session/browser-seat/__tests__/ui-capabilities.test.ts`.
-    const external = new Set((await fetchExternalTools()).map((tool) => tool.name));
-    const inSession = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-
-    expect([...inSession].filter((name) => !external.has(name)).sort()).toEqual([]);
-  });
-
   it('keeps browser and UI control verbs session-only, with the two declared document operations external', async () => {
     // Document send/state operations expose their explicit external surface;
     // browser driving and UI control remain confined to the owning session.

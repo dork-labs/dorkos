@@ -11,7 +11,7 @@
  * - **The gate.** Each is gated by its old tool name (`gateActionId`), so a
  *   stored setting, an approval, the card, `HUB_OWNED_ACTIONS` and the audit
  *   row's `mcp.<name>` all keep that id. Tiers, areas, card fields and subjects
- *   are the hand table's rows (`mcp-tool-tiers.ts`, where they were).
+ *   are the hand table's rows (the hand table, gone since C9b).
  * - **The escalators.** `tasks_create` and `tasks_update` decide a mode, an
  *   approval or a credits raise as its own action, as they did on the hand
  *   gate, now through their `escalate` fields.

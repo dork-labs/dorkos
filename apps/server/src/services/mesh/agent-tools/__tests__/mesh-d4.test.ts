@@ -46,7 +46,7 @@ import {
 import { createMeshToolReach } from '../../../../startup/agent-tool-reach/mesh-tool-reach.js';
 import { MESH_AGENT_TOOL_NAMES, meshAgentToolsDomain } from '../mesh-agent-capabilities.js';
 
-/** The hand table's rows, as they stood before C9b (`mcp-tool-tiers.ts`). */
+/** The hand table's rows, as they stood before C9b (the hand table, gone since C9b). */
 const HAND_ROWS = {
   mesh_discover: { tier: 'act', title: 'Scan for agents', fields: ['roots', 'includeRegistered'] },
   mesh_register: { tier: 'act', title: 'Register an agent', fields: ['path', 'name'] },

@@ -48,7 +48,7 @@ import {
   relaySettingsAgentToolsDomain,
 } from '../relay-settings-capabilities.js';
 
-/** The hand table's rows, as they stood before C9b (`mcp-tool-tiers.ts`), and the presets. */
+/** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
   relay_list_adapters: { tier: 'observe', title: 'List chat connections', openWorld: false },
   relay_enable_adapter: { tier: 'act', title: 'Turn a chat connection on', openWorld: true },

@@ -35,7 +35,7 @@ import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { TraceStore } from '../../trace-store.js';
 import { TRACE_TOOL_NAMES, relayTraceAgentToolsDomain } from '../trace-capabilities.js';
 
-/** The hand tools' words and rows, as they stood before C9b (`trace-tools.ts`, `mcp-tool-tiers.ts`). */
+/** The hand tools' words and rows, as they stood before C9b (`trace-tools.ts` and the hand table). */
 const HAND = {
   relay_get_trace: {
     description: 'Get the full delivery trace for a message. Returns all spans in the trace chain.',

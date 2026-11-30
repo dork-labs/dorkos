@@ -4,8 +4,8 @@
  * `permissions` config, and the calling agent's own overrides, read FRESH on
  * every call.
  *
- * Each of the tier gate's three callers (`registry.invoke`,
- * `authorizeCapability`, `mcp-tool-gate.ts`) calls {@link resolveCallPermission}
+ * Each of the tier gate's two callers (`registry.invoke`,
+ * `authorizeCapability`) calls {@link resolveCallPermission}
  * and hands the answer to `enforceCapabilityTier`, whose request type makes the
  * field required. That is what makes every surface gated by construction: a
  * caller that forgets does not compile.

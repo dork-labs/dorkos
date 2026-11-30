@@ -24,7 +24,6 @@ import type { ExtensionToolSpec } from '../extension-contribution.js';
 import { ApprovalService, isAlwaysOffered } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import { permissionActions } from '../../permissions/index.js';
-import { MCP_TOOL_TIERS } from '../../mcp-tool-tiers.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
 import { resolveToolVisibility } from '../../../runtimes/shared/permission-tool-filter.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
@@ -272,8 +271,7 @@ describe('the extension namespace stays free of core tools (DOR-2685)', () => {
       c.id,
       ...(c.surfaces.mcp ? [c.surfaces.mcp.toolName] : []),
     ]);
-    const handNames = Object.keys(MCP_TOOL_TIERS);
     expect(registry.capabilities.length).toBeGreaterThan(50);
-    expect([...coreNames, ...handNames].filter((name) => name.startsWith('ext_'))).toEqual([]);
+    expect(coreNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
   });
 });

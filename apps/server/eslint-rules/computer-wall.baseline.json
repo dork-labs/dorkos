@@ -207,7 +207,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/mcp-tools/index.ts": {
-      "space": 8,
+      "space": 7,
       "frontDoor": 0,
       "tables": 0
     },
@@ -243,11 +243,6 @@
     },
     "src/services/runtimes/claude-code/mcp-tools/tool-timeout.ts": {
       "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/messaging/classifier-context.ts": {
-      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },

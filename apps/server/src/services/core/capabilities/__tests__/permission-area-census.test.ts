@@ -19,7 +19,6 @@ import { env } from '../../../../env.js';
 import { PERMISSION_AREA_IDS, isFloorArea } from '@dorkos/shared/permissions';
 
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
-import { MCP_TOOL_TIERS, type McpToolTier } from '../../mcp-tool-tiers.js';
 import { serializeCapability } from '../registry.js';
 
 /** One action as the census reads it, from either source. */
@@ -41,16 +40,7 @@ function everyAction(): CensusEntry[] {
     ...(cap.areaNote !== undefined ? { areaNote: cap.areaNote } : {}),
     ...(cap.approvalDisplayFields ? { approvalDisplayFields: cap.approvalDisplayFields } : {}),
   }));
-  const tools: CensusEntry[] = Object.entries(MCP_TOOL_TIERS as Record<string, McpToolTier>).map(
-    ([id, tool]) => ({
-      id,
-      tier: tool.tier,
-      area: tool.area,
-      ...(tool.areaNote !== undefined ? { areaNote: tool.areaNote } : {}),
-      ...(tool.approvalDisplayFields ? { approvalDisplayFields: tool.approvalDisplayFields } : {}),
-    })
-  );
-  return [...capabilities, ...tools];
+  return capabilities;
 }
 
 /**

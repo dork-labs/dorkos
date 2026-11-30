@@ -49,7 +49,7 @@ import {
   extensionBuilderToolsDomain,
 } from '../builder-tool-capabilities.js';
 
-/** The hand table's rows, as they stood before C9b (`mcp-tool-tiers.ts`), and the presets. */
+/** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
   get_extension_api: { tier: 'observe', area: null, title: 'Read the extension API reference' },
   list_extensions: { tier: 'observe', area: null, title: 'List extensions' },

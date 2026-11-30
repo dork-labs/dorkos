@@ -10,7 +10,6 @@ import { gateViewOf } from '../../../../core/capabilities/declarations/gate-acti
 import { describe, it, expect } from 'vitest';
 import { PERMISSION_AREA_IDS } from '@dorkos/shared/permissions';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
-import { MCP_TOOL_TIERS, type McpToolTier } from '../../../../core/mcp-tool-tiers.js';
 import { DORKOS_AREAS, areaLineCovers, buildDorkosAreasBlock } from '../dorkos-areas.js';
 import { estimateTokens } from '../../../../session/context-window/context-fit.js';
 
@@ -21,11 +20,7 @@ function everyId(): { id: string; area: string | null }[] {
     id: gateViewOf(cap).id,
     area: cap.area,
   }));
-  const tools = Object.entries(MCP_TOOL_TIERS as Record<string, McpToolTier>).map(([id, tool]) => ({
-    id,
-    area: tool.area,
-  }));
-  return [...capabilities, ...tools];
+  return capabilities;
 }
 
 describe('DORKOS_AREAS', () => {

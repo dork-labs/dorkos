@@ -19,7 +19,7 @@ import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-t
 import { TASKS_AGENT_TOOL_NAMES, tasksAgentToolsDomain } from '../task-agent-capabilities.js';
 import { getTasksTools } from '../task-tool-definitions.js';
 
-/** The hand table's rows, as they stood before C9a (`mcp-tool-tiers.ts`). */
+/** The hand table's rows, as they stood before C9a (the hand table, gone since C9b). */
 const HAND_ROWS = {
   tasks_list: { tier: 'observe', title: 'List scheduled tasks', annotations: [true, false, true] },
   tasks_create: {

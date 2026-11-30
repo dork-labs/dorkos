@@ -48,7 +48,7 @@ import {
   runtimesAccountToolsDomain,
 } from '../account-agent-capabilities.js';
 
-/** The hand table's rows, as they stood before C9b (`mcp-tool-tiers.ts`), and the presets. */
+/** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
   accounts_usage: {
     tier: 'observe',

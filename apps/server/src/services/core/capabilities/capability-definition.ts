@@ -362,8 +362,8 @@ export interface CapabilityDefinition<
   ) => Promise<ToolCallEscalation | null>;
   /**
    * The audit log's action name for this capability's calls, kept for a tool
-   * that moved onto the registry from the hand-registered gate, which records
-   * `mcp.<tool name>` (`mcp-tool-gate.ts`) and which people may filter on.
+   * that moved onto the registry from the hand-registered gate, which recorded
+   * `mcp.<tool name>` and which people may filter on.
    *
    * With it, the registry's observer records each `act` or `destructive` call
    * the way that gate did: one audit row under this name, as the calling

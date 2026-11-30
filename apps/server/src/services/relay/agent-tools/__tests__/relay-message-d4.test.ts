@@ -46,7 +46,7 @@ const NAMES = [...RELAY_MESSAGE_TOOL_NAMES, ...BINDING_TOOL_NAMES] as const;
 type Name = (typeof NAMES)[number];
 
 /**
- * The hand table's rows and inputs, as they stood before C9b (`mcp-tool-tiers.ts`), except the
+ * The hand table's rows and inputs, as they stood before C9b (the hand table, gone since C9b), except the
  * two route cards, which name the connection, the chat and the route as such (`approvalView`).
  */
 const HAND: Record<

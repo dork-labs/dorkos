@@ -43,7 +43,6 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-import { MCP_TOOL_TIERS } from '../../../../core/mcp-tool-tiers.js';
 import {
   LEGACY_GATE_ACTION_IDS,
   movedToolTierOf,
@@ -110,7 +109,7 @@ describe('the sentence set', () => {
   });
 
   it('covers every tier the gate can declare', () => {
-    const declared = new Set(Object.values(MCP_TOOL_TIERS).map((entry) => entry.tier));
+    const declared = new Set(['observe', 'act', 'destructive'] as const);
     for (const tier of declared) {
       expect(CLASSIFIER_SENTENCES, `no sentence for the ${tier} tier`).toHaveProperty(tier);
     }
@@ -142,16 +141,6 @@ describe('the sentence set', () => {
 });
 
 describe('which tools get a note', () => {
-  it('describes every tool the gate declares a tier for', () => {
-    for (const [bare, entry] of Object.entries(MCP_TOOL_TIERS)) {
-      const note = classifierContextFor(inSessionToolName(bare));
-      expect(note, `${bare} got no note`).toBeDefined();
-      expect(note?.tier).toBe(entry.tier);
-      expect(note?.text).toBe(PINNED[entry.tier]);
-      expect(EMITTABLE).toContain(note?.text);
-    }
-  });
-
   it.each([
     ['a model tool', 'Read'],
     ['a bare DorkOS name with no prefix', 'mesh_list'],
@@ -177,7 +166,6 @@ describe('which tools get a note', () => {
     'marketplace_install',
     'post_to_room',
   ])('says nothing about %s, which the Capability Registry gates instead', (bare) => {
-    expect(MCP_TOOL_TIERS, `${bare} now declares a tier`).not.toHaveProperty(bare);
     expect(classifierContextFor(inSessionToolName(bare))).toBeUndefined();
   });
 
@@ -209,7 +197,6 @@ describe('the hand tools that moved onto the registry (C9a, C9b)', () => {
 
   it('leave the set of tools that get a note exactly the hand tools', () => {
     const named = new Set([
-      ...Object.keys(MCP_TOOL_TIERS),
       ...registry.capabilities.flatMap((c) => c.surfaces.mcp?.toolName ?? []),
     ]);
     const noted = [...named].filter((bare) => classifierContextFor(inSessionToolName(bare)));
@@ -312,8 +299,8 @@ describe('the matcher the CLI is handed', () => {
     ).toBe(false);
   });
 
-  it('reaches every tool the gate declares a tier for', () => {
-    for (const bare of Object.keys(MCP_TOOL_TIERS)) {
+  it('reaches the moved tools, which still get a note', () => {
+    for (const bare of ['tasks_delete', 'mesh_list', 'session_start']) {
       const toolName = inSessionToolName(bare);
       expect(
         cliWouldRunHook(CLASSIFIER_CONTEXT_MATCHER, toolName),
