@@ -1,4 +1,4 @@
-import { canonicalDirectory } from '@dorkos/shared/canonical-directory';
+import { canonicalDirectory } from '../../../../lib/fs/canonical-directory.js';
 import { isWithinDirectory } from '@dorkos/shared/paths';
 
 /**

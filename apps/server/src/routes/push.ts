@@ -1,6 +1,9 @@
 /**
- * Web push routes — how a browser says "reach me here" (spec
- * `notification-system` task 4.3, ADR 260819-234829).
+ * Web push reads — the public key a browser subscribes with and the device list
+ * (spec `notification-system` task 4.3, ADR 260819-234829). Adding and removing
+ * a device are capabilities on the mount
+ * (`services/notifications/doors/push-door-capabilities.ts`, DOR-4978), with the
+ * same rule and sentence.
  *
  * **Every route here is the operator's, including the reads.** That is stricter
  * than the Inbox next door, which lets an API key READ history: a subscription
@@ -12,25 +15,18 @@
  * @module routes/push
  */
 import { Hono, type Context } from 'hono';
-import { RegisterPushSubscriptionRequestSchema } from '@dorkos/shared/notification-schemas';
-import { errorBody } from '../lib/route-utils.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody, validationProblem } from '@dorkos/http-kit';
+import { problem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
+import { answerPage } from '../lib/paging/hand-route-page.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
-import {
-  pushSubscriptionDto,
-  type PushSubscriptionStore,
-} from '../services/notifications/push-subscription-store.js';
+import type { PushSubscriptionStore } from '../services/notifications/push-subscription-store.js';
+import { NOTIFICATION_DOOR_SENTENCES } from '../services/notifications/doors/notification-door-refusals.js';
 import type { WebPushChannel } from '../services/notifications/channels/web-push.js';
 
-/** Refusal code for a caller that may not touch this install's push devices. */
-const NOT_THE_OPERATOR_CODE = 'PUSH_OPERATOR_ONLY';
-
-/** What a caller that may not touch push devices is told. */
-const NOT_THE_OPERATOR =
-  'Deciding which devices DorkOS may reach is something only you can do, from inside DorkOS.';
+/** What a caller that may not touch push devices is told, as the doors say it too. */
+const NOT_THE_OPERATOR = NOTIFICATION_DOOR_SENTENCES.push;
 
 /** What the push routes need. */
 export interface PushRouterDeps {
@@ -45,7 +41,7 @@ function refusedNonOperator(c: Context<ApiEnv>): Response | undefined {
   if (notificationEntitlement(readCallerPrincipal(honoRequestFacts(c))) === 'manage') {
     return undefined;
   }
-  return c.json(errorBody(NOT_THE_OPERATOR, NOT_THE_OPERATOR_CODE), 403);
+  return problem(c, 'operator_only', { detail: NOT_THE_OPERATOR });
 }
 
 /**
@@ -68,32 +64,14 @@ export function createPushRoutes(deps: PushRouterDeps): Hono<ApiEnv> {
   router.get('/subscriptions', (c) => {
     const refused = refusedNonOperator(c);
     if (refused) return refused;
-    return c.json({ subscriptions: deps.subscriptions.list() });
-  });
-
-  router.post('/subscriptions', (c) => {
-    const refused = refusedNonOperator(c);
-    if (refused) return refused;
-    const body = RegisterPushSubscriptionRequestSchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error);
-
-    const stored = deps.subscriptions.upsert({
-      endpoint: body.data.endpoint,
-      keys: body.data.keys,
+    // A page at a time, newest first: when each browser subscribed, the id breaking a tie.
+    // That is the order `list()` keeps (by ULID), and neither field ever moves.
+    return answerPage(c, {
+      list: 'push-subscriptions',
+      noun: 'subscriptions',
+      read: () => deps.subscriptions.list(),
+      keyOf: (row) => [row.createdAt, row.id],
     });
-    // 200 rather than 201 on purpose: the client calls this on every load to
-    // refresh a subscription the browser may have rotated, so "created" would be
-    // a lie most of the time and the two cases are not worth distinguishing.
-    return c.json({ ok: true, subscription: pushSubscriptionDto(stored) });
-  });
-
-  router.delete('/subscriptions/:id', (c) => {
-    const refused = refusedNonOperator(c);
-    if (refused) return refused;
-    // No 404 for an id that is not there: "stop pushing to this device" is
-    // already true of a device that has no row, and the client's own list can be
-    // a moment out of date on a second window.
-    return c.json({ ok: true, removed: deps.subscriptions.remove(c.req.param('id')) });
   });
 
   return router;

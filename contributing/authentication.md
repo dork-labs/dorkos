@@ -103,6 +103,8 @@ A human author's natural key is `user:<betterAuthUserId>` — opaque, free of pe
 
 `resolveCaller` (`routes/room-caller.ts`) is the only caller, and it runs the rebind on the owner's first request after the account exists. That is what covers **both** ways an owner is created: the web enable-login flow, and `dorkos auth enable`, which runs in its own process and has no server hook to fire. Its no-session branch resolves the owner too, rather than minting a fresh `'local'` author — otherwise turning **Require login** back off would strand every room, membership and cursor behind an author id nothing points at.
 
+That no-session read reaches the owner only for a request the gate classifies as this computer, with "Ask for a password on this computer too" off (DOR-5534). `room-caller.ts` does not read the request's class itself: the gate refuses a request from Wi-Fi or a tunnel that carries no sign-in, and an agent header that does not verify is refused before any branch. `routes/__tests__/room-entries-read-this-computer-only.test.ts` drives the real gate to pin the allowed read at this computer and its refusals: Wi-Fi, both kinds of tunnel, and an unverified agent header. A valid agent header reads as its agent, not the owner (the V7 table in `routes/__tests__/room-caller-person-session.test.ts`).
+
 ### Exposure guard: BOTH facts required
 
 An instance may be exposed beyond localhost — an ngrok tunnel, or a non-loopback `app.listen` bind — only when `auth.enabled` **and** an owner account exists. Requiring both is deliberate: `auth.enabled: false` means the gate never runs, so even with users on disk the API is open, and exposure must stay blocked.
@@ -115,7 +117,7 @@ export function isExposureAllowed(state: ExposureState): boolean {
 
 Two enforcement points consume it:
 
-- **Tunnel start** (`routes/tunnel.ts`) and the boot-time autostart (`index.ts`) call `canExpose()`; on `false` they respond `409 { code: 'AUTH_REQUIRED_FOR_EXPOSURE' }` (and skip the autostart). The client (`features/auth`) matches on `AUTH_REQUIRED_FOR_EXPOSURE` to route the operator into owner-account creation, then retries the tunnel.
+- **Tunnel start** (`routes/tunnel.ts`) and the boot-time autostart (`index.ts`) call `canExpose()`; on `false` the route answers a `409` problem document with `code: 'auth_required_for_exposure'` (and the autostart is skipped). The client (`features/auth`) matches on `auth_required_for_exposure` to route the operator into owner-account creation, then retries the tunnel.
 - **Non-loopback bind** (`index.ts`) calls `checkBindAllowed({ host, exposureAllowed, allowInsecureBind })` before the server starts listening. A non-loopback host with the guard failing **refuses to start** (hard gate, non-zero exit) with an actionable message. `DORKOS_ALLOW_INSECURE_BIND=true` is a narrow, loud-logging escape hatch set only by the container images (the `integration` and `runtime` targets of the root `Dockerfile`), which own the network boundary.
 
 ### The `/api` host guard is the login-off complement (DOR-532)
@@ -156,7 +158,7 @@ Cookies are `httpOnly`, `secure` in production, `sameSite: 'lax'` (the P2 device
 
 ### Client wiring
 
-The client auth slice (`features/auth`) exposes Better Auth only through hooks (`useSignIn`, `useSignUp`, `useSignOut`, `useCurrentUser`, `useApiKeys`) so no component imports the library directly. `AuthGuard` renders `LoginScreen` when the app-wide auth-required signal is set (a gated request returned `401 AUTH_REQUIRED`); otherwise it is a transparent pass-through (progressive disclosure — no user affordances appear when login is off). It is wired into the client shell (`main.tsx`). `HttpTransport`'s fetch paths send `credentials: 'include'` so the session cookie rides along. See `contributing/architecture.md` for the Transport story.
+The client auth slice (`features/auth`) exposes Better Auth only through hooks (`useSignIn`, `useSignUp`, `useSignOut`, `useCurrentUser`); a person's API keys are programs, on `/api/programs` through the Transport (`usePrograms` and its siblings) so no component imports the library directly. `AuthGuard` renders `LoginScreen` when the app-wide auth-required signal is set (a gated request returned `401 AUTH_REQUIRED`); otherwise it is a transparent pass-through (progressive disclosure — no user affordances appear when login is off). It is wired into the client shell (`main.tsx`). `HttpTransport`'s fetch paths send `credentials: 'include'` so the session cookie rides along. See `contributing/architecture.md` for the Transport story.
 
 ## Config fields & migrations
 
@@ -224,7 +226,7 @@ app.all('/api/auth/*', (c) => auth.handler(c.req.raw)); // body already consumed
 **Cause:** `auth.enabled` is `true` and the request carries no valid session cookie or API key.
 **Fix:** Sign in (the client shows `LoginScreen` automatically), or send `Authorization: Bearer <api-key>`. In tests, build the app without calling `initAuth` so `verifyRequestAuth` returns `null` only when intended, or sign in against a temp DB.
 
-### `409 { code: 'AUTH_REQUIRED_FOR_EXPOSURE' }` when starting a tunnel
+### `409` `auth_required_for_exposure` when starting a tunnel
 
 **Cause:** The exposure guard blocked exposure — either `auth.enabled` is `false` or no owner account exists.
 **Fix:** Enable login and create an owner (Settings → Login & security, or `dorkos auth enable`), then retry.
@@ -320,12 +322,12 @@ Hard-isolated from `marketplaceInstallEvents`: no foreign key, join column, or s
 
 ### Revocation semantics (→ 401)
 
-Revoke from `/account/instances` (or `POST /api/instances/revoke`, ownership-enforced). `revokeInstance` (`apps/site/src/lib/instance-service.ts`) **deletes the owning API key** so it immediately stops verifying, and stamps `instance.revokedAt`. The instance detects the `401` on its next heartbeat, and `CloudLinkManager` clears `config.cloud.instanceToken`, sets the `unlinked` state with reason `"This instance was unlinked"`, and stops the heartbeat timer — no retry-loop on a dead key. `dorkos cloud logout` / `POST /api/cloud/unlink` is best-effort local: it clears the local token but cannot self-revoke (cloud revoke is session-guarded; a human revokes from `/account/instances`).
+Revoke from `/account/instances` (or `POST /api/instances/revoke`, ownership-enforced). `revokeInstance` (`apps/site/src/lib/instance-service.ts`) **deletes the owning API key** so it immediately stops verifying, and stamps `instance.revokedAt`. The instance detects the `401` on its next heartbeat, and `CloudLinkManager` clears `config.cloud.instanceToken`, sets the `unlinked` state with reason `"This instance was unlinked"`, and stops the heartbeat timer — no retry-loop on a dead key. `dorkos cloud logout` / `DELETE /api/cloud/account-link` is best-effort local: it clears the local token but cannot self-revoke (cloud revoke is session-guarded; a human revokes from `/account/instances`).
 
 ### Local wiring
 
 - **Config:** the `cloud` section (`packages/shared/src/config-schema.ts`) — `instanceToken` (sensitive), `instanceName`, `linkedAccountLabel`; fresh-install defaults come from the schema.
-- **Local routes:** `apps/server/src/routes/cloud.ts` — `POST /api/cloud/link/start`, `GET /api/cloud/link/status` (`idle | pending | linked | expired | denied | unlinked`), `POST /api/cloud/unlink`, `GET /api/cloud/status`.
+- **Local routes:** `apps/server/src/routes/cloud.ts` — `POST /api/cloud/link-flows`, `GET /api/cloud/account-link` (`idle | pending | linked | expired | denied | unlinked`), `DELETE /api/cloud/account-link`, `GET /api/cloud/status`.
 - **CLI:** `dorkos cloud login | logout | status` (`packages/cli/src/commands/cloud-dispatcher.ts`) — the device flow talks directly to the cloud, so it works headless.
 - **Client:** the Settings → "DorkOS account" panel (`apps/client/src/layers/features/cloud-link/`) drives the four `Transport` cloud methods (`cloud-methods.ts`); it is visible regardless of local login.
 

@@ -91,6 +91,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'approval.pending': ShieldQuestion,
   'session.error': CircleAlert,
   'turn.completed': CheckCircle2,
+  // A reply a restart cut, or a start it lost (spec `turns-survive-restarts` §7.4).
+  'turn.restarted': RotateCcw,
   'run.completed': CheckCircle2,
   'dm.received': MessageSquare,
   'mention.received': MessageSquare,
@@ -110,6 +112,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'extension.decision': MessageCircleQuestion,
   // An extension that stopped on its own, restarted or left off (DOR-4785).
   'extension.stopped': Puzzle,
+  // A chat a mini app started that never ran (DOR-5232).
+  'extension.work_not_started': Puzzle,
   // Someone asked to take over a community this person owns (DOR-2543).
   'community.owner-replacement': TriangleAlert,
   'community.teammate-limit': CircleAlert,
@@ -141,6 +145,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'agent.secret_files': ShieldAlert,
   // An agent's folder allow list too long for its approval card (DOR-4455).
   'agent.folder_rules_too_long': ShieldAlert,
+  // Programs from before programs existed still reach all chats (DOR-5313).
+  'program.carried_over': KeyRound,
   'shell.check_down': ShieldAlert,
   'report.undelivered': MailX,
   // An agent moved or dropped a promise it made to the person (DOR-3034).
@@ -335,7 +341,9 @@ export function notificationLink(notification: NotificationDTO): NotificationLin
   if (
     kind === 'step-up.remote-refused' ||
     kind === 'signin.check_added' ||
-    kind === 'signin.check_removed'
+    kind === 'signin.check_removed' ||
+    // Programs live in Settings → Login & security (DOR-5313).
+    kind === 'program.carried_over'
   )
     return { ...appRoutes.home(), search: { settings: 'security' } };
   if (kind === 'agent.unreachable') {

@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const secretStore = new Map<string, string>();
 
-vi.mock('@dorkos/shared/extension-secrets', () => ({
+vi.mock('../../lib/secret-store/extension-secrets.js', () => ({
   ExtensionSecretStore: vi.fn().mockImplementation(function () {
     return {
       get: vi.fn(async (key: string) => secretStore.get(key) ?? null),
@@ -52,7 +52,7 @@ import type { ExtensionRecord } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { RequestFactsEnv } from '../../http/request-facts.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { EXTENSION_WRITE_REFUSED, refusedExtensionWrite } from '../extension-write-binding.js';
+import { refusedExtensionWrite } from '../extension-write-binding.js';
 
 const target = swappableServer();
 
@@ -129,7 +129,9 @@ describe('the extension write routes, bound to the caller', () => {
           : request(target.server).delete(url).set({ 'X-DorkOS-Extension': 'alpha' });
       const res = await call;
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe(EXTENSION_WRITE_REFUSED);
+      expect(res.headers['content-type']).toBe('application/problem+json');
+      expect(res.body.code).toBe('forbidden');
+      expect(res.body.detail).toContain('beta');
       expect(secretStore.get('api_key')).toBe('original');
       expect(writeFile).not.toHaveBeenCalled();
     }
@@ -147,7 +149,7 @@ describe('the extension write routes, bound to the caller', () => {
 describe('the binding with login on', () => {
   /** A one-route app whose caller is set the way the session gate would. */
   function bindingApp(caller: {
-    user?: { userId: string; credential: 'cookie' | 'api-key' };
+    user?: { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string };
     agent?: boolean;
   }) {
     const routes = new Hono<RequestFactsEnv>().put('/:id', (c) => {
@@ -172,7 +174,9 @@ describe('the binding with login on', () => {
   }
 
   it('refuses a key-only caller, stamp or no stamp', async () => {
-    target.mount(bindingApp({ user: { userId: 'u', credential: 'api-key' } }));
+    target.mount(
+      bindingApp({ user: { userId: 'u', credential: 'api-key', credentialId: 'key-1' } })
+    );
     expect((await request(target.server).put('/api/bind/alpha').send({})).status).toBe(403);
     expect(
       (
@@ -198,12 +202,19 @@ describe('the binding with login on', () => {
   });
 
   it('lets an agent that identifies itself write (DOR-1801)', async () => {
-    target.mount(bindingApp({ user: { userId: 'u', credential: 'api-key' }, agent: true }));
+    target.mount(
+      bindingApp({
+        user: { userId: 'u', credential: 'api-key', credentialId: 'key-1' },
+        agent: true,
+      })
+    );
     expect((await request(target.server).put('/api/bind/alpha').send({})).status).toBe(200);
   });
 
   it('refuses a key holder who only adds an unverified agent header', async () => {
-    target.mount(bindingApp({ user: { userId: 'u', credential: 'api-key' } }));
+    target.mount(
+      bindingApp({ user: { userId: 'u', credential: 'api-key', credentialId: 'key-1' } })
+    );
     const res = await request(target.server)
       .put('/api/bind/alpha')
       .set({ 'X-DorkOS-Agent': 'made-up' })

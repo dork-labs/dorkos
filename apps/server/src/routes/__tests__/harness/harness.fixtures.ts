@@ -30,11 +30,11 @@ import type {
   ApprovalRequestInput,
   ApprovalTicket,
 } from '../../../services/core/approvals/approval-service.js';
-import { _internal as approvalInternal } from '../../../services/harness/hook-approval.js';
 import { hookApprovalEntry, type HookDecisions } from '../../../services/harness/hook-consent.js';
 import { scanHookRequests } from '../../../services/harness/project-with-consent.js';
 import { createHarnessRoutes } from '../../harness.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { _internal as askInternal } from '../../../services/harness/ask-withheld-hooks.js';
 
 /** Nobody has decided anything: the shape every case runs under unless it says. */
 export const NO_DECISIONS: HookDecisions = { approved: [], refused: [] };
@@ -59,7 +59,8 @@ export const harnessState = {
   /** The stored permission preset the shipped decisions reader sees. */
   storedPreset: 'trusted',
   /** Stands in for `sessionGate`'s resolved user, when a case signs one in. */
-  signedInUser: undefined as { userId: string; credential: 'cookie' | 'api-key' } | undefined,
+  signedInUser: undefined as
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined,
 };
 
 /**
@@ -203,7 +204,7 @@ export function useHarnessRoutes(options: { realConfig?: boolean } = {}): Harnes
     harnessState.storedPreset = 'trusted';
     harnessState.signedInUser = undefined;
     gateway.requested = [];
-    approvalInternal.forgetDecisions();
+    askInternal.forgetDecisions();
   });
 
   return servers;
@@ -254,7 +255,7 @@ export function readStatus(projectPath: string): Promise<TestResponse> {
 /** The sync, as the page makes it. */
 export function syncProject(projectPath: string): Promise<TestResponse> {
   return request(servers.testServer)
-    .post('/api/harness/sync')
+    .post('/api/harness/syncs')
     .send({ projectPath })
     .then((res) => res);
 }

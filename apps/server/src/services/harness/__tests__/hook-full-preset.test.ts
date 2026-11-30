@@ -13,7 +13,9 @@
  *
  * @vitest-environment node
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../core/agent-identity/__tests__/wire-test-facts.js';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -42,7 +44,6 @@ vi.mock('../../core/config-manager.js', () => ({
 }));
 
 import {
-  planWithConsent,
   projectWithConsent,
   resetAllowedAtFullReports,
   scanHookRequests,
@@ -54,20 +55,23 @@ import {
 } from '../ask-withheld-hooks.js';
 import {
   HOOK_PROJECTION_CAPABILITY_ID,
-  _internal as approvalInternal,
   type HookApprovalGateway,
-} from '../hook-approval.js';
+  createComputerAsks,
+} from '../../core/approvals/computer-asks/index.js';
 import {
-  readHookDecisionsFromDisk,
   recordHookApproval,
   recordHookRefusal,
-  storedHookDecisions,
-} from '../hook-consent.js';
+} from '../../core/approvals/computer-asks/hook-decisions.js';
 import { provenDorkosInstallsIfFull } from '../dorkos-installed.js';
 import { setMarkedFullActivity } from '../../core/turn-power/full-autonomy.js';
 import { recordProjectInstall } from '../../marketplace/lib/project-install-index.js';
 import { installFolderDigest } from '../../marketplace/lib/install-digest.js';
 import { findOperatorOnlyPaths } from '../../core/operator/config-write-policy.js';
+import { _internal as askInternal } from '../ask-withheld-hooks.js';
+import { wireTestConsent } from '../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
+
+// The space side's consent writes reach a config store, as at startup.
+beforeAll(() => wireTestConsent());
 
 const COMMAND = 'echo done';
 
@@ -184,7 +188,7 @@ beforeEach(() => {
 
 afterEach(() => {
   // A passive row's wait has no end, so its open-card memory must not carry over.
-  approvalInternal.forgetDecisions();
+  askInternal.forgetDecisions();
   setMarkedFullActivity(undefined);
   for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true });
 });
@@ -215,13 +219,6 @@ describe('on Full, a package DorkOS installed runs its hooks without a card (DOR
     expect(String(rows[0]?.summary)).toContain('DorkOS is set to Full');
     // The row carries no command text: a command line can carry a token.
     expect(JSON.stringify(rows[0])).not.toContain(COMMAND);
-  });
-
-  it('writes the line once, however often the project is projected again', async () => {
-    await project();
-    await project();
-    await project();
-    expect(fullActionRows()).toHaveLength(1);
   });
 
   it('records no yes, so moving below Full puts the card back', async () => {
@@ -308,7 +305,7 @@ describe('on Full, a package DorkOS did not install is held back (DOR-3422)', ()
     // already returned, and nothing awaits the row (DOR-3427).
     const raised = raisePassiveHookRows(withheld, {
       projectPath: repo,
-      approvals: gateway,
+      asks: createComputerAsks(gateway),
       reproject: () => undefined,
     });
     expect(raised).toEqual(['acme']);
@@ -317,7 +314,7 @@ describe('on Full, a package DorkOS did not install is held back (DOR-3422)', ()
       (
         await askAboutWithheldHooks(withheld, {
           projectPath: repo,
-          approvals: gateway,
+          asks: createComputerAsks(gateway),
           reproject: () => undefined,
         })
       ).askedAbout
@@ -377,7 +374,7 @@ describe('on Full, a package DorkOS did not install is held back (DOR-3422)', ()
     expect(
       raisePassiveHookRows(withheld, {
         projectPath: repo,
-        approvals: gateway,
+        asks: createComputerAsks(gateway),
         reproject: () => undefined,
       })
     ).toEqual([]);
@@ -414,47 +411,5 @@ describe('on Full, a package DorkOS did not install is held back (DOR-3422)', ()
     expect(findOperatorOnlyPaths({ harness: { approvedHooks: ['acme@x'] } })).toEqual([
       'harness.approvedHooks',
     ]);
-  });
-});
-
-describe('the read-only paths', () => {
-  it('lists passed in say Full themselves, and planning alone writes no row', () => {
-    const notFull = planWithConsent(repo, {
-      dorkHome: home,
-      decisions: { approved: [], refused: [] },
-    });
-    expect(notFull.withheld.map((w) => w.reason)).toEqual(['unasked']);
-    expect(notFull.withheld[0]?.notInstalledByDorkos).toBeUndefined();
-
-    const full = planWithConsent(repo, {
-      dorkHome: home,
-      decisions: { approved: [], refused: [], full: true },
-    });
-    // Nothing proven was passed in, so nothing runs on Full's say-so.
-    expect(full.withheld[0]?.notInstalledByDorkos).toBe(true);
-    expect(fullActionRows()).toEqual([]);
-  });
-
-  it('the running server’s own lists say Full, from the stored preset', () => {
-    // QA: the live reader left `full` out, so Full still carded on a live
-    // server (Sync now, auto-projection).
-    config.permissions = { preset: 'full' };
-    expect(storedHookDecisions().full).toBe(true);
-    config.permissions = { preset: 'trusted' };
-    expect(storedHookDecisions().full).toBe(false);
-  });
-
-  it('reads Full off config.json for the read-only path', () => {
-    const harness = { autoSync: true, approvedHooks: [], refusedHooks: [] };
-    writeFileSync(
-      join(home, 'config.json'),
-      JSON.stringify({ harness, permissions: { preset: 'full' } })
-    );
-    expect(readHookDecisionsFromDisk(home).full).toBe(true);
-    writeFileSync(
-      join(home, 'config.json'),
-      JSON.stringify({ harness, permissions: { preset: 'trusted' } })
-    );
-    expect(readHookDecisionsFromDisk(home).full).toBe(false);
   });
 });

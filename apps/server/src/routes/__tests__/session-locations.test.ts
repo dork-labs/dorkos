@@ -9,12 +9,17 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionLocations } from '@dorkos/db';
 import { initBoundary } from '../../lib/boundary.js';
 import { createSessionLocationsRoutes, MAX_SESSION_LOCATIONS } from '../session-locations.js';
+import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
-vi.mock('../extensions-person-bar.js', () => ({
+vi.mock('../../lib/http/person-bar.js', () => ({
+  PERSON_BAR_CROSS_SITE: 'Open this from the DorkOS app.',
+  logPersonBarTrustedHosts: () => {},
   assessPerson: (facts: RequestFacts) =>
-    facts.headers['x-dorkos-agent'] ? { status: 403, body: { error: 'Person required' } } : null,
+    facts.headers['x-dorkos-agent']
+      ? { status: 403, body: { title: 'Person required', status: 403, code: 'person_only' } }
+      : null,
 }));
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -32,7 +37,10 @@ const listener = swappableServer();
 function app(owner = 'owner-a') {
   return listener.mount(
     honoGroupListener(
-      { path: '/api/session-locations', routes: createSessionLocationsRoutes(db) },
+      {
+        path: '/api/session-locations',
+        routes: createSessionLocationsRoutes(sessionLocationStore(db)),
+      },
       {
         // The signed-in person the session gate would have resolved.
         before: async (c, next) => {
@@ -165,6 +173,7 @@ describe('opaque session locations', () => {
       .post('/api/session-locations')
       .set('sec-fetch-site', 'cross-site')
       .send({ cwd: root })
+      .expect('content-type', /application\/problem\+json/)
       .expect(403);
     await request(app())
       .post('/api/session-locations')

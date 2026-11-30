@@ -4,6 +4,11 @@ import type { Task } from '@dorkos/shared/types';
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 
+/** The schedule list, by exact pathname: it pages, so its URL carries a query (DOR-4982). */
+const TASK_LIST = (url: URL) => url.pathname === '/api/tasks';
+/** The one page that list answers, holding just `task`. */
+const listing = (task: unknown) => ({ json: { tasks: [task], nextCursor: null } });
+
 // Browser proof of the review shell, using made-up data and intercepted task
 // responses. Server refusal and unattended tool behavior have separate tests.
 const instructions = Array.from(
@@ -102,7 +107,8 @@ test('Inbox schedule carries the real server revision at 390 @smoke', async ({
     );
     await basePage.goto();
     await basePage.waitForAppReady();
-    const listed = (await (await listedResponse).json()) as Task[];
+    // One page (DOR-4982): the parked schedule is the newest the test made.
+    const listed = ((await (await listedResponse).json()) as { tasks: Task[] }).tasks;
     const revision = listed.find((item) => item.id === task.id)?.approvalRevision;
     expect(revision).toMatch(/^[a-f0-9]{64}$/);
     await page.getByTestId('inbox-bell').click();
@@ -144,7 +150,11 @@ test('Inbox schedule carries the real server revision at 390 @smoke', async ({
     // outgoing request; successful approval and its receipt have card/route tests.
     const answer = await approved;
     expect(answer.status()).toBe(400);
-    expect(await answer.json()).toMatchObject({ code: 'unsupported_task_mode' });
+    expect(answer.headers()['content-type']).toContain('application/problem+json');
+    expect(await answer.json()).toMatchObject({
+      code: 'invalid_request',
+      detail: 'Choose a permission mode this task can run.',
+    });
   } finally {
     await request.delete(`/api/tasks/${task.id}`);
   }
@@ -205,7 +215,7 @@ for (const surface of ['light', 'dark', 'phone'] as const) {
       surface === 'dark' ? 'dark' : 'light'
     );
     await withReviewModes(page);
-    await page.route('**/api/tasks', (route) => route.fulfill({ json: [task] }));
+    await page.route(TASK_LIST, (route) => route.fulfill(listing(task)));
     await page.route('**/api/tasks/sample-review', (route) => {
       writes.push(route.request().postDataJSON());
       if (staleOnApproval) {
@@ -216,11 +226,15 @@ for (const surface of ['light', 'dark', 'phone'] as const) {
           approvalRevision: 'b'.repeat(64),
         };
         return route.fulfill({
-          status: 409,
-          json: {
-            error: 'This schedule changed. Review it again.',
-            code: 'schedule_review_changed',
-          },
+          status: 412,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'urn:dorkos:problem:precondition_failed',
+            title: 'Something changed since you last looked.',
+            status: 412,
+            code: 'precondition_failed',
+            detail: 'This schedule changed. Review it again.',
+          }),
         });
       }
       return route.fulfill({ json: { ...task, status: 'active' } });
@@ -380,7 +394,7 @@ test('dark schedule review shows the Full access warning @smoke', async ({
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('dorkos-theme', 'dark'));
   const task = { ...sampleTask(false), permissionMode: 'bypassPermissions' };
-  await page.route('**/api/tasks', (route) => route.fulfill({ json: [task] }));
+  await page.route(TASK_LIST, (route) => route.fulfill(listing(task)));
   await page.route('**/api/capabilities', async (route) => {
     const response = await route.fetch();
     const map = await response.json();
@@ -447,7 +461,7 @@ for (const surface of ['light', 'phone'] as const) {
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.addInitScript(() => localStorage.setItem('dorkos-theme', 'light'));
     await withReviewModes(page);
-    await page.route('**/api/tasks', (route) => route.fulfill({ json: [task] }));
+    await page.route(TASK_LIST, (route) => route.fulfill(listing(task)));
     await basePage.goto(
       process.env.DORKOS_REVIEW_TEST_CWD
         ? `/?dir=${encodeURIComponent(process.env.DORKOS_REVIEW_TEST_CWD)}`

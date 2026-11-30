@@ -2,9 +2,10 @@
  * The one error shape the DorkOS API answers a failed request with: an RFC 9457
  * problem document, served as `application/problem+json`.
  *
- * This file holds the shape and the stable list of failure codes, and nothing
- * that sends a response, so the web client and the desktop shell can read a
- * refusal without pulling in a server framework. The server sends one through
+ * This file holds the shape and the stable list of failure codes (the codes
+ * themselves are in `./problem-codes/`), and nothing that sends a response,
+ * so the web client and the desktop shell can read a refusal without pulling
+ * in a server framework. The server sends one through
  * `problem()` and `validationProblem()` in `@dorkos/http-kit`.
  *
  * The fields follow the DorkOS Cloud contract's `ProblemSchema`
@@ -21,6 +22,7 @@
  * @module shared/problem
  */
 import { z } from 'zod';
+import { ALL_PROBLEM_CODES, type ProblemCodeDefinition } from './problem-codes/index.js';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
@@ -28,15 +30,7 @@ extendZodWithOpenApiOnce();
 /** The media type a problem document is served as (RFC 9457 §3). */
 export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
 
-/** One failure code, with the status and title a response carries by default. */
-export interface ProblemCodeDefinition {
-  /** The machine-readable code, `lower_snake`. */
-  readonly code: string;
-  /** The HTTP status a response with this code carries unless the sender says otherwise. */
-  readonly status: number;
-  /** A short summary, safe to show a person. The same for every occurrence of the code. */
-  readonly title: string;
-}
+export type { ProblemCodeDefinition } from './problem-codes/index.js';
 
 /**
  * Every failure code the API can answer with, each with its default status and
@@ -45,76 +39,10 @@ export interface ProblemCodeDefinition {
  * Seeded from the codes the server's routes answer with today (most of them in
  * `SCREAMING_CASE` until DOR-4979 moves the routes to this shape). Codes the
  * DorkOS Cloud contract also names keep its spelling.
+ *
+ * The codes live in `./problem-codes/`, one file per group.
  */
-export const PROBLEM_CODE_LIST = [
-  // Who is asking.
-  { code: 'unauthenticated', status: 401, title: 'Sign in to DorkOS to continue.' },
-  {
-    code: 'person_session_required',
-    status: 401,
-    title: 'Enter your password to confirm it’s you.',
-  },
-  {
-    code: 'agent_identity_unverified',
-    status: 401,
-    title: 'DorkOS couldn’t confirm which agent sent this.',
-  },
-  { code: 'step_up_required', status: 428, title: 'Confirm it’s you to continue.' },
-  { code: 'forbidden', status: 403, title: 'This account isn’t allowed to do that.' },
-  { code: 'owner_only', status: 403, title: 'Only the owner of this DorkOS can do that.' },
-  { code: 'operator_only', status: 403, title: 'Only the person at this computer can do that.' },
-  { code: 'person_only', status: 403, title: 'Only a person can do that, not an agent.' },
-  {
-    code: 'not_from_wifi',
-    status: 403,
-    title: 'This can’t be done from another device on your network.',
-  },
-  { code: 'origin_not_allowed', status: 403, title: 'This page isn’t allowed to call DorkOS.' },
-  { code: 'host_not_allowed', status: 403, title: 'This address isn’t allowed to reach DorkOS.' },
-  {
-    code: 'outside_boundary',
-    status: 403,
-    title: 'That path is outside the folders DorkOS may use.',
-  },
-  // The request itself.
-  /** The body could not be parsed at all: broken JSON, a cut-off form. */
-  { code: 'malformed_request', status: 400, title: 'The request body couldn’t be read.' },
-  /**
-   * The body was read, and failed the route's checks (its schema). `detail`
-   * names the first field and what was wrong with it; `issues` lists them all.
-   */
-  { code: 'invalid_request', status: 400, title: 'The request didn’t pass its checks.' },
-  { code: 'request_too_large', status: 413, title: 'The request is over the size limit.' },
-  { code: 'unsupported_media_type', status: 415, title: 'DorkOS can’t read that kind of content.' },
-  { code: 'not_found', status: 404, title: 'That doesn’t exist here.' },
-  { code: 'session_not_found', status: 404, title: 'That chat wasn’t found.' },
-  { code: 'unknown_capability', status: 404, title: 'That action doesn’t exist.' },
-  // The state it met.
-  { code: 'conflict', status: 409, title: 'That clashes with a change made meanwhile.' },
-  { code: 'session_locked', status: 409, title: 'This chat is busy with another reply.' },
-  /**
-   * Refused until a person approves. A refusal, so 403: the capability gate's
-   * `approval_required` is a held request (a `202` body), never a problem.
-   * `extensions-restart` answers this code with a `409` today; it moves to
-   * `403` when DOR-4979 switches the routes.
-   */
-  { code: 'needs_approval', status: 403, title: 'This waits for a person to approve it.' },
-  { code: 'precondition_failed', status: 412, title: 'Something changed since you last looked.' },
-  { code: 'rate_limited', status: 429, title: 'Too many requests. Wait a moment, then try again.' },
-  // The server's own faults.
-  { code: 'internal_error', status: 500, title: 'DorkOS hit an error on its side.' },
-  /** A chat pinned to an agent program this computer is not running. */
-  {
-    code: 'runtime_not_available',
-    status: 503,
-    title: 'This chat’s program isn’t running on this computer.',
-  },
-  {
-    code: 'temporarily_unavailable',
-    status: 503,
-    title: 'That’s not available right now. Try again soon.',
-  },
-] as const satisfies readonly ProblemCodeDefinition[];
+export const PROBLEM_CODE_LIST = ALL_PROBLEM_CODES;
 
 /** A failure code from {@link PROBLEM_CODE_LIST}. */
 export type ProblemCode = (typeof PROBLEM_CODE_LIST)[number]['code'];
@@ -241,17 +169,25 @@ export interface ErrorBodyReading {
   retryAfterMs?: number;
 }
 
-/** Whether a value is a validation failure in Zod's flattened form. */
-function isFlattenedIssues(value: unknown): value is ProblemIssues {
-  return ProblemIssuesSchema.safeParse(value).success;
-}
+/**
+ * The codes of the few failed answers that are not problem documents on
+ * purpose, and that every client still reads (ADR 261123-170831): the login
+ * gate's `401` (`AUTH_REQUIRED`), and the `428`s that hold an action for a
+ * person, a step-up (`step_up_required`, `./step-up.ts`) and a passkey check
+ * (`PASSKEY_CHECK_REQUIRED`, `./signed-in-devices.ts`). Each says its sentence
+ * in `error` and names itself in `code`.
+ */
+const HELD_AND_GATE_CODES: ReadonlySet<string> = new Set([
+  'AUTH_REQUIRED',
+  'step_up_required',
+  'PASSKEY_CHECK_REQUIRED',
+]);
 
 /**
- * Read a failed response's parsed JSON body: a problem document first
- * (`detail`, else `title`), then the old `{ error, code, details }` shape.
- *
- * The old shape is read only while DOR-4979 moves the routes over, folder by
- * folder; the series' last change removes that branch.
+ * Read a failed response's parsed JSON body: a problem document (`detail`,
+ * else `title`), or one of the few answers that are not problems on purpose
+ * (the login gate, a held step-up or passkey check). Any other body says
+ * nothing a client may rely on, so it reads as the fallback.
  *
  * @param body - The parsed body, of unknown shape (or nothing, when it was not JSON).
  * @param fallbackMessage - The message when the body says none, such as `HTTP 500`.
@@ -267,17 +203,10 @@ export function readErrorBody(body: unknown, fallbackMessage: string): ErrorBody
       ...(body.retryAfterMs === undefined ? {} : { retryAfterMs: body.retryAfterMs }),
     };
   }
-  if (typeof body !== 'object' || body === null) return { message: fallbackMessage };
-  const old = body as { error?: unknown; message?: unknown; code?: unknown; details?: unknown };
-  const message =
-    typeof old.error === 'string' && old.error !== ''
-      ? old.error
-      : typeof old.message === 'string' && old.message !== ''
-        ? old.message
-        : fallbackMessage;
-  return {
-    message,
-    ...(typeof old.code === 'string' ? { code: old.code } : {}),
-    ...(isFlattenedIssues(old.details) ? { issues: old.details } : {}),
-  };
+  const held = body as { error?: unknown; code?: unknown } | null | undefined;
+  if (typeof held?.code !== 'string' || !HELD_AND_GATE_CODES.has(held.code)) {
+    return { message: fallbackMessage };
+  }
+  const said = typeof held.error === 'string' && held.error !== '' ? held.error : fallbackMessage;
+  return { message: said, code: held.code };
 }

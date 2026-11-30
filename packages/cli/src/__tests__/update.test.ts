@@ -151,7 +151,14 @@ describe('runUpdate', () => {
     // before the per-target isolation turned the 404 into a printed line.
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValueOnce(mockResponse(404, { error: 'Package not installed: flwo' }))
+      vi.fn().mockResolvedValueOnce(
+        mockResponse(404, {
+          title: 'Refused.',
+          status: 404,
+          code: 'not_found',
+          detail: 'Package not installed: flwo',
+        })
+      )
     );
 
     const code = await runUpdate({ name: 'flwo' });
@@ -443,9 +450,12 @@ describe('runUpdate', () => {
             mockResponse(200, { checks: [installation({ disclosed: runs('x') })] })
           )
           .mockResolvedValueOnce(
-            mockResponse(409, {
-              error: 'What an update would install is not what was shown.',
-              code: 'disclosure_changed',
+            mockResponse(412, {
+              type: 'urn:dorkos:problem:precondition_failed',
+              title: 'Something changed since you last looked.',
+              status: 412,
+              code: 'precondition_failed',
+              detail: 'Nothing was changed. A newer version arrived. Check again and review it.',
             })
           )
       );
@@ -454,7 +464,34 @@ describe('runUpdate', () => {
 
       expect(code).toBe(1);
       expect(errSpy.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
-        'Nothing was updated. What an update would install is not what was shown.'
+        'Nothing was updated. Nothing was changed. A newer version arrived. Check again and review it.'
+      );
+    });
+
+    it('updates nothing and exits 1 when a person said no to the update', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(
+            mockResponse(200, { checks: [installation({ disclosed: runs('x') })] })
+          )
+          .mockResolvedValueOnce(
+            mockResponse(403, {
+              type: 'urn:dorkos:problem:declined',
+              title: 'A person said no to this.',
+              status: 403,
+              code: 'declined',
+              detail: 'A person said no, or the approval ended. Nothing was updated.',
+            })
+          )
+      );
+
+      const code = await runUpdate({ apply: true, yes: true });
+
+      expect(code).toBe(1);
+      expect(errSpy.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
+        'Nothing was updated. A person said no, or the approval ended. Nothing was updated.'
       );
     });
 
@@ -500,11 +537,14 @@ describe('runUpdate', () => {
     it('exits 1 with the server’s reason when the request itself fails', async () => {
       vi.stubGlobal(
         'fetch',
-        vi
-          .fn()
-          .mockResolvedValueOnce(
-            mockResponse(403, { error: 'Access denied: projectPath outside boundary' })
-          )
+        vi.fn().mockResolvedValueOnce(
+          mockResponse(403, {
+            title: 'Refused.',
+            status: 403,
+            code: 'outside_boundary',
+            detail: 'Access denied: projectPath outside boundary',
+          })
+        )
       );
 
       const code = await runUpdate({ projectPath: '/etc' });

@@ -2,6 +2,7 @@
   "ruleset": 19893973,
   "contexts": [
     "typecheck",
+    "policy",
     "fragment-present",
     "no-fragment-under-skip-label",
     "version-outranks-base",
@@ -14,7 +15,9 @@
     "fixtures",
     "not-held",
     "release-window",
-    "pr-gates"
+    "pr-gates",
+    "codex-sandbox-macos",
+    "harness"
   ],
   "workflows": [
     {

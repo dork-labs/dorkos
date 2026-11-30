@@ -6,13 +6,28 @@ import {
 } from './readers/prepared-readers.js';
 import { UiCanvasContentSchema } from '@dorkos/shared/schemas';
 import { readOwnerAccount } from '../../core/auth/index.js';
-import type { ConnectorOwnerAuthority } from '../../connectors/principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import type { RoomRepoStore } from '../../rooms/repo/room-repo-store.js';
 import type { CanvasDocumentStore } from '../canvas-document-store.js';
 import { canvasSourcePath } from '../document-key.js';
 import { parseScope } from '../scopes.js';
 import { DocChannelNotFoundError } from './authorization.js';
 import { DocRouteGrantError } from './grant-policy.js';
+
+/**
+ * The document channel's operator rule for a signed-in account: no account, or
+ * the install's owner account. With no owner account, any signed-in account is
+ * refused. A chat canvas's file save (`files.save`, through the mount's
+ * `ownerOrNoAccount` answer) and its recovery (`captureDocumentSaveOperator`)
+ * both ask this, whether login is on or off.
+ *
+ * @param user - The request's signed-in account, if any.
+ */
+export function isDocOperatorAccount(user: { readonly userId: string } | undefined): boolean {
+  if (!user) return true;
+  const owner = readOwnerAccount();
+  return !!owner && owner.id === user.userId;
+}
 
 /** Read the actual current install owner, sharing the existing local-install/account policy. */
 export function docInstallationOwner(installationId: string): ConnectorOwnerAuthority {
@@ -198,10 +213,10 @@ export function readSessionDocSourceDescriptor(
     // save into: no path, no agent and no recorded folder, or no root (DOR-4442).
     // Both callers run after the owner's own access passed, so the reason is safe.
     if (error instanceof DocRouteGrantError)
-      throw new DocChannelNotFoundError({ cause: error, reason: 'NO_RECORDED_FOLDER' });
+      throw new DocChannelNotFoundError({ cause: error, reason: 'no_recorded_folder' });
     throw error;
   }
   if (parseScope(source.scope).kind !== 'session')
-    throw new DocChannelNotFoundError({ reason: 'NOT_SESSION' });
+    throw new DocChannelNotFoundError({ reason: 'not_session' });
   return source;
 }

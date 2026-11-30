@@ -1,5 +1,6 @@
 /**
- * Discovery routes — SSE-streamed filesystem scanning for AI-configured projects.
+ * Discovery routes — `POST /api/discovery/scans`, the one folder scan for
+ * agents (DOR-4982), documented in `services/core/openapi/discovery-scan-openapi.ts`.
  *
  * Delegates to `meshCore.discover()` (unified scanner) and streams results as SSE,
  * written to the raw Node response (`http/raw-node-stream.ts`) so each event
@@ -9,23 +10,16 @@
  */
 import type { ServerResponse } from 'node:http';
 import { Hono } from 'hono';
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { MeshCore } from '@dorkos/mesh';
 import type { ExistingAgent } from '@dorkos/shared/mesh-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { streamToNodeResponse } from '../http/raw-node-stream.js';
-import { readJsonBody, validationProblem } from '@dorkos/http-kit';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { isWithinBoundary, getBoundary } from '../lib/boundary.js';
 import { logger } from '../lib/logger.js';
 import { createScanBrowserWarner } from '../services/browser/agent-browser-lint.js';
-
-/** Zod schema for the POST /scan request body. */
-const ScanRequestSchema = z.object({
-  root: z.string().optional(),
-  roots: z.array(z.string()).optional(),
-  maxDepth: z.number().int().min(1).max(10).optional(),
-  timeout: z.number().int().min(1000).max(120000).optional(),
-});
+import { DiscoveryScanRequestSchema as ScanRequestSchema } from '../services/core/openapi/discovery-scan-openapi.js';
 
 /**
  * Create the Discovery routes with the SSE scan endpoint.
@@ -36,7 +30,7 @@ const ScanRequestSchema = z.object({
 export function createDiscoveryRoutes(meshCore: MeshCore): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
-  router.post('/scan', async (c) => {
+  router.post('/scans', async (c) => {
     const parsed = ScanRequestSchema.safeParse(readJsonBody(c));
     if (!parsed.success) return validationProblem(c, parsed.error);
     const data = parsed.data;
@@ -56,7 +50,9 @@ export function createDiscoveryRoutes(meshCore: MeshCore): Hono<ApiEnv> {
       const withinBoundary = await isWithinBoundary(root);
       if (!withinBoundary) {
         logger.warn('[Discovery] Root rejected — outside boundary', { root });
-        return c.json({ error: `Root path outside directory boundary` }, 403);
+        return problem(c, 'outside_boundary', {
+          detail: 'Pick a folder inside the ones DorkOS may use.',
+        });
       }
     }
 
@@ -132,11 +128,11 @@ async function streamScan(
       res.write(`data: ${JSON.stringify(event.data)}\n\n`);
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Scan failed';
-    logger.error('[Discovery] Scan error', { error: message });
+    logger.error('[Discovery] Scan error', { err });
     if (!res.writableEnded) {
+      // A fixed sentence: the error's own text stays in the log.
       res.write(`event: error\n`);
-      res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+      res.write(`data: ${JSON.stringify({ error: 'The scan stopped early. Try again.' })}\n\n`);
     }
   } finally {
     const elapsedMs = Date.now() - startMs;

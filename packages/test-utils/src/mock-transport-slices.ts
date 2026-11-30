@@ -13,9 +13,9 @@
  * level, where every agent runs at Full autonomy, confirming a paused
  * connection's settings, which succeeds, and undoing an agent's task mode,
  * where there is nothing to undo, and sending another chat's queued message
- * now, which joins the running turn.
- * Heartbeats, a hub's computers, the spend limit and a connected app's
- * writes-back switch come from their own mocks.
+ * now, which joins the running turn, and `dork:` links, which open nothing.
+ * Heartbeats, a hub's computers, the spend limit, a connected app's
+ * writes-back switch and the work graph's reads come from their own mocks.
  *
  * @module test-utils/mock-transport-slices
  */
@@ -29,6 +29,7 @@ import { createMockHeartbeatTransport } from './mock-heartbeat-transport.js';
 import { createMockHubTransport, createMockSessionRelayTransport } from './mock-hub-transport.js';
 import { createMockConnectorSpendingTransport } from './mock-connector-spending-transport.js';
 import { createMockConnectorWritesBackTransport } from './mock-connector-writes-back-transport.js';
+import { createMockWorkGraphTransport } from './mock-work-graph-transport.js';
 
 /** The methods {@link transportSliceMocks} covers. */
 type SliceMethods =
@@ -51,6 +52,7 @@ type SliceMethods =
   | 'listBackups'
   | 'removeBackup'
   | 'moveBackup'
+  | 'resolveDorkLink'
   | 'getSignInLanding'
   | 'retrySignIn'
   | 'getCanvasDocRoutes'
@@ -112,8 +114,10 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
   ReturnType<typeof createMockHubTransport> &
   ReturnType<typeof createMockSessionRelayTransport> &
   ReturnType<typeof createMockConnectorSpendingTransport> &
-  ReturnType<typeof createMockConnectorWritesBackTransport> {
+  ReturnType<typeof createMockConnectorWritesBackTransport> &
+  ReturnType<typeof createMockWorkGraphTransport> {
   return {
+    ...createMockWorkGraphTransport(),
     ...createMockConnectorSpendingTransport(),
     createSessionLocation: vi.fn().mockResolvedValue({ id: 'test-location' }),
     allocateSession: vi.fn(async (source: Parameters<Transport['allocateSession']>[0]) => ({
@@ -180,6 +184,12 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     undoAccessChange: vi
       .fn()
       .mockImplementation(async (changeId: string) => ({ changeId, undoId: 'undo-1' })),
+    // No link opens anything: the 404 every unknown or private link answers.
+    resolveDorkLink: vi
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error('That link opens nothing you can see here.'), { status: 404 })
+      ),
     getSignInLanding: vi.fn().mockRejectedValue(new Error('No such sign-in')),
     retrySignIn: vi.fn().mockResolvedValue({ kind: 'connected' }),
     // No document declares a route, so the header draws no route control.

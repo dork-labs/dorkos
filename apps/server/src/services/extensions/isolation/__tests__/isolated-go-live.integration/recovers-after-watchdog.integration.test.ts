@@ -24,7 +24,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { IsolatedExtensionHost } from '../../isolated-host.js';
 import { logger } from '../../../../../lib/logger.js';
 import type { ApiEnv } from '../../../../../http/api-chain.js';
-import { registerExtensionRestartRoute } from '../../../../../routes/extensions-restart.js';
+import { extensionDoorRoutes } from '../../../http-capabilities/__tests__/extension-doors-fixture.js';
 
 describe('an isolated extension goes live through the real lifecycle', () => {
   it(
@@ -220,7 +220,8 @@ describe('an isolated extension goes live through the real lifecycle', () => {
       await st.manager.shutdownServer(ID);
       expect(alive(pid)).toBe(false);
       expect(st.manager.getServerHandler(ID)).toBeNull();
-      await new Promise((r) => setTimeout(r, 600));
+      // An absence check: well past the harness's longest restart backoff (40 ms).
+      await new Promise((r) => setTimeout(r, 200));
       expect(st.manager.getServerHandler(ID)).toBeNull();
     },
     TEST_MS
@@ -295,7 +296,8 @@ describe('an isolated extension goes live through the real lifecycle', () => {
         body: 'It stopped 3 times in 10 minutes, so DorkOS left it off.',
         actions: [{ id: 'restart-extension', label: 'Restart', style: 'primary' }],
       });
-      await new Promise((r) => setTimeout(r, 700));
+      // An absence check: well past the harness's longest restart backoff (40 ms).
+      await new Promise((r) => setTimeout(r, 200));
       expect(st.manager.getServerHandler(ID)).toBeNull();
       expect((await get(`/api/ext/${ID}/ping`)).status).toBe(404);
 
@@ -309,9 +311,9 @@ describe('an isolated extension goes live through the real lifecycle', () => {
         c.set('user', { userId: 'owner', credential: 'cookie' });
         await next();
       });
-      registerExtensionRestartRoute(restart, st.manager, /^[a-z0-9][a-z0-9-]*$/, () => {});
+      restart.route('/', extensionDoorRoutes(st.manager));
       const restartedResponse = await restart.request(
-        `/${ID}/restart`,
+        `/api/extensions/${ID}/restart`,
         { method: 'POST' },
         {
           incoming: { headers: {}, socket: { remoteAddress: '127.0.0.1' }, method: 'POST' },

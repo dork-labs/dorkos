@@ -26,7 +26,7 @@ import {
   type RoomSubsystem,
 } from '../../services/rooms/index.js';
 import { RoomRepoStore } from '../../services/rooms/repo/room-repo-store.js';
-import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
+import { composeDocChannelHttp } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
 import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
@@ -59,7 +59,7 @@ let personCookie = '';
 /** The person proof the owner's app keeps beside it. */
 let personProof = '';
 let rooms: RoomSubsystem;
-let http: ReturnType<typeof createDocChannelHttpComposition>;
+let http: ReturnType<typeof composeDocChannelHttp>;
 let approvals: ApprovalService;
 let project: string;
 let ownerAgentId: string;
@@ -122,7 +122,7 @@ const PASSWORD = 'correct-horse-battery-staple';
  */
 const approve = (routeId: string, body: object, headers: Record<string, string> = {}) =>
   confirmAuthFixture(
-    request(server).post(`${endpoint()}/routes/${routeId}/approve`).set(headers).send(body),
+    request(server).put(`${endpoint()}/routes/${routeId}/grant`).set(headers).send(body),
     server,
     { origin, ...headers },
     PASSWORD
@@ -202,7 +202,7 @@ beforeEach(() => {
   rooms = createRoomSubsystem({ db });
   setRoomService(rooms.service);
   approvals = new ApprovalService(db);
-  http = createDocChannelHttpComposition({
+  http = composeDocChannelHttp({
     db,
     documents: rooms.canvasDocuments,
     rooms: rooms.service,
@@ -329,7 +329,7 @@ describe('document route controls over the mounted app', () => {
     expect(current.find((item) => item.route.id === 'helper')?.grantId).toBe(grant!.grantId);
     expect(
       (await approve('helper', { expiresAt: hour(), reviewHash: reviewed.reviewHash })).status
-    ).toBe(409);
+    ).toBe(412);
   });
 
   it('refuses a review hash that does not match the details sent', async () => {
@@ -341,8 +341,8 @@ describe('document route controls over the mounted app', () => {
       expiresAt: later,
       reviewHash: reviewed.body.reviewHash,
     });
-    expect(refused.status).toBe(409);
-    expect(refused.body.code).toBe('ROUTE_CHANGED');
+    expect(refused.status).toBe(412);
+    expect(refused.body.code).toBe('precondition_failed');
     expect(grantRows()).toHaveLength(0);
     expect(db.select().from(approvalRows).all()).toHaveLength(approvalsBefore);
   });
@@ -357,7 +357,7 @@ describe('document route controls over the mounted app', () => {
       expiresAt: reviewed.body.expiresAt,
       reviewHash: reviewed.body.reviewHash,
     });
-    expect(refused.status).toBe(409);
+    expect(refused.status).toBe(412);
     expect(grantRows()).toHaveLength(0);
   });
 
@@ -365,14 +365,14 @@ describe('document route controls over the mounted app', () => {
     declare();
     const past = await review('helper', new Date(Date.now() - 1000).toISOString());
     expect(past.status).toBe(403);
-    expect(past.body).toEqual({
-      code: 'GRANT_EXPIRED',
-      error: 'That end time has already passed. Pick a later one.',
+    expect(past.headers['content-type']).toContain('application/problem+json');
+    expect(past.body).toMatchObject({
+      code: 'forbidden',
+      detail: 'That end time has already passed. Pick a later one.',
     });
     const undeclared = await review('nowhere');
-    expect(undeclared.body).toEqual({
-      code: 'ROUTE_UNDECLARED',
-      error: 'This document does not declare that route.',
+    expect(undeclared.body).toMatchObject({
+      detail: 'This document does not declare that route.',
     });
     expect(
       (await request(server).post(`${endpoint()}/routes/helper/review`).send({ expiresAt: 'soon' }))
@@ -393,17 +393,17 @@ describe('document route controls over the mounted app', () => {
     expect(reviewed.status).toBe(200);
     const approvalsBefore = db.select().from(approvalRows).all().length;
     const refused = await request(server)
-      .post(`${endpoint()}/routes/helper/approve`)
+      .put(`${endpoint()}/routes/helper/grant`)
       .set('x-test-ingress', 'wifi')
       .set('Cookie', wifi)
       .send({ expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash });
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe('NOT_FROM_WIFI');
+    expect(refused.body.code).toBe('not_from_wifi');
     expect(grantRows()).toHaveLength(0);
     expect(db.select().from(approvalRows).all()).toHaveLength(approvalsBefore);
     await allow('helper');
     const off = await request(server)
-      .post(`${endpoint()}/routes/helper/revoke`)
+      .delete(`${endpoint()}/routes/helper/grant`)
       .set('x-test-ingress', 'wifi')
       .set('Cookie', wifi)
       .send({});
@@ -420,22 +420,22 @@ describe('document route controls over the mounted app', () => {
     });
     const reviewed = await review('helper');
     const body = { expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash };
-    for (const suffix of ['review', 'approve', 'revoke']) {
+    for (const [verb, end] of Object.entries({ post: 'review', put: 'grant', delete: 'grant' })) {
       const refused = await request(server)
-        .post(`${endpoint()}/routes/helper/${suffix}`)
+        [verb as 'post'](`${endpoint()}/routes/helper/${end}`)
         .set('X-DorkOS-Agent', token)
         .send(body);
       expect(refused.status).toBe(403);
-      expect(refused.body.code).toBe('AGENT_CANNOT_DECIDE');
+      expect(refused.body.code).toBe('person_only');
     }
     const requester = await request(server)
-      .post(`${endpoint()}/routes/helper/approve`)
+      .put(`${endpoint()}/routes/helper/grant`)
       .set('X-DorkOS-Approval', 'held-token')
       .send(body);
-    expect(requester.body.code).toBe('REQUESTER_CANNOT_DECIDE');
+    expect(requester.body.code).toBe('person_only');
     const read = await request(server).get(`${endpoint()}/routes`).set('X-DorkOS-Agent', token);
     expect(read.status).toBe(403);
-    expect(read.body.code).toBe('PERSON_REQUIRED');
+    expect(read.body.code).toBe('person_only');
     expect(grantRows()).toHaveLength(0);
   });
 
@@ -462,7 +462,7 @@ describe('document route controls over the mounted app', () => {
     const body = { expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash };
     const keyed = await approve('helper', body, { authorization: `Bearer ${created.body.key}` });
     expect(keyed.status).toBe(403);
-    expect(keyed.body.code).toBe('operator_cookie_required');
+    expect(keyed.body.code).toBe('person_only');
     expect(grantRows()).toHaveLength(0);
     const approved = await approve('helper', body, {
       cookie: cookies.map((value) => value.split(';')[0]).join('; '),
@@ -486,14 +486,14 @@ describe('document route controls over the mounted app', () => {
       grantId: `${original.grantId}-older`,
       createdAt: new Date(Date.parse(original.createdAt) - 60_000).toISOString(),
     });
-    const revoked = await request(server).post(`${endpoint()}/routes/notes/revoke`).send({});
+    const revoked = await request(server).delete(`${endpoint()}/routes/notes/grant`).send({});
     expect(revoked.status).toBe(200);
     expect(revoked.body.route.state).toBe('revoked');
     expect(grantRows().every((row) => row.revokedAt !== null)).toBe(true);
     const current = http.grants.getCurrentRoutes(documentId, 'note.added', operator());
     expect(current[0]?.grantId).toBeUndefined();
     expect(
-      (await request(server).post(`${endpoint()}/routes/notes/revoke`).send({ grantId: 'x' }))
+      (await request(server).delete(`${endpoint()}/routes/notes/grant`).send({ grantId: 'x' }))
         .status
     ).toBe(400);
   });
@@ -501,9 +501,9 @@ describe('document route controls over the mounted app', () => {
   it('refuses to turn off an undeclared route and changes nothing', async () => {
     declare();
     await allow('notes');
-    const refused = await request(server).post(`${endpoint()}/routes/nowhere/revoke`).send({});
+    const refused = await request(server).delete(`${endpoint()}/routes/nowhere/grant`).send({});
     expect(refused.status).toBe(404);
-    expect(refused.body.code).toBe('ROUTE_UNDECLARED');
+    expect(refused.body.detail).toBe('This document does not declare that route.');
     expect(await stateOf('notes')).toBe('granted');
   });
 
@@ -593,7 +593,7 @@ describe('document route controls over the mounted app', () => {
       );
     await allow('helper'); // then allowed in the panel
     expect(retry).toThrow('ROUTE_ALREADY_GRANTED');
-    const turnedOff = await request(server).post(`${endpoint()}/routes/helper/revoke`).send({});
+    const turnedOff = await request(server).delete(`${endpoint()}/routes/helper/grant`).send({});
     expect(turnedOff.status).toBe(200);
     expect(retry).toThrow('APPROVAL_CONSUMED');
     expect(await stateOf('helper')).not.toBe('granted');
@@ -604,7 +604,7 @@ describe('document route controls over the mounted app', () => {
     );
     if (again.kind !== 'approval_required') throw new Error('Expected a request');
     approvals.grant(again.ticket.approvalId);
-    await request(server).post(`${endpoint()}/routes/helper/revoke`).send({});
+    await request(server).delete(`${endpoint()}/routes/helper/grant`).send({});
     const expiresAt = (
       JSON.parse(
         db.select().from(approvalRows).where(eq(approvalRows.id, again.ticket.approvalId)).get()!
@@ -693,7 +693,7 @@ describe('document route controls over the mounted app', () => {
     deps.activity = { emit } as unknown as HonoApiDeps['activity'];
     try {
       await allow('notes');
-      await request(server).post(`${endpoint()}/routes/notes/revoke`).send({});
+      await request(server).delete(`${endpoint()}/routes/notes/grant`).send({});
     } finally {
       delete deps.activity;
     }
@@ -734,7 +734,7 @@ describe('document route controls over the mounted app', () => {
       throw new DocRouteGrantError('TARGET_UNAVAILABLE');
     });
     const refused = await approve('helper', body);
-    expect(refused.body.code).toBe('TARGET_UNAVAILABLE');
+    expect(refused.body.detail).toBe('The agent for this route is not available.');
     expect(newest()).toMatchObject({
       state: 'granted',
       inputHash: reviewed.reviewHash,

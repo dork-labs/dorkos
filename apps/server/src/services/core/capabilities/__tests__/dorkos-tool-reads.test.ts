@@ -9,6 +9,7 @@
  *
  * @vitest-environment node
  */
+import { gateViewOf } from '../declarations/gate-action.js';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../../../../env.js';
 import { z } from 'zod';
@@ -30,6 +31,8 @@ import { marksHold } from '../../turn-power/turn-marks.js';
 import { resetChosenTurns } from '../../turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
+import { relayMessageAgentToolsDomain } from '../../../relay/agent-tools/relay-message-capabilities.js';
 
 const AGENT = {
   agentPath: '/agents/wren',
@@ -71,7 +74,9 @@ describe('the census: every DorkOS tool is classed', () => {
   });
 
   it('counts the flag-gated to-do tools', () => {
-    const ids = composeCapabilityRegistryForDocs().capabilities.map((capability) => capability.id);
+    const ids = composeCapabilityRegistryForDocs().capabilities.map(
+      (capability) => gateViewOf(capability).id
+    );
     expect(ids).toEqual(expect.arrayContaining(['todos.add', 'todos.update', 'todos.list']));
   });
 
@@ -80,7 +85,7 @@ describe('the census: every DorkOS tool is classed', () => {
     // (`todos/todo-word-marks.ts`) before it returns. `local` would skip it; `outside` marks the
     // team's own to-dos too.
     const todoTools = composeCapabilityRegistryForDocs()
-      .capabilities.map((capability) => capability.id)
+      .capabilities.map((capability) => gateViewOf(capability).id)
       .filter((id) => /^todo/.test(id));
     expect(todoTools.length).toBeGreaterThanOrEqual(6);
     expect(
@@ -90,7 +95,9 @@ describe('the census: every DorkOS tool is classed', () => {
   });
 
   const reachable = () => [
-    ...composeCapabilityRegistryForDocs().capabilities.map((capability) => capability.id),
+    ...composeCapabilityRegistryForDocs().capabilities.map(
+      (capability) => gateViewOf(capability).id
+    ),
     ...Object.keys(MCP_TOOL_TIERS),
   ];
 
@@ -182,6 +189,57 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       expect(held(chat)).toBe(false);
     });
 
+    // The trace tools are capabilities gated by their old names (C9b): the read is classed by that name.
+    const traces = () =>
+      composeRegistry([relayTraceAgentToolsDomain], {
+        logger: { debug() {}, info() {}, warn() {}, error() {} },
+        operatorDeps: {
+          traceStore: {
+            getSpanByMessageId: () => ({ traceId: 't1' }),
+            getTrace: () => [{ traceId: 't1', subject: 'made up' }],
+            getMetrics: () => ({ totalMessages: 1 }),
+          },
+        } as never,
+        runningServices: () => new Set(['relay'] as const),
+      });
+
+    it.each(['in-session', 'external'] as const)(
+      'marks the turn that read a message trace, on the %s server',
+      async (mcpServer) => {
+        const chat = fresh();
+        await ranAtFull(chat);
+        const result = await traces().invoke(
+          'relay.get_trace',
+          { messageId: 'm1' },
+          { ...asAgent(chat), mcpServer }
+        );
+        expect(result).toMatchObject({ traceId: 't1' });
+        expect(held(chat)).toBe(true);
+      }
+    );
+
+    it("leaves a turn that read only the bus's counts clean", async () => {
+      const chat = fresh();
+      await ranAtFull(chat);
+      await traces().invoke('relay.get_metrics', {}, asAgent(chat));
+      expect(held(chat)).toBe(false);
+    });
+
+    // The endpoint list is a capability gated by its old name too (C9b).
+    it('leaves a turn that read only the endpoint list clean', async () => {
+      const chat = fresh();
+      await ranAtFull(chat);
+      const registry = composeRegistry([relayMessageAgentToolsDomain], {
+        logger: { debug() {}, info() {}, warn() {}, error() {} },
+        operatorDeps: {
+          relayCore: { listEndpoints: () => [], getDispatchInboxTtlMs: () => 1 },
+        } as never,
+        runningServices: () => new Set(['relay'] as const),
+      });
+      await registry.invoke('relay.list_endpoints', {}, asAgent(chat));
+      expect(held(chat)).toBe(false);
+    });
+
     it("never marks a chat for a person's own call on the API", async () => {
       const chat = fresh();
       await ranAtFull(chat);
@@ -190,64 +248,63 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
     });
   });
 
-  describe('through the hand-registered tool gate', () => {
-    const tool = (name: string, body: unknown = {}) =>
-      gateHandRegisteredMcpTools(
+  describe('a list that may name a third-party package', () => {
+    // Moved onto the registry gated by these names (C9b): read through a stand-in there.
+    const MOVED_READS = ['mesh_list', 'mesh_inspect', 'list_extensions', 'test_extension'] as const;
+    // The agent directory reads are capabilities gated by their old names (C9b): a stand-in
+    // under that name answers `body`, so only the marking by that name is under test.
+    const viaRegistry = (gateId: (typeof MOVED_READS)[number], body: unknown) =>
+      composeRegistry(
         [
           {
-            name,
-            description: 'probe',
-            inputSchema: {},
-            handler: async () => ({
-              content: [{ type: 'text' as const, text: JSON.stringify(body) }],
-            }),
+            name: 'probe',
+            capabilities: [
+              defineCapability({
+                id: `probe.${gateId}`,
+                gateActionId: gateId,
+                title: 'Probe',
+                description: 'A stand-in handler under a moved tool name.',
+                tier: 'observe',
+                area: null,
+                input: z.object({}),
+                output: z.unknown(),
+                surfaces: { mcp: { toolName: gateId, servers: ['in-session'] } },
+                invoke: async () => body,
+              }),
+            ],
           },
         ],
-        async () => ({ identity: AGENT }),
-        undefined,
-        () => ({ sessionId: chatInUse })
-      )[0]!;
-    let chatInUse = '';
-
-    it('marks the turn that read a message trace', async () => {
-      chatInUse = fresh();
-      await ranAtFull(chatInUse);
-      await (tool('relay_get_trace').handler as (a: unknown, b: unknown) => Promise<unknown>)(
+        { logger: { debug() {}, info() {}, warn() {}, error() {} } }
+      ).invoke(
+        `probe.${gateId}`,
         {},
-        {}
+        {
+          identity: AGENT,
+          sessionId: chat,
+          mcpServer: 'in-session',
+          retryChannel: 'mcp-argument',
+        }
       );
-      expect(held(chatInUse)).toBe(true);
-    });
-
-    it("leaves a turn that read only the bus's counts clean", async () => {
-      chatInUse = fresh();
-      await ranAtFull(chatInUse);
-      await (tool('relay_get_metrics').handler as (a: unknown, b: unknown) => Promise<unknown>)(
-        {},
-        {}
-      );
-      expect(held(chatInUse)).toBe(false);
-    });
-  });
-  describe('a list that may name a third-party package', () => {
     const call = (name: string, body: unknown) =>
-      (
-        gateHandRegisteredMcpTools(
-          [
-            {
-              name,
-              description: 'probe',
-              inputSchema: {},
-              handler: async () => ({
-                content: [{ type: 'text' as const, text: JSON.stringify(body) }],
-              }),
-            },
-          ],
-          async () => ({ identity: AGENT }),
-          undefined,
-          () => ({ sessionId: chat })
-        )[0]!.handler as (a: unknown, b: unknown) => Promise<unknown>
-      )({}, {});
+      (MOVED_READS as readonly string[]).includes(name)
+        ? viaRegistry(name as (typeof MOVED_READS)[number], body)
+        : (
+            gateHandRegisteredMcpTools(
+              [
+                {
+                  name,
+                  description: 'probe',
+                  inputSchema: {},
+                  handler: async () => ({
+                    content: [{ type: 'text' as const, text: JSON.stringify(body) }],
+                  }),
+                },
+              ],
+              async () => ({ identity: AGENT }),
+              undefined,
+              () => ({ sessionId: chat })
+            )[0]!.handler as (a: unknown, b: unknown) => Promise<unknown>
+          )({}, {});
     let chat = '';
 
     it('marks an agent list naming an agent installed from a marketplace package', async () => {
@@ -267,6 +324,13 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       await call('mesh_inspect', { agent: { id: 'a1' } });
       await call('list_extensions', { extensions: [{ id: 'garden-board' }], count: 1 });
       expect(held(chat)).toBe(false);
+    });
+
+    it('marks the turn that read what a mini app test printed', async () => {
+      chat = fresh();
+      await ranAtFull(chat);
+      await call('test_extension', { status: 'ok' });
+      expect(held(chat)).toBe(true);
     });
 
     it('marks an extension list naming one from a package', async () => {
@@ -319,5 +383,37 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       );
       expect(held(outside)).toBe(true);
     });
+  });
+});
+
+describe('the marketplace source lists (DOR-4978)', () => {
+  it('mark only when a source’s last fetch carries a reason, which can be git’s own words', () => {
+    // Purpose: a failed fetch's reason may hold `remote:` lines a stranger wrote, on REST and MCP.
+    const fetched = { state: 'fetched', checkedAt: 'x', packageCount: 1 };
+    const failed = { state: 'failed', checkedAt: 'x', reason: 'remote: go away' };
+    for (const id of ['marketplace.list_sources', 'marketplace.list_marketplaces']) {
+      const check = dorkosToolReadOf(id);
+      if (typeof check !== 'function') throw new Error(`${id} should be checked`);
+      expect(check({ sources: [{ name: 'a', lastFetch: fetched }] }), id).toBe(false);
+      expect(
+        check({
+          sources: [
+            { name: 'a', lastFetch: fetched },
+            { name: 'b', lastFetch: failed },
+          ],
+        }),
+        id
+      ).toBe(true);
+    }
+  });
+});
+
+describe('the kinds of chat connection (DOR-4978)', () => {
+  it('mark only when a kind came with a plugin, whose setup words its author wrote', () => {
+    const check = dorkosToolReadOf('relay.list_connection_kinds');
+    if (typeof check !== 'function') throw new Error('relay.list_connection_kinds is checked');
+    const kind = (builtin: boolean) => ({ manifest: { type: 'k', builtin }, instances: [] });
+    expect(check({ entries: [kind(true)], nextCursor: null })).toBe(false);
+    expect(check({ entries: [kind(true), kind(false)], nextCursor: null })).toBe(true);
   });
 });

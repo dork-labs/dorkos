@@ -79,6 +79,7 @@ function gate(): { wait: Promise<void>; open: () => void } {
 
 function send(content: string, clientId: string, extra: Record<string, unknown> = {}) {
   return dispatchMessage({
+    origin: { kind: 'interactive' },
     sessionId: session,
     clientId,
     content,
@@ -330,6 +331,7 @@ describe('a chat that took in a stranger’s words', () => {
     runtime.withScenarios([quickTurn(), quickTurn(), quickTurn()]);
     const through = (content: string, extra: Record<string, unknown> = {}) =>
       dispatchMessage({
+        origin: { kind: 'interactive' },
         sessionId: session,
         clientId: PERSON,
         content,
@@ -449,7 +451,7 @@ describe('the outside words a row another chat sent carries on (DOR-4029)', () =
     ['a heartbeat', 'heartbeat', { turnStarter: 'agent', unattended: true }],
     ['a mini app', 'extension:notes', { turnStarter: 'agent' }],
     ['the web relay, which starts as a person', 'relay:web-1', OWNER],
-    ['the hand-back wake, which starts as a person', 'local-browser-hand-back', OWNER],
+    ['a wake through the turn port, which starts as a person', 'turn-port:wake-1', OWNER],
     [
       'a person’s send held to the default',
       PERSON,

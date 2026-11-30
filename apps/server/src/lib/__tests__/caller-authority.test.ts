@@ -20,7 +20,11 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../caller-authority.js';
 
-const KEY: RequestUser = { userId: 'user_owner', credential: 'api-key' };
+const KEY: RequestUser = {
+  userId: 'user_owner',
+  credential: 'api-key',
+  credentialId: 'key-1',
+};
 const COOKIE: RequestUser = { userId: 'user_owner', credential: 'cookie' };
 
 describe("on a request's facts", () => {

@@ -1,7 +1,7 @@
 /**
  * CLI handler for `dorkos marketplace remove <name>`.
  *
- * Calls `DELETE /api/marketplace/sources/:name` and prints a one-line
+ * Calls `DELETE /api/marketplace/sources?name=<name>` and prints a one-line
  * confirmation. The endpoint returns 204 No Content on success and 404
  * when the named source is unknown.
  *
@@ -55,17 +55,16 @@ export function parseMarketplaceRemoveArgs(rawArgs: string[]): MarketplaceRemove
  */
 export async function runMarketplaceRemove(args: MarketplaceRemoveArgs): Promise<number> {
   try {
-    await apiCall<void>('DELETE', `/api/marketplace/sources/${encodeURIComponent(args.name)}`);
+    await apiCall<void>('DELETE', `/api/marketplace/sources?name=${encodeURIComponent(args.name)}`);
     console.log(`Removed marketplace '${args.name}'.`);
     return 0;
   } catch (err) {
     if (err instanceof ApiError) {
       if (err.status === 404) {
         console.error(`Error: marketplace '${args.name}' not found.`);
-      } else if (err.status === 403 && err.body.message) {
-        // The operator-only refusal (DOR-502) — see marketplace-add.ts.
-        console.error(`Error: ${err.message}\n${err.body.message}`);
       } else {
+        // The operator-only refusal (DOR-502) reads as its `detail`, which says
+        // what to do instead — see marketplace-add.ts.
         console.error(`Error: ${err.message}`);
       }
       return 1;

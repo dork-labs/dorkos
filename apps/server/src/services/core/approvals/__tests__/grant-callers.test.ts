@@ -4,7 +4,7 @@
  * Every surface that can say Allow must show the card's full detail: a
  * `config_patch` card's list of settings is the only place every changed
  * setting is named. Today the one surface that grants is the app's card, through
- * `POST /api/approvals/:id/grant`, and it always shows the detail. A chat bridge
+ * `POST /api/approvals/:id/decision`, and it always shows the detail. A chat bridge
  * (Telegram, Slack) answers a session's own tool ask, never one of these. A new
  * caller of the service's `grant` would be a new surface, so this fails until
  * someone decides whether it shows the detail or withholds Allow.

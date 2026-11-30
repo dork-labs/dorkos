@@ -33,6 +33,11 @@ import { mockInterruptReceipt } from '@dorkos/test-utils';
 import { USER_CONFIG_DEFAULTS, type UserConfig } from '@dorkos/shared/config-schema';
 import type { RoomEntry, RoomEvent, RoomWithRoster } from '@dorkos/shared/room-schemas';
 import type { RoomTurnRequest } from '../../room-trigger.js';
+import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 /** The runtime capabilities the stub registry declares. Enough to take a turn. */
 const DECLARED_CAPABILITIES = {
@@ -102,7 +107,7 @@ vi.mock('../../../session/index.js', async (importOriginal) => ({
   },
 }));
 
-const { createSessionRoomTurnRunner } = await import('../../room-turn-runner.js');
+const { directRoomRunner } = await import('../../__tests__/room-door.fixture.js');
 const { SessionEventStore, setSessionEventStore } = await import('../../../session/index.js');
 const { createTestDb } = await import('@dorkos/test-utils/db');
 const { setRoomService } = await import('../../index.js');
@@ -226,7 +231,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
 
     // Routing metadata, and every field of it server-derived. Without this a
     // `control_ui` the turn takes has no way to know which room it is in.
@@ -241,7 +246,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
 
     const documents = harness.service.canvas.list(room.id);
     expect(documents).toHaveLength(1);
@@ -271,7 +276,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
 
     expect(harness.service.canvas.list(room.id)).toHaveLength(1);
   });
@@ -289,7 +294,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
 
     const entries = log();
     const canvasLines = entries.filter((entry) => entry.body.canvas !== undefined);
@@ -341,7 +346,7 @@ describe('a room turn’s canvas commands', () => {
         opts.projector.ingest({ type: 'turn_end' });
         return { accepted: true, canonicalId: opts.sessionId };
       };
-      await createSessionRoomTurnRunner().run(
+      await directRoomRunner().run(
         turnRequest({
           worktreePath: copy,
           branch: 'room/ana',
@@ -381,7 +386,7 @@ describe('a room turn’s canvas commands', () => {
           opts.projector.ingest({ type: 'turn_end' });
           return { accepted: true, canonicalId: opts.sessionId };
         };
-        await createSessionRoomTurnRunner().run(
+        await directRoomRunner().run(
           turnRequest({
             worktreePath: linkedCopy,
             branch: 'room/ana',
@@ -414,7 +419,7 @@ describe('a room turn’s canvas commands', () => {
         opts.projector.ingest({ type: 'turn_end' });
         return { accepted: true, canonicalId: opts.sessionId };
       };
-      await createSessionRoomTurnRunner().run(
+      await directRoomRunner().run(
         turnRequest({
           worktreePath: copy,
           branch: 'room/ana',
@@ -444,7 +449,7 @@ describe('a room turn’s canvas commands', () => {
         opts.projector.ingest({ type: 'turn_end' });
         return { accepted: true, canonicalId: opts.sessionId };
       };
-      await createSessionRoomTurnRunner().run(turnRequest());
+      await directRoomRunner().run(turnRequest());
 
       const [document] = harness.service.canvas.list(room.id);
       // `null`, never `0`: nobody asked, which is a different claim from "level
@@ -486,7 +491,7 @@ describe('a room turn’s canvas commands', () => {
         opts.projector.ingest({ type: 'turn_end' });
         return { accepted: true, canonicalId: opts.sessionId };
       };
-      await createSessionRoomTurnRunner().run(turnRequest());
+      await directRoomRunner().run(turnRequest());
 
       const released = await frames();
       expect(released).toMatchObject([{ authorId: ana }]);
@@ -517,7 +522,7 @@ describe('a room turn’s canvas commands', () => {
       };
       // And the failure stays inside: `collectReply`'s `closed` promise is
       // documented as never rejecting.
-      await expect(createSessionRoomTurnRunner().run(turnRequest())).resolves.toBeDefined();
+      await expect(directRoomRunner().run(turnRequest())).resolves.toBeDefined();
 
       const released = await frames();
       expect(released).toMatchObject([{ authorId: ana }]);
@@ -535,7 +540,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
     await harness.service.triggersIdle();
 
     expect(triggered).toHaveLength(1);
@@ -558,7 +563,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
 
     const [document] = harness.service.canvas.list(room.id);
     expect(document.treeKind).toBe('agent-cwd');
@@ -580,7 +585,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
     const turnId = triggered[0].roomTurn?.turnId ?? '';
     expect(turnId).not.toBe('');
 
@@ -645,7 +650,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
 
     expect(log().filter((entry) => entry.body.canvas !== undefined)).toEqual([]);
   });
@@ -661,7 +666,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
 
     expect(harness.service.canvas.list(room.id)).toHaveLength(4);
     const canvasLines = log().filter((entry) => entry.body.canvas !== undefined);
@@ -676,7 +681,7 @@ describe('a room turn’s canvas commands', () => {
       opts.projector.ingest({ type: 'turn_end' });
       return { accepted: true, canonicalId: opts.sessionId };
     };
-    await createSessionRoomTurnRunner().run(turnRequest());
+    await directRoomRunner().run(turnRequest());
     const turnId = triggered[0].roomTurn?.turnId ?? '';
     expect(turnId).not.toBe('');
 

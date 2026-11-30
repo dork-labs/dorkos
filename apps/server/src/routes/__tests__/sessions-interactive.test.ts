@@ -79,13 +79,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('POST /api/sessions/:id/submit-answers', () => {
+describe('POST /api/sessions/:id/answers (answer)', () => {
   it('returns 200 when pending question exists', async () => {
     fakeRuntime.submitAnswers.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
@@ -101,16 +101,17 @@ describe('POST /api/sessions/:id/submit-answers', () => {
     );
   });
 
-  it('returns 404 when session does not exist (submit-answers)', async () => {
+  it('returns 404 when session does not exist (answer)', async () => {
     fakeRuntime.submitAnswers.mockReturnValue(false);
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('No pending question');
+    expect(res.body.code).toBe('not_found');
+    expect(res.body.detail).toBe('No question is waiting for an answer here.');
   });
 
   it('returns 409 when session exists but question already resolved', async () => {
@@ -118,40 +119,78 @@ describe('POST /api/sessions/:id/submit-answers', () => {
     fakeRuntime.hasSession.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('Interaction already resolved');
-    expect(res.body.code).toBe('INTERACTION_ALREADY_RESOLVED');
+    expect(res.body.code).toBe('already_resolved');
   });
 
   it('returns 400 when toolCallId is missing', async () => {
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', answers: { '0': 'Option A' } });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Invalid request');
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body.code).toBe('invalid_request');
   });
 
   it('returns 400 when answers is missing', async () => {
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Invalid request');
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body.code).toBe('invalid_request');
   });
 });
 
-describe('POST /api/sessions/:id/approve', () => {
+describe('POST /api/sessions/:id/answers: one kind per body', () => {
+  // The door picks the kind from `kind` before anything runs (DOR-4982): a body naming no kind,
+  // an unknown kind, or one kind with another kind's fields is a 400, and nothing is answered.
+  it.each([
+    ['no kind', { toolCallId: 'tc-1' }],
+    ['an unknown kind', { kind: 'allow', toolCallId: 'tc-1' }],
+    ['approve with answers', { kind: 'approve', toolCallId: 'tc-1', answers: { 0: 'A' } }],
+    ['deny with a batch', { kind: 'deny', toolCallId: 'tc-1', toolCallIds: ['tc-2'] }],
+    [
+      'answer with alwaysAllow',
+      { kind: 'answer', toolCallId: 'tc-1', answers: {}, alwaysAllow: true },
+    ],
+  ])('refuses %s', async (_name, body) => {
+    const res = await request(testServer).post(`/api/sessions/${SESSION_ID}/answers`).send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('invalid_request');
+    expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
+    expect(fakeRuntime.submitAnswers).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'approve',
+    'deny',
+    'batch-approve',
+    'batch-deny',
+    'submit-answers',
+    'submit-elicitation',
+  ])('no longer serves the old /%s address', async (old) => {
+    const res = await request(testServer)
+      .post(`/api/sessions/${SESSION_ID}/${old}`)
+      .send({ toolCallId: 'tc-1' });
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('POST /api/sessions/:id/answers (approve)', () => {
   it('returns 200 when pending approval exists', async () => {
     fakeRuntime.approveTool.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
@@ -165,11 +204,11 @@ describe('POST /api/sessions/:id/approve', () => {
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('No pending approval');
+    expect(res.body.code).toBe('not_found');
   });
 
   it('returns 409 when session exists but approval already resolved', async () => {
@@ -177,22 +216,21 @@ describe('POST /api/sessions/:id/approve', () => {
     fakeRuntime.hasSession.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('Interaction already resolved');
-    expect(res.body.code).toBe('INTERACTION_ALREADY_RESOLVED');
+    expect(res.body.code).toBe('already_resolved');
   });
 });
 
-describe('POST /api/sessions/:id/deny', () => {
+describe('POST /api/sessions/:id/answers (deny)', () => {
   it('returns 200 when pending approval exists', async () => {
     fakeRuntime.approveTool.mockReturnValue(true);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'deny', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
@@ -217,21 +255,21 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     // runtime's single-resolve semantics — approveTool returns true once (the
     // real entry is found and its resolve closure deletes it), then false on
     // every subsequent call (the entry is gone). The route must surface the
-    // first as success and the stale second as 409 INTERACTION_ALREADY_RESOLVED.
+    // first as success and the stale second as 409 already_resolved.
     fakeRuntime.hasSession.mockReturnValue(true);
     fakeRuntime.approveTool.mockReturnValueOnce(true).mockReturnValue(false);
 
     const first = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(first.status).toBe(200);
     expect(first.body).toEqual({ ok: true });
 
     const second = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(second.status).toBe(409);
-    expect(second.body.code).toBe('INTERACTION_ALREADY_RESOLVED');
+    expect(second.body.code).toBe('already_resolved');
 
     // Exactly-once semantics: the route forwarded both calls to the runtime, but
     // only the first returned true. The guard — not a re-entrant SDK callback —
@@ -254,16 +292,16 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.approveTool.mockReturnValueOnce(true).mockReturnValue(false);
 
     const denied = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'deny', toolCallId: 'tc-1' });
     expect(denied.status).toBe(200);
     expect(denied.body).toEqual({ ok: true });
 
     const staleApprove = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(staleApprove.status).toBe(409);
-    expect(staleApprove.body.code).toBe('INTERACTION_ALREADY_RESOLVED');
+    expect(staleApprove.body.code).toBe('already_resolved');
 
     // First call was the deny (approved=false), second the stale approve.
     expect(fakeRuntime.approveTool).toHaveBeenNthCalledWith(1, SESSION_ID, 'tc-1', false, {
@@ -278,22 +316,22 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
   it('cross-surface stale answer on a session that has since ended is 404, not 409', async () => {
     // Purpose: post-restart safety. If the session itself is gone (server
     // restart dropped the in-memory pending map, or the query ended), a stale
-    // answer must report 404 NO_PENDING_APPROVAL rather than 409 — the client
+    // answer must report 404 not_found rather than 409 — the client
     // treats both as "already handled", but the distinct code keeps the contract
     // honest about whether the session still exists.
     fakeRuntime.approveTool.mockReturnValue(false);
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/approve`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('No pending approval');
-    expect(res.body.code).toBe('NO_PENDING_APPROVAL');
+    expect(res.body.code).toBe('not_found');
+    expect(res.body.detail).toBe('No request is waiting for an answer here.');
   });
 
-  it('stale /submit-answers after the question resolved is 409 (no double-resolve)', async () => {
+  it('stale answer after the question resolved is 409 (no double-resolve)', async () => {
     // Purpose: the same single-resolve guard covers AskUserQuestion, so a
     // duplicate answer submission never re-injects answers into a resolved
     // question. First submit resolves (true), the stale second finds nothing
@@ -302,19 +340,19 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.submitAnswers.mockReturnValueOnce(true).mockReturnValue(false);
 
     const first = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
     expect(first.status).toBe(200);
 
     const second = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-answers`)
-      .send({ toolCallId: 'tc-1', answers: { '0': 'Option A' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Option A' } });
     expect(second.status).toBe(409);
-    expect(second.body.code).toBe('INTERACTION_ALREADY_RESOLVED');
+    expect(second.body.code).toBe('already_resolved');
     expect(fakeRuntime.submitAnswers).toHaveBeenCalledTimes(2);
   });
 
-  it('stale /submit-elicitation after the elicitation resolved is 409 (no double-resolve)', async () => {
+  it('stale elicitation answer after the elicitation resolved is 409 (no double-resolve)', async () => {
     // Purpose: the guard also covers MCP elicitations, so a duplicate response
     // never resolves a closed elicitation a second time. First submit resolves
     // (true), the stale second finds nothing (false) → 409.
@@ -322,23 +360,33 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.submitElicitation.mockReturnValueOnce(true).mockReturnValue(false);
 
     const first = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-elicitation`)
-      .send({ interactionId: 'el-1', action: 'accept', content: { apiKey: 'x' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({
+        kind: 'elicitation',
+        interactionId: 'el-1',
+        action: 'accept',
+        content: { apiKey: 'x' },
+      });
     expect(first.status).toBe(200);
 
     const second = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-elicitation`)
-      .send({ interactionId: 'el-1', action: 'accept', content: { apiKey: 'x' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({
+        kind: 'elicitation',
+        interactionId: 'el-1',
+        action: 'accept',
+        content: { apiKey: 'x' },
+      });
     expect(second.status).toBe(409);
-    expect(second.body.code).toBe('INTERACTION_ALREADY_RESOLVED');
+    expect(second.body.code).toBe('already_resolved');
     expect(fakeRuntime.submitElicitation).toHaveBeenCalledTimes(2);
   });
 
-  it('stale /deny on a session that has since ended is 404 NO_PENDING_APPROVAL, not 409', async () => {
+  it('stale /deny on a session that has since ended is 404 not_found, not 409', async () => {
     // Purpose: completes the single-resolve matrix for the deny verb. The
     // existing cross-surface test covers deny→stale-approve (409); this pins the
     // post-restart branch — when the session itself is gone (in-memory pending
-    // map dropped), a stale /deny must report 404 NO_PENDING_APPROVAL, the same
+    // map dropped), a stale /deny must report 404 not_found, the same
     // session-gone code the approve verb returns, keeping the two verbs
     // contract-symmetric. Not previously covered: no /deny test exercised the
     // hasSession=false branch.
@@ -346,29 +394,34 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/deny`)
-      .send({ toolCallId: 'tc-1' });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({ kind: 'deny', toolCallId: 'tc-1' });
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('No pending approval');
-    expect(res.body.code).toBe('NO_PENDING_APPROVAL');
+    expect(res.body.code).toBe('not_found');
+    expect(res.body.detail).toBe('No request is waiting for an answer here.');
   });
 
-  it('stale /submit-elicitation on a session that has since ended is 404 NO_PENDING_ELICITATION, not 409', async () => {
+  it('stale elicitation answer on a session that has since ended is 404 not_found, not 409', async () => {
     // Purpose: completes the single-resolve matrix for elicitations. The stale
     // (409) branch is covered above; this pins the session-gone (404) branch so
-    // all three resolve verbs (approve/deny, submit-answers, submit-elicitation)
+    // all three kinds of answer (approve/deny, answer, elicitation)
     // have BOTH the stale→409 and gone→404 cases. Without this, a recovered
     // elicitation card clicked after a restart could surface an ambiguous status.
     fakeRuntime.submitElicitation.mockReturnValue(false);
     fakeRuntime.hasSession.mockReturnValue(false);
 
     const res = await request(testServer)
-      .post(`/api/sessions/${SESSION_ID}/submit-elicitation`)
-      .send({ interactionId: 'el-1', action: 'accept', content: { apiKey: 'x' } });
+      .post(`/api/sessions/${SESSION_ID}/answers`)
+      .send({
+        kind: 'elicitation',
+        interactionId: 'el-1',
+        action: 'accept',
+        content: { apiKey: 'x' },
+      });
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('No pending elicitation');
-    expect(res.body.code).toBe('NO_PENDING_ELICITATION');
+    expect(res.body.code).toBe('not_found');
+    expect(res.body.detail).toBe('No form is waiting for an answer here.');
   });
 });

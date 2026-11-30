@@ -9,12 +9,16 @@
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+import { nextCursorOutput, pageCursorInput, pageLimitInput, retiredPageParam } from './paging.js';
 
 extendZodWithOpenApiOnce();
 
-/** What kind of account acted. */
+/**
+ * What kind of account acted. `program` is a per-user API key, recorded as the
+ * program it is, never as the person who owns it (spec `send-to-an-agent` §8.4).
+ */
 export const AuditActorKindSchema = z
-  .enum(['person', 'agent', 'system', 'external'])
+  .enum(['person', 'agent', 'system', 'external', 'program'])
   .openapi('AuditActorKind');
 
 /** An audit actor's kind. */
@@ -53,13 +57,27 @@ export const AuditSurfaceSchema = z
 /** An audit event's surface. */
 export type AuditSurface = z.infer<typeof AuditSurfaceSchema>;
 
-/** Who acted, by a stable account id and the name they had at the time. */
+/**
+ * Who acted, by a stable account id and the name they had at the time. A
+ * `program` always names its key's record id (`programId`), and nothing else
+ * carries one.
+ */
 export const AuditActorSchema = z
-  .object({
-    accountId: z.string(),
-    kind: AuditActorKindSchema,
-    name: z.string(),
-  })
+  .union([
+    z.object({
+      accountId: z.string(),
+      kind: AuditActorKindSchema.exclude(['program']),
+      name: z.string(),
+    }),
+    z.object({
+      /** The person who owns the program's key. */
+      accountId: z.string(),
+      kind: z.literal('program'),
+      name: z.string(),
+      /** The key's record id. Never the key. */
+      programId: z.string(),
+    }),
+  ])
   .openapi('AuditActor');
 
 /** An audit actor. */
@@ -153,6 +171,11 @@ export const AuditEventSchema = z
     summary: z.string(),
     visibility: AuditVisibilitySchema,
     participants: z.array(z.string()).optional(),
+    /**
+     * `'outside'` on an allowed call by a caller the member directory made no member of
+     * (spec `member-checks` §7.2); absent for a member and on every older row.
+     */
+    member: z.literal('outside').optional(),
     prevHash: z.string(),
     hash: z.string(),
   })
@@ -208,8 +231,9 @@ export type AuditVerifyResult = z.infer<typeof AuditVerifyResultSchema>;
 export const AUDIT_QUERY_MAX_LIMIT = 200;
 
 /**
- * Filters for reading the audit log, newest first. Page backwards with
- * `beforeSeq` (the lowest `seq` of the previous page).
+ * Filters for reading the audit log, newest first (by `seq`, which never
+ * changes), a page at a time: pass the last page's `nextCursor` as `cursor`.
+ * The cursor is sealed to the reader who got it.
  */
 export const AuditQuerySchema = z
   .object({
@@ -227,10 +251,12 @@ export const AuditQuerySchema = z
     since: z.string().datetime({ offset: true }).optional(),
     /** Only events before this time (ISO 8601). */
     until: z.string().datetime({ offset: true }).optional(),
-    /** Only events with a lower `seq` than this: the next page. */
-    beforeSeq: z.coerce.number().int().positive().optional(),
+    /** The `nextCursor` of the page before; leave it out for the first page. */
+    cursor: pageCursorInput,
+    /** Refused: the old page key. */
+    beforeSeq: retiredPageParam('beforeSeq'),
     /** How many, newest first. */
-    limit: z.coerce.number().int().positive().max(AUDIT_QUERY_MAX_LIMIT).default(50),
+    limit: pageLimitInput(AUDIT_QUERY_MAX_LIMIT),
   })
   .openapi('AuditQuery');
 
@@ -241,8 +267,8 @@ export type AuditQuery = z.infer<typeof AuditQuerySchema>;
 export const AuditQueryResultSchema = z
   .object({
     events: z.array(AuditEventSchema),
-    /** Pass as `beforeSeq` for the next page; absent on the last one. */
-    nextBeforeSeq: z.number().int().positive().optional(),
+    /** Pass as `cursor` for the next page; null on the last one. */
+    nextCursor: nextCursorOutput,
   })
   .openapi('AuditQueryResult');
 

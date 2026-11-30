@@ -23,7 +23,11 @@
 import { describe, it, expect, vi } from 'vitest';
 
 // The Claude context-builder pulls app-wide collaborators at module load.
-vi.mock('../../../core/git-status.js', () => ({ getGitStatus: vi.fn() }));
+vi.mock('../../../core/git-status.js', async (importOriginal) => ({
+  // The real module keeps the agent facts slot it holds; only the read is faked.
+  ...(await importOriginal<typeof import('../../../core/git-status.js')>()),
+  getGitStatus: vi.fn(),
+}));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn() }));
 vi.mock('../../../../lib/logger.js', () => ({
   logger: {
@@ -47,7 +51,7 @@ import type {
 import { renderContextEntry } from '../../claude-code/messaging/context-builder.js';
 import { buildCodexPrompt } from '../../codex/turn-input.js';
 import { buildOpenCodeParts } from '../../opencode/messaging/turn-input.js';
-import { parseTranscript } from '../../claude-code/sessions/transcript-parser.js';
+import { parseTranscript } from '../../claude-code/sessions/__tests__/parse-transcript.js';
 import { formatApprovalVerdict } from '../approval-verdict-block.js';
 
 /** A granted verdict, as the deliverer composes one from the approval row. */

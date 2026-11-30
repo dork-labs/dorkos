@@ -16,13 +16,17 @@ import { env } from '../../env.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { logger, logError } from '../../lib/logger.js';
 import { sharedBackgroundWorkLedger } from '../../services/runtimes/claude-code/messaging/background-work-ledger.js';
-import { wakeChatsCutShort } from '../../services/session/runtime-turns/wake-cut-short-work.js';
-import { rearmChatQueues, sweepOrphanedMessageQueues } from '../../services/session/index.js';
-import {
-  liveSessionCwd,
-  resumeChatQueue,
-} from '../../services/extensions/agent-send/agent-send-defaults.js';
+import { sweepOrphanedMessageQueues } from '../../services/session/index.js';
+import { resumeStrandedChatQueues } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
+import { recoverRuns, startRunEffects } from '../../services/runs/index.js';
+import {
+  getChatMessageService,
+  getChatReportBack,
+  recoverChatReports,
+} from '../../services/session/chat-messages/chat-message-current.js';
+import { reportLeaseOwner } from '../../services/session/chat-messages/report-back/report-lease-owner.js';
+import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { sweepExpiredTurnContext } from '../../services/session/turn-context/record-turn-context.js';
 import { INTERVALS } from '../../config/constants.js';
 import { takeDailySnapshot } from '@dorkos/db';
@@ -61,12 +65,17 @@ import type { WireConnectorEventsAndApprovalsResult } from './connector-events-a
 import type { WireConnectorServicesResult } from './connector-services.js';
 import type { ServerRefs } from '../server-refs.js';
 import { currentServerRole } from '../../lib/server-role.js';
+import { frontDoorReadAudience } from '../../lib/caller-principal.js';
 import { isAgentComputer } from '../../services/core/server-role/role-checks.js';
 import { runsSchedules } from '../../services/core/agent-computer/sealed.js';
 import { getLatestVersion } from '../../services/core/update-checker.js';
 import { startHubAssignmentSync } from '../../services/core/hub/hub-assignment-runner.js';
 import { hubSigningPublicKey, signWithHubKey } from '../../services/core/hub/hub-signing-key.js';
-import { setHubRelaySigner, setHubRelayWaker } from '../../services/core/hub-relay/index.js';
+import {
+  setHubRelaySigner,
+  setHubRelayWaker,
+  setRemoteComputersExperiment,
+} from '../../services/core/hub-relay/index.js';
 import { hubRelayWake } from '../../services/core/hub/hub-relay-wake.js';
 
 /** What {@link startAfterListen} reads from the startup steps before it. */
@@ -119,6 +128,49 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     docDeliveryRunner,
   } = built;
 
+  // Recovery, first (spec `turns-survive-restarts` §7.3): every run a restart
+  // ended is decided, and what follows it saved, before the worker carries
+  // anything out and before any chat's queue resumes. Background work a
+  // restart stopped wakes its chat through it (DOR-2065), as it always has: a
+  // room's chat and a scheduled task's have no person waiting on the work.
+  // The records are Claude Code's ledger's, so they name it as their runtime;
+  // whether it wakes is that runtime's own declaration.
+  const leftoverLedger = sharedBackgroundWorkLedger();
+  // The report outbox's owner, before recovery: a dead boot's claimed report ends `interrupted`
+  // in recovery's own pass (DOR-5217). Saved reports it hands back resume only once the worker
+  // runs, below, after the rooms link is wired (DOR-3753).
+  setRoomOutboxOwner(
+    'report_to_parent',
+    reportLeaseOwner(getChatReportBack, () => roomStore.handoffOutbox?.reports)
+  );
+  recoverRuns({
+    lostWork: backgroundWorkCutShort.map((record) => ({ ...record, runtime: 'claude-code' })),
+    release: (record) => leftoverLedger.release(record.key, record.since),
+    drivenElsewhere: (sessionIds) =>
+      new Set([
+        ...roomStore.resolveRoomOrigins(sessionIds).keys(),
+        ...(refs.taskStore?.resolveTaskOrigins(sessionIds).keys() ?? []),
+      ]),
+  });
+  // The outbox's worker, next: the follow-ups runs saved are carried out from
+  // here on, whatever below throws, and before any chat's queue resumes. Until
+  // it runs, the "finished" emitter tells every turn itself.
+  startRunEffects();
+  // Chat messages' words for their waiting runs, and the messages an earlier
+  // version held for a launch slot, started through the turn port (T6b).
+  void getChatMessageService()
+    ?.startTurns()
+    .catch((error: unknown) => {
+      logger.warn('[chat_send] could not adopt held messages', logError(error));
+    });
+
+  // Saved spin-off reports resume now, once the rooms link is wired (`mountCoreRoutes`): a report
+  // into a room's old chat is refused before it (DOR-3753). The health tick asks again through
+  // `recoverAcceptedPrivateSessions`, which finds nothing more to recover.
+  void recoverChatReports().catch((error: unknown) => {
+    logger.warn('[reports] startup recovery remains durable', logError(error));
+  });
+
   // A hub reads who it belongs to and refuses everybody until it serves them
   // (DOR-2934). The server is listening, so Cloud's health check answers
   // while the first read is in flight.
@@ -131,6 +183,9 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     // A chat opened on a computer that is not connected asks Cloud to wake
     // it; a hub with no Cloud key wakes nobody.
     setHubRelayWaker(hubRelayWake());
+    // Agent computers' hello and calls, behind their experiment (spec
+    // `space-computer-contract` W1); read once per connection.
+    setRemoteComputersExperiment(() => configManager.get('remoteComputers')?.enabled === true);
   }
   // Start the npm update check now, in the background, so the first settings
   // read already knows the latest version without waiting on it (DOR-3226).
@@ -155,41 +210,14 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     logger.info('[Tasks] Scheduler started');
   }
 
-  // Wake the chats the boot found owed a turn (DOR-2065), now that every
-  // runtime and session service is up. A room's chat (`room_sessions`) and a
-  // scheduled task's (`pulse_runs`) have no person waiting on the work, so they
-  // are skipped. Detached, and it never rejects.
-  if (backgroundWorkCutShort.length > 0) {
-    const leftoverLedger = sharedBackgroundWorkLedger();
-    logger.info('[DorkOS] waking chats whose background work a restart stopped', {
-      sessions: backgroundWorkCutShort.map((record) => record.sessionId),
-    });
-    void wakeChatsCutShort(backgroundWorkCutShort, {
-      release: (record) => leftoverLedger.release(record.key, record.since),
-      drivenElsewhere: (sessionIds) =>
-        new Set([
-          ...roomStore.resolveRoomOrigins(sessionIds).keys(),
-          ...(refs.taskStore?.resolveTaskOrigins(sessionIds).keys() ?? []),
-        ]),
-    });
-  }
-
   // Messages other chats queued survive a restart, but nothing ran them until a
   // newer message reached the same chat, sometimes days later (DOR-3287). Resume
   // those chats now, and on the health tick for any row left with nothing to run it.
+  // Mini apps' rows too: a pause holds them like any other (DOR-5232).
   const resumeChatQueues = (): void => {
-    void rearmChatQueues({
-      resume: async (id) =>
-        resumeChatQueue(
-          id,
-          await liveSessionCwd(id),
-          refs.roomSessionPlacePort,
-          {},
-          {
-            registeredAgentPaths: () =>
-              refs.meshCore?.listWithPaths().map((agent) => agent.projectPath),
-          }
-        ),
+    void resumeStrandedChatQueues({
+      meshCore: () => refs.meshCore,
+      roomSessionPlace: () => refs.roomSessionPlacePort,
     }).catch((err: unknown) => {
       logger.warn('[DorkOS] could not resume chats’ queued messages', logError(err));
     });
@@ -318,9 +346,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     tunnel: tunnelManager,
   });
 
-  // Wire tunnel status changes to unified SSE stream
+  // Tunnel status changes go out on GET /api/events, refused to agents as
+  // GET /api/tunnel/status refuses them (DOR-3650).
   tunnelManager.on('status_change', (status) => {
-    eventFanOut.broadcast('tunnel_status', status);
+    eventFanOut.broadcast('tunnel_status', status, frontDoorReadAudience);
   });
 
   // Dispatch retained document work only after every runtime and capability is ready.

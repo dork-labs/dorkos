@@ -9,8 +9,11 @@
 # `fixtures` now runs on every event, unscoped (it is about a minute of bash and
 # Node with no install), and this list is the ONE copy of the scope that is left.
 # It decides only whether `harness` (pnpm install, a turbo build, a typecheck
-# and a vitest run: about four minutes) is worth starting. `harness` is not a
-# required check, so skipping it satisfies nothing and blocks nothing.
+# and a vitest run: about four minutes) is worth starting. `harness` is being
+# made a required check (ledger 261125-110419-harness-required), and a skipped
+# required job reports success, so `false` here passes it without running: a
+# path missing from this list is a path whose break can merge. In the merge
+# queue, main's copy of this list decides (scripts-test.yml's `attest` job).
 #
 # The entries are the old filter, one for one, translated from GitHub's glob
 # syntax to extended regular expressions:
@@ -32,6 +35,22 @@
 #   false   none can; skip it
 # The matching path (or the absence of one) goes to stderr. An EMPTY stdin
 # prints `false`: no change reaches nothing. Exit status is 0 for a verdict.
+#
+# MODES (DOR-5535). The optional first argument names the job the list is for:
+#
+#   harness   (the default) the list above: can this change reach `harness`?
+#   fixtures  the harness list plus the whole CI and tooling surface `fixtures`
+#             reads (workflows and their scripts, the security path list's three
+#             homes and its parity test, scripts/, tools/, ci/, the agent and
+#             harness folders). `fixtures` itself always runs unscoped on a pull
+#             request; this mode is read only by attest-pr-check.sh in the merge
+#             queue, to refuse reusing a PR head's pass when main has changed any
+#             of these files since that head's merge base. Too broad costs about
+#             a minute of a queue runner; too narrow lets a two-PR clash merge
+#             (#4653 and #4707 on 2026-11-29), so it is deliberately broad.
+#
+# Any other argument prints no verdict and exits 2, which every caller treats
+# as "run the job".
 #
 # Hermetic, and pinned by scripts/test-scripts-test-scope.sh.
 
@@ -75,6 +94,29 @@ SCOPE_PATTERNS=(
   '^\.github/workflows/typecheck\.yml$'
 )
 
+# The CI and tooling surface `fixtures` reads, on top of the harness list.
+FIXTURES_EXTRA=(
+  '^\.github/'
+  '^scripts/'
+  '^tools/'
+  '^ci/'
+  '^\.claude/'
+  '^\.agents/'
+  '^\.dork/'
+  '^contributing/'
+  '^packages/ci-steward/'
+)
+
+mode=${1:-harness}
+case "$mode" in
+  harness) ;;
+  fixtures) SCOPE_PATTERNS+=("${FIXTURES_EXTRA[@]}") ;;
+  *)
+    echo "scripts-test-scope.sh: unknown mode '$1' (harness or fixtures)" >&2
+    exit 2
+    ;;
+esac
+
 pattern=$(
   IFS='|'
   printf '%s' "${SCOPE_PATTERNS[*]}"
@@ -87,9 +129,9 @@ pattern=$(
 # up front also spares the CALLER's `git diff` the same fate.
 changed=$(cat)
 if hit=$(grep -E -m 1 "$pattern" <<<"$changed"); then
-  echo "can reach harness: $hit" >&2
+  echo "can reach $mode: $hit" >&2
   echo true
 else
-  echo 'nothing that can reach harness changed' >&2
+  echo "nothing that can reach $mode changed" >&2
   echo false
 fi

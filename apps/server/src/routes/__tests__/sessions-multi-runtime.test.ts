@@ -65,7 +65,7 @@ vi.mock('@dorkos/shared/manifest', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import type { SessionRouteDeps } from '../../routes/sessions.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata, eq } from '@dorkos/db';
@@ -81,7 +81,7 @@ const admission = new MainRequestAdmission();
 /** What the session routes read; the tests change it between requests. */
 const sessionLocals: Record<string, unknown> = {};
 const testServer = listeningServer(
-  composedListener(admission, { sessions: sessionLocals as SessionRouteDeps })
+  composedListener(admission, withTurnControls({ sessions: sessionLocals as SessionRouteDeps }))
 );
 
 /** Base URL for raw SSE collection through the file-scoped listener. */
@@ -91,9 +91,7 @@ function testServerBaseUrl(): string {
 
 const CLAUDE_SESSION = '11111111-1111-4111-8111-111111111111';
 const TEST_MODE_SESSION = '22222222-2222-4222-8222-222222222222';
-const LEGACY_SESSION = '33333333-3333-4333-8333-333333333333';
 const CODEX_ORPHAN_SESSION = '44444444-4444-4444-8444-444444444444';
-const UNSEEN_SESSION = '55555555-5555-4555-8555-555555555555';
 
 /**
  * Register both runtimes on the real singleton and wire the provided DB.
@@ -149,13 +147,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
     // The projector registry is a process singleton; a triggered turn leaves
     // per-session projector state. Drop it so accumulated turns don't leak across
     // tests (e.g. an earlier "Echo: hi" turn surfacing in a later assertion).
-    for (const id of [
-      CLAUDE_SESSION,
-      TEST_MODE_SESSION,
-      LEGACY_SESSION,
-      CODEX_ORPHAN_SESSION,
-      UNSEEN_SESSION,
-    ]) {
+    for (const id of [CLAUDE_SESSION, TEST_MODE_SESSION, CODEX_ORPHAN_SESSION]) {
       disposeProjector(id);
     }
   });
@@ -388,7 +380,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
         .send({ content: 'hi', runtime: 'nonexistent-runtime', create: true });
 
       expect(res.status).toBe(400);
-      expect(res.body.code).toBe('UNKNOWN_RUNTIME');
+      expect(res.body.code).toBe('invalid_request');
 
       const row = db
         .select()
@@ -437,8 +429,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
         .patch(`/api/sessions/${TEST_MODE_SESSION}`)
         .send({ permissionMode: 'plan', runtime: 'test-mode' });
       expect(refused.status).toBe(400);
-      expect(refused.body.code).toBe('UNSUPPORTED_PERMISSION_MODE');
-      expect(refused.body.error).toContain("cannot run permission mode 'plan'");
+      expect(refused.body.code).toBe('invalid_request');
+      expect(refused.body.detail).toContain("cannot run permission mode 'plan'");
     });
 
     it('keeps answering settings writes while the session is unbound, and stays unbound', async () => {
@@ -460,7 +452,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
         .patch(`/api/sessions/${TEST_MODE_SESSION}`)
         .send({ permissionMode: 'retired-mode' });
       expect(refused.status).toBe(400);
-      expect(refused.body.code).toBe('UNSUPPORTED_PERMISSION_MODE');
+      expect(refused.body.code).toBe('invalid_request');
 
       const row = db
         .select()
@@ -540,83 +532,10 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
   });
 
   // ---------------------------------------------------------------------------
-  // Legacy session inference (no session_metadata row → claude-code)
-  // ---------------------------------------------------------------------------
-
-  describe('legacy-session inference', () => {
-    it('registry.getSessionRuntimeType() infers "claude-code" without writing a row (read-only)', async () => {
-      const before = db
-        .select()
-        .from(sessionMetadata)
-        .where(eq(sessionMetadata.sessionId, LEGACY_SESSION))
-        .get();
-      expect(before).toBeUndefined();
-
-      const type = await runtimeRegistry.getSessionRuntimeType(LEGACY_SESSION);
-      expect(type).toBe('claude-code');
-
-      // No side-effect write. Only `persistSessionRuntime` (called from
-      // `POST /:id/messages`) ever writes to session_metadata.
-      const after = db
-        .select()
-        .from(sessionMetadata)
-        .where(eq(sessionMetadata.sessionId, LEGACY_SESSION))
-        .get();
-      expect(after).toBeUndefined();
-    });
-
-    it('resolveForSession() returns the claude-code runtime for a session with no row (no side-effect write)', async () => {
-      const runtime = await runtimeRegistry.resolveForSession(UNSEEN_SESSION);
-      // `type`, not identity: `register()` wraps every runtime at the one
-      // registration seam (the sign-in watch, and tracing when it is on), so a
-      // lookup DELEGATES to the instance that was registered rather than being
-      // it. Which runtime answered is the claim here, and this is how it is
-      // spelled everywhere else since DOR-1654.
-      expect(runtime.type).toBe('claude-code');
-
-      // Read is pure — no row is written. Explicit persistence is the
-      // `persistSessionRuntime` call made by `POST /:id/messages`.
-      const row = db
-        .select()
-        .from(sessionMetadata)
-        .where(eq(sessionMetadata.sessionId, UNSEEN_SESSION))
-        .get();
-      expect(row).toBeUndefined();
-    });
-  });
-
-  // ---------------------------------------------------------------------------
   // RuntimeNotRegisteredError — stored runtime no longer present
   // ---------------------------------------------------------------------------
 
   describe('RuntimeNotRegisteredError', () => {
-    it('resolveForSession() throws when the stored runtime type is not registered', async () => {
-      // Seed a row that points at 'codex' — which this test harness never registers.
-      await db.insert(sessionMetadata).values({
-        sessionId: CODEX_ORPHAN_SESSION,
-        runtime: 'codex',
-        agentPath: null,
-        createdAt: new Date().toISOString(),
-      });
-
-      await expect(runtimeRegistry.resolveForSession(CODEX_ORPHAN_SESSION)).rejects.toThrow(
-        /owned by runtime 'codex'/
-      );
-    });
-
-    it('getSessionRuntimeType() returns the stored type even when not registered', async () => {
-      await db.insert(sessionMetadata).values({
-        sessionId: CODEX_ORPHAN_SESSION,
-        runtime: 'codex',
-        agentPath: null,
-        createdAt: new Date().toISOString(),
-      });
-
-      // getSessionRuntimeType doesn't assert registration — only resolveForSession does.
-      const type = await runtimeRegistry.getSessionRuntimeType(CODEX_ORPHAN_SESSION);
-      expect(type).toBe('codex');
-    });
-
     it('GET /messages surfaces a 503 RUNTIME_NOT_AVAILABLE when the stored runtime is not registered', async () => {
       await db.insert(sessionMetadata).values({
         sessionId: CODEX_ORPHAN_SESSION,
@@ -724,7 +643,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
       expect(res.status).toBe(404); // TestModeRuntime returns null → FORK_FAILED
-      expect(res.body.code).toBe('FORK_FAILED');
+      expect(res.body.code).toBe('session_not_found');
     });
 
     it('POST /:id/reload-plugins routes to test-mode runtime', async () => {
@@ -738,7 +657,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe('NO_ACTIVE_QUERY');
+      expect(res.body.code).toBe('conflict');
     });
 
     it('POST /:id/reload-plugins answers 504, not "send a message first", when the agent never confirms (DOR-1301)', async () => {
@@ -755,8 +674,8 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       );
 
       expect(res.status).toBe(504);
-      expect(res.body.code).toBe('RELOAD_TIMEOUT');
-      expect(res.body.error).toContain('may still apply');
+      expect(res.body.code).toBe('temporarily_unavailable');
+      expect(res.body.detail).toContain('may still apply');
     });
 
     it('POST /:id/messages + GET /:id/events deliver a test-mode turn over the durable path (task #15)', async () => {
@@ -820,13 +739,13 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(resumed.frames.map((f) => f.event)).toEqual(['text_delta', 'turn_end']);
     });
 
-    it('POST /:id/approve routes to test-mode runtime', async () => {
+    it('POST /:id/answers (approve) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/approve`)
-        .send({ toolCallId: 'tc-1' });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'approve', toolCallId: 'tc-1' });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
@@ -834,63 +753,63 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(res.status).toBe(404);
     });
 
-    it('POST /:id/deny routes to test-mode runtime', async () => {
+    it('POST /:id/answers (deny) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/deny`)
-        .send({ toolCallId: 'tc-1' });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'deny', toolCallId: 'tc-1' });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
     });
 
-    it('POST /:id/batch-approve routes to test-mode runtime', async () => {
+    it('POST /:id/answers (batch-approve) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/batch-approve`)
-        .send({ toolCallIds: ['tc-1', 'tc-2'] });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'approve-batch', toolCallIds: ['tc-1', 'tc-2'] });
 
       expect(testModeSpy).toHaveBeenCalledTimes(2);
       expect(claudeSpy).not.toHaveBeenCalled();
       expect(res.status).toBe(200);
     });
 
-    it('POST /:id/batch-deny routes to test-mode runtime', async () => {
+    it('POST /:id/answers (batch-deny) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'approveTool');
       const claudeSpy = vi.spyOn(claude, 'approveTool');
 
       const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/batch-deny`)
-        .send({ toolCallIds: ['tc-1'] });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'deny-batch', toolCallIds: ['tc-1'] });
 
       expect(testModeSpy).toHaveBeenCalledTimes(1);
       expect(claudeSpy).not.toHaveBeenCalled();
       expect(res.status).toBe(200);
     });
 
-    it('POST /:id/submit-answers routes to test-mode runtime', async () => {
+    it('POST /:id/answers (submit-answers) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'submitAnswers');
       const claudeSpy = vi.spyOn(claude, 'submitAnswers');
 
       await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/submit-answers`)
-        .send({ toolCallId: 'tc-1', answers: { '0': 'A' } });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'A' } });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
     });
 
-    it('POST /:id/submit-elicitation routes to test-mode runtime', async () => {
+    it('POST /:id/answers (submit-elicitation) routes to test-mode runtime', async () => {
       const testModeSpy = vi.spyOn(testMode, 'submitElicitation');
       const claudeSpy = vi.spyOn(claude, 'submitElicitation');
 
       await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/submit-elicitation`)
-        .send({ interactionId: 'e-1', action: 'accept' });
+        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
+        .send({ kind: 'elicitation', interactionId: 'e-1', action: 'accept' });
 
       expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();

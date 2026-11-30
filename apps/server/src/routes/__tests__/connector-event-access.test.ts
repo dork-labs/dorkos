@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { defaultKeyHasher } from '@better-auth/api-key';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -10,7 +14,7 @@ import {
   createDb,
   runMigrations,
 } from '@dorkos/db';
-import type { ConnectorOwnerAuthority } from '../../services/connectors/principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../../services/core/connections-lease/index.js';
 import { ConnectorRegistry } from '../../services/connectors/registry.js';
 import { ConnectorManagementActionService } from '../../services/connectors/management-action-service.js';
 import { ConnectionIdSchema } from '@dorkos/shared/connector-schemas';
@@ -19,10 +23,12 @@ import { ConnectorSubscriptionStore } from '../../services/connectors/events/sub
 import { ConnectorEventAccessQueryService } from '../../services/connectors/events/access-query-service.js';
 import { createConnectorExecutionRoutes } from '../connector-execution.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { initAuth } from '../../services/core/auth/index.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install. The routes' own
-// login lookup is injected.
+// login lookup is injected. The gate verifies a presented key in every posture
+// (DOR-5313), so the keys here are real: Better Auth verifies them.
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn(() => undefined), set: vi.fn() },
 }));
@@ -36,17 +42,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function fixture() {
+/** The bearer that is each seeded key. */
+const BEARER = { a: 'good', b: 'other' } as const;
+
+async function fixture() {
   const db = createDb(':memory:');
   runMigrations(db);
-  dispose.push(() => db.$client.close());
+  const home = mkdtempSync(path.join(tmpdir(), 'connector-event-access-'));
+  dispose.push(() => {
+    db.$client.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  initAuth(db, home);
   const registry = new ConnectorRegistry({ db });
-  for (const id of ['a', 'b'])
+  for (const id of ['a', 'b'] as const)
     db.insert(apikey)
       .values({
         id: `key-${id}`,
         referenceId: `owner-${id}`,
-        key: `stored-hash-${id}`,
+        key: await defaultKeyHasher(BEARER[id]),
         enabled: true,
         createdAt: new Date(now),
         updatedAt: new Date(now),
@@ -147,21 +161,12 @@ function fixture() {
           listConnections: vi.fn(),
           listOperations: vi.fn(),
           listAgentUsage: vi.fn(),
-          listOperatorUsage: vi.fn(),
         },
         eventAccess: access,
         programPrincipals: programs,
         resolveOwner: (user) => (user ? { kind: 'user', userId: user.userId } : undefined),
         loginEnabled: () => true,
         trustedOrigins: () => ['http://localhost:4242'],
-        verifyUser: async (req) =>
-          req.headers.authorization === 'Bearer good'
-            ? { userId: 'owner-a', credential: 'api-key', credentialId: 'key-a' }
-            : req.headers.authorization === 'Bearer other'
-              ? { userId: 'owner-b', credential: 'api-key', credentialId: 'key-b' }
-              : req.headers.authorization === 'Bearer cookie'
-                ? { userId: 'owner-a', credential: 'cookie' }
-                : null,
       }),
     })
   );
@@ -175,7 +180,7 @@ function fixture() {
 
 describe('program-scoped notification subscription reads', () => {
   it('returns only the selected receive-only agent and owner, with safe exact scope aliases', async () => {
-    const f = fixture();
+    const f = await fixture();
     const selected = f.seed('selected');
     f.seed('other-agent', 'agent-b');
     f.seed('foreign-owner', 'agent-a', 'owner-b');
@@ -205,7 +210,7 @@ describe('program-scoped notification subscription reads', () => {
   });
 
   it('keeps receive visibility after actual operation-only grant removal', async () => {
-    const f = fixture();
+    const f = await fixture();
     const selected = f.seed('selected');
     f.db
       .insert(connectorOperationRevisions)
@@ -253,7 +258,7 @@ describe('program-scoped notification subscription reads', () => {
   });
 
   it('marks managed receive grants unavailable without an exact ACK and omits an obsolete provider generation', async () => {
-    const f = fixture();
+    const f = await fixture();
     const selected = f.seed('selected');
     f.db.$client.exec("UPDATE connector_provider_instances SET mode = 'managed'");
     f.managed.ready.mockReturnValue(false);
@@ -266,7 +271,7 @@ describe('program-scoped notification subscription reads', () => {
   });
 
   it('requires the explicit agent and refuses unknown scope selectors', async () => {
-    const f = fixture();
+    const f = await fixture();
     f.seed('selected');
     await f.get({}).expect(400);
     await f.get({ agentId: ' ' }).expect(400);
@@ -276,15 +281,15 @@ describe('program-scoped notification subscription reads', () => {
     await f.get({ agentId: 'agent-a', cursor: 'invalid' }).expect(400);
   });
 
-  it('refuses missing, cookie-only, other-owner and inherited agent identity credentials', async () => {
-    const f = fixture();
+  it('refuses missing, unknown, other-owner and inherited agent identity credentials', async () => {
+    const f = await fixture();
     f.seed('selected');
     await request(target.server)
       .get('/api/connectors/accessible/subscriptions?agentId=agent-a')
       .expect(401);
     await request(target.server)
       .get('/api/connectors/accessible/subscriptions?agentId=agent-a')
-      .set('Authorization', 'Bearer cookie')
+      .set('Authorization', 'Bearer not-a-key')
       .expect(401);
     await request(target.server)
       .get('/api/connectors/accessible/subscriptions?agentId=agent-a')
@@ -296,7 +301,7 @@ describe('program-scoped notification subscription reads', () => {
   it.each(['disabled', 'reassigned', 'expired'] as const)(
     'revalidates a %s program key after asynchronous agent ownership and before reading',
     async (change) => {
-      const f = fixture();
+      const f = await fixture();
       f.seed('selected');
       f.ownership.ownsAgent.mockImplementationOnce(async () => {
         await Promise.resolve();
@@ -316,7 +321,7 @@ describe('program-scoped notification subscription reads', () => {
   );
 
   it('paginates the same agent deterministically and rejects another agent cursor', async () => {
-    const f = fixture();
+    const f = await fixture();
     const a = f.seed('a');
     const b = f.seed('b');
     f.seed('c', 'agent-b');
@@ -332,7 +337,7 @@ describe('program-scoped notification subscription reads', () => {
   });
 
   it('reports connection pause without implying readiness, and drops revoked receive grants', async () => {
-    const f = fixture();
+    const f = await fixture();
     const selected = f.seed('selected');
     f.db.$client
       .prepare('UPDATE connections SET enabled = 0 WHERE id = ?')

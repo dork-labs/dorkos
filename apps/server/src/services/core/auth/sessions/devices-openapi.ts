@@ -11,28 +11,31 @@ import {
   SignedInDeviceListSchema,
   SignOutEverywhereElseResultSchema,
   WifiSignInApprovalSchema,
+  WifiSignInDecisionSchema,
   WifiSignInRequestListSchema,
 } from '@dorkos/shared/signed-in-devices';
+import { problemResponse } from '../../openapi/problem-openapi.js';
 
 const TAGS = ['Devices'];
-
-const ErrorSchema = z.object({ error: z.string(), code: z.string() });
 
 const json = (schema: z.ZodType, description: string) => ({
   description,
   content: { 'application/json': { schema } },
 });
 
-const PEOPLE_ONLY = json(
-  ErrorSchema,
-  'An agent, a per-user API key or the relay (`DEVICES_PEOPLE_ONLY`), or, for a write that ' +
-    'needs it, not the owner at the computer DorkOS runs on or signed in over https ' +
-    '(`NEEDS_PERSON_AT_THIS_COMPUTER`)'
+const PEOPLE_ONLY = problemResponse(
+  'An agent, a per-user API key or the relay (`person_only`); for a write, not from the ' +
+    'app’s own page (`origin_not_allowed`), or not the owner at the computer DorkOS runs on ' +
+    'or signed in over https (`operator_only`)'
 );
-const SIGNED_OUT = json(ErrorSchema, 'Not signed in');
+const SIGNED_OUT = problemResponse('Not signed in (`unauthenticated`)');
+const PASSKEY_CONFLICT = problemResponse(
+  'No passkey on this computer (`passkey_needed`), or it belongs to another of its ' +
+    'addresses (`passkey_on_other_address`)'
+);
 
 /** The passkey check a 428 hands back: one named component for both routes that send it. */
-const PasskeyCheckRequiredSchema = z
+export const PasskeyCheckRequiredSchema = z
   .object({ code: z.string(), options: z.unknown() })
   .openapi('PasskeyCheckRequired');
 
@@ -73,7 +76,7 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
       204: { description: 'Signed out' },
       401: SIGNED_OUT,
       403: PEOPLE_ONLY,
-      404: json(ErrorSchema, 'No live sign-in of yours has that id'),
+      404: problemResponse('No live sign-in of yours has that id (`not_found`)'),
     },
   });
 
@@ -117,10 +120,13 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
     },
     responses: {
       204: { description: 'Changed' },
-      401: json(ErrorSchema, 'Not signed in, or the passkey check did not pass'),
+      400: problemResponse('`on` is missing or not a boolean (`invalid_request`)'),
+      401: problemResponse(
+        'Not signed in (`unauthenticated`), or the passkey check did not pass (`passkey_refused`)'
+      ),
       403: PEOPLE_ONLY,
-      404: json(ErrorSchema, 'No live network sign-in of yours has that id'),
-      409: json(ErrorSchema, 'Add a passkey on this computer first'),
+      404: problemResponse('No live network sign-in of yours has that id (`not_found`)'),
+      409: PASSKEY_CONFLICT,
       428: json(
         PasskeyCheckRequiredSchema,
         'Run this passkey check, then call again with its response'
@@ -145,42 +151,44 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
 
   registry.registerPath({
     method: 'post',
-    path: '/api/devices/sign-in-requests/{id}/approve',
+    path: '/api/devices/sign-in-requests/{id}/decision',
+    operationId: 'devices.answer_sign_in_request',
     tags: TAGS,
-    summary: 'Approve a network sign-in',
+    summary: 'Approve or decline a network sign-in',
     description:
-      'Approves one waiting device and answers a one-time code to type on it. The first ' +
-      'call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the second ' +
-      'sends `{ passkey }`, the browser’s response to it. Each check approves one request ' +
-      'once. With no passkey on this computer it answers `409` (`PASSKEY_NEEDED`). Only for ' +
-      'the owner at the computer DorkOS runs on, from the app’s own page.',
+      '`{ answer: "approve" }` approves one waiting device and answers a one-time code to type ' +
+      'on it. The first call answers `428` with a passkey check (`PASSKEY_CHECK_REQUIRED`); the ' +
+      'second sends `{ answer: "approve", passkey }`, the browser’s response to it. Each check ' +
+      'approves one request once. With no passkey on this computer it answers `409` ' +
+      '(`passkey_needed`). `{ answer: "decline" }` turns the device away and answers `204`; it ' +
+      'never asks for a passkey, and a decline that carries one is refused. Only for the owner at the computer DorkOS runs on, from ' +
+      'the app’s own page.',
     request: {
       params: z.object({ id: z.string() }),
       body: {
-        content: { 'application/json': { schema: z.object({ passkey: z.unknown().optional() }) } },
+        required: true,
+        content: {
+          'application/json': { schema: WifiSignInDecisionSchema },
+        },
       },
     },
     responses: {
       200: json(WifiSignInApprovalSchema, 'Approved: the code to type on the device'),
-      401: json(ErrorSchema, 'The passkey check did not pass'),
+      204: { description: 'Declined' },
+      400: problemResponse(
+        'The body is not exactly `{ answer: "approve", passkey? }` or `{ answer: "decline" }` ' +
+          '(`invalid_request`); nothing is approved, declined or spent'
+      ),
+      401: problemResponse(
+        'Not signed in (`unauthenticated`), or the passkey check did not pass (`passkey_refused`)'
+      ),
       403: PEOPLE_ONLY,
-      404: json(ErrorSchema, 'That request has ended'),
-      409: json(ErrorSchema, 'Add a passkey on this computer first'),
+      404: problemResponse('That request has ended (`not_found`)'),
+      409: PASSKEY_CONFLICT,
       428: json(
         PasskeyCheckRequiredSchema,
         'Run this passkey check, then call again with its response'
       ),
     },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/devices/sign-in-requests/{id}/decline',
-    tags: TAGS,
-    summary: 'Decline a network sign-in',
-    description:
-      'Turns one waiting device away. Only for the owner at the computer DorkOS runs on.',
-    request: { params: z.object({ id: z.string() }) },
-    responses: { 204: { description: 'Declined' }, 401: SIGNED_OUT, 403: PEOPLE_ONLY },
   });
 }

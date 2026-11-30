@@ -16,7 +16,8 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
-import { errorBody, parseSessionId } from '../lib/route-utils.js';
+import { parseSessionId } from '../lib/route-utils.js';
+import { invalidSessionId } from './session-route-replies.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { getSessionTouchStore, laterIso } from '../services/session/origin/session-touch-store.js';
 import type { ResolveTouches } from '../services/session/origin/touched-by-you-overlay.js';
@@ -37,7 +38,7 @@ import { sessionStreamHealthHandler } from './session-stream-health-handler.js';
  */
 export async function sessionOpenedHandler(c: Context<ApiEnv>): Promise<Response> {
   const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return c.json(errorBody('Invalid session ID', 'INVALID_SESSION_ID'), 400);
+  if (!sessionId) return invalidSessionId(c);
   if (isPersonAtTheApp(honoRequestFacts(c))) {
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
     const currentId = runtime.getInternalSessionId(sessionId) ?? sessionId;
@@ -76,18 +77,22 @@ export function recordWroteIfPerson(facts: RequestFacts, chatId: string): void {
  *
  * @param touchedSince - ISO-8601 time from the query.
  * @param resolveTouches - The batched lookup; absent means nothing is kept.
+ * @param until - Keep only touches at or before this time: what page one kept.
  */
 export function touchedSinceKeeper(
   touchedSince: string,
-  resolveTouches: ResolveTouches | undefined
+  resolveTouches: ResolveTouches | undefined,
+  until?: string
 ): (merged: readonly { id: string }[]) => ReadonlySet<string> {
   const since = Date.parse(touchedSince);
+  const last = until === undefined ? Infinity : Date.parse(until);
   return (merged) => {
     const kept = new Set<string>();
     if (!resolveTouches || merged.length === 0) return kept;
     for (const [id, touch] of resolveTouches(merged.map((s) => s.id))) {
       const touchedAt = laterIso(touch.openedAt, touch.wroteAt);
-      if (touchedAt && Date.parse(touchedAt) >= since) kept.add(id);
+      const at = touchedAt ? Date.parse(touchedAt) : NaN;
+      if (at >= since && at <= last) kept.add(id);
     }
     return kept;
   };

@@ -40,7 +40,8 @@ vi.mock('../../../core/auth/session-gate.js', async (importOriginal) => ({
   decideSessionGate: vi.fn(async () => ({ allowed: true })),
 }));
 
-import { createRequirePerson } from '../../inbox/extension-inbox-context.js';
+import { createRequirePerson, setExtensionPersonBar } from '../../inbox/extension-inbox-context.js';
+import { assessPerson } from '../../../../lib/http/person-bar.js';
 import { createIsolatedHandler } from '../isolated-router.js';
 import { bridgeExpressRouter } from '../../http/express-bridge.js';
 import type { ExtensionHttpHandler } from '../../http/extension-http.js';
@@ -50,6 +51,9 @@ import { PERSON_VERDICT_HEADER } from '../ipc-protocol.js';
 import type { IsolatedExit } from '../isolated-host.js';
 import { ROUTER_BUNDLE_SOURCE } from './fixtures/router-bundle.js';
 import { cleanup, createHarness, makeHost, startOk, type Harness } from './isolation-harness.js';
+
+// The person bar every extension route runs, wired as boot wires it.
+setExtensionPersonBar(assessPerson);
 
 const NAME = 'Router Test';
 const TRUSTED_ORIGIN = 'http://localhost:7777';
@@ -364,7 +368,10 @@ describe('when a request or the child goes away', () => {
     const { exits } = await startIsolated('iso');
     const res = await fetch(`${base}/api/ext/iso/exit-before`);
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ error: `${NAME} stopped while answering.` });
+    expect(await res.json()).toMatchObject({
+      code: 'temporarily_unavailable',
+      detail: `${NAME} stopped while answering.`,
+    });
     for (let i = 0; i < 40 && exits.length === 0; i++) await new Promise((r) => setTimeout(r, 25));
     expect(exits[0]?.reason).toBe('server_crashed');
     const other = await fetch(`${base}/api/ext/inproc/items/1`);
@@ -385,7 +392,11 @@ describe('when a request or the child goes away', () => {
     await startIsolated('iso', 300);
     const res = await fetch(`${base}/api/ext/iso/slow`);
     expect(res.status).toBe(504);
-    expect(await res.json()).toEqual({ error: `${NAME} didn't answer in time.` });
+    expect(await res.json()).toMatchObject({
+      code: 'temporarily_unavailable',
+      status: 504,
+      detail: `${NAME} didn't answer in time.`,
+    });
   });
 });
 

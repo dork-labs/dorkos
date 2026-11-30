@@ -91,7 +91,9 @@ const fixtureTarget = swappableServer();
 const server = fixtureTarget.server;
 
 /** The person the session gate proved, per request: a cookie session by default. */
-let user: { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let user:
+  | { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string; sessionId?: string }
+  | undefined;
 
 const video = (status = 200, headers: Record<string, string> = {}) =>
   new Response(new Uint8Array([1, 2, 3, 4]), {
@@ -160,7 +162,7 @@ describe('POST /api/extensions/:id/media-tickets', () => {
       .send({ path: '/a.mp4' });
     expect(agent.status).toBeGreaterThanOrEqual(401);
     expect(agent.body.url).toBeUndefined();
-    user = { userId: 'u1', credential: 'api-key' };
+    user = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
     const key = await mintRequest('clips', { path: '/a.mp4' });
     expect(key.status).toBe(403);
     expect(key.body.url).toBeUndefined();
@@ -188,7 +190,7 @@ describe('POST /api/extensions/:id/media-tickets', () => {
     for (const id of ['plain', 'legacy', 'idle', 'nobody']) {
       const res = await mintRequest(id, { path: '/a.mp4' });
       expect(res.status, id).toBe(404);
-      expect(typeof res.body.error).toBe('string');
+      expect(res.body).toMatchObject({ code: 'not_found', detail: expect.any(String) });
     }
     // Installed but not running.
     running.clips = null;
@@ -371,6 +373,11 @@ describe('GET /api/extensions/media/:ticket', () => {
     const url = await mintUrl();
     const res = await request(server)[method](url).set('Origin', ownOrigin()).send({});
     expect(res.status).toBe(405);
+    expect(res.headers['content-type']).toBe('application/problem+json');
+    expect(res.body).toMatchObject({
+      code: 'method_not_allowed',
+      detail: 'A video link can only be played.',
+    });
     expect(seen).toHaveLength(0);
   });
 

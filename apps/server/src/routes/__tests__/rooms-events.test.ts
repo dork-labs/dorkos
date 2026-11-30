@@ -13,6 +13,7 @@ import type { AddressInfo } from 'node:net';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { openSseStream, type OpenSseStream, type SseFrame } from '@dorkos/test-utils';
+import { envelopePayload } from '@dorkos/test-utils/sse-test-helpers';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 
@@ -114,7 +115,7 @@ describe('GET /api/rooms/:id/events', () => {
   it('404s an unknown room before any header flushes, so the client can read it', async () => {
     const res = await request(testServer).get('/api/rooms/nope/events');
     expect(res.status).toBe(404);
-    expect(res.body.code).toBe('ROOM_NOT_FOUND');
+    expect(res.body.code).toBe('room_not_found');
   });
 
   it('opens a cold connect with the room, its roster and its history', async () => {
@@ -377,7 +378,7 @@ describe('GET /api/rooms/:id/events', () => {
       .set('X-DorkOS-Agent', token);
 
     expect(res.status).toBe(404);
-    expect(res.body.code).toBe('ROOM_NOT_FOUND');
+    expect(res.body.code).toBe('room_not_found');
     resetAgentIdentityService();
   });
 });
@@ -440,7 +441,7 @@ describe('PUT /api/read-cursors/room/:id on the global stream', () => {
     // One read-state system with one write path (team-room-home §D4): a room is
     // `threadKind: 'room'` and not an endpoint of its own. The unread count
     // rides along because the sidebar cannot work it out from a cursor.
-    expect(cursors[0].data).toEqual({
+    expect(envelopePayload(cursors[0])).toEqual({
       userId: getRoomService().authorRegistry.localHuman().id,
       threadKind: 'room',
       threadId: roomId,
@@ -484,7 +485,7 @@ describe('PUT /api/read-cursors/room/:id on the global stream', () => {
     // countless variant would be exactly the bug: an event the room list has
     // nothing to patch with, leaving the badge lit on the reader's other device.
     const cursors = frames.filter((f) => f.event === 'read_cursor');
-    expect(cursors.map((f) => f.data)).toEqual([
+    expect(cursors.map(envelopePayload)).toEqual([
       { userId: me, threadKind: 'room', threadId: roomId, lastReadSeq: 2, unreadCount: 1 },
     ]);
 
@@ -506,6 +507,6 @@ describe('PUT /api/read-cursors/room/:id on the global stream', () => {
       .send({ lastReadSeq: 1 })
       .expect(404);
 
-    expect(res.body.code).toBe('ROOM_NOT_FOUND');
+    expect(res.body.code).toBe('room_not_found');
   });
 });

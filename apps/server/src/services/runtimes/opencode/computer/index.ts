@@ -88,6 +88,10 @@ export function createComputerRuntime(options: ComputerRuntimeOptions): {
           // So do safety guards: the guest enforces none of the host's (DOR-3596).
           guards: undefined,
           settings: { configSection: null, supportsEffort: false, sections: [] },
+          // The VM is stopped at shutdown (`startup/computers.ts`), so no turn
+          // outlives a restart and neither follows host OpenCode's.
+          wakesForLostBackgroundWork: false,
+          continuesInterruptedTurn: false,
         });
       if (property === 'getSupportedModels')
         return async () => {

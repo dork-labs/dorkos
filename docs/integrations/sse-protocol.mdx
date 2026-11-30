@@ -11,12 +11,12 @@ DorkOS delivers chat state over two durable streams: a per-chat event stream (`G
 
 <Callout type="info">
   **Both streams are also WebSocket endpoints, at the same URLs.** Server-Sent Events is the
-  documented contract for integrations and is not going anywhere — everything on this page keeps
+  documented contract for integrations and is not going anywhere. Everything on this page keeps
   working. The DorkOS app itself connects over WebSocket, for a browser-specific reason that
   probably does not apply to you: a browser allows only about six connections per origin, and an SSE
   stream holds one open for as long as it lasts, so a few browser windows would use them all up. A
   script, a server, or a CLI has no such limit. Use SSE unless you are writing something that runs
-  in a browser tab and needs several streams at once — in which case see [WebSocket
+  in a browser tab and needs several streams at once. In that case, see [WebSocket
   streams](#websocket-streams) below.
 </Callout>
 
@@ -38,7 +38,7 @@ X-Client-Id: your-client-uuid
 { "content": "Hello, Claude", "cwd": "/path/to/project", "create": true }
 ```
 
-`create: true` says this message may start a new chat under that id. Send it on the first message. Without it, an id the server doesn't know gets `404 SESSION_NOT_FOUND` and nothing starts, so a stale or mistyped id can never open a stray chat. It is harmless on a chat that already exists.
+`create: true` says this message may start a new chat under that id. Send it on the first message. Without it, an id the server doesn't know gets `404 session_not_found` and nothing starts, so a stale or mistyped id can never open a stray chat. It is harmless on a chat that already exists.
 
 `X-Client-Id` is optional. Omit it and the server generates a UUID for you, but then it can't tell your own reconnects apart from a fresh client, so you lose track of which queued messages are yours across a page reload. Send a stable id if your integration reconnects.
 
@@ -56,9 +56,9 @@ The endpoint is trigger-only, and it never waits: it validates the request, give
 }
 ```
 
-**A `202` means the server has your message, not that a turn is running.** If the chat was idle, the turn started. If a turn was already in flight, your message joined the chat's queue and runs when that turn ends. `queuePosition` does not tell you which happened: `1` can mean either an immediate start or the first waiting message. If you previously treated the 202 as "the turn has begun" — starting a timer, or polling from that moment — take the real start from the `turn_start` event instead.
+**A `202` means the server has your message, not that a turn is running.** If the chat was idle, the turn started. If a turn was already in flight, your message joined the chat's queue and runs when that turn ends. `queuePosition` does not tell you which happened: `1` can mean either an immediate start or the first waiting message. If you previously treated the 202 as "the turn has begun" (starting a timer, or polling from that moment), take the real start from the `turn_start` event instead.
 
-`messageId` is the server's id for this message, and it is what the queue is keyed by. Keep it if you want to reword or withdraw the message before it runs. `outcome` reports what the server did with it: `requested` is what you asked for, `applied` is what happened, and a `degradedBecause` appears only when the two differ. Ask for `queue` and it is always what you get — the server owns the queue, so every runtime can do it. Ask for `steer` or `stage` and you may get `queue` back with a reason: `unsupported` (this runtime cannot do it at all), `not-steerable` (this runtime can steer, but the chat you asked about cannot take a message mid-task), `turn-owned-elsewhere` (a turn is running and a different client started it, so this one may not write into it), `pending-interaction` (the agent is waiting on a person), or `session-idle` (nothing was running, so your message just ran — the one reason not worth reporting to anybody).
+`messageId` is the server's id for this message, and it is what the queue is keyed by. Keep it if you want to reword or withdraw the message before it runs. `outcome` reports what the server did with it: `requested` is what you asked for, `applied` is what happened, and a `degradedBecause` appears only when the two differ. Ask for `queue` and it is always what you get: the server owns the queue, so every runtime can do it. Ask for `steer` or `stage` and you may get `queue` back with a reason: `unsupported` (this runtime cannot do it at all), `not-steerable` (this runtime can steer, but the chat you asked about cannot take a message mid-task), `turn-owned-elsewhere` (a turn is running and a different client started it, so this one may not write into it), `pending-interaction` (the agent is waiting on a person), or `session-idle` (nothing was running, so your message just ran, the one reason not worth reporting to anybody).
 
 When a `stage` does come back as `stage`, `degradedBecause` tells you where the words went. Absent, they reached the agent's own record right away. `unsupported` means this runtime keeps no such record, and `not-stageable` means it keeps one but the chat you asked about is not holding its agent open; in both of those the words are held and handed to the agent with its next reply instead. All three emit a `context_staged` event, so a stage that landed is never silent.
 
@@ -82,8 +82,8 @@ GET /api/sessions/:id/events
 The stream has three phases:
 
 1. **Snapshot.** On a cold connect the server emits a single `snapshot` event carrying the completed message history (`messages`), the in-progress turn (`inProgressTurn`, or `null` when idle), the server-held `status`, any `pendingInteractions` awaiting your response, the messages waiting to run (`queuedMessages`, empty when nothing is), and a `cursor` (the highest event sequence number the snapshot reflects). Those five fields are the whole of a chat's live state: hydrate from them and you are exactly as correct as a client that has been connected all along.
-2. **Replay.** On reconnect, the browser (or your SSE client) echoes the last received `id:` back as `Last-Event-ID`. The server skips the snapshot and replays only the events you missed, gap-free. If the cursor can no longer be served — the server restarted, or the chat's event counter was replaced while you were away — the stream falls back to a fresh snapshot: you never silently miss events.
-3. **Live.** Events stream as the turn produces them. Every event carries a per-chat monotonic `seq`, and every SSE frame carries an `id:` line of the form `<sessionId>-<epoch>-<generation>-<seq>` for resumption. Treat the whole id as opaque and send it back unchanged. The `epoch` names the server process and the `generation` names the counter inside it — a chat's counter can be replaced mid-life, and without those two parts a leftover `seq` would look like a perfectly ordinary position in the new counter and you would be resumed to the wrong place. Send back an id missing either part and you get a fresh snapshot instead.
+2. **Replay.** On reconnect, the browser (or your SSE client) echoes the last received `id:` back as `Last-Event-ID`. The server skips the snapshot and replays only the events you missed, gap-free. If the cursor can no longer be served (the server restarted, or the chat's event counter was replaced while you were away), the stream falls back to a fresh snapshot: you never silently miss events.
+3. **Live.** Events stream as the turn produces them. Every event carries a per-chat monotonic `seq`, and every SSE frame carries an `id:` line of the form `<sessionId>-<epoch>-<generation>-<seq>` for resumption. Treat the whole id as opaque and send it back unchanged. The `epoch` names the server process and the `generation` names the counter inside it. A chat's counter can be replaced mid-life, and without those two parts a leftover `seq` would look like a perfectly ordinary position in the new counter and you would be resumed to the wrong place. Send back an id missing either part and you get a fresh snapshot instead.
 
 ```
 event: snapshot
@@ -105,6 +105,8 @@ data: {"seq":45,"type":"turn_end","terminalReason":"completed"}
 This one stream is also the cross-client sync mechanism: every client subscribed to the same chat sees the same snapshot, replay, and live events, including turns triggered by other clients or by the CLI. There is no separate sync endpoint and nothing to enable.
 
 ## Chat Event Types
+
+{/* This list is written by hand; unlike the global stream's, it is not generated from a union yet. */}
 
 All events share `{ seq: number, type: string }`. Payloads below list the type-specific fields.
 
@@ -224,7 +226,7 @@ Interactive events carry server-authoritative countdown fields, `startedAt` (ms 
     queue_update: {
       type: '{ queue: QueuedMessage[], outcome?: MessageDeliveryOutcome }',
       description:
-        "The chat's message queue changed. Carries the whole queue every time, never a diff — a client that missed an update is corrected by the next one. `outcome` is present when the sender's own message caused this update. See [The Message Queue](#the-message-queue).",
+        "The chat's message queue changed. Carries the whole queue every time, never a diff: a client that missed an update is corrected by the next one. `outcome` is present when the sender's own message caused this update. See [The Message Queue](#the-message-queue).",
     },
   }}
 />
@@ -238,14 +240,14 @@ When `approval_required` is received, approve or deny before the turn continues:
 
 ```bash
 # Approve
-POST /api/sessions/:id/approve
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123" }
+{ "kind": "approve", "toolCallId": "tc_123" }
 
 # Deny
-POST /api/sessions/:id/deny
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123" }
+{ "kind": "deny", "toolCallId": "tc_123" }
 ```
 
 <Callout type="warn">
@@ -255,7 +257,7 @@ Content-Type: application/json
   The tool call is auto-denied only when that runs out.
 </Callout>
 
-Both `/approve`, `/deny`, and `/submit-answers` may return `409` with `{ code: "INTERACTION_ALREADY_RESOLVED" }` if the SDK resolved the interaction before the request arrived. Treat this as success.
+Every answer may return `409` with a problem document whose `code` is `already_resolved` if the SDK resolved the interaction before the request arrived. Treat this as success.
 
 </Tab>
 
@@ -263,9 +265,9 @@ Both `/approve`, `/deny`, and `/submit-answers` may return `409` with `{ code: "
 When `question_prompt` is received, submit the user's answer:
 
 ```bash
-POST /api/sessions/:id/submit-answers
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "toolCallId": "tc_123", "answers": { "0": "option_a" } }
+{ "kind": "answer", "toolCallId": "tc_123", "answers": { "0": "option_a" } }
 ```
 
 </Tab>
@@ -274,17 +276,17 @@ Content-Type: application/json
 When `elicitation_prompt` is received, submit the completed form:
 
 ```bash
-POST /api/sessions/:id/submit-elicitation
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "interactionId": "eli_123", "action": "accept", "content": { "api_key": "sk-..." } }
+{ "kind": "elicitation", "interactionId": "eli_123", "action": "accept", "content": { "api_key": "sk-..." } }
 ```
 
 `action` is one of `accept` (submit `content`), `decline` (user said no, no content), or `cancel` (user dismissed the prompt):
 
 ```bash
-POST /api/sessions/:id/submit-elicitation
+POST /api/sessions/:id/answers
 Content-Type: application/json
-{ "interactionId": "eli_123", "action": "cancel" }
+{ "kind": "elicitation", "interactionId": "eli_123", "action": "cancel" }
 ```
 
 <Callout type="warn">
@@ -305,7 +307,7 @@ You learn the queue two ways, and they carry the same list:
 - **`queuedMessages` on the snapshot**, so a cold connect starts out knowing what is waiting.
 - **`queue_update` on the stream**, on every change: a message accepted, dispatched, reworded, moved, or removed, by any client.
 
-`queue_update` always carries the **whole** queue, head first, never a diff. Replace your copy with it rather than merging into one. That is deliberate: a client that missed an update is fully corrected by the next one, so there is no incremental state to get wrong. Like every other event it carries a `seq`, so apply it under the same watermark rule as the rest — an event at or below the highest `seq` you have already applied is a duplicate, and dropping it is correct.
+`queue_update` always carries the **whole** queue, head first, never a diff. Replace your copy with it rather than merging into one. That is deliberate: a client that missed an update is fully corrected by the next one, so there is no incremental state to get wrong. Like every other event it carries a `seq`, so apply it under the same watermark rule as the rest: an event at or below the highest `seq` you have already applied is a duplicate, and dropping it is correct.
 
 `outcome` is present when the update was caused by a message being accepted, and it is the same receipt the `202` returned. Use it to tell "my own send landed" from "someone else changed the queue".
 
@@ -316,7 +318,7 @@ Every entry in `queue` and in `queuedMessages` is a `QueuedMessage`:
     id: {
       type: 'string',
       description:
-        'Server-minted id for this message — the same id the 202 returned, and what the queue routes address it by.',
+        'Server-minted id for this message: the same id the 202 returned, and what the queue routes address it by.',
     },
     content: {
       type: 'string',
@@ -334,29 +336,29 @@ Every entry in `queue` and in `queuedMessages` is a `QueuedMessage`:
     enqueuedBy: {
       type: 'string',
       description:
-        'The `X-Client-Id` of whoever queued it. There so you can mark which entries are your own; it is not a permission — any client may edit any message on the queue.',
+        'The `X-Client-Id` of whoever queued it. There so you can mark which entries are your own; it is not a permission. Any client may edit any message on the queue.',
     },
   }}
 />
 
 Three routes read and change it. Each answers with the queue as it now stands, so you do not need to wait for the stream to catch up:
 
-| Route                                       | Body                                                                  | Answers              |
-| ------------------------------------------- | --------------------------------------------------------------------- | -------------------- |
-| `GET /api/sessions/:id/queue`               | —                                                                     | `{ queue }`          |
-| `PATCH /api/sessions/:id/queue/:messageId`  | `{ content?, move? }` — `move` is `{ before: id }` or `{ after: id }` | `{ message, queue }` |
-| `DELETE /api/sessions/:id/queue/:messageId` | —                                                                     | `{ queue }`          |
+| Route                                       | Body                                                                       | Answers              |
+| ------------------------------------------- | -------------------------------------------------------------------------- | -------------------- |
+| `GET /api/sessions/:id/queue`               | None                                                                       | `{ queue }`          |
+| `PATCH /api/sessions/:id/queue/:messageId`  | `{ content?, move? }`, where `move` is `{ before: id }` or `{ after: id }` | `{ message, queue }` |
+| `DELETE /api/sessions/:id/queue/:messageId` | None                                                                       | `{ queue }`          |
 
-`GET` is redundant with the snapshot on purpose: opening a stream to read one small list is a poor trade for a script or a quick round of debugging.
+`GET` is redundant with the snapshot on purpose: opening a stream to read one small list is a poor trade for a script or a quick round of debugging. Only a person reads it: an agent, or a program sending an `Authorization` header, gets `403 person_only`.
 
-A move names another message to land before or after, never an index. An index means something different to every client the moment anyone else edits the queue, and two clients editing one queue is exactly what this surface is for. A `PATCH` that names neither `content` nor `move` is refused as `400`; an id this queue does not hold — including a move anchored to one — is `404 QUEUED_MESSAGE_NOT_FOUND`.
+A move names another message to land before or after, never an index. An index means something different to every client the moment anyone else edits the queue, and two clients editing one queue is exactly what this surface is for. A `PATCH` that names neither `content` nor `move` is refused as `400`; an id this queue does not hold (including a move anchored to one) is `404 queued_message_not_found`.
 
 Removing a message removes its pending run with it, so a message you withdraw does not surface later.
 
 <Callout type="warn">
   Two clients editing the same message race, and the last write wins. Both the `PATCH` response and
   the `queue_update` event carry the whole queue, so the losing client is corrected rather than
-  merged — an edit in flight can be overwritten by someone else's. Render from the last queue you
+  merged: an edit in flight can be overwritten by someone else's. Render from the last queue you
   received rather than from what you sent.
 </Callout>
 
@@ -368,78 +370,144 @@ For the chat list, relay activity, tunnel status, and extension events, subscrib
 GET /api/events
 ```
 
-This single persistent connection multiplexes all background events, distinguished by the SSE `event:` field:
+This single persistent connection multiplexes all background events. It is for people: the DorkOS app, the desktop app, and your own programs. An agent cannot open it (see [Who may open it](#who-may-open-it)). Every frame carries one whole event:
 
-| Event                           | Payload                                                                                                                     | Description                                                                                                                                                                                                        |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `session_upserted`              | `{ session: Session }`                                                                                                      | A chat was created or its metadata changed                                                                                                                                                                         |
-| `session_removed`               | `{ sessionId: string }`                                                                                                     | A chat was deleted                                                                                                                                                                                                 |
-| `session_status`                | `{ sessionId: string, cwd?: string, retiredSessionId?: string, status }`                                                    | A chat's status projection changed (lifecycle, tokens, cost). `retiredSessionId` announces a first-turn rekey: drop state held under the old id                                                                    |
-| `interaction_pending`           | `{ sessionId: string, cwd: string, interaction: PendingInteraction, roomId?: string, roomAuthorId?: string }`               | An agent anywhere on this machine has stopped and is waiting on a person. Addressed — see below                                                                                                                    |
-| `interaction_resolved`          | `{ sessionId: string, interactionId: string, outcome, resolvedAt: string }`                                                 | That prompt is over: answered, cancelled, or timed out. Drop the card                                                                                                                                              |
-| `approval_pending`              | `{ approval: PendingApproval }`                                                                                             | Something needs your permission before it runs. Addressed — see below                                                                                                                                              |
-| `notification`                  | `{ notification: Notification }`                                                                                            | An inbox row appeared, or an existing one changed. Addressed — see below                                                                                                                                           |
-| `notification_read`             | `{ ids: string[], all: boolean, readAt: string, unreadCount: number }`                                                      | Notifications were marked read somewhere. Addressed — see below                                                                                                                                                    |
-| `agents_changed`                | `{ kind: 'registered' \| 'updated' \| 'removed', agentId: string, name?: string, displayName?: string, changedAt: string }` | An agent was registered, renamed or removed, by any path. Names and ids only — no directory, no manifest; read the agent back for the rest. Sent only when the write changed something                             |
-| `config_changed`                | `{ sections: string[], changedAt: string }`                                                                                 | Settings were written. Section names only, never a value. Sent for every write, including one that stored the same value, except one that only saved where you last were in a space. Addressed — see below         |
-| `community_connections_changed` | `{ changedAt: string }`                                                                                                     | A space connection was added, connected, needs reconnecting, or was removed — for example because you left the space. Nothing else: read `GET /api/community-connections` for your own list. Addressed — see below |
-| `relay_*`                       | varies                                                                                                                      | Relay adapter activity, message delivery                                                                                                                                                                           |
-| `tunnel_*`                      | varies                                                                                                                      | Tunnel start/stop, URL changes                                                                                                                                                                                     |
-| `ext:{id}:*`                    | varies                                                                                                                      | Extension-emitted events (namespaced per extension ID)                                                                                                                                                             |
+```
+id: events-1764201600000-g1-118
+event: session_status
+data: {"seq":118,"at":"2026-11-27T12:00:00.000Z","type":"session_status","payload":{"type":"session_status","sessionId":"abc","status":{...}}}
+```
+
+The `data:` line is the event, with four fields:
+
+| Field     | Meaning                                                                                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `seq`     | Its place in this stream. It only grows and may skip numbers. It is `null` on the opening frames, the snapshot and the `heartbeat`, which have no place in the stream. |
+| `at`      | When the server sent it, as an ISO 8601 time. A replayed event keeps the time it was first sent.                                                                       |
+| `type`    | The event type, from the table below. The `event:` line repeats it, so you can listen by type.                                                                         |
+| `payload` | The event's data, in the shape the table below gives.                                                                                                                  |
+
+The `id:` line is your resume cursor (see below). Read `seq` from `data:`, never from the id.
+
+A frame whose `seq` is `null` is outside the numbering. Never store it as your position, and never
+use it to put frames in order or to drop one as a repeat. If you skip frames whose `seq` is at or
+below the last one you saw, let the `null` ones through: they are how you get the fresh snapshot
+after a reconnect.
+
+```js
+const events = new EventSource('http://localhost:4242/api/events');
+events.addEventListener('session_status', (message) => {
+  const { seq, payload } = JSON.parse(message.data);
+  updateChat(payload.sessionId, payload.status);
+});
+```
+
+Every type, the permission area it belongs to, what its `payload` holds, and what it means. The area is for a later filter by space member; it is not who receives the event today, which the sections after the table describe. The API reference's `GET /api/events` page gives the payloads it describes as schemas.
+
+{/* BEGIN generated: the global event types, from packages/shared/src/dorkos-event-types.ts. Edit the table there, then run pnpm docs:sse-events. */}
+
+| Event                              | Area          | Payload                                                                                                                     | Meaning                                                                                                                                                     |
+| ---------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connected`                        | none          | `{ connectedAt: string, sessionListsResetAt?: string, resumed?: true }`                                                     | The first frame of every connect. `resumed: true` means it picked up from your cursor.                                                                      |
+| `heartbeat`                        | none          | `null`                                                                                                                      | A keepalive, every 15 seconds. Nothing to do.                                                                                                               |
+| `session_upserted`                 | none          | `{ session: Session }`                                                                                                      | A chat was created or its details changed.                                                                                                                  |
+| `session_removed`                  | none          | `{ sessionId: string }`                                                                                                     | A chat was deleted.                                                                                                                                         |
+| `session_status`                   | none          | `{ sessionId: string, cwd?: string, retiredSessionId?: string, status }`                                                    | A chat's status changed: working, waiting, tokens, cost. `retiredSessionId` means the chat got its lasting id, so drop state held under the old one.        |
+| `session_list_invalidated`         | none          | `{ changedAt: string }`                                                                                                     | The whole chat list may be different, for example after a switch of Claude account. Read it again.                                                          |
+| `account_usage`                    | `reach`       | `AccountUsage`                                                                                                              | How much of the model account's usage limits is spent changed.                                                                                              |
+| `interaction_pending`              | `permissions` | `{ sessionId: string, cwd: string, interaction: PendingInteraction, roomId?: string, roomAuthorId?: string }`               | An agent on this computer stopped and is waiting on a person.                                                                                               |
+| `interaction_resolved`             | `permissions` | `{ sessionId: string, interactionId: string, outcome, resolvedAt: string }`                                                 | That prompt is over: answered, cancelled, or timed out. Drop the card.                                                                                      |
+| `approval_pending`                 | `permissions` | `PendingApproval`                                                                                                           | Something needs your permission before it runs.                                                                                                             |
+| `approval_resolved`                | `permissions` | `{ approvalId: string, outcome, resolvedAt: string }`                                                                       | An approval is over: granted, denied, used up, or expired. Drop the card.                                                                                   |
+| `standing_pending`                 | `permissions` | not described yet                                                                                                           | Something will keep waiting on you until it is dealt with, such as a sign-in to renew.                                                                      |
+| `standing_resolved`                | `permissions` | not described yet                                                                                                           | That standing item was dealt with. Drop it.                                                                                                                 |
+| `notification`                     | none          | `{ notification: Notification }`                                                                                            | An inbox row appeared, or an existing one changed.                                                                                                          |
+| `notification_read`                | none          | `{ ids: string[], all: boolean, readAt: string, unreadCount: number }`                                                      | Notifications were marked read somewhere.                                                                                                                   |
+| `read_cursor`                      | none          | not described yet                                                                                                           | Your place in a chat or room moved, perhaps in another window.                                                                                              |
+| `room_created`                     | `rooms`       | `{ roomId: string, kind, title }`                                                                                           | A room or direct chat you can read was created.                                                                                                             |
+| `room_updated`                     | `rooms`       | `{ roomId: string }`                                                                                                        | A room's details changed. Read it again.                                                                                                                    |
+| `room_member_added`                | `rooms`       | `{ roomId: string, authorId: string }`                                                                                      | Someone joined a room.                                                                                                                                      |
+| `room_member_removed`              | `rooms`       | not described yet                                                                                                           | Someone left a room.                                                                                                                                        |
+| `room_activity`                    | `rooms`       | `{ roomId: string, seq: number, lastActivityAt: string }`                                                                   | A new message landed in a room.                                                                                                                             |
+| `room_presence`                    | `rooms`       | `{ roomId: string, working: number }`                                                                                       | How many agents are working in a room changed.                                                                                                              |
+| `room_awaiting`                    | `rooms`       | `{ roomId: string, awaiting: number }`                                                                                      | How many of a room's chats are waiting on a person changed.                                                                                                 |
+| `relay_connected`                  | `messages`    | `{ pattern: string, connectedAt: string }`                                                                                  | Relay is on, and this stream now carries its messages.                                                                                                      |
+| `relay_message`                    | `messages`    | not described yet                                                                                                           | A Relay message reached you.                                                                                                                                |
+| `relay_backpressure`               | `messages`    | not described yet                                                                                                           | A Relay mailbox is filling faster than it empties.                                                                                                          |
+| `relay_signal`                     | `messages`    | not described yet                                                                                                           | A passing Relay signal: typing, presence, a read or delivery receipt, progress.                                                                             |
+| `relay_flow`                       | `messages`    | not described yet                                                                                                           | A message travelled between a chat and the agent that answers it.                                                                                           |
+| `relay_dead_letter`                | `messages`    | not described yet                                                                                                           | A message could not be delivered and was set aside.                                                                                                         |
+| `relay_bindings_changed`           | `connections` | `{ changedAt: string }`                                                                                                     | Which agent answers which chat changed. Read that list again.                                                                                               |
+| `relay_adapters_changed`           | `connections` | `{ changedAt: string }`                                                                                                     | A chat connection was added, changed, connected or dropped. Read the list again.                                                                            |
+| `relay_chat_unclaimed`             | `connections` | not described yet                                                                                                           | A new chat wrote in that no agent answers yet. It names the sender, never the message.                                                                      |
+| `relay_chat_unclaimed_burst`       | `connections` | not described yet                                                                                                           | Too many unclaimed chats arrived to send one by one; this counts the rest.                                                                                  |
+| `connector_agent_requests_changed` | `connections` | `{ changedAt: string }`                                                                                                     | An agent asked to use a service, or such a request was answered.                                                                                            |
+| `tasks_changed`                    | `tasks`       | `{ changedAt: string }`                                                                                                     | A schedule was added, changed or removed. Read the list again.                                                                                              |
+| `task_run_failed`                  | `tasks`       | not described yet                                                                                                           | A scheduled run failed.                                                                                                                                     |
+| `task_run_finished`                | `tasks`       | not described yet                                                                                                           | A scheduled run finished.                                                                                                                                   |
+| `task_run_updated`                 | `tasks`       | `{ runId: string, scheduleId: string }`                                                                                     | A finished run's output grew, from work it left running. Read the run again.                                                                                |
+| `agents_changed`                   | `agents`      | `{ kind: 'registered' or 'updated' or 'removed', agentId: string, name?: string, displayName?: string, changedAt: string }` | An agent was registered, renamed or removed, by any path. Names and ids only: read the agent back for the rest. Sent only when the write changed something. |
+| `agent_pauses_changed`             | `agents`      | `{ changedAt: string }`                                                                                                     | An agent was paused or resumed.                                                                                                                             |
+| `mesh_liveness_changed`            | `agents`      | `{ unreachable, resurrected, changedAt: string }`                                                                           | Agents stopped answering, or came back.                                                                                                                     |
+| `extension_reloaded`               | `extensions`  | `{ type: 'extension_reloaded', extensionIds: string[], timestamp: number }`                                                 | Apps were rebuilt, turned on or approved. Reload what you show of them.                                                                                     |
+| `capabilities_changed`             | `extensions`  | `{ version: number }`                                                                                                       | An app's tools joined or left the list. Read the catalog again.                                                                                             |
+| `commands_changed`                 | `packages`    | `{ changedAt: string }`                                                                                                     | The slash commands changed. Read them again.                                                                                                                |
+| `marketplace_dev_link_reloaded`    | `packages`    | not described yet                                                                                                           | A package linked from a folder for development was rebuilt.                                                                                                 |
+| `config_changed`                   | `settings`    | `{ sections: string[], changedAt: string }`                                                                                 | Settings were written. Section names only, never a value. Sent for every write, except one that only saved where you last were in a space.                  |
+| `keep_awake_status`                | `settings`    | `KeepAwakeStatus`                                                                                                           | Whether this computer is being kept awake changed.                                                                                                          |
+| `tunnel_status`                    | `reach`       | `TunnelStatus`                                                                                                              | Remote access opened, closed, dropped or changed address. A new connection gets the current one in its opening frames. Never sent to an agent.              |
+| `session_relay_presence`           | `reach`       | not described yet                                                                                                           | Whether someone is using this computer from the web changed.                                                                                                |
+| `local_browser_changed`            | `reach`       | `{ changedAt: string }`                                                                                                     | The browser on this computer that agents use was handed over, or its sign-in moved.                                                                         |
+| `community_connections_changed`    | `reach`       | `{ changedAt: string }`                                                                                                     | A space connection was added, connected, needs reconnecting, or was removed. Read `GET /api/community-connections` for your own list.                       |
+| `ext:<extensionId>:<event>`        | `extensions`  | `varies`                                                                                                                    | An event an app sent, named by the app.                                                                                                                     |
+
+{/* END generated: the global event types */}
 
 These chat-list events keep sidebars and dashboards live without polling `GET /api/sessions`.
 
-### Six events go only to whoever they are about
+### Who may open it
 
-Most events on this stream are written to every connection. Six are not:
-`interaction_pending`, `approval_pending`, `notification`, `notification_read`,
-`config_changed` and `community_connections_changed`. Each carries something about what your agents are doing, what is waiting on
-you, or what you have set up, so each goes only to a connection that could act on it.
+The stream answers `403 person_only` to:
 
-`interaction_pending` carries what an agent is waiting for — the tool it wants to run, the
-command or path it would run it against, and the chat's working directory.
-`approval_pending` carries the capability being asked for and a sentence describing what would
-happen. The two `notification` events carry the titles and bodies of your inbox.
-`config_changed` says which sections of your settings were just written — it never carries a
-value, because settings hold credentials, but which settings you are editing is still yours.
-`community_connections_changed` says only that a space connection changed. It names no
-space, no connection and no person, because this stream cannot tell which of this machine's
-owners a window belongs to. A window that hears it reads its own list back.
+- a caller presenting an `X-DorkOS-Agent` header or an approval token, whatever the settings;
+- a page on another site, including an app's frame (`Origin: null`). A page served at a name in `DORKOS_TRUSTED_HOSTS` counts as DorkOS's own, over `https` (plain `http` only at 127.0.0.1, ::1 or a private network address (10.x, 172.16 to 172.31, 192.168.x, or an IPv6 address starting fc or fd), not a Tailscale or link-local one). A listed name counts on every port;
+- with login on, a caller with an API key who has not signed in through a browser.
 
-`agents_changed` is deliberately NOT filtered. An agent's own roster changing is legitimate news
-for agents as well as people, and that is only safe because the payload is names and ids. It does
-not carry the agent's directory, and it does not carry any of the manifest: whatever else you
-want, you go and ask for.
+With login off, a program with no agent header connects. Over a WebSocket the same refusals
+arrive as a close frame, code `4403`. An agent reads what it needs through its own tools.
 
-In practice that means one thing: **a connection presenting an `X-DorkOS-Agent` header never
-receives it.** The same connection also stops receiving `activity` on a `session_status` frame
-whose `lifecycle` is `blocked` — that field names the tool and the command a chat is parked
-on, which is the same detail by another route. The `lifecycle` itself is still sent, so a
-reader still knows the chat is waiting; it just does not learn what for. And on a chat's
-own stream (`GET /api/sessions/:id/events`) the snapshot's `pendingInteractions` comes back
-empty and the `approval_required` / `question_prompt` / `elicitation_prompt` frames are not
-sent. An agent could never answer a prompt (`POST /api/sessions/:id/approve` refuses
-every one of them), so it no longer sees them either. A connection holding one of your per-user
-API keys still receives them, because it can already read the same detail on that chat's own
-stream. `GET /api/sessions/pending-interactions`, which is what a page reads on load, filters
-the same way — and answers `200` with an empty list rather than an error, so a caller cannot
-tell "you may not see this" from "there is nothing waiting".
+### Some events go only to whoever they are about
 
-`interaction_resolved` is deliberately NOT filtered. It carries a chat ID, an interaction id
-and an outcome, and nothing about what was asked; a client that never received the `pending` has
-nothing to close. `approval_resolved` and `approval_grant_changed` are unfiltered for the same
-reason: one says a card is over, the other says only that the permission list moved.
+Not every event is written to every connection. The room events go only to people in that room,
+and `read_cursor` only to the person whose place moved. Settings, the inbox and remote access
+(`config_changed`, `notification`, `notification_read`, `tunnel_status` and the like) go to you
+and to programs holding your API keys.
 
-`GET /api/notifications` filters the same way the events do, and answers `200` with an empty
-list rather than an error. Marking something read is refused outright instead, because "I have
-seen this" is a claim only a person looking at a screen can make.
+Who may read an event is checked as each frame goes out, never once when you connect. Leave a
+room and its events stop at the next frame, on a live stream and on a replay alike.
+
+`community_connections_changed` says only that a space connection changed. It names no space, no
+connection and no person, because this stream cannot tell which of this machine's owners a window
+belongs to. A window that hears it reads its own list back.
+
+`agents_changed` carries names and ids only. It does not carry the agent's directory or any of its
+manifest: whatever else you want, you go and ask for.
+
+`interaction_resolved` and `approval_resolved` carry a chat or card id and an outcome, and nothing
+about what was asked; a client that never received the `pending` has nothing to close.
+
+`GET /api/notifications` filters the same way the events do. Marking something read is refused
+for a program, because "I have seen this" is a claim only a person looking at a screen can make.
 
 ### What you get when you connect
 
-Shortly after connecting you receive one `session_status` event for every chat the server
+Right after `connected` (and any events you missed) you receive one `tunnel_status` with remote
+access as it is now. You never need a second call to learn it.
+
+Shortly after connecting you also receive one `session_status` event for every chat the server
 currently sees as working, waiting on a person, or stopped with an error. Chats that are idle
 send nothing, because there is nothing to say about them. Treat these as ordinary `session_status`
-events — same shape, same handler, no special ordering to wait for.
+events: same shape, same handler, no special ordering to wait for.
 
 This is what lets a page that opened five minutes late still know that a chat is stuck: the
 transitions themselves happened while you were not connected, so only the state they left behind
@@ -448,14 +516,30 @@ can tell you. The next real transition replaces whatever these told you.
 They are read from what the server is holding in memory right now, so they are a picture of the
 live fleet rather than of all history: a restart clears it, and Claude Code chats are also
 forgotten after about half an hour of quiet. Nothing else expires on a timer today, so a chat
-left waiting on a person — or one whose turn never finished — keeps being announced on every
+left waiting on a person (or one whose turn never finished) keeps being announced on every
 connect until it moves again. Reconnecting is not what clears it.
+
+### Picking up where you left off
+
+Every event after the opening frames has an `id:` line. Treat it as opaque: the event's `seq`
+is in its `data:`, so you never need to take the id apart. If
+the connection drops, reconnect with the last one as `Last-Event-ID` (browsers' `EventSource`
+does this for you). The server sends the events you missed, then live ones, and the `connected`
+frame says `resumed: true`. You get the missed events you may read now, when you reconnect.
+The id is only a place in the stream: one copied from someone else's stream sends you only what
+you may read.
+
+The server keeps the last 500 events (up to 512 KiB, so fewer when events are large) for this. If you were gone longer, or the
+server restarted, you get an ordinary fresh connect instead: `connected` without `resumed`, then
+the current chat statuses. Read back anything else you show, the same as on a first connect.
+
+Ids can skip, because you are not sent events that are not yours. Never compare an id from this
+stream with one from another stream.
 
 <Callout type="info">
   The DorkOS client uses a single `GET /api/events` connection for all background state. The older
-  per-resource SSE endpoints (`/api/relay/stream`, `/api/tunnel/stream`) still exist for backward
-  compatibility, but they're deprecated and log a warning on every connection. Build new
-  integrations against `GET /api/events` only.
+  per-resource streams (`/api/tunnel/stream`, `/api/extensions/events`, `/api/relay/stream`) are
+  gone. Build integrations against `GET /api/events` only.
 </Callout>
 
 ## Chat Write Coordination
@@ -536,8 +620,8 @@ GET /api/events
 
 ## WebSocket streams
 
-Every durable stream on this page — `GET /api/events`, `GET /api/sessions/:id/events`, and
-`GET /api/rooms/:id/events` — also answers a WebSocket upgrade **at the same URL**. Same three
+Every durable stream on this page (`GET /api/events`, `GET /api/sessions/:id/events`, and
+`GET /api/rooms/:id/events`) also answers a WebSocket upgrade **at the same URL**. Same three
 phases, same snapshot, same replay, same ordering guarantees. Only the packaging differs.
 
 Reach for this only if your client runs inside a browser tab and needs several streams open at once.
@@ -557,29 +641,42 @@ socket.onmessage = (message) => {
 };
 ```
 
-Each message is one JSON text frame carrying the same three things an SSE frame carries:
+On the chat and room streams, each message is one JSON text frame carrying the same three things
+an SSE frame carries:
 
-| Field   | Meaning                                                                                                                                                 |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `event` | The event name — what `event:` carried.                                                                                                                 |
-| `data`  | The payload — what `data:` carried, already parsed.                                                                                                     |
-| `id`    | The resume cursor, `<resourceId>-<epoch>-<generation>-<seq>` — what the `id:` line carried. Present only on frames that occupy a place in the sequence. |
+| Field   | Meaning                                                                                                                                                         |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event` | The event name: what `event:` carried.                                                                                                                          |
+| `data`  | The payload: what `data:` carried, already parsed.                                                                                                              |
+| `id`    | The resume cursor, `<resourceId>-<epoch>-<generation>-<seq>`, which is what the `id:` line carried. Present only on frames that occupy a place in the sequence. |
+
+On the global stream (`GET /api/events`), each message is the event itself, the same
+`{ seq, at, type, payload }` that SSE sends as `data:`, with the resume cursor beside it as `id`
+when the event has one:
+
+```json
+{"id":"events-1764201600000-g1-118","seq":118,"at":"2026-11-27T12:00:00.000Z","type":"session_status","payload":{...}}
+```
+
+Its keepalive is an event too: `type` is `heartbeat`, `seq` is `null` and `payload` is `null`.
+The chat and room sockets keep their own `__heartbeat` frame on purpose: their frames did not
+change, only the global stream's did.
 
 Four differences to know about:
 
 - **Resuming uses a query parameter, not a header.** A browser `WebSocket` takes a URL and nothing
   else, so send the last `id` you saw as `?resume=<id>` rather than as `Last-Event-ID`. Send the
-  whole id, not just the trailing number — the middle parts identify the server process and its
+  whole id, not just the trailing number. The middle parts identify the server process and its
   event counter, and they are what stops an old cursor from replaying the wrong events.
 - **Heartbeats are frames.** SSE keeps a connection alive with a comment your parser ignores. A
   WebSocket has no comment, and its built-in ping is invisible to browser JavaScript, so the server
-  sends a frame named `__heartbeat` instead. Treat any frame as proof the stream is alive, and skip
-  that one before handling it.
+  sends a frame named `__heartbeat` instead (a `heartbeat` event on the global stream). Treat any
+  frame as proof the stream is alive, and skip that one before handling it.
 - **Refusals arrive as a close code, not an HTTP status.** A browser cannot see the status of a
   handshake that failed, so the server accepts the connection and immediately closes it with
-  `4000 + status` — `4401` for "sign in", `4403` for "not allowed", `4404` for "no such thing". Read
+  `4000 + status`: `4401` for "sign in", `4403` for "not allowed", `4404` for "no such thing". Read
   `event.code` in `onclose` and subtract 4000. This is how these three streams refuse a request they
-  understood — a missing credential, an unknown room, a bad id — for browser and non-browser clients
+  understood (a missing credential, an unknown room, a bad id) for browser and non-browser clients
   alike: the handshake completes and the socket closes immediately, so do not wait for an HTTP status
   that will not come. Two cases still answer at the handshake instead: an unexpected server-side
   error is a real `500`, and a path no endpoint claims is closed with no response at all.
@@ -587,5 +684,5 @@ Four differences to know about:
   Reconnect with backoff, and pass `?resume=` so you pick up exactly where you left off.
 
 If you are behind a reverse proxy or a dev server, make sure it forwards WebSocket upgrades as well
-as ordinary requests — most need to be told explicitly, and the symptom is a stream that connects to
+as ordinary requests. Most need to be told explicitly, and the symptom is a stream that connects to
 nothing while every other request works fine.

@@ -55,16 +55,19 @@ import { APPROVAL_REQUEST_REASON_MAX_LENGTH } from '@dorkos/shared/approval-sche
 import type { ActionConsent, McpServerId } from '@dorkos/shared/capabilities';
 
 import {
-  CapabilityToolError,
-  defineCapability,
+  movedToolOf,
   permissionGateSources,
   REQUEST_PERMISSION_TOOL,
-  type CapabilityDeps,
-  type CapabilityDefinition,
-  type CapabilityDomain,
   type CapabilityHandlerContext,
   type CapabilityRegistry,
 } from '../capabilities/index.js';
+import {
+  CapabilityToolError,
+  defineCapability,
+  type CapabilityDeps,
+  type CapabilityDefinition,
+  type CapabilityDomain,
+} from '../capabilities/capability-definition.js';
 import { titleForMcpTool } from '../mcp-tool-tiers.js';
 import { agentRequestWriter, agentWriter } from './permission-history.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
@@ -118,7 +121,8 @@ function refuse(code: string, message: string): never {
  * tools and other surface-less capabilities are reached only through their
  * own dedicated servers, so they are out of reach here even though the call
  * carries a server principal. A call over HTTP or the CLI (`dorkos call`)
- * already reaches any capability by id, so it may name any.
+ * already reaches any capability by id, so it may name any but a person-only
+ * one (`surfaces.http.audience: 'person'`), which no agent may run.
  *
  * @param registry - The composed registry.
  * @param named - What the agent passed as `action`.
@@ -130,8 +134,10 @@ export function findRequestedAction(
   named: string,
   surface: McpServerId | null
 ): CapabilityDefinition | undefined {
+  // A person-only capability is never an agent's to ask for, on any surface.
   const reachable = (capability: CapabilityDefinition) =>
-    surface === null || capability.surfaces.mcp?.servers.includes(surface) === true;
+    capability.surfaces.http?.audience !== 'person' &&
+    (surface === null || capability.surfaces.mcp?.servers.includes(surface) === true);
   const byId = registry.get(named);
   if (byId) return reachable(byId) ? byId : undefined;
   const bare = bareToolName(named);
@@ -321,7 +327,10 @@ async function requestAccess(
         ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
       });
     }
-    if (titleForMcpTool(bare) !== undefined) {
+    // A DorkOS tool by its old name: still in the hand table, or moved onto the
+    // registry and gated by that name (C9a, C9b), so a moved tool off this
+    // surface is named as one rather than as an action that does not exist.
+    if (titleForMcpTool(bare) !== undefined || movedToolOf(registry, bare)) {
       refuse(
         'NOT_ON_THIS_SURFACE',
         `"${input.action}" is a DorkOS tool this connection cannot reach. Ask from a DorkOS ` +

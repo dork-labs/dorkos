@@ -32,6 +32,7 @@
  *
  * Spec: `specs/room-hold-when-busy/02-specification.md`.
  */
+import type { RunRecord } from '../../runs/index.js';
 import { describe, it, expect, vi } from 'vitest';
 import type { RoomEntry, RoomEvent, RoomWithRoster } from '@dorkos/shared/room-schemas';
 import type { InterruptReceipt } from '@dorkos/shared/types';
@@ -159,12 +160,16 @@ function gatedRunner(): GatedRunner {
   };
 }
 
+/** A late-reply ceiling short enough to pass inside a test. */
+const CEILING_MS = 40;
+
 describe('a message for an agent working elsewhere', () => {
   let service: RoomService;
   let authors: AuthorRegistry;
   let human: string;
   let ana: string;
   let runner: GatedRunner;
+  let record: RunRecord;
   /** Every event published anywhere, so a test can read another room's stream. */
   let published: Array<{ roomId: string; event: RoomEvent }>;
 
@@ -182,7 +187,7 @@ describe('a message for an agent working elsewhere', () => {
         ? {}
         : { maxConcurrentTurnsPerAgent: opts.maxConcurrentTurnsPerAgent }),
     });
-    ({ service, authors, human } = harness);
+    ({ service, authors, human, record } = harness);
     published = [];
     const broadcaster = service.stream;
     const deliver = broadcaster.publish.bind(broadcaster);
@@ -367,18 +372,18 @@ describe('a message for an agent working elsewhere', () => {
     // without end, and a lane that promised an answer for an hour has stopped
     // being a promise. `rooms.lateReplyCeilingMinutes` is reused rather than a new
     // setting invented: it already means "when the room stops listening".
-    const [a, b] = open(2, { holdCeilingMs: 0 });
+    const [a, b] = open(2, { holdCeilingMs: CEILING_MS });
     service.post(a.id, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
     service.post(b.id, { authorId: human, text: '@ana and the styles?' });
     await quiet();
     expect(notices(b.id)).toEqual([]);
 
-    // The republish tick is what ages holds out; drive it rather than sleeping
-    // ten seconds. It is private, so this reaches it the way the timer does.
-    (service as unknown as { triggers: { republishPresence(): void } }).triggers[
-      'republishPresence'
-    ]();
+    // A waiting run past its deadline (`notAfter`, its first message plus the
+    // ceiling) is cancelled by the turn port's worker on its pass (T10b): let
+    // the deadline pass, then drive one pass rather than sleeping to its tick.
+    await new Promise((resolve) => setTimeout(resolve, CEILING_MS + 5));
+    await record.worker.runOnce();
     await quiet();
 
     const said = notices(b.id);
@@ -393,49 +398,6 @@ describe('a message for an agent working elsewhere', () => {
     // And the indicator goes with it: a promise the room has given up on must
     // not be left standing on the lane.
     expect(signalsIn(b.id, ana).at(-1)?.state).toBe('done');
-    runner.release(ana);
-    await service.triggersIdle();
-  });
-
-  it('says it gave up even when the room already said the session was busy', async () => {
-    // **The undirected path, which is the one that can go silent.** A refusal is
-    // damped per `(room, agent, reason)` unless the message ASKED the agent by
-    // name — and `busy` used to be one key covering two unrelated states: a
-    // stranger holding the agent's own session, and this room giving up on a
-    // wait. So for an `engaged` seat with no `@mention`, an earlier session-lock
-    // line swallowed the expiry line, and the lane promised an answer and then
-    // just cleared. That is an invisible refusal, which room-conduct forbids.
-    //
-    // **Seeded defect: key the damper on `reason` alone.** The second assertion
-    // below goes red — one notice, the wrong one, and nothing saying the room
-    // stopped waiting.
-    const [a, b] = open(2, { holdCeilingMs: 0 });
-    // Engaged, so a message that names nobody still reaches Ana — which is what
-    // makes `asked` false and the damper live.
-    service.updateMembership(b.id, human, ana, 'engaged');
-    service.post(b.id, { authorId: human, text: '@ana are you about?' });
-    await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room B');
-    // That turn fails with the session held by somebody else, which writes the
-    // `unknown` busy line and arms its key.
-    runner.failOldestAsBusy(ana);
-    await settleUntil(() => notices(b.id).length === 1, 'the session-busy line');
-    // The runner-busy line, worded as a promise since DOR-2823.
-    expect(notices(b.id)[0]!.body.text).toContain('is busy in its own chat');
-
-    // Now Ana takes a turn somewhere else, and an UNDIRECTED message here waits
-    // behind it until the room gives up.
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
-    await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: 'anything on the styles?' });
-    await quiet();
-    (service as unknown as { triggers: { republishPresence(): void } }).triggers[
-      'republishPresence'
-    ]();
-    await quiet();
-
-    const said = notices(b.id);
-    expect(said, 'the room gave up on a wait and said nothing about it').toHaveLength(2);
-    expect(said[1]!.body.text).toContain('has been working in another chat for a long time');
     runner.release(ana);
     await service.triggersIdle();
   });

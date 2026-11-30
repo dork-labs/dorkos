@@ -69,11 +69,10 @@ import {
   removeDamagedApprovalKeys,
 } from '../../services/core/session-relay/approval-key-store.js';
 import { PasskeyEnrolment } from '../../services/core/session-relay/passkeys/passkey-enrolment.js';
-import {
-  createSessionRelayRoutes,
-  SESSION_RELAY_NEEDS_THIS_COMPUTER,
-  type SessionRelayRouteDeps,
-} from '../session-relay.js';
+import { sessionRelayGroups, type SessionRelayRouteDeps } from './session-relay-groups.js';
+
+/** The person-at-this-computer bar's refusal code. */
+const NEEDS_THIS_COMPUTER = 'operator_only';
 
 const target = swappableServer();
 let home: string;
@@ -116,7 +115,8 @@ const OWNER_COOKIE: RequestUser = {
   credential: 'cookie',
   sessionId: FIXTURE_SESSION,
 };
-const OWNER_KEY: RequestUser = { userId: 'user_owner', credential: 'api-key' };
+/** A program: the owner's per-user key, with its record id, as the gate resolves one. */
+const OWNER_KEY: RequestUser = { userId: 'user_owner', credential: 'api-key', credentialId: 'k1' };
 
 function makeDeps(overrides: Partial<SessionRelayRouteDeps> = {}) {
   closed = vi.fn<() => void>();
@@ -162,7 +162,7 @@ function app(options: { user?: RequestUser; ingress?: IngressKind; bare?: boolea
   return target.mount(
     honoGroupListener(
       [
-        { path: '/api/session-relay', routes: createSessionRelayRoutes(deps) },
+        ...sessionRelayGroups(deps),
         stepUpFixtureRoutes({
           ownerId: () => state.ownerId,
           checkPassword: (password) => deps.checkPassword(password),
@@ -202,6 +202,9 @@ const WRITES: Array<
   ['DELETE /link', (a) => a.delete('/api/session-relay/link')],
   ['POST /presence/end', (a) => a.post('/api/session-relay/presence/end')],
 ];
+
+/** The writes the capability mount serves (DOR-4978); the rest ask for a password. */
+const ON_THE_MOUNT = ['POST /pause', 'DELETE /link', 'POST /presence/end'];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -261,13 +264,7 @@ describe('who is using this computer from the web', () => {
     expect(devices.body).toEqual({ devices: PRESENCE.devices });
   });
 
-  it('refuses an agent: the browsers using this computer are the owner’s to see', async () => {
-    for (const path of ['/api/session-relay/presence', '/api/session-relay/devices']) {
-      const res = await request(app()).get(path).set('x-dorkos-agent', 'agent-token');
-      expect(res.status).toBe(403);
-      expect(JSON.stringify(res.body)).not.toContain('Safari on iPhone');
-    }
-  });
+  // An agent is refused both, person-only: `session-relay-doors.test.ts` (DOR-4978).
 
   it('is the /api 404 with the experiment off, or on a hub', async () => {
     deps = makeDeps({ enabled: () => false });
@@ -312,7 +309,7 @@ describe('the whole group is off', () => {
   });
 });
 
-describe.each(WRITES)('%s, the owner at this computer only', (_label, send) => {
+describe.each(WRITES)('%s, the owner at this computer only', (label, send) => {
   beforeEach(async () => {
     await writeRelayPin(PIN, home);
   });
@@ -330,8 +327,13 @@ describe.each(WRITES)('%s, the owner at this computer only', (_label, send) => {
     async (ingress) => {
       const res = await send(request(app({ user: OWNER_COOKIE, ingress })));
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe(SESSION_RELAY_NEEDS_THIS_COMPUTER);
-      expect(res.body.error).toBe('Change this on the computer DorkOS runs on.');
+      expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+      // The mount refuses a Wi-Fi sign-in's change before the bar (DOR-4978): no network mode.
+      const mounted = ingress === 'wifi' && ON_THE_MOUNT.includes(label);
+      expect(res.body.code).toBe(mounted ? 'not_from_wifi' : NEEDS_THIS_COMPUTER);
+      expect(res.body.detail).toBe(
+        mounted ? 'Do this at this computer.' : 'Change this on the computer DorkOS runs on.'
+      );
       unchanged();
     }
   );
@@ -342,7 +344,7 @@ describe.each(WRITES)('%s, the owner at this computer only', (_label, send) => {
     'lets the owner’s session through %s',
     async (ingress) => {
       const res = await send(request(app({ user: OWNER_COOKIE, ingress })));
-      expect(res.body.code).not.toBe(SESSION_RELAY_NEEDS_THIS_COMPUTER);
+      expect(res.body.code).not.toBe(NEEDS_THIS_COMPUTER);
     }
   );
 
@@ -390,7 +392,8 @@ describe('POST /api/session-relay/link', () => {
       .post('/api/session-relay/link')
       .send(CODE);
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe('AUTH_REQUIRED_FOR_EXPOSURE');
+    expect(res.body.code).toBe('conflict');
+    expect(res.body.detail).toBe('Create an owner account first, then link.');
     expect(deps.link).not.toHaveBeenCalled();
   });
 
@@ -402,8 +405,9 @@ describe('POST /api/session-relay/link', () => {
     deps.link.mockResolvedValueOnce({ ok: false, reason });
     const res = await complete(request(app()).post('/api/session-relay/link').send(CODE));
     expect(res.status).toBe(status);
-    expect(res.body.code).toBe(reason);
-    expect(typeof res.body.error).toBe('string');
+    expect(res.body.code).toBe(status === 502 ? 'temporarily_unavailable' : 'conflict');
+    expect(res.body).not.toHaveProperty('reason');
+    expect(typeof res.body.detail).toBe('string');
     expect(readRelayPin(home)).toBeNull();
   });
 
@@ -458,7 +462,8 @@ describe('the owner’s switches on a linked computer', () => {
     clearRelayPin(home);
     const res = await request(app()).post('/api/session-relay/pause');
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe('NOT_LINKED');
+    expect(res.body.code).toBe('conflict');
+    expect(res.body.detail).toBe('This computer isn’t linked.');
   });
 });
 
@@ -501,16 +506,16 @@ describe('the owner’s password, for every change that opens access wider', () 
 
     const missing = await send();
     expect(missing.status).toBe(403);
-    expect(missing.body.code).toBe('SESSION_RELAY_NEEDS_THIS_COMPUTER');
+    expect(missing.body.code).toBe(NEEDS_THIS_COMPUTER);
     const wrong = await send('guess');
     expect(wrong.status).toBe(403);
-    expect(wrong.body.code).toBe('SESSION_RELAY_NEEDS_THIS_COMPUTER');
+    expect(wrong.body.code).toBe(NEEDS_THIS_COMPUTER);
     expect(readRelayPin(home)).toEqual(before);
     expect(deps.link).not.toHaveBeenCalled();
 
     const wrongConfirmation = await complete(send(PASSWORD), 'guess');
     expect(wrongConfirmation.status).toBe(403);
-    expect(wrongConfirmation.body.code).toBe('wrong-password');
+    expect(wrongConfirmation.body.code).toBe('wrong_password');
     expect(readRelayPin(home)).toEqual(before);
     expect((await complete(send(PASSWORD))).status).toBe(200);
   });
@@ -532,7 +537,7 @@ describe('the owner’s password, for every change that opens access wider', () 
     deps.checkPassword.mockResolvedValueOnce('no-password');
     const none = await complete(request(app()).post('/api/session-relay/link').send(CODE));
     expect(none.status).toBe(409);
-    expect(none.body.error).toBe('Set a password for this computer’s owner first.');
+    expect(none.body.detail).toBe('Set a password for this computer’s owner first.');
     expect(deps.link).not.toHaveBeenCalled();
   });
 

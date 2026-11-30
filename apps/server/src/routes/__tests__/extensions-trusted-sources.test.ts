@@ -132,18 +132,18 @@ describe('trusted sources', () => {
   it('offers to trust the source right after a person approves, and not once it is trusted', async () => {
     // A yes names the files the card showed (DOR-3068).
     const shown = { version: '1.0.0', expectedDigest: `sha256:${'a'.repeat(64)}` };
-    const first = await request(fixtureServer).post('/api/extensions/flow/approve').send(shown);
+    const first = await request(fixtureServer).put('/api/extensions/flow/run-approval').send(shown);
     expect(first.status).toBe(200);
     expect(first.body.trustOffer).toEqual({ source: SOURCE });
 
     await request(fixtureServer).post('/api/extensions/trusted-sources').send({ source: SOURCE });
-    const again = await request(fixtureServer).post('/api/extensions/flow/approve').send(shown);
+    const again = await request(fixtureServer).put('/api/extensions/flow/run-approval').send(shown);
     expect(again.body.trustOffer).toBeUndefined();
   });
 
   it('never offers anything to an agent: the approval itself is refused', async () => {
     const res = await request(fixtureServer)
-      .post('/api/extensions/flow/approve')
+      .put('/api/extensions/flow/run-approval')
       .set('x-dorkos-agent', 'agent-token')
       .send({});
     expect(res.status).toBe(403);
@@ -163,12 +163,27 @@ describe('trusted sources', () => {
     expect(list.body.sources).toEqual([{ source: SOURCE, trustedAt: 'now' }]);
   });
 
+  it('lists the sources a page at a time, in the order they were trusted', async () => {
+    const sources = ['a/one', 'b/two', 'c/three'];
+    state.extensions.trustedSources = sources.map((source) => ({ source, trustedAt: 'then' }));
+    const first = await request(fixtureServer).get('/api/extensions/trusted-sources?limit=2');
+    const next = encodeURIComponent(first.body.nextCursor);
+    const second = await request(fixtureServer).get(
+      `/api/extensions/trusted-sources?limit=2&cursor=${next}`
+    );
+    const paged = [...first.body.sources, ...second.body.sources];
+    expect(paged.map((row: { source: string }) => row.source)).toEqual(sources);
+    expect(second.body.nextCursor).toBeNull();
+    const refused = await request(fixtureServer).get('/api/extensions/trusted-sources?cursor=x');
+    expect(refused.status).toBe(400);
+  });
+
   it('refuses a source nothing installed provably comes from, and one that is not a repo', async () => {
     const unproven = await request(fixtureServer)
       .post('/api/extensions/trusted-sources')
       .send({ source: 'someone/else' });
     expect(unproven.status).toBe(409);
-    expect(unproven.body.code).toBe('unproven_source');
+    expect(unproven.body).toMatchObject({ code: 'conflict' });
 
     const junk = await request(fixtureServer)
       .post('/api/extensions/trusted-sources')
@@ -189,7 +204,8 @@ describe('trusted sources', () => {
           .set('x-dorkos-agent', 'agent-token')
           .send({ source: SOURCE });
         expect(res.status).toBe(403);
-        expect(res.body.code).toBe('trusted_source_person_only');
+        expect(res.headers['content-type']).toBe('application/problem+json');
+        expect(res.body.code).toBe('person_only');
       }
       expect(manager.trustSource).not.toHaveBeenCalled();
       expect(manager.untrustSource).not.toHaveBeenCalled();

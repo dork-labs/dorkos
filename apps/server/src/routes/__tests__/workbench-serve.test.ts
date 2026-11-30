@@ -31,21 +31,39 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
+import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { WORKBENCH } from '../../config/constants.js';
 import {
+  probeLoopbackPort,
   previewListeners,
   PreviewPortExhaustedError,
   workbenchTokenSigner,
 } from '../../services/workbench-serve/index.js';
 import { tunnelManager } from '../../services/core/tunnel-manager.js';
 import { decideSessionGate } from '../../services/core/auth/session-gate.js';
+import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 let root: string;
 let outside: string;
 const admission = new MainRequestAdmission();
 // Routed as the running server routes: the moved groups answer from Hono.
 const testServer = listeningServer(composedListener(admission));
+// The port check is `workbench.check_port` on the capability mount (DOR-4978).
+const portCheckServer = listeningServer(
+  honoGroupListener(
+    capabilityGroup(workbenchPortCheckDomain, {
+      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+    })
+  )
+);
 
 beforeAll(async () => {
   // realpath so the served root matches the canonical boundary (macOS symlinks
@@ -95,6 +113,11 @@ describe('POST /api/workbench/sign', () => {
       .post('/api/workbench/sign')
       .send({ kind: 'serve', cwd: outside });
     expect(res.status).toBe(403);
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(res.body).toMatchObject({
+      code: 'outside_boundary',
+      detail: 'Pick a folder inside the ones DorkOS may use.',
+    });
   });
 
   it('rejects a proxy port outside the valid range — no arbitrary target (400)', async () => {
@@ -105,7 +128,7 @@ describe('POST /api/workbench/sign', () => {
   });
 });
 
-describe('POST /api/workbench/probe', () => {
+describe('POST /api/workbench/port-checks', () => {
   let upstream: http.Server;
   let upstreamPort: number;
 
@@ -120,7 +143,9 @@ describe('POST /api/workbench/probe', () => {
   });
 
   it('reports a port with a server on it as listening', async () => {
-    const res = await request(testServer).post('/api/workbench/probe').send({ port: upstreamPort });
+    const res = await request(portCheckServer)
+      .post('/api/workbench/port-checks')
+      .send({ port: upstreamPort });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ listening: true });
   });
@@ -133,7 +158,9 @@ describe('POST /api/workbench/probe', () => {
     const deadPort = (probe.address() as AddressInfo).port;
     await new Promise<void>((resolve) => probe.close(() => resolve()));
 
-    const res = await request(testServer).post('/api/workbench/probe').send({ port: deadPort });
+    const res = await request(portCheckServer)
+      .post('/api/workbench/port-checks')
+      .send({ port: deadPort });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ listening: false });
   });
@@ -155,7 +182,7 @@ describe('POST /api/workbench/probe', () => {
     }
     try {
       const port = (v6.address() as AddressInfo).port;
-      const res = await request(testServer).post('/api/workbench/probe').send({ port });
+      const res = await request(portCheckServer).post('/api/workbench/port-checks').send({ port });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ listening: true });
     } finally {
@@ -165,12 +192,15 @@ describe('POST /api/workbench/probe', () => {
 
   it('rejects a port outside the valid range (400)', async () => {
     expect(
-      (await request(testServer).post('/api/workbench/probe').send({ port: 70000 })).status
+      (await request(portCheckServer).post('/api/workbench/port-checks').send({ port: 70000 }))
+        .status
     ).toBe(400);
-    expect((await request(testServer).post('/api/workbench/probe').send({ port: 0 })).status).toBe(
-      400
-    );
-    expect((await request(testServer).post('/api/workbench/probe').send({})).status).toBe(400);
+    expect(
+      (await request(portCheckServer).post('/api/workbench/port-checks').send({ port: 0 })).status
+    ).toBe(400);
+    expect(
+      (await request(portCheckServer).post('/api/workbench/port-checks').send({})).status
+    ).toBe(400);
   });
 });
 
@@ -224,7 +254,11 @@ describe('GET /api/workbench/serve/:token/*', () => {
     );
     const res = await request(testServer).get(`/api/workbench/serve/${expired}/index.html`);
     expect(res.status).toBe(401);
-    expect(res.body.code).toBe('EXPIRED');
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(res.body).toMatchObject({
+      code: 'unauthenticated',
+      detail: 'This preview link expired. Open the preview again.',
+    });
   });
 
   it('rejects a FORGED token (tampered signature) with 403', async () => {
@@ -256,6 +290,10 @@ describe('GET /api/workbench/serve/:token/*', () => {
     const proxyToken = workbenchTokenSigner.mint({ kind: 'proxy', port: 5173 });
     const res = await request(testServer).get(`/api/workbench/serve/${proxyToken}/index.html`);
     expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({
+      code: 'forbidden',
+      detail: 'This link isn’t a file preview link.',
+    });
   });
 });
 
@@ -554,7 +592,8 @@ describe('GET /api/workbench/serve never serves a protected file (DOR-4060)', ()
 
     const refused = await request(testServer).get(servePath.replace(/index\.html$/, 'host.key'));
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe('PROTECTED_FILE');
+    expect(refused.headers['content-type']).toContain('application/problem+json');
+    expect(refused.body.code).toBe('forbidden');
     expect(refused.text).not.toContain('dor-4060-dummy-canary');
 
     expect((await request(testServer).get(servePath)).status).toBe(200);

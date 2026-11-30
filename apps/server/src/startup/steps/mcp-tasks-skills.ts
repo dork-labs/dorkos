@@ -17,12 +17,21 @@ import {
   createProjectConfigActivityWriter,
   setProjectConfigActivity,
 } from '../../services/runtimes/codex/app-server/project-config-activity.js';
+import {
+  createSecretFileActivityWriter,
+  setSecretFileActivity,
+} from '../../services/runtimes/codex/policy/secret-file-activity.js';
+import {
+  createPluginRestartActivityWriter,
+  setPluginRestartActivity,
+} from '../../services/runtimes/opencode/messaging/project-plugin-recheck.js';
 import { AgentMcpOAuthService } from '../../services/mesh/agent-mcp-oauth-service.js';
 import { localDialHost } from '@dorkos/shared/local-dial-host';
 import { env } from '../../env.js';
 import { logger } from '../../lib/logger.js';
 import { notify } from '../../services/notifications/notification-service.js';
 import { resumeAfterMcpSignin } from '../../services/mesh/mcp-signin-resume.js';
+import { wakeChat } from '../../services/runs/index.js';
 import { AgentMcpServerService } from '../../services/mesh/agent-mcp-server-service.js';
 import { scrubAgentBrowserStateAtStartup } from '../../services/browser/agent-browser-guard.js';
 import {
@@ -39,10 +48,16 @@ import {
 } from '../../services/runtimes/claude-code/mcp-server-config.js';
 import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/index.js';
 import { createDorkOsToolServer } from '../../services/runtimes/claude-code/mcp-tools/index.js';
+import { createTaskToolReach } from '../agent-tool-reach/task-tool-reach.js';
+import { createCoreToolReach } from '../agent-tool-reach/core-tool-reach.js';
+import { createRelayToolReach } from '../agent-tool-reach/relay-tool-reach.js';
+import { createMeshToolReach } from '../agent-tool-reach/mesh-tool-reach.js';
+import { createBuilderToolReach } from '../agent-tool-reach/builder-tool-reach.js';
 import { configManager } from '../../services/core/config-manager.js';
 import type { McpServerFactory } from '../../routes/mcp.js';
+import { broadcastExtensionReloaded } from '../../routes/extensions.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { createExternalMcpServer } from '../../services/core/mcp-server.js';
+import { createExternalMcpServer, externalMcpCallerFacts } from '../../services/core/mcp-server.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import { startTasks } from '../tasks.js';
 import {
@@ -150,6 +165,10 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
   setRepoConfigActivity(createRepoConfigActivityWriter(activityService));
   // A folder's own Codex settings that loaded at Full, by name (DOR-4408).
   setProjectConfigActivity(createProjectConfigActivityWriter(activityService));
+  // A secret file that appeared during a Codex turn on macOS, by path (DOR-4358).
+  setSecretFileActivity(createSecretFileActivityWriter(activityService));
+  // OpenCode restarted because a folder gained its own plugins in a turn (DOR-4412).
+  setPluginRestartActivity(createPluginRestartActivityWriter(activityService));
   // Managed per-agent MCP servers (spec `mcp-server-management`). Constructed
   // once meshCore exists — the service resolves an agent id to its workspace
   // path through the mesh registry (the single instance, shared, ADR-0043) and
@@ -190,11 +209,8 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       // nothing. Detached deliberately: the caller is the loopback callback the
       // operator's browser is waiting on, and their "you can close this tab" page
       // must not wait on a model — or turn into an error because a turn could not
-      // start. `resumeAfterMcpSignin` never rejects; the `.catch` is belt to that
-      // brace so a future throw cannot become an unhandled rejection.
-      onSigninConnected: (event) => {
-        void resumeAfterMcpSignin(event).catch(() => {});
-      },
+      // start. `resumeAfterMcpSignin` only saves a wake, and never throws.
+      onSigninConnected: (event) => resumeAfterMcpSignin(event, wakeChat),
     });
     // A saved browser session from before DOR-3196 or DOR-3957 loses any Cloud
     // or DorkOS sign-in now, not only when an agent browser next loads it.
@@ -289,6 +305,16 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       // destructive capability call holds inline and resumes on the operator's yes.
       approvals: approvalService,
       ...(refs.taskStore && { taskStore: refs.taskStore }),
+      // What the tasks tools reach in other domains, handed in (C9a).
+      ...(refs.taskStore && { tasksReach: createTaskToolReach() }),
+      // What `get_session_count` and `get_agent` read in other domains (C9b).
+      coreReach: createCoreToolReach(),
+      // What the chat-connection tools read in other domains (C9b).
+      relayReach: createRelayToolReach(),
+      // What the agent directory tools read in other domains (C9b).
+      meshReach: createMeshToolReach(),
+      // What create_extension reads in other domains: the deny helpers among them (C9b).
+      extensionsReach: createBuilderToolReach(),
       // A getter, not the registrar: these deps are assembled ~120 lines before
       // `TaskRegistrar` is constructed, so the value read here would be
       // `undefined` for the life of the process — which is exactly why the task
@@ -309,6 +335,8 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       // extension tool on `/mcp` answers that the system is not available, so
       // no agent can build a mini app.
       ...(refs.extensionManager && { extensionManager: refs.extensionManager }),
+      // What a reload tells every open app, so it loads the new bundle.
+      announceExtensionsReloaded: broadcastExtensionReloaded,
       // The DorkOS-DM fallback, hoisted above so the notification pipeline's
       // relay channel shares this one seam rather than building a second.
       ...(notifyDm && { notifyDm }),
@@ -389,9 +417,12 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     // What a Blocked permission hides from this caller (spec
     // `agent-permissions` D15): its own settings when it identified itself,
     // the install's defaults when it did not.
-    const visibility = await resolveToolVisibilityFor(caller.identity?.agentPath, {
-      inactive: Boolean(caller.identity?.inactive),
-    });
+    // And what this caller's level refuses (member-checks §7.4), for the facts its calls carry.
+    const visibility = await resolveToolVisibilityFor(
+      caller.identity?.agentPath,
+      { inactive: Boolean(caller.identity?.inactive) },
+      externalMcpCallerFacts(caller)
+    );
     return createExternalMcpServer(
       refs.mcpToolDeps,
       refs.marketplaceMcpDeps,

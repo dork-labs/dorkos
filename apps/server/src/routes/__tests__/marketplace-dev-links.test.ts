@@ -16,6 +16,8 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { createMarketplaceRoutes } from '../marketplace.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { marketplaceReadsDomain } from '../../services/marketplace/doors/marketplace-read-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
@@ -97,7 +99,13 @@ beforeEach(async () => {
   } as unknown as MarketplaceRouteDeps);
   target.mount(
     honoGroupListener(
-      { path: '/api/marketplace', routes },
+      [
+        // The list is served by the capability mount (DOR-4978).
+        capabilityGroup(marketplaceReadsDomain, {
+          marketplaceDeps: { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps,
+        }),
+        { path: '/api/marketplace', routes },
+      ],
       {
         before: async (c, next) => {
           if (agentHeader) c.env.incoming.headers['x-dorkos-agent'] = agentHeader;
@@ -195,7 +203,7 @@ describe('POST /api/marketplace/dev-links', () => {
     // Purpose: the person reads the preview, then says yes; the yes must cover
     // what they read, not whatever the folder holds when the request lands.
     const preview = await request(server)
-      .post('/api/marketplace/dev-links/preview')
+      .post('/api/marketplace/dev-links/previews')
       .send({ path: work, scope: 'global' });
     expect(preview.status).toBe(200);
     await mkdir(path.join(work, 'hooks'), { recursive: true });
@@ -216,8 +224,8 @@ describe('POST /api/marketplace/dev-links', () => {
       via: 'terminal',
       expectedChange: preview.body.change,
     });
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe('dev_link_changed');
+    expect(res.status).toBe(412);
+    expect(res.body).toMatchObject({ code: 'precondition_failed' });
     await expect(readlink(slot())).rejects.toThrow();
     expect((await request(server).get('/api/marketplace/dev-links')).body.links).toEqual([]);
   });
@@ -225,7 +233,7 @@ describe('POST /api/marketplace/dev-links', () => {
   it("links the person's yes when the folder still reads as the preview said", async () => {
     // Purpose: the control for the refusal above; an unchanged folder links.
     const preview = await request(server)
-      .post('/api/marketplace/dev-links/preview')
+      .post('/api/marketplace/dev-links/previews')
       .send({ path: work, scope: 'global' });
     const res = await request(server)
       .post('/api/marketplace/dev-links')
@@ -285,19 +293,21 @@ describe('POST /api/marketplace/dev-links', () => {
       .post('/api/marketplace/dev-links')
       .send({ path: empty, scope: 'global' });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({
-      error: 'No package found in this folder.',
-      code: 'dev_link_not_a_package',
+    expect(res.headers['content-type']).toBe('application/problem+json');
+    expect(res.body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'No valid package found in this folder.',
     });
+    expect(res.body).not.toHaveProperty('reason');
   });
 });
 
-describe('POST /api/marketplace/dev-links/preview', () => {
+describe('POST /api/marketplace/dev-links/previews', () => {
   it('says what linking would do, and changes nothing', async () => {
     // Purpose: the dialog previews on blur; a preview that linked would be a
     // link without a yes.
     const res = await request(server)
-      .post('/api/marketplace/dev-links/preview')
+      .post('/api/marketplace/dev-links/previews')
       .send({ path: work, scope: 'global' });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ name: 'flow', path: work, slot: slot(), replaces: null });
@@ -308,7 +318,7 @@ describe('POST /api/marketplace/dev-links/preview', () => {
     // Purpose: the terminal sends this back as expectedChange, so it must be
     // the same text the link compares, including the set-aside line.
     const res = await request(server)
-      .post('/api/marketplace/dev-links/preview')
+      .post('/api/marketplace/dev-links/previews')
       .send({ path: work, scope: 'global' });
     expect(res.body.change).toContain(`Folder: ${work}`);
     expect(res.body.change).toContain('Extensions it may run: none');
@@ -317,7 +327,7 @@ describe('POST /api/marketplace/dev-links/preview', () => {
   it('refuses an unknown field', async () => {
     // Purpose: the body is strict, so a typo is not silently a different request.
     const res = await request(server)
-      .post('/api/marketplace/dev-links/preview')
+      .post('/api/marketplace/dev-links/previews')
       .send({ path: work, scope: 'global', replace: true });
     expect(res.status).toBe(400);
   });
@@ -331,26 +341,31 @@ describe('GET and unlink', () => {
     expect(listed.body.links).toEqual([expect.objectContaining({ name: 'flow', state: 'active' })]);
 
     agentHeader = 'agent-token';
-    const refused = await request(server)
-      .post('/api/marketplace/dev-links/flow/unlink')
-      .send({ scope: 'global' });
+    const refused = await request(server).delete('/api/marketplace/dev-links/flow?scope=global');
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('operator_only');
     expect(await readlink(slot())).toBe(work);
 
     agentHeader = undefined;
-    const done = await request(server)
-      .post('/api/marketplace/dev-links/flow/unlink')
-      .send({ scope: 'global' });
+    const done = await request(server).delete('/api/marketplace/dev-links/flow?scope=global');
     expect(done.status).toBe(200);
     expect(done.body).toEqual({ restored: 'removed' });
   });
 
+  it.each([
+    ['no scope', ''],
+    ['a project for a global link', `?scope=global&projectPath=${encodeURIComponent('/work')}`],
+  ])('refuses an unlink with %s, and changes nothing', async (_label, query) => {
+    // Purpose: the scope picks which slot is taken out; a muddled one is refused, not guessed.
+    await request(server).post('/api/marketplace/dev-links').send({ path: work, scope: 'global' });
+    const res = await request(server).delete(`/api/marketplace/dev-links/flow${query}`);
+    expect(res.status).toBe(400);
+    expect(await readlink(slot())).toBe(work);
+  });
+
   it('refuses a name that is not a package name', async () => {
     // Purpose: the name is joined into a slot path.
-    const res = await request(server)
-      .post('/api/marketplace/dev-links/..%2Fetc/unlink')
-      .send({ scope: 'global' });
+    const res = await request(server).delete('/api/marketplace/dev-links/..%2Fetc?scope=global');
     expect(res.status).toBe(400);
   });
 });

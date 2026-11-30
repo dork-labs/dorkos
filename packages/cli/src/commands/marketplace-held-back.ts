@@ -22,6 +22,7 @@
 import { parseArgs } from 'node:util';
 import type { HeldBackPackage } from '@dorkos/shared/marketplace-schemas';
 import { ApiError, apiCall } from '../lib/api-client.js';
+import { readAllPages } from '../lib/read-all-pages.js';
 import { confirm } from '../lib/confirm-prompt.js';
 import { renderDisclosureLines } from '../lib/disclosure-render.js';
 import { rethrowUnknownOption } from '../lib/parse-args-error.js';
@@ -37,7 +38,7 @@ export interface MarketplaceHeldBackArgs {
 }
 
 /** The code the server answers a decision with when only a signed-in session may make it. */
-const OPERATOR_COOKIE_REQUIRED = 'operator_cookie_required';
+const PERSON_ONLY = 'person_only';
 
 /** One-line usage string surfaced in error messages. */
 const USAGE_LINE = 'Usage: dorkos marketplace held-back [--allow <name> [--yes] | --refuse <name>]';
@@ -75,10 +76,10 @@ export function parseMarketplaceHeldBackArgs(rawArgs: string[]): MarketplaceHeld
   };
 }
 
-/** Every held-back package the running DorkOS reports. */
+/** Every held-back package the running DorkOS reports, every page of it. */
 async function fetchHeldBack(): Promise<HeldBackPackage[]> {
-  return (await apiCall<{ packages: HeldBackPackage[] }>('GET', '/api/marketplace/held-back'))
-    .packages;
+  type Page = { packages: HeldBackPackage[]; nextCursor: string | null };
+  return (await readAllPages('/api/marketplace/held-back', {}, (p: Page) => p.packages)).rows;
 }
 
 /**
@@ -180,7 +181,7 @@ export async function runMarketplaceHeldBack(args: MarketplaceHeldBackArgs): Pro
       { decision, effects: pkg.effects, bindsTo: pkg.bindsTo }
     );
   } catch (err) {
-    if (err instanceof ApiError && err.body.code === OPERATOR_COOKIE_REQUIRED) {
+    if (err instanceof ApiError && err.code === PERSON_ONLY) {
       // Sign-in is on: a terminal holds an API key, which an agent may hold too,
       // so the decision belongs to a person signed in to the app.
       console.error(

@@ -351,7 +351,10 @@ describe('Binding bridge field — wildcard bindings cannot be bridged (A3.5)', 
       .patch(`/api/relay/bindings/${bindingId}`)
       .send({ bridge: 'room' })
       .expect(400);
-    expect(JSON.stringify(res.body)).toContain('one room cannot honestly be the channel');
+    expect(res.body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'Pick one chat before turning this route into a channel.',
+    });
 
     // The binding is untouched — a rejected PATCH must not half-apply. The
     // schema default is 'off', not undefined: nothing wrote 'room' onto it.
@@ -413,7 +416,10 @@ describe('Binding bridge field — wildcard bindings cannot be bridged (A3.5)', 
       .patch(`/api/relay/bindings/${bindingId}`)
       .send({ chatId: null })
       .expect(400);
-    expect(JSON.stringify(res.body)).toContain('one room cannot honestly be the channel');
+    expect(res.body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'Pick one chat before turning this route into a channel.',
+    });
 
     // Unchanged: still bridged, still pointed at the original chat.
     const readRes = await request(app).get(`/api/relay/bindings/${bindingId}`).expect(200);
@@ -522,15 +528,15 @@ describe('Multi-instance adapter flow', () => {
     const app = createTestApp(adapterManager);
 
     // Verify catalog returns both instances under the Telegram entry
-    const catalogRes = await request(app).get('/api/relay/adapters/catalog').expect(200);
+    const { entries: catalog } = (await request(app).get('/api/relay/adapters/catalog')).body;
 
-    expect(catalogRes.body).toHaveLength(1);
-    expect(catalogRes.body[0].manifest.type).toBe('telegram');
-    expect(catalogRes.body[0].instances).toHaveLength(2);
-    expect(catalogRes.body[0].instances[0].id).toBe('telegram-1');
-    expect(catalogRes.body[0].instances[0].label).toBe('@bot_one');
-    expect(catalogRes.body[0].instances[1].id).toBe('telegram-2');
-    expect(catalogRes.body[0].instances[1].label).toBe('@bot_two');
+    expect(catalog).toHaveLength(1);
+    expect(catalog[0].manifest.type).toBe('telegram');
+    expect(catalog[0].instances).toHaveLength(2);
+    expect(catalog[0].instances[0].id).toBe('telegram-1');
+    expect(catalog[0].instances[0].label).toBe('@bot_one');
+    expect(catalog[0].instances[1].id).toBe('telegram-2');
+    expect(catalog[0].instances[1].label).toBe('@bot_two');
   });
 
   it('adds a second Telegram adapter when multiInstance is true', async () => {
@@ -594,7 +600,10 @@ describe('Multi-instance adapter flow', () => {
       .send({ type: 'claude-code', id: 'cc-2', config: {} })
       .expect(400);
 
-    expect(res.body.code).toBe('MULTI_INSTANCE_DENIED');
+    expect(res.body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'This kind of connection can be added only once.',
+    });
   });
 
   it('creates independent bindings for each adapter instance', async () => {
@@ -717,7 +726,7 @@ describe('Observed chats pipeline', () => {
 
     const res = await request(app).get('/api/relay/adapters/telegram-1/chats').expect(404);
 
-    expect(res.body.error).toBe('Tracing not available');
+    expect(res.body).toMatchObject({ code: 'not_found', detail: 'Delivery tracing is off here.' });
   });
 
   it('passes limit parameter to trace store', async () => {

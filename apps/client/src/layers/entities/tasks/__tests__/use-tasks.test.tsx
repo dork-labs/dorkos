@@ -6,7 +6,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { Transport } from '@dorkos/shared/transport';
-import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { createMockTransport, runPage } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { createMockSchedule } from '@dorkos/test-utils/mock-factories';
 import {
@@ -308,7 +308,7 @@ describe('the tasks-list invalidation is exact', () => {
     // the list invalidation `exact` took that away, and the top-nav health dot
     // (a failed-runs query that does not poll, on a nav that stays mounted while
     // Tasks is only a dialog) went on counting runs that no longer exist.
-    const listTaskRuns = vi.fn().mockResolvedValue([]);
+    const listTaskRuns = vi.fn().mockResolvedValue(runPage([]));
     const transport = createMockTransport({
       listTasks: vi.fn().mockResolvedValue([]),
       deleteTask: vi.fn().mockResolvedValue({ ok: true }),

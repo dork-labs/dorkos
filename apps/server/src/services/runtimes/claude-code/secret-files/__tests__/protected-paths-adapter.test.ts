@@ -9,9 +9,11 @@ import {
   ANYWHERE_SECRETS,
   DATA_FOLDER_SECRETS,
   HOME_SECRETS,
+  secretReadDenyRules,
 } from '../secret-read-deny.js';
 import {
   agentHomesSelfGrantRules,
+  HOME_PERSON_ONLY_FULL_RULES,
   PERSON_ONLY_DATA_FILES,
   PERSON_ONLY_DATA_FOLDERS,
   PROJECT_PLUGIN_DENY_RULES,
@@ -29,6 +31,10 @@ const DATA = [
   'better-auth-secret',
   '.better-auth-secret.*.tmp',
   'api-key',
+  'setup-code',
+  'hub-signing-key.pem*',
+  'session-relay/**',
+  'step-up/page-stamp.key*',
   'dork*.db*',
   'relay/adapters.json',
   'relay/.adapters.json.*.tmp',
@@ -62,6 +68,17 @@ describe('Claude Code protected-path adapter', () => {
       '.npmrc',
       '.docker/config.json',
       '.config/gcloud/**',
+      '.git-credentials',
+      '.kube/config',
+      '.pypirc',
+      '.gnupg/**',
+      '.pgpass',
+      '.vault-token',
+      '.cargo/credentials.toml',
+      '.cargo/credentials',
+      '.gem/credentials',
+      '.terraform.d/credentials.tfrc.json',
+      '.azure/**',
       '.claude.json*',
       '.claude/.credentials*',
       '.claude/backups/**',
@@ -190,6 +207,20 @@ describe('Claude Code protected-path adapter', () => {
       'marketplaces.json',
     ]) {
       expect(rules).toContain(`Edit(//x/missing-dork-home/${name})`);
+    }
+  });
+
+  // DOR-4388: the read refusal on ~/.gnupg names only the read tools, so only
+  // the person-only write entry keeps a write tool out of it at Full.
+  it('refuses writes to ~/.gnupg at Full, which the read refusal alone never does', () => {
+    const readRules = secretReadDenyRules({
+      dorkHome: '/x/dork-home',
+      accountRoot: '/x/account',
+      otherAccountRoots: [],
+    }).filter((rule) => rule.includes('~/.gnupg'));
+    expect(readRules).toEqual(['Read(~/.gnupg/**)', 'Grep(~/.gnupg/**)', 'Glob(~/.gnupg/**)']);
+    for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']) {
+      expect(HOME_PERSON_ONLY_FULL_RULES).toContain(`${tool}(~/.gnupg/**)`);
     }
   });
 });

@@ -1,9 +1,8 @@
 /**
  * Shape Transport methods factory (DOR-355).
  *
- * Wraps the `/api/shapes/*` HTTP API with typed fetch calls. Shape names are
- * kebab-case slugs but still `encodeURIComponent`'d as defense in depth — the
- * server rejects non-slug names with a 400.
+ * Wraps the `/api/shapes/*` HTTP API. Every call goes through the generated API
+ * client (DOR-5473) and encodes the shape name.
  *
  * @module shared/lib/transport/shape-methods
  */
@@ -13,28 +12,26 @@ import type {
   ForkShapeResult,
 } from '@dorkos/shared/marketplace-schemas';
 import type { ForkShapeRequest } from '@dorkos/shared/schemas';
-import { fetchJSON } from './http-client';
+import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 
 /** Create all Shape methods bound to a base URL. */
 export function createShapeMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
-    listShapes(): Promise<InstalledShapeSummary[]> {
-      return fetchJSON<{ shapes: InstalledShapeSummary[] }>(baseUrl, '/shapes').then(
-        (r) => r.shapes
-      );
+    // The list comes in pages, A to Z (DOR-4982); the switcher shows it whole.
+    async listShapes(): Promise<InstalledShapeSummary[]> {
+      const read = (cursor?: string) =>
+        api.call('shapes.list', { query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) } });
+      return (await readAllPages(read, (page) => page.shapes, '/shapes')).rows;
     },
 
     applyShape(name: string): Promise<ApplyShapeResult> {
-      return fetchJSON<ApplyShapeResult>(baseUrl, `/shapes/${encodeURIComponent(name)}/apply`, {
-        method: 'POST',
-      });
+      return api.call('shapes.create_application', { path: { name } });
     },
 
     forkShape(name: string, request: ForkShapeRequest = {}): Promise<ForkShapeResult> {
-      return fetchJSON<ForkShapeResult>(baseUrl, `/shapes/${encodeURIComponent(name)}/fork`, {
-        method: 'POST',
-        body: JSON.stringify(request),
-      });
+      return api.call('shapes.fork', { path: { name }, body: request });
     },
   };
 }

@@ -1,0 +1,246 @@
+/**
+ * The parity table's rows for what moved onto the turn port (T10a, DOR-5221),
+ * driven through the PRODUCTION room runner over the real turn port: the run
+ * record, the space face's `handOverTurn` (its schema parse, the saved start,
+ * admission, `endIfBusy`), the computer face and the room launch, over the real
+ * dispatcher. Only the runtime is faked. Each row's lines are the same as the
+ * scripted table's (`room-outcome-parity.test.ts`), which holds every case.
+ *
+ * @module server/services/rooms/tests/room-outcome-parity-port
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { StreamEvent } from '@dorkos/shared/types';
+import {
+  AgentPauseService,
+  initAgentPause,
+  resetAgentPause,
+} from '../../mesh/pause/agent-pause.js';
+import { createSessionRoomTurnRunner } from '../room-turn-runner.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  roomVoice,
+  type ScriptedTurnRunner,
+} from './room-test-harness.js';
+import { ANA, BO, useRealRoomTurnDoor } from './room-real-door.fixture.js';
+
+const world = useRealRoomTurnDoor();
+
+afterEach(() => {
+  vi.useRealTimers();
+  resetAgentPause();
+});
+
+const done = { type: 'done', data: {} } as StreamEvent;
+
+/** A room with Ana and Bo, answered by the production runner. */
+function open() {
+  const runner: ScriptedTurnRunner = Object.assign(
+    createSessionRoomTurnRunner({ waitMs: () => 5_000, ceilingMs: () => 5_000 }),
+    { turns: [], interrupted: [] },
+    roomVoice()
+  );
+  const h = createRoomHarness({
+    db: world.db,
+    agents: agentLookupFor({
+      [ANA.home]: { name: 'ana', displayName: 'Ana' },
+      [BO.home]: { name: 'bo', displayName: 'Bo' },
+    }),
+    runner,
+    record: world.record,
+  });
+  const room = h.service.createRoom(
+    { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home, BO.home] },
+    h.human
+  );
+  const ana = h.authors.resolveAgent(ANA.home, 'ana').id;
+  const lines = () =>
+    h.service
+      .listEntries(room.id, h.human, { limit: 200 })
+      .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === ana)
+      .map((entry) => {
+        return entry.body.notice ?? 'unknown';
+      });
+  const ask = () =>
+    h.service.post(room.id, { authorId: h.human, text: '@ana is the build green?' });
+  return { h, room, ana, lines, ask };
+}
+
+/** Wait for the room to settle, the turn port's worker included. */
+async function idle(_h: ReturnType<typeof open>['h']): Promise<void> {
+  // A trigger's run is let go by the worker, so it runs before the room is asked.
+  for (let i = 0; i < 5; i++) {
+    await world.record.worker.runOnce();
+    for (let j = 0; j < 10; j++) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+describe('the parity table, through the real turn port (T10a)', () => {
+  it('the agent posted through the tool: no line', async () => {
+    const w = open();
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      yield done;
+    };
+    w.ask();
+    await idle(w.h);
+    expect(world.runtime.sendMessage).toHaveBeenCalled();
+    // A trigger's turn is a waiting run the turn port let go (T10b): it never
+    // ends because its chat is busy, so it carries no `endIfBusy`.
+    const run = world.record.line.latestFor(w.room.id, w.ana);
+    expect(run).toMatchObject({ status: 'settled', origin: { kind: 'room' } });
+    expect(world.inputs).toEqual([]);
+    expect(w.lines()).toEqual([]);
+  });
+
+  it('a person asked and the agent said nothing: agent_declined', async () => {
+    const w = open();
+    world.script = async function* () {
+      yield { type: 'text_delta', data: { text: 'thinking' } } as StreamEvent;
+      yield done;
+    };
+    w.ask();
+    await idle(w.h);
+    expect(w.lines()).toEqual(['agent_declined']);
+  });
+
+  it('the turn failed: turn_failed', async () => {
+    const w = open();
+    world.script = async function* () {
+      yield { type: 'error', data: { message: 'upstream unavailable' } } as StreamEvent;
+      yield done;
+    };
+    w.ask();
+    await idle(w.h);
+    expect(w.lines()).toEqual(['turn_failed']);
+  });
+
+  it("the chat's runtime is not running on this server: runtime_gone", async () => {
+    const w = open();
+    const chat = crypto.randomUUID();
+    w.h.store.bindRoomSession(w.room.id, w.ana, chat, new Date().toISOString());
+    world.bindChat(chat, 'codex', ANA.home);
+    w.ask();
+    await idle(w.h);
+    expect(world.runtime.sendMessage).not.toHaveBeenCalled();
+    expect(w.lines()).toEqual(['runtime_gone']);
+  });
+
+  it('the agent was paused before its turn: agent_paused', async () => {
+    const w = open();
+    const pauses = new AgentPauseService({ db: world.db });
+    initAgentPause(pauses);
+    await pauses.pause(ANA.id, { accountId: 'install:inst-1', kind: 'person', name: 'Dana' });
+    w.ask();
+    await idle(w.h);
+    expect(world.runtime.sendMessage).not.toHaveBeenCalled();
+    expect(w.lines()).toEqual(['agent_paused']);
+  });
+
+  it('the chat was busy with another caller’s run, then the agent answered: no line, it waited (T10b)', async () => {
+    const w = open();
+    const chat = crypto.randomUUID();
+    w.h.store.bindRoomSession(w.room.id, w.ana, chat, new Date().toISOString());
+    world.bindChat(chat, world.runtime.type, ANA.home);
+    let release!: () => void;
+    world.script = async function* () {
+      yield { type: 'text_delta', data: { text: 'tidying' } } as StreamEvent;
+      await new Promise<void>((resolve) => (release = resolve));
+      yield done;
+    };
+    // Another caller's run holds the room's chat: a spin-off's first message.
+    expect(
+      await world.record.handOver({
+        sessionId: chat,
+        agentId: ANA.id,
+        cwd: ANA.home,
+        content: 'From Bo: tidy the tests',
+        origin: { kind: 'agent-launch' },
+        tier: 'owner',
+        launcher: { kind: 'agent', agentPath: ANA.home },
+        runtime: world.runtime.type,
+        askedByRef: `dork:chat:${crypto.randomUUID()}`,
+      })
+    ).toMatchObject({ kind: 'handed' });
+    await idle(w.h);
+    w.ask();
+    await idle(w.h);
+    // It waits its turn: no line, no retry, and the run is still owed.
+    expect(w.lines()).toEqual([]);
+    expect(world.record.line.latestFor(w.room.id, w.ana)).toMatchObject({
+      status: 'queued',
+      waitReason: 'chat_busy',
+    });
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      yield done;
+    };
+    release();
+    await idle(w.h);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(2);
+    expect(w.lines()).toEqual([]);
+  });
+
+  it('a moved seat’s seed past the port’s cap is cut, saying so, and its turn still runs', async () => {
+    const w = open();
+    const entry = w.h.service.post(w.room.id, { authorId: w.h.human, text: '@bo hello' });
+    await idle(w.h);
+    world.runtime.sendMessage.mockClear();
+    world.script = async function* () {
+      yield done;
+    };
+    // A limit re-seat's seed: a summary at the seed cap, then DorkOS's own
+    // closing instruction (`reseat/seat-mover.ts`), which must survive the cut.
+    const instruction =
+      'Your previous session stopped while answering the latest message here, because its ' +
+      'account ran out of usage. It already posted in the room for that message. Do not ' +
+      'answer it again; only finish what is left, if anything.';
+    const seed = `${'s'.repeat(10_000)}\n\n${instruction}`;
+    const result = await createSessionRoomTurnRunner({ waitMs: () => 5_000 }).run({
+      room: w.h.store.getRoom(w.room.id)!,
+      authorId: w.ana,
+      agentPath: ANA.home,
+      cwd: ANA.home,
+      additionalDirectories: [],
+      worktree: null,
+      sessionId: null,
+      seedContext: seed,
+      entry,
+      externalAuthor: false,
+      prompt: 'carry on from the summary',
+      roomContext: { room: { id: w.room.id, kind: 'channel', name: 'Backend' } } as never,
+      attachmentProjection: [],
+      onWaiting: () => undefined,
+      onActivity: () => undefined,
+      onSessionBound: () => undefined,
+    });
+    expect(result.unanswered).toBeUndefined();
+    const sent = JSON.stringify(world.runtime.sendMessage.mock.calls.at(-1));
+    expect(sent).toContain('truncated: this background was longer than DorkOS carries.');
+    expect(sent).toContain('Do not answer it again; only finish what is left, if anything.');
+
+    // And a seat-message batch past the cap on one message: cut, saying so.
+    world.runtime.sendMessage.mockClear();
+    const words = await createSessionRoomTurnRunner({ waitMs: () => 5_000 }).run({
+      room: w.h.store.getRoom(w.room.id)!,
+      authorId: w.ana,
+      agentPath: ANA.home,
+      cwd: ANA.home,
+      additionalDirectories: [],
+      worktree: null,
+      sessionId: null,
+      entry,
+      externalAuthor: false,
+      prompt: 'w'.repeat(200_500),
+      roomContext: { room: { id: w.room.id, kind: 'channel', name: 'Backend' } } as never,
+      attachmentProjection: [],
+      onWaiting: () => undefined,
+      onActivity: () => undefined,
+      onSessionBound: () => undefined,
+    });
+    expect(words.unanswered).toBeUndefined();
+    const content = world.runtime.sendMessage.mock.calls.at(-1)?.[1] as string;
+    expect(content.length).toBeLessThanOrEqual(200_000);
+    expect(content).toMatch(/this message was longer than DorkOS carries\.\]$/);
+  });
+});

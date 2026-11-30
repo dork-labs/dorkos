@@ -5,6 +5,7 @@
  *
  * @module services/session/message-dispatcher/queue-upkeep
  */
+import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import type { QueuedMessage } from '@dorkos/shared/schemas';
 import {
   getMessageQueueStore,
@@ -23,7 +24,7 @@ import { forgetContextWarning } from '../agent-compaction/context-warning.js';
 import { forgetTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
 import { forgetTimersStopped } from '../turn-cutoff/timers-stopped.js';
 import { logger } from '../../../lib/logger.js';
-import { isChatClientId } from '../chat-messages/chat-client-id.js';
+import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import {
   emitLifecycle,
   inFlight,
@@ -143,8 +144,14 @@ export function sweepOrphanedMessageQueues(opts?: {
  * Rows survive a restart; the entries that run them do not. Until this ran at
  * boot and on the health-check cadence, only a NEWER message to the same chat
  * re-armed them, so an idle chat's messages sat for days while their senders
- * read "queued" (DOR-3287). Only rows another chat sent: nobody is watching
- * those to notice, while a person's own leftover rows are in their composer.
+ * read "queued" (DOR-3287). Only rows another chat or a mini app sent: nobody
+ * is watching those to notice, while a person's own leftover rows are in their
+ * composer. A mini app's rows are adopted only by a resume that asks for them
+ * (`orFromApps`, DOR-5232).
+ *
+ * A chat the launch gate holds (spec `turns-survive-restarts` §7.5) is still
+ * resumed: its rows are parked, and the adoption that parks them asks the gate
+ * before it pumps, so nothing launches until the gate clears and wakes it.
  *
  * One at a time, so a boot with many such chats does not resolve every runtime
  * at once, and one chat that cannot be resumed never stops the rest. The log
@@ -164,7 +171,10 @@ export async function rearmChatQueues(opts: {
     const stranded = store
       .list(sessionId)
       .some(
-        (row) => isChatClientId(row.enqueuedBy) && !pending.has(row.id) && !launching.has(row.id)
+        (row) =>
+          (isChatClientId(row.enqueuedBy) || isExtensionClientId(row.enqueuedBy)) &&
+          !pending.has(row.id) &&
+          !launching.has(row.id)
       );
     if (!stranded) continue;
     try {
@@ -187,12 +197,13 @@ export async function rearmChatQueues(opts: {
 }
 
 /**
- * A session's queue as every client sees it — the head first.
+ * A session's queue as every client sees it — the head first, restored
+ * drafts included and flagged (spec `turns-survive-restarts` §4.6).
  *
  * @param sessionId - The session to read
  */
 export function listQueuedMessages(sessionId: string): QueuedMessage[] {
-  return (getMessageQueueStore()?.list(queueKeyOf(sessionId)) ?? []).map(toQueuedMessage);
+  return (getMessageQueueStore()?.listShown(queueKeyOf(sessionId)) ?? []).map(toQueuedMessage);
 }
 
 /** Drop only a stopped host lane's timers; its accepted receipts and queue rows remain durable. */

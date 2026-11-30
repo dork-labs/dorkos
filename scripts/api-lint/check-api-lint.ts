@@ -2,6 +2,17 @@
  * Hold the HTTP API to a ratchet: the OpenAPI document and the route census
  * may only get better, one rule and one route group at a time.
  *
+ * --help
+ * Purpose: hold the HTTP API to a ratchet: the OpenAPI document and the route
+ *          census may only get better, per rule and route group.
+ * Runs in: `pnpm ratchet` (the required `typecheck` job, `--queue` in the queue); by hand.
+ * To fix:  fix the new finding it names (rules: contributing/api-reference.md).
+ *          After a fix, run `pnpm check:api-lint -- --update` and commit the lower
+ *          baseline. A lowered count in a group you never touched is a queue
+ *          leftover: `--update` and commit it with your change.
+ * Usage:   pnpm check:api-lint [-- --base <ref> | --update | --queue | --init]
+ * --help end
+ *
  * WHY THIS EXISTS. The REST API review measured the API at `8c118b8d7f`: 0 of
  * 475 operations carried an `operationId`; 157 paths ended in a command word
  * (the `verb-path` rule here counts a command word in any static segment);
@@ -18,8 +29,10 @@
  * command-word list is exact; an error response with no body counts as a bad
  * shape), so the committed baseline, not the figures above, is the measure.
  *
- * WHAT IT READS. Two committed files, no server: `docs/api/openapi.json` (kept
- * fresh by `docs-openapi-check`) and the route census
+ * WHAT IT READS. Committed files, no server: `docs/api/openapi.json` with its
+ * internal part `docs/api/openapi-internal.json` merged in (both kept fresh by
+ * `docs-openapi-check`; internal operations are documented, only not
+ * published) and the route census
  * `apps/server/src/http/__tests__/route-census.baseline.json` (kept fresh by
  * the booted census test), plus the `registerPath(` calls in the hand-written
  * registry. The rules are in `rules.ts` and `contributing/api-reference.md`.
@@ -49,10 +62,12 @@
  * lines and never set exit 1, and `--base` does not judge its entries.
  * `--update` sets its entries to the measured counts, up or down, so the
  * baseline tracks reality and the rule does not go red the day it starts
- * blocking. `hand-registered-path` is advisory until the
- * capability HTTP mount (DOR-4978) merges, which makes a capability `http`
- * surface the way to add a route; until then a documented `registerPath` is
- * the only way.
+ * blocking. `hand-registered-path` is advisory, and skips the routes on the
+ * permanent hand-route allowlist (`apps/server/src/http/hand-routes/allowlist.ts`).
+ * It flips to blocking when the pending list (`pending.json` beside
+ * it) is empty: from then every other route is a capability `http` surface.
+ * `list-paging` never counts the lists in `list-paging-exemptions.ts`, each
+ * with a reason (small or fixed views, or ones a later item reshapes).
  *
  * Exit 2 means it could not run (an unreadable input, a bad or empty `--base`,
  * a flag with no value): a gate that cannot measure must not pass.
@@ -65,6 +80,7 @@
  *   pnpm check:api-lint -- --init             write the baseline from scratch
  *   pnpm check:api-lint -- --root <dir>       measure another tree
  *   pnpm check:api-lint -- --spec <path>      read another OpenAPI document
+ *   pnpm check:api-lint -- --internal <path>  merge another internal part into it
  *   pnpm check:api-lint -- --census <path>    read another route census
  *
  * @module scripts/api-lint/check-api-lint
@@ -82,7 +98,9 @@ import {
   type Counts,
   type UnitCounts,
 } from './baseline-file.ts';
+import { HAND_ROUTE_ALLOWLIST } from '../../apps/server/src/http/hand-routes/allowlist.ts';
 import { ApiLintError, operations, parseCensus, parseSpec } from './document.ts';
+import { withoutExemptLists } from './list-paging-exemptions.ts';
 import {
   duplicateOperationIds,
   errorMissingItems,
@@ -100,11 +118,17 @@ import {
   type Items,
   type RuleId,
 } from './rules.ts';
+import { exitOnHelp } from '../lib/gate-help.mjs';
+import {
+  INTERNAL_PART_PATH,
+  PUBLISHED_DOCUMENT_PATH,
+  mergeInternalPart,
+} from '../../packages/api-client/scripts/api-document.ts';
 
 export { BASELINE_PATH, type Counts, type UnitCounts } from './baseline-file.ts';
 
 /** The OpenAPI document, relative to the root. */
-export const SPEC_PATH = 'docs/api/openapi.json';
+export const SPEC_PATH = PUBLISHED_DOCUMENT_PATH;
 
 /** The route census, relative to the root. */
 export const CENSUS_PATH = 'apps/server/src/http/__tests__/route-census.baseline.json';
@@ -135,6 +159,11 @@ export interface Measurement {
 export interface Inputs {
   /** The OpenAPI document. */
   spec?: string;
+  /**
+   * The document's internal part, merged into it. Read from its committed path
+   * unless `spec` names another document, when only a named one is read.
+   */
+  internal?: string;
   /** The route census. */
   census?: string;
 }
@@ -188,7 +217,8 @@ function readInput(root: string, path: string): { text: string; where: string } 
 }
 
 /**
- * Every `registerPath(` call in the hand registry, by file.
+ * Every `registerPath(` call in the hand registry, by file, less those that
+ * document a route on the permanent hand-route allowlist.
  *
  * @param root - The tree to measure.
  */
@@ -209,7 +239,7 @@ export function handRegistryItems(root: string): Items {
     } catch {
       continue; // deleted in the working tree
     }
-    const lines = registerPathLines(text).map((line) => `${file}:${line}`);
+    const lines = registerPathLines(text, HAND_ROUTE_ALLOWLIST).map((line) => `${file}:${line}`);
     if (lines.length > 0) items[file] = lines;
   }
   return items;
@@ -224,7 +254,14 @@ export function handRegistryItems(root: string): Items {
 export function measure(root: string, inputs: Inputs = {}): Measurement {
   const spec = readInput(root, inputs.spec ?? SPEC_PATH);
   const census = readInput(root, inputs.census ?? CENSUS_PATH);
-  const doc = parseSpec(spec.text, spec.where);
+  // Internal operations are served and documented, just not published: every
+  // rule holds them too, and they count as documented (DOR-4983).
+  const internalPath = inputs.internal ?? (inputs.spec ? undefined : INTERNAL_PART_PATH);
+  const internal = internalPath ? readInput(root, internalPath) : undefined;
+  const published = parseSpec(spec.text, spec.where);
+  const doc = internal
+    ? mergeInternalPart(published, parseSpec(internal.text, internal.where))
+    : published;
   const routes = parseCensus(census.text, census.where);
   const items: Record<RuleId, Items> = {
     'operation-id': operationIdItems(doc),
@@ -232,7 +269,7 @@ export function measure(root: string, inputs: Inputs = {}): Measurement {
     'param-name': paramNameItems(doc),
     'error-missing': errorMissingItems(doc),
     'error-shape': errorShapeItems(doc),
-    'list-paging': listPagingItems(doc),
+    'list-paging': withoutExemptLists(listPagingItems(doc)),
     'undocumented-route': undocumentedRouteItems(doc, routes),
     'unserved-operation': unservedOperationItems(doc, routes),
     'hand-registered-path': handRegistryItems(root),
@@ -408,7 +445,9 @@ function main(argv: string[]): number {
   const root = resolve(value('--root') ?? process.cwd());
   const inputs: Inputs = {};
   const [spec, census, base] = [value('--spec'), value('--census'), value('--base')];
+  const internal = value('--internal');
   if (spec) inputs.spec = spec;
+  if (internal) inputs.internal = internal;
   if (census) inputs.census = census;
   const m = measure(root, inputs);
   const hard = duplicateFindings(m.duplicates);
@@ -441,6 +480,7 @@ function main(argv: string[]): number {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  exitOnHelp(import.meta.url);
   try {
     process.exit(main(process.argv.slice(2)));
   } catch (err: unknown) {

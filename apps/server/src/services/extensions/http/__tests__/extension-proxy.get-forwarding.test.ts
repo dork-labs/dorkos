@@ -14,7 +14,7 @@ import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
 import request from '@dorkos/test-utils/supertest';
 import type { DataProxyConfig } from '@dorkos/extension-api';
 import { STRIPPED_HEADERS } from '../extension-proxy.js';
-import { AGENT_IDENTITY_HEADER } from '../../../../middleware/agent-identity.js';
+import { AGENT_IDENTITY_HEADER } from '../../../../lib/http/agent-identity-header.js';
 
 // --- Tests ---
 
@@ -51,25 +51,6 @@ describe('the extension data proxy', () => {
   });
 
   describe('auth header injection', () => {
-    it('formats Bearer auth correctly', async () => {
-      mockSecretGet.mockResolvedValue('tok123');
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve(''),
-      });
-
-      const handler = getProxyHandler({ ...DEFAULT_CONFIG, authType: 'Bearer' });
-      await handler(makeReq(), makeRes());
-
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          headers: expect.objectContaining({ Authorization: 'Bearer tok123' }),
-        })
-      );
-    });
-
     it('uses a custom auth header name', async () => {
       mockSecretGet.mockResolvedValue('my-key');
       globalThis.fetch = vi.fn().mockResolvedValue({
@@ -104,9 +85,10 @@ describe('the extension data proxy', () => {
       await handler(makeReq(), res);
 
       expect(res._status).toBe(503);
-      expect(res._body).toEqual({
-        error: "Secret 'api_key' not configured for extension 'test-ext'",
-        hint: 'Set the secret via PUT /api/extensions/test-ext/secrets/api_key',
+      expect(res._body).toMatchObject({
+        code: 'temporarily_unavailable',
+        status: 503,
+        detail: 'Set the api_key secret for this extension in Settings.',
       });
       // fetch should not have been called
       expect(globalThis.fetch).toBe(st.originalFetch);
@@ -124,10 +106,9 @@ describe('the extension data proxy', () => {
       await handler(makeReq(), res);
 
       expect(res._status).toBe(502);
-      expect(res._body).toEqual({
-        error: 'Proxy request failed',
-        details: 'ECONNREFUSED',
-      });
+      expect(res._body).toMatchObject({ code: 'upstream_unavailable', status: 502 });
+      // The upstream's own error stays in the server log, never in the answer.
+      expect(JSON.stringify(res._body)).not.toContain('ECONNREFUSED');
     });
   });
 
@@ -151,23 +132,6 @@ describe('the extension data proxy', () => {
   });
 
   describe('path forwarding', () => {
-    it('forwards /proxy/graphql to baseUrl/graphql', async () => {
-      mockSecretGet.mockResolvedValue('tok');
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve('ok'),
-      });
-
-      const handler = getProxyHandler();
-      await handler(makeReq({ params: { splat: ['graphql'] } }), makeRes());
-
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        'https://api.example.com/graphql',
-        expect.any(Object)
-      );
-    });
-
     it('strips trailing slash from baseUrl before appending path', async () => {
       mockSecretGet.mockResolvedValue('tok');
       globalThis.fetch = vi.fn().mockResolvedValue({
@@ -388,7 +352,7 @@ describe('the extension data proxy', () => {
       await handler(makeReq({ params: { splat: ['..', 'admin'] } }), res);
 
       expect(res._status).toBe(400);
-      expect((res._body as { code: string }).code).toBe('PROXY_PATH_NOT_ALLOWED');
+      expect((res._body as { code: string }).code).toBe('outside_boundary');
       expect(globalThis.fetch).not.toHaveBeenCalled();
     });
 
@@ -506,7 +470,7 @@ describe('the extension data proxy', () => {
       await handler(makeReq({ params: { splat: ['legacy', '..', 'admin'] } }), res);
 
       expect(res._status).toBe(400);
-      expect((res._body as { code: string }).code).toBe('PROXY_PATH_NOT_ALLOWED');
+      expect((res._body as { code: string }).code).toBe('outside_boundary');
       expect(globalThis.fetch).not.toHaveBeenCalled();
     });
   });

@@ -109,6 +109,8 @@ beforeAll(() => {
       owner: () => actor('person', 'owner'),
       system: () => actor('system', 'dorkos'),
       forUser: (userId: string) => actor('person', userId),
+      program: (_userId: string, keyId: string) => actor('program', keyId),
+      peer: (credential: string) => actor('external', credential),
       forAgentIdentity: (identity?: { agentPath: string }) =>
         identity ? actor('agent', identity.agentPath) : actor('agent', 'unidentified'),
     },
@@ -547,7 +549,7 @@ describe('a managed hostname that skipped the managed ingress', () => {
     try {
       const answered = await getAt('/api/chain-probe', { host: 'abc.remote.example' }, served.port);
       expect(answered.status).toBe(403);
-      expect(answered.body).toEqual({ error: 'Forbidden.' });
+      expect(answered.body).toMatchObject({ code: 'forbidden', status: 403 });
       expect(stable(answered)).toMatchSnapshot();
     } finally {
       delete managed.managedHosts;

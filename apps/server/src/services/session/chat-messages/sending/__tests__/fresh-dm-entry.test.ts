@@ -5,6 +5,8 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+// A launch reads the rooms folder through the agent facts port, wired as boot does.
+import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
 import { createDb, eq, runMigrations, sessionBirthAllocations, sessionMetadata } from '@dorkos/db';
 import { MeshCore } from '@dorkos/mesh';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
@@ -43,7 +45,7 @@ import { MessageQueueStore, setMessageQueueStore } from '../../../message-queue-
 import { disposeProjector } from '../../../session-state-projector.js';
 import { passedOnLevelOf } from '../../../../core/turn-power/turn-levels.js';
 import { chatCallerOf } from '../../chat-capabilities.js';
-import { chatClientId } from '../../chat-client-id.js';
+import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { rowsCarryHold, rowsCarryWords } from '../../chat-message-ceiling.js';
 import { ChatMessageService, type ChatCaller } from '../../chat-message-service.js';
 import { ChatMessageStore } from '../../chat-message-store.js';
@@ -54,6 +56,7 @@ import {
   interruptChatTurn,
   steerChatTurn,
 } from '../../chat-message-wiring.js';
+import { installChatTurns } from '../../__tests__/chat-turns.fixture.js';
 
 const operator = { kind: 'person', accountId: 'fixture-owner', name: 'Fixture owner' } as const;
 let root: string;
@@ -64,6 +67,7 @@ let queue: MessageQueueStore;
 let store: ChatMessageStore;
 let service: ChatMessageService;
 let opened = false;
+let uninstallTurns: () => void;
 let pauses: AgentPauseService;
 let caller: ChatCaller;
 let senderAgentId: string;
@@ -120,7 +124,10 @@ function open(migrate: boolean) {
   queue = new MessageQueueStore(db);
   setMessageQueueStore(queue);
   store = new ChatMessageStore(db);
+  const port = installChatTurns(db, mesh);
+  uninstallTurns = port.uninstall;
   service = new ChatMessageService({
+    turns: port.turns,
     store,
     meshCore: () => mesh,
     describeSession: describeSessionFor(undefined),
@@ -147,6 +154,7 @@ function close() {
   setQueuedChatHoldResolver(undefined);
   setQueuedChatWordsResolver(undefined);
   resetMessageDispatcher();
+  uninstallTurns();
   setMessageQueueStore(undefined);
   for (const id of projectors) disposeProjector(id);
   projectors.clear();

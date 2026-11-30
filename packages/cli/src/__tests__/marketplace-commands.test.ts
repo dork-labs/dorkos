@@ -91,9 +91,11 @@ describe('runMarketplaceAdd', () => {
     // the one-line "no".
     const fetchMock = vi.fn().mockResolvedValueOnce(
       mockResponse(403, {
-        error: 'Only the person running DorkOS can add a package source',
-        code: 'operator_only_marketplace_source',
-        message: 'DorkOS added nothing. Ask them to run `dorkos marketplace add <url> --name <n>`.',
+        type: 'urn:dorkos:problem:operator_only',
+        title: 'Only the person at this computer can do that.',
+        status: 403,
+        code: 'operator_only',
+        detail: 'DorkOS added nothing. Ask them to run `dorkos marketplace add <url> --name <n>`.',
       })
     );
     vi.stubGlobal('fetch', fetchMock);
@@ -102,20 +104,23 @@ describe('runMarketplaceAdd', () => {
 
     expect(code).toBe(1);
     const allErr = errSpy.mock.calls.map((c) => String(c[0])).join('\n');
-    expect(allErr).toContain('Only the person running DorkOS can add a package source');
+    expect(allErr).toContain('DorkOS added nothing.');
     expect(allErr).toContain('Ask them to run');
   });
 
   it('says exactly where in the app to add it when it needs you signed in (DOR-3330)', async () => {
-    const message =
-      'Adding a marketplace needs you signed in. In the DorkOS app, open Marketplace sources and click Add marketplace source.';
+    const message = "Adding a source needs you signed in. Add it in the app's Marketplace sources.";
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          mockResponse(403, { error: message, code: 'marketplace_source_needs_app' })
-        )
+      vi.fn().mockResolvedValueOnce(
+        mockResponse(403, {
+          type: 'urn:dorkos:problem:person_only',
+          title: 'Only a person can do that, not an agent.',
+          status: 403,
+          code: 'person_only',
+          detail: message,
+        })
+      )
     );
 
     const code = await runMarketplaceAdd({ url: 'https://example.com/marketplace' });
@@ -156,7 +161,7 @@ describe('runMarketplaceRemove', () => {
 
     expect(code).toBe(0);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain('/api/marketplace/sources/dorkos-community');
+    expect(url).toMatch(/\/api\/marketplace\/sources\?name=dorkos-community$/);
     expect(init.method).toBe('DELETE');
 
     const allLogs = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
@@ -290,8 +295,9 @@ describe('runMarketplaceRefresh', () => {
     expect(code).toBe(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain('/api/marketplace/sources/dorkos-community/refresh');
+    expect(url).toMatch(/\/api\/marketplace\/sources\/refreshes$/);
     expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ name: 'dorkos-community' });
 
     const allLogs = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
     expect(allLogs).toContain('Refreshed dorkos-community: 47 packages.');
@@ -339,7 +345,14 @@ describe('runMarketplaceRefresh', () => {
           fetchedAt: '2026-04-06T00:00:00.000Z',
         })
       )
-      .mockResolvedValueOnce(mockResponse(502, { error: 'Network timeout' }));
+      .mockResolvedValueOnce(
+        mockResponse(502, {
+          title: 'Refused.',
+          status: 502,
+          code: 'upstream_unavailable',
+          detail: 'Network timeout',
+        })
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     const code = await runMarketplaceRefresh({});

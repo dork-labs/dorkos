@@ -955,7 +955,7 @@ export class PermissionService {
    * One agent's resolved state per area and action, with where each came from.
    *
    * @param agentId - The agent.
-   * @returns The `GET /api/agents/:id/permissions` body.
+   * @returns The `GET /api/agents/:agentId/permissions` body.
    */
   async getAgent(agentId: string): Promise<AgentPermissionsResponse> {
     const [agent] = this.agentsById([agentId]);
@@ -1026,7 +1026,7 @@ export class PermissionService {
       agentId,
       limit: OUTSIDE_HISTORY_DEPTH,
     });
-    for (const entry of history.items) {
+    for (const entry of history.entries) {
       for (const change of entry.metadata.changes) {
         if (change.target.kind !== 'agent' || change.target.agentId !== agentId) continue;
         const area =

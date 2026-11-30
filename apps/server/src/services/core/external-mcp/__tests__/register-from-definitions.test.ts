@@ -36,17 +36,18 @@ function definition(name: string, description: string, inputSchema: z.ZodRawShap
   };
 }
 
+// Examples use `session_start`, the hand table's last tool (C9b moved the rest).
 describe('registerFromDefinitions', () => {
   it('carries the definition description and input schema onto the registrar', () => {
     const { registrar, registered } = createRecordingRegistrar();
     const schema = { id: z.string() };
-    registerFromDefinitions(registrar, [definition('mesh_deny', 'Deny a path.', schema)], {
-      mesh_deny: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
+    registerFromDefinitions(registrar, [definition('session_start', 'Start a chat.', schema)], {
+      session_start: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
     });
 
     expect(registered).toHaveLength(1);
-    expect(registered[0].name).toBe('mesh_deny');
-    expect(registered[0].config.description).toBe('Deny a path.');
+    expect(registered[0].name).toBe('session_start');
+    expect(registered[0].config.description).toBe('Start a chat.');
     expect(registered[0].config.inputSchema).toBe(schema);
     expect(registered[0].config.annotations).toBe(ToolAnnotationPresets.mutateUpdateLocal);
   });
@@ -56,29 +57,28 @@ describe('registerFromDefinitions', () => {
     registerFromDefinitions(
       registrar,
       [
-        definition('binding_list', 'List routes.', {}),
-        definition('binding_list_sessions', 'List sessions.', {}),
+        definition('session_start', 'Start a chat.', {}),
+        definition('in_session_only', 'Stays in session.', {}),
       ],
-      { binding_list: { annotations: ToolAnnotationPresets.readOnlyLocal } }
+      { session_start: { annotations: ToolAnnotationPresets.mutateUpdateLocal } }
     );
 
-    expect(registered.map((entry) => entry.name)).toEqual(['binding_list']);
+    expect(registered.map((entry) => entry.name)).toEqual(['session_start']);
   });
 
   it('attaches an output schema only when one is declared', () => {
-    const { registrar, registered } = createRecordingRegistrar();
     const outputSchema = { count: z.number() };
-    registerFromDefinitions(
-      registrar,
-      [definition('mesh_list', 'List agents.', {}), definition('mesh_status', 'Health.', {})],
-      {
-        mesh_list: { annotations: ToolAnnotationPresets.readOnlyLocal, outputSchema },
-        mesh_status: { annotations: ToolAnnotationPresets.readOnlyLocal },
-      }
-    );
+    const withOutput = createRecordingRegistrar();
+    registerFromDefinitions(withOutput.registrar, [definition('session_start', 'Start.', {})], {
+      session_start: { annotations: ToolAnnotationPresets.mutateUpdateLocal, outputSchema },
+    });
+    const without = createRecordingRegistrar();
+    registerFromDefinitions(without.registrar, [definition('session_start', 'Start.', {})], {
+      session_start: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
+    });
 
-    expect(registered[0].config.outputSchema).toBe(outputSchema);
-    expect(registered[1]).not.toHaveProperty('config.outputSchema');
+    expect(withOutput.registered[0].config.outputSchema).toBe(outputSchema);
+    expect(without.registered[0]).not.toHaveProperty('config.outputSchema');
   });
 
   it('throws when a config names a tool no definition provides', () => {
@@ -87,11 +87,11 @@ describe('registerFromDefinitions', () => {
     // build rather than quietly drop it.
     const { registrar } = createRecordingRegistrar();
     const configs: ExternalToolConfigs = {
-      mesh_deny: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
+      session_start: { annotations: ToolAnnotationPresets.mutateUpdateLocal },
     };
 
     expect(() =>
-      registerFromDefinitions(registrar, [definition('mesh_list', 'List agents.', {})], configs)
-    ).toThrow(/mesh_deny/);
+      registerFromDefinitions(registrar, [definition('in_session_only', 'Other.', {})], configs)
+    ).toThrow(/session_start/);
   });
 });

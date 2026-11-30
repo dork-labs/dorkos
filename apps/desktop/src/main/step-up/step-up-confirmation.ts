@@ -77,8 +77,8 @@ function blockedLineOf(entry: unknown): string[] {
 
 interface ServerFailure {
   code?: unknown;
-  error?: unknown;
-  retryAfterSeconds?: unknown;
+  detail?: unknown;
+  retryAfterMs?: unknown;
   minLength?: unknown;
 }
 
@@ -150,10 +150,7 @@ export class StepUpConfirmation {
     const notes = Array.isArray(body?.notes)
       ? body.notes.filter((note): note is string => typeof note === 'string')
       : [];
-    // The named stale reason first (DOR-5086): a call with no stamp may get the older shape beside it.
-    const unavailable = UNAVAILABLE.find(
-      (value) => value === (body?.stale ?? body?.passwordUnavailable)
-    );
+    const unavailable = UNAVAILABLE.find((value) => value === body?.passwordUnavailable);
     const blockedLines =
       unavailable === 'extension-risk' && Array.isArray(body?.blockedBy)
         ? body.blockedBy.flatMap(blockedLineOf)
@@ -215,23 +212,23 @@ export class StepUpConfirmation {
   private answerFor(failure: ServerFailure): StepUpWindowAnswer {
     const { message } = readErrorBody(failure, 'That didn’t work. Try again.');
     switch (failure.code) {
-      case 'password-too-short':
+      case 'password_too_short':
         return {
           kind: 'too-short',
           minLength: typeof failure.minLength === 'number' ? failure.minLength : 8,
         };
-      case 'too-many-attempts':
+      case 'rate_limited':
         return {
           kind: 'retry',
           message,
-          ...(typeof failure.retryAfterSeconds === 'number'
-            ? { retryAfterSeconds: failure.retryAfterSeconds }
+          ...(typeof failure.retryAfterMs === 'number'
+            ? { retryAfterSeconds: Math.ceil(failure.retryAfterMs / 1000) }
             : {}),
         };
-      case 'wrong-password':
-      case 'new-password-invalid':
+      case 'wrong_password':
+      case 'invalid_request':
         return { kind: 'retry', message };
-      case 'different-request':
+      case 'precondition_failed':
         this.outcome = { kind: 'ask-again', reason: 'different-request' };
         return { kind: 'ended', message };
       case 'expired':

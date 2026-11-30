@@ -1,6 +1,7 @@
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { claudeApprovalTurn } from './approval-conformance.js';
+import { claudeCodeRestartDriver } from './restart-continue-driver.js';
 import {
   DOC_VISIBLE_TRIGGER,
   docBoundaryEntry,
@@ -615,6 +616,8 @@ runtimeConformance(
     ),
   {
     name: 'ClaudeCodeRuntime (mocked SDK) — AgentRuntime conformance',
+    // `turns-survive-restarts` §7.2; the real CLI's side is measured in §7.6 (T18).
+    restartContinueTurn: claudeCodeRestartDriver(mockedQuery, () => account.root),
     // The mocked SDK writes no JSONL transcript, so native history is [] here;
     // real-binary history round-trips are covered by integration smokes.
     approvalTurn: (runtime, id, content, probes) =>

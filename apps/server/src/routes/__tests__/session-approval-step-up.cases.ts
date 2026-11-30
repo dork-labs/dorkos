@@ -96,9 +96,9 @@ export function registerSessionApprovalStepUpCases(): void {
     });
     const approve = (remote: boolean | 'managed' = true, extra = {}) =>
       request(app(remote))
-        .post(`/api/sessions/${sessionId}/approve`)
+        .post(`/api/sessions/${sessionId}/answers`)
         .set('Origin', origin)
-        .send({ toolCallId: 'tool-one', ...extra });
+        .send({ kind: 'approve', toolCallId: 'tool-one', ...extra });
     const confirm = (id: string) =>
       request(app()).post(`/api/step-up/${id}/password`).set('Origin', origin).send({ password });
 
@@ -126,7 +126,7 @@ export function registerSessionApprovalStepUpCases(): void {
       const held = await approve(true, { alwaysAllow: true });
       expect(held.status).toBe(428);
       pending('tool-one', '{"command":"whoami"}');
-      expect((await confirm(held.body.heldActionId)).body.code).toBe('different-request');
+      expect((await confirm(held.body.heldActionId)).body.code).toBe('precondition_failed');
       expect(runtime.approveTool).not.toHaveBeenCalled();
     });
     it('holds remote Always allow and a batch before either runs', async () => {
@@ -134,15 +134,18 @@ export function registerSessionApprovalStepUpCases(): void {
       pending('tool-two');
       expect((await approve(true, { alwaysAllow: true })).status).toBe(428);
       const batch = await request(app())
-        .post(`/api/sessions/${sessionId}/batch-approve`)
+        .post(`/api/sessions/${sessionId}/answers`)
         .set('Origin', origin)
-        .send({ toolCallIds: ['tool-one', 'tool-two'] });
+        .send({ kind: 'approve-batch', toolCallIds: ['tool-one', 'tool-two'] });
       expect(batch.status).toBe(403);
-      expect(batch.body.code).toBe('APPROVALS_REQUIRE_SEPARATE_CONFIRMATION');
+      expect(batch.body).toMatchObject({
+        code: 'forbidden',
+        detail: 'Confirm each request separately.',
+      });
       const single = await request(app())
-        .post(`/api/sessions/${sessionId}/batch-approve`)
+        .post(`/api/sessions/${sessionId}/answers`)
         .set('Origin', origin)
-        .send({ toolCallIds: ['tool-one'] });
+        .send({ kind: 'approve-batch', toolCallIds: ['tool-one'] });
       expect(single.status).toBe(200);
       expect(runtime.approveTool).toHaveBeenCalledTimes(1);
     });
@@ -257,7 +260,7 @@ export function registerSessionApprovalStepUpCases(): void {
         expect(held.status).toBe(428);
         const scripted = await confirm(held.body.heldActionId);
         expect(scripted.status).toBe(409);
-        expect(scripted.body.code).toBe('extension-risk');
+        expect(scripted.body.code).toBe('extension_risk');
         expect(runtime.approveTool).not.toHaveBeenCalled();
       } finally {
         setStepUpExtensionRiskInputs(() => ({
@@ -309,8 +312,8 @@ export function registerSessionApprovalStepUpCases(): void {
       expect(
         (
           await request(app())
-            .post(`/api/sessions/${sessionId}/deny`)
-            .send({ toolCallId: 'tool-one' })
+            .post(`/api/sessions/${sessionId}/answers`)
+            .send({ kind: 'deny', toolCallId: 'tool-one' })
         ).status
       ).toBe(200);
       expect(runtime.approveTool).toHaveBeenCalledTimes(2);

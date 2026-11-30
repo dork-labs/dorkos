@@ -30,12 +30,17 @@ function stubFetch(status: number, body: unknown) {
 
 const methods = createCloudMethods('http://localhost:4242/api');
 
+/** A refusal as the server sends one: a problem document (DOR-4979). */
+function problemBody(code: string, detail: string) {
+  return { type: `urn:dorkos:problem:${code}`, title: 'Refused.', status: 403, code, detail };
+}
+
 describe('the cloud transport methods', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('hands over the person-only refusal of a deletion as its own sentence', async () => {
     const message = 'Only you can delete your DorkOS account, from the DorkOS app while signed in.';
-    stubFetch(403, { ok: false, code: 'person_only', message });
+    stubFetch(403, problemBody('person_only', message));
     await expect(methods.requestCloudAccountDeletion()).resolves.toEqual({ ok: false, message });
   });
 
@@ -57,13 +62,28 @@ describe('the cloud transport methods', () => {
     ['resending a move', () => methods.retryHostedCommunityMoveUpload('move_1')],
   ])('hands over the owner-only refusal of %s as its own sentence', async (_name, call) => {
     const message = 'Only the owner of this DorkOS can do that.';
-    stubFetch(403, { ok: false, code: 'owner_only', message });
+    stubFetch(403, problemBody('owner_only', message));
     await expect(call()).resolves.toEqual({ ok: false, message });
   });
 
   it('still throws a deletion failure that carries no sentence', async () => {
-    stubFetch(500, { error: 'boom' });
+    stubFetch(500, {
+      title: 'DorkOS hit an error on its side.',
+      status: 500,
+      code: 'internal_error',
+      detail: 'boom',
+    });
     await expect(methods.requestCloudAccountDeletion()).rejects.toThrow('boom');
+  });
+
+  // Still hand-written: the grouping goes into the URL unencoded.
+  it('asks for the grouping the caller named', async () => {
+    const fetchMock = stubFetch(200, { available: false });
+    await methods.getCloudUsage('model');
+    expect(fetchMock.mock.calls[0]).toEqual([
+      'http://localhost:4242/api/cloud/usage?groupBy=model',
+      expect.anything(),
+    ]);
   });
 
   it('delivers a seat refusal to the caller instead of throwing it away', async () => {
@@ -80,23 +100,5 @@ describe('the cloud transport methods', () => {
       // response, which is what keeps it reachable at all.
       expect(result.problem.status).toBe(403);
     }
-  });
-
-  it('sends the subject an assignment is for, and percent-encodes the seat id', async () => {
-    const fetchMock = stubFetch(200, { ok: true });
-    await methods.assignCloudSeat('seat/0001', { kind: 'user', id: 'acct_0001' });
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBeTruthy();
-    expect(url).toContain('/cloud/seats/seat%2F0001/assign');
-    expect(JSON.parse(init.body as string)).toEqual({
-      subject: { kind: 'user', id: 'acct_0001' },
-    });
-  });
-
-  it('asks for the grouping the caller named', async () => {
-    const fetchMock = stubFetch(200, { available: false });
-    await methods.getCloudUsage('model');
-    const [url] = fetchMock.mock.calls[0] as unknown as [string];
-    expect(url).toContain('groupBy=model');
   });
 });

@@ -12,17 +12,12 @@ import {
   DocResolveQuerySchema,
   DocResolveSchema,
 } from '@dorkos/shared/doc-links';
-import { ErrorResponseSchema } from '@dorkos/shared/schemas';
+import { problemResponse } from '../../core/openapi/problem-openapi.js';
 import { DOC_INDEX_LIMITS } from './doc-index.js';
 import { DOC_RESOLVE_LIMITS } from './doc-resolve.js';
 
-const error = (description: string) => ({
-  description,
-  content: { 'application/json': { schema: ErrorResponseSchema } },
-});
-
 /**
- * Register `GET /api/documents/index` and `GET /api/documents/resolve` on the OpenAPI registry.
+ * Register `GET /api/documents/index` and `GET /api/documents/lookup` on the OpenAPI registry.
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -41,7 +36,7 @@ export function registerDocLinksOpenApi(registry: OpenAPIRegistry): void {
       `stops at ${DOC_INDEX_LIMITS.maxDocs} docs, ${DOC_INDEX_LIMITS.maxFolders} folders, ` +
       `${DOC_INDEX_LIMITS.maxDepth} levels deep or ${DOC_INDEX_LIMITS.budgetMs} ms, and then ` +
       'answers `truncated: true`; a target the truncated list cannot place is asked about at ' +
-      '`/api/documents/resolve`. `root` is the space folder with symlinks resolved. Part of the ' +
+      '`/api/documents/lookup`. `root` is the space folder with symlinks resolved. Part of the ' +
       'Docs experiment (`docs.enabled`).',
     request: { query: DocIndexQuerySchema },
     responses: {
@@ -49,16 +44,19 @@ export function registerDocLinksOpenApi(registry: OpenAPIRegistry): void {
         description: 'The docs in the space',
         content: { 'application/json': { schema: DocIndexSchema } },
       },
-      400: error('`cwd` is missing, not absolute, or not an existing folder'),
-      403: error('`cwd` is outside the directory boundary'),
-      404: error('The `docs.enabled` experiment is off'),
-      500: error('The docs could not be listed'),
+      400: problemResponse(
+        '`invalid_request`: `cwd` is missing, not absolute, or not an existing folder'
+      ),
+      403: problemResponse('`outside_boundary`: `cwd` is outside the directory boundary'),
+      404: problemResponse('`not_found`: the `docs.enabled` experiment is off'),
+      500: problemResponse('`internal_error`: the docs could not be listed'),
     },
   });
 
   registry.registerPath({
     method: 'get',
-    path: '/api/documents/resolve',
+    path: '/api/documents/lookup',
+    operationId: 'documents.find_doc',
     tags: ['Docs'],
     summary: 'Find the doc a wiki-link target names',
     description:
@@ -75,10 +73,12 @@ export function registerDocLinksOpenApi(registry: OpenAPIRegistry): void {
         description: 'The doc, or null, and whether the whole space was looked through',
         content: { 'application/json': { schema: DocResolveSchema } },
       },
-      400: error('`cwd` or `target` is missing, or `cwd` is not an existing folder'),
-      403: error('`cwd` is outside the directory boundary'),
-      404: error('The `docs.enabled` experiment is off'),
-      500: error('The docs could not be looked through'),
+      400: problemResponse(
+        '`invalid_request`: `cwd` or `target` is missing, or `cwd` is not an existing folder'
+      ),
+      403: problemResponse('`outside_boundary`: `cwd` is outside the directory boundary'),
+      404: problemResponse('`not_found`: the `docs.enabled` experiment is off'),
+      500: problemResponse('`internal_error`: the docs could not be looked through'),
     },
   });
 }

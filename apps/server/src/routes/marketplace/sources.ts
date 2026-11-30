@@ -11,16 +11,19 @@ import {
   UnsupportedSourceUrlError,
 } from '../../services/marketplace/sources/source-url-policy.js';
 import {
-  describeLastFetch,
   fetchNewSourceListing,
   refreshSourceListing,
 } from '../../services/marketplace/sources/source-listing.js';
 import type { MarketplaceSource } from '../../services/marketplace/types.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { readQuery } from '../../http/request-query.js';
 import type { MarketplaceRouteDeps, MarketplaceRoutes } from '../marketplace.js';
 import type { MarketplaceContext, MarketplaceRouteContext } from './context.js';
 import { validationFailed } from './shared.js';
+import { unsupportedSourceProblem } from '../../services/marketplace/lib/error-problem.js';
+
+/** The refusal for a source name already in use. */
+const SOURCE_NAME_TAKEN = 'A package source with that name already exists. Pick another name.';
 import { runFrontDoorWrite } from '../front-door-step-up.js';
 
 /** Body schema for `POST /api/marketplace/sources`. */
@@ -30,6 +33,9 @@ export const AddSourceBodySchema = z.object({
   enabled: z.boolean().optional(),
 });
 
+/** Body schema for `POST /api/marketplace/sources/refreshes`: the one source to check now. */
+const RefreshSourceBodySchema = z.object({ name: z.string().min(1) }).strict();
+
 /**
  * Answer an add that was refused. An address DorkOS will not fetch from is
  * answered as the caller's input, naming the forms that do work; the address
@@ -38,18 +44,20 @@ export const AddSourceBodySchema = z.object({
  */
 function addRefused(c: MarketplaceContext, name: string, err: unknown): Response {
   if (err instanceof InvalidSourceNameError) {
-    return c.json({ error: err.message }, 400);
+    return problem(c, 'invalid_request', {
+      detail: "That name can't be used. Use letters, numbers, dots, dashes and underscores.",
+    });
   }
   if (err instanceof UnsupportedSourceUrlError) {
     logger.warn('[Marketplace] Refused an unsupported source address', { name, url: err.url });
-    return c.json({ error: err.message }, 400);
+    return sendProblem(c, unsupportedSourceProblem());
   }
   const message = err instanceof Error ? err.message : 'Failed to add marketplace source';
   if (message.includes('already exists')) {
-    return c.json({ error: message }, 409);
+    return problem(c, 'conflict', { detail: SOURCE_NAME_TAKEN });
   }
   logger.error('[Marketplace] Failed to add source', err);
-  return c.json({ error: 'Failed to add marketplace source' }, 500);
+  return problem(c, 'internal_error', { detail: "Couldn't add the package source. Try again." });
 }
 
 /**
@@ -66,25 +74,6 @@ export function mountSourceRoutes(
 ): void {
   const { sourceManager, cache, fetcher, updateFlow } = deps;
   const { refuseUntrustedSourceWrite } = ctx;
-
-  // GET /sources -- list configured marketplace sources
-  app.get('/sources', async (c) => {
-    try {
-      const sources = await sourceManager.list();
-      // How each source's last fetch went, from the record the fetcher keeps
-      // (DOR-2324), so a failed listing is still shown after a reload.
-      const listed = await Promise.all(
-        sources.map(async (source) => ({
-          ...source,
-          lastFetch: await describeLastFetch(cache, source.name),
-        }))
-      );
-      return c.json({ sources: listed });
-    } catch (err) {
-      logger.error('[Marketplace] Failed to list sources', err);
-      return c.json({ error: 'Failed to list marketplace sources' }, 500);
-    }
-  });
 
   // POST /sources -- add a new marketplace source (operator-only, DOR-502)
   app.post('/sources', async (c) => {
@@ -112,7 +101,7 @@ export function mountSourceRoutes(
     try {
       assertSupportedMarketplaceSourceUrl(input.source);
       if ((await sourceManager.get(input.name)) !== null) {
-        return c.json({ error: `Marketplace source '${input.name}' already exists` }, 409);
+        return problem(c, 'conflict', { detail: SOURCE_NAME_TAKEN });
       }
     } catch (err) {
       return addRefused(c, input.name, err);
@@ -143,21 +132,21 @@ export function mountSourceRoutes(
     });
   });
 
-  // A source name rides in the path or, from the app, in `?name=`. The query form
-  // exists because a name saved by an older DorkOS may hold a `/`, and Remote
-  // Access refuses an encoded `/` in a URL path (DOR-4212). Both forms run the
-  // same handler; the path form stays for the CLI and every name made today.
+  // A removed source's name rides in `?name=`, never the path: a name saved by an
+  // older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL
+  // path (DOR-4212).
   const sourceNameFromQuery = (c: MarketplaceContext): string | null => {
     const name = readQuery(c).name;
     return typeof name === 'string' && name !== '' ? name : null;
   };
 
-  // DELETE /sources/:name, DELETE /sources?name= -- remove a marketplace source
-  // (operator-only, DOR-502)
-  const removeSource = async (c: MarketplaceContext, name: string | null) => {
+  // DELETE /sources?name= -- remove a marketplace source (operator-only, DOR-502)
+  app.delete('/sources', async (c) => {
     const refused = refuseUntrustedSourceWrite(c, 'remove');
     if (refused) return refused;
-    if (name === null) return c.json({ error: 'Missing required parameter: name' }, 400);
+    const name = sourceNameFromQuery(c);
+    if (name === null)
+      return problem(c, 'invalid_request', { detail: 'Name the source to remove.' });
 
     let existed: boolean;
     try {
@@ -165,7 +154,9 @@ export function mountSourceRoutes(
       await sourceManager.remove(name);
     } catch (err) {
       logger.error(`[Marketplace] Failed to remove source ${name}`, err);
-      return c.json({ error: 'Failed to remove marketplace source' }, 500);
+      return problem(c, 'internal_error', {
+        detail: "Couldn't remove the package source. Try again.",
+      });
     }
     // Removing a name that was never a source changes nothing, and never names
     // a cache folder: the name is the caller's text, so `.` would otherwise be
@@ -182,18 +173,19 @@ export function mountSourceRoutes(
       logger.warn(`[Marketplace] Removed source ${name} but kept its listing`, err);
     }
     return c.body(null, 204);
-  };
-  app.delete('/sources', (c) => removeSource(c, sourceNameFromQuery(c)));
-  app.delete('/sources/:name', (c) => removeSource(c, c.req.param('name')));
+  });
 
-  // POST /sources/:name/refresh, POST /sources/refresh?name= -- force refetch of
-  // a source's marketplace.json
-  const refreshSource = async (c: MarketplaceContext, name: string | null) => {
-    if (name === null) return c.json({ error: 'Missing required parameter: name' }, 400);
+  // POST /sources/refreshes { name } -- force refetch of a source's
+  // marketplace.json. The name rides in the body, so a name saved by an older
+  // DorkOS that holds a `/` needs no second spelling (DOR-4212).
+  app.post('/sources/refreshes', async (c) => {
+    const parsed = RefreshSourceBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
+    if (!parsed.success) return validationFailed(c, parsed.error);
+    const { name } = parsed.data;
     try {
       const source = await sourceManager.get(name);
       if (!source) {
-        return c.json({ error: `Marketplace source '${name}' not found` }, 404);
+        return problem(c, 'not_found', { detail: 'There is no package source by that name.' });
       }
 
       // "Check now": an unreachable source answers with its last copy marked
@@ -205,10 +197,9 @@ export function mountSourceRoutes(
       return c.json(refreshed);
     } catch (err) {
       logger.error(`[Marketplace] Failed to refresh source ${name}`, err);
-      const message = err instanceof Error ? err.message : 'Failed to refresh marketplace source';
-      return c.json({ error: message }, 502);
+      return problem(c, 'upstream_unavailable', {
+        detail: "Couldn't fetch that source's listing, and none is saved. Try again.",
+      });
     }
-  };
-  app.post('/sources/refresh', (c) => refreshSource(c, sourceNameFromQuery(c)));
-  app.post('/sources/:name/refresh', (c) => refreshSource(c, c.req.param('name')));
+  });
 }

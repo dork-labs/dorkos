@@ -3,12 +3,11 @@
  * against a live `McpServer` instance: the external `/mcp` server and the
  * in-session `dorkos` tool server alike (see `index.ts` in this directory).
  *
- * Reuses `MeshCore` — the same dependency and the same `AgentManifest` shape
- * the `mesh_list`/`mesh_inspect` MCP tools already expose, so these resources add
- * a read surface, not new data: an
- * `AgentManifest` never carries a filesystem path (see
- * `packages/shared/src/mesh-schemas.ts`), so no cwd/project-path exposure is
- * introduced here beyond what `mesh_list`/`mesh_inspect` already return.
+ * Reuses `MeshCore` and the reader rule of the `mesh_list`/`mesh_inspect` MCP
+ * tools, so these resources add a read surface, not new data: an agent reading
+ * ANOTHER agent gets no persona, conventions, permissions, MCP servers,
+ * workspace or folder (DOR-5300, the registry's `forReader`, handed in through
+ * `coreReach`). The person, and an agent reading itself, get the whole manifest.
  *
  * @module services/core/mcp-resources/agent-resources
  */
@@ -16,7 +15,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { AgentManifestSchema } from '@dorkos/shared/mesh-schemas';
-import type { McpToolDeps } from '../../runtimes/claude-code/mcp-tools/types.js';
+import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
+import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 import {
   firstVar,
   jsonResourceContents,
@@ -38,7 +38,7 @@ const AgentListResourceSchema = z.object({
 });
 
 /** Guard that returns the injected `MeshCore` or throws a clear "not available" error. */
-function requireMeshCore(deps: McpToolDeps): NonNullable<McpToolDeps['meshCore']> {
+function requireMeshCore(deps: AgentToolDeps): NonNullable<AgentToolDeps['meshCore']> {
   if (!deps.meshCore) {
     resourceUnavailable('The agent directory is off, so agent resources are unavailable.');
   }
@@ -46,28 +46,49 @@ function requireMeshCore(deps: McpToolDeps): NonNullable<McpToolDeps['meshCore']
 }
 
 /**
+ * What `caller` may read of each agent, by the registry's own rule. An agent
+ * asking with no reader wired is refused: unwired never answers whole.
+ */
+async function readerFor(
+  deps: AgentToolDeps,
+  mesh: NonNullable<AgentToolDeps['meshCore']>,
+  caller: PageCaller
+): Promise<<T extends { id?: string }>(agent: T) => T> {
+  if (!caller.identity && caller.agentIdentityPresented !== true) return (agent) => agent;
+  if (!deps.coreReach) resourceUnavailable('The agent directory has no reader wired.');
+  return deps.coreReach.forReader({ meshCore: mesh }, caller);
+}
+
+/**
  * Register `dorkos://agents` and `dorkos://agents/{id}` against `server`.
  *
  * @param server - The `McpServer` instance to register resources against.
  * @param deps - Shared MCP tool dependencies.
+ * @param caller - Who reads through this server: the session's agent in-session,
+ *   the request's caller on `/mcp`; the person when absent.
  */
-export function registerAgentResources(server: McpServer, deps: McpToolDeps): void {
+export function registerAgentResources(
+  server: McpServer,
+  deps: AgentToolDeps,
+  caller: PageCaller = {}
+): void {
   server.registerResource(
     'agents',
     'dorkos://agents',
     {
       title: 'Agents',
       description:
-        'Every agent in the agent directory — the same manifests the mesh_list tool returns.',
+        'Every agent in the agent directory, as mesh_list returns them: another agent’s private fields left out.',
       mimeType: 'application/json',
     },
     async () => {
       const mesh = requireMeshCore(deps);
-      const agents = mesh.list();
-      return jsonResourceContents(
-        'dorkos://agents',
-        AgentListResourceSchema.parse({ agents, count: agents.length })
-      );
+      const readable = await readerFor(deps, mesh, caller);
+      const all = mesh.list();
+      // Parsed before it is filtered: parsing after would fill a left-out
+      // field back in with its default.
+      const { agents, count } = AgentListResourceSchema.parse({ agents: all, count: all.length });
+      return jsonResourceContents('dorkos://agents', { agents: agents.map(readable), count });
     }
   );
 
@@ -78,7 +99,8 @@ export function registerAgentResources(server: McpServer, deps: McpToolDeps): vo
     new ResourceTemplate('dorkos://agents/{id}', { list: undefined }),
     {
       title: 'Agent',
-      description: 'A single agent manifest (.dork/agent.json content) by agent ULID.',
+      description:
+        'One agent manifest (.dork/agent.json) by agent ULID; another agent’s private fields left out.',
       mimeType: 'application/json',
     },
     async (uri, { id }) => {
@@ -86,7 +108,8 @@ export function registerAgentResources(server: McpServer, deps: McpToolDeps): vo
       const agentId = firstVar(id);
       const agent = mesh.get(agentId);
       if (!agent) resourceNotFound(`Agent not found: ${agentId}`);
-      return jsonResourceContents(uri.toString(), AgentManifestSchema.parse(agent));
+      const readable = await readerFor(deps, mesh, caller);
+      return jsonResourceContents(uri.toString(), readable(AgentManifestSchema.parse(agent)));
     }
   );
 }

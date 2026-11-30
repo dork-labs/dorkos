@@ -13,6 +13,7 @@
  * @module shared/canvas-doc-routes
  */
 import { z } from 'zod';
+import { nextCursorOutput } from './paging.js';
 import {
   CanvasChannelEventPatternSchema,
   CanvasChannelRouteSchema,
@@ -150,14 +151,14 @@ export const CanvasDocRouteReviewSchema = z
 /** One reviewed route approval. */
 export type CanvasDocRouteReview = z.infer<typeof CanvasDocRouteReviewSchema>;
 
-/** `POST /api/canvas/docs/:id/routes/:routeId/approve` body: what was reviewed, echoed. */
+/** `PUT /api/canvas/docs/:id/routes/:routeId/grant` body: what was reviewed, echoed. */
 export const CanvasDocRouteApproveRequestSchema = z
   .object({ expiresAt: TimestampSchema, reviewHash: CanvasDocRouteReviewSchema.shape.reviewHash })
   .strict();
 /** A person's approval of one reviewed route. */
 export type CanvasDocRouteApproveRequest = z.infer<typeof CanvasDocRouteApproveRequestSchema>;
 
-/** `POST /api/canvas/docs/:id/routes/:routeId/revoke` body: empty, the route is the subject. */
+/** `DELETE /api/canvas/docs/:id/routes/:routeId/grant` body: empty, the route is the subject. */
 export const CanvasDocRouteRevokeRequestSchema = z.object({}).strict();
 /** A person turning a route off, every grant it holds at once. */
 export type CanvasDocRouteRevokeRequest = z.infer<typeof CanvasDocRouteRevokeRequestSchema>;
@@ -229,12 +230,24 @@ export const CanvasDocWorkItemSchema = z
 /** One piece of work to review. */
 export type CanvasDocWorkItem = z.infer<typeof CanvasDocWorkItemSchema>;
 
-/** `GET /api/canvas/docs/:id/work`: the work waiting on a person, oldest first. */
+/** Every piece of work on one document a person should look at, oldest first. */
 export const CanvasDocWorkSchema = z
-  .object({ documentId: IdentifierSchema, items: z.array(CanvasDocWorkItemSchema).max(50) })
+  .object({ documentId: IdentifierSchema, items: z.array(CanvasDocWorkItemSchema) })
   .strict();
 /** Every piece of work on one document a person should look at. */
 export type CanvasDocWork = z.infer<typeof CanvasDocWorkSchema>;
+
+/** The most items one page of a document's work holds. */
+export const CANVAS_DOC_WORK_PAGE_MAX = 50;
+
+/** `GET /api/canvas/docs/:id/work`: one page of the work waiting on a person (DOR-4982). */
+export const CanvasDocWorkPageSchema = z
+  .object({
+    documentId: IdentifierSchema,
+    items: z.array(CanvasDocWorkItemSchema).max(CANVAS_DOC_WORK_PAGE_MAX),
+    nextCursor: nextCursorOutput,
+  })
+  .strict();
 
 /**
  * `POST /api/canvas/docs/:id/work/:batchId/replay` body. In-doubt work runs again
@@ -246,10 +259,12 @@ export const CanvasDocWorkReplayRequestSchema = z
 /** A person asking for one piece of work to run again. */
 export type CanvasDocWorkReplayRequest = z.infer<typeof CanvasDocWorkReplayRequestSchema>;
 
-/** `POST /api/canvas/docs/:id/work/:batchId/clear` body: empty, the work is the subject. */
-export const CanvasDocWorkClearRequestSchema = z.object({}).strict();
+/** `PATCH /api/canvas/docs/:id/work/:batchId` body: the one status a person may set. */
+export const CanvasDocWorkSetAsideRequestSchema = z
+  .object({ status: z.literal('set-aside') })
+  .strict();
 /** A person setting one piece of work aside without running it. */
-export type CanvasDocWorkClearRequest = z.infer<typeof CanvasDocWorkClearRequestSchema>;
+export type CanvasDocWorkSetAsideRequest = z.infer<typeof CanvasDocWorkSetAsideRequestSchema>;
 
 /** What a replay or clear did. `nextBatchId` is the new work a replay queued. */
 export const CanvasDocWorkChangeSchema = z

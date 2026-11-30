@@ -91,9 +91,19 @@ import {
   type McpReservedNamePayloads,
 } from '../mesh/global-mcp/global-mcp-reserved-name-notice.js';
 import {
+  PROGRAM_CARRIED_OVER_ENTRIES,
+  type ProgramCarriedOverPayloads,
+} from './emitters/program-carried-over.js';
+import {
   EXTENSION_STOPPED_ENTRIES,
   type ExtensionStoppedPayloads,
 } from '../extensions/isolation/notices/extension-stopped-notice.js';
+import {
+  RESTART_NOTICE_ENTRIES,
+  WORK_NOT_STARTED_ENTRIES,
+  type RestartNoticePayloads,
+  type WorkNotStartedPayloads,
+} from '../runs/effects/notice-kinds.js';
 
 /** The payloads of every declared kind, joined into `NotificationPayloads`. */
 export interface DeclaredPayloads
@@ -114,7 +124,10 @@ export interface DeclaredPayloads
     McpReservedNamePayloads,
     TodoChangePayloads,
     FolderRulesTooLongPayloads,
+    ProgramCarriedOverPayloads,
     ExtensionStoppedPayloads,
+    WorkNotStartedPayloads,
+    RestartNoticePayloads,
     SpendingPayloads {}
 
 /** Every declared entry, spread into the registry's `ENTRIES`. */
@@ -135,7 +148,10 @@ export const DECLARED_ENTRIES = {
   ...MCP_RESERVED_NAME_ENTRIES,
   ...TODO_CHANGE_ENTRIES,
   ...FOLDER_RULES_TOO_LONG_ENTRIES,
+  ...PROGRAM_CARRIED_OVER_ENTRIES,
   ...EXTENSION_STOPPED_ENTRIES,
+  ...WORK_NOT_STARTED_ENTRIES,
+  ...RESTART_NOTICE_ENTRIES,
   ...SPENDING_ENTRIES,
 };
 
@@ -162,6 +178,9 @@ export const DECLARED_WIRED_KINDS = [
   'mcp-server.reserved_name',
   'todo.changed',
   'agent.folder_rules_too_long',
+  'program.carried_over',
   'extension.stopped',
+  'extension.work_not_started',
+  'turn.restarted',
   ...SPENDING_NOTIFICATION_KINDS,
 ] as const;

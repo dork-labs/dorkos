@@ -1,8 +1,9 @@
 /**
  * Shape routes (DOR-355, spec §9) — list, apply, and fork installed Shapes.
  *
- * - `GET  /api/shapes` — installed Shapes (name, displayName, active flag, lineage).
- * - `POST /api/shapes/:name/apply` — apply a Shape; returns the exact §5 value
+ * - `GET  /api/shapes` — installed Shapes (name, displayName, active flag, lineage),
+ *   a page at a time, A to Z by name as the list always came (DOR-4982).
+ * - `POST /api/shapes/:name/applications` — apply a Shape; returns the exact §5 value
  *   `{ ok, applied, warnings[], offeredAgents[] }` so the client restores the
  *   chrome (`applied.layout`) without a second fetch.
  * - `POST /api/shapes/:name/fork` — fork a Shape (body
@@ -30,8 +31,9 @@ import { ZodError } from 'zod';
 import { ForkShapeRequestSchema } from '@dorkos/shared/schemas';
 import { readCallerAuthority } from '../lib/caller-authority.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody, validationProblem } from '@dorkos/http-kit';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
+import { gateResponse } from './capability-refusals.js';
 import { APPROVAL_TOKEN_HEADER, trustedCaller } from '../services/core/capabilities/index.js';
 import {
   enforceCapabilityTier,
@@ -46,6 +48,8 @@ import {
 import { forkShape, ShapeForkConflictError, type ForkShapeDeps } from '../services/shapes/fork.js';
 import { listInstalledShapes } from '../services/shapes/shape-services.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
+import { answerPage } from '../lib/paging/hand-route-page.js';
+import { listPosition } from '../lib/paging/keyset-page.js';
 
 /** Constructor dependencies for {@link createShapesRoutes}. */
 export interface ShapesRouterDeps {
@@ -77,10 +81,14 @@ const SHAPE_NAME_RE = /^[a-z][a-z0-9-]*$/;
  */
 function refuseNonSlug(c: Context<ApiEnv>, name: string): Response | null {
   if (SHAPE_NAME_RE.test(name)) return null;
-  return c.json(
-    { error: `Invalid Shape name '${name}' — must be a kebab-case slug (a-z, 0-9, -)` },
-    400
-  );
+  return problem(c, 'invalid_request', {
+    detail: `'${name}' isn’t a Shape name. Use lowercase letters, digits and dashes.`,
+  });
+}
+
+/** The answer for a Shape that is not installed. */
+function notInstalled(c: Context<ApiEnv>, name: string): Response {
+  return problem(c, 'not_found', { detail: `No Shape called '${name}' is installed.` });
 }
 
 /**
@@ -196,29 +204,25 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
     });
   };
 
-  /**
-   * Turn a non-`allowed` gate decision into this router's HTTP answer: `202` when
-   * a person has been asked and the caller should retry with the token, `403`
-   * when no retry can change the answer.
-   *
-   * @param c - The request being answered.
-   * @param decision - The refusing decision to render.
-   * @returns The response.
-   */
-  const gateResponse = (
-    c: Context<ApiEnv>,
-    decision: Exclude<TierEnforcementDecision, { outcome: 'allowed' }>
-  ): Response => c.json(decision.payload, decision.outcome === 'approval_required' ? 202 : 403);
-
   // GET /api/shapes — installed Shapes, active flag resolved from config.
-  router.get('/', async (c) => {
-    const active = deps.applyDeps.configStore.getShapePrefs().active;
-    const shapes = await listInstalledShapes(deps.dorkHome, active);
-    return c.json({ shapes });
-  });
+  // Every reader sees the same Shapes, so the cursor is plain. The key is each
+  // Shape's place in the A-to-Z list, so every page read in turn keeps that order.
+  router.get('/', (c) =>
+    answerPage(c, {
+      list: 'shapes',
+      noun: 'shapes',
+      read: async () => {
+        const active = deps.applyDeps.configStore.getShapePrefs().active;
+        const shapes = await listInstalledShapes(deps.dorkHome, active);
+        return shapes.map((shape, index) => ({ shape, index }));
+      },
+      keyOf: ({ shape, index }) => [listPosition(index), shape.name],
+      show: ({ shape }) => shape,
+    })
+  );
 
-  // POST /api/shapes/:name/apply — apply a Shape. Only "not installed" is fatal.
-  router.post('/:name/apply', async (c) => {
+  // POST /api/shapes/:name/applications — apply a Shape. Only "not installed" is fatal.
+  router.post('/:name/applications', async (c) => {
     const name = c.req.param('name');
     const malformed = refuseNonSlug(c, name);
     if (malformed) return malformed;
@@ -231,9 +235,7 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
         const result = await applyShape(name, deps.applyDeps);
         return c.json(result);
       } catch (err) {
-        if (err instanceof ShapeNotInstalledError) {
-          return c.json({ error: err.message }, 404);
-        }
+        if (err instanceof ShapeNotInstalledError) return notInstalled(c, name);
         throw err;
       }
     };
@@ -242,7 +244,7 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
     if (!person) return apply();
     // A Shape that is not installed is answered before anyone is asked.
     if (!(await deps.applyDeps.manifestResolver.resolve(name))) {
-      return c.json({ error: new ShapeNotInstalledError(name).message }, 404);
+      return notInstalled(c, name);
     }
     // Applying one turns on its extensions and schedules, so the owner
     // confirms it's them first (DOR-4355).
@@ -274,17 +276,19 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
       const result = await forkShape(name, body, deps.forkDeps);
       return c.json(result, 201);
     } catch (err) {
-      if (err instanceof ShapeNotInstalledError) {
-        return c.json({ error: err.message }, 404);
-      }
+      if (err instanceof ShapeNotInstalledError) return notInstalled(c, name);
       if (err instanceof ShapeForkConflictError) {
-        return c.json({ error: err.message }, 409);
+        return problem(c, 'conflict', {
+          detail: 'That name is taken or matches the source Shape. Pick another name.',
+        });
       }
       // Belt: the fork re-validates the forked manifest through the marketplace
       // union. A refused manifest is a client-visible input problem, not a
       // server fault — surface it as a 400.
       if (err instanceof ZodError) {
-        return c.json({ error: `Forked manifest failed validation: ${err.message}` }, 400);
+        return problem(c, 'invalid_request', {
+          detail: 'The forked Shape’s manifest isn’t valid.',
+        });
       }
       throw err;
     }

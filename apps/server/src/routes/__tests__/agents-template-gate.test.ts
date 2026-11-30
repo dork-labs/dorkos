@@ -1,5 +1,5 @@
 /**
- * `POST /api/agents/create` with a template (DOR-2325): the exploit is an
+ * `POST /api/agents` with a template (DOR-2325): the exploit is an
  * agent creating another agent from a template whose `.claude/settings.json`
  * hooks then run in the new agent's sessions, with nobody having seen them.
  * An agent now gets an approval card, bound to the template's bytes; a person
@@ -122,7 +122,7 @@ afterEach(async () => {
 
 const create = (body: Record<string, unknown>) =>
   request(testServer.server)
-    .post('/api/agents/create')
+    .post('/api/agents')
     .send({ name: 'minion', template: 'github:someone/tpl', ...body });
 
 describe('an agent creating from a built-in template under Trusted (§5.10)', () => {
@@ -248,7 +248,8 @@ describe('an agent creating from a template (the exploit)', () => {
     const res = await create({});
 
     expect(res.status).toBe(403);
-    expect(res.body.error).toContain('template brings too much to show');
+    expect(res.body.code).toBe('declined');
+    expect(res.body.detail).toContain('template brings too much to show');
     expect(approvals.listPending()).toEqual([]);
     expect(await exists(path.join(agentsHome, 'minion'))).toBe(false);
   });
@@ -268,7 +269,7 @@ describe('a person creating from their own template', () => {
 
     expect(shown.status).toBe(409);
     expect(shown.body).toMatchObject({
-      code: 'template_needs_review',
+      code: 'needs_review',
       template: {
         contentHash: expect.stringMatching(/^sha256:/),
         findings: [expect.objectContaining({ path: '.claude/settings.json' })],
@@ -294,8 +295,10 @@ describe('template download outcomes (moved from the mocked-fs suite)', () => {
     templateFiles.fail = new Error('clone failed');
     const res = await create({});
     expect(res.status).toBe(500);
-    expect(res.body.error).toContain('Template download failed');
-    expect(res.body.error).toContain('clone failed');
+    // A fixed sentence: the download's own words go to the log, never the answer.
+    expect(res.body.code).toBe('internal_error');
+    expect(res.body.detail).toBe('The template couldn’t be downloaded. Try again.');
+    expect(JSON.stringify(res.body)).not.toContain('clone failed');
     expect(await exists(path.join(agentsHome, 'minion'))).toBe(false);
   });
 
@@ -332,7 +335,7 @@ describe('template download outcomes (moved from the mocked-fs suite)', () => {
     await fs.writeFile(path.join(existing, '.dork', 'agent.json'), '{"name":"taken"}');
 
     const res = await request(testServer.server)
-      .post('/api/agents/create')
+      .post('/api/agents')
       .send({ name: 'taken', directory: existing, skipTemplateDownload: true });
 
     expect(res.status).toBe(409);
@@ -342,7 +345,7 @@ describe('template download outcomes (moved from the mocked-fs suite)', () => {
   });
 
   it('carries no template metadata when no template was used', async () => {
-    const res = await request(testServer.server).post('/api/agents/create').send({ name: 'plain' });
+    const res = await request(testServer.server).post('/api/agents').send({ name: 'plain' });
     expect(res.status).toBe(201);
     expect(res.body._meta).toBeUndefined();
   });

@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+// A launch reads the rooms folder through the agent facts port, wired as boot does.
+import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import {
   eq,
   sessionBirthAllocations,
@@ -27,6 +29,7 @@ import {
 } from '../../services/session/message-queue-store.js';
 import { disposeProjector } from '../../services/session/session-state-projector.js';
 import { createSessionLocationsRoutes } from '../session-locations.js';
+import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import { createSessionRoutes } from '../sessions.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
@@ -64,8 +67,14 @@ const harness = frontDoorStepUpHarness(() => {
   runtimeRegistry.setDefault('opencode');
   setMessageQueueStore(new MessageQueueStore(db));
   return [
-    { path: '/api/session-locations', routes: createSessionLocationsRoutes(db, { mintChatId }) },
-    { path: '/api/sessions', routes: createSessionRoutes({ personBirthDb: db }) },
+    {
+      path: '/api/session-locations',
+      routes: createSessionLocationsRoutes(sessionLocationStore(db), { mintChatId }),
+    },
+    {
+      path: '/api/sessions',
+      routes: createSessionRoutes({ personBirth: sessionLocationStore(db) }),
+    },
   ];
 });
 
@@ -311,7 +320,7 @@ it('preserves the winning allocation and refuses inaccessible saved folders', as
   mintChatId.mockReturnValueOnce(winner);
   const refused = await allocate(ref);
   expect(refused.status).toBe(409);
-  expect(refused.body).toMatchObject({ code: 'SESSION_ID_CONFLICT' });
+  expect(refused.body).toMatchObject({ code: 'conflict' });
   expect(refused.body).not.toHaveProperty('sessionId');
   expect(mintChatId).toHaveBeenCalledTimes(1);
   expect(allocations()).toEqual(before);

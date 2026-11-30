@@ -49,7 +49,7 @@ import { resetStagedContextStore } from '../staged-context-store.js';
 import { agents } from '@dorkos/db';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { createRoomSubsystem, setRoomService } from '../../rooms/index.js';
-import { createSessionRoomTurnRunner } from '../../rooms/room-turn-runner.js';
+import { directRoomRunner, directRoomTurnLine } from '../../rooms/__tests__/room-door.fixture.js';
 import type { RoomTurnRequest, RoomTurnRunner } from '../../rooms/room-trigger.js';
 
 /**
@@ -504,6 +504,7 @@ export async function driveQueueDurability(
       },
     ]);
     await dispatchMessage({
+      origin: { kind: 'interactive' },
       sessionId: failSession,
       clientId: 'c3',
       content: 'a turn that will fail',
@@ -512,6 +513,7 @@ export async function driveQueueDurability(
       runtime,
     });
     await dispatchMessage({
+      origin: { kind: 'interactive' },
       sessionId: failSession,
       clientId: 'c3',
       content: 'queued behind the failure',
@@ -551,6 +553,7 @@ export async function driveQueueDurability(
     ]);
     const projector = getOrCreateProjector(interactionSession, cwd);
     await dispatchMessage({
+      origin: { kind: 'interactive' },
       sessionId: interactionSession,
       clientId: 'c3',
       content: 'runs something that asks',
@@ -559,6 +562,7 @@ export async function driveQueueDurability(
       runtime: runtime2,
     });
     await dispatchMessage({
+      origin: { kind: 'interactive' },
       sessionId: interactionSession,
       clientId: 'c3',
       content: 'queued behind the approval',
@@ -695,7 +699,8 @@ export async function driveRoomCanvasTurn(
 
   /** Every turn the room asked for, with the context it was described with. */
   const dispatched: RoomTurnRequest[] = [];
-  const real = createSessionRoomTurnRunner();
+  // The room's turns start through the turn port (T10a), here straight onto the room launch.
+  const real = directRoomRunner();
   const watched: RoomTurnRunner = {
     run: (request) => {
       dispatched.push(request);
@@ -718,6 +723,9 @@ export async function driveRoomCanvasTurn(
 
   const subsystem = createRoomSubsystem({ db, turns: watched });
   setRoomService(subsystem.service);
+  // A room's trigger is a waiting run the turn port lets go (T10b).
+  const line = directRoomTurnLine(db);
+  line.connect(subsystem.service);
   const human = subsystem.authors.localHuman().id;
   const room = subsystem.service.createRoom(
     {
@@ -770,6 +778,7 @@ export async function driveRoomCanvasTurn(
       canvasEntries,
     };
   } finally {
+    line.dispose();
     setSessionEventStore(undefined);
     setMessageQueueStore(undefined);
   }

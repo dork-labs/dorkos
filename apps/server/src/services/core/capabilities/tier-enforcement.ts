@@ -155,6 +155,7 @@ import {
 } from './approval-wording.js';
 import type { SpendAsk } from './spend-permission.js';
 import { describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
+import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
 
 export { describeGatedAttempt };
 
@@ -189,6 +190,11 @@ export interface GatedAction {
   id: string;
   /** Human-facing title, as the operator's approval card shows it. */
   title: string;
+  /**
+   * The capability's own id, when it is gated by an older one
+   * (`declarations/gate-action.ts`): bound into the approval beside {@link id}.
+   */
+  boundCapabilityId?: string;
   /**
    * Where the action came from, when a running extension contributed it
    * (DOR-2685). Its title is then the extension author's text, and the card
@@ -422,6 +428,15 @@ export type TierEnforcementDecision =
   | { outcome: 'allowed'; approval?: GrantedApproval }
   | { outcome: 'approval_required'; payload: ApprovalRequiredPayload }
   | { outcome: 'denied'; payload: TierDeniedPayload };
+
+/**
+ * What {@link authorizeCapability} decides: the tier gate's decision, or the member
+ * gate's refusal (spec `member-checks` §7.1), which the route answers as the
+ * capability's own refusal (`403 forbidden` with its sentence).
+ */
+export type AuthorizeDecision =
+  | TierEnforcementDecision
+  | { outcome: 'member_refused'; payload: { readonly error: string; readonly code: string } };
 
 /**
  * A destructive call an Allowed permission allowed without asking
@@ -820,7 +835,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       capabilityId: action.id,
       // A described change is part of what is approved: the same input against
       // different state is a different change, and must not spend this token.
-      inputHash: hashApprovalInput(change === undefined ? input : { input, change }),
+      inputHash: hashApprovalInput(approvalBindingInput(action, input, change)),
       ...(connectorAuthority ? { authorityBindingDigest: connectorAuthority.digest } : {}),
     };
   } catch (err) {
@@ -1077,8 +1092,9 @@ export async function authorizeCapability(
   input: unknown,
   context: CapabilityInvocationContext,
   options: { change?: string } = {}
-): Promise<TierEnforcementDecision> {
-  const capability = registry.get(id);
+): Promise<AuthorizeDecision> {
+  // Decided as the gate decides it: a moved tool by its old name (C9a).
+  const capability = gateViewOf(registry.get(id));
   if (!capability) {
     throw new Error(`Capability registry: no capability registered for id "${id}".`);
   }
@@ -1102,6 +1118,10 @@ export async function authorizeCapability(
         `made; these cannot both hold.`
     );
   }
+  // The member gate, as `registry.invoke` runs it: once, for every caller, trusted
+  // callers included, before the tier gate (spec `member-checks` §7.1).
+  const member = registry.memberGateFor(id, input, context);
+  if (member && !member.allowed) return { outcome: 'member_refused', payload: member.refusal };
   // A trusted caller has already proved it may decide the approval this gate
   // would ask for, so asking is redundant — see `trusted-caller.ts`. Checked by
   // `instanceof`, never truthiness: a JSON round-trip of a real marker is a

@@ -35,21 +35,29 @@ const ID = 'not-a-real-id';
 /** The routes an agent could use to approve its own work or widen its power. */
 const PERSON_WRITES: readonly PersonWrite[] = [
   // Deciding an approval, including a standing yes.
-  { method: 'POST', path: `/api/approvals/${ID}/grant`, body: { answer: 'always' } },
-  { method: 'POST', path: `/api/approvals/${ID}/deny`, body: {} },
+  { method: 'POST', path: `/api/approvals/${ID}/decision`, body: { answer: 'always' } },
+  { method: 'POST', path: `/api/approvals/${ID}/decision`, body: { answer: 'deny' } },
   { method: 'POST', path: `/api/approvals/${ID}/dismiss-suggestion`, body: {} },
   // Answering a chat's waiting tool call or question.
-  { method: 'POST', path: `/api/sessions/${ID}/approve`, body: { toolCallId: 't' } },
-  { method: 'POST', path: `/api/sessions/${ID}/deny`, body: { toolCallId: 't' } },
-  { method: 'POST', path: `/api/sessions/${ID}/submit-answers`, body: { toolCallId: 't' } },
+  {
+    method: 'POST',
+    path: `/api/sessions/${ID}/answers`,
+    body: { kind: 'approve', toolCallId: 't' },
+  },
+  { method: 'POST', path: `/api/sessions/${ID}/answers`, body: { kind: 'deny', toolCallId: 't' } },
+  {
+    method: 'POST',
+    path: `/api/sessions/${ID}/answers`,
+    body: { kind: 'answer', toolCallId: 't' },
+  },
   // Raising what agents may do.
   { method: 'PUT', path: '/api/permissions/preset', body: { preset: 'trusted' } },
   { method: 'PATCH', path: '/api/permissions/defaults', body: {} },
-  { method: 'POST', path: `/api/permissions/history/${ID}/undo`, body: {} },
+  { method: 'POST', path: `/api/permissions/history/${ID}/reversal`, body: {} },
   { method: 'PATCH', path: `/api/agents/${ID}/permissions`, body: {} },
   // Letting code into the server.
-  { method: 'POST', path: `/api/extensions/${ID}/approve`, body: {} },
-  { method: 'POST', path: `/api/extensions/${ID}/enable`, body: {} },
+  { method: 'PUT', path: `/api/extensions/${ID}/run-approval`, body: {} },
+  { method: 'PUT', path: `/api/extensions/${ID}/enabled`, body: {} },
   { method: 'POST', path: '/api/extensions/trusted-sources', body: { source: 'x' } },
   // Granting itself an outside account.
   { method: 'POST', path: `/api/connectors/reviews/${ID}/decision`, body: { decision: 'approve' } },
@@ -59,7 +67,7 @@ const PERSON_WRITES: readonly PersonWrite[] = [
     body: { decision: 'approve' },
   },
   // Confirming a Claude sign-in, and the lists DorkOS must never use (DOR-3245).
-  { method: 'POST', path: `/api/runtimes/claude-code/signins/${ID}/accept`, body: {} },
+  { method: 'PUT', path: `/api/runtimes/claude-code/signins/${ID}/confirmation`, body: {} },
   {
     method: 'POST',
     path: '/api/runtimes/claude-code/signins/organizations',
@@ -332,10 +340,10 @@ describe('contract: the person-only routes at this computer, with an owner', () 
       );
       const res = await send(add, headers);
       expect(res.status).toBe(403);
-      expect(res.json).toEqual({
-        error:
-          'Adding a marketplace needs you signed in. In the DorkOS app, open Marketplace sources and click Add marketplace source.',
-        code: 'marketplace_source_needs_app',
+      expect(res.json).toMatchObject({
+        status: 403,
+        code: 'person_only',
+        detail: "Adding a source needs you signed in. Add it in the app's Marketplace sources.",
       });
     });
 
@@ -343,7 +351,7 @@ describe('contract: the person-only routes at this computer, with an owner', () 
       const asked = await send(add, { origin: server!.baseUrl, 'x-client-id': 'window-1' });
       expect(asked.json.code).toBe(PERSON_SESSION_REQUIRED_CODE);
       const owner = await send(add, { origin: server!.baseUrl, ...person });
-      expect(owner.json.code).not.toBe('marketplace_source_needs_app');
+      expect(owner.json.code).not.toBe('person_only');
       expect(owner.json.code).not.toBe(PERSON_SESSION_REQUIRED_CODE);
     });
   });
@@ -358,8 +366,8 @@ describe('contract: the person-only routes at this computer, with an owner', () 
         { authorization: `Bearer ${apiKey}` }
       );
       expect(res.status).toBe(403);
-      expect(res.json.error).toBe('Only a person can change those settings');
-      expect(['operator_only_config', 'operator_cookie_required']).toContain(res.json.code);
+      expect(res.json.detail).toEqual(expect.any(String));
+      expect(res.json.code).toBe('person_only');
       expect(readFileSync(configFile()).equals(before)).toBe(true);
     });
 

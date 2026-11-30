@@ -34,19 +34,20 @@ import {
   type TranscriptPage,
 } from '@dorkos/shared/audit-schemas';
 import { RunningChatsResponseSchema } from '@dorkos/shared/running-chats';
+import { type CapabilityInvocationContext } from '../core/capabilities/index.js';
 import {
   CapabilityToolError,
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityInvocationContext,
-} from '../core/capabilities/index.js';
+} from '../core/capabilities/capability-definition.js';
 import {
   listRunningChats,
   runningChatsHandOutsideWords,
   type RunningChatSources,
-} from '../session/running-chats/running-chats.js';
+} from '../session/chat-messages/screen/running-chats.js';
 import { markCallerTurnOutsider } from '../core/capabilities/mark-caller-turn.js';
+import type { MeshCore } from '@dorkos/mesh';
 import type { AuditLog } from './audit-log.js';
 import type { AccountIds } from './account-ids.js';
 import { isPlainSessionId } from './plain-session-id.js';
@@ -79,6 +80,8 @@ declare module '../core/capabilities/capability-definition.js' {
         sessionId: string,
         page: { offset: number; limit: number }
       ) => Promise<TranscriptPage | undefined>;
+      /** The agent roster `running_chats` lists, read per call; none when the mesh did not start. */
+      roster?: () => Pick<MeshCore, 'listWithPaths'> | undefined;
       /** Where `running_chats` reads live chats; the server's own projectors when absent. */
       runningChatSources?: RunningChatSources;
     };
@@ -113,7 +116,7 @@ function requireAuditDeps(deps: CapabilityDeps): AuditDeps {
  * @param context - The invocation context.
  */
 export function readerFor(
-  audit: AuditDeps,
+  audit: Pick<AuditDeps, 'accounts'>,
   context: CapabilityInvocationContext | undefined
 ): AuditReader {
   if (context?.identity) {
@@ -177,7 +180,7 @@ export const auditDomain: CapabilityDomain = {
       output: AuditVerifyResultSchema,
       surfaces: {
         mcp: { toolName: 'audit_verify', ...READ_TOOL, servers: [...READ_TOOL.servers] },
-        http: { method: 'get', path: '/api/audit/verify' },
+        http: { method: 'get', path: '/api/audit/integrity' },
       },
       invoke: async (deps, input) => requireAuditDeps(deps).log.verify(input),
     }),
@@ -188,7 +191,8 @@ export const auditDomain: CapabilityDomain = {
         'Read the DorkOS audit log: every action anyone took, person or agent, newest first. ' +
         'Filter by actorId (who did it), targetId (what it was done to), action (a prefix such as ' +
         '"config." or "runtime.tool_used"), operation, sessionId, and a since/until time window. ' +
-        'Page backwards by passing nextBeforeSeq as beforeSeq. You see every action and every ' +
+        'It comes a page at a time (limit, at most 200): pass nextCursor back as cursor for ' +
+        'the next page; nextCursor is null on the last one. You see every action and every ' +
         "agent's work; a person's private chat and sign-in details are not shown to agents.",
       tier: 'observe',
       area: null,
@@ -227,7 +231,7 @@ export const auditDomain: CapabilityDomain = {
         if (!found) {
           throw new CapabilityToolError({
             error: 'No audit event with that id.',
-            code: 'NOT_FOUND',
+            code: 'AUDIT_EVENT_NOT_FOUND',
           });
         }
         return found;
@@ -240,7 +244,8 @@ export const auditDomain: CapabilityDomain = {
         'Everything one account did, had done to it, or had done on its behalf, newest first: ' +
         'the per-account timeline of the audit log. accountId is an agent id, a person’s ' +
         'account id, or the install id the owner had before making an account (the two are ' +
-        'read as one). The same filters and paging as reading the whole log.',
+        'read as one). The same filters as reading the whole log, and it comes a page at a ' +
+        'time the same way: pass nextCursor back as cursor; null on the last page.',
       tier: 'observe',
       area: null,
       areaNote: 'reading',
@@ -333,7 +338,7 @@ export const auditDomain: CapabilityDomain = {
         const audit = requireAuditDeps(deps);
         const withoutTitles = context?.narrowedReads === true;
         const running = await listRunningChats(
-          deps.operatorDeps?.meshCore,
+          audit.roster?.(),
           readerFor(audit, context),
           audit.runningChatSources,
           { withoutTitles }

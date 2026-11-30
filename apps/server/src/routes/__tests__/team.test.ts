@@ -88,6 +88,16 @@ describe('GET /api/team', () => {
     ownerAuthorId = registry.bindOwner(OWNER_USER_ID).id;
   });
 
+  it('pages the roster in its own order, and refuses a cursor it did not give', async () => {
+    const server = fixtureTarget.mount(app());
+    const first = await request(server).get('/api/team?limit=2');
+    const rest = await request(server).get('/api/team').query({ cursor: first.body.nextCursor });
+    const ids = [...first.body.members, ...rest.body.members].map((m: { id: string }) => m.id);
+    expect(ids).toEqual([ownerAuthorId, 'agent-ana', 'agent-dorkbot']);
+    expect(rest.body.nextCursor).toBeNull();
+    expect((await request(server).get('/api/team?cursor=bm9wZQ')).status).toBe(400);
+  });
+
   it('serves one roster of people and agents', async () => {
     const res = await request(fixtureTarget.mount(app())).get('/api/team');
 
@@ -416,7 +426,7 @@ describe('GET /api/team/:memberId/rooms', () => {
     const res = await request(fixtureTarget.mount(app())).get('/api/team/nobody/rooms');
 
     expect(res.status).toBe(404);
-    expect(res.body.code).toBe('MEMBER_NOT_FOUND');
+    expect(res.body.code).toBe('not_found');
   });
 
   it('answers an empty list for an agent that has not been in a room yet', async () => {
@@ -461,7 +471,7 @@ describe('GET /api/team/:memberId/rooms', () => {
     ).get(`/api/team/${ownerAuthorId}/rooms`);
 
     expect(res.status).toBe(500);
-    expect(res.body.code).toBe('MEMBER_ROOMS_FAILED');
+    expect(res.body.code).toBe('internal_error');
   });
 
   it('refuses an agent, which could otherwise enumerate the operator’s DMs', async () => {
@@ -473,7 +483,8 @@ describe('GET /api/team/:memberId/rooms', () => {
       .set('x-dorkos-agent', 'some-agent-token');
 
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('PEOPLE_ONLY');
+    expect(res.type).toBe('application/problem+json');
+    expect(res.body.code).toBe('person_only');
   });
 
   it('leaves an agent’s author id out of the id space it answers for', async () => {

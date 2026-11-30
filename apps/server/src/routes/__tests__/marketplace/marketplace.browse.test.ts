@@ -9,7 +9,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MarketplaceJson, PluginSource } from '@dorkos/marketplace';
-import { resolvePackageSource } from '../../marketplace/packages.js';
+import { resolvePackageSource } from '../../../services/marketplace/aggregate-packages.js';
 import {
   SAMPLE_MARKETPLACE_JSON,
   tempDir,
@@ -238,8 +238,8 @@ describe('the package cache', () => {
     const res = await h.post('/cache/prune', {});
 
     expect(res.status).toBe(503);
-    expect(res.body.error).toMatch(/nothing was removed/);
-    expect(res.body.error).not.toContain(h.dorkHome);
+    expect(res.body.detail).toMatch(/Nothing was removed/);
+    expect(res.body.detail).not.toContain(h.dorkHome);
     expect((await h.get('/cache')).body.packages).toBe(1);
   });
 

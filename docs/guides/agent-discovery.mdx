@@ -104,7 +104,7 @@ Any directory with a `.dork/agent.json` file is a valid agent location. You're n
 Mesh doesn't watch your filesystem for new `.dork/agent.json` files. Discovery only runs when triggered:
 
 - Clicking "Search for projects" in the app.
-- Calling `POST /api/mesh/discover` or the `mesh_discover` MCP tool.
+- Calling `POST /api/discovery/scans` or the `mesh_discover` MCP tool.
 - On startup, a background reconciler walks every path in `mesh.scanRoots` (configured in `config.json`) and picks up any manifests added since the last scan.
 
 If you drop a new `.dork/agent.json` file into a directory Mesh has never walked, it stays invisible until a scan reaches that directory. This is deliberate: filesystem watchers are expensive and noisy, and pull-based discovery gives you deterministic control over when the registry changes.
@@ -135,12 +135,12 @@ Any directory that already contains a `.dork/agent.json` manifest is auto-import
 Trigger a scan from the app with **Bring in existing projects** (see [Try it](#try-it)), or use the REST API:
 
 ```bash
-curl -X POST http://localhost:4242/api/mesh/discover \
+curl -N -X POST http://localhost:4242/api/discovery/scans \
   -H "Content-Type: application/json" \
   -d '{ "roots": ["/home/user/projects"], "maxDepth": 5 }'
 ```
 
-The response is an array of `DiscoveryCandidate` objects, each containing the directory path, the strategy that matched, and hints about the agent's name and capabilities. In the app, each candidate appears as a card with **Add**, **Skip** and **Deny** buttons.
+The answer is a stream of events, sent as the scan walks. Each `candidate` event is one folder: the directory path, the strategy that matched, and hints about the agent's name and capabilities. An `existing-agent` event is a folder that already had an agent file and was added. The stream ends with one `complete` event. In the app, each candidate appears as a card with **Add**, **Skip** and **Deny** buttons.
 
 <Callout type="info">
   Discovery is non-destructive. It only reads filesystem markers and never modifies your project
@@ -201,7 +201,7 @@ Every registered agent has a manifest describing its identity and configuration.
   }}
 />
 
-Discovery strategies automatically populate the manifest with hints extracted from the project (name from `package.json` or directory name, capabilities from detected tooling). You can override any field during registration — but only for a project directory that has no `.dork/agent.json` of its own. Point registration at a directory that already has one and DorkOS adopts what's already there instead: the manifest on disk is left untouched, and your overrides are ignored.
+Discovery strategies automatically populate the manifest with hints extracted from the project (name from `package.json` or directory name, capabilities from detected tooling). You can override any field during registration, but only for a project directory that has no `.dork/agent.json` of its own. Point registration at a directory that already has one and DorkOS adopts what's already there instead: the manifest on disk is left untouched, and your overrides are ignored.
 
 ### Registering agents
 
@@ -244,7 +244,7 @@ Register an agent directly:
 mesh_register({ path: "/home/user/projects/research", name: "research-agent", runtime: "claude-code", capabilities: ["web-search"] })
 ```
 
-`name` is the agent's permanent address, not a label: it is what the agent's `@handle` in a room is derived from. A name with a space in it is read as a label, turned into a slug (`"Research Bot"` becomes `research-bot`) and kept as the display name; a name with no whitespace — `144x.co`, `next_starter`, `日本語` — is stored exactly as you sent it. Pass `displayName`, `icon` (one emoji) and `color` (a hex colour) to choose the rest of its identity; leave the last two out and DorkOS picks a face.
+`name` is the agent's permanent address, not a label: it is what the agent's `@handle` in a room is derived from. A name with a space in it is read as a label, turned into a slug (`"Research Bot"` becomes `research-bot`) and kept as the display name; a name with no whitespace (`144x.co`, `next_starter`, `日本語`) is stored exactly as you sent it. Pass `displayName`, `icon` (one emoji) and `color` (a hex colour) to choose the rest of its identity; leave the last two out and DorkOS picks a face.
 
 When an agent creates a registration via MCP tools, the manifest is written to `.dork/agent.json` in the project directory (or adopted as-is if one is already there, per the note above) and the agent becomes available in the registry right away.
 
@@ -294,7 +294,7 @@ When an agent's health state changes, Mesh emits a lifecycle event through the R
 Deny a candidate in the app (click **Deny** on its card) or with the API:
 
 ```bash
-curl -X POST http://localhost:4242/api/mesh/deny \
+curl -X POST http://localhost:4242/api/mesh/denied \
   -H "Content-Type: application/json" \
   -d '{ "path": "/home/user/projects/legacy-bot", "reason": "Deprecated project" }'
 ```
@@ -304,7 +304,7 @@ Denied paths are stored in the SQLite database and checked during every scan. Th
 View the denial list and remove entries if you change your mind:
 
 ```bash
-# List denied paths
+# List denied paths (a page at a time: pass nextCursor back as ?cursor=)
 curl http://localhost:4242/api/mesh/denied
 
 # Remove a denial (re-enables discovery for that path, path is URL-encoded)

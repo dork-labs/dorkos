@@ -570,12 +570,12 @@ export type TaskDispatchPayload = z.infer<typeof TaskDispatchPayloadSchema>;
  * do instead — a subscription the adapter registers on start.
  *
  * NOT under `relay.system.` at all, which is subtler and worse. A subscriber is
- * counted as a DELIVERY unless it explicitly refuses, and `GET
- * /api/relay/stream` lets anyone watch `relay.system.>` with a handler that
- * only forwards what it sees. A watcher attached to a stop's subject therefore
+ * counted as a DELIVERY unless it explicitly refuses, and a passive watcher on
+ * `relay.system.>` (the removed `GET /api/relay/stream` was one) only forwards
+ * what it sees. A watcher attached to a stop's subject therefore
  * makes every stop report "delivered" while nothing was stopped — the honest
  * "nobody took it" answer becomes unreachable precisely when it is true.
- * `relay.control.` is outside every prefix that route will accept, and the bus
+ * `relay.control.` is outside every such watch pattern, and the bus
  * refuses a mailbox there outright — not because a mailbox would swallow the
  * stop (it would not: the Maildir watcher re-dispatches to the same
  * subscribers, so the handler still runs), but because `deliveredTo` would
@@ -749,6 +749,19 @@ export const AGENT_CANCEL_SUBJECT_PREFIX = 'relay.control.agent-cancel.';
  * a publisher that guessed a reply subject.
  */
 export const A2A_GATEWAY_PRINCIPAL = 'relay.system.a2a.gateway';
+
+/**
+ * The sender an A2A caller's message reaches an agent from. It shapes nothing
+ * about the turn; the turn reads its words, and names who is talking as
+ * {@link A2A_CLIENT_NAME}.
+ */
+export const A2A_GATEWAY_SENDER = 'a2a-gateway';
+
+/**
+ * Who a turn the A2A gateway starts is told is talking. The gateway builds
+ * every message it sends, so the name is a constant, never a caller's.
+ */
+export const A2A_CLIENT_NAME = 'a2a-client';
 
 /** Why a turn is being stopped, in the words its runner writes to the log. */
 export const AgentCancelReasonSchema = z.enum(['caller_canceled', 'caller_timeout']);

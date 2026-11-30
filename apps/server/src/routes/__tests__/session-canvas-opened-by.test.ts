@@ -46,7 +46,8 @@ const PAGE = { type: 'url', url: 'https://example.test/report' } as const;
 
 /** Desk runs; Notes is installed but turned off; nothing else exists. */
 const runs = new Set(['desk']);
-let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+let signedInUser:
+  { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
 const testServer = listeningServer(
   honoGroupListener(
     {
@@ -117,7 +118,8 @@ describe('the "opened by" mark on a session canvas', () => {
       .post(`/api/sessions/${SESSION}/canvas`)
       .send({ content: widget, openedBy: { extensionId: 'desk' } });
     expect(res.status).toBe(400);
-    expect(res.body.code).toBe('CANVAS_APP_WIDGET_ACTION');
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body.code).toBe('invalid_request');
     expect(stored()).toHaveLength(0);
   });
 
@@ -143,7 +145,7 @@ describe('the "opened by" mark on a session canvas', () => {
     for (const id of ['notes', 'no-such-app']) {
       const res = await openFor(id);
       expect(res.status, id).toBe(400);
-      expect(res.body.code).toBe('CANVAS_OPENED_BY_UNKNOWN_APP');
+      expect(res.body.code).toBe('invalid_request');
     }
     expect(stored()).toHaveLength(0);
   });
@@ -173,15 +175,15 @@ describe('the "opened by" mark on a session canvas', () => {
       .send({ content: PAGE, openedBy: { extensionId: 'desk' } });
 
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('PEOPLE_ONLY');
+    expect(res.body.code).toBe('person_only');
     expect(stored()).toHaveLength(0);
   });
 
   it('needs a session cookie: an API key is not a person', async () => {
-    signedInUser = { userId: 'user_key', credential: 'api-key' };
+    signedInUser = { userId: 'user_key', credential: 'api-key', credentialId: 'key-1' };
     const byKey = await openFor('desk');
     expect(byKey.status).toBe(401);
-    expect(byKey.body.code).toBe('PERSON_SESSION_REQUIRED');
+    expect(byKey.body.code).toBe('person_session_required');
     expect(stored()).toHaveLength(0);
 
     signedInUser = { userId: 'user_window', credential: 'cookie' };

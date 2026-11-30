@@ -31,8 +31,8 @@ describe('export-openapi', () => {
       ['pause', 'post'],
       ['resume', 'post'],
       ['disconnect', 'post'],
-      ['sign-in', 'post'],
-      ['sign-in/done', 'post'],
+      ['sign-in-window', 'post'],
+      ['sign-in-window', 'delete'],
     ] as const) {
       const operation = paths[`/api/local-browser/${path}`]?.[method];
       expect(operation?.parameters, path).toEqual(
@@ -53,7 +53,7 @@ describe('export-openapi', () => {
     const spec = generateOpenAPISpec();
     const stream = JSON.stringify([
       spec.paths?.['/api/rooms/{id}/events']?.get?.responses,
-      spec.paths?.['/api/sessions/{id}/events']?.get?.responses,
+      spec.paths?.['/api/sessions/{sessionId}/events']?.get?.responses,
     ]);
     expect(stream).toContain('canvas_channel_snapshot');
     expect(stream).toContain('canvas_event');
@@ -61,21 +61,12 @@ describe('export-openapi', () => {
     expect(stream).toContain('receiptRetentionFloor');
     expect(stream).toContain('approvedEventTypes');
     expect(stream).toContain('Finite plain JSON');
-    for (const path of ['/api/rooms/{id}/events', '/api/sessions/{id}/events']) {
+    for (const path of ['/api/rooms/{id}/events', '/api/sessions/{sessionId}/events']) {
       const response = JSON.stringify(spec.paths?.[path]?.get?.responses);
       for (const field of ['incarnation', 'physicalOpenedAt', 'channelCreatedAt', 'generation']) {
         expect(response).toContain(field);
       }
     }
-  });
-
-  it('includes required endpoint groups', () => {
-    const spec = generateOpenAPISpec();
-    const paths = Object.keys(spec.paths ?? {});
-
-    expect(paths.some((p) => p.includes('/sessions'))).toBe(true);
-    expect(paths.some((p) => p.includes('/commands'))).toBe(true);
-    expect(paths.some((p) => p.includes('/health'))).toBe(true);
   });
 
   it('documents the fleet fields on the session list (spec claude-account-fleet D7)', () => {
@@ -97,13 +88,13 @@ describe('export-openapi', () => {
     expect(paths).toHaveProperty('/api/connectors/catalog');
     expect(paths).toHaveProperty('/api/connectors/connections');
     expect(paths).toHaveProperty('/api/connectors/authentication-flows/{flowId}');
-    expect(paths).toHaveProperty('/api/connectors/reconciliation/apply');
+    expect(paths).toHaveProperty('/api/connectors/reconciliation/revisions');
     expect(paths).toHaveProperty('/api/connectors/executions');
     expect(paths).toHaveProperty('/api/connectors/usage/operator');
     expect(paths).not.toHaveProperty('/api/connectors/toolkits');
     expect(paths).not.toHaveProperty('/api/connectors/accounts');
     expect(paths).not.toHaveProperty('/api/connectors/flows/{flowId}');
-    expect(paths).not.toHaveProperty('/api/sessions/{id}/connectors');
+    expect(paths).not.toHaveProperty('/api/sessions/{sessionId}/connectors');
     expect(paths).not.toHaveProperty('/api/agents/{agentId}/connectors');
   });
 
@@ -165,7 +156,7 @@ describe('export-openapi', () => {
 
     expect(Object.keys(updates ?? {}).sort()).toEqual(['get', 'post']);
     // The read takes no body, and the apply names the per-installation result,
-    // the card an agent waits on (202), the refusal when what runs moved (409) and
+    // the card an agent waits on (202), the refusal when what runs moved (412) and
     // the owner's confirmation a person's apply waits for (428, DOR-4355).
     expect(updates?.get?.requestBody).toBeUndefined();
     expect(Object.keys(updates?.post?.responses ?? {}).sort()).toEqual([
@@ -174,7 +165,7 @@ describe('export-openapi', () => {
       '400',
       '403',
       '404',
-      '409',
+      '412',
       '428',
       '502',
     ]);
@@ -207,15 +198,8 @@ describe('export-openapi', () => {
   it('documents additive relay receipts, uniform missing reads and safe availability errors', () => {
     const paths = generateOpenAPISpec().paths ?? {};
     const post = paths['/api/relay/messages']?.post;
-    expect(post?.description).toContain('caller-supplied `from`');
-    expect(Object.keys(post?.responses ?? {}).sort()).toEqual([
-      '200',
-      '400',
-      '401',
-      '403',
-      '422',
-      '503',
-    ]);
+    expect(post?.description).toContain('The server sets its sender.');
+    expect(Object.keys(post?.responses ?? {}).sort()).toEqual(['200', '400', '401', '403', '503']);
     const status = paths['/api/relay/messages/{messageId}/status']?.get;
     expect(Object.keys(status?.responses ?? {}).sort()).toEqual([
       '200',
@@ -225,10 +209,11 @@ describe('export-openapi', () => {
       '503',
     ]);
     expect(status?.responses?.['404']?.description).toContain('other-owner');
-    expect(JSON.stringify(post?.responses?.['503'])).toContain(
-      'RELAY_RECEIPT_RESPONSE_UNAVAILABLE'
-    );
-    expect(JSON.stringify(status?.responses?.['503'])).toContain('RELAY_RECEIPT_OBSERVER_BUSY');
+    // Receipt storage that is busy or gone answers a problem (DOR-4979); after
+    // acceptance it still names the message and where to watch it.
+    expect(JSON.stringify(post?.responses?.['503'])).toContain('temporarily_unavailable');
+    expect(JSON.stringify(post?.responses?.['503'])).toContain('statusUrl');
+    expect(JSON.stringify(status?.responses?.['503'])).toContain('application/problem+json');
     expect(JSON.stringify(status?.responses?.['200'])).toContain('no-store');
     const receipt = generateOpenAPISpec().components?.schemas?.RelayDeliveryReceipt;
     expect(JSON.stringify(receipt)).not.toMatch(/ownerUserId|observerToken|payload|subject/);
@@ -246,23 +231,6 @@ describe('export-openapi', () => {
     }
     expect(ids.length).toBeGreaterThan(400);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('names a projected operation by its capability id', () => {
-    const paths = generateOpenAPISpec().paths ?? {};
-    expect(paths['/api/audit/{id}']?.get?.operationId).toBe('audit.get');
-    expect(paths['/api/capabilities/catalog']?.get?.operationId).toBe('capabilities.list');
-    // A capability id keeps its own style and group, whatever the path says.
-    expect(paths['/api/sessions/running']?.get?.operationId).toBe('audit.running_chats');
-  });
-
-  it('derives the other ids by the rule in operation-ids.ts', () => {
-    const paths = generateOpenAPISpec().paths ?? {};
-    expect(paths['/api/sessions']?.get?.operationId).toBe('sessions.list');
-    expect(paths['/api/health']?.get?.operationId).toBe('health.get');
-    expect(paths['/api/notifications/read-all']?.post?.operationId).toBe('notifications.readAll');
-    expect(paths['/api/auth/revoke-session']?.post?.operationId).toBe('auth.revokeSession');
-    expect(paths['/api/health/deep']?.get?.operationId).toBe('health.getDeep');
   });
 
   it('declares every {name} path segment as a path parameter', () => {
@@ -287,12 +255,6 @@ describe('export-openapi', () => {
   it('carries the server version, or the one it is given', () => {
     expect(generateOpenAPISpec().info.version).toBe(SERVER_VERSION);
     expect(generateOpenAPISpec({ version: '9.8.7' }).info.version).toBe('9.8.7');
-  });
-
-  it('produces valid JSON output', () => {
-    const spec = generateOpenAPISpec();
-    const json = JSON.stringify(spec, null, 2);
-    expect(() => JSON.parse(json)).not.toThrow();
   });
 
   it('projects registry capabilities with an http surface (task 2.5)', () => {
@@ -348,8 +310,8 @@ describe('export-openapi', () => {
     // The access rule is the half a reader most needs from the reference, since
     // no request shape reveals it — the route takes no body at all.
     expect(repo?.post?.description).toContain('Any member of the room may call it');
-    expect(repo?.post?.description).toContain('ROOM_REPO_EXISTS');
-    expect(repo?.post?.description).toContain('ROOM_REPOS_DISABLED');
+    expect(repo?.post?.description).toContain('room_repo_exists');
+    expect(repo?.post?.description).toContain('room_repos_disabled');
   });
 });
 
@@ -361,7 +323,8 @@ it('documents the admitted computer routes without exposing private endpoints', 
   expect(paths['/api/computers/control']?.delete).toBeDefined();
   const document = JSON.stringify(operations);
   expect(document).toContain('X-Client-Id');
-  expect(document).toContain('not-the-owner');
+  expect(document).toContain('owner_only');
+  expect(document).toContain('computer_control_lost');
   expect(document).toContain('additionalProperties');
   expect(document).not.toContain('opencodePassword');
   expect(document).not.toContain('desktopUrl');

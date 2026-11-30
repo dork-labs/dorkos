@@ -6,6 +6,7 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { problemResponse } from '../core/openapi/problem-openapi.js';
 
 const empty = z.object({}).strict();
 const identity = z.object({
@@ -25,7 +26,7 @@ const identity = z.object({
 const folder = z.object({ accountId: z.string(), path: z.string(), label: z.string() });
 const organization = z.object({ id: z.uuid(), label: z.string() });
 const account = z.object({ accountId: z.string(), path: z.string(), name: z.string(), identity });
-const error = { description: 'The request is refused' };
+const error = problemResponse('The request is refused');
 const owner =
   'The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned.';
 
@@ -80,16 +81,18 @@ export function registerAccountSigninOpenApi(registry: OpenAPIRegistry): void {
       body: empty,
     },
     {
-      method: 'post' as const,
-      suffix: '/{id}/accept',
+      method: 'put' as const,
+      suffix: '/{id}/confirmation',
       summary: 'Confirm a folder’s current identity',
       body: empty,
+      operationId: 'runtimes.confirm_signin',
     },
   ];
   for (const mutation of mutations)
     registry.registerPath({
       method: mutation.method,
       path: '/api/runtimes/claude-code/signins' + mutation.suffix,
+      ...(mutation.operationId ? { operationId: mutation.operationId } : {}),
       tags: ['Runtimes'],
       summary: mutation.summary,
       description:

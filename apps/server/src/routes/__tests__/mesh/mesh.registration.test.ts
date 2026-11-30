@@ -11,16 +11,19 @@ vi.mock('../../../lib/boundary.js', async (importOriginal) => ({
   validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
 }));
 
-import {
-  validateBoundary,
-  validateBoundaryOrDorkHome,
-  BoundaryError,
-} from '../../../lib/boundary.js';
+import { validateBoundaryOrDorkHome, BoundaryError } from '../../../lib/boundary.js';
 import type { ActivityService } from '../../../services/activity/activity-service.js';
 import { setOnAgentCreated } from '../../../services/core/agent-created-hook.js';
+import { runWithAuditActor } from '../../../services/audit/audit-context.js';
+import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
+import { meshDomain } from '../../../services/mesh/doors/mesh-capabilities.js';
+import type { MeshCore } from '@dorkos/mesh';
+import { meshDoorPorts } from './mesh-read-views.js';
 import {
   createMockMeshCore,
   fixtureServer,
+  fixtureTarget,
   MOCK_MANIFEST,
   mountMesh,
   useLoginOffConfig,
@@ -49,60 +52,6 @@ beforeEach(() => {
   meshCore = createMockMeshCore();
   meshCore.registerByPath.mockResolvedValue(MOCK_MANIFEST);
   mountMesh(meshCore);
-});
-
-describe('POST /api/mesh/discover', () => {
-  it('returns discovered candidates, passing maxDepth through', async () => {
-    const candidates = [
-      { projectPath: '/home/user/proj-a', suggestedName: 'proj-a', detectedRuntime: 'claude-code' },
-      { projectPath: '/home/user/proj-b', suggestedName: 'proj-b', detectedRuntime: 'cursor' },
-    ];
-    meshCore.discover.mockImplementation(async function* () {
-      for (const c of candidates) yield { type: 'candidate', data: c };
-    });
-
-    const res = await request(fixtureServer)
-      .post('/api/mesh/discover')
-      .send({ roots: ['/home/user'], maxDepth: 3 });
-
-    expect(res.status).toBe(200);
-    expect(res.body.candidates).toEqual(candidates);
-    expect(meshCore.discover).toHaveBeenCalledWith(['/home/user'], { maxDepth: 3 });
-  });
-
-  it('returns 400 when roots is empty array', async () => {
-    const res = await request(fixtureServer).post('/api/mesh/discover').send({ roots: [] });
-
-    expect(res.status).toBe(400);
-    expect(res.body.code).toBe('invalid_request');
-  });
-
-  it('returns 500 when discovery throws', async () => {
-    meshCore.discover.mockImplementation(async function* () {
-      throw new Error('Permission denied');
-    });
-
-    const res = await request(fixtureServer)
-      .post('/api/mesh/discover')
-      .send({ roots: ['/root/secret'] });
-
-    expect(res.status).toBe(500);
-    expect(res.body.error).toBe('Permission denied');
-  });
-
-  it('validates every root and refuses if any one is outside the boundary', async () => {
-    vi.mocked(validateBoundary)
-      .mockResolvedValueOnce('/home/user/good')
-      .mockRejectedValueOnce(outside());
-
-    const res = await request(fixtureServer)
-      .post('/api/mesh/discover')
-      .send({ roots: ['/home/user/good', '/outside/boundary'] });
-
-    expect(res.status).toBe(403);
-    expect(res.body.error).toContain('/outside/boundary');
-    expect(meshCore.discover).not.toHaveBeenCalled();
-  });
 });
 
 describe('POST /api/mesh/agents', () => {
@@ -144,12 +93,26 @@ describe('POST /api/mesh/agents', () => {
 
   it('never takes reportsTo or createdBy from the body (DOR-2788)', async () => {
     // reportsTo is set only through a write surface that refuses a loop, and
-    // createdBy is the account making the request.
+    // createdBy is the account making the request: here the person at the app.
+    fixtureTarget.mount(
+      honoGroupListener(
+        capabilityGroup(meshDomain, {
+          meshDeps: { meshCore: meshCore as unknown as MeshCore, ...meshDoorPorts },
+        }),
+        {
+          before: (_c, next) =>
+            runWithAuditActor(
+              { actor: { accountId: 'acct-owner', kind: 'person', name: 'Owner' }, surface: 'app' },
+              next
+            ),
+        }
+      )
+    );
     await register({ ...BASIC, reportsTo: 'agent-2', createdBy: 'forged' });
 
     const fields = meshCore.registerByPath.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(fields).not.toHaveProperty('reportsTo');
-    expect(fields.createdBy).not.toBe('forged');
+    expect(fields.createdBy).toBe('acct-owner');
   });
 
   // DOR-2054. This route is open to agents by its own comment, and it handed
@@ -190,8 +153,8 @@ describe('POST /api/mesh/agents', () => {
     });
 
     it.each([
-      [{ color: 'pinkish' }, 'INVALID_COLOR'],
-      [{ icon: 'sparkles' }, 'INVALID_ICON'],
+      [{ color: 'pinkish' }, 'invalid_request'],
+      [{ icon: 'sparkles' }, 'invalid_request'],
     ])('refuses %j with 400 and never registers', async (face, code) => {
       const res = await register({ ...BASIC, ...face });
 
@@ -222,6 +185,64 @@ describe('POST /api/mesh/agents', () => {
     });
   });
 
+  // The agent a folder with no agent file becomes (DOR-4982): it starts with
+  // the SOUL.md, NOPE.md, MEMORY.md and HEARTBEAT.md every new agent has, each
+  // written only where the folder has none. The folder is the person's, an
+  // agent can call this door, and a file already there is someone's work.
+  describe('the files a new agent starts with', () => {
+    const file = (dir: string, name: string) => path.join(dir, '.dork', name);
+    const read = (dir: string, name: string) => fs.readFile(file(dir, name), 'utf-8');
+    const lead = (dir: string) =>
+      request(fixtureServer)
+        .post('/api/mesh/agents')
+        .send({ path: dir, overrides: { name: 'lead', runtime: 'doe' } });
+    /** The registry writing the agent file it mints, as the real one does. */
+    const mintsAgentFile = () =>
+      meshCore.registerByPath.mockImplementation(async (dir: string) => {
+        const manifest = { ...MOCK_MANIFEST, displayName: 'Lead One', runtime: 'doe' };
+        await fs.mkdir(path.join(dir, '.dork'), { recursive: true });
+        await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(manifest), 'utf-8');
+        return manifest;
+      });
+
+    it('gives a folder with none of the four all four', async () => {
+      const dir = await tempDir();
+      mintsAgentFile();
+
+      expect((await lead(dir)).status).toBe(201);
+      // Display name first, as the creator writes it.
+      expect(await read(dir, 'SOUL.md')).toContain('Lead One');
+      expect(await read(dir, 'NOPE.md')).not.toBe('');
+      expect(await read(dir, 'MEMORY.md')).toContain('can come up in ANY conversation');
+      expect(await read(dir, 'HEARTBEAT.md')).not.toBe('');
+    });
+
+    it('keeps the SOUL.md and MEMORY.md a folder holds byte for byte, and adds the other two', async () => {
+      const dir = await tempDir();
+      await fs.mkdir(path.join(dir, '.dork'));
+      await fs.writeFile(file(dir, 'SOUL.md'), 'I am who I wrote.\n');
+      await fs.writeFile(file(dir, 'MEMORY.md'), '- years of notes\n');
+      mintsAgentFile();
+
+      expect((await lead(dir)).status).toBe(201);
+      expect(await read(dir, 'SOUL.md')).toBe('I am who I wrote.\n');
+      expect(await read(dir, 'MEMORY.md')).toBe('- years of notes\n');
+      expect(await read(dir, 'NOPE.md')).not.toBe('');
+      expect(await read(dir, 'HEARTBEAT.md')).not.toBe('');
+    });
+
+    it('writes nothing into a folder that already has an agent file', async () => {
+      const dir = await tempDir();
+      await fs.mkdir(path.join(dir, '.dork'));
+      await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(MOCK_MANIFEST), 'utf-8');
+
+      const res = await request(fixtureServer).post('/api/mesh/agents').send({ path: dir });
+
+      expect(res.status).toBe(201);
+      expect(await fs.readdir(path.join(dir, '.dork'))).toEqual(['agent.json']);
+    });
+  });
+
   it('returns 403 when the scan root is outside the boundary', async () => {
     // Register uses the dork-home seam for both the agent path (first call) and
     // the scan root (second call). Agent-path validation passes; scan-root rejects.
@@ -232,7 +253,7 @@ describe('POST /api/mesh/agents', () => {
     const res = await register(BASIC, { scanRoot: '/etc' });
 
     expect(res.status).toBe(403);
-    expect(res.body.error).toContain('Scan root outside boundary');
+    expect(res.body.code).toBe('outside_boundary');
     expect(meshCore.registerByPath).not.toHaveBeenCalled();
   });
 
@@ -242,7 +263,7 @@ describe('POST /api/mesh/agents', () => {
       const res = await register(overrides);
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('overrides.name and overrides.runtime are required');
+      expect(res.body.detail).toContain('overrides.name and overrides.runtime');
     }
   );
 
@@ -252,7 +273,7 @@ describe('POST /api/mesh/agents', () => {
     const res = await register(BASIC);
 
     expect(res.status).toBe(422);
-    expect(res.body.error).toBe('Duplicate agent');
+    expect(res.body.detail).toBe('This folder couldn’t be registered as an agent.');
   });
 });
 

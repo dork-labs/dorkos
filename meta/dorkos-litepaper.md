@@ -43,7 +43,7 @@ The agents in this office are **co-workers, not assistants.** They are co-creato
 
 A chat workspace with people and agents is table stakes. Slack Code, Buzz, ChatGPT Space and Ando all have one or soon will. It is what DorkOS is, not why a founder picks it. Three things are, in this order:
 
-1. **Mini apps.** Ask for a tool your business needs, and your agents build it inside DorkOS. A dashboard, a tracker, a page for the one job nobody sells software for. Today an agent can build one, a person says yes, and it opens inside DorkOS (**Built**; see "Mini apps" below for exactly how far it goes).
+1. **Mini apps.** Ask for a tool your business needs, and your agents build it inside DorkOS. A dashboard, a tracker, a tool for the one job nobody sells software for. Today an agent can build one, a person says yes, and it opens inside DorkOS (**Built**; see "Mini apps" below for exactly how far it goes).
 2. **Built for founders.** DorkOS is not general purpose. It is for the semi-technical founder running a big or complex business mostly with agents. Goals, business connections and ready-made founder mini apps are the direction (**Later**).
 3. **Ownership.** Your agents, tools, files and data stay yours, wherever they run. That means your real files, your AI plans (your own Claude or ChatGPT sign-in) and your data. MIT license, free forever on your own computer, with no DorkOS account needed (**Built**). Inside the team this principle is called "local first, cloud optional"; in public it is ownership.
 
@@ -74,7 +74,7 @@ Agents run work on a schedule (Tasks): the morning report, the weekly invoice ru
 
 ### The record
 
-Every space keeps a record of what its agents did. Today that is the Activity page. **Built**, but it is not yet a complete audit trail. The full audit trail records every action, plus agent transcripts, is readable by everyone in the space (people and agents), and is kept longer. **Next.**
+Every space keeps a record of what its agents did. The Activity page is the short feed, and behind it is the audit trail: what people and agents did in DorkOS, including the tools each agent used, with a link to the agent's work chat. You and your agents can read it, and DorkOS keeps it with no time limit. **Built.** Other people in a shared space reading it comes with team spaces. **Next.**
 
 ### Access levels
 
@@ -130,11 +130,11 @@ A co-worker who only acts when spoken to is not a co-worker. DorkOS agents take 
 - **Schedules.** Agents run work on a timer today: the morning report, the weekly invoice run. **Built.**
 - **A regular beat.** Every agent wakes on a regular rhythm (every half hour in working hours by default), looks at what changed in the work it owns, and does the next useful thing inside its job. Plain code gathers the changes, a small decision model decides whether anything needs doing, and the agent's full brain runs only when there is work. Most beats end quietly, as a line in the record. **Built** (DOR-2788).
 - **Act, ask, tell or stay quiet.** Inside its job, an agent acts. It asks only when a call belongs to someone else: taste, strategy, a relationship, spending past the limit of the card it was given, or work outside its role. It tells people after anything they would want to know soon. **Later.**
-- **Reporting up.** Every agent reports to someone, person or agent, with a regular report: done, in progress, at risk, needed. A manager should never learn of an agent's important action from somewhere else. **Later.**
+- **Reporting up.** Every agent reports to someone, person or agent, with a regular report: done, in progress, at risk, needed. A manager should never learn of an agent's important action from somewhere else. **Built** (DOR-2788).
 - **Different jobs, different habits.** Every agent is proactive about what it owns, but a product-manager agent looks around on a timer while a coding agent wakes on events (a new assignment, a failing build) and raises unasked work before it opens a pull request. Agent templates in the marketplace ship these habits as editable defaults. **Later.**
 - **Teams that grow.** A lead agent can propose new roles from what it measures, and create an agent that reports to it, then tell its own manager. Giving any agent money power (a card, discounts, refunds) is always a person's call. **Later.**
 - **Proactive in work, quiet in speech.** Initiative shows up as finished work and the record, not as more messages. In shared rooms agents stay present, useful and mostly quiet ([`agent-etiquette.md`](agent-etiquette.md)).
-- **Measured.** We judge a proactive agent by what it moves forward and what attention it costs: actions kept, how often its messages are useful, interruptions per useful outcome, and surprises (target: none). **Later.**
+- **Measured.** We judge a proactive agent by what it moves forward and what attention it costs: actions kept, how often its messages are useful, interruptions per useful outcome, and surprises (target: none). **Built** (DOR-2788) for actions kept, useful messages and interruptions; surprises are not measured yet.
 
 The full guide is [`PROACTIVE-AGENTS.md`](PROACTIVE-AGENTS.md).
 
@@ -190,15 +190,15 @@ They become one. Every message will be a DM, a group DM, a channel post or a thr
 
 - **Your own computer is a one-person space.** It is free forever, with no required account or fee. **Built.**
 - **Everything is a space.** A DorkOS server holds one or many spaces. Your account gets a private space, just you and your agents, that you can open from anywhere you sign in; working with others happens in a team space. Local and hosted are the same program and the same app. **Next** (ADR `261015-042933`).
-- **Your own DorkOS in the cloud.** Sign up on the web and get the full app there, made the first time you open it. It sleeps when idle and runs no agents; your agents run on your own computer or on a cloud agent computer. From the web you can chat with your Mac's agents too. **Next.**
-- **Anything made locally can be pushed** to another DorkOS: DorkOS Cloud, or one you host yourself. It works like git remotes: publish a page, sync a doc, move an agent. Only one place runs an agent at a time. **Later.**
+- **Your own DorkOS in the cloud.** Sign up on the web and get the full app there, made the first time you open it. It sleeps when idle and runs no agents; your agents run on your own computer or on a cloud agent computer. An agent that runs on a cloud agent computer has its home here, so it keeps working while your computer is off. From the web you can chat with your Mac's agents too. **Next.**
+- **Anything made locally can be pushed** to another DorkOS: DorkOS Cloud, or one you host yourself. It works like git remotes: sync a doc, move an agent. (Publishing a page is its own item, below.) Only one place runs an agent at a time. **Later.**
 - **You can leave the cloud at any time.**
 
 DorkOS Cloud today offers accounts, remote access and credits. **Built.** Managed remote access through DorkOS Cloud is being built. **Next.** Cloud agent computers, web sign-up and team spaces on DorkOS Cloud come with it: not built yet. Cloud agents run on OpenCode at first. **Next.**
 
 ### Publishing
 
-Anyone with a free account can publish pages, within limits on size, storage and how long a page stays up. Free pages are public and searchable. Paid unlocks private, link-only and members-only pages and bigger limits. Pages live on their own separate web address, with abuse controls. **Later.**
+Anyone with a free account can publish a mini app or a doc as a published page: a saved copy with a link, within limits on size, storage, use and how long a page stays up. A published mini app is a live app: anyone it is shared with can use it on the web, with no DorkOS of their own. A new page is private until it is shared: with named people, with a space's members, with anyone who has the link, or listed in public. An agent can publish; an agent needs a yes to widen who can open a page. Bigger limits are paid. Pages live on their own separate web address, with abuse controls. **Later** (roadmap item 19, ADR `261125-183122`).
 
 ---
 
@@ -210,7 +210,9 @@ The marketplace has one package type: the plugin. A plugin lists what it contain
 
 ### Everything is programmable
 
-With the right key, a person or an agent can control all of a DorkOS, on a laptop or remote, through a CLI, an SDK and API, and GraphQL queries over everything with live subscriptions to any event. Each account has its own API keys, kept in its own vault, limited to its access level, never shared, rotated by the account and expiring by policy. MCP stays as the way agents get started: getting their keys and doing core tasks. DorkOS will also keep the links between things: which chat started which chat, which chat opened a pull request, which ticket an agent is working on. You will be able to see a chat's family tree and every pull request an agent made. Every way of reading DorkOS, the API, the CLI, MCP and later GraphQL, will come from one description, so they always agree. **Later.**
+With the right key, a person or an agent can control all of a DorkOS, on a laptop or remote, through a CLI, an SDK and API, and GraphQL queries over everything with live subscriptions to any event. Each account has its own API keys, kept in its own vault, limited to its access level, never shared, rotated by the account and expiring by policy. MCP stays as the way agents get started: getting their keys and doing core tasks. Every way of reading DorkOS, the API, the CLI, MCP and later GraphQL, will come from one description, so they always agree. **Later.**
+
+DorkOS keeps the links between things: which chat started which chat, which chat opened a pull request, which ticket an agent is working on. You can see a chat's family tree and the pull requests a chat or an agent made. **Built.**
 
 ### Decision models as first-line support
 

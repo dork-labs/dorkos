@@ -14,8 +14,9 @@ import {
   LocalBrowserStateSchema,
 } from '@dorkos/shared/local-browser';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
+import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
-const errorSchema = z.object({ error: z.string(), code: z.string() });
 const authority = 'Only the owner on this computer can call this route. ';
 const selectedPageQuery = z.object({
   sessionId: z
@@ -26,18 +27,25 @@ const selectedPageQuery = z.object({
     .describe('Select this chat’s browser page. Omit it for Your browser.'),
 });
 
-/** Describe the shared browser refusal payload. */
-function refusal(description: string) {
-  return { description, content: { 'application/json': { schema: errorSchema } } };
-}
+/**
+ * A browser refusal: a problem document whose `code` is the one a reader acts
+ * on (`signing_in`, `history_refused`, `precondition_failed`) or `conflict`,
+ * with a sentence written for a person.
+ */
+const refusal = problemResponse;
 
 const stateResponses = {
   200: {
     description: 'Current browser state',
     content: { 'application/json': { schema: LocalBrowserStateSchema } },
   },
-  403: refusal('The caller is not the owner on this computer'),
-  409: refusal('The browser cannot complete this request in its current state'),
+  403: refusal(
+    '`operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer'
+  ),
+  409: refusal(
+    '`signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now'
+  ),
+  412: refusal('`precondition_failed`: the page changed since it was read'),
   500: refusal('The browser operation failed'),
 };
 
@@ -72,7 +80,8 @@ function registerHandoverOpenApi(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/local-browser/sign-in',
+    path: '/api/local-browser/sign-in-window',
+    operationId: 'localBrowser.open_sign_in_window',
     tags: ['Local browser'],
     summary: 'Open the plain sign-in window',
     description:
@@ -93,8 +102,9 @@ function registerHandoverOpenApi(registry: OpenAPIRegistry): void {
     responses: { ...personStateResponses, 400: refusal('The request is invalid') },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/local-browser/sign-in/done',
+    method: 'delete',
+    path: '/api/local-browser/sign-in-window',
+    operationId: 'localBrowser.close_sign_in_window',
     tags: ['Local browser'],
     summary: 'Finish the open sign-in window',
     description:
@@ -136,8 +146,9 @@ function registerHandoverOpenApi(registry: OpenAPIRegistry): void {
     responses: { ...personStateResponses, 400: refusal('The request is invalid') },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/local-browser/handoff/stop',
+    method: 'delete',
+    path: '/api/local-browser/handoff',
+    operationId: 'localBrowser.stop_handoff',
     tags: ['Local browser'],
     summary: 'Stop the task that asked for a person',
     description:
@@ -179,7 +190,7 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
         },
         400: refusal('The profile id is invalid'),
         403: refusal('The caller is not the owner in person on this computer'),
-        404: refusal('The browser profile no longer exists'),
+        404: refusal('`not_found`: the browser profile no longer exists'),
         409: refusal('A writer still holds the profile, or removal was incomplete'),
         500: refusal('The profile data could not be removed'),
       },
@@ -214,7 +225,8 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/local-browser/open',
+    path: '/api/local-browser/windows',
+    operationId: 'localBrowser.open_window',
     tags: ['Local browser'],
     summary: 'Open a browser',
     description:
@@ -355,16 +367,27 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
     path: '/api/local-browser/profiles',
     tags: ['Local browser'],
     summary: 'List named browser profiles',
-    description: authority + 'Lists each profile and the agents a person let use it.',
+    description:
+      authority +
+      'Lists each profile and the agents a person let use it, oldest first. A page at a time: ' +
+      'pass `nextCursor` back as `cursor` for the next page; null on the last one.',
+    request: { query: PageQuerySchema },
     responses: {
       200: {
-        description: 'The named profiles',
+        description: 'One page of the named profiles',
         content: {
           'application/json': {
-            schema: z.object({ profiles: z.array(LocalBrowserProfileSchema) }),
+            schema: z.object({
+              profiles: z.array(LocalBrowserProfileSchema),
+              nextCursor: nextCursorOutput,
+            }),
           },
         },
       },
+      400: refusal(
+        '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
+          'was not given by this list'
+      ),
       403: stateResponses[403],
       500: stateResponses[500],
     },
@@ -377,7 +400,7 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
     description:
       'Named profiles are cut for launch: the app can’t show one, so this always refuses with `profiles_closed`. Listing and deleting existing profiles still work.',
     responses: {
-      403: refusal('New browser profiles aren’t available'),
+      403: refusal('`forbidden`: new browser profiles aren’t available'),
     },
   });
   registry.registerPath({
@@ -389,6 +412,14 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
       authority + 'Nothing changes until the person confirms it’s them through the step-up routes.',
     request: {
       params: z.object({ id: z.string() }),
+      query: z.object({
+        sessionId: z
+          .string()
+          .min(1)
+          .max(256)
+          .optional()
+          .describe('The chat the agent uses the profile in. Without one, the request is refused.'),
+      }),
       body: {
         required: true,
         content: { 'application/json': { schema: LocalBrowserProfileBindSchema } },

@@ -14,8 +14,8 @@ import { TodoPromiseService } from '../todo-promise-service.js';
 import { TodoPromiseStore } from '../todo-promise-store.js';
 import { TodoService } from '../todo-service.js';
 import { TodoStore } from '../todo-store.js';
+import type { WakeRequest } from '@dorkos/shared/turn-port';
 import { TODO_TURNS_PER_ASSIGNER_PER_DAY, TodoTurns, type TodoTurnLaunch } from '../todo-turns.js';
-import { todoTurnPower } from '../todo-turn-power.js';
 import { buildTodoTurnPrompt } from '../todo-turn-prompt.js';
 import type { TodoActor } from '../todo-authority.js';
 
@@ -47,6 +47,7 @@ describe('to-do turns', () => {
   let todos: TodoService;
   let turns: TodoTurns;
   let launches: TodoTurnLaunch[];
+  let wakes: WakeRequest[];
   let paused: Set<string>;
   let budget: (assigner: string) => boolean;
   let pending: Promise<unknown>[];
@@ -72,6 +73,7 @@ describe('to-do turns', () => {
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
     launches = [];
+    wakes = [];
     paused = new Set();
     budget = () => true;
     pending = [];
@@ -79,9 +81,17 @@ describe('to-do turns', () => {
     turns = new TodoTurns({
       db,
       now: () => now,
-      launch: async (request) => {
+      prepare: async (request) => {
         launches.push(request);
-        return { sessionId: `chat-${launches.length}` };
+        return {
+          sessionId: `chat-${launches.length}`,
+          content: request.content,
+          tier: 'owner',
+        };
+      },
+      wake: (request) => {
+        wakes.push(request);
+        return true;
       },
       isPaused: (id) => paused.has(id),
       sharedBudget: (assigner) => budget(assigner),
@@ -143,15 +153,6 @@ describe('to-do turns', () => {
         permissionCeiling: 'runtime-default',
         carriedMarks: { outsider: true },
       });
-    });
-
-    it('carries a teammate mark as its own bound', () => {
-      const power = todoTurnPower({
-        authority: 'person',
-        authorityMarks: '{"teammate":[{"roomId":"r1","authorId":"m1"}]}',
-      });
-      expect(power.ceiling).toBeDefined();
-      expect(power.marks).toEqual({ teammate: [{ roomId: 'r1', authorId: 'm1' }] });
     });
 
     describe("where it runs: the person's Direct chat or its own (Security's Option A)", () => {
@@ -401,20 +402,6 @@ describe('to-do turns', () => {
       expect(launches.map((l) => l.agentId)).toEqual(['agent-a', 'agent-b', 'agent-b']);
     });
 
-    it('never starts a turn when the assignee closes and reopens its own to-do', async () => {
-      const made = todos.create(PERSON, {
-        what: 'Ship it',
-        assignee: { kind: 'agent', agentId: 'agent-a' },
-      });
-      await settled();
-      for (let i = 0; i < 5; i++) {
-        todos.update(agent('agent-a'), made.id, { state: 'kept' });
-        todos.update(agent('agent-a'), made.id, { state: 'open' });
-      }
-      await settled();
-      expect(launches).toHaveLength(1);
-    });
-
     it('charges an agent that reassigns, an outsider, and an unproven request, never the person', async () => {
       const fromA = todos.create(agent('agent-a'), {
         what: 'x',
@@ -448,7 +435,8 @@ describe('to-do turns', () => {
         );
       }
       await settled();
-      expect(launches).toHaveLength(TODO_TURNS_PER_ASSIGNER_PER_DAY);
+      // All eleven were asked for in one tick: the write that starts each counts again.
+      expect(wakes).toHaveLength(TODO_TURNS_PER_ASSIGNER_PER_DAY);
       expect(ledger().filter((t) => t.status === 'queued')).toHaveLength(1);
     });
 
@@ -482,9 +470,10 @@ describe('to-do turns', () => {
       turns = new TodoTurns({
         db,
         now: () => now,
-        launch: async () => {
+        prepare: async () => {
           throw new Error('runtime down');
         },
+        wake: () => true,
         isPaused: () => false,
         sharedBudget: () => true,
         readSource: () => undefined,

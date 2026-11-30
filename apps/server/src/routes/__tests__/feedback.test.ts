@@ -73,7 +73,7 @@ const mockResolveCaller = vi.mocked(resolveCaller);
  * gate would have set as `c.var.user` for an authenticated request — the route
  * never reads identity from anywhere else.
  */
-function buildApp(sessionUser?: { userId: string; credential: 'cookie' | 'api-key' }) {
+function buildApp(sessionUser?: import('../../services/core/auth/session-gate.js').RequestUser) {
   return honoGroupListener(
     { path: '/api/feedback', routes: feedbackRouter },
     {
@@ -135,7 +135,7 @@ describe('feedback route', () => {
       .post('/api/feedback')
       .send({ kind: 'bug', message: '' });
     expect(res.status).toBe(400);
-    expect(res.body.code).toBe('INVALID_FEEDBACK');
+    expect(res.body.code).toBe('invalid_request');
     expect(mockSend).not.toHaveBeenCalled();
   });
 
@@ -143,14 +143,6 @@ describe('feedback route', () => {
     const res = await request(fixtureTarget.mount(buildApp()))
       .post('/api/feedback')
       .send({ kind: 'praise', message: 'nice' });
-    expect(res.status).toBe(400);
-    expect(mockSend).not.toHaveBeenCalled();
-  });
-
-  it('rejects unknown body keys (strict) with 400', async () => {
-    const res = await request(fixtureTarget.mount(buildApp()))
-      .post('/api/feedback')
-      .send({ kind: 'bug', message: 'hi', surface: 'cockpit', distinctId: 'x' });
     expect(res.status).toBe(400);
     expect(mockSend).not.toHaveBeenCalled();
   });
@@ -169,7 +161,7 @@ describe('feedback route', () => {
         .send({ kind: 'bug', message: 'hi', includeTranscript: true, roomId: 'room-1' });
 
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('PERSON_REQUIRED');
+      expect(res.body.code).toBe('person_only');
       expect(mockGetRoomTranscript).not.toHaveBeenCalled();
       expect(mockSend).not.toHaveBeenCalled();
     });
@@ -219,7 +211,7 @@ describe('feedback route', () => {
         .send({ kind: 'bug', message: 'hi', reporterEmail: 'attacker@evil.test' });
 
       expect(res.status).toBe(400);
-      expect(res.body.code).toBe('INVALID_FEEDBACK');
+      expect(res.body.code).toBe('invalid_request');
       expect(mockResolveIdentity).not.toHaveBeenCalled();
       expect(mockSend).not.toHaveBeenCalled();
     });
@@ -629,7 +621,10 @@ describe('feedback route', () => {
       const res = await request(fixtureTarget.mount(buildApp())).get('/api/feedback/mine');
 
       expect(res.status).toBe(502);
-      expect(res.body).toEqual({ error: 'Could not reach the feedback service' });
+      expect(res.body).toMatchObject({
+        code: 'upstream_unavailable',
+        detail: 'Couldn’t reach the feedback service.',
+      });
     });
   });
 

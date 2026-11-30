@@ -12,21 +12,15 @@ import {
   ConnectorAccessChangeListSchema,
   ConnectorAccessChangeSchema,
   ConnectorAccessChangeUndoSchema,
-  ConnectorGrantExclusionChangeSchema,
-  ConnectorGrantExclusionListSchema,
-  ConnectorGrantExclusionParamsSchema,
   ConnectorWritesBackChangeRequestSchema,
   ConnectorWritesBackChangeSchema,
   ConnectorWritesBackSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
+import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../../core/openapi/problem-openapi.js';
 
-const ErrorSchema = z.object({ error: z.string(), code: z.string() });
-
-const notFound = {
-  description:
-    'No such app account here, or it belongs to someone else (`connection_not_found`), or no such agent (`agent_not_found`)',
-  content: { 'application/json': { schema: ErrorSchema } },
-};
+const notFound = problemResponse(
+  '`not_found`: no such app account here, it belongs to someone else, or no such agent'
+);
 
 /**
  * Register the exclusion routes.
@@ -36,48 +30,22 @@ const notFound = {
 export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
-    path: '/api/connectors/connections/{connectionId}/exclusions',
-    tags: ['Connectors'],
-    summary: "Agents left out of a connection's every-agent share",
-    description: 'Owner only. Lists the agents the every-agent share does not reach.',
-    request: { params: z.object({ connectionId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'The agents left out, oldest first',
-        content: { 'application/json': { schema: ConnectorGrantExclusionListSchema } },
-      },
-      404: notFound,
-    },
-  });
-  registry.registerPath({
-    method: 'put',
-    path: '/api/connectors/connections/{connectionId}/exclusions/{agentId}',
-    tags: ['Connectors'],
-    summary: "Leave one agent out of a connection's every-agent share",
-    description:
-      'Owner only. The agent keeps only the access given to it by name. The share, now and ' +
-      'as it changes later, no longer reaches it. Takes effect on its next call.',
-    request: { params: ConnectorGrantExclusionParamsSchema },
-    responses: {
-      200: {
-        description: 'The agent is left out',
-        content: { 'application/json': { schema: ConnectorGrantExclusionChangeSchema } },
-      },
-      404: notFound,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
     path: '/api/connectors/access-changes',
     tags: ['Connectors'],
     summary: 'Access changes agents made on your apps',
     description:
-      "Owner only. Newest first, with each agent's own one-line reason. Show the reason as plain " +
-      "text, attributed to the agent: it is the agent's words, not DorkOS's.",
+      "Owner only. Newest first (`createdAt`, then id), with each agent's own one-line reason, " +
+      'a page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only ' +
+      'with the filters it was given under. Show the reason as plain text, attributed to the ' +
+      "agent: it is the agent's words, not DorkOS's.",
     request: { query: ConnectorAccessChangeListQuerySchema },
     responses: {
+      500: INTERNAL_ERROR_RESPONSE,
+      400: problemResponse(
+        'A filter or the page size is invalid, or the cursor is not this list’s'
+      ),
       200: {
-        description: 'The changes',
+        description: 'One page of the changes',
         content: { 'application/json': { schema: ConnectorAccessChangeListSchema } },
       },
     },
@@ -95,15 +63,13 @@ export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): v
         description: 'The change',
         content: { 'application/json': { schema: ConnectorAccessChangeSchema } },
       },
-      404: {
-        description: 'No such change on your apps (`UNDO_NOT_FOUND`)',
-        content: { 'application/json': { schema: ErrorSchema } },
-      },
+      404: problemResponse('`not_found`: no such change on your apps'),
     },
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/connectors/access-changes/{changeId}/undo',
+    path: '/api/connectors/access-changes/{changeId}/reversal',
+    operationId: 'connectors.reverse_access_change',
     tags: ['Connectors'],
     summary: "Undo an agent's change to an agent's access",
     description:
@@ -115,30 +81,8 @@ export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): v
         description: 'Put back',
         content: { 'application/json': { schema: ConnectorAccessChangeUndoSchema } },
       },
-      404: {
-        description: 'Nothing to undo under that id (`UNDO_NOT_FOUND`)',
-        content: { 'application/json': { schema: ErrorSchema } },
-      },
-      409: {
-        description: 'Access changed since (`UNDO_STALE`)',
-        content: { 'application/json': { schema: ErrorSchema } },
-      },
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/connectors/connections/{connectionId}/exclusions/{agentId}',
-    tags: ['Connectors'],
-    summary: "Let one agent back into a connection's every-agent share",
-    description:
-      'Owner only. The agent gets whatever the share gives every agent now. Only a person can do this.',
-    request: { params: ConnectorGrantExclusionParamsSchema },
-    responses: {
-      200: {
-        description: 'The agent is no longer left out',
-        content: { 'application/json': { schema: ConnectorGrantExclusionChangeSchema } },
-      },
-      404: notFound,
+      404: problemResponse('`not_found`: nothing to undo under that id'),
+      412: problemResponse('`precondition_failed`: access changed since'),
     },
   });
   registry.registerPath({
@@ -176,20 +120,11 @@ export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): v
         description: 'What the change did',
         content: { 'application/json': { schema: ConnectorWritesBackChangeSchema } },
       },
-      422: {
-        description:
-          'The switch is not offered for this app, because its changes can reach other people (`writes_back_unsupported_app`)',
-        content: { 'application/json': { schema: ErrorSchema } },
-      },
-      400: {
-        description: 'The body is invalid, or turns it on without the confirmation',
-        content: { 'application/json': { schema: z.unknown() } },
-      },
-      404: {
-        description:
-          'No such app account here, or it belongs to someone else (`connection_not_found`)',
-        content: { 'application/json': { schema: ErrorSchema } },
-      },
+      422: problemResponse(
+        '`app_not_supported`: the switch is not offered for this app, because its changes can reach other people'
+      ),
+      400: problemResponse('The body is invalid, or turns it on without the confirmation'),
+      404: problemResponse('`not_found`: no such app account here, or it belongs to someone else'),
     },
   });
 }

@@ -60,6 +60,7 @@ const server = listeningServer(
           c.set('user', {
             userId: kind === 'member' ? 'member' : 'owner',
             credential: kind === 'api-key' ? 'api-key' : 'cookie',
+            ...(kind === 'api-key' && { credentialId: 'key-1' }),
           });
         await next();
       },
@@ -83,6 +84,8 @@ describe('computer owner routes', () => {
     ]) {
       const response = await request(server).post('/api/computers').set(headers);
       expect(response.status).toBe(403);
+      expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(['person_only', 'owner_only']).toContain(response.body.code);
     }
     expect(service.create).not.toHaveBeenCalled();
   });
@@ -130,11 +133,27 @@ describe('computer owner routes', () => {
     vi.mocked(service.input).mockRejectedValueOnce(new Error('private password secret'));
     const failed = await request(server).post('/api/computers/input').set(ownerHeaders).send(input);
     expect(failed.status).toBe(503);
+    expect(failed.body).toMatchObject({
+      code: 'temporarily_unavailable',
+      detail: 'The agent computer isn’t available. Try again.',
+    });
     expect(JSON.stringify(failed.body)).not.toContain('secret');
     vi.mocked(service.input).mockRejectedValueOnce(new ComputerRefusal('control-lost'));
-    expect(
-      (await request(server).post('/api/computers/input').set(ownerHeaders).send(input)).status
-    ).toBe(409);
+    const lost = await request(server).post('/api/computers/input').set(ownerHeaders).send(input);
+    expect(lost.status).toBe(409);
+    expect(lost.body.code).toBe('computer_control_lost');
+  });
+  it('refuses a program’s read with login off: a key is never the person (DOR-5313)', async () => {
+    const config = UserConfigSchema.parse({ version: 1 });
+    config.auth.enabled = false;
+    vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
+    const headers = { 'x-fixture-user': 'api-key', 'X-Client-Id': 'web-tab-a' };
+    const program = await request(server).get('/api/computers').set(headers);
+    expect(program.status).toBe(403);
+    expect(program.body.code).toBe('person_only');
+    expect(service.status).not.toHaveBeenCalled();
+    const app = await request(server).get('/api/computers').set({ 'X-Client-Id': 'web-tab-a' });
+    expect(app.status).toBe(200);
   });
   it('validates closed public DTOs and never serializes an accidental credential', async () => {
     vi.mocked(service.status).mockResolvedValueOnce({

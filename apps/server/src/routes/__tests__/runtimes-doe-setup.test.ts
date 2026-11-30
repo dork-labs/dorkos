@@ -30,10 +30,21 @@ import { logConfigWrite } from '../../services/core/operator/config-write.js';
 import { storeDoeCredential } from '../../services/runtimes/connect/doe-credentials.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createDoeSetupRoutes } from '../runtimes-doe-setup.js';
+import { runtimeSettingsReader } from '../runtime-settings-reader.js';
+import {
+  runtimeReadsDomain,
+  setRuntimeSettingsReader,
+} from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 
+// The two reads are capabilities the mount serves (`runtimes.doe_*`, DOR-4978).
+setRuntimeSettingsReader(runtimeSettingsReader());
 const server = listeningServer(
   honoGroupListener(
-    { path: '/api/runtimes/doe', routes: createDoeSetupRoutes() },
+    [
+      capabilityGroup(runtimeReadsDomain),
+      { path: '/api/runtimes/doe', routes: createDoeSetupRoutes() },
+    ],
     {
       before: (c, next) => {
         const kind = c.req.header('x-fixture-user');
@@ -41,6 +52,7 @@ const server = listeningServer(
           c.set('user', {
             userId: kind === 'member-cookie' ? 'member' : 'owner',
             credential: kind === 'owner-api-key' ? 'api-key' : 'cookie',
+            ...(kind === 'owner-api-key' && { credentialId: 'key-1' }),
           } satisfies RequestUser);
         return next();
       },
@@ -80,6 +92,8 @@ describe('owner authorization before DorkOS model setup effects', () => {
           .set(header, 'present')
           .send(write.body);
         expect(response.status).toBe(403);
+        expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+        expect(response.body.code).toBe('person_only');
         expect(configManager.set).not.toHaveBeenCalled();
         expect(storeDoeCredential).not.toHaveBeenCalled();
         expect(logConfigWrite).not.toHaveBeenCalled();
@@ -149,6 +163,7 @@ for (const injected of [
       .put('/api/runtimes/doe/inference')
       .send({ ...inference, ...injected });
     expect(response.status).toBe(400);
+    expect(response.body.code).toBe('invalid_request');
     expect(configManager.set).not.toHaveBeenCalled();
     expect(storeDoeCredential).not.toHaveBeenCalled();
     expect(logConfigWrite).not.toHaveBeenCalled();

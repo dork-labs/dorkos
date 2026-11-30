@@ -1,5 +1,5 @@
 /**
- * `POST /api/harness/sync` over HTTP, plus the adopt's login-on case: the pieces
+ * `POST /api/harness/syncs` over HTTP, plus the adopt's login-on case: the pieces
  * that turn login on or read the shipped decisions reader, so the config store
  * and the session gate are stood in for from `harnessState`. Setup and why the
  * rest is real: `harness.fixtures.ts`.
@@ -7,6 +7,8 @@
  * @module routes/__tests__/harness/harness.sync
  */
 import { describe, expect, it, vi } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import request from '@dorkos/test-utils/supertest';
@@ -57,8 +59,8 @@ vi.mock('../../../services/core/config-manager.js', () => ({
 
 const servers = useHarnessRoutes();
 
-describe('POST /api/harness/sync', () => {
-  it('answers 409 harness_not_set_up on a project with no manifest, and writes nothing', async () => {
+describe('POST /api/harness/syncs', () => {
+  it('answers 409 conflict on a project with no manifest, and writes nothing', async () => {
     // Seeded defect: let `loadManifest` throw out of the seam and this reds with
     // a 500 and a stack in the log — for a project in a state the status model
     // has a name for and the page draws its own copy for. The snapshot is the
@@ -71,9 +73,8 @@ describe('POST /api/harness/sync', () => {
     const res = await syncProject(repo);
 
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe('harness_not_set_up');
-    expect(res.body.error).toContain('agent files');
-    expect(res.body.message).toContain('dorkos harness sync --fix');
+    expect(res.body.code).toBe('conflict');
+    expect(res.body.detail).toContain('dorkos harness sync --fix');
     expect(diffSnapshots(before, snapshotTree(repo))).toEqual(NO_CHANGES);
   });
 
@@ -85,16 +86,16 @@ describe('POST /api/harness/sync', () => {
     const repo = stageSyncProject('sync-agent');
 
     const refused = await request(servers.testServer)
-      .post('/api/harness/sync')
+      .post('/api/harness/syncs')
       .set('X-DorkOS-Agent', 'some-agent-token')
       .send({ projectPath: repo });
 
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe('operator_only_harness_sync');
+    expect(refused.body.code).toBe('person_only');
     // The refusal is ahead of validation, so it is the same answer whatever was
     // sent: a caller that may not do this at all does not get to probe a schema.
     const probed = await request(servers.testServer)
-      .post('/api/harness/sync')
+      .post('/api/harness/syncs')
       .set('X-DorkOS-Agent', 'some-agent-token')
       .send({ projectPath: 42 });
     expect(probed.status).toBe(403);
@@ -112,12 +113,12 @@ describe('POST /api/harness/sync', () => {
     const repo = stageSyncProject('sync-token');
 
     const refused = await request(servers.testServer)
-      .post('/api/harness/sync')
+      .post('/api/harness/syncs')
       .set('x-dorkos-approval', 'some-approval-token')
       .send({ projectPath: repo });
 
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe('operator_only_harness_sync');
+    expect(refused.body.code).toBe('person_only');
     expect((await syncProject(repo)).status).toBe(200);
   });
 
@@ -131,14 +132,18 @@ describe('POST /api/harness/sync', () => {
     // which is why this one has to exist.
     const repo = stageSyncProject('sync-signed-in');
     harnessState.loginEnabled = true;
-    harnessState.signedInUser = { userId: 'u1', credential: 'api-key' };
+    harnessState.signedInUser = {
+      userId: 'u1',
+      credential: 'api-key',
+      credentialId: 'key-1',
+    };
 
     expect((await syncProject(repo)).status).toBe(200);
 
     // And the bar is still a bar in that posture: an agent holding the same
     // key is refused, so this is not "login-on allows everybody".
     const asAgent = await request(servers.testServer)
-      .post('/api/harness/sync')
+      .post('/api/harness/syncs')
       .set('X-DorkOS-Agent', 'some-agent-token')
       .send({ projectPath: repo });
     expect(asAgent.status).toBe(403);
@@ -158,7 +163,7 @@ describe('POST /api/harness/sync', () => {
     // Seeded defect: drop the body schema and the `isAbsolute` refinement, and a
     // bare POST resolves `undefined` against the server's cwd — a sync, with a
     // sweep, into whatever repository the operator happened to start it in.
-    expect((await request(servers.testServer).post('/api/harness/sync')).status).toBe(400);
+    expect((await request(servers.testServer).post('/api/harness/syncs')).status).toBe(400);
     expect((await syncProject('   ')).status).toBe(400);
 
     const relative = await syncProject('some/relative/project');
@@ -451,7 +456,7 @@ describe('POST /api/harness/sync', () => {
       harnessState.storedPreset = preset;
 
       const res = await request(servers.shippedReaderServer)
-        .post('/api/harness/sync')
+        .post('/api/harness/syncs')
         .send({ projectPath: repo })
         .then((r) => r);
 
@@ -499,7 +504,11 @@ describe('POST /api/harness/sync', () => {
     // terminal sends none.
     const repo = stageAdoptProject('adopt-signed-in');
     harnessState.loginEnabled = true;
-    harnessState.signedInUser = { userId: 'u1', credential: 'api-key' };
+    harnessState.signedInUser = {
+      userId: 'u1',
+      credential: 'api-key',
+      credentialId: 'key-1',
+    };
 
     expect((await adoptSkill(repo, 'release-notes')).status).toBe(200);
   });

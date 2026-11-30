@@ -42,7 +42,6 @@ import type {
   CancelTaskRunResponse,
   CreateTaskInput,
   UpdateTaskRequest,
-  ListTaskRunsQuery,
   TaskTemplate,
   UploadResult,
   UploadProgress,
@@ -72,7 +71,6 @@ import type {
   AgentManifestUpdate,
   AgentPathEntry,
   CreateAgentRequestBody,
-  DiscoveryCandidate,
   DenialRecord,
   AgentHealth,
   MeshStatus,
@@ -158,7 +156,6 @@ import type {
 } from './notification-schemas.js';
 import type {
   AggregatedPackage,
-  PackageFilter,
   MarketplacePackageDetail,
   InstallOptions,
   InstallResult,
@@ -247,8 +244,6 @@ import type {
 } from './connector-agent-request-schemas.js';
 import type {
   ConnectionId,
-  ConnectorAccessibleConnectionsResponse,
-  ConnectorAccessibleOperationsResponse,
   ConnectorAgentRequestItem,
   ConnectorExecutionResponse,
   ConnectorManagementReviewCreateRequest,
@@ -466,9 +461,12 @@ export interface StartMcpSigninResult {
 }
 
 /**
- * Why a managed-MCP sign-in could not even be STARTED (DOR-982) — the `code` on
- * the error payload `mcp.signin` rejects with, so every surface can say the same
- * plain sentence instead of relaying an OAuth stack trace.
+ * Why a managed-MCP sign-in could not even be STARTED (DOR-982): the `code` on
+ * the payload `mcp.signin` rejects with over MCP, so every surface can say the
+ * same plain sentence instead of relaying an OAuth stack trace. Over HTTP the
+ * capability dispatcher answers the same family as its lower-case problem code
+ * (`signin_no_app_registration`, `signin_no_signin_support`,
+ * `signin_unreachable`), which is what the web client reads.
  *
  * - `SIGNIN_NO_APP_REGISTRATION` — the provider will not let DorkOS register
  *   itself automatically. This is the one a person can fix: they can paste app
@@ -479,8 +477,8 @@ export interface StartMcpSigninResult {
  * - `SIGNIN_UNREACHABLE` — everything else: the server could not be reached, or
  *   it answered in a way DorkOS could not use.
  *
- * The raw error is carried alongside as `detail`, for the Details disclosure —
- * it is never the headline.
+ * Only the MCP result carries the raw error alongside, as `detail`; it never
+ * reaches an HTTP caller and is never the headline.
  */
 export const MCP_SIGNIN_FAILURE_CODES = [
   'SIGNIN_NO_APP_REGISTRATION',
@@ -685,24 +683,24 @@ export interface Transport extends TransportSlices {
   readonly supportsWorkbenchServe: boolean;
   /**
    * List sessions across all registered runtimes, optionally scoped to a
-   * working directory. Returns the aggregation envelope (ADR-0310): `sessions`
-   * merged and sorted by `updatedAt` descending, plus optional per-runtime
-   * `warnings` when a backend failed or timed out (partial results, never a
-   * failed request).
+   * working directory: the first page of 200 (DOR-4982), in the aggregation
+   * envelope (ADR-0310), `sessions` latest `updatedAt` first, plus optional
+   * per-runtime `warnings` when a backend failed or timed out (partial results,
+   * never a failed request).
    */
   listSessions(cwd?: string): Promise<SessionListResponse>;
   /**
    * List the most-recent sessions across ALL registered agents (DOR-329),
-   * backing the sidebar's cross-agent "Recent" section. Returns the merged,
-   * `updatedAt`-descending sessions trimmed to `limit`, plus `agentActivity` (a
+   * backing the sidebar's cross-agent "Recent" section. Returns the first page
+   * of merged sessions, latest `updatedAt` first, plus `agentActivity` (a
    * per-agent `projectPath` → latest-session-`updatedAt` map that drives the
    * per-group "Recent activity" sort) and optional per-runtime `warnings`
    * (ADR-0310 degradation). Embedded mode has no multi-agent roster and returns
    * an empty envelope.
    *
-   * @param limit - Maximum sessions to return (1-50, default 10).
+   * @param limit - The page size (1-200, default 50).
    * @param touchedSince - ISO-8601 time; every chat you touched at or after it
-   *   is returned too, beyond `limit` (spec `your-activity-first` D6).
+   *   is on the first page too, beyond `limit` (spec `your-activity-first` D6).
    */
   listRecentSessions(limit?: number, touchedSince?: string): Promise<RecentSessionsResponse>;
   /**
@@ -1421,7 +1419,7 @@ export interface Transport extends TransportSlices {
    * "reject" (DOR-212 Chunk B). Binary-safe, unlike the text-oriented
    * {@link writeFile}: the server writes the snapshot's own bytes (git-HEAD
    * fallback), atomically, so no bytes travel from the client. Throws with
-   * `code: 'NO_BASELINE'` (404) when no restorable baseline exists — a file
+   * `code: 'not_found'` (404) when no restorable baseline exists — a file
    * the agent created this session has no previous version, and the revert
    * never deletes files. Content-independent and idempotent: it restores the
    * same pre-session bytes regardless of what is on disk now, so the caller
@@ -1438,7 +1436,7 @@ export interface Transport extends TransportSlices {
   revertDiffBaseline(cwd: string, filePath: string, sessionId: string): Promise<void>;
   /**
    * Create a new file or directory within `cwd`. Rejects (409, thrown with
-   * `code: 'CONFLICT'`) when the target already exists. `content` seeds a new
+   * `code: 'already_exists'`) when the target already exists. `content` seeds a new
    * file's bytes (ignored for `type: 'dir'`). The write is atomic for files.
    *
    * @param cwd - Session working directory the path is resolved within.
@@ -1467,7 +1465,7 @@ export interface Transport extends TransportSlices {
   ): Promise<FileMutationResponse>;
   /**
    * Move or rename an entry within `cwd`. Both `from` and `to` are confined to
-   * `cwd`; rejects (409, thrown with `code: 'CONFLICT'`) when `to` already
+   * `cwd`; rejects (409, thrown with `code: 'already_exists'`) when `to` already
    * exists.
    *
    * @param cwd - Session working directory both paths are resolved within.
@@ -1478,9 +1476,9 @@ export interface Transport extends TransportSlices {
   /**
    * Copy an entry within `cwd`, recursively for directories. Both `from` and
    * `to` are confined to `cwd`; rejects when `from` is missing (thrown with
-   * `code: 'NOT_FOUND'`), when `to` already exists (`code: 'CONFLICT'`), or
+   * `code: 'not_found'`), when `to` already exists (`code: 'already_exists'`), or
    * when a directory would be copied into its own subtree
-   * (`code: 'COPY_INTO_SELF'`).
+   * (`code: 'copy_into_self'`).
    *
    * @param cwd - Session working directory both paths are resolved within.
    * @param from - Source path, absolute or relative to `cwd`.
@@ -1882,8 +1880,6 @@ export interface Transport extends TransportSlices {
    * card: the run uses it or the trial's cap, whichever is stricter (DOR-4336).
    */
   triggerTask(id: string, opts?: { permissionMode?: string }): Promise<{ runId: string }>;
-  /** List Task runs with optional filters. */
-  listTaskRuns(opts?: Partial<ListTaskRunsQuery>): Promise<TaskRun[]>;
   /** Get a specific Task run. */
   getTaskRun(id: string): Promise<TaskRun>;
   /**
@@ -2004,7 +2000,7 @@ export interface Transport extends TransportSlices {
   updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding>;
   /**
    * Re-point an existing binding at a different agent, keeping its id. The
-   * answer to a `CHAT_ALREADY_BOUND` rejection: one chat reaches one agent, so
+   * answer to a `chat_already_bound` rejection: one chat reaches one agent, so
    * moving the binding that already owns the chat is the only way to change
    * who answers it (connection-scoping spec §Part 2).
    *
@@ -2024,11 +2020,6 @@ export interface Transport extends TransportSlices {
 
   /** List registered agents with their project paths (lightweight, for onboarding). */
   listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }>;
-  /** Discover agent candidates by scanning filesystem roots. */
-  discoverMeshAgents(
-    roots: string[],
-    maxDepth?: number
-  ): Promise<{ candidates: DiscoveryCandidate[] }>;
   /** List registered mesh agents with optional filters. */
   listMeshAgents(filters?: {
     runtime?: string;
@@ -2380,12 +2371,8 @@ export interface Transport extends TransportSlices {
 
   // --- Marketplace ---
 
-  /**
-   * List packages from all enabled marketplace sources, with optional filtering.
-   *
-   * @param filter - Optional filter by marketplace source or free-text query.
-   */
-  listMarketplacePackages(filter?: PackageFilter): Promise<AggregatedPackage[]>;
+  /** List every package from every enabled marketplace source. */
+  listMarketplacePackages(): Promise<AggregatedPackage[]>;
 
   /**
    * Fetch and validate a single package entry by name, returning its manifest
@@ -2460,7 +2447,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Say what linking a folder would do, changing nothing
-   * (`POST /api/marketplace/dev-links/preview`). Rejects with the refusal's
+   * (`POST /api/marketplace/dev-links/previews`). Rejects with the refusal's
    * `code` and sentence when the folder can't be linked.
    *
    * @param input - The folder, where it goes, and the explicit switch.
@@ -2479,7 +2466,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Stop running a package from a folder
-   * (`POST /api/marketplace/dev-links/:name/unlink`): put the installed copy
+   * (`DELETE /api/marketplace/dev-links/:name`): put the installed copy
    * back, or remove the package. The person's folder is never touched.
    *
    * @param name - The package name. Will be URL-encoded.
@@ -2661,20 +2648,20 @@ export interface Transport extends TransportSlices {
   ): Promise<PermissionWriteResult<AgentPermissionsResponse>>;
 
   /**
-   * The permission history, newest first; with `agentId`, the changes that
-   * touched that agent.
+   * The permission history, newest first, a page at a time; with `agentId`,
+   * the changes that touched that agent.
    *
-   * @param query - Optional agent, cursor and page size.
+   * @param query - Optional agent, the last page's `nextCursor`, and page size.
    */
   getPermissionHistory(query?: {
     agentId?: string;
-    before?: string;
+    cursor?: string;
     limit?: number;
   }): Promise<PermissionHistoryResponse>;
 
   /**
    * Undo one change from the permission history, as a new change. Rejects with
-   * `code: 'UNDO_CONFLICT'` (409, the conflicts on the error's `body`) when a
+   * `code: 'precondition_failed'` (412, the conflicts on the error's `body`) when a
    * key changed since; `force` sets it back anyway. Only a person can call this.
    *
    * @param eventId - The `permission.changed` event, from the history.
@@ -2743,8 +2730,8 @@ export interface Transport extends TransportSlices {
     subscription: RegisterPushSubscriptionRequest
   ): Promise<RegisterPushSubscriptionResponse>;
 
-  /** Every browser currently subscribed, for the device list in Settings. */
-  listPushSubscriptions(): Promise<ListPushSubscriptionsResponse>;
+  /** Every browser currently subscribed, every page read, for the device list in Settings. */
+  listPushSubscriptions(): Promise<Pick<ListPushSubscriptionsResponse, 'subscriptions'>>;
 
   /**
    * Stop pushing to one browser.
@@ -3205,8 +3192,8 @@ export interface Transport extends TransportSlices {
     limit?: number;
   }): Promise<ConnectorCatalogResourcePage>;
 
-  /** Read every stable connection owned by the current operator. */
-  getConnectorConnections(): Promise<ConnectorConnectionListResource>;
+  /** Read every stable connection owned by the current operator, every page, in name order. */
+  getConnectorConnections(): Promise<Pick<ConnectorConnectionListResource, 'connections'>>;
 
   /** Read owner-visible detail for one stable connection. */
   getConnectorConnection(connectionId: string): Promise<ConnectorConnectionDetail>;
@@ -3306,17 +3293,6 @@ export interface Transport extends TransportSlices {
     update: ConnectorSessionAccessUpdate
   ): Promise<ConnectorSessionConnections>;
 
-  /** List the exact connections currently usable by one owned agent. */
-  getAccessibleConnectorConnections(
-    agentId: string
-  ): Promise<ConnectorAccessibleConnectionsResponse>;
-
-  /** List exact granted operation revisions for one owned agent and connection. */
-  getAccessibleConnectorOperations(
-    agentId: string,
-    connectionId: ConnectionId
-  ): Promise<ConnectorAccessibleOperationsResponse>;
-
   /** Execute one exact connection revision as a program acting for an owned agent. */
   executeConnector(input: ConnectorProgramExecutionRequest): Promise<ConnectorExecutionResponse>;
 
@@ -3414,7 +3390,7 @@ export interface Transport extends TransportSlices {
   /**
    * Point an unclaimed chat at an agent, creating the binding that routes it.
    * Goes through the same uniqueness check as any other binding create, so a
-   * chat another binding took in the meantime rejects with `CHAT_ALREADY_BOUND`.
+   * chat another binding took in the meantime rejects with `chat_already_bound`.
    *
    * `input.bridge: true` is the claim card's primary action, "Answer in a
    * channel": claim, binding, and bridge happen in one call. The claim always
@@ -3484,7 +3460,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Read how much of each of a runtime's accounts is used
-   * (`GET /api/runtimes/:runtime/accounts/usage`). Claude Code answers one row
+   * (`GET /api/runtimes/:type/accounts/usage`). Claude Code answers one row
    * per account; Codex and OpenCode answer their implicit `default` row. Each
    * row carries its `runtime`.
    *
@@ -3527,8 +3503,8 @@ export interface Transport extends TransportSlices {
   waitForReset(sessionId: string, body: { autoResume?: boolean }): Promise<void>;
 
   /**
-   * Stop a scheduled automatic carry-over (`POST
-   * /api/sessions/:id/continue/cancel`). Rejects with the server's `message`
+   * Stop a scheduled automatic carry-over (`DELETE
+   * /api/sessions/:id/continue`). Rejects with the server's `message`
    * and `status`.
    *
    * @param sessionId - The limited session.

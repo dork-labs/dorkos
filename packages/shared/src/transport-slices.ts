@@ -6,7 +6,7 @@
  * devices, an account's automatic moves, a framed page's script decision, an
  * agent's level, undoing an agent's task mode, global MCP servers, the shell
  * check, sending another chat's queued message now, the load gate's waiting line, the database
- * backups), joined here so `transport.ts` extends one name. Nothing consuming
+ * backups, what a `dork:` link opens, the work graph's reads), joined here so `transport.ts` extends one name. Nothing consuming
  * the port sees a difference.
  *
  * @module shared/transport-slices
@@ -42,8 +42,9 @@ import type { FrameBridgeTransport } from './transport-frame-bridge.js';
 import type { AgentLevelTransport } from './transport-agent-level.js';
 import type { AgentInstructionsTransport } from './transport-agent-instructions.js';
 import type { ApprovalTransport } from './transport-approvals.js';
-import type { TaskModeUndoTransport } from './transport-task-mode.js';
+import type { TaskModeUndoTransport, TaskRunPageTransport } from './transport-task-mode.js';
 import type { GlobalMcpTransport } from './transport-global-mcp.js';
+import type { ProgramsTransport } from './transport-programs.js';
 import type { ShellCheckTransport } from './transport-shell-check.js';
 import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
@@ -51,6 +52,8 @@ import type { ConnectorSpendingTransport } from './transport-connector-spending.
 import type { ConnectorWritesBackTransport } from './transport-connector-writes-back.js';
 import type { BackupsTransport } from './transport-backups.js';
 import type { SessionLocationTransport } from './transport-session-locations.js';
+import type { DorkLinkTransport } from './transport-dork-links.js';
+import type { WorkGraphTransport } from './transport-work-graph.js';
 
 /** Every Transport slice declared outside `transport.ts`. */
 export interface TransportSlices
@@ -88,11 +91,15 @@ export interface TransportSlices
     AgentLevelTransport,
     AgentInstructionsTransport,
     TaskModeUndoTransport,
+    TaskRunPageTransport,
     GlobalMcpTransport,
+    ProgramsTransport,
     ShellCheckTransport,
     LoadGateTransport,
     QueuedChatTransport,
     ConnectorSpendingTransport,
     ConnectorWritesBackTransport,
     BackupsTransport,
-    SessionLocationTransport {}
+    SessionLocationTransport,
+    DorkLinkTransport,
+    WorkGraphTransport {}

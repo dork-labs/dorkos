@@ -7,8 +7,8 @@
  * the chain every moved route runs (`http/api-chain.ts`: body parse, session
  * gate, agent identity, audit actor) and the surface's own gates:
  *
- * - the fleet card, at the spec's well-known path and its legacy alias: the
- *   discovery limiter, then the credential check;
+ * - the fleet card, at the spec's well-known path: the discovery limiter,
+ *   then the credential check;
  * - everything under `/a2a`: the credential check, then the route's limiter
  *   (the lighter one for the per-agent card, the tighter one for JSON-RPC).
  *
@@ -21,8 +21,7 @@
 import { Hono } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
 import type { RelayCore } from '@dorkos/relay';
-import type { Db } from '@dorkos/db';
-import { createA2aGateway } from '@dorkos/a2a-gateway';
+import { createA2aGateway, type A2aGatewayDeps } from '@dorkos/a2a-gateway';
 import type { ApiEnv } from '../http/api-chain.js';
 import { closeResponseWithSignIn } from '../http/raw-node-stream.js';
 import { readJsonBody } from '@dorkos/http-kit';
@@ -36,8 +35,8 @@ export interface A2aRouteDeps {
   meshCore: MeshCore;
   /** RelayCore instance for message routing. */
   relay: RelayCore;
-  /** Drizzle database instance for task persistence. */
-  db: Db;
+  /** Where the gateway keeps its tasks; the route hands it on and never reads it. */
+  db: A2aGatewayDeps['db'];
   /** Base URL advertised on agent cards (public URL when configured). */
   baseUrl: string;
   /** DorkOS version string. */
@@ -50,10 +49,9 @@ export interface A2aRouteDeps {
 
 /**
  * Create the A2A routes. Mount at the app root: they answer at
- * `/.well-known/agent-card.json`, `/.well-known/agent.json` and under `/a2a`.
+ * `/.well-known/agent-card.json` and under `/a2a`.
  *
- * - `GET /.well-known/agent-card.json` (and the legacy `agent.json`): the
- *   fleet card
+ * - `GET /.well-known/agent-card.json`: the fleet card
  * - `GET /a2a/agents/:id/card`: one agent's card (404 if not found)
  * - `POST /a2a/agents/:id`: one agent's JSON-RPC endpoint, the `url` on its
  *   card; binds the target agent from the URL
@@ -83,12 +81,9 @@ export function createA2aRoutes(deps: A2aRouteDeps): Hono<ApiEnv> {
 
   const routes = new Hono<ApiEnv>();
   // The fleet card at the spec well-known path (AGENT_CARD_PATH in the A2A
-  // SDK — standard clients discover the card here), and the legacy path kept
-  // during the transition. The discovery limiter runs before the credential
-  // check, so unauthenticated scraping is throttled too.
-  for (const path of ['/.well-known/agent-card.json', '/.well-known/agent.json']) {
-    routes.get(path, cardLimiter, auth, () => gateway.fleetCard());
-  }
+  // SDK — standard clients discover the card here). The discovery limiter runs
+  // before the credential check, so unauthenticated scraping is throttled too.
+  routes.get('/.well-known/agent-card.json', cardLimiter, auth, () => gateway.fleetCard());
   routes.get('/a2a/agents/:id/card', auth, cardLimiter, (c) =>
     gateway.agentCard(c.req.param('id'))
   );

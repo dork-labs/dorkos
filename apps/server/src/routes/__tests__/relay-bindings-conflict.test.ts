@@ -86,7 +86,8 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
       .post('/api/relay/bindings')
       .send({ adapterId: 'tg-bot', agentId: 'agent-b', chatId: '123' });
     expect(second.status).toBe(409);
-    expect(second.body.code).toBe('CHAT_ALREADY_BOUND');
+    expect(second.headers['content-type']).toContain('application/problem+json');
+    expect(second.body.code).toBe('chat_already_bound');
     expect(second.body.conflict).toMatchObject({
       bindingId: first.body.binding.id,
       agentId: 'agent-a',
@@ -130,7 +131,7 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
     expect(bindingRouter.getSessionsByBinding(bindingId)).toHaveLength(1);
 
     const moved = await request(fixtureServer)
-      .post(`/api/relay/bindings/${bindingId}/move`)
+      .patch(`/api/relay/bindings/${bindingId}`)
       .send({ agentId: 'agent-b' });
     expect(moved.status).toBe(200);
     expect(moved.body.binding).toMatchObject({ id: bindingId, agentId: 'agent-b', chatId: '123' });
@@ -141,7 +142,7 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
 
   it('move on an unknown binding id 404s', async () => {
     const res = await request(fixtureServer)
-      .post('/api/relay/bindings/does-not-exist/move')
+      .patch('/api/relay/bindings/does-not-exist')
       .send({ agentId: 'agent-b' });
     expect(res.status).toBe(404);
   });

@@ -10,7 +10,11 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SseFrame } from '@dorkos/test-utils/sse-test-helpers';
 import { ApprovalDriver } from '../approval-driver.js';
-import { PENDING_CONNECTION_REQUESTS_PATH, questionCards } from '../interaction-answers.js';
+import {
+  PENDING_CONNECTION_REQUESTS_PATH,
+  denyPendingConnectionRequests,
+  questionCards,
+} from '../interaction-answers.js';
 import type { ApprovalPolicy } from '../../types.js';
 
 interface SeenRequest {
@@ -35,8 +39,11 @@ describe('ApprovalDriver: connection requests and question cards', () => {
       req.on('end', () => {
         seen.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
         res.setHeader('content-type', 'application/json');
-        if (req.url === PENDING_CONNECTION_REQUESTS_PATH) {
-          res.end(JSON.stringify({ requests: pending }));
+        if (req.url?.startsWith(PENDING_CONNECTION_REQUESTS_PATH)) {
+          // One request a page, so a sweep must follow `nextCursor` to see them all.
+          const from = Number(new URL(req.url, 'http://x').searchParams.get('cursor') ?? 0);
+          const next = from + 1 < pending.length ? String(from + 1) : null;
+          res.end(JSON.stringify({ requests: pending.slice(from, from + 1), nextCursor: next }));
           return;
         }
         const decided = /^\/api\/connectors\/agent-requests\/([^/]+)\/decision$/.exec(
@@ -95,6 +102,16 @@ describe('ApprovalDriver: connection requests and question cards', () => {
     expect(d.log.errors).toEqual([]);
   });
 
+  it('denies the requests on every page, not just the first', async () => {
+    pending = [
+      { requestId: 'req-1', status: 'awaiting_owner' },
+      { requestId: 'req-2', status: 'awaiting_owner' },
+    ];
+    const { records, errors } = await denyPendingConnectionRequests(baseUrl, new Set());
+    expect(records.map((record) => record.requestId)).toEqual(['req-1', 'req-2']);
+    expect(errors).toEqual([]);
+  });
+
   it('leaves connection requests alone when the policy does not ask', async () => {
     pending = [{ requestId: 'req-1', status: 'awaiting_owner' }];
     const d = driver({ allowTools: [] });
@@ -110,10 +127,11 @@ describe('ApprovalDriver: connection requests and question cards', () => {
     d.observe([card], 'sess-1');
     d.observe([card], 'sess-1');
     await d.stop();
-    const answers = seen.filter((r) => r.url.endsWith('/submit-answers'));
+    const answers = seen.filter((r) => r.url.endsWith('/answers'));
     expect(answers).toHaveLength(1);
-    expect(answers[0]!.url).toBe('/api/sessions/sess-1/submit-answers');
+    expect(answers[0]!.url).toBe('/api/sessions/sess-1/answers');
     expect(JSON.parse(answers[0]!.body)).toEqual({
+      kind: 'answer',
       toolCallId: 'q1',
       answers: { '0': 'Use your best judgment.', '1': 'Use your best judgment.' },
     });

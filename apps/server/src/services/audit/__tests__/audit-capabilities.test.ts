@@ -12,12 +12,12 @@ import type { SessionVisibility } from '../session-visibility.js';
 import type { AuditQueryResult, TranscriptPage } from '@dorkos/shared/audit-schemas';
 import type { RunningChatsResponse } from '@dorkos/shared/running-chats';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
-import type { RunningChatSources } from '../../session/running-chats/running-chats.js';
+import type { RunningChatSources } from '../../session/chat-messages/screen/running-chats.js';
 
 const LOGGER = { debug() {}, info() {}, warn() {}, error() {} };
 
 describe('audit.verify', () => {
-  it('is an observe capability on both MCP servers and GET /api/audit/verify', () => {
+  it('is an observe capability on both MCP servers and GET /api/audit/integrity', () => {
     const [capability] = auditDomain.capabilities;
     expect(capability).toMatchObject({
       id: 'audit.verify',
@@ -25,7 +25,7 @@ describe('audit.verify', () => {
       area: null,
       surfaces: {
         mcp: { toolName: 'audit_verify', servers: ['in-session', 'external'] },
-        http: { method: 'get', path: '/api/audit/verify' },
+        http: { method: 'get', path: '/api/audit/integrity' },
       },
     });
   });
@@ -139,7 +139,7 @@ describe('the audit read capabilities', () => {
     const { registry, log } = setup();
     const admins = log.query({ action: 'auth.', limit: 1 }, { kind: 'owner' }).events[0]!;
     await expect(registry.invoke('audit.get', { id: admins.id }, ofAgent)).rejects.toMatchObject({
-      payload: { code: 'NOT_FOUND' },
+      payload: { code: 'AUDIT_EVENT_NOT_FOUND' },
     });
     await expect(registry.invoke('audit.get', { id: admins.id }, {})).resolves.toMatchObject({
       event: { action: 'auth.signed_in' },
@@ -182,10 +182,11 @@ describe('the audit read capabilities', () => {
     for (const sessionId of ['chat-1', 'nobody']) {
       await expect(registry.invoke('audit.query', { sessionId }, ofAgent)).resolves.toEqual({
         events: [],
+        nextCursor: null,
       });
       await expect(
         registry.invoke('audit.account_timeline', { accountId: 'agent-1', sessionId }, ofAgent)
-      ).resolves.toEqual({ events: [] });
+      ).resolves.toEqual({ events: [], nextCursor: null });
     }
 
     // The owner sees all of it.
@@ -222,6 +223,7 @@ describe('the audit read capabilities', () => {
     // Filtering on the private chat as a target matches nothing.
     await expect(registry.invoke('audit.query', { targetId: 'chat-1' }, ofAgent)).resolves.toEqual({
       events: [],
+      nextCursor: null,
     });
     // Not even by a cursor that says more rows matched further back.
     log.record({
@@ -235,7 +237,7 @@ describe('the audit read capabilities', () => {
     });
     await expect(
       registry.invoke('audit.query', { targetId: 'chat-1', limit: 1 }, ofAgent)
-    ).resolves.toEqual({ events: [] });
+    ).resolves.toEqual({ events: [], nextCursor: null });
 
     // The owner sees it whole.
     const forOwner = (await registry.invoke(
@@ -398,4 +400,12 @@ describe('audit.running_chats at Never ask (DOR-3971)', () => {
         'in a bridged chat can set one; the link still opens the chat.'
     );
   });
+
+  it.each(['audit.query', 'audit.account_timeline'])(
+    'tells the agent in %s’s tool description that it pages (DOR-4982)',
+    (id) => {
+      const description = registry.get(id)?.description ?? '';
+      expect(description).toMatch(/a page at a time[^.]*nextCursor back as cursor/);
+    }
+  );
 });

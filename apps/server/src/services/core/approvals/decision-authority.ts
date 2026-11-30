@@ -33,8 +33,8 @@
  * **That is why this resolver is no longer the last word on DECIDING** (DOR-474).
  * An agent legitimately holds one of those keys — it is how a Codex or OpenCode
  * agent reaches the operator surface at all when login is on — so the caller that
- * ASKED for an approval could answer it. `POST /api/approvals/:id/grant` and
- * `/deny` now run a second bar on top of this one,
+ * ASKED for an approval could answer it. `POST /api/approvals/:id/decision`, for a
+ * yes and a no alike, now runs a second bar on top of this one,
  * `requireOperatorCookieUnderLogin`, which refuses every credential but a session
  * cookie while login is on. `trustedCaller` applies the same bar, so the invariant
  * it rests on — whoever may decide may act without one — still holds in both
@@ -128,10 +128,14 @@ export type DecisionAuthorityResult =
       /** HTTP status to answer with. */
       status: number;
       /** Machine-readable refusal code. */
-      code: string;
+      code: DecisionRefusalCode;
       /** One plain sentence explaining the refusal. */
       error: string;
     };
+
+/** Why a caller may not decide: an agent, the requester, or nobody signed in. */
+export type DecisionRefusalCode =
+  'AGENT_CANNOT_DECIDE' | 'REQUESTER_CANNOT_DECIDE' | 'AUTH_REQUIRED';
 
 /**
  * Read `auth.enabled` from the live user config, exactly as the session gate does.

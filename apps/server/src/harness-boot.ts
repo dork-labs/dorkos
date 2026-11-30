@@ -30,11 +30,17 @@ import { composeFrontDoor } from './http/hono-api.js';
 import { MainRequestAdmission } from './services/core/lifecycle/main-request-admission.js';
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
+import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
+import { wireComputerAsks } from './startup/computer-asks.js';
+import { wirePersonGate } from './startup/person-gate.js';
+import { wireAgentFacts } from './startup/agent-facts.js';
 import { initConfigManager } from './services/core/config-manager.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
+import { wireProcessTokenPort } from './startup/steps/work-graph.js';
 import { composeDorkOsCapabilityRegistry } from './services/core/self-description/dorkos-registry.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { setContinuationHoldDb } from './services/core/turn-power/continuation-hold.js';
+import { setOutsideWordsDb } from './services/core/turn-power/outside-words.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -52,6 +58,19 @@ import {
   setRoomService,
 } from './services/rooms/index.js';
 import { LocalRoomAttachmentStore } from './services/rooms/attachments/local-room-attachment-store.js';
+import { wireScheduledChatMoves, wireSessionListSpaceView } from './startup/space-views.js';
+import { ulid } from 'ulidx';
+import {
+  handOverTurn,
+  installRunRecord,
+  startRunEffects,
+  turnPort,
+  uninstallRunRecord,
+} from './services/runs/index.js';
+import { setComputerTurnPort } from './services/session/turn-port/index.js';
+import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
+import { isAgentLaunchCapFull } from './services/session/launch/launch-cap.js';
+import { agentPause } from './services/mesh/pause/agent-pause.js';
 
 /** A booted in-process harness server: its routing plus a DB-closing teardown. */
 export interface InProcessTestServer {
@@ -84,6 +103,15 @@ export interface InProcessTestServer {
  * @returns The server's routing and a teardown that closes the DB.
  */
 export async function bootInProcessTestServer(dorkHome: string): Promise<InProcessTestServer> {
+  // First, as in `start()` (DOR-4928): until Claude Code's folder facts are registered the
+  // protected-path policy refuses every path and turn code honours no agent file's runtime.
+  registerClaudeCodeFacts();
+  // The computer side asks and records consent, and reads agent facts, through
+  // the space side, and checks a person through the front door, as in `start()`.
+  wireComputerAsks();
+  wireAgentFacts();
+  wirePersonGate();
+
   // Config store first — the session gate reads it on every request; without
   // it every request 500s (spec eval-harness Errata, in-process boot recipe).
   initConfigManager(dorkHome);
@@ -105,7 +133,13 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // for them is durable, so the hold behind it is (DOR-1324).
   setStagedContextStore(new StagedContextStore(db));
   runtimeRegistry.setDb(db);
+  // A scheduled chat's task run and beat rows move with its rekey, and the session-list
+  // stream reads who may hear about a session from the space side, as in `start()`.
+  wireScheduledChatMoves();
+  wireSessionListSpaceView();
   setContinuationHoldDb(db);
+  // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
+  setOutsideWordsDb(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
   setChatRiseFacts(createChatRiseFacts(db));
 
@@ -116,11 +150,17 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // (spec `tool-only-room-replies` §D13). Scoped to the sandbox DB like
   // everything else here.
   initAgentIdentityService(db);
+  wireProcessTokenPort();
 
   // Register the deterministic TestModeRuntime as default — a dynamic import so
   // it never enters a production module graph (the guard index.ts uses too).
-  const { TestModeRuntime } = await import('./services/runtimes/test-mode/test-mode-runtime.js');
-  runtimeRegistry.register(new TestModeRuntime());
+  const [{ TestModeRuntime }, { composeScenarioWorld }] = await Promise.all([
+    import('./services/runtimes/test-mode/test-mode-runtime.js'),
+    import('./startup/test-composition/scenario-world.js'),
+  ]);
+  const testRuntime = new TestModeRuntime();
+  testRuntime.useScenarioWorld(composeScenarioWorld());
+  runtimeRegistry.register(testRuntime);
   runtimeRegistry.setDefault('test-mode');
 
   // Mesh, then rooms. A room resolves an agent through the mesh cache
@@ -149,6 +189,28 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     attachments: new LocalRoomAttachmentStore(dorkHome),
     rows: rooms.attachments,
   });
+
+  // **The run record and the turn port, as in `start()`.** A message from the
+  // chat box starts its turn through the port (T6c), so a driven turn takes
+  // the path it takes on a running server: saved as a run, admitted, handed to
+  // this computer's face over the dispatcher. Wakes go through it too (T7,
+  // DOR-5215): without it the `widget-round-trip` click is saved nowhere and
+  // its turn never comes.
+  installRunRecord(db, {
+    epoch: ulid(),
+    agentHome: () => (agentId) => mesh.getProjectPath(agentId),
+    admission: {
+      admission: {
+        pausedAgent: (agentId, cwd, sessionId) =>
+          agentPause()?.pausedAgentOfStart(agentId, cwd, sessionId, () => undefined),
+        machineFull: isAgentLaunchCapFull,
+      },
+    },
+  });
+  setComputerTurnPort(
+    createComputerTurnPort({ meshCore: () => mesh, roomSessionPlace: () => undefined })
+  );
+  startRunEffects();
 
   const admission = new MainRequestAdmission();
 
@@ -189,13 +251,18 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
         // The session routes read the registry. `POST /api/test/seed-agent`
         // gets it too; harness cases seed on disk instead, but a route that
         // answers 500 for a missing registry is worse than one wired.
-        sessions: { meshCore: mesh },
+        sessions: {
+          meshCore: mesh,
+          turns: { handOver: (input) => handOverTurn(input), port: turnPort },
+        },
         capabilities,
         onboarding: { meshCore: () => mesh },
         testControl: { meshCore: () => mesh },
       })
     ),
     dispose: () => {
+      uninstallRunRecord();
+      setComputerTurnPort(undefined);
       // Close the underlying better-sqlite3 handle so the sandbox teardown can
       // remove the db (and its WAL sidecars) without a lingering open descriptor.
       db.$client.close();

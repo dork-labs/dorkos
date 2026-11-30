@@ -33,6 +33,10 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { NOT_FROM_WIFI } from '../../services/core/auth/sessions/wifi-level.js';
 import { WIFI_DENY_REASON_REFUSAL } from '../session-answer-wifi.js';
 
+/** One answer to a card, as the app sends it. */
+const decide = (target: Parameters<typeof request>[0], id: string, body: object) =>
+  request(target).post(`/api/approvals/${id}/decision`).send(body);
+
 /** What every approval yes from Wi-Fi hears (DOR-3648): it may only deny. */
 const WIFI_APPROVAL_REFUSAL = 'Answer at your computer or over Remote Access.';
 
@@ -93,6 +97,19 @@ const testDomain: CapabilityDomain = {
         throw new CapabilityToolError({ error: 'boom', code: 'DELIBERATE' });
       },
     }),
+    defineCapability({
+      id: 'test.crash',
+      title: 'Crash',
+      description: 'Always throws an unexpected error.',
+      tier: 'observe',
+      area: null,
+      input: z.object({}),
+      output: z.unknown(),
+      surfaces: { mcp: { toolName: 'crash', servers: ['external'] } },
+      invoke: async () => {
+        throw new Error('ENOENT: no such file, open /secret/path/config.json');
+      },
+    }),
   ],
 };
 
@@ -126,7 +143,10 @@ describe('POST /api/capabilities/:id/invoke', () => {
       .post('/api/capabilities/test.nope/invoke')
       .send({});
     expect(res.status).toBe(404);
-    expect(res.body.code).toBe('UNKNOWN_CAPABILITY');
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({ status: 404, code: 'unknown_capability' });
+    // A fixed sentence: the id the caller sent is not echoed back.
+    expect(res.body.detail).not.toContain('test.nope');
   });
 
   it("answers a stopped extension's tool with the same sentence the session gives (DOR-2685)", async () => {
@@ -136,9 +156,9 @@ describe('POST /api/capabilities/:id/invoke', () => {
       .post('/api/capabilities/ext_mail_app.send_message/invoke')
       .send({});
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({
-      error: "That tool isn't available right now: its extension is stopped or restarting.",
-      code: 'EXTENSION_TOOL_UNAVAILABLE',
+    expect(res.body).toMatchObject({
+      code: 'temporarily_unavailable',
+      detail: "That tool isn't available right now: its extension is stopped or restarting.",
     });
   });
 
@@ -151,12 +171,32 @@ describe('POST /api/capabilities/:id/invoke', () => {
     expect(res.body.issues).toBeDefined();
   });
 
-  it('surfaces a capability error payload verbatim as 400', async () => {
+  it('answers a capability refusal as a problem with a fixed sentence, never its own words', async () => {
     const res = await request(fixtureTarget.mount(buildApp()))
       .post('/api/capabilities/test.fail/invoke')
       .send({});
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: 'boom', code: 'DELIBERATE' });
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toEqual({
+      type: 'urn:dorkos:problem:invalid_request',
+      title: 'The request didn’t pass its checks.',
+      status: 400,
+      code: 'invalid_request',
+      detail: 'This action refused that request. Check its input and try again.',
+    });
+    expect(JSON.stringify(res.body)).not.toContain('boom');
+  });
+
+  it('answers an unexpected failure as a 500 problem that names nothing internal', async () => {
+    const res = await request(fixtureTarget.mount(buildApp()))
+      .post('/api/capabilities/test.crash/invoke')
+      .send({});
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({
+      code: 'internal_error',
+      detail: 'DorkOS hit an error running that action. Try again.',
+    });
+    expect(JSON.stringify(res.body)).not.toContain('/secret/path');
   });
 
   // The three groups share the `/api/capabilities` prefix in production
@@ -296,8 +336,14 @@ describe('POST /api/capabilities/:id/invoke — tier enforcement', () => {
       .send({ name: 'production' });
 
     expect(res.status).toBe(403);
-    expect(res.body.status).toBe('denied');
-    expect(res.body.approvable).toBe(false);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({
+      status: 403,
+      code: 'forbidden',
+      capabilityId: 'gated.destroy',
+      approvable: false,
+    });
+    expect(res.body).not.toHaveProperty('reason');
     expect(destroyed).toEqual([]);
     expect(approvals.listPending()).toHaveLength(0);
   });
@@ -364,11 +410,11 @@ describe('POST /api/capabilities/:id/invoke — tier enforcement', () => {
       // the check keyed on the PRESENCE of an agent identity, so omitting a header
       // was all it took.
       const selfGrant = await request(fixtureServer)
-        .post(`/api/approvals/${approvalId}/grant`)
+        .post(`/api/approvals/${approvalId}/decision`)
         .set('X-DorkOS-Approval', approvalToken)
-        .send();
+        .send({ answer: 'once' });
       expect(selfGrant.status).toBe(403);
-      expect(selfGrant.body.code).toBe('REQUESTER_CANNOT_DECIDE');
+      expect(selfGrant.body.code).toBe('person_only');
 
       // Step 3: retry. Still waiting on a person, and nothing was destroyed.
       const retried = await request(fixtureServer)
@@ -387,11 +433,9 @@ describe('POST /api/capabilities/:id/invoke — tier enforcement', () => {
         .post('/api/capabilities/gated.destroy/invoke')
         .send({ name: 'production' });
 
-      const selfGrant = await request(fixtureServer)
-        .post(`/api/approvals/${asked.body.approvalId}/grant`)
-        .send();
+      const selfGrant = await decide(fixtureServer, asked.body.approvalId, { answer: 'once' });
       expect(selfGrant.status).toBe(403);
-      expect(selfGrant.body.code).toBe('AGENT_CANNOT_DECIDE');
+      expect(selfGrant.body.code).toBe('person_only');
       expect(destroyed).toEqual([]);
     });
   });
@@ -478,7 +522,7 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
       `/api/capabilities/tiers.${tier}/invoke`
     );
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe(NOT_FROM_WIFI);
+    expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: 'Do this at this computer.' });
     expect(ran).toEqual([]);
   });
 
@@ -489,17 +533,20 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
     const act = ask('tiers.act');
     const server = fixtureTarget.mount(wifiApp());
     for (const [id, body] of [
-      [destructive.approvalId, {}],
+      [destructive.approvalId, { answer: 'once' }],
       [act.approvalId, { answer: 'always' }],
+      [act.approvalId, { answer: 'once' }],
+      // Wi-Fi is refused before the body is read, as the old grant door did.
       [act.approvalId, {}],
+      [act.approvalId, { answer: 'forever' }],
     ] as const) {
-      const refused = await request(server).post(`/api/approvals/${id}/grant`).send(body);
+      const refused = await decide(server, id, body);
       expect(refused.status).toBe(403);
-      expect(refused.body).toEqual({ error: WIFI_APPROVAL_REFUSAL, code: NOT_FROM_WIFI });
+      expect(refused.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_APPROVAL_REFUSAL });
       expect(refused.body.heldActionId).toBeUndefined();
     }
     expect(approvals.answerScope(act.approvalId)?.state).toBe('pending');
-    const denied = await request(server).post(`/api/approvals/${destructive.approvalId}/deny`);
+    const denied = await decide(server, destructive.approvalId, { answer: 'deny' });
     expect(denied.status).toBe(200);
   });
 
@@ -512,18 +559,19 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
       });
     const fromTeammate = card();
     const teammate = fixtureTarget.mount(wifiApp('teammate'));
-    const typed = await request(teammate)
-      .post(`/api/approvals/${fromTeammate.approvalId}/deny`)
-      .send({ reason: 'do the other thing instead' });
+    const typed = await decide(teammate, fromTeammate.approvalId, {
+      answer: 'deny',
+      reason: 'do the other thing instead',
+    });
     expect(typed.status).toBe(403);
-    expect(typed.body).toEqual({ error: WIFI_DENY_REASON_REFUSAL, code: NOT_FROM_WIFI });
-    const bare = await request(teammate).post(`/api/approvals/${fromTeammate.approvalId}/deny`);
+    expect(typed.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_DENY_REASON_REFUSAL });
+    const bare = await decide(teammate, fromTeammate.approvalId, { answer: 'deny' });
     expect(bare.status).toBe(200);
     // The owner's own reason is their words (DOR-3242).
     const fromOwner = card();
     const owner = await request(fixtureTarget.mount(wifiApp()))
-      .post(`/api/approvals/${fromOwner.approvalId}/deny`)
-      .send({ reason: 'do the other thing instead' });
+      .post(`/api/approvals/${fromOwner.approvalId}/decision`)
+      .send({ answer: 'deny', reason: 'do the other thing instead' });
     expect(owner.status).toBe(200);
   });
 
@@ -535,11 +583,11 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
       raisesPermissions: true,
     });
     const server = fixtureTarget.mount(wifiApp());
-    const once = await request(server).post(`/api/approvals/${raising.approvalId}/grant`);
+    const once = await decide(server, raising.approvalId, { answer: 'once' });
     expect(once.status).toBe(403);
-    expect(once.body).toEqual({ error: WIFI_APPROVAL_REFUSAL, code: NOT_FROM_WIFI });
+    expect(once.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_APPROVAL_REFUSAL });
     expect(approvals.answerScope(raising.approvalId)?.state).toBe('pending');
-    const denied = await request(server).post(`/api/approvals/${raising.approvalId}/deny`);
+    const denied = await decide(server, raising.approvalId, { answer: 'deny' });
     expect(denied.status).toBe(200);
   });
 });

@@ -396,7 +396,7 @@ export function TaskRunHistoryPanel({ scheduleId, scheduleCwd }: Props) {
   // Every loaded page stays live (see `useInfiniteTaskRuns`): a run that finishes
   // while you are three pages down updates in place rather than spinning forever.
   // The filter is part of the query key, so changing it starts a fresh list at
-  // page one without this component tracking an offset at all.
+  // page one without this component tracking a cursor at all.
   const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useInfiniteTaskRuns({
       scheduleId,
@@ -407,7 +407,7 @@ export function TaskRunHistoryPanel({ scheduleId, scheduleCwd }: Props) {
   const [, setActiveSession] = useSessionId();
   const [selectedCwd, setSelectedCwd] = useDirectoryState();
 
-  const allRuns = useMemo<TaskRun[]>(() => data?.pages.flat() ?? [], [data]);
+  const allRuns = useMemo<TaskRun[]>(() => data?.pages.flatMap((page) => page.runs) ?? [], [data]);
 
   const handleLoadMore = useCallback(() => {
     void fetchNextPage();

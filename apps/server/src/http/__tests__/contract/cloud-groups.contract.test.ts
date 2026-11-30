@@ -50,6 +50,7 @@ const OFFICIAL_SPACE = {
 const BASE_ENV = { ...NO_TUNNEL, ...OFFICIAL_SPACE };
 
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
+const PROBLEM_TYPE = { 'content-type': /^application\/problem\+json$/ };
 const NO_STORE = { 'cache-control': 'no-store' };
 const NOT_FOUND = problemBody('not_found', {
   detail: 'This server has no API route at that path.',
@@ -60,18 +61,42 @@ const MALFORMED_JSON = z.object({ code: z.literal('malformed_request') }).loose(
 const UNAVAILABLE = { available: false };
 const NOT_LINKED = { ok: false, message: 'This instance is not linked to a DorkOS account.' };
 const SPACE_NOT_LINKED = { ok: false, message: 'This DorkOS is not linked to a DorkOS account.' };
-const SPACES_DISABLED = {
-  error: 'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.',
-  code: 'SPACES_DISABLED',
-};
+const SPACES_DISABLED = problemBody('spaces_disabled', {
+  detail: 'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.',
+});
 const OPERATOR_ONLY = z
   .object({ code: z.literal('operator_only_config'), error: z.string() })
   .strict();
 const EXPOSURE_NEEDS_LOGIN = z
   .object({ code: z.literal('AUTH_REQUIRED_FOR_EXPOSURE'), error: z.string() })
   .strict();
-const PERSON_ONLY_ERROR = (error: string) => ({ error, code: 'person_only' });
-const PERSON_ONLY_ENVELOPE = (message: string) => ({ ok: false, code: 'person_only', message });
+/** The account owner bar's refusal of an agent: a problem document on every account write. */
+const PERSON_ONLY_ERROR = (detail: string) => problemBody('person_only', { detail });
+const PERSON_ONLY_ENVELOPE = PERSON_ONLY_ERROR;
+/** A validation refusal with a fixed sentence; `issues` is the parser's. */
+const INVALID = (detail: string) =>
+  z.object({ code: z.literal('invalid_request'), detail: z.literal(detail) }).loose();
+/** The tunnel's refusals, as problem documents. */
+const TUNNEL_PERSON_ONLY = z
+  .object({ status: z.literal(403), code: z.literal('person_only'), detail: z.string() })
+  .loose();
+const TUNNEL_NEEDS_LOGIN = z
+  .object({ status: z.literal(409), code: z.literal('auth_required_for_exposure') })
+  .loose();
+/** Remote access's refusals, as problem documents. */
+const PERSON_ONLY_PROBLEM = z
+  .object({ status: z.literal(403), code: z.literal('person_only'), detail: z.string() })
+  .loose();
+const EXPOSURE_NEEDS_LOGIN_PROBLEM = z
+  .object({
+    status: z.literal(409),
+    code: z.literal('auth_required_for_exposure'),
+    detail: z.string(),
+  })
+  .loose();
+const CHOOSE_A_MODE = z
+  .object({ code: z.literal('invalid_request'), detail: z.literal('Choose off, byo or managed.') })
+  .loose();
 const UNLINKED_SUMMARY = z.object({ linked: z.literal(false) }).loose();
 const LINK_IDLE = z.object({ state: z.literal('idle') }).loose();
 const CREDITS = z
@@ -107,24 +132,24 @@ contractSuite(
       expect: { status: 200, headers: JSON_TYPE, body: '' },
     },
     {
-      name: 'GET /api/cloud/link/status answers idle',
-      path: '/api/cloud/link/status',
+      name: 'GET /api/cloud/account-link answers idle',
+      path: '/api/cloud/account-link',
       expect: { status: 200, headers: JSON_TYPE, schema: LINK_IDLE },
     },
     {
-      name: 'GET /api/cloud/link/status answers an agent the same',
-      path: '/api/cloud/link/status',
+      name: 'GET /api/cloud/account-link answers an agent the same',
+      path: '/api/cloud/account-link',
       headers: AGENT,
       expect: { status: 200, schema: LINK_IDLE },
     },
     {
-      name: 'POST /api/cloud/link/start refuses an agent',
+      name: 'POST /api/cloud/link-flows refuses an agent',
       method: 'POST',
-      path: '/api/cloud/link/start',
+      path: '/api/cloud/link-flows',
       headers: AGENT,
       expect: {
         status: 403,
-        headers: JSON_TYPE,
+        headers: PROBLEM_TYPE,
         body: PERSON_ONLY_ERROR(
           'Only you can link this computer to a DorkOS account, from the DorkOS app.'
         ),
@@ -149,9 +174,9 @@ contractSuite(
       expect: { status: 200, schema: LINK_IDLE },
     },
     {
-      name: 'POST /api/cloud/unlink refuses an agent',
-      method: 'POST',
-      path: '/api/cloud/unlink',
+      name: 'DELETE /api/cloud/account-link refuses an agent',
+      method: 'DELETE',
+      path: '/api/cloud/account-link',
       headers: AGENT,
       expect: {
         status: 403,
@@ -161,9 +186,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/link/check refuses an agent with an envelope',
+      name: 'POST /api/cloud/account-link/checks refuses an agent with an envelope',
       method: 'POST',
-      path: '/api/cloud/link/check',
+      path: '/api/cloud/account-link/checks',
       headers: AGENT,
       expect: {
         status: 403,
@@ -173,9 +198,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/link/check answers the unlinked summary',
+      name: 'POST /api/cloud/account-link/checks answers the unlinked summary',
       method: 'POST',
-      path: '/api/cloud/link/check',
+      path: '/api/cloud/account-link/checks',
       expect: { status: 200, schema: UNLINKED_SUMMARY },
     },
     // cloud: the account reads, unlinked
@@ -198,12 +223,12 @@ contractSuite(
     {
       name: 'GET /api/cloud/usage refuses an unknown grouping',
       path: '/api/cloud/usage?groupBy=planet',
-      expect: { status: 400, body: { error: 'Unknown grouping' } },
+      expect: { status: 400, schema: INVALID('Group usage by seat, model or day.') },
     },
     {
       name: 'GET /api/cloud/usage refuses a repeated grouping',
       path: '/api/cloud/usage?groupBy=seat&groupBy=day',
-      expect: { status: 400, body: { error: 'Unknown grouping' } },
+      expect: { status: 400, schema: INVALID('Group usage by seat, model or day.') },
     },
     {
       name: 'GET /api/cloud/credits answers the credits status',
@@ -262,7 +287,7 @@ contractSuite(
       expect: {
         status: 404,
         headers: { 'cache-control': null },
-        body: { ok: false, message: 'Unknown billing page' },
+        body: problemBody('not_found', { detail: 'That billing page doesn’t exist.' }),
       },
     },
     {
@@ -270,7 +295,7 @@ contractSuite(
       method: 'POST',
       path: '/api/cloud/billing/checkout',
       body: {},
-      expect: { status: 400, body: { ok: false, message: 'Choose an offer' } },
+      expect: { status: 400, schema: INVALID('Choose an offer.') },
     },
     ...(['portal', 'topup'] as const).map((page): ContractCase => ({
       name: `POST /api/cloud/billing/${page} answers not linked, never cached`,
@@ -286,9 +311,9 @@ contractSuite(
       expect: { status: 200, headers: NO_STORE, body: NOT_LINKED },
     },
     {
-      name: 'POST /api/cloud/account/export refuses an agent, never cached',
+      name: 'POST /api/cloud/account/exports refuses an agent, never cached',
       method: 'POST',
-      path: '/api/cloud/account/export',
+      path: '/api/cloud/account/exports',
       headers: AGENT,
       expect: {
         status: 403,
@@ -299,9 +324,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/account/export answers not linked',
+      name: 'POST /api/cloud/account/exports answers not linked',
       method: 'POST',
-      path: '/api/cloud/account/export',
+      path: '/api/cloud/account/exports',
       expect: { status: 200, headers: NO_STORE, body: NOT_LINKED },
     },
     {
@@ -340,14 +365,19 @@ contractSuite(
       name: 'PUT /api/cloud/credits/default refuses an empty body',
       method: 'PUT',
       path: '/api/cloud/credits/default',
-      expect: { status: 400, body: { error: 'Name a runtime and whether to use credits.' } },
+      expect: { status: 400, schema: INVALID('Name a runtime and whether to use credits.') },
     },
     {
       name: 'PUT /api/cloud/credits/default refuses credits a runtime cannot run on',
       method: 'PUT',
       path: '/api/cloud/credits/default',
       body: { runtime: 'test-mode', useCredits: true },
-      expect: { status: 400, schema: z.object({ error: z.string() }).strict() },
+      expect: {
+        status: 400,
+        body: problemBody('invalid_request', {
+          detail: 'That runtime can’t run on DorkOS credits yet.',
+        }),
+      },
     },
     {
       name: 'PUT /api/cloud/credits/default answers the status for a change that changes nothing',
@@ -380,7 +410,7 @@ contractSuite(
       method: 'POST',
       path: '/api/cloud/credits/notices/dismiss',
       body: { kind: 'weather' },
-      expect: { status: 400, body: { error: 'Name the notice to dismiss.' } },
+      expect: { status: 400, schema: INVALID('Name the notice to dismiss.') },
     },
     {
       name: 'POST /api/cloud/credits/notices/dismiss settles a notice',
@@ -409,12 +439,12 @@ contractSuite(
       name: 'GET /api/cloud/status refuses a foreign Host',
       path: '/api/cloud/status',
       headers: { host: 'evil.example.com' },
-      expect: { status: 403, headers: JSON_TYPE },
+      expect: { status: 403, headers: { 'content-type': /^application\/problem\+json\b/ } },
     },
     {
-      name: 'POST /api/cloud/link/start answers a foreign Origin with the CORS 403',
+      name: 'POST /api/cloud/link-flows answers a foreign Origin with the CORS 403',
       method: 'POST',
-      path: '/api/cloud/link/start',
+      path: '/api/cloud/link-flows',
       headers: { origin: 'https://evil.example.com' },
       expect: {
         status: 403,
@@ -478,39 +508,39 @@ contractSuite(
       expect: { status: 200, headers: JSON_TYPE, body: '' },
     },
     {
-      name: 'POST /api/tunnel/start refuses an agent',
-      method: 'POST',
-      path: '/api/tunnel/start',
+      name: 'PUT /api/tunnel refuses an agent',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: AGENT,
-      expect: { status: 403, schema: OPERATOR_ONLY },
+      expect: { status: 403, headers: PROBLEM_TYPE, schema: TUNNEL_PERSON_ONLY },
     },
     {
-      name: 'POST /api/tunnel/start refuses while login is off',
-      method: 'POST',
-      path: '/api/tunnel/start',
-      expect: { status: 409, schema: EXPOSURE_NEEDS_LOGIN },
+      name: 'PUT /api/tunnel refuses while login is off',
+      method: 'PUT',
+      path: '/api/tunnel',
+      expect: { status: 409, headers: PROBLEM_TYPE, schema: TUNNEL_NEEDS_LOGIN },
     },
     {
-      name: 'POST /api/tunnel/stop runs no bar, even for an agent',
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      name: 'DELETE /api/tunnel runs no bar, even for an agent',
+      method: 'DELETE',
+      path: '/api/tunnel',
       headers: AGENT,
       expect: { status: 200, body: { ok: true } },
     },
     {
-      name: 'POST /api/tunnel/stop answers ok',
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      name: 'DELETE /api/tunnel answers ok',
+      method: 'DELETE',
+      path: '/api/tunnel',
       expect: { status: 200, headers: JSON_TYPE, body: { ok: true } },
-    },
-    {
-      name: 'GET /api/tunnel/start is the /api 404',
-      path: '/api/tunnel/start',
-      expect: { status: 404, body: NOT_FOUND },
     },
     {
       name: 'GET /api/tunnel is the /api 404',
       path: '/api/tunnel',
+      expect: { status: 404, body: NOT_FOUND },
+    },
+    {
+      name: 'GET /api/tunnel/stop is gone: the /api 404',
+      path: '/api/tunnel/stop',
       expect: { status: 404, body: NOT_FOUND },
     },
     // remote access
@@ -536,33 +566,33 @@ contractSuite(
       path: `/api/remote-access/${action}`,
       headers: AGENT,
       body: { mode: 'off' },
-      expect: { status: 403, schema: OPERATOR_ONLY },
+      expect: { status: 403, headers: PROBLEM_TYPE, schema: PERSON_ONLY_PROBLEM },
     })),
     {
       name: 'POST /api/remote-access/enrolment refuses while login is off',
       method: 'POST',
       path: '/api/remote-access/enrolment',
-      expect: { status: 409, schema: EXPOSURE_NEEDS_LOGIN },
+      expect: { status: 409, headers: PROBLEM_TYPE, schema: EXPOSURE_NEEDS_LOGIN_PROBLEM },
     },
     {
       name: 'POST /api/remote-access/mode refuses an unknown mode',
       method: 'POST',
       path: '/api/remote-access/mode',
       body: { mode: 'both' },
-      expect: { status: 400, body: { error: 'Choose off, byo or managed.', code: 'INVALID_MODE' } },
+      expect: { status: 400, headers: PROBLEM_TYPE, schema: CHOOSE_A_MODE },
     },
     {
       name: 'POST /api/remote-access/mode refuses no body',
       method: 'POST',
       path: '/api/remote-access/mode',
-      expect: { status: 400, body: { error: 'Choose off, byo or managed.', code: 'INVALID_MODE' } },
+      expect: { status: 400, headers: PROBLEM_TYPE, schema: CHOOSE_A_MODE },
     },
     {
       name: 'POST /api/remote-access/mode refuses managed while login is off',
       method: 'POST',
       path: '/api/remote-access/mode',
       body: { mode: 'managed' },
-      expect: { status: 409, schema: EXPOSURE_NEEDS_LOGIN },
+      expect: { status: 409, headers: PROBLEM_TYPE, schema: EXPOSURE_NEEDS_LOGIN_PROBLEM },
     },
     {
       name: 'POST /api/remote-access/mode turns remote access off',
@@ -630,20 +660,23 @@ async function setup(
   return { json: text ? (JSON.parse(text) as Record<string, unknown>) : {}, headers: res.headers };
 }
 
-/** The first event-stream frame a server sends, its status and headers, then the stream closed. */
-function firstFrame(
+/**
+ * Open `GET /api/events` and read it until the frame `event` arrives; then the
+ * stream is closed. Returns that frame's `event:` and `data:` lines.
+ */
+function frameOn(
   server: ComposedServer | undefined,
-  url: string
+  event: string
 ): Promise<{ status: number; headers: http.IncomingHttpHeaders; frame: string }> {
   return new Promise((resolve, reject) => {
-    const req = http.get(new URL(url, server!.baseUrl), (res) => {
+    const req = http.get(new URL('/api/events', server!.baseUrl), (res) => {
       let text = '';
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => {
         text += chunk;
-        const end = text.indexOf('\n\n');
-        if (end === -1) return;
-        resolve({ status: res.statusCode ?? 0, headers: res.headers, frame: text.slice(0, end) });
+        const frame = new RegExp(`event: ${event}\n.*(?=\n\n)`).exec(text)?.[0];
+        if (frame === undefined) return;
+        resolve({ status: res.statusCode ?? 0, headers: res.headers, frame });
         req.destroy();
       });
       res.on('error', () => undefined);
@@ -673,15 +706,13 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
     await server?.close();
   }, 30_000);
 
-  it('streams the tunnel’s status as an event stream, then lets the client go', async () => {
-    const { status, headers, frame } = await firstFrame(server, '/api/tunnel/stream');
+  it('opens /api/events with the tunnel’s status, then lets the client go', async () => {
+    // `GET /api/tunnel/stream` is gone: the connect snapshot carries the status.
+    const { status, frame } = await frameOn(server, 'tunnel_status');
     expect(status).toBe(200);
-    expect(headers['content-type']).toBe('text/event-stream');
-    expect(headers['cache-control']).toBe('no-cache');
-    expect(headers['x-content-type-options']).toBe('nosniff');
     const [event, data] = frame.split('\n');
     expect(event).toBe('event: tunnel_status');
-    expect(TUNNEL_STATUS.parse(JSON.parse(data!.replace(/^data: /, '')))).toBeTruthy();
+    expect(TUNNEL_STATUS.parse(JSON.parse(data!.replace(/^data: /, '')).payload)).toBeTruthy();
     // The server is still answering after the client left.
     await check(server, {
       path: '/api/tunnel/status',
@@ -690,11 +721,11 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
   });
 
   it('links the account through the approval page, reads it, and unlinks', async () => {
-    const started = await setup(server, 'POST', '/api/cloud/link/start');
+    const started = await setup(server, 'POST', '/api/cloud/link-flows');
     expect(started.json).toMatchObject({ userCode: expect.any(String) });
     const userCode = started.json.userCode as string;
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       expect: {
         status: 200,
         schema: z.object({ state: z.literal('pending'), pending: z.object({}).loose() }).loose(),
@@ -702,7 +733,7 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
     });
     // An agent sees the flow, never the code a person approves.
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       headers: AGENT,
       expect: {
         status: 200,
@@ -750,8 +781,10 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
       path: '/api/cloud/orgs/org-1/seats',
       expect: {
         status: 502,
-        headers: JSON_TYPE,
-        body: { error: 'Could not reach the DorkOS cloud. Try again shortly.' },
+        headers: PROBLEM_TYPE,
+        body: problemBody('upstream_unavailable', {
+          detail: 'Couldn’t reach your DorkOS account. Try again shortly.',
+        }),
       },
     });
     // Nor any billing page: a write answers 200 with one plain sentence.
@@ -768,11 +801,11 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
       method: 'POST',
       path: '/api/cloud/seats/seat-1/assign',
       body: { subject: { kind: 'robot' } },
-      expect: { status: 400, body: { ok: false, message: 'Unknown subject' } },
+      expect: { status: 400, schema: INVALID('Choose a person or an agent.') },
     });
     await check(server, {
       method: 'POST',
-      path: '/api/cloud/link/check',
+      path: '/api/cloud/account-link/checks',
       expect: { status: 200, schema: z.object({ linked: z.literal(true) }).loose() },
     });
     // With spaces off, the official space's sign-in is read from the account,
@@ -782,12 +815,14 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
       expect: {
         status: 502,
         headers: NO_STORE,
-        body: { error: 'Couldn’t reach your DorkOS account. Try again.' },
+        body: problemBody('upstream_unavailable', {
+          detail: 'Couldn’t reach your DorkOS account. Try again.',
+        }),
       },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/cloud/unlink',
+      method: 'DELETE',
+      path: '/api/cloud/account-link',
       expect: { status: 200, body: { ok: true } },
     });
     await check(server, {
@@ -804,7 +839,7 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
     });
     await check(server, {
       path: '/api/cloud/communities/name-check?name=Not%20An%20Address',
-      expect: { status: 400, headers: NO_STORE, body: { error: 'That isn’t a web address.' } },
+      expect: { status: 400, headers: NO_STORE, schema: INVALID('That isn’t a web address.') },
     });
     await check(server, {
       path: '/api/cloud/communities/name-check?name=good-name',
@@ -856,13 +891,13 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
       body: 'not really a zip',
       expect: { status: 200, body: SPACE_NOT_LINKED },
     });
-    for (const url of [
-      '/api/cloud/communities/moves/move-1/cancel',
-      '/api/cloud/communities/moves/move-1/upload',
-      '/api/cloud/communities/space-1/restore',
-    ]) {
+    for (const [method, url] of [
+      ['POST', '/api/cloud/communities/moves/move-1/cancel'],
+      ['PUT', '/api/cloud/communities/moves/move-1/file'],
+      ['POST', '/api/cloud/communities/space-1/restorations'],
+    ] as const) {
       await check(server, {
-        method: 'POST',
+        method,
         path: url,
         expect: { status: 200, body: SPACE_NOT_LINKED },
       });
@@ -923,10 +958,9 @@ describe('contract: remote access, reached by a name that is not this computer',
   const remote = { host: PROXIED_HOST };
   const signedInRemote = () => ({ ...cookie, ...remote, origin: `http://${PROXIED_HOST}` });
   const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
-  const NEEDS_THIS_COMPUTER = {
-    error: 'Remote access can only be changed on the computer DorkOS runs on.',
-    code: 'REMOTE_SETUP_NEEDS_THIS_COMPUTER',
-  };
+  const NEEDS_THIS_COMPUTER = problemBody('operator_only', {
+    detail: 'Remote access can only be changed on the computer DorkOS runs on.',
+  });
 
   it('asks another device with no session to sign in, with the this-computer password off', async () => {
     // ADR 261015-125850 rule 3: other devices always need a person session.
@@ -938,8 +972,8 @@ describe('contract: remote access, reached by a name that is not this computer',
       ['GET', '/api/remote-access/report'],
       ['GET', '/api/tunnel/status'],
       ['GET', '/api/cloud/status'],
-      ['POST', '/api/tunnel/start'],
-      ['POST', '/api/tunnel/stop'],
+      ['PUT', '/api/tunnel'],
+      ['DELETE', '/api/tunnel'],
     ] as const) {
       await check(server, {
         method,
@@ -958,7 +992,7 @@ describe('contract: remote access, reached by a name that is not this computer',
         path: `/api/remote-access/${action}`,
         headers: signedInRemote(),
         body: { mode: 'off' },
-        expect: { status: 403, headers: JSON_TYPE, body: NEEDS_THIS_COMPUTER },
+        expect: { status: 403, headers: PROBLEM_TYPE, body: NEEDS_THIS_COMPUTER },
       });
     }
     await check(server, {
@@ -986,8 +1020,8 @@ describe('contract: remote access, reached by a name that is not this computer',
       expect: { status: 200, schema: UNLINKED_SUMMARY },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      method: 'DELETE',
+      path: '/api/tunnel',
       headers: signedInRemote(),
       expect: { status: 200, body: { ok: true } },
     });
@@ -1047,11 +1081,10 @@ describe('contract: the same groups with login on', () => {
   it('refuses a caller with no credential at the session gate', async () => {
     for (const [method, url] of [
       ['GET', '/api/cloud/status'],
-      ['POST', '/api/cloud/link/start'],
+      ['POST', '/api/cloud/link-flows'],
       ['GET', '/api/cloud/communities/sign-in'],
       ['GET', '/api/tunnel/status'],
-      ['GET', '/api/tunnel/stream'],
-      ['POST', '/api/tunnel/stop'],
+      ['DELETE', '/api/tunnel'],
       ['GET', '/api/remote-access/report'],
       ['POST', '/api/remote-access/close'],
     ] as const) {
@@ -1066,21 +1099,31 @@ describe('contract: the same groups with login on', () => {
       expect: { status: 200, schema: TUNNEL_STATUS },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: apiKey,
-      expect: { status: 403, body: COOKIE_REQUIRED('Remote Access') },
+      expect: {
+        status: 403,
+        body: problemBody('person_only', {
+          detail: 'Only a person signed in to DorkOS can change Remote Access.',
+        }),
+      },
     });
     // The cookie bar runs before the agent bar.
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: { ...apiKey, ...AGENT },
-      expect: { status: 403, body: COOKIE_REQUIRED('Remote Access') },
+      expect: {
+        status: 403,
+        body: problemBody('person_only', {
+          detail: 'Only a person signed in to DorkOS can change Remote Access.',
+        }),
+      },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/stop',
+      method: 'DELETE',
+      path: '/api/tunnel',
       headers: apiKey,
       expect: { status: 200, body: { ok: true } },
     });
@@ -1090,7 +1133,13 @@ describe('contract: the same groups with login on', () => {
         path: `/api/remote-access/${action}`,
         headers: apiKey,
         body: { mode: 'off' },
-        expect: { status: 403, body: COOKIE_REQUIRED('remote access') },
+        expect: {
+          status: 403,
+          headers: PROBLEM_TYPE,
+          body: problemBody('person_only', {
+            detail: 'Only a person signed in to DorkOS can change remote access.',
+          }),
+        },
       });
     }
     await check(server, {
@@ -1103,16 +1152,19 @@ describe('contract: the same groups with login on', () => {
 
   it('lets the owner’s cookie past the bars to the tunnel’s own settings', async () => {
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: { ...cookie, origin: server!.baseUrl },
-      expect: { status: 400, body: { error: 'No ngrok auth token configured' } },
+      expect: {
+        status: 400,
+        body: problemBody('tunnel_token_missing', { detail: 'Add an ngrok auth token first.' }),
+      },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/tunnel/start',
+      method: 'PUT',
+      path: '/api/tunnel',
       headers: { ...cookie, ...AGENT, origin: server!.baseUrl },
-      expect: { status: 403, schema: OPERATOR_ONLY },
+      expect: { status: 403, schema: TUNNEL_PERSON_ONLY },
     });
     await check(server, {
       method: 'POST',
@@ -1126,13 +1178,13 @@ describe('contract: the same groups with login on', () => {
   it('keeps the account writes to the owner’s cookie, and the link code from an API key', async () => {
     await check(server, {
       method: 'POST',
-      path: '/api/cloud/link/start',
+      path: '/api/cloud/link-flows',
       headers: apiKey,
       expect: {
         status: 403,
         schema: z
-          .object({ code: z.enum(['person_only', 'owner_only']), error: z.string() })
-          .strict(),
+          .object({ code: z.enum(['person_only', 'owner_only']), detail: z.string() })
+          .loose(),
       },
     });
     await check(server, {
@@ -1142,12 +1194,8 @@ describe('contract: the same groups with login on', () => {
       expect: {
         status: 403,
         schema: z
-          .object({
-            ok: z.literal(false),
-            code: z.enum(['person_only', 'owner_only']),
-            message: z.string(),
-          })
-          .strict(),
+          .object({ code: z.enum(['person_only', 'owner_only']), detail: z.string() })
+          .loose(),
       },
     });
     await check(server, {
@@ -1159,7 +1207,7 @@ describe('contract: the same groups with login on', () => {
     await setup(
       server,
       'POST',
-      '/api/cloud/link/start',
+      '/api/cloud/link-flows',
       undefined,
       {
         ...cookie,
@@ -1168,7 +1216,7 @@ describe('contract: the same groups with login on', () => {
       OWNER.password
     );
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       headers: cookie,
       expect: {
         status: 200,
@@ -1176,7 +1224,7 @@ describe('contract: the same groups with login on', () => {
       },
     });
     await check(server, {
-      path: '/api/cloud/link/status',
+      path: '/api/cloud/account-link',
       headers: apiKey,
       expect: {
         status: 200,

@@ -17,7 +17,7 @@
  *
  * @module lib/caller-principal
  */
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from './http/agent-identity-header.js';
 import type { RequestFacts } from '../http/request-facts.js';
 
 /**
@@ -28,11 +28,20 @@ import type { RequestFacts } from '../http/request-facts.js';
  * WebSocket upgrade from what it resolved for itself (`StreamUpgradeLocals`).
  */
 export type CallerPrincipal =
-  /** A person in the cockpit — or, with login off, anything that presents nothing. */
+  /** A person in the app, or, with login off, anything that presents no credential. */
   | { readonly kind: 'operator' }
-  /** A program proving the person's identity with one of their per-user API keys. */
-  | { readonly kind: 'program'; readonly userId: string }
-  /** Anything presenting `X-DorkOS-Agent`, resolved or not. */
+  /**
+   * A program: a call with one of a person's per-user API keys, in every
+   * posture (the session gate verifies a presented key whether or not this
+   * computer asks for a password). `userId` is the key's owner; `keyId` the
+   * key's record id, which is the program's own identity (spec
+   * `send-to-an-agent` §8.2).
+   */
+  | { readonly kind: 'program'; readonly userId: string; readonly keyId: string }
+  /**
+   * Anything presenting `X-DorkOS-Agent`, resolved or not; or a per-user key
+   * with no record id, which names no program and so is never the person.
+   */
   | { readonly kind: 'agent' }
   /** Somebody clicking a button on a chat platform. Never arrives over HTTP. */
   | {
@@ -49,6 +58,23 @@ export type CallerPrincipal =
    * arrives over HTTP.
    */
   | { readonly kind: 'relayed' };
+
+/**
+ * A person, as a reader of the global event stream (`GET /api/events`): the
+ * person at the app, or a program holding one of their keys. The stream admits
+ * nobody else (the person bar, `lib/http/person-bar.ts`), so its readers are
+ * typed this way and nothing on it is written for an agent.
+ */
+export type PersonPrincipal = Extract<CallerPrincipal, { readonly kind: 'operator' | 'program' }>;
+
+/**
+ * Whether a principal is a person ({@link PersonPrincipal}).
+ *
+ * @param principal - What is calling.
+ */
+export function isPersonPrincipal(principal: CallerPrincipal): principal is PersonPrincipal {
+  return principal.kind === 'operator' || principal.kind === 'program';
+}
 
 /**
  * Read the principal off a request's facts.
@@ -75,7 +101,40 @@ export function readCallerPrincipal(
 ): CallerPrincipal {
   if (presentsAgentIdentity(caller)) return { kind: 'agent' };
 
-  if (caller.user?.credential === 'api-key') return { kind: 'program', userId: caller.user.userId };
+  const user = caller.user;
+  if (user?.credential === 'api-key') {
+    // A key with no record id names no program: never the owner, never the person.
+    if (!user.credentialId) return { kind: 'agent' };
+    return { kind: 'program', userId: user.userId, keyId: user.credentialId };
+  }
 
   return { kind: 'operator' };
+}
+
+/**
+ * The audience a computer-side broadcast falls back to before the space side
+ * has handed it the real one: the operator at this computer, and nobody else.
+ * Every audience the space side hands in lets the operator hear, so this one
+ * can only ever be narrower than the rule it stands in for, never wider
+ * (spec `computer-side-starts-alone` §5.12).
+ *
+ * @param principal - What the connection registered itself as.
+ */
+export function ownerOnlyAudience(principal: CallerPrincipal): boolean {
+  return principal.kind === 'operator';
+}
+
+/**
+ * The audience of front-door state a person may read and an agent may not: the
+ * person, or a program holding one of their keys, never anything presenting
+ * an agent identity. The tunnel's status uses it on `GET /api/events` and
+ * `GET /api/tunnel/status` alike (DOR-3650), so the stream and the route
+ * answer the same callers. Only HTTP principals pass: a chat-platform button or
+ * the session relay never reads front-door state. Kept apart from the inbox's
+ * `operatorAudience` on purpose: front-door state may tighten on its own.
+ *
+ * @param principal - What the connection registered itself as.
+ */
+export function frontDoorReadAudience(principal: CallerPrincipal): boolean {
+  return principal.kind === 'operator' || principal.kind === 'program';
 }

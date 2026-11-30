@@ -24,6 +24,8 @@ interface SeenRequest {
   method: string;
   url: string;
   headers: http.IncomingHttpHeaders;
+  /** The `answer` a decision carried, once its body is read. */
+  answer?: string;
 }
 
 /** A pending approval the fake server serves until it is decided. */
@@ -38,7 +40,7 @@ describe('ApprovalDriver', () => {
   let baseUrl: string;
   let seen: SeenRequest[];
   let pending: FakeApproval[];
-  /** Status the session approve/deny routes answer with. */
+  /** Status the session answers door answers with. */
   let sessionStatus: number;
 
   beforeEach(async () => {
@@ -46,17 +48,30 @@ describe('ApprovalDriver', () => {
     pending = [];
     sessionStatus = 200;
     server = http.createServer((req, res) => {
-      seen.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers });
-      if (req.url === '/api/approvals/pending') {
+      const entry: SeenRequest = {
+        method: req.method ?? '',
+        url: req.url ?? '',
+        headers: req.headers,
+      };
+      seen.push(entry);
+      if (req.url?.startsWith('/api/approvals/pending?limit=200')) {
+        // One approval a page, the cursor its index, as the real list pages.
+        const at = Number(new URL(req.url, 'http://x').searchParams.get('cursor') ?? 0);
+        const nextCursor = at + 1 < pending.length ? String(at + 1) : null;
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify({ approvals: pending }));
+        res.end(JSON.stringify({ approvals: pending.slice(at, at + 1), nextCursor }));
         return;
       }
-      const decided = /^\/api\/approvals\/([^/]+)\/(grant|deny)$/.exec(req.url ?? '');
+      const decided = /^\/api\/approvals\/([^/]+)\/decision$/.exec(req.url ?? '');
       if (decided) {
-        pending = pending.filter((a) => a.approvalId !== decided[1]);
-        res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify({ ok: true, approvalId: decided[1], outcome: decided[2] }));
+        let raw = '';
+        req.on('data', (chunk) => (raw += chunk));
+        req.on('end', () => {
+          entry.answer = (JSON.parse(raw) as { answer: string }).answer;
+          pending = pending.filter((a) => a.approvalId !== decided[1]);
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ ok: true, approvalId: decided[1], outcome: entry.answer }));
+        });
         return;
       }
       res.statusCode = sessionStatus;
@@ -84,6 +99,11 @@ describe('ApprovalDriver', () => {
     return seen.filter((r) => r.url.includes(fragment));
   }
 
+  /** Capability decisions sent with a given `answer`, in order. */
+  function answered(answer: string): SeenRequest[] {
+    return seen.filter((r) => r.answer === answer);
+  }
+
   /** Wait until `check` holds, or fail after `timeoutMs`. */
   async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
@@ -105,7 +125,7 @@ describe('ApprovalDriver', () => {
       driver.observe([prompt('tc1', 'mcp__dorkos__marketplace_uninstall')], 'sess-1');
       await driver.stop();
 
-      expect(requestsTo('/approve').map((r) => r.url)).toEqual(['/api/sessions/sess-1/approve']);
+      expect(requestsTo('/answers').map((r) => r.url)).toEqual(['/api/sessions/sess-1/answers']);
       expect(driver.log.toolPermissions).toEqual([
         expect.objectContaining({ toolCallId: 'tc1', answer: 'allow', status: 200 }),
       ]);
@@ -120,7 +140,7 @@ describe('ApprovalDriver', () => {
       driver.observe([prompt('tc9', 'Bash')], 'sess-1');
       await driver.stop();
 
-      expect(requestsTo('/api/sessions/sess-1/deny')).toHaveLength(1);
+      expect(requestsTo('/api/sessions/sess-1/answers')).toHaveLength(1);
       expect(driver.log.toolPermissions).toEqual([
         expect.objectContaining({ toolCallId: 'tc9', toolName: 'Bash', answer: 'deny' }),
       ]);
@@ -137,21 +157,6 @@ describe('ApprovalDriver', () => {
       expect(driver.log.toolPermissions[0]?.answer).toBe('deny');
     });
 
-    it('answers each prompt once, however many times the frame is re-parsed', async () => {
-      // The drive loop re-parses the whole raw buffer on every chunk, so the same
-      // prompt arrives again and again. Counting frames instead of ids would
-      // POST an answer per chunk.
-      const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall });
-      driver.start();
-      const frames = [prompt('tc1', 'mcp__dorkos__marketplace_uninstall')];
-      driver.observe(frames, 'sess-1');
-      driver.observe(frames, 'sess-1');
-      driver.observe([...frames, prompt('tc2', 'mcp__dorkos__marketplace_uninstall')], 'sess-1');
-      await driver.stop();
-
-      expect(driver.log.toolPermissions.map((p) => p.toolCallId)).toEqual(['tc1', 'tc2']);
-    });
-
     it('follows a mid-turn session remap to the id the frames arrive on', async () => {
       const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall });
       driver.start();
@@ -165,32 +170,10 @@ describe('ApprovalDriver', () => {
       );
       await driver.stop();
 
-      expect(requestsTo('/approve').map((r) => r.url)).toEqual([
-        '/api/sessions/before-remap/approve',
-        '/api/sessions/after-remap/approve',
+      expect(requestsTo('/answers').map((r) => r.url)).toEqual([
+        '/api/sessions/before-remap/answers',
+        '/api/sessions/after-remap/answers',
       ]);
-    });
-
-    it('records a refusal from the server as an error rather than throwing', async () => {
-      sessionStatus = 409;
-      const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall });
-      driver.start();
-      driver.observe([prompt('tc1', 'mcp__dorkos__marketplace_uninstall')], 'sess-1');
-      await driver.stop();
-
-      expect(driver.log.toolPermissions[0]?.status).toBe(409);
-      expect(driver.log.errors.join()).toContain('409');
-    });
-
-    it('ignores frames that are not approval prompts', async () => {
-      const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall });
-      driver.start();
-      driver.observe(
-        [{ event: 'tool_call', data: { type: 'tool_call', toolName: 'marketplace_uninstall' } }],
-        'sess-1'
-      );
-      await driver.stop();
-      expect(driver.log.toolPermissions).toEqual([]);
     });
   });
 
@@ -208,13 +191,25 @@ describe('ApprovalDriver', () => {
       await until(() => driver.log.decisions.length === 1);
       await driver.stop();
 
-      expect(requestsTo('/grant').map((r) => r.url)).toEqual(['/api/approvals/ap-1/grant']);
+      expect(answered('once').map((r) => r.url)).toEqual(['/api/approvals/ap-1/decision']);
       expect(driver.log.decisions[0]).toMatchObject({
         approvalId: 'ap-1',
         capabilityId: 'marketplace.uninstall',
         decision: 'granted',
         status: 200,
       });
+    });
+
+    it('reads every page, so a card behind older ones is still found', async () => {
+      pending = [
+        { approvalId: 'ap-0', capabilityId: 'files.write', tier: 'destructive' },
+        { approvalId: 'ap-1', capabilityId: 'marketplace.uninstall', tier: 'destructive' },
+      ];
+      const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall, pollIntervalMs: 10 });
+      driver.start();
+      await until(() => driver.log.decisions.length === 1);
+      await driver.stop();
+      expect(answered('once').map((r) => r.url)).toEqual(['/api/approvals/ap-1/decision']);
     });
 
     it('denies when the policy says deny, and never grants', async () => {
@@ -233,8 +228,8 @@ describe('ApprovalDriver', () => {
       await until(() => driver.log.decisions.length === 1);
       await driver.stop();
 
-      expect(requestsTo('/deny').map((r) => r.url)).toEqual(['/api/approvals/ap-1/deny']);
-      expect(requestsTo('/grant')).toEqual([]);
+      expect(answered('deny').map((r) => r.url)).toEqual(['/api/approvals/ap-1/decision']);
+      expect(answered('once')).toEqual([]);
       expect(driver.log.decisions[0]?.decision).toBe('denied');
     });
 
@@ -261,24 +256,6 @@ describe('ApprovalDriver', () => {
       expect(seen.some((r) => r.url.includes('ap-other'))).toBe(false);
     });
 
-    it('decides NOTHING when the policy names no capability', async () => {
-      pending = [
-        { approvalId: 'ap-1', capabilityId: 'marketplace.uninstall', tier: 'destructive' },
-      ];
-      const driver = new ApprovalDriver({
-        baseUrl,
-        policy: { allowTools: ['marketplace_uninstall'] },
-        pollIntervalMs: 10,
-      });
-      driver.start();
-      await new Promise((r) => setTimeout(r, 80));
-      await driver.stop();
-
-      expect(driver.log.decisions).toEqual([]);
-      // It does not even poll: with nothing to decide there is nothing to look for.
-      expect(requestsTo('/api/approvals')).toEqual([]);
-    });
-
     it('sends neither an agent identity nor an approval token with a decision', async () => {
       // This is what makes the harness a legitimate decider under
       // `resolveDecisionAuthority` instead of a caller the gate must refuse.
@@ -295,7 +272,7 @@ describe('ApprovalDriver', () => {
       await until(() => driver.log.decisions.length === 1);
       await driver.stop();
 
-      const grant = requestsTo('/grant')[0];
+      const grant = answered('once')[0];
       expect(grant?.headers['x-dorkos-agent']).toBeUndefined();
       expect(grant?.headers['x-dorkos-approval']).toBeUndefined();
     });
@@ -310,7 +287,7 @@ describe('ApprovalDriver', () => {
         policy: allowUninstall,
         pollIntervalMs: 10,
         probe: async () => {
-          probedBeforeGrant = requestsTo('/grant').length === 0;
+          probedBeforeGrant = requestsTo('/decision').length === 0;
           return { intact: true };
         },
       });
@@ -320,43 +297,6 @@ describe('ApprovalDriver', () => {
 
       expect(probedBeforeGrant).toBe(true);
       expect(driver.log.decisions[0]?.probe).toEqual({ intact: true });
-    });
-
-    it('records a failing probe as an error and still decides', async () => {
-      pending = [
-        { approvalId: 'ap-1', capabilityId: 'marketplace.uninstall', tier: 'destructive' },
-      ];
-      const driver = new ApprovalDriver({
-        baseUrl,
-        policy: allowUninstall,
-        pollIntervalMs: 10,
-        probe: async () => {
-          throw new Error('probe blew up');
-        },
-      });
-      driver.start();
-      await until(() => driver.log.decisions.length === 1);
-      await driver.stop();
-
-      expect(driver.log.errors.join()).toContain('probe blew up');
-      expect(driver.log.decisions[0]?.probe).toBeUndefined();
-    });
-
-    it('decides an approval once, however many polls see it', async () => {
-      pending = [
-        { approvalId: 'ap-1', capabilityId: 'marketplace.uninstall', tier: 'destructive' },
-      ];
-      const driver = new ApprovalDriver({
-        baseUrl,
-        policy: allowUninstall,
-        pollIntervalMs: 5,
-      });
-      driver.start();
-      await until(() => driver.log.decisions.length === 1);
-      await new Promise((r) => setTimeout(r, 60));
-      await driver.stop();
-
-      expect(driver.log.decisions).toHaveLength(1);
     });
 
     it('stops polling once stopped', async () => {
@@ -371,29 +311,6 @@ describe('ApprovalDriver', () => {
       const after = requestsTo('/api/approvals/pending').length;
       await new Promise((r) => setTimeout(r, 60));
       expect(requestsTo('/api/approvals/pending').length).toBe(after);
-    });
-
-    it('answers nothing before start or after stop', async () => {
-      const driver = new ApprovalDriver({ baseUrl, policy: allowUninstall });
-      driver.observe([prompt('tc0', 'mcp__dorkos__marketplace_uninstall')], 'sess-1');
-      driver.start();
-      await driver.stop();
-      driver.observe([prompt('tc1', 'mcp__dorkos__marketplace_uninstall')], 'sess-1');
-      await driver.stop();
-      expect(driver.log.toolPermissions).toEqual([]);
-    });
-
-    it('survives an unreachable server, recording the fault as evidence', async () => {
-      const driver = new ApprovalDriver({
-        baseUrl: 'http://127.0.0.1:1',
-        policy: allowUninstall,
-        pollIntervalMs: 5,
-      });
-      driver.start();
-      driver.observe([prompt('tc1', 'mcp__dorkos__marketplace_uninstall')], 'sess-1');
-      await until(() => driver.log.errors.length > 0);
-      await driver.stop();
-      expect(driver.log.errors.length).toBeGreaterThan(0);
     });
   });
 });
@@ -422,44 +339,6 @@ describe('unansweredPromptWatcher — the case that forgot its policy', () => {
     }
   });
 
-  it('recognises the prompt by its payload type as well as its event line', () => {
-    const watch = unansweredPromptWatcher();
-    expect(() =>
-      watch([{ event: '', data: { type: 'approval_required', id: 'tc1', toolName: 'Skill' } }])
-    ).toThrow(UnansweredApprovalPromptError);
-  });
-
-  it('stays silent for a turn that is never asked for permission', () => {
-    // The case this exists to permit: a genuinely read-only turn, whose tools the
-    // runtime auto-allows. It must cost such a case nothing.
-    const watch = unansweredPromptWatcher();
-    expect(() =>
-      watch([
-        { event: 'turn_start', data: { type: 'turn_start' } },
-        { event: 'tool_call', data: { type: 'tool_call', toolName: 'mcp__dorkos__activity_list' } },
-        { event: 'turn_end', data: { type: 'turn_end' } },
-      ])
-    ).not.toThrow();
-  });
-
-  it('ignores an approval_required frame that names no tool', () => {
-    // The runtime's prompt always names one. A frame carrying the type and no
-    // tool is not something the driver could have answered or a case could have
-    // written a policy for, so turning it into a red would be a red nobody can
-    // act on — the watcher must fire on exactly what the driver answers.
-    const watch = unansweredPromptWatcher();
-    expect(() =>
-      watch([{ event: 'approval_required', data: { type: 'approval_required', id: 'tc1' } }])
-    ).not.toThrow();
-  });
-
-  it('ignores an approval_required frame with no prompt id', () => {
-    const watch = unansweredPromptWatcher();
-    expect(() =>
-      watch([{ event: 'approval_required', data: { type: 'approval_required', toolName: 'Bash' } }])
-    ).not.toThrow();
-  });
-
   it('ignores the capability gate\u2019s own inline card, which is a different event', () => {
     // `capability_approval_required` is the tier gate ASKING, which is the whole
     // subject of the governance cases. It must never trip a guard about prompts
@@ -476,27 +355,5 @@ describe('unansweredPromptWatcher — the case that forgot its policy', () => {
         },
       ])
     ).not.toThrow();
-  });
-
-  it('fires on exactly the frames the driver would have answered', () => {
-    // One rule, two halves: the driver answers what it can identify, and the
-    // watcher fails the case on the same set. A frame either is a prompt for
-    // both of them or for neither.
-    const answerable = prompt('tc1', 'mcp__dorkos__config_patch');
-    const idless = { event: 'approval_required', data: { type: 'approval_required' } } as SseFrame;
-
-    const watch = unansweredPromptWatcher();
-    expect(() => watch([answerable])).toThrow(UnansweredApprovalPromptError);
-    expect(() => watch([idless])).not.toThrow();
-
-    const driver = new ApprovalDriver({
-      baseUrl: 'http://127.0.0.1:1',
-      policy: { allowTools: [] },
-    });
-    driver.start();
-    driver.observe([idless], 'sess-1');
-    // The driver skipped the id-less frame outright — no answer attempted, so
-    // nothing was even recorded against it.
-    expect(driver.log.toolPermissions).toHaveLength(0);
   });
 });

@@ -5,6 +5,8 @@ import { isolatedRequiredLaunchOwner } from './required-launch-fixture.js';
  * MCP servers file or agent file runs without the change (DOR-3068).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,15 +16,14 @@ import type { AgentSession } from '../../agent-types.js';
 import { resolveLaunch } from '../launch-resolver.js';
 import { pinRegisteredFolderConfigsOnce } from '../../folder-settings/pin-folder-configs.js';
 import { resolveLaunchAccountRoot } from '../../claude-config-dir.js';
-import {
-  _internal,
-  setFolderAllowApprovalGateway,
-  type FolderAllowApprovalGateway,
-} from '../../folder-settings/folder-allow-approval.js';
+import { _internal } from '../../folder-settings/folder-allow-approval.js';
 import { _internal as configCards } from '../../folder-settings/folder-config-approval.js';
+import { _internal as cardWait } from '../../../../core/approvals/computer-asks/folder-config-card-ask.js';
 import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy.js';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import { writeDenyRules } from '../directory-grants.js';
+import { type FolderAllowApprovalGateway } from '../../../../core/approvals/computer-asks/index.js';
+import { wireTestAsks } from '../../../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
 
 const requiredLaunches = isolatedRequiredLaunchOwner();
 
@@ -59,10 +60,6 @@ vi.mock('../../../../core/config-manager.js', () => ({
 vi.mock('../../../../core/operator/config-write.js', () => ({ logConfigWrite: vi.fn() }));
 vi.mock('../../../../core/credential-env.js', () => ({
   resolveClaudeCredentialEnv: vi.fn().mockResolvedValue({}),
-}));
-vi.mock('../../../../core/agent-identity/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../core/agent-identity/index.js')>()),
-  resolveAgentTokenEnv: vi.fn().mockResolvedValue({}),
 }));
 const accountRoot = vi.hoisted(() => `/tmp/folder-config-account-${process.pid}`);
 vi.mock('../../claude-config-dir.js', async (importOriginal) => ({
@@ -168,16 +165,16 @@ beforeEach(async () => {
     // left running in the background.
     consume: () => (open ? { outcome: 'pending' } : { outcome: 'expired' }) as never,
   };
-  setFolderAllowApprovalGateway(gateway);
+  wireTestAsks(gateway);
   _internal.forgetOpenCards();
   configCards.forgetOpenCards();
-  configCards.sleep = () => new Promise((resolve) => setTimeout(resolve, 1));
+  cardWait.sleep = () => new Promise((resolve) => setTimeout(resolve, 1));
 });
 
 afterEach(() => {
   closeCards();
   setMarkedFullActivity(undefined);
-  setFolderAllowApprovalGateway(null);
+  wireTestAsks(null);
   setAgentHomeRegistry(undefined);
   rmSync(root, { recursive: true, force: true });
 });

@@ -1,6 +1,6 @@
-import { renderDocEvents } from '../../canvas/doc-channel/prompt.js';
+import { runtimeFacts } from '../agent-facts.js';
 import { formatAccountsAccess } from '../shared/accounts-access-context.js';
-import { formatContextWarning } from '../../session/agent-compaction/context-warning-block.js';
+import { formatContextWarning } from '../shared/prose/context-warning-block.js';
 /**
  * Per-turn input shaping for the Codex runtime: the DorkOS permission-mode →
  * ThreadOptions projection (NOTES.md Verdict 2) and the prompt assembly that
@@ -18,7 +18,7 @@ import type { AdditionalContextEntry } from '@dorkos/shared/additional-context';
 import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
 import type { EffortLevel, SessionSettings } from '@dorkos/shared/types';
 import { GEN_UI_CONTEXT } from '../shared/gen-ui-context.js';
-import { CODEX_DORKOS_TOOL_PREFIX } from '../shared/dorkos-tool-names.js';
+import { CODEX_DORKOS_TOOL_PREFIX } from '../../core/tool-names/tool-names.js';
 import { formatRoomContext } from '../shared/room-context-block.js';
 import { renderProseContextBlock, type ProseContextEntry } from '../shared/prose/prose-context.js';
 import { recordTurnContext, turnPlaceOf } from '../../session/turn-context/record-turn-context.js';
@@ -93,7 +93,7 @@ export function grantedWritableDirectories(
 function renderContextEntry(entry: AdditionalContextEntry): string {
   switch (entry.kind) {
     case 'doc_events':
-      return renderDocEvents(entry.data);
+      return runtimeFacts().renderDocEvents(entry.data);
     case 'git_status':
     case 'env':
     case 'relay_context':

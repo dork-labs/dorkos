@@ -21,11 +21,12 @@
  * ## Scope
  *
  * `apps/server/src` — where every cockpit, room, task, embedded and mesh
- * trigger lives. `packages/relay` is deliberately outside it: relay's adapters
- * drive agent-to-agent sessions of their own through `RuntimeAdapter`
- * (ADR-0075's per-agentId chain), they cannot import from `apps/server`, and no
- * person is typing into them. Widening this guard to cover them would be
- * asserting a rule that was never made.
+ * trigger lives. `packages/relay` is outside it, because a grep cannot tell
+ * which `AgentRuntimeLike` its handlers are handed: on this server every one is
+ * a port-backed stand-in (`services/relay/relay-turns/port-runtime.ts`, spec
+ * `turns-survive-restarts` T13), so a relay turn reaches the runtime only
+ * through the dispatcher. `relay-turns-through-port.test.ts` proves that by
+ * behaviour instead.
  *
  * @vitest-environment node
  */
@@ -108,6 +109,13 @@ const ALLOWED = new Map<string, string>([
       'computer stays awake while it is consumed, and starts nothing of its own.',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/report-empty-turns.ts',
+    'The empty-turn report (DOR-3606), a decorator on the same terms as the ' +
+      'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +
+      'wraps the generator a caller already asked for, adds the no-response error to ' +
+      'a turn that showed nothing, and starts nothing of its own.',
+  ],
+  [
     'apps/server/src/services/audit/record-tool-use.ts',
     'The audit wrap (spec `audit-trail` PR3), a decorator on the same terms as the ' +
       'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +
@@ -120,21 +128,6 @@ const ALLOWED = new Map<string, string>([
       'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +
       'forwards a turn a caller already asked for, or refuses it for a paused agent, ' +
       'and starts nothing of its own.',
-  ],
-  [
-    'apps/server/src/services/tasks/task-scheduler-service.ts',
-    'The scheduler drives its own turn: it consumes the stream in-band for the ' +
-      'run row and races it against a cancel signal, which is work no dispatcher ' +
-      'does for it. What it no longer skips is the SERIALIZATION. An ATTENDED run ' +
-      'takes the same chain slot, the same session write-lock, the same ' +
-      'stranded-turn settle and the same canonical rekey a dispatch takes, ' +
-      'through `tasks/session/run-projection.ts` — because it now feeds a ' +
-      'projector, and a sticky task can resume the very session somebody is ' +
-      'typing in. A SCHEDULED fire still needs none of it: it runs on a fresh ' +
-      'session of its own that no second writer can reach, and it opens no ' +
-      'projector at all. Spec §3.4 names `tasks/run-stream.ts` in the caller ' +
-      'list; that module turned out to be the abort-aware CONSUMER of an ' +
-      'already-started stream, not a trigger, so the real call site is this one.',
   ],
 ]);
 

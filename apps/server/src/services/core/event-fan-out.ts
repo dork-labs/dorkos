@@ -12,29 +12,37 @@
  * this through the narrow {@link FanOutClient} port, so a broadcast is written
  * once and lands on every reader whatever it speaks.
  *
+ * Every broadcast a client could receive is numbered and kept in a bounded
+ * window (`lib/event-stream/event-replay-buffer.ts`), so a reader that
+ * reconnects with its last frame id is sent what it missed, filtered with the
+ * rights it has when it resumes (ADR 261123-170833).
+ *
+ * Every reader is a person ({@link PersonPrincipal}): the routes admit nobody
+ * else (DOR-4986). An event's audience is asked about each reader as each frame
+ * is written, live or replayed, never once per connection, so a reader who
+ * loses the right to an event stops getting it from the next frame on. Within
+ * one frame the answer is kept per person, so several windows of the same
+ * person cost one question, not one each.
+ *
  * @module services/event-fan-out
  */
-import { encodeStreamFrame } from '@dorkos/shared/stream-socket';
+import type { DorkOsEventType } from '@dorkos/shared/dorkos-events';
 import { SSE } from '../../config/constants.js';
 import { logger } from '../../lib/logger.js';
-import type { CallerPrincipal } from '../../lib/caller-principal.js';
+import type { PersonPrincipal } from '../../lib/caller-principal.js';
+import type { ResumeCursor } from '../../lib/stream-cursor.js';
+import { EventReplayBuffer, type ReplayEntry } from '../../lib/event-stream/event-replay-buffer.js';
+import {
+  deliveryBytes,
+  encodeBroadcast,
+  readerAnswers,
+  type BroadcastAudience,
+  type Delivery,
+  type EncodedBroadcast,
+  type FramePlace,
+} from '../../lib/event-stream/global-event-frames.js';
 
-/**
- * One broadcast, pre-rendered for both wire formats.
- *
- * Both encodings are computed ONCE per broadcast and handed to every client,
- * however many are connected on either protocol. That is the property this
- * whole port exists to protect: a client that serialized for itself would be
- * invisible until it was expensive.
- */
-export interface EncodedBroadcast {
-  /** The event name, e.g. `room_created`. */
-  readonly event: string;
-  /** The JSON stream frame — the WebSocket wire format. */
-  readonly json: string;
-  /** The `event:`/`data:` lines — the SSE wire format. */
-  readonly sse: string;
-}
+export { encodeBroadcast, type BroadcastAudience, type EncodedBroadcast };
 
 /**
  * One connected reader of the global stream.
@@ -54,43 +62,6 @@ export interface FanOutClient {
   /** Drop a client that cannot keep up; it reconnects and re-baselines. */
   drop(): void;
 }
-
-/**
- * Render one event into both wire formats.
- *
- * Exported because a frame does not always go to everyone: a client that has
- * just connected is sent its own connect preamble — the `connected` frame and
- * the fleet's current lifecycles — which nobody else needs and which would be
- * duplicate noise on every other open connection. Those writes go through the
- * same {@link FanOutClient.send} port as a broadcast, so they need the same
- * encoding, and there must be exactly one encoder or the two paths drift.
- *
- * @param eventName - The event name, e.g. `session_status`.
- * @param data - The payload; serialized once per format.
- */
-export function encodeBroadcast(eventName: string, data: unknown): EncodedBroadcast {
-  return {
-    event: eventName,
-    json: encodeStreamFrame({ event: eventName, data }),
-    sse: `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`,
-  };
-}
-
-/**
- * Decide, per connected client, whether one broadcast is that client's to
- * receive.
- *
- * Omitted at the call site means everyone, which is what most events on this
- * bus mean. Room events and `read_cursor` must name one: both say what a person
- * did in a place only some readers may see, so omitting it sends nothing. An
- * event carrying detail, like `interaction_pending` (the tool, the command and
- * the working directory), goes only to a connection entitled to it
- * (ADR 260819-022912).
- *
- * @param principal - What the connection registered itself as.
- * @returns Whether to write the frame to that connection.
- */
-export type BroadcastAudience = (principal: CallerPrincipal) => boolean;
 
 /**
  * A listener on the in-process half of the global event stream.
@@ -113,12 +84,16 @@ export const ROOM_EVENT_PREFIX = 'room_';
  * halves read: {@link ScopedEventLiteral} for typed calls, and
  * {@link requiresAudience} for calls the types cannot see. An in-process
  * listener hears these whatever their audience, so it must never forward one
- * ({@link EventFanOut.subscribe}, contract 3).
+ * ({@link EventFanOut.subscribe}, contract 3). `tunnel_status` is here because
+ * it carries this computer's public address, which an agent must never read
+ * (DOR-3650): an unaddressed one fails the typecheck and is dropped.
  */
-export const SCOPED_EXACT_EVENTS = { read_cursor: true } as const;
+export const SCOPED_EXACT_EVENTS = { read_cursor: true, tunnel_status: true } as const;
 
-/** The event names that must name an audience: room events and read cursors. */
-type ScopedEventLiteral = `${typeof ROOM_EVENT_PREFIX}${string}` | keyof typeof SCOPED_EXACT_EVENTS;
+/** The event names that must name an audience: room events, read cursors, the tunnel. */
+type ScopedEventLiteral =
+  | Extract<DorkOsEventType, `${typeof ROOM_EVENT_PREFIX}${string}`>
+  | keyof typeof SCOPED_EXACT_EVENTS;
 
 /**
  * Whether a broadcast of this name must name an audience.
@@ -156,8 +131,10 @@ type UnscopedEventName<Name extends string> = [ScopedEventName<Name>] extends [n
  * Manages a set of connected clients and distributes events to all of them.
  */
 class EventFanOut {
-  private clients = new Set<{ client: FanOutClient; principal: CallerPrincipal }>();
+  private clients = new Set<{ client: FanOutClient; principal: PersonPrincipal }>();
   private listeners = new Set<EventFanOutListener>();
+  /** The stream's numbering and replay window; frame ids read `events-…`. */
+  private readonly replay = new EventReplayBuffer<Delivery>('events');
 
   /**
    * Whether another client may connect.
@@ -177,14 +154,14 @@ class EventFanOut {
    * separated by a handshake, and a full fan-out must stay full.
    *
    * @param client - The connected reader.
-   * @param principal - Who is on the other end, for the events that are
+   * @param principal - The person on the other end, for the events that are
    *   addressed rather than broadcast. **Required, never defaulted**: a default
    *   would be a silent allow for the next stream somebody adds, which is the
    *   argument `UpgradeRoute.credential` already makes — the gate gets tested,
    *   the WIRING of it does not. Both transports read it from the same
-   *   request facts through `readCallerPrincipal`.
+   *   request facts through the person bar (`admitEventsReader`).
    */
-  addClient(client: FanOutClient, principal: CallerPrincipal): () => void {
+  addClient(client: FanOutClient, principal: PersonPrincipal): () => void {
     if (this.clients.size >= SSE.MAX_TOTAL_CLIENTS) {
       logger.warn(`[EventFanOut] Max clients reached (${SSE.MAX_TOTAL_CLIENTS}), rejecting`);
       client.drop();
@@ -289,88 +266,104 @@ class EventFanOut {
    *   {@link BroadcastAudience}.
    */
   broadcast(eventName: ScopedEventLiteral, data: unknown, audience: BroadcastAudience): void;
-  broadcast<Name extends string>(
+  broadcast<Name extends DorkOsEventType>(
     eventName: Name & UnscopedEventName<Name>,
     data: unknown,
     audience?: BroadcastAudience
   ): void;
-  broadcast(eventName: string, data: unknown, audience: BroadcastAudience): void;
-  broadcast(eventName: string, data: unknown, audience?: BroadcastAudience): void {
+  broadcast(eventName: DorkOsEventType, data: unknown, audience: BroadcastAudience): void;
+  broadcast(eventName: DorkOsEventType, data: unknown, audience?: BroadcastAudience): void {
     this.notifyListeners(eventName, data);
     if (requiresAudience(eventName) && !audience) return;
-    this.writeToClients(() => encodeBroadcast(eventName, data), audience);
+    this.publish(eventName, (place) => ({
+      frame: encodeBroadcast(eventName, data, place),
+      ...(audience && { audience }),
+    }));
   }
 
   /**
-   * Broadcast ONE event rendered two ways: in full to the connections entitled
-   * to its detail, and redacted to the rest.
+   * Broadcast ONE event rendered two ways: in full to the readers entitled to
+   * its detail, and redacted to the rest. Defence in depth for
+   * `session_status`, whose `activity` on a `blocked` session is the Ask's
+   * detail: only people read this stream today, and every person is entitled,
+   * so the redacted rendering reaches nobody unless a reader that is not a
+   * person ever gets in (spec `ask-entitlement`, review finding 1).
    *
-   * `session_status` needs this and an audience alone cannot give it.
-   * `SessionStatus.activity` carries the tool a session is on and the one
-   * argument of it a person would recognize — for a `blocked` session that is
-   * the very thing the Ask is asking about — while the same frame carries the
-   * lifecycle every reader legitimately needs. Withholding the whole frame
-   * would leave an unentitled reader's view of that session silently stuck on
-   * its previous lifecycle, which is a worse property than the leak it closes;
-   * sending it whole is the leak. So the detail is dropped and the lifecycle is
-   * kept (spec `ask-entitlement`, review finding 1).
-   *
-   * Every property {@link broadcast} holds is held here:
-   *
-   * - **In-process listeners are notified ONCE**, with the FULL payload. They
-   *   are the server itself, not callers; a listener that received the same
-   *   event twice — or received a redacted one — would be a new bug.
-   * - **Each rendering is encoded once**, whatever the split, and the redacted
-   *   one is not encoded at all when every connection is entitled.
-   * - **Backpressure is unchanged**: each client is measured on the one frame
-   *   it actually received.
+   * As {@link broadcast}: in-process listeners are notified ONCE, with the
+   * FULL payload; each rendering is encoded once and kept with the event, so a
+   * replay chooses the same way; both share one seq, `at` and frame id.
    *
    * @param eventName - The event name.
-   * @param full - The payload for entitled connections.
+   * @param full - The payload for entitled readers.
    * @param redacted - The payload for everybody else.
-   * @param entitled - Which connections may have the full one.
-   * @param audience - Which connections get either rendering; omitted means
-   *   every one of them.
+   * @param entitled - Which readers may have the full one.
+   * @param audience - Which readers get either rendering.
    */
   broadcastRedacted(
-    eventName: ScopedEventLiteral,
+    eventName: DorkOsEventType,
     full: unknown,
     redacted: unknown,
     entitled: BroadcastAudience,
     audience: BroadcastAudience
-  ): void;
-  broadcastRedacted<Name extends string>(
-    eventName: Name & UnscopedEventName<Name>,
-    full: unknown,
-    redacted: unknown,
-    entitled: BroadcastAudience,
-    audience?: BroadcastAudience
-  ): void;
-  broadcastRedacted(
-    eventName: string,
-    full: unknown,
-    redacted: unknown,
-    entitled: BroadcastAudience,
-    audience: BroadcastAudience
-  ): void;
-  broadcastRedacted(
-    eventName: string,
-    full: unknown,
-    redacted: unknown,
-    entitled: BroadcastAudience,
-    audience?: BroadcastAudience
   ): void {
     this.notifyListeners(eventName, full);
-    if (requiresAudience(eventName) && !audience) return;
-    const receives = audience ?? (() => true);
-    this.writeToClients(
-      () => encodeBroadcast(eventName, full),
-      (principal) => receives(principal) && entitled(principal)
+    this.publish(eventName, (place) => ({
+      frame: encodeBroadcast(eventName, full, place),
+      redacted: encodeBroadcast(eventName, redacted, place),
+      entitled,
+      audience,
+    }));
+  }
+
+  /**
+   * What a connecting reader is owed: the events after its cursor, or a
+   * snapshot when the cursor names nothing this window can serve.
+   *
+   * @param cursor - What `parseResumeCursor` read off the request.
+   */
+  resumeFor(cursor: ResumeCursor | undefined): ReturnType<EventReplayBuffer<Delivery>['resume']> {
+    return this.replay.resume(cursor);
+  }
+
+  /**
+   * Send a reconnecting reader the events it missed, each filtered with the
+   * rights the reader has now, when it resumes (an audience such as a room's
+   * membership is asked again). The cursor only says where to start: whoever's
+   * stream it came from, what is sent is what THIS reader may read. Call in the
+   * same tick as {@link addClient}, so no live broadcast lands between the two.
+   *
+   * @param client - The reader.
+   * @param principal - Who the reader is.
+   * @param entries - From {@link resumeFor}.
+   */
+  replayTo(
+    client: FanOutClient,
+    principal: PersonPrincipal,
+    entries: readonly ReplayEntry<Delivery>[]
+  ): void {
+    for (const entry of entries) {
+      const frame = readerAnswers(entry.delivery)(principal);
+      if (frame) client.send(frame);
+    }
+  }
+
+  /**
+   * Number one broadcast, stamp when it was emitted, keep it for replay, and
+   * write it to every reader it is for. Encoded once, whatever the
+   * number of readers; a replay sends the same bytes, so the event keeps its
+   * first `at`.
+   *
+   * @param eventName - The event type.
+   * @param deliver - The delivery record, from the event's place in the stream.
+   */
+  private publish(eventName: DorkOsEventType, deliver: (place: FramePlace) => Delivery): void {
+    const at = new Date().toISOString();
+    const entry = this.replay.append(
+      eventName,
+      (id, seq) => deliver({ id, seq, at }),
+      deliveryBytes
     );
-    this.writeToClients(
-      () => encodeBroadcast(eventName, redacted),
-      (principal) => receives(principal) && !entitled(principal)
-    );
+    this.writeToClients(entry.delivery);
   }
 
   /**
@@ -394,28 +387,24 @@ class EventFanOut {
   }
 
   /**
-   * Write one frame to the connected clients an audience admits, dropping the
-   * gone and the hopelessly backed-up.
+   * Write one broadcast to the connected clients it is for, dropping the gone
+   * and the hopelessly backed-up.
    *
-   * `render` is a thunk, called AT MOST ONCE and only if some client is going
-   * to receive it. That is what keeps "encoded once per broadcast" true when a
-   * rendering has no readers at all — the redacted variant on an install where
-   * only the cockpit is connected, which is the common case.
-   *
-   * @param render - Produces the frame, once.
-   * @param audience - Which connections it is for; omitted means all.
+   * @param delivery - The broadcast; {@link readerAnswers} decides, per person,
+   *   whether it is theirs, asked now and once per person for this frame.
    */
-  private writeToClients(render: () => EncodedBroadcast, audience?: BroadcastAudience): void {
-    let broadcast: EncodedBroadcast | undefined;
+  private writeToClients(delivery: Delivery): void {
+    const frameFor = readerAnswers(delivery);
     for (const entry of this.clients) {
       const { client } = entry;
       if (client.gone) {
         this.clients.delete(entry);
         continue;
       }
-      if (audience && !audience(entry.principal)) continue;
+      const frame = frameFor(entry.principal);
+      if (!frame) continue;
       try {
-        client.send((broadcast ??= render()));
+        client.send(frame);
         if (client.bufferedBytes > SSE.MAX_BUFFERED_BYTES) {
           logger.warn('[EventFanOut] dropping slow client (buffer over limit)', {
             bufferedBytes: client.bufferedBytes,

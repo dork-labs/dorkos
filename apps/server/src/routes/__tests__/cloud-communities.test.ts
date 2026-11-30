@@ -8,6 +8,7 @@
  * leaves this process (headers, bodies, the exported bytes) and what actually
  * reaches the browser. No test here reaches a real service.
  */
+import { problemBody } from '@dorkos/http-kit';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -31,7 +32,6 @@ import restoreFixture from '@dork-labs/cloud-api/fixtures/v1/communities/restore
 import moveStartFixture from '@dork-labs/cloud-api/fixtures/v1/communities/move-start.json' with { type: 'json' };
 import moveImportingFixture from '@dork-labs/cloud-api/fixtures/v1/communities/move-importing.json' with { type: 'json' };
 import moveCancelledFixture from '@dork-labs/cloud-api/fixtures/v1/communities/move-cancelled.json' with { type: 'json' };
-import nameFreeFixture from '@dork-labs/cloud-api/fixtures/v1/communities/name-check-free.json' with { type: 'json' };
 import signInFixture from '@dork-labs/cloud-api/fixtures/v1/communities/sign-in.json' with { type: 'json' };
 import entitlementsFixture from '@dork-labs/cloud-api/fixtures/v1/billing/entitlements-free.json' with { type: 'json' };
 import nameTakenProblem from '@dork-labs/cloud-api/fixtures/v1/problem/community-name-taken.json' with { type: 'json' };
@@ -211,9 +211,6 @@ const fake = listeningServer(async (req, res) => {
     if (script.entitlementsGate) await script.entitlementsGate;
     return send(res, 200, script.entitlements);
   }
-  if (route === 'GET /v1/communities/name-check') {
-    return send(res, 200, { ...nameFreeFixture, name: url.searchParams.get('name') });
-  }
   if (route === 'GET /v1/communities/sign-in' && script.signIn !== null) {
     return send(res, script.signInStatus, script.signIn);
   }
@@ -370,10 +367,6 @@ describe('unlinked', () => {
     config.cloud = { instanceToken: null };
     const list = await request(server).get('/api/cloud/communities').expect(200);
     expect(list.body).toEqual({ available: false });
-    const check = await request(server)
-      .get('/api/cloud/communities/name-check?name=acme')
-      .expect(200);
-    expect(check.body).toEqual({ available: false });
     const start = await request(server)
       .post('/api/cloud/communities')
       .send({ idempotencyKey: 'k1', name: 'Acme' })
@@ -436,7 +429,7 @@ describe('GET /api/cloud/communities/sign-in', () => {
     script.signIn = { servers: [{ origin: 'https://community.example.invalid/c/x' }] };
     const logged = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     const res = await request(server).get('/api/cloud/communities/sign-in').expect(502);
-    expect(res.body).toEqual({ error: expect.any(String) });
+    expect(res.body).toMatchObject({ code: 'upstream_unavailable', detail: expect.any(String) });
     logged.mockRestore();
   });
 
@@ -497,7 +490,11 @@ describe('GET /api/cloud/communities', () => {
   it('answers 502 in plain words when the service breaks', async () => {
     script.list = '<html>proxy error</html>';
     const res = await request(server).get('/api/cloud/communities').expect(502);
-    expect(res.body).toEqual({ error: 'Couldn’t reach your DorkOS account. Try again.' });
+    expect(res.body).toEqual(
+      problemBody('upstream_unavailable', {
+        detail: 'Couldn’t reach your DorkOS account. Try again.',
+      })
+    );
   });
 
   // Purpose: a refused read names the service's own code and status in the
@@ -538,24 +535,6 @@ describe('GET /api/cloud/communities', () => {
       release();
     }
     expect((await pending).status).toBe(502);
-  });
-});
-
-describe('GET /api/cloud/communities/name-check', () => {
-  // Purpose: a malformed name never becomes a request.
-  it('refuses a name outside the grammar without asking the service', async () => {
-    await request(server).get('/api/cloud/communities/name-check?name=Bad_Name').expect(400);
-    expect(received).toHaveLength(0);
-  });
-
-  it('passes the service’s answer on', async () => {
-    const res = await request(server)
-      .get('/api/cloud/communities/name-check?name=night-shift')
-      .expect(200);
-    expect(res.body).toEqual({
-      available: true,
-      check: { name: 'night-shift', available: true, reason: null },
-    });
   });
 });
 
@@ -666,16 +645,16 @@ describe('starting a community and claiming it', () => {
 
 describe('keep and restore', () => {
   it('echoes the confirmed preview to the service and relays the answer', async () => {
-    const id = listFixture.items[2]!.communityId;
+    const space = `/api/cloud/communities/${listFixture.items[2]!.communityId}`;
     const res = await request(server)
-      .post(`/api/cloud/communities/${id}/keep`)
+      .post(`${space}/keep`)
       .send({ expectedHeldCommunityIds: ['4f1c2b7e-8a3d-4e5f-9b6a-1c2d3e4f5a6b'] })
       .expect(200);
     expect(res.body).toMatchObject({ ok: true, heldCommunityIds: keepFixture.heldCommunityIds });
     expect(JSON.parse(serviceRequests()[0]!.body.toString())).toEqual({
       expectedHeldCommunityIds: ['4f1c2b7e-8a3d-4e5f-9b6a-1c2d3e4f5a6b'],
     });
-    const restored = await request(server).post(`/api/cloud/communities/${id}/restore`).expect(200);
+    const restored = await request(server).post(`${space}/restorations`).expect(200);
     expect(restored.body).toMatchObject({
       ok: true,
       community: { communityId: restoreFixture.communityId },
@@ -808,7 +787,7 @@ describe('moving a community in', () => {
     });
     expect(stagedCopies()).toHaveLength(1);
     const retry = await request(server)
-      .post('/api/cloud/communities/moves/move_0001/upload')
+      .put('/api/cloud/communities/moves/move_0001/file')
       .expect(200);
     expect(retry.body.ok).toBe(true);
     expect(await uploadSettled('move_0001')).toMatchObject({ state: 'sent' });
@@ -828,7 +807,7 @@ describe('moving a community in', () => {
       failure: 'rejected',
     });
     const retry = await request(server)
-      .post('/api/cloud/communities/moves/move_0001/upload')
+      .put('/api/cloud/communities/moves/move_0001/file')
       .expect(200);
     expect(retry.body.ok).toBe(false);
     expect(received.filter((r) => r.method === 'PUT')).toHaveLength(1);
@@ -842,7 +821,7 @@ describe('moving a community in', () => {
     await startMoveRequest().expect(200);
     expect(await uploadSettled('move_0001')).toMatchObject({ state: 'failed', failure: 'expired' });
     const retry = await request(server)
-      .post('/api/cloud/communities/moves/move_0001/upload')
+      .put('/api/cloud/communities/moves/move_0001/file')
       .expect(200);
     expect(retry.body).toMatchObject({ ok: false, message: expect.stringMatching(/start again/) });
     expect(received.filter((r) => r.method === 'PUT')).toHaveLength(1);
@@ -906,7 +885,7 @@ describe('moving a community in', () => {
       .set('content-type', 'application/zip')
       .send(Buffer.alloc(0))
       .expect(400);
-    expect(res.body.ok).toBe(false);
+    expect(res.body.code).toBe('invalid_request');
     expect(serviceRequests()).toHaveLength(0);
   });
 
@@ -961,10 +940,11 @@ describe('moving a community in', () => {
   it('refuses an export the disk has no room for, before a move starts', async () => {
     disk.free = archive.length + MOVE_STAGING_HEADROOM_BYTES - 1;
     const res = await startMoveRequest().expect(507);
-    expect(res.body).toEqual({
-      ok: false,
-      message:
-        'This computer doesn’t have room to hold the export. It needs 537 MB free and has 536 MB. Free up some space, then try again.',
+    expect(res.body).toMatchObject({
+      code: 'disk_full',
+      detail: 'This computer needs more free space to hold the export.',
+      neededBytes: archive.length + MOVE_STAGING_HEADROOM_BYTES,
+      freeBytes: archive.length + MOVE_STAGING_HEADROOM_BYTES - 1,
     });
     expect(serviceRequests()).toHaveLength(0);
     expect(stagedCopies()).toHaveLength(0);
@@ -981,7 +961,11 @@ describe('moving a community in', () => {
   it('refuses safely when the free space cannot be read', async () => {
     disk.fail = true;
     const res = await startMoveRequest().expect(507);
-    expect(res.body).toMatchObject({ ok: false, message: expect.stringMatching(/free space/) });
+    expect(res.body).toMatchObject({
+      code: 'disk_space_unknown',
+      detail: expect.stringMatching(/free space/),
+    });
+    expect(res.body.detail).not.toContain('DORK_HOME');
     expect(serviceRequests()).toHaveLength(0);
     expect(stagedCopies()).toHaveLength(0);
   });
@@ -1011,7 +995,7 @@ describe('moving a community in', () => {
       client.end(archive);
     });
     expect(answer.status).toBe(411);
-    expect(JSON.parse(answer.body)).toMatchObject({ ok: false });
+    expect(JSON.parse(answer.body)).toMatchObject({ code: 'length_required', status: 411 });
     expect(serviceRequests()).toHaveLength(0);
     expect(stagedCopies()).toHaveLength(0);
   });
@@ -1031,10 +1015,9 @@ describe('moving a community in', () => {
 
     script.moveStartBody = { move: moveCancelledFixture, upload: null, replayed: true };
     const again = await startMoveRequest().expect(409);
-    expect(again.body).toEqual({
-      ok: false,
-      message:
-        'That move was already cancelled, so nothing was sent on to DorkOS. Press Start moving to begin a new one.',
+    expect(again.body).toMatchObject({
+      code: 'conflict',
+      detail: 'That move was already cancelled. Press Start moving to begin a new one.',
     });
     expect(received.filter((r) => r.method === 'PUT')).toHaveLength(0);
     expect(uploads.progress('move_0001')).toBeNull();
@@ -1071,10 +1054,13 @@ describe('moving a community in', () => {
       upload: { ...answer.upload, maxBytes: archive.length - 1 },
     };
     const res = await startMoveRequest().expect(413);
-    expect(res.body).toEqual({
-      ok: false,
-      message: `This export is too large to move. It is ${archive.length} bytes, and the most DorkOS takes is ${archive.length - 1} bytes.`,
+    expect(res.body).toMatchObject({
+      code: 'request_too_large',
+      detail: 'This export is larger than DorkOS can move.',
+      archiveBytes: archive.length,
+      limitBytes: archive.length - 1,
     });
+    expect(res.body.mayExist).toBeUndefined();
     expect(res.text).not.toContain(UPLOAD_TOKEN);
     expect(received.some((r) => r.path === '/v1/communities/moves/move_0001/cancel')).toBe(true);
     expect(received.filter((r) => r.method === 'PUT')).toHaveLength(0);
@@ -1093,7 +1079,7 @@ describe('moving a community in', () => {
     };
     script.cancelStatus = 503;
     const res = await startMoveRequest().expect(413);
-    expect(res.body).toMatchObject({ ok: false, mayExist: true });
+    expect(res.body).toMatchObject({ code: 'request_too_large', mayExist: true });
     expect(received.some((r) => r.path === '/v1/communities/moves/move_0001/cancel')).toBe(true);
     expect(received.filter((r) => r.method === 'PUT')).toHaveLength(0);
     expect(stagedCopies()).toHaveLength(0);
@@ -1205,9 +1191,9 @@ describe('GET /api/cloud/communities/sign-in with spaces off', () => {
   it('refuses while there is no official space, and refuses hosting either way', async () => {
     gated.officialOrigin = null;
     const none = await request(gatedServer).get('/api/cloud/communities/sign-in').expect(404);
-    expect(none.body.code).toBe('SPACES_DISABLED');
+    expect(none.body.code).toBe('spaces_disabled');
     gated.officialOrigin = 'https://community.example.invalid';
     const hosted = await request(gatedServer).get('/api/cloud/communities').expect(404);
-    expect(hosted.body.code).toBe('SPACES_DISABLED');
+    expect(hosted.body.code).toBe('spaces_disabled');
   });
 });

@@ -1,6 +1,14 @@
 /**
- * `/api/mcp-servers`: the MCP servers a person adds once for every agent, in
- * Connections → MCP servers (DOR-3213).
+ * `/api/mcp-servers`: listing and widening the MCP servers a person adds once
+ * for every agent, in Connections → MCP servers (DOR-3213).
+ *
+ * The arguments check, adding, replacing and removing a server, its tool check
+ * and an Undo of a standing yes are person-only capabilities the mount serves
+ * (`services/mesh/global-mcp/global-mcp-person-capabilities.ts`, DOR-4978);
+ * adding and replacing are confirm-first behind the front-door bar. The two
+ * lists here stay hand routes until they page by cursor; widening because its
+ * store decides inside its write queue whether a change widens, so its hold is
+ * raised mid-write.
  *
  * **Person-only, every route.** These are not capabilities, so no agent tool,
  * capability call or approval token reaches them. Reading takes a person
@@ -13,38 +21,46 @@
  * back out: every answer is a {@link GlobalMcpServerView}, which carries a
  * secret's name and nothing else.
  *
- * **"Confirm it's you" (DOR-3234).** Once this install has an owner, anything
- * that sets what a server runs (POST, PUT) or lets more agents run it (a PATCH
- * that turns it on or takes an agent off its exclusions) is held until the owner
- * confirms with their password. Nothing is written before that, and what the
- * sheet says comes from `routes/mcp-server-step-up.ts`. Turning a server off,
- * keeping an agent from it and removing it only take power away, so they ask for
- * nothing. A held write keeps its secrets in memory only, in its commit, for at
- * most `STEP_UP_TTL_MS`.
+ * **"Confirm it's you" (DOR-3234).** Once this install has an owner, a PATCH
+ * that lets more agents run a server (turns it on or takes an agent off its
+ * exclusions) is held until the owner confirms with their password. Nothing is
+ * written before that, and what the sheet says comes from
+ * `services/mesh/global-mcp/global-mcp-sheet.ts`. Turning a server off and
+ * keeping an agent from it only take power away, so they ask for nothing.
+ * A held write keeps its secrets in memory only, in its commit, for at most
+ * `STEP_UP_TTL_MS`.
  *
  * @module routes/mcp-servers
  */
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import {
-  GlobalMcpArgsCheckSchema,
-  GlobalMcpServerInputSchema,
   GlobalMcpServerPatchSchema,
-  type GlobalMcpServerInput,
   type GlobalMcpServerPatch,
 } from '@dorkos/shared/global-mcp-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import {
+  problem,
+  problemBody,
+  readJsonBody,
+  sendProblem,
+  validationProblem,
+  type ProblemStatus,
+} from '@dorkos/http-kit';
+import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { clearsTheAgentBar, refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
+import {
+  readServerStandingAllows,
+  type StandingAllowAgent,
+} from '../services/mesh/global-mcp/global-mcp-standing-allows.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import {
   GlobalMcpStoreError,
   GlobalMcpWidensError,
   type GlobalMcpStore,
 } from '../services/mesh/global-mcp/global-mcp-store.js';
-import { argsLookSecret } from '../services/mesh/global-mcp/global-mcp-mask.js';
 import {
   boundServerInput,
   agentLabel,
@@ -54,27 +70,55 @@ import {
   whoGetsIt,
   type AgentNames,
   type ServerChange,
-} from './mcp-server-step-up.js';
-import { addMcpServerSheetRoutes, type McpServerSheetDeps } from './mcp-server-sheet.js';
+} from '../services/mesh/global-mcp/global-mcp-sheet.js';
+import {
+  GLOBAL_MCP_STORE,
+  NO_SUCH_SERVER,
+} from '../services/mesh/global-mcp/global-mcp-refusals.js';
 import { noOwnerRefusal } from './relay-adapter-http.js';
 import { holdForStepUp } from './step-up-guard.js';
 
-/** Refusal code for a caller that is not a person. */
-export const MCP_SERVERS_PERSON_ONLY = 'MCP_SERVERS_PERSON_ONLY';
+/**
+ * How each store refusal answers: its problem code and status. A server that
+ * changed since it was read is `precondition_failed`, and a removal that left
+ * a saved key behind is `secret_left`, which the app tells apart.
+ */
+const PROBLEM_BY_STORE_CODE = {
+  not_found: ['not_found', 404],
+  name_taken: ['conflict', 409],
+  reserved_name: ['conflict', 409],
+  oauth_unsupported: ['invalid_request', 422],
+  unsafe_command: ['invalid_request', 422],
+  unsafe_env: ['invalid_request', 422],
+  unreadable: ['temporarily_unavailable', 503],
+  changed: ['precondition_failed', 412],
+  secret_left: ['secret_left', 500],
+  masked_value: ['invalid_request', 422],
+} as const satisfies Record<GlobalMcpStoreError['code'], readonly [ProblemCode, ProblemStatus]>;
 
-/** How each store refusal answers. */
-const STATUS_BY_CODE = {
-  not_found: 404,
-  name_taken: 409,
-  reserved_name: 409,
-  oauth_unsupported: 422,
-  unsafe_command: 422,
-  unsafe_env: 422,
-  unreadable: 503,
-  changed: 409,
-  secret_left: 500,
-  masked_value: 422,
-} as const;
+/**
+ * The fixed sentence each store refusal answers with. The store's own message
+ * can name a command, a folder or a setting, so only its code is logged.
+ */
+const DETAIL_BY_STORE_CODE: Record<GlobalMcpStoreError['code'], string> = {
+  not_found: NO_SUCH_SERVER,
+  name_taken: GLOBAL_MCP_STORE.nameTaken,
+  reserved_name: GLOBAL_MCP_STORE.reservedName,
+  oauth_unsupported: GLOBAL_MCP_STORE.oauthUnsupported,
+  unsafe_command: GLOBAL_MCP_STORE.unsafeCommand,
+  unsafe_env: GLOBAL_MCP_STORE.unsafeEnv,
+  unreadable: GLOBAL_MCP_STORE.unreadable,
+  changed: GLOBAL_MCP_STORE.changed,
+  secret_left: GLOBAL_MCP_STORE.secretLeft,
+  masked_value: GLOBAL_MCP_STORE.maskedValue,
+};
+
+/** A store refusal as a problem document. */
+function storeProblem(err: GlobalMcpStoreError): Problem {
+  const [code, status] = PROBLEM_BY_STORE_CODE[err.code];
+  logger.info('[mcp-servers] store refused', { code: err.code });
+  return problemBody(code, { detail: DETAIL_BY_STORE_CODE[err.code], status });
+}
 
 /** What the change bar names, in its refusal. */
 const WRITE_SUBJECT = 'MCP servers for every agent';
@@ -94,25 +138,22 @@ interface HeldWrite {
   warnings: readonly string[];
 }
 
-/** The bar for reading the list: a person, never an agent. */
+/** The bar for reading the lists: a person, never an agent. */
 function refuseRead(c: Context<ApiEnv>): Response | undefined {
   if (clearsTheAgentBar(honoRequestFacts(c))) return undefined;
-  return c.json(
-    { error: 'Only a person can see these servers, in the app.', code: MCP_SERVERS_PERSON_ONLY },
-    403
-  );
+  return problem(c, 'person_only', { detail: 'Only a person can see these servers, in the app.' });
 }
 
 /** The bar for changing it: the owner, at this computer. */
 function refuseWrite(c: Context<ApiEnv>): Response | undefined {
   const refusal = refuseFrontDoorChange(honoRequestFacts(c), WRITE_SUBJECT);
-  return refusal ? c.json({ error: refusal.error, code: refusal.code }, 403) : undefined;
+  return refusal ? problem(c, 'operator_only', { detail: refusal.error }) : undefined;
 }
 
 /** A store refusal as an answer; anything else is rethrown. */
 function storeRefusal(c: Context<ApiEnv>, err: unknown): Response {
   if (err instanceof GlobalMcpStoreError) {
-    return c.json({ error: err.message, code: err.code }, STATUS_BY_CODE[err.code]);
+    return sendProblem(c, storeProblem(err));
   }
   throw err;
 }
@@ -123,7 +164,8 @@ async function writeResult(run: () => Promise<WriteResult>): Promise<WriteResult
     return await run();
   } catch (err) {
     if (err instanceof GlobalMcpStoreError) {
-      return { status: STATUS_BY_CODE[err.code], body: { error: err.message, code: err.code } };
+      const body = storeProblem(err);
+      return { status: body.status, body };
     }
     throw err;
   }
@@ -135,13 +177,13 @@ async function writeResult(run: () => Promise<WriteResult>): Promise<WriteResult
  * @param store - The person's global MCP servers.
  * @param agentNames - What an agent is called, for the sheet; nothing by default.
  * @param ownerExists - Whether this install has an owner yet; the owner account by default.
- * @param sheet - What the server sheet's tools and standing-yes routes need; without it they are not mounted.
+ * @param agents - Every registered agent with its folder, for who holds a standing yes; none by default.
  */
 export function createMcpServerRoutes(
   store: GlobalMcpStore,
   agentNames: (agentId: string) => AgentNames | undefined = () => undefined,
   ownerExists: () => boolean = () => readOwnerAccount() !== null,
-  sheet?: McpServerSheetDeps
+  agents: () => readonly StandingAllowAgent[] = () => []
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
@@ -158,6 +200,7 @@ export function createMcpServerRoutes(
       const refused = noOwnerRefusal(c, 'Only a person can change these servers, in the app.');
       if (refused) return refused;
       const { status, body } = await writeResult(run);
+      if (status >= 400) return sendProblem(c, body as Problem);
       return c.json(body as object, status as ContentfulStatusCode);
     }
     return holdForStepUp(c, {
@@ -166,37 +209,12 @@ export function createMcpServerRoutes(
       // Re-checked on the request that confirmed it: still the owner, still allowed here.
       commit: async (confirming) => {
         const stale = refuseFrontDoorChange(confirming, WRITE_SUBJECT);
-        if (stale) return { status: 403, body: { error: stale.error, code: stale.code } };
+        if (stale)
+          return { status: 403, body: problemBody('operator_only', { detail: stale.error }) };
         return writeResult(run);
       },
     });
   };
-
-  /**
-   * Hold a POST or PUT, refusing first whatever a password could not change. A
-   * PUT's `expect` is bound too, so a resend after the server moved holds afresh.
-   */
-  const holdInput = (
-    c: Context<ApiEnv>,
-    change: Extract<ServerChange, 'add' | 'change'>,
-    input: GlobalMcpServerInput,
-    run: () => Promise<WriteResult>,
-    expect?: string
-  ): Promise<Response> =>
-    runOrHold(
-      c,
-      {
-        target: input.name,
-        input:
-          expect === undefined
-            ? boundServerInput(change, input)
-            : { ...(boundServerInput(change, input) as object), expect },
-        reason: serverReason(change, input),
-        notes: serverNotes(input, change === 'change'),
-        warnings: serverWarnings(input),
-      },
-      run
-    );
 
   /** Hold a PATCH that lets more agents run a server, as it stands right now. */
   const holdWidening = (
@@ -234,65 +252,15 @@ export function createMcpServerRoutes(
   /** GET /api/mcp-servers — every server, secrets by name only. */
   router.get('/', (c) => refuseRead(c) ?? c.json({ servers: store.list() }));
 
-  /**
-   * POST /api/mcp-servers/check-args — whether typed arguments look like a secret, so the server
-   * holds the one rule. It answers a yes or a no, keeps nothing and logs nothing it was sent.
-   */
-  router.post('/check-args', (c) => {
+  /** GET /api/mcp-servers/:name/allows — who may use it without asking. */
+  router.get('/:name/allows', async (c) => {
     const refusal = refuseRead(c);
     if (refusal) return refusal;
-    const parsed = GlobalMcpArgsCheckSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return c.json({ error: 'Send the arguments to check.' }, 400);
-    return c.json({ looksSecret: argsLookSecret(parsed.data.args) });
-  });
-
-  /** POST /api/mcp-servers — add a server for every agent. */
-  router.post('/', async (c) => {
-    const refusal = refuseWrite(c);
-    if (refusal) return refusal;
-    const parsed = GlobalMcpServerInputSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return c.json({ error: 'That server is not complete.' }, 400);
-    const input = parsed.data;
-    try {
-      store.refuseAdd(input);
-    } catch (err) {
-      return storeRefusal(c, err);
-    }
-    return holdInput(c, 'add', input, async () => {
-      const server = await store.add(input);
-      logger.info('[mcp-servers] added a server for every agent', { name: server.name });
-      return { status: 201, body: server };
-    });
-  });
-
-  /** PUT /api/mcp-servers/:name — replace a server; its secrets are typed again. */
-  router.put('/:name', async (c) => {
-    const refusal = refuseWrite(c);
-    if (refusal) return refusal;
-    const parsed = GlobalMcpServerInputSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return c.json({ error: 'That server is not complete.' }, 400);
-    const input = parsed.data;
     const name = c.req.param('name');
-    let expect: string;
-    try {
-      store.refuseReplace(name, input);
-      // The server as the sheet is shown: a change made while it is up, such
-      // as keeping an agent from it, refuses the confirm rather than being undone.
-      expect = store.fingerprint(name);
-    } catch (err) {
-      return storeRefusal(c, err);
+    if (!store.has(name)) {
+      return problem(c, 'not_found', { detail: NO_SUCH_SERVER });
     }
-    return holdInput(
-      c,
-      'change',
-      input,
-      async () => {
-        const server = await store.replace(name, input, { expect });
-        logger.info('[mcp-servers] replaced a server for every agent', { name: server.name });
-        return { status: 200, body: server };
-      },
-      expect
-    );
+    return c.json({ allows: await readServerStandingAllows(store, name, agents()) });
   });
 
   /** PATCH /api/mcp-servers/:name — `{ enabled?, excludedAgents? }`. */
@@ -300,7 +268,9 @@ export function createMcpServerRoutes(
     const refusal = refuseWrite(c);
     if (refusal) return refusal;
     const parsed = GlobalMcpServerPatchSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return c.json({ error: 'Send enabled or excludedAgents.' }, 400);
+    if (!parsed.success) {
+      return validationProblem(c, parsed.error, { detail: 'Send enabled or excludedAgents.' });
+    }
     const name = c.req.param('name');
     try {
       // Decided in the store's write queue, so no other write can change the answer.
@@ -310,24 +280,6 @@ export function createMcpServerRoutes(
       return storeRefusal(c, err);
     }
   });
-
-  /** DELETE /api/mcp-servers/:name — remove a server and its stored secrets. */
-  router.delete('/:name', async (c) => {
-    const refusal = refuseWrite(c);
-    if (refusal) return refusal;
-    try {
-      await store.remove(c.req.param('name'));
-      logger.info('[mcp-servers] removed a server for every agent', {
-        name: c.req.param('name'),
-      });
-      return c.body(null, 204);
-    } catch (err) {
-      return storeRefusal(c, err);
-    }
-  });
-
-  if (sheet)
-    addMcpServerSheetRoutes(router, store, { read: refuseRead, write: refuseWrite }, sheet);
 
   return router;
 }

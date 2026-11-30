@@ -32,6 +32,8 @@ import type { RoomStore } from '../room-store.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
 import type { RecordedTurn, ScriptedTurnRunner } from './room-test-harness.js';
 import type { Db } from '@dorkos/db';
+import type { ScenarioContext } from '../../runtimes/test-mode/interaction-gate.js';
+import type { ScenarioWorld } from '../../runtimes/test-mode/scenario-world.js';
 
 let setChatMessageService: (typeof import('../../session/chat-messages/chat-message-current.js'))['setChatMessageService'];
 let composeRegistry: (typeof import('../../core/capabilities/index.js'))['composeRegistry'];
@@ -109,8 +111,9 @@ function asyncRunner(
       live += 1;
       maxLive = Math.max(maxLive, live);
       try {
-        // Yield first, so two turns that could overlap get the chance to.
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        // Yield first, so two turns that could overlap get the chance to. setImmediate,
+        // not setTimeout, so a test on a fake clock still runs its turns.
+        await new Promise((resolve) => setImmediate(resolve));
         if (busy(request)) return { sessionId, text: null, unanswered: 'busy' as const };
         return { sessionId, text: await script(request, sessionId) };
       } finally {
@@ -300,6 +303,7 @@ describe('one seat per agent per room, and the hand-off', () => {
   }, 30_000);
 
   afterEach(async () => {
+    vi.useRealTimers();
     // A timed-out cold import still owns its continuation. Drain it before restoring the home.
     await setupPromise?.catch(() => undefined);
     setChatMessageService?.(undefined);
@@ -399,7 +403,8 @@ describe('one seat per agent per room, and the hand-off', () => {
   });
 
   it('a second session of the same agent cannot post: its post goes to the seat', async () => {
-    store.bindRoomSession(dorkos.id, bo, 'bo-seat', new Date().toISOString());
+    // The setup's "morning" bound Bo's seat when its waiting run was saved (T10b).
+    store.rebindRoomSession(dorkos.id, bo, 'bo-seat');
     seatPostsDraft();
 
     const result = await postAsBo('bo-second', { roomId: dorkos.id, text: 'stale plan, again' });
@@ -416,7 +421,8 @@ describe('one seat per agent per room, and the hand-off', () => {
   });
 
   it('the seat itself posts as written, with no label', async () => {
-    store.bindRoomSession(dorkos.id, bo, 'bo-seat', new Date().toISOString());
+    // The setup's "morning" bound Bo's seat when its waiting run was saved (T10b).
+    store.rebindRoomSession(dorkos.id, bo, 'bo-seat');
 
     await expect(
       postAsBo('bo-seat', { roomId: dorkos.id, text: 'deploy green', confirm: true })
@@ -448,6 +454,8 @@ describe('one seat per agent per room, and the hand-off', () => {
     await settle();
     let seatsBusy = true;
     const triedAt: Record<string, number[]> = { [bo]: [], [cy]: [] };
+    // The retry spacing is a 1 s timer; a fake clock walks 2.5 s of it at once.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     // The runtime refuses each seat's hand-off turn, as it does a session still running
     // background work: no claim stands in the way, so every try is a turn that starts and ends.
     busy = (request) => {
@@ -477,7 +485,12 @@ describe('one seat per agent per room, and the hand-off', () => {
       expect(accepted.handoffId).toEqual(expect.any(String));
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    // Walk the clock in steps: each try yields on setImmediate (left real) before it is
+    // refused and its retry is timed, so one 2.5 s jump would outrun the second try.
+    for (let elapsed = 0; elapsed < 2_500; elapsed += 100) {
+      await vi.advanceTimersByTimeAsync(100);
+      for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    }
 
     // Each refusal releases a claim; before the fix that woke the other seat at once, so the
     // two traded tries about ten times a second for as long as the seats stayed busy.
@@ -493,10 +506,17 @@ describe('one seat per agent per room, and the hand-off', () => {
     const before = { bo: triedAt[bo]!.length, cy: triedAt[cy]!.length };
     seatsBusy = false;
     service.post(dorkos.id, { authorId: human, text: '@bo @cy morning' });
-    await settle();
+    // Settle on the fake clock: the room's zero-delay hand-overs are fake timers too. Each
+    // step is 1 ms, so the next timed retry (about half a second away) stays far off.
+    let settled = false;
+    void settle().then(() => (settled = true));
+    while (!settled) {
+      await vi.advanceTimersByTimeAsync(1);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
     expect(triedAt[bo]).toHaveLength(before.bo + 1);
     expect(triedAt[cy]).toHaveLength(before.cy + 1);
-  }, 15_000);
+  });
 
   it('C: an out-of-date request is declined, and the asker is told why', async () => {
     productHandsOff('Please review PR 12.');
@@ -852,12 +872,16 @@ describe('one seat per agent per room, and the hand-off', () => {
   // DOR-5032: the test runtime has to drive a hand-off end to end, so QA can check one survives
   // a restart. The seat runs the test runtime's own default turn, not a stand-in for it.
   describe('on the test runtime', () => {
+    /** The world {@link seatRunsTestMode} built, over this test's fresh modules. */
+    let world: ScenarioWorld | undefined;
     /** Bo's #dorkos seat runs each turn on the test runtime's default `simple-text`. */
     async function seatRunsTestMode(): Promise<void> {
       const { setRoomService } = await import('../index.js');
       const { TestModeRuntime } = await import('../../runtimes/test-mode/test-mode-runtime.js');
+      const composition = await import('../../../startup/test-composition/scenario-world.js');
       setRoomService(service);
       const runtime = new TestModeRuntime();
+      runtime.useScenarioWorld((world = composition.composeScenarioWorld()));
       scripts[dorkos.id] = async (request, sessionId) => {
         if (draftIn(request.prompt) === undefined) return null;
         const opts = {
@@ -880,15 +904,10 @@ describe('one seat per agent per room, and the hand-off', () => {
       return said.join('');
     }
 
-    /** The context a direct chat's scripted turn runs with. */
-    function chatContext(
-      sessionId: string
-    ): import('../../runtimes/test-mode/interaction-gate.js').ScenarioContext {
-      return {
-        sessionId,
-        signal: new AbortController().signal,
-        delay: async () => {},
-      } as unknown as import('../../runtimes/test-mode/interaction-gate.js').ScenarioContext;
+    /** The context a direct chat's scripted turn runs with, against the seat's world. */
+    function chatContext(sessionId: string): ScenarioContext {
+      const ctx = { sessionId, world, delay: async () => {} };
+      return { ...ctx, signal: new AbortController().signal } as never;
     }
 
     it('a seat’s scripted reply posts the handed-off draft, and the hand-off ends posted', async () => {

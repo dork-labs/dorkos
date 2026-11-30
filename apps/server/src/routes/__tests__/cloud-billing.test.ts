@@ -8,6 +8,7 @@
  * contract package's own synthetic fixtures, so no plan name or price is ever
  * written down here.
  */
+import { problemBody } from '@dorkos/http-kit';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
@@ -21,7 +22,6 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
 }));
 import hostedPageFixture from '@dork-labs/cloud-api/fixtures/v1/billing/hosted-page.json' with { type: 'json' };
 import offersFixture from '@dork-labs/cloud-api/fixtures/v1/billing/offers.json' with { type: 'json' };
-import offersEmptyFixture from '@dork-labs/cloud-api/fixtures/v1/billing/offers-empty.json' with { type: 'json' };
 import refusalFixture from '@dork-labs/cloud-api/fixtures/v1/problem/entitlement-required-action.json' with { type: 'json' };
 import exportFixture from '@dork-labs/cloud-api/fixtures/v1/session/account-export.json' with { type: 'json' };
 import deletionFixture from '@dork-labs/cloud-api/fixtures/v1/session/account-deletion.json' with { type: 'json' };
@@ -80,7 +80,7 @@ import {
 } from './step-up-fixture.js';
 
 /** Who `sessionGate` resolved, as a test sets it; nobody by default (login off). */
-let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
 /** The owner's made-up password, which the step-up fixture's check accepts. */
 const OWNER_PASSWORD = 'made-up-owner-password';
@@ -312,10 +312,10 @@ describe('billing-page routes', () => {
     });
   });
 
-  describe('POST /api/cloud/account/export', () => {
+  describe('POST /api/cloud/account/exports', () => {
     it('asks again with the ready email only when the first answer has no link', async () => {
       const seen = fakeAccount({ '/v1/account/export': { status: 200, body: exportFixture } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         ok: true,
@@ -342,7 +342,7 @@ describe('billing-page routes', () => {
         downloadUrl: 'https://files.example.invalid/exp_0001',
       };
       const seen = fakeAccount({ '/v1/account/export': { status: 200, body: ready } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body.export).toEqual({
         requestedAt: ready.requestedAt,
@@ -365,7 +365,7 @@ describe('billing-page routes', () => {
           { status: 200, body: ready },
         ],
       });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body.export).toMatchObject({
         downloadUrl: ready.downloadUrl,
@@ -380,7 +380,7 @@ describe('billing-page routes', () => {
         downloadUrl: 'http://files.example.invalid/x',
       };
       const seen = fakeAccount({ '/v1/account/export': { status: 200, body: ready } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body.export).toMatchObject({
         readyAt: null,
@@ -396,7 +396,7 @@ describe('billing-page routes', () => {
       ['a bare 404', 'Not Found'],
     ])('says exporting is not available on the account for %s', async (_shape, body) => {
       fakeAccount({ '/v1/account/export': { status: 404, body } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         ok: false,
@@ -406,7 +406,7 @@ describe('billing-page routes', () => {
 
     it('passes any other refusal through in the service`s own words', async () => {
       fakeAccount({ '/v1/account/export': { status: 403, body: refusalFixture } });
-      const res = await asPerson(request(server).post('/api/cloud/account/export'));
+      const res = await asPerson(request(server).post('/api/cloud/account/exports'));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: false, problem: refusalFixture });
     });
@@ -414,7 +414,7 @@ describe('billing-page routes', () => {
     it('sends nothing while this instance is not linked', async () => {
       config.cloud = undefined;
       const seen = fakeAccount({});
-      const res = await request(server).post('/api/cloud/account/export').expect(200);
+      const res = await request(server).post('/api/cloud/account/exports').expect(200);
       expect(res.body).toEqual({
         ok: false,
         message: 'This instance is not linked to a DorkOS account.',
@@ -509,11 +509,9 @@ describe('billing-page routes', () => {
     );
 
     describe('only the person may ask', () => {
-      const refused = {
-        ok: false,
-        code: 'person_only',
-        message: 'Only you can delete your DorkOS account, from the DorkOS app while signed in.',
-      };
+      const refused = problemBody('person_only', {
+        detail: 'Only you can delete your DorkOS account, from the DorkOS app while signed in.',
+      });
 
       it('refuses a caller that names itself an agent, and sends nothing', async () => {
         const seen = fakeAccount({
@@ -540,7 +538,7 @@ describe('billing-page routes', () => {
 
       it('with login on, refuses the person`s API key without a browser session', async () => {
         config.authEnabled = true;
-        signedInUser = { userId: 'user_cli', credential: 'api-key' };
+        signedInUser = { userId: 'user_cli', credential: 'api-key', credentialId: 'key-1' };
         const seen = fakeAccount({
           '/v1/account/deletion': { status: 200, body: deletionFixture },
         });
@@ -571,37 +569,6 @@ describe('billing-page routes', () => {
         message: 'This instance is not linked to a DorkOS account.',
       });
       expect(seen).toHaveLength(0);
-    });
-  });
-
-  describe('GET /api/cloud/offers', () => {
-    it('passes the offers through in the order the service sent them', async () => {
-      fakeAccount({ '/v1/offers': { status: 200, body: offersFixture } });
-      const res = await request(server).get('/api/cloud/offers').expect(200);
-      expect(res.body.available).toBe(true);
-      expect(res.body.offers.offers.map((o: { skuId: string }) => o.skuId)).toEqual(
-        offersFixture.offers.map((o) => o.skuId)
-      );
-      expect(res.body.offers.denomination).toEqual(offersFixture.denomination);
-    });
-
-    it('treats nothing on sale as an ordinary answer', async () => {
-      fakeAccount({ '/v1/offers': { status: 200, body: offersEmptyFixture } });
-      const res = await request(server).get('/api/cloud/offers').expect(200);
-      expect(res.body).toEqual({ available: true, offers: offersEmptyFixture });
-    });
-
-    it('hides the offers on an install with no cloud account, asking nothing', async () => {
-      config.cloud = undefined;
-      const seen = fakeAccount({});
-      const res = await request(server).get('/api/cloud/offers').expect(200);
-      expect(res.body).toEqual({ available: false });
-      expect(seen).toHaveLength(0);
-    });
-
-    it('answers 502 when the service is unwell', async () => {
-      fakeAccount({ '/v1/offers': { status: 500, body: 'nope' } });
-      await request(server).get('/api/cloud/offers').expect(502);
     });
   });
 });

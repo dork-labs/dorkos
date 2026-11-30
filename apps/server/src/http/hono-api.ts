@@ -26,7 +26,7 @@ import { mountWifiSignIn } from './sign-in/wifi-sign-in.js';
 import { mountOwnerPasskeySignIn } from './sign-in/owner-passkey-sign-in.js';
 import { createClientFiles } from './client-files.js';
 import { serveRouteCensus } from './route-census/census.js';
-import type { Db } from '@dorkos/db';
+import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import type { NotificationService } from '../services/notifications/notification-service.js';
@@ -38,7 +38,6 @@ import {
   type ConnectorSignedIngress,
 } from '../services/connectors/events/signed-ingress.js';
 import { createA2aRoutes, type A2aRouteDeps } from '../routes/a2a.js';
-import { createActivityRoutes } from '../routes/activity.js';
 import { createAdminRoutes, type AdminDeps } from '../routes/admin.js';
 import {
   createAgentInstructionsRoutes,
@@ -48,7 +47,6 @@ import { createAgentsRoutes, type AgentsRouterDeps } from '../routes/agents.js';
 import { createApprovalsRoutes, type ApprovalsRouterOptions } from '../routes/approvals.js';
 import { createApiDocsRoutes } from '../routes/api-docs.js';
 import { createConnectorRoutes, type ConnectorRoutesDeps } from '../routes/connectors.js';
-import { createAuditRoutes, type AuditRouterDeps } from '../routes/audit.js';
 import {
   canvasDocBodyRule,
   createCanvasDocEventRoutes,
@@ -58,8 +56,10 @@ import capabilitiesRoutes from '../routes/capabilities.js';
 import cloudRoutes from '../routes/cloud.js';
 import { createCapabilitiesCatalogRoutes } from '../routes/capabilities-catalog.js';
 import { createCapabilitiesInvokeRoutes } from '../routes/capabilities-invoke.js';
+import type { CapabilityDoorPorts } from '../routes/capability-dispatch.js';
 import {
   assertNoCapabilityRouteCollisions,
+  assertCallerBarWired,
   createCapabilityHttpRoutes,
   mountedCapabilities,
 } from '../routes/capability-http.js';
@@ -68,22 +68,9 @@ import { createCommunityConnectionsRoutes } from '../routes/community-connection
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
 import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
-import {
-  createAgentTodoPromisesRoutes,
-  createTodoPromisesRoutes,
-  type TodoPromiseRouterDeps,
-} from '../routes/todo-promises.js';
-import { createTodosRoutes, type TodoRouterDeps } from '../routes/todos.js';
-import {
-  createWorkQueueRoutes,
-  createWorkQueuesStopRoutes,
-  type WorkQueueRouterDeps,
-} from '../routes/work-queue.js';
 import { createDebugRoutes, type DebugDeps } from '../routes/debug.js';
 import diffRoutes from '../routes/diff.js';
-import directoryRoutes from '../routes/directory.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
-import errorRoutes from '../routes/errors.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
 import { createExtensionsRoutes, type ExtensionsRouterDeps } from '../routes/extensions.js';
 import { createExtensionFrameRoutes } from '../routes/extension-frame.js';
@@ -95,18 +82,10 @@ import {
 } from '../routes/extension-decisions.js';
 import feedbackRoutes, { feedbackBodyRule } from '../routes/feedback.js';
 import { createFileRoutes } from '../routes/files.js';
-import gitRoutes from '../routes/git.js';
 import { createHarnessRoutes, type HarnessRouterDeps } from '../routes/harness.js';
 import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
 import { createHubComputerRoutes } from '../routes/hub-computers.js';
 import { createHubLinkRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
-import { createHeartbeatRoutes, type HeartbeatRouterDeps } from '../routes/heartbeats.js';
-import {
-  createHeartbeatTriageRoutes,
-  type HeartbeatTriageRouterDeps,
-} from '../routes/heartbeat-triage.js';
-import { createWakersOffRoutes, type WakersOffRouterDeps } from '../routes/wakers-off.js';
-import keepAwakeRoutes from '../routes/keep-awake.js';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/marketplace.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
 import mcpConfigRoutes from '../routes/mcp-config.js';
@@ -116,7 +95,6 @@ import { createMeshRoutes, type MeshRouterDeps } from '../routes/mesh.js';
 import { createMockMcpOAuthRoutes } from '../routes/mock-mcp-oauth-server.js';
 import modelRoutes from '../routes/models.js';
 import { createOnboardingRoutes, productionOnboardingDeps } from '../routes/onboarding.js';
-import { createNotificationsRoutes } from '../routes/notifications.js';
 import { createPermissionsRoutes, type PermissionsRouterDeps } from '../routes/permissions.js';
 import { createProfileRouter, type ProfileRouterDeps } from '../routes/profile.js';
 import projectRoutes from '../routes/projects.js';
@@ -142,7 +120,6 @@ import { createDocLinkRoutes } from '../routes/docs-links.js';
 import { createRemoteCommunitiesRoutes } from '../routes/remote-communities.js';
 import { createSearchRoutes, type SearchRouterDeps } from '../routes/search.js';
 import { createSessionLocationsRoutes } from '../routes/session-locations.js';
-import { createRunningChatsRoutes } from '../routes/running-chats.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
 import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
 import subagentRoutes from '../routes/subagents.js';
@@ -180,10 +157,8 @@ export interface ComposedGroupDeps {
   team?: TeamRouterDeps;
   /** The message index (`/api/search`). */
   search?: SearchRouterDeps;
-  /** The activity feed (`/api/activity`). */
+  /** The activity feed, for the routes that record to it; the capability mount serves `/api/activity`. */
   activity?: ActivityService;
-  /** The audit log and its account names (`/api/audit`). */
-  audit?: AuditRouterDeps;
   /**
    * The composed capability registry, behind the catalog
    * (`GET /api/capabilities/catalog`) and the invoke endpoint
@@ -191,8 +166,8 @@ export interface ComposedGroupDeps {
    * (`GET /api/capabilities`) needs none and is always mounted.
    */
   capabilities?: CapabilityRegistry;
-  /** The install's database, behind the saved chat folders (`/api/session-locations`). */
-  sessionLocations?: Db;
+  /** The saved chat folders and person allocations (`/api/session-locations`). */
+  sessionLocations?: SessionLocationStore;
   /** The data directory the user's own templates live in (`/api/templates`). */
   templates?: { dorkHome: string };
   /** The agent-file status and Sync now (`/api/harness`). */
@@ -222,7 +197,7 @@ export interface ComposedGroupDeps {
    * started. The Activity feed is {@link ComposedGroupDeps.activity}.
    */
   extensions?: Omit<ExtensionsRouterDeps, 'activity'>;
-  /** What agents may do (`/api/permissions*`, `/api/agents/:id/permissions`). */
+  /** What agents may do (`/api/permissions*`, `PATCH /api/agents/:agentId/permissions`). */
   permissions?: PermissionsRouterDeps;
   /** What every agent is told, and what one agent will be told (spec `context-viewer`). */
   agentInstructions?: AgentInstructionsRouterDeps;
@@ -230,19 +205,6 @@ export interface ComposedGroupDeps {
   profile?: ProfileRouterDeps;
   /** The agent registry's routes (`/api/mesh`). Only handed over when the mesh started. */
   mesh?: MeshRouterDeps;
-  /**
-   * An agent's Heartbeat page (`GET /api/agents/:id/heartbeat`). Handed over
-   * when heartbeats start (`services/heartbeats`).
-   */
-  heartbeat?: HeartbeatRouterDeps;
-  /**
-   * The answer to "Run cheap checks on DorkOS credits?"
-   * (`PUT /api/heartbeats/triage-credits`). Handed over with
-   * {@link ComposedGroupDeps.heartbeat}.
-   */
-  heartbeatTriage?: HeartbeatTriageRouterDeps;
-  /** Every waker that cannot wake now, for the team page (`GET /api/heartbeats/wakers-off`). */
-  wakersOff?: WakersOffRouterDeps;
   /** The embedded terminal's REST half (`/api/terminal`); its socket is an upgrade. */
   terminal?: TerminalManager;
   computers?: ComputerRoutesService;
@@ -250,7 +212,7 @@ export interface ComposedGroupDeps {
   localBrowserProfiles?: LocalBrowserProfileRouteDeps;
   /** The MCP servers a person added for every agent (`/api/mcp-servers`, DOR-3213). */
   mcpServers?: GlobalMcpStore;
-  /** First-seen tools for those servers' sheets (DOR-4118). */
+  /** First-seen tools for those servers' sheets (DOR-4118), read by their capabilities. */
   mcpServerTools?: GlobalMcpToolLedger;
   /** Agent identity, by folder (`/api/agents`). */
   agents?: AgentsRouterDeps;
@@ -258,12 +220,6 @@ export interface ComposedGroupDeps {
   discovery?: MeshCore;
   /** Where a managed MCP server's sign-in lands (`/api/agents/mcp-oauth`). */
   mcpOAuth?: AgentMcpOAuthService;
-  /** What agents promised (`/api/todo-promises`, `/api/agents/:id/todo-promises`). */
-  todoPromises?: TodoPromiseRouterDeps;
-  /** To-dos (`/api/todos`), present only behind `DORKOS_TODOS_ENABLED` (DOR-3088). */
-  todos?: TodoRouterDeps;
-  /** An agent's work queue, for a person (`/api/agents/:id/work-queue`). */
-  workQueue?: WorkQueueRouterDeps;
   /**
    * Scheduled tasks and their runs (`/api/tasks`). Only handed over when Tasks
    * started (`startup/tasks.ts`).
@@ -271,6 +227,11 @@ export interface ComposedGroupDeps {
   tasks?: TasksRouterDeps;
   /** Every `/api/connectors` group (`routes/connectors.ts`). */
   connectors?: ConnectorRoutesDeps;
+  /**
+   * The bars and prechecks a capability that declares one runs on its REST
+   * path and on `/invoke` (the account-decision bar, DOR-4978).
+   */
+  capabilityPorts?: CapabilityDoorPorts;
   /**
    * The signed webhook ingress (`POST /api/connectors/webhooks/:id`), which
    * answers to its signature before the body is parsed and before the session
@@ -286,7 +247,7 @@ export interface ComposedGroupDeps {
    * Document events (`/api/canvas/docs`). Always mounted; without this every
    * request answers that document events are not available yet.
    */
-  docChannel?: DocChannelHttp & { fileWrites?: Parameters<typeof createFileRoutes>[0] };
+  docChannel?: DocChannelHttp;
   /**
    * The agent registry first-run setup moves DorkBot's runtime through
    * (`/api/onboarding`, always mounted), for a boot that mounts no mesh routes
@@ -306,8 +267,8 @@ export interface ComposedGroupDeps {
    */
   testControl?: TestControlDeps;
   /**
-   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`, its
-   * legacy alias, `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
+   * The A2A gateway: the agent cards (`/.well-known/agent-card.json`,
+   * `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
    * `/a2a`. Not under `/api`, but behind the same chain. Only handed over when
    * A2A is on, Relay and the mesh started, and the exposure guard allowed it.
    */
@@ -387,12 +348,23 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       }
     },
   });
+  // Every capability's own REST path, before any hand group so none can shadow
+  // one (`assertNoCapabilityRouteCollisions` below proves it); each request
+  // reads the registry boot handed over (ADR 261123-170830).
+  const capabilityRoutes = mountedCapabilities();
+  app.route(
+    '/',
+    createCapabilityHttpRoutes({
+      registry: () => deps.capabilities,
+      capabilities: capabilityRoutes,
+      ...(deps.capabilityPorts ? { ports: deps.capabilityPorts } : {}),
+    })
+  );
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
   // Sessions, their messages and the per-session stream. Its WebSocket twin on
   // `/:id/events` is an upgrade, answered before any route
   // (`routes/session-events-socket.ts`).
-  app.route('/api/sessions/running', createRunningChatsRoutes(deps.sessions ?? {}));
   app.route('/api/sessions', createSessionRoutes(deps.sessions, deps.sessionLocations));
   // The global event stream over SSE. Its WebSocket twin on the same path is an
   // upgrade, answered before any route (`routes/events-socket.ts`).
@@ -401,10 +373,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/commands', commandRoutes);
   app.route('/api/subagents', subagentRoutes);
   app.route('/api/system', createSystemRoutes());
-  app.route('/api/keep-awake', keepAwakeRoutes);
-  app.route('/api/errors', errorRoutes);
-  app.route('/api/directory', directoryRoutes);
-  app.route('/api/git', gitRoutes);
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
   app.route('/api/read-cursors', readCursorRoutes);
@@ -423,7 +391,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/community-connections', createCommunityConnectionsRoutes());
   app.use('/api/communities/*', gateRemoteCommunities());
   app.route('/api/communities', createRemoteCommunitiesRoutes());
-  app.route('/api/files', createFileRoutes(deps.docChannel?.fileWrites));
+  // The media bytes; the JSON file doors are capabilities the mount serves (DOR-4978).
+  app.route('/api/files', createFileRoutes());
   app.route('/api/diff', diffRoutes);
   app.route('/api/workbench', workbenchServeRoutes);
   app.route('/api/uploads', uploadRoutes);
@@ -491,8 +460,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.team) app.route('/api/team', createTeamRoutes(deps.team));
   if (deps.profile) app.route('/api/profile', createProfileRouter(deps.profile));
   if (deps.search) app.route('/api/search', createSearchRoutes(deps.search));
-  if (deps.activity) app.route('/api/activity', createActivityRoutes(deps.activity));
-  if (deps.audit) app.route('/api/audit', createAuditRoutes(deps.audit));
   if (deps.tasks) {
     // The person at this computer is asked to step up before a task change (DOR-3330).
     app.use('/api/tasks', askForPersonBeforeTaskWrite());
@@ -500,9 +467,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/tasks', createTasksRoutes(deps.tasks));
   }
   if (deps.connectors) app.route('/api/connectors', createConnectorRoutes(deps.connectors));
-  if (deps.notifications) {
-    app.route('/api/notifications', createNotificationsRoutes(deps.notifications));
-  }
   if (deps.push) app.route('/api/push', createPushRoutes(deps.push));
   if (deps.approvals) {
     const { service, options } = deps.approvals;
@@ -546,41 +510,19 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // several prefixes. Each registers only its own concrete paths, so the mount
   // claims nothing else: every other path still reaches its group or the `/api` 404.
   if (deps.permissions) app.route('/api', createPermissionsRoutes(deps.permissions));
-  // Every capability's own REST path (`/api/agents/pauses`,
-  // `/api/agents/:agentId/mcp-servers`, …), built from the declarations; each
-  // request reads the registry boot handed over (ADR 261123-170830).
-  const capabilityRoutes = mountedCapabilities();
-  app.route(
-    '/',
-    createCapabilityHttpRoutes({
-      registry: () => deps.capabilities,
-      capabilities: capabilityRoutes,
-    })
-  );
   if (deps.agentInstructions) {
     app.route('/api', createAgentInstructionsRoutes(deps.agentInstructions));
   }
   if (deps.mesh) app.route('/api/mesh', createMeshRoutes(deps.mesh));
   if (deps.discovery) app.route('/api/discovery', createDiscoveryRoutes(deps.discovery));
-  // Six groups answer under `/api/agents`: the two above, and these four.
-  // Each registers only its own concrete paths, and no two share one: the
-  // agents group's paths are all fixed words (`/current`, `/resolve`,
-  // `/create`), never an `:id`, so no order between them changes an answer.
+  // Five groups answer under `/api/agents`: the capability mount, the permissions group,
+  // agent instructions and these two. Each registers only its own concrete paths. The one
+  // path two share is `/api/agents/:agentId/permissions`: the mount (mounted first) serves its GET
+  // and the permissions group its PATCH, so the methods keep them apart. The agents group's
+  // paths are all fixed words (`/current`, `/resolve`, `/create`), never an `:id`.
   if (deps.mcpOAuth) app.route('/api/agents/mcp-oauth', createMcpOAuthRoutes(deps.mcpOAuth));
   // What the app's `/signed-in` page reads after any sign-in's callback.
   app.route('/api/sign-in-landings', createSignInLandingRoutes());
-  if (deps.todos) app.route('/api/todos', createTodosRoutes(deps.todos));
-  if (deps.todoPromises) {
-    app.route('/api/todo-promises', createTodoPromisesRoutes(deps.todoPromises));
-    app.route('/api/agents/:id/todo-promises', createAgentTodoPromisesRoutes(deps.todoPromises));
-  }
-  if (deps.workQueue) {
-    app.route('/api/agents/:id/work-queue', createWorkQueueRoutes(deps.workQueue));
-    app.route('/api/work-queues', createWorkQueuesStopRoutes(deps.workQueue));
-  }
-  if (deps.heartbeat) {
-    app.route('/api/agents/:id/heartbeat', createHeartbeatRoutes(deps.heartbeat));
-  }
   if (deps.agents) app.route('/api/agents', createAgentsRoutes(deps.agents));
   // Three groups share this prefix. The catalog is one segment deeper than the
   // matrix's `/`, and is mounted first so nothing shorter can claim it.
@@ -589,7 +531,12 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   }
   app.route('/api/capabilities', capabilitiesRoutes);
   if (deps.capabilities) {
-    app.route('/api/capabilities', createCapabilitiesInvokeRoutes(deps.capabilities));
+    // A capability behind an owner bar never runs without its policy (DOR-4978).
+    assertCallerBarWired(deps.capabilities, deps.capabilityPorts);
+    app.route(
+      '/api/capabilities',
+      createCapabilitiesInvokeRoutes(deps.capabilities, deps.capabilityPorts)
+    );
   }
   app.route('/api', createApiDocsRoutes());
   if (deps.relay) {
@@ -616,11 +563,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/owner-factors', createOwnerFactorRoutes());
   // The docs in one space, for wiki links; the `/api` 404 while Docs is off.
   app.route('/api/documents', createDocLinkRoutes());
-  if (deps.heartbeatTriage) {
-    app.route('/api/heartbeats/triage-credits', createHeartbeatTriageRoutes(deps.heartbeatTriage));
-  }
-  if (deps.wakersOff)
-    app.route('/api/heartbeats/wakers-off', createWakersOffRoutes(deps.wakersOff));
   if (deps.terminal) app.route('/api/terminal', createTerminalRoutes(deps.terminal));
   if (deps.localBrowser) {
     const viewerInput = () => env.DORKOS_AGENT_BROWSER_STREAM && env.DORKOS_AGENT_BROWSER_INPUT;
@@ -641,15 +583,12 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
         deps.mcpServers,
         (id) => deps.mesh?.meshCore.get(id),
         undefined,
-        deps.mcpServerTools && {
-          agents: () =>
-            (deps.mesh?.meshCore.listWithPaths() ?? []).map((agent) => ({
-              id: agent.id,
-              name: agent.displayName ?? agent.name,
-              home: agent.projectPath,
-            })),
-          ledger: deps.mcpServerTools,
-        }
+        () =>
+          (deps.mesh?.meshCore.listWithPaths() ?? []).map((agent) => ({
+            id: agent.id,
+            name: agent.displayName ?? agent.name,
+            home: agent.projectPath,
+          }))
       )
     );
   }

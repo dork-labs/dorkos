@@ -8,9 +8,9 @@ import { createInterface } from 'node:readline';
 import { describeRuntimeError } from '@dorkos/shared/runtime-error-classification';
 import type { Session, HistoryMessage, HistoryToolCall, MessagePart } from '@dorkos/shared/types';
 import { resolveCodexHome, codexRolloutRootsIn } from './codex-home.js';
-import { discoverCodexRollouts } from '../../search/codex-discovery.js';
-import { projectCodexLines } from '../../search/projections/codex.js';
-import type { FileContainer, KnownContainer } from '../../search/types.js';
+import { discoverCodexRollouts } from '../../core/codex-rollouts/codex-discovery.js';
+import { projectCodexLines } from '../../core/codex-rollouts/codex-projection.js';
+import type { FileContainer, KnownContainer } from '../../core/codex-rollouts/rollout-types.js';
 import {
   MAX_SESSION_ATTACHMENT_BYTES,
   deriveSessionAttachmentId,

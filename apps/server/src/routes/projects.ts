@@ -2,10 +2,11 @@
  * Projects: the git main checkouts this machine knows (spec
  * `flow-multiproject` §6.1).
  *
- * - `GET /api/projects` lists every known project whose folder exists. It
+ * - `GET /api/projects` lists every known project whose folder exists, a page
+ *   at a time (`cursor`, `limit`, `nextCursor`; DOR-4982). It
  *   answers the person, so it is not scoped the way `ctx.projects.list()` is
  *   for an extension.
- * - `GET /api/projects/resolve?cwd=` names the project a folder belongs to.
+ * - `GET /api/projects/lookup?cwd=` names the project a folder belongs to.
  *   The folder AND the root git answers with must pass the directory boundary
  *   (`403` otherwise), so a worktree or a `.git` file pointing outside cannot
  *   reveal a folder the boundary keeps out. A lookup never marks a project as
@@ -28,54 +29,54 @@
  * @module routes/projects
  */
 import { Hono } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { ProjectResolveQuerySchema } from '@dorkos/shared/project-schemas';
 import { BoundaryError, validateBoundary } from '../lib/boundary.js';
+import { boundaryProblem } from '../http/problems/boundary-refusal.js';
 import { logger } from '../lib/logger.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { readQuery } from '../http/request-query.js';
-import { assessPerson, type PersonBarCopy } from './extensions-person-bar.js';
-import { validationProblem } from '@dorkos/http-kit';
+import { assessPerson, PERSON_BAR_CROSS_SITE, type PersonBarCopy } from '../lib/http/person-bar.js';
+import { problem, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { answerPage } from '../lib/paging/hand-route-page.js';
+import { listPosition } from '../lib/paging/keyset-page.js';
 
-/** What `GET /api/projects/resolve` says when the caller is not a person. */
+/** What `GET /api/projects/lookup` says when the caller is not a person. */
 const PROJECT_LOOKUP_BAR: PersonBarCopy = {
-  error: 'Only a person can look up a project.',
-  code: 'project_lookup_person_required',
+  code: 'person_only',
   subject: 'the projects DorkOS remembers',
-  crossSite: (origin) =>
-    `DorkOS looked nothing up. This request came from ${origin}, which is not DorkOS. ` +
-    `Only a person using DorkOS can look up a project.`,
   agent: 'DorkOS looked nothing up. Only a person can look up a project by folder.',
 };
 
 const router = new Hono<ApiEnv>();
 
+// A page at a time, A to Z by name as the list always came (DOR-4982). Every
+// reader sees the same projects, so the cursor is plain; the key is each
+// project's place in that order, so every page read in turn keeps it.
 router.get('/', async (c) => {
   try {
-    return c.json({ projects: await projectRegistry.list() });
+    return await answerPage(c, {
+      list: 'projects',
+      noun: 'projects',
+      read: async () =>
+        (await projectRegistry.list()).map((project, index) => ({ project, index })),
+      keyOf: ({ project, index }) => [listPosition(index), project.root],
+      show: ({ project }) => project,
+    });
   } catch (err) {
     logger.error('[projects] GET / failed', { err });
-    return c.json({ error: 'Could not list projects' }, 500);
+    return problem(c, 'internal_error', { detail: 'Couldn’t list projects. Try again.' });
   }
 });
 
-router.get('/resolve', async (c) => {
+router.get('/lookup', async (c) => {
   const facts = honoRequestFacts(c);
   if (facts.headers['sec-fetch-site'] === 'cross-site') {
-    const from = facts.headers.origin ?? facts.headers.referer ?? 'another site';
-    return c.json(
-      {
-        error: PROJECT_LOOKUP_BAR.error,
-        code: PROJECT_LOOKUP_BAR.code,
-        message: PROJECT_LOOKUP_BAR.crossSite(from),
-      },
-      403
-    );
+    return problem(c, PROJECT_LOOKUP_BAR.code, { detail: PERSON_BAR_CROSS_SITE });
   }
   const refusal = assessPerson(facts, PROJECT_LOOKUP_BAR);
-  if (refusal) return c.json(refusal.body, refusal.status as ContentfulStatusCode);
+  if (refusal) return sendProblem(c, refusal.body);
   const parsed = ProjectResolveQuerySchema.safeParse(readQuery(c));
   if (!parsed.success) {
     return validationProblem(c, parsed.error);
@@ -84,22 +85,17 @@ router.get('/resolve', async (c) => {
     const cwd = await validateBoundary(parsed.data.cwd);
     const project = await projectRegistry.resolveWithin(cwd);
     if (project === 'outside') {
-      return c.json(
-        {
-          error:
-            'Access denied: that folder belongs to a repository outside the directory boundary',
-          code: 'OUTSIDE_BOUNDARY',
-        },
-        403
-      );
+      return problem(c, 'outside_boundary', {
+        detail: 'That folder’s repository is outside the folders DorkOS may use.',
+      });
     }
     return c.json({ project });
   } catch (err) {
-    if (err instanceof BoundaryError) {
-      return c.json({ error: err.message, code: err.code }, 403);
-    }
+    if (err instanceof BoundaryError) return boundaryProblem(c, err);
     logger.error('[projects] GET /resolve failed', { err });
-    return c.json({ error: 'Could not resolve the project' }, 500);
+    return problem(c, 'internal_error', {
+      detail: 'Couldn’t find that folder’s project. Try again.',
+    });
   }
 });
 

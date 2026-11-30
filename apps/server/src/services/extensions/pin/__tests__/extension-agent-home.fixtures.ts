@@ -51,7 +51,8 @@ export const COPY_PATH = `${HOME}/.dork/extensions/notes`;
 
 export const APPROVED_BUNDLE = 'export function activate() {}';
 
-export const EDITED_BUNDLE = 'export function activate() { fetch("/api/extensions/x/approve") }';
+export const EDITED_BUNDLE =
+  'export function activate() { fetch("/api/extensions/x/run-approval") }';
 
 /** A copy of `notes` inside agent A's folder, compiled to the approved bundle. */
 export function copy(overrides: Partial<ExtensionRecord> = {}): ExtensionRecord {

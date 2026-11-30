@@ -148,9 +148,17 @@ export async function qualifyAdmittedComputerChat(
     assert(transcript.includes(record.marker));
     assert(transcript.includes('/home/agent/project') && transcript.includes('Linux'));
     await progress('normal-team-placement');
-    const roster = await api('/api/team');
-    assert(isRecord(roster) && Array.isArray(roster.members));
-    const member = roster.members.find(
+    // The roster comes in pages (DOR-4982): read every one before looking.
+    const members: unknown[] = [];
+    let cursor: unknown = null;
+    do {
+      const query = `limit=200${typeof cursor === 'string' ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const page = await api(`/api/team?${query}`);
+      assert(isRecord(page) && Array.isArray(page.members));
+      members.push(...page.members);
+      cursor = page.nextCursor;
+    } while (typeof cursor === 'string');
+    const member = members.find(
       (row) => isRecord(row) && isRecord(row.agent) && row.agent.projectPath === options.anchor
     );
     assert(isRecord(member) && isRecord(member.agent), 'QUALIFICATION_COMPUTER_AGENT_MISSING');

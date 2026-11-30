@@ -17,7 +17,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { openSseStream, type SseFrame } from '@dorkos/test-utils';
+import { envelopePayload, openSseStream, type SseFrame } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { readCursors, type Db } from '@dorkos/db';
 import { ReadCursorSchema } from '@dorkos/shared/read-cursor-schemas';
@@ -202,7 +202,7 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
       // Without the count this event is one the room list cannot act on, so the
       // client drops it — and the badge stays lit on the other device, which is
       // the whole failure this route exists to avoid.
-      expect(frames.filter((f) => f.event === 'read_cursor').map((f) => f.data)).toEqual([
+      expect(frames.filter((f) => f.event === 'read_cursor').map(envelopePayload)).toEqual([
         {
           userId: callerId(),
           threadKind: 'room',
@@ -219,7 +219,7 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
         .send({ lastReadSeq: 1 })
         .expect(404);
 
-      expect(res.body.code).toBe('ROOM_NOT_FOUND');
+      expect(res.body.code).toBe('room_not_found');
       expect(store.get(callerId(), 'room', '01JQZZZZZZZZZZZZZZZZZZZZZZ')).toBeNull();
     });
   });
@@ -247,7 +247,7 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
     expect(cursors).toHaveLength(1);
     // A session, so no unread count rides along: only the rooms domain can count
     // what is above a cursor, and this route invents nothing on its behalf.
-    expect(cursors[0].data).toEqual({
+    expect(envelopePayload(cursors[0])).toEqual({
       userId: callerId(),
       threadKind: 'session',
       threadId: 's-4',
@@ -341,7 +341,7 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
     const frames = await stream.frames;
 
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('PEOPLE_ONLY');
+    expect(res.body.code).toBe('person_only');
     // Nothing stored under EITHER identity: not the agent's own author id, and
     // not the operator's — a refused write must not fall back to the human.
     expect(db.select().from(readCursors).all(), 'a refused write leaves nothing behind').toEqual(
@@ -456,9 +456,9 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
     expect(
       path.put.description,
       'the refusal a client will actually hit has to be documented, not only returned'
-    ).toContain('PEOPLE_ONLY');
+    ).toContain('person_only');
     expect(path.put.description, 'and so does the one that only applies to rooms').toContain(
-      'ROOM_NOT_FOUND'
+      'room_not_found'
     );
   });
 });
@@ -558,7 +558,7 @@ describe('GET /api/read-cursors/:kind/:id', () => {
       .set('X-DorkOS-Agent', token);
 
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('PEOPLE_ONLY');
+    expect(res.body.code).toBe('person_only');
 
     resetAgentIdentityService();
   });

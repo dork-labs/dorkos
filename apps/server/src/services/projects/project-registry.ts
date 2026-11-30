@@ -65,7 +65,7 @@ import type {
 import { folderExists, holdsExtensionCopy } from './extension-copy.js';
 import { parseOriginRepo } from './origin-repo.js';
 import { assignProjectName } from './project-names.js';
-import { peekProjectRoot, resolveProjectRoot } from './resolve-project-root.js';
+import { peekProjectRoot, resolveProjectRoot } from '../core/project-root/resolve-project-root.js';
 
 /** How often a project's `lastSeenAt` is written, at most. */
 const LAST_SEEN_WRITE_INTERVAL_MS = 10 * 60_000;
@@ -286,7 +286,7 @@ export class ProjectRegistry {
 
   /**
    * The project of a folder a person or an extension named, never promoting
-   * it to seen (`GET /api/projects/resolve`, `ctx.projects.resolve`).
+   * it to seen (`GET /api/projects/lookup`, `ctx.projects.resolve`).
    *
    * Both the folder and the root git answers with must be inside the
    * directory boundary. A root core had not seen is recorded as `reported`;

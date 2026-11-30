@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Prove that a Playwright run actually executed browser tests.
 #
+# --help
+# Purpose: prove a Playwright run executed the browser tests it should have, not
+#          a run that exited 0 having dropped or skipped specs.
+# Runs in: the required `browser-test` job, and test.yml's merge-group fan-in.
+# To fix:  read the spec it names: a filter (testIgnore, testMatch, grep) dropped
+#          it, or it skipped. A quarantined test that did not run fails too.
+# Usage:   scripts/assert-browser-tests-executed.sh [--quarantined <file>] [<results.json>...]
+# --help end
+#
 # WHY THIS EXISTS. This is scripts/assert-tests-executed.sh's argument applied to
 # a different runner. That script exists because `turbo test` can replay a cache
 # hit in 280ms and print "successful"; read its header for the reasoning, which
@@ -141,6 +150,11 @@
 # trees in a temp dir; keeping the fixtures off this repo's real state is what
 # stops them red-lighting unrelated PRs.
 
+# --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
+gate_help="$(dirname "$0")/lib/gate-help.sh"
+# shellcheck source=lib/gate-help.sh
+[ ! -r "$gate_help" ] || . "$gate_help"
+
 set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -272,6 +286,10 @@ FILTERED_SPECS=(
 #     live and after a durable replay, on phone and desktop (DOR-4534). Registered
 #     into chat-mock-session.spec.ts: its `codex-git-refusal` scenario exists only
 #     behind DORKOS_TEST_RUNTIME, and the same `tests/chat/` extension rule applies.
+#   chat/ref-link-chip.ts — a `/r/dork:chat:` link in a reply draws the chat's
+#     live chip (DOR-5202, #4334). Registered into chat-mock-session.spec.ts: the
+#     test-mode runtime echoes the link back, which exists only behind
+#     DORKOS_TEST_RUNTIME, and the same `tests/chat/` extension rule applies.
 REGISTERED_MODULES=(
   'chat/compaction.ts'
   'chat/composer-escape-and-ime.ts'
@@ -280,6 +298,7 @@ REGISTERED_MODULES=(
   'chat/interactive-prompts.ts'
   'chat/live-turn-visibility.ts'
   'chat/project-addons-notice.ts'
+  'chat/ref-link-chip.ts'
   'chat/runtime-capability-parity.ts'
   'chat/session-read-state.ts'
   'connections/chat-connect-card.ts'
@@ -474,9 +493,23 @@ spec." ;;
   esac
 done
 
-# 1. Nothing may sit outside the one testDir the config declares.
-stray=$(cd "$e2e_root" && find . -name '*.spec.ts' \
-  -not -path './node_modules/*' -not -path './tests/*' | sed 's|^\./||' | sort)
+# 1. Nothing may sit outside the one testDir this config declares, except a
+# directory another Playwright config collects on purpose and runs somewhere
+# else: apps/e2e/release-smoke/ is playwright.release-smoke.config.ts's
+# testDir, run by Release Publish's smoke job (#4366). Each such directory must
+# have that config, and the config must still point at it, or the exception
+# itself fails.
+OTHER_COLLECTED_DIRS=(release-smoke)
+for d in "${OTHER_COLLECTED_DIRS[@]}"; do
+  [ -d "$e2e_root/$d" ] || continue
+  cfg="$e2e_root/playwright.$d.config.ts"
+  if ! { [ -f "$cfg" ] && grep -Eq "testDir: *['\"]\./${d}['\"]" "$cfg"; }; then
+    fail "apps/e2e/$d/ is excused as another config's testDir, but playwright.$d.config.ts does not declare testDir './$d'. Fix the config or drop $d from OTHER_COLLECTED_DIRS."
+  fi
+done
+prune=(-not -path './node_modules/*' -not -path './tests/*')
+for d in "${OTHER_COLLECTED_DIRS[@]}"; do prune+=(-not -path "./$d/*"); done
+stray=$(cd "$e2e_root" && find . -name '*.spec.ts' "${prune[@]}" | sed 's|^\./||' | sort)
 if [ -n "$stray" ]; then
   fail "these spec files are outside apps/e2e/tests, so nothing collects them:
 $(printf '%s\n' "$stray" | sed 's/^/  /')

@@ -7,7 +7,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import { ApprovalService } from '../approval-service.js';
 import { eventFanOut } from '../../event-fan-out.js';
-import { hookProjectionBinding } from '../../../harness/hook-approval.js';
+import { hookProjectionBinding } from '../computer-asks/index.js';
 import {
   HOOK_CARD_PRESENTATION,
   describeHookProjection,
@@ -333,15 +333,17 @@ describe('package approvals require a whole card', () => {
     );
     for (const answer of ['once', 'always']) {
       const response = await request(app)
-        .post(`/api/approvals/${ticket.approvalId}/grant`)
+        .post(`/api/approvals/${ticket.approvalId}/decision`)
         .send({ answer });
       expect(response.status).toBe(409);
       expect(response.body).toMatchObject({
-        error: INCOMPLETE_APPROVAL_MESSAGE,
-        code: 'APPROVAL_INCOMPLETE',
+        detail: INCOMPLETE_APPROVAL_MESSAGE,
+        code: 'conflict',
       });
     }
-    const response = await request(app).post(`/api/approvals/${ticket.approvalId}/deny`);
+    const response = await request(app)
+      .post(`/api/approvals/${ticket.approvalId}/decision`)
+      .send({ answer: 'deny' });
     expect(response.status).toBe(200);
     expect(service.consume(ticket.token, ticket.binding).outcome).toBe('incomplete');
   });

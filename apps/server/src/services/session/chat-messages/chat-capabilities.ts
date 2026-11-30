@@ -11,6 +11,8 @@
  * can never claim another chat sent it. They are `in-session` only for the
  * same reason: the external `/mcp` server has no calling chat, so a sender
  * stamp there would be a lie, and a tool that could only refuse is not listed.
+ * One more, `chat.view_received_message`, has no MCP tool at all: a script in a
+ * chat's own turn reads one message sent to it (`chat-received-message.ts`).
  *
  * ## Permission
  *
@@ -32,15 +34,16 @@ import {
   ChatMessageSenderSchema,
   ChatMessageStatusSchema,
 } from '@dorkos/shared/chat-messages';
-import { chatMarkdownLink } from '@dorkos/shared/session-link';
+import { CHAT_MESSAGE_MAX } from '@dorkos/shared/chat-client-id';
+import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
+import { chatRefMarkdownLink } from '@dorkos/shared/session-link';
+import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import {
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../../core/capabilities/index.js';
+} from '../../core/capabilities/capability-definition.js';
 import {
-  CHAT_MESSAGE_MAX,
   CHAT_STOP_REASON_MAX,
   CHAT_SUMMARY_MAX,
   ChatMessageError,
@@ -56,6 +59,7 @@ import {
 } from './chat-read.js';
 import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
 import { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
+import { viewReceivedMessageCapability } from './chat-received-message.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -132,6 +136,8 @@ export const chatDomain: CapabilityDomain = {
         'person. It waits until that chat’s current turn ends (delivery `queue`, the default); ' +
         '`steer` joins its running turn now, `interrupt` stops its turn and runs this next. ' +
         'Eligible room-seat chat ids receive private queued turns, never public posts. ' +
+        'A busy room chat gets two minutes (an hour for an answer to its question); ' +
+        'then the message fails and says why. ' +
         'Unsolicited messages require an unbridged room and leave one pending notice per sending agent. ' +
         'Bridged seats accept answers only to active unanswered messages they sent you. ' +
         'One answer may wait per ask; later writes are new messages. ' +
@@ -176,6 +182,7 @@ export const chatDomain: CapabilityDomain = {
           chatId: z.string(),
           chatTitle: z.string().nullable(),
           link: z.string(),
+          chatRef: z.string().nullable(),
           status: ChatMessageStatusSchema,
           position: z.number().int().positive().optional(),
           ahead: z.number().int().nonnegative().optional(),
@@ -213,7 +220,8 @@ export const chatDomain: CapabilityDomain = {
             ok: true as const,
             ...sent,
             chatTitle,
-            link: chatMarkdownLink(sent.chatId, chatTitle),
+            link: chatRefMarkdownLink(sent.chatId, chatTitle),
+            chatRef: dorkReferenceOrNull('chat', sent.chatId),
           };
         });
       },
@@ -386,5 +394,7 @@ export const chatDomain: CapabilityDomain = {
         }));
       },
     }),
+    // A script in a chat's own turn reads one message sent to it, with its sender (DOR-3040).
+    viewReceivedMessageCapability({ chatHoldsOutsideText, markCallerTurnOutsider }),
   ],
 };

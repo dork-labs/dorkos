@@ -69,6 +69,28 @@ describe('browser profile routes', () => {
     t = setup();
   });
 
+  it('lists the profiles a page at a time, oldest first as the store keeps them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const minute of [1, 2, 3]) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+      t.profiles.ensure(minute === 1 ? 'default' : `agent-${minute}`, `Browser ${minute}`);
+    }
+    vi.useRealTimers();
+    const ids: string[] = [];
+    let cursor = '';
+    do {
+      const page = (await (await t.app.request(`/profiles?limit=1${cursor}`)).json()) as {
+        profiles: { id: string }[];
+        nextCursor: string | null;
+      };
+      ids.push(...page.profiles.map((profile) => profile.id));
+      cursor = page.nextCursor ? `&cursor=${page.nextCursor}` : '';
+    } while (cursor);
+    expect(ids).toEqual(['default', 'agent-2', 'agent-3']);
+    expect(ids).toEqual(t.profiles.list().map((profile) => profile.id));
+    expect((await t.app.request('/profiles?cursor=nope')).status).toBe(400);
+  });
+
   it('re-checks the owner on the confirming request, and binds nothing for anyone else', async () => {
     for (const confirmer of [
       { atThisComputer: true, owner: false },
@@ -91,9 +113,11 @@ describe('browser profile routes', () => {
     bar.person = false;
     const response = await t.post(`/profiles/${profile.id}/agents`, { agentId: 'atlas' });
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({
-      error: 'Only you can share a browser.',
+    expect(response.headers.get('content-type')).toBe('application/problem+json');
+    expect(await response.json()).toMatchObject({
+      status: 403,
       code: 'person_only',
+      detail: 'Only you can share a browser.',
     });
     expect(t.profiles.get(profile.id)?.agentIds).toEqual([]);
   });
@@ -176,7 +200,10 @@ describe('browser profile routes', () => {
     const before = t.profiles.list().length;
     const res = await t.post('/profiles', { label: 'Work' });
     expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({ code: 'profiles_closed' });
+    expect(await res.json()).toMatchObject({
+      code: 'forbidden',
+      detail: 'New browser profiles aren’t available.',
+    });
     expect(t.profiles.list()).toHaveLength(before);
   });
 });

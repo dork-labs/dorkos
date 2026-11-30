@@ -49,10 +49,11 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
-import { OPERATOR_COOKIE_REQUIRED_CODE } from '../../lib/caller-authority.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
+/** The body that stops a run. */
+const CANCEL = { status: 'cancelled' } as const;
 
 function createMockScheduler(): TaskSchedulerService {
   return {
@@ -75,7 +76,8 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
   let schedule: Task;
   let runId: string;
   let scheduler: TaskSchedulerService;
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
 
   beforeEach(() => {
     state.authEnabled = false;
@@ -129,11 +131,37 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
     });
 
     it('lets a credential-free caller cancel a run', async () => {
-      const res = await request(fixtureServer).post(`/api/tasks/runs/${runId}/cancel`);
+      const res = await request(fixtureServer).patch(`/api/tasks/runs/${runId}`).send(CANCEL);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(scheduler.cancelRun).toHaveBeenCalledWith(runId);
+    });
+
+    it('refuses any status but cancelled, and stops nothing', async () => {
+      const res = await request(fixtureServer)
+        .patch(`/api/tasks/runs/${runId}`)
+        .send({ status: 'x' });
+
+      expect(res.status).toBe(400);
+      expect(scheduler.cancelRun).not.toHaveBeenCalled();
+    });
+
+    it('answers a stop nobody confirmed in fixed words, never the bus’s own error text', async () => {
+      vi.mocked(scheduler.cancelRun).mockResolvedValueOnce({
+        state: 'unconfirmed',
+        why: 'send_failed',
+        reason: 'The stop request could not be sent: EACCES /private/relay/socket',
+      });
+      const res = await request(fixtureServer).patch(`/api/tasks/runs/${runId}`).send(CANCEL);
+
+      expect(res.status).toBe(502);
+      expect(res.headers['content-type']).toContain('application/problem+json');
+      expect(res.body).toMatchObject({
+        code: 'upstream_unavailable',
+        detail: 'The stop couldn’t be sent. The agent may still be working.',
+      });
+      expect(JSON.stringify(res.body)).not.toContain('EACCES');
     });
   });
 
@@ -146,12 +174,12 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
       // The exploit shape: an agent reads a per-user API key off `~/.dork`,
       // which `sessionGate` accepts as an identity, and drops its agent header.
       // Only a browser cookie separates it from the cockpit.
-      signedInUser = { userId: 'user_key', credential: 'api-key' };
+      signedInUser = { userId: 'user_key', credential: 'api-key', credentialId: 'key-1' };
 
       const res = await request(fixtureServer).delete(`/api/tasks/${schedule.id}`);
 
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe(OPERATOR_COOKIE_REQUIRED_CODE);
+      expect(res.body.code).toBe('person_only');
       // The bar fired before anything happened: the schedule is still there.
       expect(store.getTask(schedule.id)).not.toBeNull();
     });
@@ -162,17 +190,17 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
       const res = await request(fixtureServer).delete(`/api/tasks/${schedule.id}`);
 
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe(OPERATOR_COOKIE_REQUIRED_CODE);
+      expect(res.body.code).toBe('person_only');
       expect(store.getTask(schedule.id)).not.toBeNull();
     });
 
     it('refuses a cancel from a caller with no session cookie', async () => {
-      signedInUser = { userId: 'user_key', credential: 'api-key' };
+      signedInUser = { userId: 'user_key', credential: 'api-key', credentialId: 'key-1' };
 
-      const res = await request(fixtureServer).post(`/api/tasks/runs/${runId}/cancel`);
+      const res = await request(fixtureServer).patch(`/api/tasks/runs/${runId}`).send(CANCEL);
 
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe(OPERATOR_COOKIE_REQUIRED_CODE);
+      expect(res.body.code).toBe('person_only');
       // Refused before the run was ever touched.
       expect(scheduler.cancelRun).not.toHaveBeenCalled();
     });
@@ -190,7 +218,7 @@ describe('Task mutation authority — DELETE and cancel (DOR-1574)', () => {
     it('lets a signed-in person cancel a run', async () => {
       signedInUser = { userId: 'user_cockpit', credential: 'cookie' };
 
-      const res = await request(fixtureServer).post(`/api/tasks/runs/${runId}/cancel`);
+      const res = await request(fixtureServer).patch(`/api/tasks/runs/${runId}`).send(CANCEL);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

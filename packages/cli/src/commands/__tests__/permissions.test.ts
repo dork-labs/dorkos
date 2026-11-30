@@ -9,9 +9,9 @@ vi.mock('../../lib/api-client.js', () => {
   class ApiError extends Error {
     constructor(
       public status: number,
-      public body: { error?: string; code?: string }
+      public body: { detail?: string; code?: string }
     ) {
-      super(body.error ?? `HTTP ${status}`);
+      super(body.detail ?? `HTTP ${status}`);
     }
   }
   return { ApiError, apiCall: vi.fn() };
@@ -160,8 +160,10 @@ describe('dorkos permissions', () => {
   it("prints the server's floor refusal as it is", async () => {
     apiCallMock.mockRejectedValue(
       new ApiError(400, {
-        error: 'Safety limits and Reach & secrets are never Allowed. Choose Ask or Blocked.',
-        code: 'FLOOR_NEVER_ALLOWED',
+        title: 'The request didn’t pass its checks.',
+        status: 400,
+        code: 'invalid_request',
+        detail: 'Safety limits and Reach & secrets are never Allowed. Choose Ask or Blocked.',
       })
     );
     expect(await runPermissionsDispatcher(['set', 'reach', 'allowed'])).toBe(1);
@@ -170,7 +172,7 @@ describe('dorkos permissions', () => {
 
   it('reads the history for one agent, found by name', async () => {
     apiCallMock.mockResolvedValueOnce(ROSTER).mockResolvedValueOnce({
-      items: [
+      entries: [
         {
           id: 'e1',
           occurredAt: '2026-09-24T10:00:00.000Z',
@@ -180,18 +182,28 @@ describe('dorkos permissions', () => {
           metadata: {},
         },
       ],
-      nextCursor: null,
+      nextCursor: 'page-2',
     });
-    expect(await runPermissionsDispatcher(['history', '--agent', 'dorkbot', '--limit', '5'])).toBe(
-      0
-    );
+    expect(
+      await runPermissionsDispatcher([
+        'history',
+        '--agent',
+        'dorkbot',
+        '--limit',
+        '5',
+        '--cursor',
+        'p1',
+      ])
+    ).toBe(0);
     expect(apiCallMock).toHaveBeenLastCalledWith(
       'GET',
-      '/api/permissions/history?limit=5&agentId=a2'
+      '/api/permissions/history?limit=5&cursor=p1&agentId=a2'
     );
     expect(out()).toContain('Rooms: Ask');
     // The id is what `undo` takes.
     expect(out()).toMatch(/^e1\s/m);
+    // The next page is the cursor it prints.
+    expect(out()).toContain('--cursor page-2');
   });
 
   it('undoes one change, and says what it left alone', async () => {
@@ -218,7 +230,7 @@ describe('dorkos permissions', () => {
       ],
     });
     expect(await runPermissionsDispatcher(['undo', 'e1'])).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/permissions/history/e1/undo', {});
+    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/permissions/history/e1/reversal', {});
     expect(out()).toContain('Undid 1 change.');
     expect(out()).toMatch(/Auditor\s+rooms\s+Blocked\s+changed since: now Ask/);
   });
@@ -245,9 +257,11 @@ describe('dorkos permissions', () => {
 
   it('on a conflict, names it and the --force next step', async () => {
     apiCallMock.mockRejectedValue(
-      new ApiError(409, {
-        error: 'This has changed since. Set it back anyway?',
-        code: 'UNDO_CONFLICT',
+      new ApiError(412, {
+        title: 'Something changed since you last looked.',
+        status: 412,
+        code: 'precondition_failed',
+        detail: 'This has changed since. Set it back anyway?',
         conflicts: [
           {
             change: {
@@ -260,7 +274,7 @@ describe('dorkos permissions', () => {
             reason: 'changed-since',
           },
         ],
-      } as { error: string; code: string })
+      } as { detail: string; code: string })
     );
     expect(await runPermissionsDispatcher(['undo', 'e1'])).toBe(1);
     expect(err()).toContain('This has changed since.');
@@ -269,7 +283,7 @@ describe('dorkos permissions', () => {
 
     apiCallMock.mockResolvedValue({ changes: [], skipped: [] });
     expect(await runPermissionsDispatcher(['undo', 'e1', '--force'])).toBe(0);
-    expect(apiCallMock).toHaveBeenLastCalledWith('POST', '/api/permissions/history/e1/undo', {
+    expect(apiCallMock).toHaveBeenLastCalledWith('POST', '/api/permissions/history/e1/reversal', {
       force: true,
     });
   });

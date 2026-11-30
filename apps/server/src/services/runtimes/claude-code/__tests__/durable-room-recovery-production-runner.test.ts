@@ -173,7 +173,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { createRoomHarness, agentLookupFor, roomVoice } =
       await import('../../../rooms/__tests__/room-test-harness.js');
     const { buildRoomContext } = await import('../../../rooms/room-context.js');
-    const { createSessionRoomTurnRunner } = await import('../../../rooms/room-turn-runner.js');
+    const { directRoomRunner } = await import('../../../rooms/__tests__/room-door.fixture.js');
     const { setRoomService } = await import('../../../rooms/index.js');
     const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
     const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
@@ -185,7 +185,9 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
       await import('../../../session/chat-messages/chat-message-current.js');
     const { latestClaudeRoomServerFailure } =
       await import('../../../session/history/latest-room-failure.js');
-    const { claudeTranscriptPath } = await import('../../../session/fleet/carry-over-summary.js');
+    const { claudeTranscriptPath } = await import('../sessions/project-slug.js');
+    // What the server's startup registers (DOR-4928), in this fresh module graph.
+    (await import('../../../../startup/register-claude-code-facts.js')).registerClaudeCodeFacts();
     const { HandoffTerminalSource } =
       await import('../../../rooms/handoff/handoff-terminal-source.js');
     const { HandoffTerminalNotices } =
@@ -276,7 +278,8 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     ownedRuntimes.push(runtime);
     runtimeRegistry.register(runtime);
     runtime.setSessionSettings(runtimeRegistry);
-    const productionRunner = createSessionRoomTurnRunner({
+    // The production runner, starting its turns through the turn port's room launch (T10a).
+    const productionRunner = directRoomRunner({
       waitMs: () => 10000,
       ceilingMs: () => 15000,
     });

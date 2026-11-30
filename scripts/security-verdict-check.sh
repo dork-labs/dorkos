@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # security-verdict-check.sh — did the cloud Security lens pass this exact head?
 #
+# --help
+# Purpose: did the cloud Security lens pass this exact head? Advisory for now.
+# Runs in: the `security-verdict` job of claude-code-review.yml.
+# To fix:  Must findings: fix them and push; the lens reviews the new head. No
+#          verdict: the cloud review has not judged this head yet.
+# Usage:   scripts/security-verdict-check.sh <pr-number> <head-sha>
+# --help end
+#
 #   scripts/security-verdict-check.sh <pr-number> <head-sha>
 #
 # The decision behind the `security-verdict` job in
@@ -10,11 +18,13 @@
 #
 #   <!-- dorkos-security-verdict v1 head=<sha> verdict=pass|fail musts=<n> cats=<list|-> -->
 #
-# This reads the PR's comments, keeps those written by a bot (the reviewer posts
-# as the action's App), takes the newest marker naming <head-sha>, and passes
-# only when it says `pass`. No marker for this head is a fail: an unreviewed head
-# is not a reviewed one. Only the marker is read; the rest of the comment is
-# ignored, so prose in a comment cannot pass the check.
+# This reads the PR's comments, keeps only those with login `claude[bot]` and
+# user type Bot (the reviewer posts as the action's App, under that login),
+# takes the newest marker naming <head-sha>, and passes only when it says
+# `pass`. A marker from any other author, bots included, is not read. No marker
+# for this head is a fail: an unreviewed head is not a reviewed one. Only the
+# marker is read; the rest of the comment is ignored, so prose in a comment
+# cannot pass the check.
 #
 # Advisory for now: the cloud and local Security reviews are compared before it
 # becomes required.
@@ -24,6 +34,12 @@
 #
 # Exit codes: 0 pass; 1 fail, or no verdict for this head; 2 usage, or GitHub
 # could not be read. Fixtures: scripts/test-security-verdict-check.sh.
+
+# --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
+gate_help="$(dirname "$0")/lib/gate-help.sh"
+# shellcheck source=lib/gate-help.sh
+[ ! -r "$gate_help" ] || . "$gate_help"
+
 set -euo pipefail
 
 GH=${GH:-gh}
@@ -35,9 +51,9 @@ head=${2:-}
   exit 2
 }
 
-# One JSON record per bot comment: created_at and body.
+# One JSON record per comment by claude[bot]: created_at and body.
 records=$("$GH" api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
-  --jq '.[] | select(.user.type == "Bot") | {created_at, body} | tojson') || {
+  --jq '.[] | select(.user.type == "Bot" and .user.login == "claude[bot]") | {created_at, body} | tojson') || {
   echo "security-verdict-check: could not read the comments of #$pr" >&2
   exit 2
 }

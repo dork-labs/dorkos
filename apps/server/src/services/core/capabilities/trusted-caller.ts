@@ -55,7 +55,7 @@
  *
  * There is exactly one predicate for "is there positive proof of a human here?"
  * in DorkOS, and it already exists: {@link resolveDecisionAuthority}, the guard on
- * `POST /api/approvals/:id/grant`. This module reuses it rather than inventing a
+ * `POST /api/approvals/:id/decision`. This module reuses it rather than inventing a
  * second notion of trust, and that reuse is the load-bearing design decision, not
  * a convenience:
  *
@@ -68,7 +68,7 @@
  * ### Under login, that same proof now means a session cookie (DOR-474)
  *
  * The invariant above is what makes this escape safe, so it has to keep holding
- * in BOTH directions, and DOR-474 broke one of them. `POST /api/approvals/:id/grant`
+ * in BOTH directions, and DOR-474 broke one of them. `POST /api/approvals/:id/decision`
  * now refuses a caller holding a per-user API key while login is on, because
  * the session gate accepts that key as the same identity a browser session proves and
  * agents legitimately hold one. If this module kept minting markers for that same
@@ -113,6 +113,9 @@
  *
  * @module services/core/capabilities/trusted-caller
  */
+import { PERSON_ONLY_CODE, PERSON_ONLY_MESSAGE } from '@dorkos/shared/capabilities';
+import type { CapabilityDefinition } from './capability-definition.js';
+import { CapabilityToolError } from './mcp-envelope.js';
 import {
   resolveDecisionAuthority,
   type DecisionAuthorityRequest,
@@ -182,4 +185,147 @@ export function trustedCaller(request: DecisionAuthorityRequest): TrustedCaller 
  */
 export function isTrustedCaller(value: unknown): value is TrustedCaller {
   return value instanceof TrustedCallerMarker;
+}
+
+/** The proof that a caller is a person, for a person-only capability. Minted only by {@link personCaller}. */
+class PersonCallerMarker {
+  /** What it proves, for a reader of a logged context. */
+  readonly proves = 'person' as const;
+
+  /**
+   * Construct the marker. Reachable only from {@link personCaller}.
+   *
+   * @param from - `rest-proof` when minted on a capability's own REST path for a
+   *   caller with no program credential; see `context/person-read.ts`.
+   */
+  constructor(readonly from?: 'rest-proof') {}
+}
+
+/**
+ * Proof that a caller is a person, which a person-only capability
+ * (`surfaces.http.audience: 'person'`) needs before `registry.invoke` runs it
+ * (ADR 261123-170830). Unlike {@link TrustedCaller} it skips no gate: it only
+ * opens the person-only door, and the tier and permission gate still run.
+ */
+export type PersonCaller = PersonCallerMarker;
+
+/** What the person check reads beyond the decide endpoint's facts. */
+export interface PersonCallerRequest extends DecisionAuthorityRequest {
+  /**
+   * Whether the request carried an `Authorization` header. The app proves a
+   * person with a session cookie and never sends one, so a bearer token or an
+   * API key without `X-DorkOS-Agent` is a program, not a person.
+   */
+  authorizationPresented: boolean;
+}
+
+/**
+ * Mint a {@link PersonCaller} when the caller is a person: the same bar as
+ * {@link trustedCaller} (no agent header, no approval token, and wherever a
+ * person must prove a session, a browser session), and no `Authorization`
+ * header at all.
+ *
+ * @param request - What the caller presented; see {@link PersonCallerRequest}.
+ * @param rest - Only from a capability's own REST path, for an `observe` call
+ *   from a caller that sent no program credential at all (no API key either):
+ *   tags the marker `rest-proof` (`context/person-read.ts`) and records the
+ *   sign-in or address its audit rows are grouped by.
+ * @returns The marker for a person, otherwise `undefined`.
+ */
+export function personCaller(
+  request: PersonCallerRequest,
+  rest?: { readGroup: string }
+): PersonCaller | undefined {
+  if (request.authorizationPresented || !trustedCaller(request)) return undefined;
+  const marker = new PersonCallerMarker(rest ? 'rest-proof' : undefined);
+  if (rest) READ_GROUPS.set(marker, rest.readGroup);
+  return marker;
+}
+
+/**
+ * The sign-in or address a REST-path proof was minted for, keyed by the
+ * marker and kept off it, so no logged or forwarded context carries it. Read
+ * only by the audit observer, to group a person's repeated reads (DOR-4978).
+ */
+const READ_GROUPS = new WeakMap<PersonCallerMarker, string>();
+
+/**
+ * The read group a REST-path person proof was minted with, for the audit
+ * observer alone (`capability-attribution.ts`); never a handler's to read.
+ *
+ * @param value - The call's person proof, if any.
+ * @returns The group, or `undefined` for anything but a REST-path proof.
+ */
+export function personReadGroup(value: unknown): string | undefined {
+  return isPersonCaller(value) ? READ_GROUPS.get(value) : undefined;
+}
+
+/**
+ * Whether a value is a genuine {@link PersonCaller}: an `instanceof` check, so
+ * a look-alike object is not one.
+ *
+ * @param value - The value to test.
+ * @returns True only for a marker {@link personCaller} minted.
+ */
+export function isPersonCaller(value: unknown): value is PersonCaller {
+  return value instanceof PersonCallerMarker;
+}
+
+/** The caller facts {@link assertCallerProofs} checks. */
+export interface SuppliedCallerProofs {
+  /** The trusted-caller marker, when the surface minted one. */
+  readonly trusted?: unknown;
+  /** The person proof, when the surface minted one. */
+  readonly person?: unknown;
+  /** The agent the call came from, when one identified itself. */
+  readonly identity?: { readonly agentPath: string };
+}
+
+/**
+ * Check the proofs a call carries before `registry.invoke` runs it.
+ *
+ * - A present `trusted` that is not a genuine marker is refused LOUDLY rather
+ *   than quietly downgraded: the only ways to get one are a caller forging the
+ *   field or a module minting it wrongly, and truthiness is not enough
+ *   (`JSON.parse(JSON.stringify(marker))` is a truthy plain object).
+ * - Trusted means "no machine principal presented itself", and an identity IS
+ *   one, so the pair is refused rather than a winner picked.
+ * - A person-only capability (`surfaces.http.audience: 'person'`) runs only
+ *   with a {@link PersonCaller} or a trusted marker, whatever door the call
+ *   came through (ADR 261123-170830); anything else is refused `PERSON_ONLY`.
+ *
+ * @param id - The capability id, for the error.
+ * @param capability - The capability, for its audience.
+ * @param supplied - The invocation context's proofs.
+ * @throws An `Error` for a forged or contradictory proof, a
+ *   {@link CapabilityToolError} `PERSON_ONLY` for a caller that is not a person.
+ */
+export function assertCallerProofs(
+  id: string,
+  capability: Pick<CapabilityDefinition, 'surfaces'>,
+  supplied: SuppliedCallerProofs
+): void {
+  if (supplied.trusted !== undefined && !isTrustedCaller(supplied.trusted)) {
+    throw new Error(
+      `Capability registry: "${id}" was invoked with a \`trusted\` value that is not a ` +
+        `trusted-caller marker. Only \`trustedCaller\` can mint one; a value that merely ` +
+        `looks like it (a JSON round-trip, a hand-built object) is not trust.`
+    );
+  }
+  if (supplied.trusted && supplied.identity) {
+    throw new Error(
+      `Capability registry: "${id}" was invoked with both a trusted-caller marker and an agent ` +
+        `identity (${supplied.identity.agentPath}). A trusted call is one no machine principal ` +
+        `made; these cannot both hold.`
+    );
+  }
+  // A capability behind the person bar is checked by the bar's own pass
+  // instead (`context/owner-authority.ts`), never by a person proof.
+  const http = capability.surfaces.http;
+  const personOnly = http?.audience === 'person' && http.callerBar !== 'person';
+  if (personOnly && !isPersonCaller(supplied.person) && !supplied.trusted) {
+    // The surface may name the tool an agent uses instead: a fixed sentence, never free text.
+    const error = capability.surfaces.http?.agentsUse ?? PERSON_ONLY_MESSAGE;
+    throw new CapabilityToolError({ error, code: PERSON_ONLY_CODE });
+  }
 }

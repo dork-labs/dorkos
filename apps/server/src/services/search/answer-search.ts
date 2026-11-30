@@ -33,21 +33,14 @@ import { searchForCaller, type SearchScope } from './search-service.js';
 export function answerSearch(db: Db, scope: SearchScope, raw: unknown): SearchAnswer {
   const parsed = SearchQuerySchema.safeParse(raw);
   if (!parsed.success) {
-    return {
-      ok: false,
-      status: 400,
-      error: refusalFor(parsed.error.issues[0]?.path[0]),
-      code: 'INVALID_SEARCH_QUERY',
-    };
+    return { ok: false, detail: refusalFor(parsed.error.issues[0]?.path[0]) };
   }
 
   const { q, limit, source } = parsed.data;
   if (source !== undefined && !SEARCH_SOURCES.some((registered) => registered.id === source)) {
     return {
       ok: false,
-      status: 400,
-      error: `There is nothing here called '${source}'. Searchable sources are: ${SEARCH_SOURCES.map((registered) => registered.id).join(', ')}.`,
-      code: 'UNKNOWN_SEARCH_SOURCE',
+      detail: `There is nothing here called '${source}'. Searchable sources are: ${SEARCH_SOURCES.map((registered) => registered.id).join(', ')}.`,
     };
   }
 
@@ -59,6 +52,19 @@ export function answerSearch(db: Db, scope: SearchScope, raw: unknown): SearchAn
       ...(source !== undefined && { source }),
     }),
   };
+}
+
+/** {@link answerSearch} bound to the database holding the index: what the search route calls. */
+export type SearchAnswerer = (scope: SearchScope, raw: unknown) => SearchAnswer;
+
+/**
+ * Bind {@link answerSearch} to the database holding the index, so the route never holds it.
+ *
+ * @param db - The database holding the index.
+ * @returns The answerer the `/api/search` route calls.
+ */
+export function searchAnswerer(db: Db): SearchAnswerer {
+  return (scope, raw) => answerSearch(db, scope, raw);
 }
 
 /**

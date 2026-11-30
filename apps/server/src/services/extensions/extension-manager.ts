@@ -356,7 +356,7 @@ export class ExtensionManager {
   /**
    * Re-scan every root, recompile, and move every id whose running copy
    * changed onto its new copy (see {@link switchCopies}). Every re-scan goes
-   * through here — `POST /api/extensions/reload`, `reload_extensions`, a
+   * through here — `POST /api/extensions/rescans`, `reload_extensions`, a
    * working-directory change, a new project, an install — so a copy that was
    * replaced never keeps its old server code running.
    *
@@ -1265,7 +1265,7 @@ export class ExtensionManager {
    *
    * Running in the browser is not a lesser kind of running. The bundle is
    * same-origin JavaScript on the app page, so it inherits the person's session
-   * on every request it makes — including `POST /api/extensions/<id>/approve`,
+   * on every request it makes — including `PUT /api/extensions/<id>/run-approval`,
    * which would let an agent's own client code approve the agent's server code. It
    * is also on the very screen a person opens to decide. Serving it before the
    * decision was the whole gap.
@@ -1322,7 +1322,7 @@ export class ExtensionManager {
    * The trade, stated plainly: opening a page no longer re-scans the extensions
    * directories, so an extension folder dropped in by hand while the server runs
    * shows up when something asks for a scan — the Reload button
-   * (`POST /api/extensions/reload`), the `reload_extensions` tool, or an actual
+   * (`POST /api/extensions/rescans`), the `reload_extensions` tool, or an actual
    * change of working directory — rather than on the next page load.
    *
    * @param newCwd - The working directory now in effect, or `null` for none.

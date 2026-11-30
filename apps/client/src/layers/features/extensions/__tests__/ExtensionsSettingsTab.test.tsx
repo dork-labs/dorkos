@@ -96,24 +96,28 @@ function mockFetch(responses: Record<string, unknown>) {
     'fetch',
     vi.fn((url: string) => {
       // Match the most specific (longest) key so action URLs like
-      // `/api/extensions/:id/enable` win over the broader `/api/extensions` list.
+      // `/api/extensions/:id/enabled` win over the broader `/api/extensions` list.
       const key = Object.keys(responses)
         .filter((k) => url.includes(k))
         .sort((a, b) => b.length - a.length)[0];
-      if (key) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(responses[key]),
-        });
-      }
+      const body = key ? asPage(key, responses[key]) : { error: 'Not found' };
       return Promise.resolve({
-        ok: false,
-        status: 404,
-        json: () => Promise.resolve({ error: 'Not found' }),
+        ok: !!key,
+        status: key ? 200 : 404,
+        json: async () => body,
       });
     })
   );
 }
+
+/** A list answered as its one page, the way the server pages it (DOR-4982). */
+const listed = (...extensions: unknown[]) => ({ extensions, nextCursor: null });
+const asPage = (key: string, body: unknown) =>
+  key === '/api/extensions'
+    ? listed(...(body as unknown[]))
+    : Array.isArray(body)
+      ? body
+      : { nextCursor: null, ...(body as object) };
 
 /** Open one extension's row, as a click on its name does. */
 function openRow(id: string) {
@@ -141,12 +145,12 @@ describe('ExtensionsSettingsTab', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (url.endsWith('/api/extensions')) {
+        if (url.endsWith('/api/extensions?limit=200')) {
           attempts += 1;
           if (attempts === 1) {
             return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) });
           }
-          return Promise.resolve({ ok: true, json: () => Promise.resolve([makeExtension()]) });
+          return Promise.resolve({ ok: true, json: async () => listed(makeExtension()) });
         }
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
       })
@@ -301,11 +305,11 @@ describe('ExtensionsSettingsTab', () => {
     });
   });
 
-  it('calls POST /api/extensions/:id/enable when toggling a disabled extension on', async () => {
+  it('calls PUT /api/extensions/:id/enabled when toggling a disabled extension on', async () => {
     const ext = makeExtension({ id: 'my-ext', status: 'disabled' });
     mockFetch({
       '/api/extensions': [ext],
-      '/api/extensions/my-ext/enable': {
+      '/api/extensions/my-ext/enabled': {
         extension: { ...ext, status: 'active' },
         reloadRequired: true,
       },
@@ -317,17 +321,17 @@ describe('ExtensionsSettingsTab', () => {
 
     await waitFor(() => {
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        expect.stringContaining('/api/extensions/my-ext/enable'),
-        expect.objectContaining({ method: 'POST' })
+        expect.stringContaining('/api/extensions/my-ext/enabled'),
+        expect.objectContaining({ method: 'PUT' })
       );
     });
   });
 
-  it('calls POST /api/extensions/:id/disable when toggling an active extension off', async () => {
+  it('calls DELETE /api/extensions/:id/enabled when toggling an active extension off', async () => {
     const ext = makeExtension({ id: 'my-ext', status: 'active' });
     mockFetch({
       '/api/extensions': [ext],
-      '/api/extensions/my-ext/disable': {
+      '/api/extensions/my-ext/enabled': {
         extension: { ...ext, status: 'disabled' },
         reloadRequired: true,
       },
@@ -339,8 +343,8 @@ describe('ExtensionsSettingsTab', () => {
 
     await waitFor(() => {
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        expect.stringContaining('/api/extensions/my-ext/disable'),
-        expect.objectContaining({ method: 'POST' })
+        expect.stringContaining('/api/extensions/my-ext/enabled'),
+        expect.objectContaining({ method: 'DELETE' })
       );
     });
   });
@@ -359,12 +363,12 @@ describe('ExtensionsSettingsTab', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn((url: string) => {
-          if (url.includes('/enable') || url.includes('/disable')) {
+          if (url.includes('/enabled')) {
             return Promise.resolve({ ok: false, status, json: () => Promise.resolve(body) });
           }
           return Promise.resolve({
             ok: true,
-            json: () => Promise.resolve([makeExtension({ id: 'my-ext', status: 'disabled' })]),
+            json: async () => listed(makeExtension({ id: 'my-ext', status: 'disabled' })),
           });
         })
       );
@@ -384,13 +388,13 @@ describe('ExtensionsSettingsTab', () => {
     }
 
     it("shows the server's own sentence, with nothing prefixed to it", async () => {
-      const refusal =
-        'DorkOS changed nothing. Turning an extension on or off decides which code runs ' +
-        'inside DorkOS, so it is a decision only a person makes.';
+      const refusal = 'Nothing changed. Only a person turns extensions on or off, in Settings.';
       mockRefusedToggle({
-        error: 'Only a person can change this',
-        code: 'operator_only_config',
-        message: refusal,
+        type: 'urn:dorkos:problem:person_only',
+        title: 'Only a person can do that, not an agent.',
+        status: 403,
+        code: 'person_only',
+        detail: refusal,
       });
 
       const { headline, description } = await toggleAndCatchToast();
@@ -399,11 +403,11 @@ describe('ExtensionsSettingsTab', () => {
     });
   });
 
-  it('calls POST /api/extensions/reload and shows success toast on reload', async () => {
+  it('calls POST /api/extensions/rescans and shows success toast on reload', async () => {
     const ext = makeExtension();
     mockFetch({
       '/api/extensions': [ext],
-      '/api/extensions/reload': [ext],
+      '/api/extensions/rescans': [ext],
     });
 
     render(<ExtensionsSettingsTab />, { wrapper: createWrapper() });
@@ -412,7 +416,7 @@ describe('ExtensionsSettingsTab', () => {
 
     await waitFor(() => {
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        expect.stringContaining('/api/extensions/reload'),
+        expect.stringContaining('/api/extensions/rescans'),
         expect.objectContaining({ method: 'POST' })
       );
     });
@@ -596,7 +600,7 @@ describe('permission to run code inside DorkOS (DOR-516)', () => {
     ).not.toBeInTheDocument();
     // Nothing was approved by opening it.
     expect(vi.mocked(fetch)).not.toHaveBeenCalledWith(
-      expect.stringContaining('/approve'),
+      expect.stringContaining('/run-approval'),
       expect.anything()
     );
   });
@@ -756,7 +760,7 @@ describe('permission to run code inside DorkOS (DOR-516)', () => {
           digest,
         }),
       ],
-      '/api/extensions/full-stack/approve': {
+      '/api/extensions/full-stack/run-approval': {
         extension: makeExtension({ id: 'full-stack', hasServerEntry: true, approvedToRun: true }),
       },
     });
@@ -774,7 +778,7 @@ describe('permission to run code inside DorkOS (DOR-516)', () => {
     // It binds the copy the panel shows, and the files it was drawn for (DOR-3068).
     const approveCall = vi
       .mocked(fetch)
-      .mock.calls.find(([url]) => String(url).endsWith('/api/extensions/full-stack/approve'));
+      .mock.calls.find(([url]) => String(url).endsWith('/api/extensions/full-stack/run-approval'));
     expect(JSON.parse(String((approveCall?.[1] as RequestInit | undefined)?.body))).toEqual({
       version: '1.0.0',
       plugin: null,
@@ -801,22 +805,23 @@ describe('permission to run code inside DorkOS (DOR-516)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (url.includes('/approve')) {
+        if (url.includes('/run-approval')) {
           return Promise.resolve({
             ok: false,
             status: 403,
             json: () =>
               Promise.resolve({
-                error: 'Only a person can approve an extension to run inside DorkOS',
+                title: 'Only a person can do that, not an agent.',
+                status: 403,
+                code: 'person_only',
+                detail: 'Only a person can approve an extension to run inside DorkOS',
               }),
           });
         }
         return Promise.resolve({
           ok: true,
-          json: () =>
-            Promise.resolve([
-              makeExtension({ id: 'full-stack', hasServerEntry: true, approvedToRun: false }),
-            ]),
+          json: async () =>
+            listed(makeExtension({ id: 'full-stack', hasServerEntry: true, approvedToRun: false })),
         });
       })
     );
@@ -842,7 +847,7 @@ describe('permission to run code inside DorkOS (DOR-516)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (url.includes('/approve')) {
+        if (url.includes('/run-approval')) {
           return Promise.resolve({
             ok: false,
             status: 428,
@@ -855,10 +860,8 @@ describe('permission to run code inside DorkOS (DOR-516)', () => {
         }
         return Promise.resolve({
           ok: true,
-          json: () =>
-            Promise.resolve([
-              makeExtension({ id: 'full-stack', hasServerEntry: true, approvedToRun: false }),
-            ]),
+          json: async () =>
+            listed(makeExtension({ id: 'full-stack', hasServerEntry: true, approvedToRun: false })),
         });
       })
     );
@@ -909,7 +912,7 @@ describe('screens paused (DOR-3068)', () => {
           },
         ],
       },
-      '/api/extensions/ledger/approve': { extension: { ...paused, screensPaused: false } },
+      '/api/extensions/ledger/run-approval': { extension: { ...paused, screensPaused: false } },
     });
 
     render(<ExtensionsSettingsTab />, { wrapper: createWrapper() });
@@ -934,7 +937,7 @@ describe('screens paused (DOR-3068)', () => {
     await waitFor(() => {
       const call = vi
         .mocked(fetch)
-        .mock.calls.find(([url]) => String(url).endsWith('/api/extensions/ledger/approve'));
+        .mock.calls.find(([url]) => String(url).endsWith('/api/extensions/ledger/run-approval'));
       expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({
         expectedDigest: digest,
       });
@@ -966,7 +969,7 @@ describe('what an extension can reach (DOR-2686)', () => {
           isolation: ISOLATION,
         }),
       ],
-      '/api/extensions/mail/approve': {
+      '/api/extensions/mail/run-approval': {
         extension: makeExtension({ id: 'mail', approvedToRun: true, isolation: ISOLATION }),
       },
     });
@@ -979,7 +982,7 @@ describe('what an extension can reach (DOR-2686)', () => {
     );
     const call = vi
       .mocked(fetch)
-      .mock.calls.find(([url]) => String(url).endsWith('/api/extensions/mail/approve'));
+      .mock.calls.find(([url]) => String(url).endsWith('/api/extensions/mail/run-approval'));
     expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({
       version: '1.0.0',
       plugin: null,
@@ -1001,22 +1004,25 @@ describe('what an extension can reach (DOR-2686)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (url.includes('/approve')) {
+        if (url.includes('/run-approval')) {
           // It widened while the panel was on screen.
           current = { ...ISOLATION, net: [...ISOLATION.net, 'api.example.com'] };
           return Promise.resolve({
             ok: false,
-            status: 409,
+            status: 412,
             json: () =>
-              Promise.resolve({ error: 'This extension changed.', code: 'stale_approval' }),
+              Promise.resolve({
+                title: 'Something changed since you last looked.',
+                status: 412,
+                code: 'precondition_failed',
+                detail: 'This extension changed.',
+              }),
           });
         }
         return Promise.resolve({
           ok: true,
-          json: () =>
-            Promise.resolve([
-              makeExtension({ id: 'mail', approvedToRun: false, isolation: current }),
-            ]),
+          json: async () =>
+            listed(makeExtension({ id: 'mail', approvedToRun: false, isolation: current })),
         });
       })
     );
@@ -1043,7 +1049,7 @@ describe('Remove (DOR-3541)', () => {
   it('asks once, then removes it', async () => {
     mockFetch({
       '/api/extensions': [makeExtension({ id: 'ledger' })],
-      '/api/extensions/ledger/remove': { removed: 'ledger' },
+      '/api/extensions/ledger/installation': { removed: 'ledger' },
     });
 
     render(<ExtensionsSettingsTab />, { wrapper: createWrapper() });
@@ -1056,15 +1062,15 @@ describe('Remove (DOR-3541)', () => {
     // The safe answer has focus first, so Enter never deletes by accident.
     await waitFor(() => expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     expect(vi.mocked(fetch)).not.toHaveBeenCalledWith(
-      expect.stringContaining('/remove'),
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ method: 'DELETE' })
     );
     fireEvent.click(within(ask).getByRole('button', { name: 'Remove' }));
 
     await waitFor(() =>
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        expect.stringContaining('/api/extensions/ledger/remove'),
-        expect.objectContaining({ method: 'POST' })
+        expect.stringContaining('/api/extensions/ledger/installation'),
+        expect.objectContaining({ method: 'DELETE' })
       )
     );
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Test Extension was removed'));
@@ -1088,8 +1094,8 @@ describe('Remove (DOR-3541)', () => {
     const remove = within(row).getByRole('button', { name: 'Remove' });
     await waitFor(() => expect(remove).toHaveFocus());
     expect(vi.mocked(fetch)).not.toHaveBeenCalledWith(
-      expect.stringContaining('/remove'),
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ method: 'DELETE' })
     );
   });
 

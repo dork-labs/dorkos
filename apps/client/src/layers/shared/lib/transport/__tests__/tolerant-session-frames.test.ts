@@ -210,6 +210,58 @@ describe('parseSessionEvent', () => {
   });
 });
 
+describe('a chat’s runs from a newer server (spec `turns-survive-restarts` §4.6)', () => {
+  /** One run as the server sends it. */
+  const run = (overrides: Record<string, unknown> = {}) => ({
+    id: '01RUNDEMO00000000000000000',
+    chatSeq: 1,
+    status: 'ended',
+    openedBy: 'caller',
+    attempt: 1,
+    waitReason: null,
+    queueMessageId: null,
+    queuePosition: null,
+    waitingOnPerson: false,
+    ending: 'process_died',
+    notice: 'restart_stopped',
+    runtimeTurnRef: 3,
+    warnings: [],
+    createdAt: '2026-11-25T09:00:00.000Z',
+    startedAt: '2026-11-25T09:00:01.000Z',
+    endedAt: '2026-11-25T09:02:00.000Z',
+    ...overrides,
+  });
+
+  it('reads a line this window does not know as no line, and keeps the frame', () => {
+    const result = parseSessionEvent({
+      type: 'run_update',
+      seq: 4,
+      runs: [run({ notice: 'line_from_a_newer_server' })],
+    });
+
+    expect(result).toMatchObject({ ok: true, event: { runs: [{ notice: null }] } });
+  });
+
+  it('leaves out only a run whose status this window does not know', () => {
+    const result = parseSessionEvent({
+      type: 'run_update',
+      seq: 4,
+      runs: [run(), run({ id: '01RUNNEWER0000000000000000', chatSeq: 2, status: 'resuming' })],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.event.type !== 'run_update') return;
+    expect(result.event.runs.map((kept) => kept.id)).toEqual(['01RUNDEMO00000000000000000']);
+    expect(result.unreadable?.path).toBe('runs.1.status');
+  });
+
+  it('does the same for the runs a snapshot carries', () => {
+    const result = parseSessionSnapshot(snapshotWith({ runs: [run({ notice: 'chain_cap' })] }));
+
+    expect(result).toMatchObject({ ok: true, snapshot: { runs: [{ notice: null }] } });
+  });
+});
+
 describe('parsePendingInteractionsResponse', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -276,7 +328,7 @@ describe('parseRecentSessionsResponse (DOR-2233)', () => {
   it('drops a session whose id is not a UUID and keeps the rest of the list', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const stray = createMockSession({ id: 'notes' });
-    const body = { sessions: [first, stray, second], agentActivity: {} };
+    const body = { sessions: [first, stray, second], nextCursor: null, agentActivity: {} };
     expect(parseRecentSessionsResponse(body).sessions.map((s) => s.id)).toEqual([
       first.id,
       second.id,
@@ -285,19 +337,25 @@ describe('parseRecentSessionsResponse (DOR-2233)', () => {
 
   it('drops a malformed row and warns about it once, not on every poll', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const body = { sessions: [first, { id: first.id, title: 7 }], agentActivity: {} };
+    const body = {
+      sessions: [first, { id: first.id, title: 7 }],
+      nextCursor: null,
+      agentActivity: {},
+    };
     expect(parseRecentSessionsResponse(body).sessions).toEqual([first]);
     parseRecentSessionsResponse(body);
     expect(warn).toHaveBeenCalledOnce();
   });
 
   it('still rejects a broken envelope', () => {
-    expect(() => parseRecentSessionsResponse({ sessions: 'nope', agentActivity: {} })).toThrow();
+    expect(() =>
+      parseRecentSessionsResponse({ sessions: 'nope', nextCursor: null, agentActivity: {} })
+    ).toThrow();
   });
 
   it('is what the transport uses for the recent-sessions poll', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const body = { sessions: [second, { id: 42 }], agentActivity: {} };
+    const body = { sessions: [second, { id: 42 }], nextCursor: null, agentActivity: {} };
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
@@ -305,5 +363,22 @@ describe('parseRecentSessionsResponse (DOR-2233)', () => {
     const methods = createSessionMethods('/api', () => 'host', new Map(), new Map());
     const result = await methods.listRecentSessions(5);
     expect(result.sessions.map((s) => s.id)).toEqual([second.id]);
+  });
+});
+
+describe('listSessions (DOR-4982)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads the first page of 200, once, in the order the server sent: what the rail showed', async () => {
+    const first = createMockSession({ id: '0b8e5a52-3c1d-4e6f-9a7b-2c3d4e5f6a7b' });
+    const second = createMockSession({ id: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d' });
+    const body = { sessions: [second, first], nextCursor: 'more' };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body)));
+    vi.stubGlobal('fetch', fetchMock);
+    const methods = createSessionMethods('/api', () => 'host', new Map(), new Map());
+    const result = await methods.listSessions('/p');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('limit=200');
+    expect(result.sessions.map((s) => s.id)).toEqual([second.id, first.id]);
   });
 });

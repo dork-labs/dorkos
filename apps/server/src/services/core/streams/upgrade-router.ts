@@ -23,30 +23,46 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { STREAM_CLOSE_CODE_BASE } from '@dorkos/shared/stream-socket';
 import {
   type BrowserOriginPolicy,
+  isHostAllowed,
   isTrustedBrowserOrigin,
   parseHostname,
+  parseTrustedHosts,
   getTunnelHosts,
 } from '../../../lib/trusted-origins.js';
+import type { ClassifierFacts } from '../../../lib/request-classifier.js';
 import { getLanAccessHosts } from '../lan-access/lan-trust.js';
-import { isHostAllowed, parseTrustedHosts } from '../../../middleware/host-guard.js';
-import { bypassesManagedIngress } from '../../../middleware/managed-host-guard.js';
 import { noteUpgradeAdmitted } from '../remote/ingress-mark.js';
-import {
-  refusedByRemoteAccessSwitch,
-  trackRemoteStream,
-} from '../../../middleware/remote-access-switch.js';
 import { env } from '../../../env.js';
 import {
   authorizeStreamUpgrade,
   upgradeFacts,
+  type ResolveAgentIdentity,
   type StreamUpgradeLocals,
 } from './stream-upgrade-auth.js';
-import { gateAccessFor } from '../auth/gate-policy.js';
+import { personGate } from '../person-gate/person-gate.js';
 import { logger } from '../../../lib/logger.js';
+import { upgradeRequestFacts, type RequestFacts } from '../../../http/request-facts.js';
 import type { MainRequestAdmission } from '../lifecycle/main-request-admission.js';
 import { admitHubRequest, trackHubConnection } from '../hub/hub-serving.js';
-import { registerLiveConnection } from '../auth/sessions/live-connections.js';
-import { refuseUpgradeFromWifi } from '../auth/sessions/wifi-level.js';
+
+/**
+ * The checks an upgrade shares with the `/api` chain's own steps, passed in by
+ * the composition root (`index.ts`) so this service imports no middleware
+ * (DOR-4922). Each is the chain step's own function, not a copy.
+ */
+export interface UpgradeGuards {
+  /** Whether a request names a managed hostname without having come through the managed ingress. */
+  readonly bypassesManagedIngress: (req: IncomingMessage) => boolean;
+  /** Whether the Remote Access switch refuses a request with these facts (DOR-3650). */
+  readonly refusedByRemoteAccessSwitch: (facts: ClassifierFacts) => boolean;
+  /** Register an open stream so turning Remote Access off closes it; returns unregister. */
+  readonly trackRemoteStream: (
+    req: Pick<IncomingMessage, 'headers' | 'socket'>,
+    close: () => void
+  ) => () => void;
+  /** Resolve `X-DorkOS-Agent` for the credential gate (`authorizeStreamUpgrade`). */
+  readonly resolveAgentIdentity: ResolveAgentIdentity;
+}
 
 /** What a route is given to decide on an upgrade, before any socket is bound. */
 export interface UpgradeAttempt {
@@ -63,6 +79,12 @@ export interface UpgradeAttempt {
    * Empty for a route whose `credential` is `bearer-of-id`.
    */
   readonly locals: StreamUpgradeLocals;
+  /**
+   * The upgrade's whole facts (`upgradeRequestFacts`): transport, ingress and
+   * the identity in {@link UpgradeAttempt.locals}, for a policy that needs more
+   * than the headers, such as the person bar on `/api/events`.
+   */
+  readonly facts: RequestFacts;
 }
 
 /** A route's answer: bind the socket, or refuse with an HTTP status. */
@@ -183,7 +205,7 @@ function originIsTrusted(req: IncomingMessage, credential: UpgradeRoute['credent
   // `authorizeStreamUpgrade`, so the cookie the exemption reasons about is
   // never checked and cannot be doing the work the exemption assumes.
   const hostCheckInert =
-    credential === 'required' && gateAccessFor(upgradeFacts(req)) === 'credential';
+    credential === 'required' && personGate().accessFor(upgradeFacts(req)) === 'credential';
 
   return isTrustedBrowserOrigin(
     {
@@ -235,11 +257,13 @@ function refuse(socket: Duplex, status: number, message: string): void {
  * @param server - The HTTP server to attach to.
  * @param routes - The claimants, in precedence order.
  * @param admission - The same main-listener gate the chain uses.
+ * @param guards - The chain steps an upgrade asks too; see {@link UpgradeGuards}.
  */
 export function attachUpgradeRouter(
   server: Server,
   routes: readonly UpgradeRoute[],
-  admission: MainRequestAdmission
+  admission: MainRequestAdmission,
+  guards: UpgradeGuards
 ): void {
   const wss = new WebSocketServer({ noServer: true });
 
@@ -250,12 +274,12 @@ export function attachUpgradeRouter(
     }
     // A managed hostname is served only through the managed ingress, which
     // checked the edge proof before handing the upgrade here.
-    if (bypassesManagedIngress(req)) {
+    if (guards.bypassesManagedIngress(req)) {
       refuse(socket, 403, 'Forbidden');
       return;
     }
     // With Remote Access off, another device opens no stream (DOR-3650).
-    if (refusedByRemoteAccessSwitch(upgradeFacts(req))) {
+    if (guards.refusedByRemoteAccessSwitch(upgradeFacts(req))) {
       refuse(socket, 403, 'Forbidden');
       return;
     }
@@ -272,9 +296,9 @@ export function attachUpgradeRouter(
     }
     trackHubConnection(socket);
     // The terminal's socket, and anything else the Wi-Fi level refuses
-    // (`../auth/sessions/wifi-level.ts`): the same list the HTTP chain reads.
+    // (`core/auth/sessions/wifi-level.ts`, through the person gate): the same list the HTTP chain reads.
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (refuseUpgradeFromWifi(req, url.pathname)) {
+    if (personGate().refusesUpgradeFromWifi(req, url.pathname)) {
       refuse(socket, 403, 'Forbidden');
       return;
     }
@@ -309,10 +333,11 @@ export function attachUpgradeRouter(
       /** Resolve the decision; every refusal path returns one rather than replying. */
       const decide = async (): Promise<UpgradeDecision> => {
         if (!originIsTrusted(req, claimed.route.credential)) {
+          // The route and the reason only: never the caller's Origin or Host,
+          // which a hostile page chooses and would write into the log.
           logger.warn('[ws] refused an upgrade from an untrusted Origin', {
             route: claimed.route.name,
-            origin: req.headers.origin,
-            host: req.headers.host,
+            reason: 'origin_not_trusted',
           });
           return { ok: false, status: 403, message: 'Origin not trusted', deliver };
         }
@@ -320,7 +345,7 @@ export function attachUpgradeRouter(
         // The credential gate runs HERE rather than inside each route, so a new
         // route cannot forget it — see `UpgradeRoute.credential`.
         if (claimed.route.credential === 'required') {
-          const auth = await authorizeStreamUpgrade(req);
+          const auth = await authorizeStreamUpgrade(req, guards.resolveAgentIdentity);
           if (admission.isClosed) {
             return { ok: false, status: 503, message: 'Service Unavailable' };
           }
@@ -333,6 +358,7 @@ export function attachUpgradeRouter(
           headers: req.headers,
           match: claimed.match,
           locals,
+          facts: upgradeRequestFacts(req, locals),
         });
       };
 
@@ -370,7 +396,7 @@ export function attachUpgradeRouter(
           decision.open(ws);
           closeOnSignOut(ws, locals);
           // Turning Remote Access off closes a socket another device holds (DOR-3650).
-          const untrack = trackRemoteStream(req, () =>
+          const untrack = guards.trackRemoteStream(req, () =>
             ws.close(STREAM_CLOSE_CODE_BASE + 403, 'Remote access is off')
           );
           ws.once('close', untrack);
@@ -395,7 +421,7 @@ export function attachUpgradeRouter(
 function closeOnSignOut(ws: WebSocket, locals: StreamUpgradeLocals): void {
   const user = locals.user;
   if (user?.credential !== 'cookie' || !user.sessionId) return;
-  const unregister = registerLiveConnection(user.sessionId, user.userId, () =>
+  const unregister = personGate().registerLiveConnection(user.sessionId, user.userId, () =>
     ws.close(STREAM_CLOSE_CODE_BASE + 401, 'Signed out')
   );
   ws.once('close', unregister);

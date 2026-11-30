@@ -28,6 +28,7 @@ export * from './session/session-started-by.js';
 export * from './workspace.js';
 export * from './auth.js';
 export * from './owner/owner-factors.js';
+export * from './programs/program-callers.js';
 export * from './unclaimed-chats.js';
 export * from './connectors/connections.js';
 export * from './connectors/connector-events.js';
@@ -61,13 +62,19 @@ export * from './session/session-draft-sources.js';
 
 export * from './session/session-native-bindings.js';
 export * from './session/session-touches.js';
+export * from './session/session-outside-words.js';
 export * from './session/turn-context.js';
 export * from './session/chat-messages.js';
 export * from './session/work-claims.js';
+export * from './session/work-program-claims.js';
+export * from './work-graph/work-links.js';
 export * from './todos/todos.js';
 export * from './todos/todo-turns.js';
 export * from './work-queue/work-queue.js';
 export * from './heartbeats/heartbeats.js';
 export * from './remote/remote-commands.js';
+export * from './runs/turn-runs.js';
+export * from './runs/turn-effects.js';
 
 export * from './session/room-seat-launch-requirements.js';
+export * from './session/room-seat-failures.js';

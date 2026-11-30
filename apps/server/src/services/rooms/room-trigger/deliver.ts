@@ -94,20 +94,17 @@ export function deliver(
     });
     return 'halted';
   }
-  if (reply.unanswered === 'busy' && self.retryWhenFree(room, entry, target)) {
-    return reply.unanswered;
-  }
+  // A busy chat is the run back in line (T10b): it waits its turn, and the room
+  // says nothing unless the wait runs out (`waiting-runs.ts`).
+  if (reply.unanswered === 'busy') return reply.unanswered;
   // A pause that landed mid-turn ends the turn unanswered, as a stop does. The
   // room says it was paused, once per pause, never that it broke (DOR-3178).
   const pausedMidTurn = reply.unanswered === 'failed' ? pausedDuringTurnOf(target.agentPath) : null;
   if (pausedMidTurn) {
     self.notices.reportSilence(room, entry, target, 'paused', target.dispatchId, pausedMidTurn);
-    self.receipts.forgetRetry(room.id, target.authorId, entry.id);
     return 'paused';
   }
   if (reply.unanswered) {
-    const gaveUp =
-      reply.unanswered === 'busy' && self.receipts.isRetrying(room.id, target.authorId, entry.id);
     const limit =
       reply.unanswered === 'failed'
         ? usageLimitNow(
@@ -121,16 +118,13 @@ export function deliver(
       target,
       reply.unanswered,
       target.dispatchId,
-      gaveUp
-        ? { busyWith: 'gave-up' }
-        : limit
-          ? { outOfUsageUntil: limit.resetsAt }
-          : reply.failure !== undefined
-            ? { failure: reply.failure }
-            : {}
+      limit
+        ? { outOfUsageUntil: limit.resetsAt }
+        : reply.failure !== undefined
+          ? { failure: reply.failure }
+          : {}
     );
   }
-  self.receipts.forgetRetry(room.id, target.authorId, entry.id);
   if (reply.unanswered) return reply.unanswered;
 
   // The turn ran and nothing refused it, so whatever was blocking this agent

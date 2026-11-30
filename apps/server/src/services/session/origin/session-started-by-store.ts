@@ -13,6 +13,10 @@
  * Every method is synchronous (better-sqlite3), which is what lets the limit
  * check and the insert that claims a slot run with no await between them.
  *
+ * A start is announced the moment it is first written ({@link onSessionStartRecorded}),
+ * so the work graph can record which chat started which without this domain
+ * importing it (ADR 261124-131941).
+ *
  * @module services/session/origin/session-started-by-store
  */
 import {
@@ -20,11 +24,13 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
   sessionStartedBy,
   sql,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
+import { logger } from '../../../lib/logger.js';
 
 /** One stored start. */
 export interface StartedByRecord {
@@ -65,6 +71,14 @@ export interface StartedByRecord {
    * `agent-mode-run-origin.ts`, which takes any other value as a run.
    */
   scheduledOrigin: string | null;
+  /**
+   * The words a start asked of the new chat, kept until its turn has them,
+   * then cleared (spec `turns-survive-restarts` §3.2, DOR-5232): what a
+   * restart in between hands over again. Null otherwise.
+   */
+  prompt: string | null;
+  /** The title a start asked for, kept until the chat took it. Null otherwise. */
+  title: string | null;
   /** When it was started (ISO 8601). */
   createdAt: string;
 }
@@ -76,7 +90,9 @@ type DefaultedField =
   | 'starterPermissionMode'
   | 'permissionSameAsStarter'
   | 'reportBack'
-  | 'scheduledOrigin';
+  | 'scheduledOrigin'
+  | 'prompt'
+  | 'title';
 
 /**
  * A start as a writer hands it in: `carried` defaults to false, the
@@ -87,6 +103,46 @@ export type StartedByInsert = Omit<StartedByRecord, DefaultedField> &
 
 /** Most ids one batched read asks SQLite for at once, well under its variable limit. */
 const BATCH = 500;
+
+/** A start as {@link onSessionStartRecorded} hears it: the ids, never the words. */
+export interface RecordedStart {
+  /** The started chat. */
+  sessionId: string;
+  /** The chat that started it, or null when no chat did. */
+  startedBySessionId: string | null;
+  /** A move of a started chat to another account, not a new start. */
+  carried: boolean;
+}
+
+const startListeners = new Set<(start: RecordedStart) => void>();
+
+/**
+ * Hear each start the moment its row is first written, in the same synchronous
+ * step. A start already on record (a second insert for the same chat) is not
+ * heard again. A listener that throws is logged and never fails the start.
+ *
+ * @param listener - Called once per new start.
+ * @returns A function that stops listening.
+ */
+export function onSessionStartRecorded(listener: (start: RecordedStart) => void): () => void {
+  startListeners.add(listener);
+  return () => {
+    startListeners.delete(listener);
+  };
+}
+
+function announceStart(start: RecordedStart): void {
+  for (const listener of startListeners) {
+    try {
+      listener(start);
+    } catch (err) {
+      logger.warn('[session-started-by] a start listener failed; the start stands', {
+        sessionId: start.sessionId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+}
 
 /** Reads and writes `session_started_by`. */
 export class SessionStartedByStore {
@@ -99,14 +155,85 @@ export class SessionStartedByStore {
 
   /**
    * Record a start. A second record for the same chat replaces nothing: the
-   * first starter is the one the chat says.
+   * first starter is the one the chat says. A start that was written is
+   * announced to {@link onSessionStartRecorded}'s listeners.
    *
    * @param record - The start; `carried` defaults to false, the levels to null.
    * @returns Whether it was written.
    */
   insert(record: StartedByInsert): boolean {
     const result = this.db.insert(sessionStartedBy).values(record).onConflictDoNothing().run();
-    return result.changes > 0;
+    const written = result.changes > 0;
+    if (written)
+      announceStart({
+        sessionId: record.sessionId,
+        startedBySessionId: record.startedBySessionId,
+        carried: record.carried ?? false,
+      });
+    return written;
+  }
+
+  /**
+   * Let a start's words and title go: its run ended (or will never run).
+   *
+   * @param sessionId - The chat.
+   * @param opts.keepTitle - Keep the title: setting it is still under way.
+   */
+  clearPrompt(sessionId: string, opts: { keepTitle?: boolean } = {}): void {
+    this.db
+      .update(sessionStartedBy)
+      .set(opts.keepTitle ? { prompt: null } : { prompt: null, title: null })
+      .where(eq(sessionStartedBy.sessionId, sessionId))
+      .run();
+  }
+
+  /**
+   * The chat took its title: nothing is left to set.
+   *
+   * @param sessionId - The chat.
+   */
+  clearTitle(sessionId: string): void {
+    this.db
+      .update(sessionStartedBy)
+      .set({ title: null })
+      .where(eq(sessionStartedBy.sessionId, sessionId))
+      .run();
+  }
+
+  /**
+   * The chats an extension's chain started since a moment, carried moves
+   * included (a move's successor is still working for the app): what "chats
+   * working at once" is counted over, from saved rows.
+   *
+   * @param originExtensionId - The extension at the root of the chain.
+   * @param since - ISO 8601.
+   */
+  listSince(originExtensionId: string, since: string): string[] {
+    return this.db
+      .select({ id: sessionStartedBy.sessionId })
+      .from(sessionStartedBy)
+      .where(
+        and(
+          eq(sessionStartedBy.originExtensionId, originExtensionId),
+          gte(sessionStartedBy.createdAt, since)
+        )
+      )
+      .all()
+      .map((row) => row.id);
+  }
+
+  /**
+   * Every start whose words are still kept: what a boot checks against the
+   * runs that name them (a start killed before its run was saved, or before
+   * its words were let go).
+   */
+  withPrompt(): string[] {
+    return this.db
+      .select({ id: sessionStartedBy.sessionId })
+      .from(sessionStartedBy)
+      .where(isNotNull(sessionStartedBy.prompt))
+      .all()
+      .map((row) => row.id);
   }
 
   /**
@@ -208,11 +335,69 @@ export class SessionStartedByStore {
   }
 
   /**
-   * The chats a chat started (`kind = 'chat'`), oldest first: its spin-offs.
+   * The chats a chat started (`kind = 'chat'`), its carried moves included:
+   * its spin-offs, and theirs down to `depth` levels. Each level is oldest
+   * first, and a chat is listed once, so a cycle in the rows ends the walk.
+   *
+   * These are the raw parent rows. A reader that shows chats goes through the
+   * work graph's lineage query (`services/work-graph/chat-lineage.ts`), which
+   * also reads the `started` links and leaves out a start that never ran.
    *
    * @param sessionId - The starting chat.
+   * @param depth - How many levels down: 1 (the default) for its own
+   *   spin-offs, `Infinity` for the whole subtree.
    */
-  childrenOf(sessionId: string): string[] {
+  childrenOf(sessionId: string, depth = 1): string[] {
+    const found: string[] = [];
+    const seen = new Set([sessionId]);
+    let frontier = [sessionId];
+    for (let level = 0; level < depth && frontier.length > 0; level += 1) {
+      const next: string[] = [];
+      for (const parent of frontier) {
+        for (const child of this.directChildrenOf(parent)) {
+          if (seen.has(child)) continue;
+          seen.add(child);
+          found.push(child);
+          next.push(child);
+        }
+      }
+      frontier = next;
+    }
+    return found;
+  }
+
+  /**
+   * The starts (`kind = 'chat'`, carried moves included) these chats made, in
+   * one read per batch: the rows {@link childrenOf} walks, for a reader that
+   * walks a whole level at once. Oldest first.
+   *
+   * @param sessionIds - The starting chats.
+   */
+  startsBy(sessionIds: readonly string[]): StartedByRecord[] {
+    const unique = [...new Set(sessionIds)];
+    const found: StartedByRecord[] = [];
+    for (let i = 0; i < unique.length; i += BATCH) {
+      found.push(
+        ...this.db
+          .select()
+          .from(sessionStartedBy)
+          .where(
+            and(
+              eq(sessionStartedBy.kind, 'chat'),
+              inArray(sessionStartedBy.startedBySessionId, unique.slice(i, i + BATCH))
+            )
+          )
+          .orderBy(sessionStartedBy.createdAt)
+          .all()
+      );
+    }
+    return found.sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0
+    );
+  }
+
+  /** The chats one chat started, oldest first. */
+  private directChildrenOf(sessionId: string): string[] {
     return this.db
       .select({ sessionId: sessionStartedBy.sessionId })
       .from(sessionStartedBy)

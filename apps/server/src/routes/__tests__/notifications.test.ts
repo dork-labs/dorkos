@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { RequestListener } from 'node:http';
 import request from '@dorkos/test-utils/supertest';
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createDb, runMigrations, eq, sql, notifications, type Db } from '@dorkos/db';
 import { logger } from '../../lib/logger.js';
@@ -8,8 +9,9 @@ import type { RequestUser } from '../../services/core/auth/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { NotificationStore } from '../../services/notifications/notification-store.js';
 import { NotificationService } from '../../services/notifications/notification-service.js';
-import { createNotificationsRoutes } from '../notifications.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -32,7 +34,10 @@ function buildApp(
   options: { user?: RequestUser; agentIdentity?: { agentId: string } } = {}
 ): RequestListener {
   return honoGroupListener(
-    { path: '/api/notifications', routes: createNotificationsRoutes(service) },
+    [
+      // The history and its read state are capabilities on the mount (DOR-4978).
+      capabilityGroup(notificationReadDomain, { notificationReadDeps: { service } }),
+    ],
     {
       before: async (c, next) => {
         if (options.user) c.set('user', options.user);
@@ -121,14 +126,25 @@ describe('GET /api/notifications', () => {
     const first = await request(app).get('/api/notifications').query({ limit: 1 });
     expect(first.status).toBe(200);
     expect(first.body.notifications.map((n: { id: string }) => n.id)).toEqual([ids[1]]);
-    expect(first.body.nextCursor).toBe(ids[1]);
+    expect(first.body.nextCursor).toEqual(expect.any(String));
 
     const second = await request(app)
       .get('/api/notifications')
-      .query({ limit: 1, before: first.body.nextCursor });
+      .query({ limit: 1, cursor: first.body.nextCursor });
     expect(second.status).toBe(200);
     expect(second.body.notifications.map((n: { id: string }) => n.id)).toEqual([ids[0]]);
     expect(second.body.nextCursor).toBeNull();
+  });
+
+  it('refuses a cursor it did not give, and the old before parameter, rather than page one', async () => {
+    const ids = await seed(2);
+    const app = fixtureTarget.mount(buildApp());
+    const forged = await request(app).get('/api/notifications').query({ cursor: ids[1] });
+    expect(forged.status).toBe(400);
+    expect(forged.body).toMatchObject({ code: 'invalid_request', detail: INVALID_CURSOR_DETAIL });
+    const old = await request(app).get('/api/notifications').query({ before: ids[1] });
+    expect(old.status).toBe(400);
+    expect(JSON.stringify(old.body)).toMatch(/before is no longer accepted[^"]*cursor/);
   });
 
   it('keeps a known notice with malformed payload JSON, without its action buttons', async () => {
@@ -168,14 +184,13 @@ describe('GET /api/notifications', () => {
       .get('/api/notifications')
       .query({ limit: 2 });
     expect(first.body.notifications).toHaveLength(2);
-    expect(first.body.nextCursor).toBe(first.body.notifications[1].id);
 
     const second = await request(fixtureServer)
       .get('/api/notifications')
-      .query({ limit: 2, before: first.body.nextCursor });
+      .query({ limit: 2, cursor: first.body.nextCursor });
     const third = await request(fixtureServer)
       .get('/api/notifications')
-      .query({ limit: 2, before: second.body.nextCursor });
+      .query({ limit: 2, cursor: second.body.nextCursor });
 
     const seen = [
       ...first.body.notifications,
@@ -321,7 +336,13 @@ describe('GET /api/notifications', () => {
     await seed(1);
     const res = await request(
       fixtureTarget.mount(
-        buildApp({ user: { userId: 'user_program', credential: 'api-key' } as RequestUser })
+        buildApp({
+          user: {
+            userId: 'user_program',
+            credential: 'api-key',
+            credentialId: 'key-program',
+          } as RequestUser,
+        })
       )
     ).get('/api/notifications');
 
@@ -387,9 +408,9 @@ describe('GET /api/notifications', () => {
 describe('marking notifications read', () => {
   it('marks one read and reports the new count', async () => {
     const ids = await seed(2);
-    const res = await request(fixtureTarget.mount(buildApp())).patch(
-      `/api/notifications/${ids[0]}/read`
-    );
+    const res = await request(fixtureTarget.mount(buildApp()))
+      .patch(`/api/notifications/${ids[0]}`)
+      .send({ read: true });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, marked: 1, unreadCount: 1 });
@@ -397,29 +418,41 @@ describe('marking notifications read', () => {
 
   it('marks everything read', async () => {
     await seed(3);
-    const res = await request(fixtureTarget.mount(buildApp())).post('/api/notifications/read-all');
+    const res = await request(fixtureTarget.mount(buildApp()))
+      .patch('/api/notifications')
+      .send({ read: true });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, marked: 3, unreadCount: 0 });
   });
 
-  it('answers 200 with nothing marked for an id that does not exist', async () => {
-    const res = await request(fixtureTarget.mount(buildApp())).patch(
-      '/api/notifications/nope/read'
-    );
+  it('answers 200 with nothing marked for an unknown id, and 400 for any body but read: true', async () => {
+    const target = fixtureTarget.mount(buildApp());
+    const res = await request(target).patch('/api/notifications/nope').send({ read: true });
     expect(res.status).toBe(200);
     expect(res.body.marked).toBe(0);
+    const refused = await request(target).patch('/api/notifications').send({ read: false });
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe('invalid_request');
+    // A field the body may not carry is refused too, as the strict hand route did.
+    const extra = await request(target).patch('/api/notifications').send({ read: true, x: 1 });
+    expect(extra.status).toBe(400);
   });
 
   it('refuses an agent outright, and changes nothing', async () => {
     const ids = await seed(1);
     const app = buildApp({ agentIdentity: { agentId: 'agent-x' } });
 
-    const one = await request(fixtureTarget.mount(app)).patch(`/api/notifications/${ids[0]}/read`);
-    const all = await request(fixtureServer).post('/api/notifications/read-all');
+    const one = await request(fixtureTarget.mount(app)).patch(`/api/notifications/${ids[0]}`);
+    const all = await request(fixtureServer).patch('/api/notifications').send({ read: true });
 
     expect(one.status).toBe(403);
-    expect(one.body.code).toBe('NOTIFICATIONS_OPERATOR_ONLY');
+    expect(one.type).toBe('application/problem+json');
+    expect(one.body.code).toBe('operator_only');
+    // The hand route's own sentence, before the (missing) body is read.
+    expect(one.body.detail).toBe(
+      'Only the person a notification was for can mark it read, in DorkOS.'
+    );
     expect(all.status).toBe(403);
     expect(service.list({ limit: 25, unread: false }).unreadCount).toBe(1);
   });
@@ -427,10 +460,14 @@ describe('marking notifications read', () => {
   it('refuses a program holding an API key: seeing is not the same as having seen', async () => {
     const ids = await seed(1);
     const app = buildApp({
-      user: { userId: 'user_program', credential: 'api-key' } as RequestUser,
+      user: {
+        userId: 'user_program',
+        credential: 'api-key',
+        credentialId: 'key-program',
+      } as RequestUser,
     });
 
-    const res = await request(fixtureTarget.mount(app)).patch(`/api/notifications/${ids[0]}/read`);
+    const res = await request(fixtureTarget.mount(app)).patch(`/api/notifications/${ids[0]}`);
     expect(res.status).toBe(403);
     expect(service.list({ limit: 25, unread: false }).unreadCount).toBe(1);
   });

@@ -18,14 +18,15 @@
  */
 import { Hono } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
+import { memberListFilterForRoute } from '../http/member-gate.js';
 import { readQuery } from '../http/request-query.js';
-import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
+import { viewOfCatalog, type CapabilityRegistry } from '../services/core/capabilities/index.js';
 import {
   InvalidCursorError,
   listCapabilitiesInputSchema,
   projectCatalog,
 } from '../services/core/self-description/catalog-projection.js';
-import { validationProblem } from '@dorkos/http-kit';
+import { problem, validationProblem } from '@dorkos/http-kit';
 
 /**
  * The capability-catalog routes over a composed registry.
@@ -39,9 +40,18 @@ export function createCapabilitiesCatalogRoutes(registry: CapabilityRegistry): H
     const parsed = listCapabilitiesInputSchema.safeParse(readQuery(c));
     if (!parsed.success) return validationProblem(c, parsed.error);
     try {
-      return c.json(projectCatalog(registry.catalog(), parsed.data));
+      // The caller's own view (member-checks §7.4): nothing the predicate refuses is listed.
+      const view = viewOfCatalog(
+        registry.catalog(),
+        memberListFilterForRoute(c, 'GET /api/capabilities/catalog')
+      );
+      return c.json(projectCatalog(view, parsed.data));
     } catch (err) {
-      if (err instanceof InvalidCursorError) return c.json({ error: err.message }, 400);
+      if (err instanceof InvalidCursorError) {
+        return problem(c, 'invalid_request', {
+          detail: 'That cursor isn’t valid. Use nextCursor from a previous page.',
+        });
+      }
       throw err;
     }
   });

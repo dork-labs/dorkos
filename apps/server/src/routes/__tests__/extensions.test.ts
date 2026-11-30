@@ -39,6 +39,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { setStepUpExtensionRiskInputs } from '../../services/extensions/step-up/step-up-extension-risk.js';
 import { useStepUpRiskLedgerFile } from '../../services/extensions/step-up/step-up-risk-ledger.js';
 import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -126,14 +127,18 @@ function createApp(
   getCwd: () => string | null = () => TEST_CWD
 ): RequestListener {
   // Cast to satisfy the type -- our mock fulfills the interface structurally
-  return honoGroupListener({
-    path: '/api/extensions',
-    routes: createExtensionsRoutes({
-      manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-      dorkHome: DORK_HOME,
-      getCwd,
-    }),
-  });
+  return honoGroupListener([
+    {
+      path: '/api/extensions',
+      routes: createExtensionsRoutes({
+        manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
+        dorkHome: DORK_HOME,
+        getCwd,
+      }),
+    },
+    // Turning one off is on the capability mount (DOR-4978).
+    { path: '/', routes: extensionDoorRoutes(manager as never) },
+  ]);
 }
 
 describe('Extension Routes', () => {
@@ -161,32 +166,36 @@ describe('Extension Routes', () => {
   }
 
   describe('GET /api/extensions', () => {
-    it('returns array of extension records', async () => {
-      const records = [stubPublicRecord(), stubPublicRecord({ id: 'ext-2' })];
-      manager.listPublic.mockReturnValue(records);
-
-      const res = await request(fixtureServer).get('/api/extensions');
-
-      expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(2);
-      expect(res.body[0].id).toBe('test-ext');
-      expect(res.body[1].id).toBe('ext-2');
+    it('reads, page by page, exactly the array it answered before it paged', async () => {
+      const running = ['zed', 'alpha', 'mid'].map((id) => stubPublicRecord({ id }));
+      const shadowed = ['/p1', '/p2'].map((at) =>
+        stubPublicRecord({ id: 'alpha', shadowedBy: at })
+      );
+      manager.listPublic.mockReturnValue(running);
+      manager.listShadowedPublic.mockReturnValue(shadowed);
+      const read: unknown[] = [];
+      for (let cursor = ''; ;) {
+        const page = await request(fixtureServer).get(`/api/extensions?limit=2${cursor}`);
+        read.push(...page.body.extensions);
+        if (!page.body.nextCursor) break;
+        cursor = `&cursor=${page.body.nextCursor}`;
+      }
+      expect(read).toEqual([...running, ...shadowed]);
     });
 
-    it('returns empty array when no extensions discovered', async () => {
-      const res = await request(fixtureServer).get('/api/extensions');
-
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual([]);
+    it('refuses a cursor it did not give, rather than starting over', async () => {
+      const res = await request(fixtureServer).get('/api/extensions?cursor=not-a-cursor');
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({ code: 'invalid_request' });
     });
   });
 
-  describe('POST /api/extensions/:id/enable', () => {
+  describe('PUT /api/extensions/:id/enabled', () => {
     it('returns updated record with reloadRequired', async () => {
       const result = { extension: stubPublicRecord({ status: 'compiled' }), reloadRequired: true };
       manager.enable.mockResolvedValue(result);
 
-      const res = await request(fixtureServer).post('/api/extensions/test-ext/enable');
+      const res = await request(fixtureServer).put('/api/extensions/test-ext/enabled');
 
       expect(res.status).toBe(200);
       expect(res.body.extension.status).toBe('compiled');
@@ -204,7 +213,7 @@ describe('Extension Routes', () => {
       };
       manager.enable.mockResolvedValue(result);
 
-      const res = await request(fixtureServer).post('/api/extensions/marketplace/enable');
+      const res = await request(fixtureServer).put('/api/extensions/marketplace/enabled');
 
       expect(res.status).toBe(200);
       expect(res.body.extension.origin).toBe('core');
@@ -214,19 +223,21 @@ describe('Extension Routes', () => {
     it('returns 404 when extension not found or not enableable', async () => {
       manager.enable.mockResolvedValue(null);
 
-      const res = await request(fixtureServer).post('/api/extensions/missing/enable');
+      const res = await request(fixtureServer).put('/api/extensions/missing/enabled');
 
       expect(res.status).toBe(404);
-      expect(res.body.error).toContain('missing');
+      expect(res.headers['content-type']).toBe('application/problem+json');
+      expect(res.body.code).toBe('not_found');
+      expect(res.body.detail).toContain('missing');
     });
   });
 
-  describe('POST /api/extensions/:id/disable', () => {
+  describe('DELETE /api/extensions/:id/enabled', () => {
     it('returns updated record', async () => {
       const result = { extension: stubPublicRecord({ status: 'disabled' }), reloadRequired: true };
       manager.disable.mockResolvedValue(result);
 
-      const res = await request(fixtureServer).post('/api/extensions/test-ext/disable');
+      const res = await request(fixtureServer).delete('/api/extensions/test-ext/enabled');
 
       expect(res.status).toBe(200);
       expect(res.body.extension.status).toBe('disabled');
@@ -236,10 +247,12 @@ describe('Extension Routes', () => {
     it('returns 404 when extension not found', async () => {
       manager.disable.mockResolvedValue(null);
 
-      const res = await request(fixtureServer).post('/api/extensions/missing/disable');
+      const res = await request(fixtureServer).delete('/api/extensions/missing/enabled');
 
       expect(res.status).toBe(404);
-      expect(res.body.error).toContain('missing');
+      expect(res.headers['content-type']).toBe('application/problem+json');
+      expect(res.body.code).toBe('not_found');
+      expect(res.body.detail).toContain('missing');
     });
 
     it('returns 409 (not 404) when a required core extension cannot be disabled', async () => {
@@ -251,20 +264,21 @@ describe('Extension Routes', () => {
       manager.disable.mockResolvedValue(null);
       manager.get.mockReturnValue(stubRecord({ id: 'locked-core', origin: 'core' }));
 
-      const res = await request(fixtureServer).post('/api/extensions/locked-core/disable');
+      const res = await request(fixtureServer).delete('/api/extensions/locked-core/enabled');
 
       expect(res.status).toBe(409);
-      expect(res.body.error).toContain('required');
+      expect(res.body.code).toBe('conflict');
+      expect(res.body.detail).toContain('required');
       expect(manager.disable).toHaveBeenCalledWith('locked-core');
     });
   });
 
-  describe('POST /api/extensions/reload', () => {
+  describe('POST /api/extensions/rescans', () => {
     it('answers with the list as it stands and scans after, off the request path', async () => {
       const records = [stubPublicRecord()];
       manager.listPublic.mockReturnValue(records);
 
-      const res = await request(fixtureServer).post('/api/extensions/reload');
+      const res = await request(fixtureServer).post('/api/extensions/rescans');
 
       expect(res.status).toBe(200);
       expect(res.body).toHaveLength(1);
@@ -292,7 +306,9 @@ describe('Extension Routes', () => {
       const res = await request(fixtureServer).get('/api/extensions/missing/bundle');
 
       expect(res.status).toBe(404);
-      expect(res.body.error).toContain('missing');
+      expect(res.headers['content-type']).toBe('application/problem+json');
+      expect(res.body.code).toBe('not_found');
+      expect(res.body.detail).toContain('missing');
     });
 
     it('serves nothing when the step-up risk reading cannot be kept (DOR-4906)', async () => {

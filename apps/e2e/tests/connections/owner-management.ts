@@ -3,6 +3,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 import { test } from '../../fixtures/base';
 import { interceptNext } from '@dorkos/test-utils/playwright-routes';
 import { describeViolation, runAxe } from '../../axe.js';
+import { saveConnectorGrants } from '../../fixtures/connector-grants.js';
 import {
   actAsPersonInPage,
   ensureTestOwner,
@@ -220,7 +221,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       expect(await replay.json()).toMatchObject({
         review: { resolution: { authentication: { flowId } } },
       });
-      const inventory = await request.get(`${harness.apiUrl}/api/connectors/connections`);
+      const inventory = await request.get(`${harness.apiUrl}/api/connectors/connections?limit=200`);
       expect(inventory.ok()).toBe(true);
       const { connections: accounts } = (await inventory.json()) as {
         connections: Array<{ connectionId: string; label: string }>;
@@ -348,7 +349,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       await page.reload();
       await expect(connections.allApps).toBeVisible();
       await expect(row(completed.connectionId)).toHaveCount(0);
-      const inventory = await request.get(`${harness.apiUrl}/api/connectors/connections`);
+      const inventory = await request.get(`${harness.apiUrl}/api/connectors/connections?limit=200`);
       expect(inventory.ok()).toBe(true);
       const body = (await inventory.json()) as { connections: Array<{ connectionId: string }> };
       expect(body.connections.map((account) => account.connectionId)).not.toContain(
@@ -367,11 +368,9 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       const read = preview.candidates.find(
         (candidate) => candidate.capabilityClassification === 'read'
       )!;
-      const grant = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/apply`, {
-        data: {
-          previewId: preview.previewId,
-          grants: [{ agentId: seeded.agentId, operationRevisionIds: [read.operationRevisionId] }],
-        },
+      const grant = await saveConnectorGrants(request, harness.apiUrl, {
+        previewId: preview.previewId,
+        grants: [{ agentId: seeded.agentId, operationRevisionIds: [read.operationRevisionId] }],
       });
       expect(grant.ok()).toBe(true);
       let key: ProgramKey | undefined;
@@ -422,7 +421,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
           .toBe('paused');
         const paused = await execute();
         expect(paused.status()).toBe(409);
-        expect(await paused.json()).toMatchObject({ code: 'CONNECTOR_NOT_EXECUTABLE' });
+        expect(await paused.json()).toMatchObject({ code: 'connection_not_ready' });
         await fix.getByRole('button', { name: 'Resume', exact: true }).click();
         // Turning an account back on waits for the owner to confirm it's them (DOR-4355).
         const sheet = page.getByRole('alertdialog', { name: 'Confirm it’s you' });
@@ -528,11 +527,9 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
         (candidate) => candidate.capabilityClassification === 'read'
       );
       expect(read).toBeTruthy();
-      const apply = await request.post(`${harness.apiUrl}/api/connectors/reconciliation/apply`, {
-        data: {
-          previewId: preview.previewId,
-          grants: [{ agentId: seeded.agentId, operationRevisionIds: [read!.operationRevisionId] }],
-        },
+      const apply = await saveConnectorGrants(request, harness.apiUrl, {
+        previewId: preview.previewId,
+        grants: [{ agentId: seeded.agentId, operationRevisionIds: [read!.operationRevisionId] }],
       });
       expect(apply.ok()).toBe(true);
       const review = await createReview(request, harness.apiUrl, {
@@ -735,7 +732,7 @@ async function accountStatus(
   apiUrl: string,
   connectionId: string
 ): Promise<string | undefined> {
-  const response = await request.get(`${apiUrl}/api/connectors/connections`);
+  const response = await request.get(`${apiUrl}/api/connectors/connections?limit=200`);
   expect(response.ok()).toBe(true);
   const body = (await response.json()) as {
     connections: Array<{ connectionId: string; authenticationStatus: string }>;

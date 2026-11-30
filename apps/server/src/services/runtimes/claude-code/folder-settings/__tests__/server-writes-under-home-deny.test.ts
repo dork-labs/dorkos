@@ -12,15 +12,21 @@
  *
  * @module services/runtimes/claude-code/folder-settings/__tests__/server-writes-under-home-deny
  */
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { TaskStore } from '../../../../tasks/task-store.js';
-import type { McpToolDeps } from '../../mcp-tools/types.js';
-import { getTasksTools } from '../../mcp-tools/tasks/task-tools.js';
+import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
+import { getTasksTools } from '../../../../tasks/agent-tools/task-tool-definitions.js';
 import { homeWriteDenyRules } from '../launch-folder-config.js';
+import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 /** The shape `tool()` returns, narrowed to what this test drives. */
 interface SessionTool {
@@ -43,13 +49,14 @@ beforeEach(async () => {
   store = new TaskStore(createTestDb());
   const deps = {
     taskStore: store,
+    tasksReach: createTaskToolReach(),
     defaultCwd: home,
     dorkHome: path.join(root, 'dork'),
     meshCore: {
       getProjectPath: (id: string) => (id === 'nightly-bot' ? home : null),
       listWithPaths: () => [{ id: 'nightly-bot', projectPath: home }],
     },
-  } as unknown as McpToolDeps;
+  } as unknown as AgentToolDeps;
   // Called as the agent whose home it is: only a schedule's own agent may edit
   // it (DOR-3640 R1), and this test is about what DorkOS writes, not who asks.
   tools = Object.fromEntries(

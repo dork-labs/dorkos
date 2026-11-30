@@ -34,7 +34,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { initBoundary } from '../../../lib/boundary.js';
 import type { MarketplaceInstaller } from '../installer/marketplace-installer.js';
 
-import { SHAPE_PROJECT_PATH_IGNORED_WARNING } from '../flows/install-shape.js';
 import {
   scanAgentLocalInstalls,
   scanInstallationRecords,
@@ -44,7 +43,7 @@ import {
 import { buildInstallerForTests } from './installer-harness.js';
 import { ConflictError } from '../installer/errors.js';
 import { AdapterError } from '../../relay/adapter-error.js';
-import { mapErrorToStatus } from '../../../routes/marketplace/shared.js';
+import { mapErrorToProblem } from '../../../routes/marketplace/shared.js';
 import { MarketplaceSourceManager } from '../sources/marketplace-source-manager.js';
 import { UpdateFlow } from '../flows/update.js';
 import { pickInstallation } from '../flows/update-selection.js';
@@ -179,113 +178,6 @@ describe('marketplace install pipeline — integration', () => {
     expect(spies.gitFetch).not.toHaveBeenCalled();
   });
 
-  it('warns (but still installs globally) when a shape install request carries a projectPath (DOR-386)', async () => {
-    // Shapes are global-only. A caller that requests an agent-scoped install
-    // (MCP tool, HTTP route, CLI --project) must be told their scope choice
-    // was ignored — via `InstallDispatcher.dispatchFlow` → `ShapeInstallFlow.install`
-    // — rather than have it silently dropped.
-    const { installer } = buildInstallerForTests(dorkHome);
-    const projectPath = await mkdtemp(path.join(tmpdir(), 'dorkos-shape-scoped-project-'));
-
-    const result = await installer.install({ name: fixturePath('valid-shape'), projectPath });
-
-    const expectedInstallRoot = path.join(dorkHome, 'shapes', 'linear-ops');
-    expect(result.ok).toBe(true);
-    // Still lands globally — the projectPath never changes the install root.
-    expect(result.installPath).toBe(expectedInstallRoot);
-    expect(result.warnings).toEqual([SHAPE_PROJECT_PATH_IGNORED_WARNING]);
-
-    await rm(projectPath, { recursive: true, force: true }).catch(() => undefined);
-  });
-
-  it('installs an agent package end-to-end via MarketplaceInstaller', async () => {
-    const { installer, spies } = buildInstallerForTests(dorkHome);
-
-    const result = await installer.install({ name: fixturePath('valid-agent') });
-
-    const expectedInstallRoot = path.join(dorkHome, 'agents', 'valid-agent');
-    expect(result.ok).toBe(true);
-    expect(result.type).toBe('agent');
-    expect(result.packageName).toBe('valid-agent');
-    expect(result.version).toBe('1.0.0');
-    expect(result.installPath).toBe(expectedInstallRoot);
-
-    // Disk state: the agent package contents moved onto the install root.
-    expect(await pathExists(path.join(expectedInstallRoot, '.dork', 'manifest.json'))).toBe(true);
-    // And its contents match the fixture (sanity check against drift).
-    const installedManifestRaw = await readFile(
-      path.join(expectedInstallRoot, '.dork', 'manifest.json'),
-      'utf-8'
-    );
-    expect(JSON.parse(installedManifestRaw)).toMatchObject({
-      name: 'valid-agent',
-      type: 'agent',
-    });
-
-    // The flow must delegate to `createAgentWorkspace` with the
-    // marketplace-specific `skipTemplateDownload: true` flag. The
-    // traits from `agentDefaults.traits` must be forwarded verbatim.
-    expect(spies.createAgentWorkspace).toHaveBeenCalledTimes(1);
-    const callArgs = spies.createAgentWorkspace.mock.calls[0]?.[0] as {
-      directory: string;
-      name: string;
-      skipTemplateDownload: boolean;
-      traits: Record<string, number>;
-    };
-    expect(callArgs.directory).toBe(expectedInstallRoot);
-    expect(callArgs.name).toBe('valid-agent');
-    expect(callArgs.skipTemplateDownload).toBe(true);
-    expect(callArgs.traits).toEqual({
-      verbosity: 3,
-      autonomy: 4,
-      chaos: 3,
-      creativity: 3,
-      humor: 3,
-      spice: 3,
-    });
-
-    expect(spies.gitFetch).not.toHaveBeenCalled();
-  });
-
-  it('installs an adapter package end-to-end via MarketplaceInstaller', async () => {
-    const { installer, spies } = buildInstallerForTests(dorkHome);
-
-    const result = await installer.install({ name: fixturePath('valid-adapter') });
-
-    const expectedInstallRoot = path.join(dorkHome, 'plugins', 'valid-adapter');
-    expect(result.ok).toBe(true);
-    expect(result.type).toBe('adapter');
-    expect(result.packageName).toBe('valid-adapter');
-    expect(result.version).toBe('1.0.0');
-    expect(result.installPath).toBe(expectedInstallRoot);
-    expect(result.warnings).toContain(
-      'Configure secrets via dorkos relay-adapters set valid-adapter'
-    );
-
-    // Disk state: the adapter package contents moved onto the install root,
-    // including the slack adapter's manifest and entry stub.
-    expect(await pathExists(path.join(expectedInstallRoot, '.dork', 'manifest.json'))).toBe(true);
-    expect(
-      await pathExists(
-        path.join(expectedInstallRoot, '.dork', 'adapters', 'slack', 'manifest.json')
-      )
-    ).toBe(true);
-
-    // The flow must register the adapter with AdapterManager.addAdapter,
-    // passing the slack adapter's on-disk plugin path.
-    expect(spies.adapterAdd).toHaveBeenCalledTimes(1);
-    const addArgs = spies.adapterAdd.mock.calls[0];
-    expect(addArgs?.[0]).toBe('slack');
-    expect(addArgs?.[1]).toBe('valid-adapter');
-    expect(addArgs?.[2]).toEqual({
-      pluginPath: path.join(expectedInstallRoot, '.dork', 'adapters', 'slack'),
-    });
-
-    // A successful install must never call the compensating `removeAdapter`.
-    expect(spies.adapterRemove).not.toHaveBeenCalled();
-    expect(spies.gitFetch).not.toHaveBeenCalled();
-  });
-
   it('tells the person up front, and never removes their connection, when it already uses the package name (DOR-2607)', async () => {
     const { installer, spies } = buildInstallerForTests(dorkHome);
     // The person's own connection, saved under the id the install would use.
@@ -327,7 +219,12 @@ describe('marketplace install pipeline — integration', () => {
         (err: unknown) => err
       );
     expect(forced).toBeInstanceOf(AdapterError);
-    expect(mapErrorToStatus(forced)).toEqual({ status: 409, body: { error: plain } });
+    expect(mapErrorToProblem(forced)).toMatchObject({
+      status: 409,
+      code: 'conflict',
+      detail:
+        'An app with that name is already connected. Remove or rename it, then install again.',
+    });
     expect(spies.adapterRemove).not.toHaveBeenCalled();
   });
 

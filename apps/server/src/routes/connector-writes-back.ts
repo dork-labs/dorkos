@@ -11,7 +11,6 @@
  * @module routes/connector-writes-back
  */
 import { Hono, type Context } from 'hono';
-import type { Db } from '@dorkos/db';
 import {
   ConnectorWritesBackChangeRequestSchema,
   ConnectorWritesBackChangeSchema,
@@ -19,20 +18,19 @@ import {
 } from '@dorkos/shared/connector-exclusion-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { readJsonBody, validationProblem } from '@dorkos/http-kit';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { readActivityActor } from '../services/activity/activity-actor.js';
 import {
-  readWritesBack,
-  setWritesBack,
   WritesBackConnectionNotFoundError,
   WritesBackUnsupportedAppError,
+  type WritesBackStore,
 } from '../services/connectors/access/writes-back-store.js';
 import {
   everyAgentActivityLink,
   serviceName,
   type EveryAgentActivitySink,
 } from '../services/connectors/every-agent-activity.js';
-import type { ConnectorOwnerAuthority } from '../services/connectors/principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../services/core/connections-lease/index.js';
 import {
   resolveConnectorOperator,
   type ConnectorOwnerBoundaryDeps,
@@ -45,8 +43,8 @@ export const WRITES_BACK_CHANGED_EVENT = 'connectors.writes_back_changed';
 
 /** What the writes-back routes read. */
 export interface ConnectorWritesBackRouterDeps extends ConnectorOwnerBoundaryDeps {
-  /** The connector database. */
-  readonly db: Db;
+  /** The person's writes-back switch. */
+  readonly store: WritesBackStore;
   /** The Activity trail; absent in a process that has none. */
   readonly activity?: EveryAgentActivitySink;
   /** Injectable clock. */
@@ -56,7 +54,7 @@ export interface ConnectorWritesBackRouterDeps extends ConnectorOwnerBoundaryDep
 /**
  * Build the writes-back routes, for mounting under `/api/connectors`.
  *
- * @param deps - The owner boundary, the database and the Activity trail.
+ * @param deps - The owner boundary, the switch's store and the Activity trail.
  * @returns The routes.
  */
 export function createConnectorWritesBackRoutes(deps: ConnectorWritesBackRouterDeps): Hono<ApiEnv> {
@@ -67,7 +65,9 @@ export function createConnectorWritesBackRoutes(deps: ConnectorWritesBackRouterD
     if (owner instanceof Response) return owner;
     try {
       return c.json(
-        ConnectorWritesBackSchema.parse(readWritesBack(deps.db, owner, c.req.param('connectionId')))
+        ConnectorWritesBackSchema.parse(
+          deps.store.readWritesBack(owner, c.req.param('connectionId'))
+        )
       );
     } catch (error) {
       return notFoundOr(c, error);
@@ -85,7 +85,7 @@ export function createConnectorWritesBackRoutes(deps: ConnectorWritesBackRouterD
     if (!on) return change(c, owner, connectionId, false);
     // An app whose writes can be sends is refused before anyone is asked to confirm (DOR-4794).
     try {
-      if (!readWritesBack(deps.db, owner, connectionId).supported) {
+      if (!deps.store.readWritesBack(owner, connectionId).supported) {
         return notFoundOr(c, new WritesBackUnsupportedAppError());
       }
     } catch (error) {
@@ -109,8 +109,7 @@ export function createConnectorWritesBackRoutes(deps: ConnectorWritesBackRouterD
     on: boolean
   ): Promise<Response> {
     try {
-      const { change: done, connection } = setWritesBack(
-        deps.db,
+      const { change: done, connection } = deps.store.setWritesBack(
         owner,
         connectionId,
         on,
@@ -142,15 +141,19 @@ export function createConnectorWritesBackRoutes(deps: ConnectorWritesBackRouterD
 }
 
 /**
- * A missing or someone else's connection answers 404, an app the switch isn't offered for 422;
- * anything else is thrown on.
+ * A missing or someone else's connection answers `404 not_found`, an app the
+ * switch isn't offered for `422 app_not_supported`; anything else is thrown on.
  */
 function notFoundOr(c: Context<ApiEnv>, error: unknown): Response {
   if (error instanceof WritesBackConnectionNotFoundError) {
-    return c.json({ error: error.message, code: error.code }, 404);
+    return problem(c, 'not_found', {
+      detail: 'That app isn’t connected anymore. Pick it again from the list.',
+    });
   }
   if (error instanceof WritesBackUnsupportedAppError) {
-    return c.json({ error: error.message, code: error.code }, 422);
+    return problem(c, 'app_not_supported', {
+      detail: 'Agents always ask before writing to this app. Its changes reach other people.',
+    });
   }
   throw error;
 }

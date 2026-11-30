@@ -4,8 +4,11 @@
  * Musts 2 and 3). Mounted inside `routes/session-relay.ts`, so the whole group
  * answers the `/api` 404 on a hub and while the experiment is off.
  *
- * - `GET /`: the pinned approve page and passkeys, labels and dates only,
- *   never key material. The person at this computer only.
+ * The list itself (`GET /`) is the mount's `session-relay.passkeys`
+ * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
+ * `/start` and `/finish` stay here as a WebAuthn ceremony, a challenge and its
+ * answer (`http/hand-routes/allowlist.ts`, `sign-in-handshake`).
+ *
  * - `POST /start`: the person at this computer, with the owner's password, on
  *   a linked computer. Writes an enrol statement
  *   (`services/core/session-relay/passkeys/passkey-enrolment.ts`) and answers the
@@ -46,7 +49,7 @@
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import {
   SessionRelayPasskeyFinishBodySchema,
   SessionRelayPasskeyRemoveBodySchema,
@@ -54,13 +57,13 @@ import {
   type SessionRelayPasskeyList,
 } from '@dorkos/shared/session-relay-link';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody } from '@dorkos/http-kit';
+import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { classifyRequest } from '../lib/request-classifier.js';
 import { currentServerRole } from '../lib/server-role.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/approval-wording.js';
-import { errorBody } from '../lib/route-utils.js';
 import { recordAudit } from '../services/audit/audit-trail.js';
 import {
   ApprovalKeyStoreError,
@@ -145,6 +148,8 @@ export interface SessionRelayBars {
   ) => Promise<Response | undefined>;
   /** The stored pin. */
   readPin: () => RelayPin | null;
+  /** The group's own `/api` 404 on a hub or with the experiment off, run first by every route. */
+  on: MiddlewareHandler<ApiEnv>;
 }
 
 /** `/finish` from anywhere but a direct loopback caller. */
@@ -153,8 +158,17 @@ const NOT_HERE = 'Add the passkey on the computer DorkOS runs on.';
 /** `/finish` from anything but the return page's own script. */
 const WRONG_PAGE = 'Add the passkey from the page this computer opened. Start again in Settings.';
 
-/** Code for every refusal on these routes but the two bars'. */
-export const SESSION_RELAY_PASSKEY_CODE = 'SESSION_RELAY_PASSKEY';
+/** The status a passkey refusal answers with. */
+type PasskeyRefusalStatus = 400 | 404 | 409 | 410 | 500;
+
+/** The code each refusal status answers with. */
+const CODE_BY_STATUS: Record<PasskeyRefusalStatus, ProblemCode> = {
+  400: 'invalid_request',
+  404: 'not_found',
+  409: 'conflict',
+  410: 'expired',
+  500: 'internal_error',
+};
 
 const START_REFUSALS: Record<EnrolStartRefusal, { status: 400 | 409 | 500; error: string }> = {
   'bad-origin': { status: 400, error: 'That approve page isn’t a valid https address.' },
@@ -237,15 +251,10 @@ export function createSessionRelayPasskeyRoutes(
   bars: SessionRelayBars
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
-  const refuse = (c: Context<ApiEnv>, status: 400 | 404 | 409 | 410 | 500, error: string) =>
-    c.json(errorBody(error, SESSION_RELAY_PASSKEY_CODE), status);
+  const refuse = (c: Context<ApiEnv>, status: PasskeyRefusalStatus, detail: string) =>
+    problem(c, CODE_BY_STATUS[status], { detail });
 
-  router.get(
-    '/',
-    (c) => bars.refusePerson(c) ?? c.json(listOf(deps.readKeys(), deps.keysUnreadable()))
-  );
-
-  router.post('/start', async (c) => {
+  router.post('/start', bars.on, async (c) => {
     const personRefusal = bars.refusePerson(c);
     if (personRefusal) return personRefusal;
     const parsed = SessionRelayPasskeyStartBodySchema.safeParse(readJsonBody(c));
@@ -298,7 +307,7 @@ export function createSessionRelayPasskeyRoutes(
     });
   });
 
-  router.post('/finish', async (c) => {
+  router.post('/finish', bars.on, async (c) => {
     // No session here (see the module doc): the strict loopback bar instead.
     const facts = honoRequestFacts(c);
     if (
@@ -306,7 +315,7 @@ export function createSessionRelayPasskeyRoutes(
       presentsAgentIdentity(facts) ||
       facts.headers[APPROVAL_TOKEN_HEADER] !== undefined
     ) {
-      return c.json(errorBody(NOT_HERE, SESSION_RELAY_PASSKEY_CODE), 403);
+      return problem(c, 'operator_only', { detail: NOT_HERE });
     }
     const expectedOrigin = deps.enrolment.returnOrigin();
     if (
@@ -317,7 +326,7 @@ export function createSessionRelayPasskeyRoutes(
       // Not the return page's own script: the statement is used up all the same.
       deps.enrolment.cancel();
       audit('add', 'create', 'Refused a passkey for approvals from the web', 'refused', 'origin');
-      return c.json(errorBody(WRONG_PAGE, SESSION_RELAY_PASSKEY_CODE), 403);
+      return problem(c, 'forbidden', { detail: WRONG_PAGE });
     }
     const parsed = SessionRelayPasskeyFinishBodySchema.safeParse(readJsonBody(c));
     // An unreadable body still uses up the live statement: each is tried once.
@@ -355,7 +364,7 @@ export function createSessionRelayPasskeyRoutes(
   });
 
   // A damaged keys file, which cannot be read to remove one key from it.
-  router.delete('/', async (c) => {
+  router.delete('/', bars.on, async (c) => {
     const personRefusal = bars.refusePerson(c);
     if (personRefusal) return personRefusal;
     const parsed = SessionRelayPasskeyRemoveBodySchema.safeParse(readJsonBody(c) ?? {});
@@ -370,7 +379,7 @@ export function createSessionRelayPasskeyRoutes(
     return c.json(listOf(deps.readKeys(), false));
   });
 
-  router.delete('/:credentialId', async (c) => {
+  router.delete('/:credentialId', bars.on, async (c) => {
     const personRefusal = bars.refusePerson(c);
     if (personRefusal) return personRefusal;
     const parsed = SessionRelayPasskeyRemoveBodySchema.safeParse(readJsonBody(c) ?? {});

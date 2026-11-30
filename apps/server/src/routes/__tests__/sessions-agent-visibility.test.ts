@@ -87,10 +87,40 @@ import {
 } from '../../services/session/message-queue-store.js';
 import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
 import { recordDispatchStart } from '../../services/observability/dispatch-buffers.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { diffDomain } from '../../services/diff/diff-capabilities.js';
+import {
+  computerReadsDomains,
+  setComputerReader,
+} from '../../services/core/runtime-doors/computer-read-capabilities.js';
+import { computerReader } from '../runtime-settings-reader.js';
+import { sessionReadsDomain } from '../../services/core/self-description/dorkos-registry.js';
+import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
+
+// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
+// refuses every path and turn code knows no Claude transcript.
+registerClaudeCodeFacts();
 
 const admission = new MainRequestAdmission();
-// Routed as the running server routes: the diff routes answer from Hono.
-const server = listeningServer(composedListener(admission));
+// One chat's debug spine is a capability the mount serves, read through boot's reader (DOR-4978).
+setComputerReader(computerReader());
+/** The session routes' deps; the `/recent` test lends them an agent folder. */
+const sessionDeps: { meshCore?: never } = {};
+// Routed as the running server routes: the diff routes answer from Hono, and
+// all but the raw bytes are capabilities the mount serves, as are the chat reads.
+const server = listeningServer(
+  composedListener(admission, {
+    capabilities: composeRegistry(
+      [diffDomain, sessionReadsDomain, turnControlDomain, ...computerReadsDomains],
+      {
+        logger: noopLogger,
+      }
+    ),
+    sessions: sessionDeps,
+  })
+);
 
 /** A person's own chat in the app. */
 const PRIVATE = '00000000-0000-4000-8000-0000000000a1';
@@ -154,6 +184,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete sessionDeps.meshCore;
   resetSessionVisibility();
   resetMessageDispatcher();
   setMessageQueueStore(undefined);
@@ -172,7 +203,7 @@ describe('an agent reading sessions', () => {
     const res = await request(server).get(path(PRIVATE)).set(AGENT);
 
     expect(res.status).toBe(404);
-    expect(res.body.code).toBe('SESSION_NOT_FOUND');
+    expect(res.body.code).toBe('session_not_found');
     expect(fakeRuntime.getMessageHistory).not.toHaveBeenCalled();
     expect(fakeRuntime.getSessionTasks).not.toHaveBeenCalled();
   });
@@ -197,6 +228,37 @@ describe('an agent reading sessions', () => {
     const recent = await request(server).get('/api/sessions/recent').set(AGENT);
     expect(recent.status).toBe(200);
     expect(recent.body.sessions.map((s: { id: string }) => s.id)).not.toContain(PRIVATE);
+  });
+
+  it("GET / fills an agent's page past a person's chat, and its cursor works for nobody else", async () => {
+    // Newest first, the private chat first: filtered before the cut, the page still holds one.
+    const newer = { ...sessionRow(PRIVATE), updatedAt: '2026-10-02' };
+    fakeRuntime.listSessions.mockResolvedValue([newer, sessionRow(WORK)]);
+    const page = await request(server).get('/api/sessions?limit=1').set(AGENT);
+    expect(page.body.sessions.map((s: { id: string }) => s.id)).toEqual([WORK]);
+    const owners = await request(server).get('/api/sessions?limit=1');
+    expect(owners.body.sessions.map((s: { id: string }) => s.id)).toEqual([PRIVATE]);
+    const cursor = encodeURIComponent(owners.body.nextCursor);
+    expect((await request(server).get(`/api/sessions?cursor=${cursor}`)).status).toBe(200);
+    expect((await request(server).get(`/api/sessions?cursor=${cursor}`).set(AGENT)).status).toBe(
+      400
+    );
+  });
+
+  it("GET /recent fills an agent's page past a person's chat", async () => {
+    // One agent in the project folder, so `/recent` has a folder to list.
+    sessionDeps.meshCore = {
+      listWithPaths: () => [{ projectPath: '/mock/home/project' }],
+    } as never;
+    const newer = { ...sessionRow(PRIVATE), updatedAt: '2026-10-02', cwd: '/mock/home/project' };
+    fakeRuntime.listSessions.mockResolvedValue([
+      newer,
+      { ...sessionRow(WORK), cwd: '/mock/home/project' },
+    ]);
+    const recent = (headers = {}) =>
+      request(server).get('/api/sessions/recent?limit=1').set(headers);
+    expect((await recent(AGENT)).body.sessions.map((s: { id: string }) => s.id)).toEqual([WORK]);
+    expect((await recent()).body.sessions.map((s: { id: string }) => s.id)).toEqual([PRIVATE]);
   });
 
   it('GET /api/debug/sessions/:id applies the same check', async () => {
@@ -230,7 +292,6 @@ describe('debug lists an agent reads', () => {
 /** The diff routes, each naming its session in the query or body. */
 const diffRoutes = [
   ['get', '/baseline', { path: 'a.ts' }],
-  ['post', '/baseline/advance', { path: 'a.ts' }],
   ['get', '/pending', {}],
   ['get', '/baseline/raw', { path: 'a.png' }],
   ['post', '/revert', { path: 'a.ts' }],
@@ -248,19 +309,29 @@ describe('the diff routes', () => {
     async (verb, tail, extra) => {
       const res = await call(verb, tail, extra, PRIVATE);
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe('SESSION_NOT_FOUND');
+      expect(res.body.code).toBe('session_not_found');
     }
   );
 
   it.each(diffRoutes)('%s %s on agent work passes the check', async (verb, tail, extra) => {
     const res = await call(verb, tail, extra, WORK);
-    expect(res.body.code).not.toBe('SESSION_NOT_FOUND');
+    expect(res.body.code).not.toBe('session_not_found');
   });
+
+  // Marking a file reviewed is a person's mark on any chat, so an agent is
+  // refused before the chat is even looked up.
+  it.each([PRIVATE, WORK])(
+    'post /baseline/advance on %s is person-only to an agent',
+    async (id) => {
+      const res = await call('post', '/baseline/advance', { path: 'a.ts' }, id);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('person_only');
+    }
+  );
 });
 
 /** Every other `/:id` route, reached by the router-level guard. */
 const everyRoute = [
-  ['get', '/queue'],
   ['get', '/chat-messages'],
   ['get', '/settings'],
   ['get', '/runtime-type'],
@@ -269,8 +340,7 @@ const everyRoute = [
   ['get', '/canvas'],
   ['post', '/fork'],
   ['post', '/messages'],
-  ['post', '/interrupt'],
-  ['post', '/approve'],
+  ['post', '/answers'],
   ['patch', ''],
   ['patch', '/queue/m1'],
 ] as const;
@@ -283,7 +353,65 @@ describe('the guard in front of every session route', () => {
       .send({ content: 'hello' });
 
     expect(res.status).toBe(404);
-    expect(res.body.code).toBe('SESSION_NOT_FOUND');
+    expect(res.body.code).toBe('session_not_found');
+  });
+
+  // The reads the mount serves fold the guard in (DOR-4978): the hand route's
+  // refusal, plus a `detail` that repeats its title, as every mount refusal has.
+  it.each([['/settings'], ['/runtime-type']])(
+    'get /:id%s refuses a private chat as a hand route does',
+    async (tail) => {
+      const hand = await request(server).get(`/api/sessions/${PRIVATE}/chat-messages`).set(AGENT);
+      const moved = await request(server).get(`/api/sessions/${PRIVATE}${tail}`).set(AGENT);
+
+      expect(moved.status).toBe(hand.status);
+      expect(moved.body).toEqual({ ...hand.body, detail: hand.body.title });
+    }
+  );
+
+  it.each([['/settings'], ['/runtime-type']])(
+    "get /:id%s refuses an id that is not a chat in the hand route's words",
+    async (tail) => {
+      const hand = await request(server).get('/api/sessions/not-a-chat/chat-messages');
+      const moved = await request(server).get(`/api/sessions/not-a-chat${tail}`);
+
+      expect(moved.status).toBe(400);
+      expect(moved.body).toEqual(hand.body);
+    }
+  );
+
+  // Stopping a chat or a task, and reading its queue, are a person's (DOR-4978): an agent
+  // is refused before the chat is looked up.
+  it.each([
+    ['post', '/interrupt', AGENT],
+    ['post', '/tasks/t1/stop', AGENT],
+    ['get', '/queue', AGENT],
+  ] as const)('%s /:id%s is person_only to %o', async (verb, tail, headers) => {
+    const res = await request(server)[verb](`/api/sessions/${PRIVATE}${tail}`).set(headers);
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('person_only');
+  });
+
+  // A key that isn't one live per-user key gets the gate's one 401 before any route runs,
+  // with login off too (DOR-5313). A live key reads as a program, never the person
+  // (presented-key.integration.test.ts, with a real key).
+  it.each([
+    ['post', '/interrupt'],
+    ['get', '/queue'],
+  ] as const)('%s /:id%s refuses a key DorkOS cannot verify', async (verb, tail) => {
+    const res = await request(server)
+      [verb](`/api/sessions/${PRIVATE}${tail}`)
+      .set({ Authorization: 'Bearer some-key' });
+
+    expect(res.status).toBe(401);
+    expect(fakeRuntime.getSession).not.toHaveBeenCalled();
+  });
+
+  it("lets the app read a person's own chat through the moved reads", async () => {
+    const res = await request(server).get(`/api/sessions/${PRIVATE}/settings`);
+
+    expect(res.status).toBe(200);
   });
 
   // `/limit-history` answers its own 404 for a session that never hit a limit.
@@ -294,7 +422,7 @@ describe('the guard in front of every session route', () => {
       .set(AGENT)
       .send({ content: 'hello' });
 
-    expect(res.body.code).not.toBe('SESSION_NOT_FOUND');
+    expect(res.body.code).not.toBe('session_not_found');
   });
 
   it('lets an agent start a new chat, and not reuse a private id to do it', async () => {
@@ -313,7 +441,7 @@ describe('the guard in front of every session route', () => {
       .set(AGENT)
       // An ordinary project folder: the default one can hold the data folder (DOR-4060).
       .send({ content: 'hello', create: true, cwd: '/mock/home/project' });
-    expect(fresh.body.code).not.toBe('SESSION_NOT_FOUND');
+    expect(fresh.body.code).not.toBe('session_not_found');
     // Its own work, not a person's chat, so it can read what it started.
     expect(vi.mocked(runtimeRegistry.persistSessionRuntime)).toHaveBeenCalledWith(
       NEW,
@@ -348,7 +476,7 @@ describe('a session route nobody listed', () => {
     const res = await probe(PRIVATE, agent);
 
     expect(res.status).toBe(404);
-    expect(((await res.json()) as { code: string }).code).toBe('SESSION_NOT_FOUND');
+    expect(((await res.json()) as { code: string }).code).toBe('session_not_found');
   });
 
   it('lets agent work, the owner and an id that is not a session through', async () => {
@@ -361,7 +489,7 @@ describe('a session route nobody listed', () => {
     const res = await probe(PRIVATE, agent, '/zz-nothing');
 
     expect(res.status).toBe(404);
-    expect(await res.text()).not.toContain('SESSION_NOT_FOUND');
+    expect(await res.text()).not.toContain('session_not_found');
   });
 
   it('runs the guard once per request', async () => {
@@ -382,6 +510,7 @@ describe('the owner reading sessions', () => {
 
   it('lists every session', async () => {
     const list = await request(server).get('/api/sessions');
-    expect(list.body.sessions.map((s: { id: string }) => s.id)).toEqual([PRIVATE, WORK]);
+    // Same activity time: the higher id first, the tie-break a page cursor needs (DOR-4982).
+    expect(list.body.sessions.map((s: { id: string }) => s.id)).toEqual([WORK, PRIVATE]);
   });
 });

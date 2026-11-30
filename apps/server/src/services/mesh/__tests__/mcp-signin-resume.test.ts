@@ -8,20 +8,27 @@
  *
  * - the ENGINE calls the port exactly once, and only for a sign-in that began
  *   inside a session;
- * - the PORT's handler declines quietly when there is nothing it may do.
+ * - the PORT's handler settles the card and saves one wake per flow (spec
+ *   `turns-survive-restarts` §6.3, T7); what the wake does next is the run
+ *   record's (`services/runs/__tests__/wake-chat.test.ts`).
  *
  * @vitest-environment node
  */
 import { createTestDb } from '@dorkos/test-utils/db';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { resetKeyCache } from '@dorkos/shared/extension-secrets';
+import { resetKeyCache } from '../../../lib/secret-store/extension-secrets.js';
 
+import { eq, turnEffects, type Db } from '@dorkos/db';
+import { WAKE_NOT_LATE_MS, WakeRequestSchema, type WakeRequest } from '@dorkos/shared/turn-port';
 import { AgentMcpOAuthService } from '../agent-mcp-oauth-service.js';
-import type { McpSigninConnectedEvent } from '../mcp-signin-resume.js';
+import { resumeAfterMcpSignin, type McpSigninConnectedEvent } from '../mcp-signin-resume.js';
+import { installRunRecord, uninstallRunRecord, wakeChat } from '../../runs/index.js';
+import { disposeProjector, getOrCreateProjector } from '../../session/index.js';
+import { noteTurnHold, setContinuationHoldDb } from '../../core/turn-power/continuation-hold.js';
 
 const AGENT_ID = '01HV7KJZZZ0000000000000000';
 const SERVER = 'granola';
@@ -150,48 +157,6 @@ describe('the connected port', () => {
     ]);
   });
 
-  it('carries the directory the sign-in started in, for a cold resume', async () => {
-    // Recorded at START, because at CALLBACK time the session's projector may be
-    // gone — a restart during the browser round trip is exactly the case this
-    // exists for (DOR-981).
-    const { oauth, pkce, connected } = await buildEngine();
-
-    await signInFully(oauth, pkce, {
-      originSessionId: SESSION_ID,
-      originCwd: '/projects/somewhere-else',
-    });
-
-    expect(connected[0]?.originCwd).toBe('/projects/somewhere-else');
-  });
-
-  it('does not fire for a sessionless sign-in', async () => {
-    // The settings panel, the external `/mcp` server and HTTP all start sign-ins
-    // with no conversation behind them. Resuming "the session" would mean picking
-    // one at random.
-    const { oauth, pkce, connected } = await buildEngine();
-
-    await signInFully(oauth, pkce);
-
-    expect(connected).toEqual([]);
-  });
-
-  it('fires only once when the callback page is reloaded', async () => {
-    // A reloaded callback is a real thing operators do, and a second event here
-    // is a second turn for one sign-in. TWO independent things prevent it — the
-    // already-connected fast path, and the one-shot PKCE verifier — which is why
-    // removing either alone leaves this green. What reddens it is announcing
-    // OUTSIDE the exchange: on the fast path, or a second time around
-    // `markConnected`. Both were tried.
-    const { oauth, pkce, connected } = await buildEngine();
-    const started = await oauth.startSignin(TARGET, { originSessionId: SESSION_ID });
-    pkce.challenge = new URL(started.authorizeUrl!).searchParams.get('code_challenge') ?? '';
-
-    await oauth.handleCallback({ state: started.flowId, code: AUTH_CODE });
-    await oauth.handleCallback({ state: started.flowId, code: AUTH_CODE });
-
-    expect(connected).toHaveLength(1);
-  });
-
   it('fires once when two callbacks race, not once per callback', async () => {
     // The reload test above only exercises the PRE-lock fast path: by the time the
     // second call arrives, the first has finished. Two callbacks landing
@@ -212,304 +177,83 @@ describe('the connected port', () => {
     expect(second).toMatchObject({ connected: true, serverName: SERVER });
     expect(connected).toHaveLength(1);
   });
-
-  it('does not fire when the sign-in failed', async () => {
-    const { oauth, pkce, connected } = await buildEngine();
-    const started = await oauth.startSignin(TARGET, { originSessionId: SESSION_ID });
-    pkce.challenge = new URL(started.authorizeUrl!).searchParams.get('code_challenge') ?? '';
-
-    const cb = await oauth.handleCallback({ state: started.flowId, error: 'access_denied' });
-
-    expect(cb.connected).toBe(false);
-    expect(connected).toEqual([]);
-  });
-
-  it('still resumes when the tool count cannot be taken', async () => {
-    // The count is the payoff, never a gate: the sign-in DID succeed, and
-    // withholding the resume over a second round trip is the more damaging lie.
-    const dorkHome = await fs.mkdtemp(path.join(os.tmpdir(), 'mcp-resume-home-'));
-    tempDirs.push(dorkHome);
-    const pkce = { challenge: '' };
-    const connected: McpSigninConnectedEvent[] = [];
-    const oauth = new AgentMcpOAuthService({
-      dorkHome,
-      callbackBaseUrl: 'http://127.0.0.1:4242',
-      fetchImpl: mockOAuthFetch(pkce),
-      cache: { scheduler: inertScheduler },
-      logger: { warn: () => {} },
-      probe: async () => {
-        throw new Error('the server hung up');
-      },
-      onSigninConnected: (event) => connected.push(event),
-    });
-
-    await signInFully(oauth, pkce, { originSessionId: SESSION_ID });
-
-    expect(connected).toHaveLength(1);
-    expect(connected[0]).toMatchObject({ sessionId: SESSION_ID });
-    expect(connected[0].toolCount).toBeUndefined();
-  });
-
-  it('survives a port that throws — the browser still sees success', async () => {
-    // The caller is the loopback callback the operator's browser is waiting on.
-    // A resume that cannot start must not turn their "you can close this tab"
-    // page into an error.
-    const dorkHome = await fs.mkdtemp(path.join(os.tmpdir(), 'mcp-resume-home-'));
-    tempDirs.push(dorkHome);
-    const pkce = { challenge: '' };
-    const oauth = new AgentMcpOAuthService({
-      dorkHome,
-      callbackBaseUrl: 'http://127.0.0.1:4242',
-      fetchImpl: mockOAuthFetch(pkce),
-      cache: { scheduler: inertScheduler },
-      logger: { warn: () => {} },
-      probe: async () => ({ ok: true, toolCount: 7 }),
-      onSigninConnected: () => {
-        throw new Error('the session exploded');
-      },
-    });
-
-    const started = await oauth.startSignin(TARGET, { originSessionId: SESSION_ID });
-    pkce.challenge = new URL(started.authorizeUrl!).searchParams.get('code_challenge') ?? '';
-
-    await expect(
-      oauth.handleCallback({ state: started.flowId, code: AUTH_CODE })
-    ).resolves.toMatchObject({ connected: true, serverName: SERVER });
-    expect((await oauth.pollSignin(started.flowId)).status).toBe('connected');
-  });
 });
 
 describe('resumeAfterMcpSignin', () => {
-  /** The directory the session's own projector reports — NOT the server default. */
+  /** The directory the sign-in recorded when it started — NOT the server default. */
   const SESSION_CWD = '/projects/somewhere-else';
+  const NOW = Date.parse('2026-11-28T09:00:00.000Z');
 
   const EVENT: McpSigninConnectedEvent = {
     agentId: AGENT_ID,
     serverName: SERVER,
     sessionId: SESSION_ID,
     flowId: 'flow-1',
+    originCwd: SESSION_CWD,
     toolCount: 7,
   };
 
-  /** Load the module under a fresh set of session/runtime/logger mocks. */
-  async function loadWithMocks(options: {
-    accepted: boolean;
-    hasSession?: boolean;
-    ingest?: (event: unknown) => void;
-  }) {
-    vi.resetModules();
-    const dispatchMessage = vi.fn().mockResolvedValue({ accepted: options.accepted });
-    // The logger is how "declined quietly" is told apart from "blew up and was
-    // swallowed": this module never rejects, so without watching which LEVEL it
-    // logged at, a throw on the busy path is indistinguishable from the intended
-    // no-op.
-    const warn = vi.fn();
-    const info = vi.fn();
-    vi.doMock('../../../lib/logger.js', () => ({ logger: { warn, info } }));
-    const getSession = vi.fn(async () => ({ id: SESSION_ID }));
-    const runtime = {
-      hasSession: () => options.hasSession ?? true,
-      getSession,
-      getCapabilities: () => ({ logBackedHistory: false }),
-      acquireLock: vi.fn(),
-      releaseLock: vi.fn(),
-      sendMessage: vi.fn(),
-      interruptQuery: vi.fn(),
-      getInternalSessionId: vi.fn(),
-    };
-    vi.doMock('../../core/runtime-registry.js', () => ({
-      runtimeRegistry: { resolveForSession: async () => runtime },
-    }));
-    const getOrCreateProjector = vi.fn((_id: string, _cwd?: string) => ({ cwd: SESSION_CWD }));
-    vi.doMock('../../session/index.js', () => ({
-      dispatchMessage,
-      getOrCreateProjector,
-      peekProjector: () => ({ cwd: SESSION_CWD, ingest: options.ingest ?? (() => {}) }),
-      persistenceModeFor: () => 'record',
-    }));
-    const { resumeAfterMcpSignin } = await import('../mcp-signin-resume.js');
-    return { resumeAfterMcpSignin, dispatchMessage, getOrCreateProjector, runtime, warn, info };
+  let db: Db;
+
+  /** Every wake saved, by key, with its parsed request. */
+  function wakes(): { key: string; wake: WakeRequest }[] {
+    return db
+      .select()
+      .from(turnEffects)
+      .where(eq(turnEffects.kind, 'wake_chat'))
+      .all()
+      .map((row) => ({ key: row.key, wake: WakeRequestSchema.parse(JSON.parse(row.payloadJson)) }));
   }
 
+  beforeEach(() => {
+    db = createTestDb();
+    installRunRecord(db, { epoch: '01BOOTEPOCHSIGNIN000000000' });
+  });
+
   afterEach(() => {
-    vi.doUnmock('../../core/runtime-registry.js');
-    vi.doUnmock('../../session/index.js');
-    vi.doUnmock('../../../lib/logger.js');
-    vi.resetModules();
+    uninstallRunRecord();
+    setContinuationHoldDb(undefined);
+    disposeProjector(SESSION_ID);
   });
 
-  it('holds the nudge to the runtime default when the chat’s latest turn was held (DOR-3037)', async () => {
-    const { resumeAfterMcpSignin, dispatchMessage } = await loadWithMocks({ accepted: true });
-    const hold = await import('../../core/turn-power/continuation-hold.js');
-    hold.setContinuationHoldDb(createTestDb());
-    try {
-      hold.noteTurnHold(SESSION_ID, true);
-      await resumeAfterMcpSignin(EVENT);
-      expect(dispatchMessage.mock.calls[0][0].permissionCeiling).toBe('runtime-default');
-      hold.noteTurnHold(SESSION_ID, false);
-      await resumeAfterMcpSignin({ ...EVENT, flowId: 'flow-2' });
-      expect(dispatchMessage.mock.calls[1][0].permissionCeiling).toBeUndefined();
-    } finally {
-      hold.setContinuationHoldDb(undefined);
-    }
-  });
+  it('settles the session’s card, then saves one wake for the flow that must not run late', () => {
+    const ingest = vi.spyOn(getOrCreateProjector(SESSION_ID, SESSION_CWD), 'ingest');
 
-  it('settles the session’s card into a receipt, then resumes the agent', async () => {
-    const ingested: unknown[] = [];
-    const { resumeAfterMcpSignin, dispatchMessage } = await loadWithMocks({
-      accepted: true,
-      ingest: (event) => ingested.push(event),
+    resumeAfterMcpSignin(EVENT, wakeChat, NOW);
+    resumeAfterMcpSignin(EVENT, wakeChat, NOW);
+
+    expect(ingest.mock.calls[0]![0]).toEqual({
+      type: 'mcp_signin_resolved',
+      flowId: 'flow-1',
+      outcome: 'connected',
+      toolCount: 7,
     });
-
-    await resumeAfterMcpSignin(EVENT);
-
-    expect(ingested).toEqual([
-      { type: 'mcp_signin_resolved', flowId: 'flow-1', outcome: 'connected', toolCount: 7 },
-    ]);
-    expect(dispatchMessage).toHaveBeenCalledTimes(1);
-    const content = dispatchMessage.mock.calls[0][0].content as string;
-    expect(dispatchMessage.mock.calls[0][0].turnStarter).toBe('agent');
+    const [saved, ...more] = wakes();
+    expect(more, 'one flow, one resume').toEqual([]);
+    expect(saved!.key).toBe('wake:signin:flow-1');
+    expect(saved!.wake.start).toMatchObject({
+      sessionId: SESSION_ID,
+      // The flow's own directory: a restart empties the projector registry (DOR-981).
+      cwd: SESSION_CWD,
+      origin: { kind: 'resume' },
+      // `whenBusy: 'refuse'` became a deadline: a busy chat is waited for, briefly.
+      notAfter: NOW + WAKE_NOT_LATE_MS,
+    });
+    expect(saved!.wake.onlyIfChatExists).toEqual({ cwd: SESSION_CWD });
+    const { content } = saved!.wake.start;
     expect(content).toContain('Continue the task');
     expect(content).toContain('Do not describe or narrate');
     expect(content).toContain(SERVER);
   });
 
-  it('runs the turn in the SESSION’s directory, not the server default', async () => {
-    // Every hop that takes a cwd has to be given one. A turn triggered without it
-    // cold-starts a map-less session against the default root — the wrong
-    // checkout, silently — which is the same bug `/ui-action` threads its request
-    // cwd to avoid. The mocks deliberately report a directory that is NOT the
-    // default, so a dropped hop cannot pass by coincidence.
-    const { resumeAfterMcpSignin, dispatchMessage, getOrCreateProjector, runtime } =
-      await loadWithMocks({ accepted: true, hasSession: false });
-
-    await resumeAfterMcpSignin(EVENT);
-
-    // The storage probe that decides whether there is anything to resume…
-    expect(runtime.getSession).toHaveBeenCalledWith(SESSION_CWD, SESSION_ID);
-    // …the projector the turn is flushed through…
-    expect(getOrCreateProjector.mock.calls[0][1]).toBe(SESSION_CWD);
-    // …and the trigger itself.
-    expect(dispatchMessage.mock.calls[0][0].cwd).toBe(SESSION_CWD);
-  });
-
-  it('settles quietly when the session is locked — one attempt, no fault', async () => {
-    // A lock means a turn is already running, usually the agent doing the very
-    // work this would ask for. The server's tools inject on its next turn anyway,
-    // so this is a note, not a failure — and it is tried exactly once.
-    const { resumeAfterMcpSignin, dispatchMessage, warn, info } = await loadWithMocks({
-      accepted: false,
-    });
-
-    await expect(resumeAfterMcpSignin(EVENT)).resolves.toBeUndefined();
-
-    expect(dispatchMessage).toHaveBeenCalledTimes(1);
-    // Declined, not faulted: this module swallows everything it catches, so the
-    // LEVEL is the only thing that tells the two apart.
-    expect(warn).not.toHaveBeenCalled();
-    expect(info).toHaveBeenCalledTimes(1);
-    expect(String(info.mock.calls[0][0])).toContain('busy');
-  });
-
-  it('reports a genuine failure as a warning rather than as a polite decline', async () => {
-    // The counterpart that makes the assertion above mean something: a path that
-    // really did break must NOT read the same as a busy session. Both are
-    // swallowed — only the level distinguishes them.
-    const { resumeAfterMcpSignin, dispatchMessage, warn, info } = await loadWithMocks({
-      accepted: true,
-    });
-    dispatchMessage.mockRejectedValue(new Error('boom'));
-
-    await expect(resumeAfterMcpSignin(EVENT)).resolves.toBeUndefined();
-
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(info).not.toHaveBeenCalled();
-  });
-
-  it('runs in the FLOW’s directory when the projector is gone (a restart)', async () => {
-    // The case the previous test cannot reach. A sign-in outlives a restart
-    // routinely — a person can spend minutes in a browser — and the projector,
-    // which is what used to answer "where does this session live?", does not.
-    // Falling back to the server default cold-started the resume against the
-    // wrong checkout, silently, for every session rooted anywhere else (DOR-981).
-    vi.resetModules();
-    const FLOW_CWD = '/projects/recorded-at-signin';
-    const dispatchMessage = vi.fn().mockResolvedValue({ accepted: true });
-    const getSession = vi.fn(async () => ({ id: SESSION_ID }));
-    vi.doMock('../../../lib/logger.js', () => ({ logger: { warn: vi.fn(), info: vi.fn() } }));
-    vi.doMock('../../core/runtime-registry.js', () => ({
-      runtimeRegistry: {
-        resolveForSession: async () => ({
-          hasSession: () => false,
-          getSession,
-          getCapabilities: () => ({ logBackedHistory: false }),
-          acquireLock: vi.fn(),
-          releaseLock: vi.fn(),
-          sendMessage: vi.fn(),
-          interruptQuery: vi.fn(),
-          getInternalSessionId: vi.fn(),
-        }),
-      },
-    }));
-    const getOrCreateProjector = vi.fn((_id: string, _cwd?: string) => ({ cwd: '' }));
-    vi.doMock('../../session/index.js', () => ({
-      dispatchMessage,
-      getOrCreateProjector,
-      // No projector at all — the restart took it with the rest of the map.
-      peekProjector: () => undefined,
-      persistenceModeFor: () => 'record',
-    }));
-    const { resumeAfterMcpSignin } = await import('../mcp-signin-resume.js');
-
-    await resumeAfterMcpSignin({ ...EVENT, originCwd: FLOW_CWD });
-
-    // Every hop that takes a cwd gets the flow's, not `DEFAULT_CWD`.
-    expect(getSession).toHaveBeenCalledWith(FLOW_CWD, SESSION_ID);
-    expect(getOrCreateProjector.mock.calls[0]![1]).toBe(FLOW_CWD);
-    expect(dispatchMessage.mock.calls[0]![0].cwd).toBe(FLOW_CWD);
-  });
-
-  it('does not resume a session that no longer exists anywhere', async () => {
-    vi.resetModules();
-    const dispatchMessage = vi.fn().mockResolvedValue({ accepted: true });
-    vi.doMock('../../core/runtime-registry.js', () => ({
-      runtimeRegistry: {
-        resolveForSession: async () => ({
-          hasSession: () => false,
-          getSession: async () => undefined,
-          getCapabilities: () => ({ logBackedHistory: false }),
-        }),
-      },
-    }));
-    vi.doMock('../../session/index.js', () => ({
-      dispatchMessage,
-      getOrCreateProjector: () => ({ cwd: '/projects/test' }),
-      peekProjector: () => undefined,
-      persistenceModeFor: () => 'record',
-    }));
-    const { resumeAfterMcpSignin } = await import('../mcp-signin-resume.js');
-
-    await expect(resumeAfterMcpSignin(EVENT)).resolves.toBeUndefined();
-    expect(dispatchMessage).not.toHaveBeenCalled();
-  });
-
-  it('never rejects when the runtime itself throws', async () => {
-    vi.resetModules();
-    vi.doMock('../../core/runtime-registry.js', () => ({
-      runtimeRegistry: {
-        resolveForSession: async () => {
-          throw new Error('no runtime for you');
-        },
-      },
-    }));
-    vi.doMock('../../session/index.js', () => ({
-      dispatchMessage: vi.fn(),
-      getOrCreateProjector: () => ({ cwd: '/projects/test' }),
-      peekProjector: () => undefined,
-      persistenceModeFor: () => 'record',
-    }));
-    const { resumeAfterMcpSignin } = await import('../mcp-signin-resume.js');
-
-    await expect(resumeAfterMcpSignin(EVENT)).resolves.toBeUndefined();
+  it('holds the nudge to the runtime default when the chat’s latest turn was held (DOR-3037)', () => {
+    setContinuationHoldDb(createTestDb());
+    noteTurnHold(SESSION_ID, true);
+    resumeAfterMcpSignin(EVENT, wakeChat, NOW);
+    noteTurnHold(SESSION_ID, false);
+    resumeAfterMcpSignin({ ...EVENT, flowId: 'flow-2' }, wakeChat, NOW);
+    const [held, free] = wakes().map(({ wake }) => wake.start);
+    expect(held).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
+    expect(free!.permissionCeiling).toBeUndefined();
   });
 });

@@ -12,7 +12,6 @@
  */
 import { createAccountSigninRoutes } from './account-signin.js';
 import { Hono, type Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import type { RuntimeProvisionProgress, RuntimeProvisionResult } from '@dorkos/shared/transport';
 import { provisionOpenCode } from '../services/runtimes/opencode/providers/provision.js';
@@ -21,8 +20,6 @@ import { provisionClaudeCode } from '../services/runtimes/claude-code/tooling/pr
 import {
   storeRuntimeCredential,
   storeProviderCredential,
-  readOpenCodeDirectSetup,
-  readRuntimeKeyStatus,
   checkProviderCredential,
   checkRuntimeCredential,
 } from '../services/runtimes/connect/credentials.js';
@@ -35,7 +32,7 @@ import {
   storeOpenRouterKeyReference,
   OpenRouterError,
 } from '../services/runtimes/opencode/providers/openrouter.js';
-import { OLLAMA_TAG_PATTERN } from '@dorkos/shared/runtime-connect';
+import { OllamaPullRequestSchema } from '../services/core/openapi/served-streams-openapi.js';
 import { detectOllama, pullOllamaModel } from '../services/runtimes/opencode/providers/ollama.js';
 import {
   provisionOllama,
@@ -46,33 +43,21 @@ import {
   assessOllamaModels,
   DEFAULT_OLLAMA_MODEL_ID,
 } from '../services/runtimes/opencode/providers/ollama-catalog.js';
-import {
-  DismissFoundFolderRequestSchema,
-  LEDGER_RUNTIMES,
-  type LedgerRuntime,
-} from '@dorkos/shared/account-usage';
-import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
+import { DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import {
   AccountUsageUnavailableError,
   probeAccount,
   UnknownAccountError,
 } from '../services/runtimes/claude-code/accounts/account-probe.js';
-import {
-  findUnregisteredClaudeFolders,
-  planDismissFoundFolder,
-} from '../services/runtimes/claude-code/accounts/found-claude-folders.js';
+import { planDismissFoundFolder } from '../services/runtimes/claude-code/accounts/found-claude-folders.js';
 import { configManager } from '../services/core/config-manager.js';
-import {
-  OPERATOR_ONLY_CONFIG_CODE,
-  OPERATOR_ONLY_CONFIG_ERROR,
-} from '../services/core/operator/config-write-policy.js';
 import { logConfigWrite } from '../services/core/operator/config-write.js';
 import { logger } from '../lib/logger.js';
 import { readCallerAuthority, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
 import { trustedCaller } from '../services/core/capabilities/index.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { respondWithSignInLanding } from '../http/sign-in-landing-response.js';
 import type { SignInFailureReason } from '@dorkos/shared/sign-in-landing';
@@ -80,6 +65,7 @@ import { readQuery } from '../http/request-query.js';
 import { mountAccountEligibilityRoutes } from './runtimes-account-eligibility.js';
 import { mountAgentsMayPickRoute } from './runtimes-account-agents-may-pick.js';
 import {
+  connectErrorProblem,
   refuseNonLocalProvisioning,
   holdCredentialSave,
   refuseCredentialChange,
@@ -109,11 +95,6 @@ const CheckProviderBodySchema = z.object({
 });
 /** A runtime key to TRY: omitted means "try the key that is already saved". */
 const CheckSecretBodySchema = z.object({ secret: z.string().min(1).optional() });
-const OllamaPullBodySchema = z.object({
-  // Any syntactically valid Ollama tag — DorkOS pulls what you name, curated or
-  // not (spec §3). The regex only rejects malformed input, never uncurated tags.
-  model: z.string().min(1).regex(OLLAMA_TAG_PATTERN).optional(),
-});
 
 /** A runtime's on-demand provisioning function (streams progress, resolves to a result). */
 type ProvisionFn = (
@@ -213,7 +194,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
     if (refused) return refused;
     const parsed = OpenRouterKeyBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
-      return c.json({ ok: false, error: 'An OpenRouter key is required.' }, 400);
+      return validationProblem(c, parsed.error, { detail: 'An OpenRouter key is required.' });
     }
     const { key } = parsed.data;
     // The same kind of key as a provider's: it chooses whose account every prompt
@@ -230,21 +211,22 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
           // Invalid key / unreachable OpenRouter are expected outcomes — return an
           // honest result, not an exception. Never surface the key.
           if (err instanceof OpenRouterError) {
+            // eslint-disable-next-line problem-only/no-error-body -- a 200 with `ok: false` is a result, not an error answer.
             return c.json({ ok: false, error: err.message });
           }
           logger.error('[Runtimes] OpenRouter key store failed unexpectedly');
-          return c.json({ ok: false, error: 'Could not save the OpenRouter key.' }, 500);
+          return problem(c, 'internal_error', { detail: 'Could not save the OpenRouter key.' });
         }
       },
     });
   });
 
   /**
-   * POST /api/runtimes/opencode/openrouter/oauth/start — begin OAuth-PKCE. Mints
+   * POST /api/runtimes/opencode/openrouter/oauth-flows — begin OAuth-PKCE. Mints
    * a verifier + state (verifier stays server-side) and returns the authorize URL
    * (with a loopback callback embedding the state) plus the state to poll.
    */
-  router.post('/opencode/openrouter/oauth/start', (c) => {
+  router.post('/opencode/openrouter/oauth-flows', (c) => {
     const refused = refuseCredentialChange(c);
     if (refused) return refused;
     const callbackBase = openRouterCallbackBase(c);
@@ -296,17 +278,8 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
     });
   });
 
-  /**
-   * GET /api/runtimes/opencode/openrouter/oauth/status — poll an in-flight flow's
-   * status by `state` (the client polls after opening the authorize URL).
-   */
-  router.get('/opencode/openrouter/oauth/status', (c) => {
-    const refused = refuseNonLoopback(c);
-    if (refused) return refused;
-    const query = readQuery(c);
-    const state = typeof query.state === 'string' ? query.state : '';
-    return c.json(openRouterOAuthStore.status(state));
-  });
+  // GET /api/runtimes/opencode/openrouter/oauth/status is a capability the mount
+  // serves (`services/core/runtime-doors/computer-read-capabilities.ts`, DOR-4978).
 
   // --- Ollama (OpenCode Local) -----------------------------------------------
 
@@ -353,9 +326,11 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
     const refused = refuseNonLoopback(c);
     if (refused) return refused;
 
-    const parsed = OllamaPullBodySchema.safeParse(readJsonBody(c));
+    const parsed = OllamaPullRequestSchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
-      return c.json({ error: 'That is not a valid Ollama model name.' }, 400);
+      return validationProblem(c, parsed.error, {
+        detail: 'That is not a valid Ollama model name.',
+      });
     }
     const model = parsed.data.model ?? DEFAULT_OLLAMA_MODEL_ID;
 
@@ -388,26 +363,6 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
   });
 
   /**
-   * GET /api/runtimes/opencode/provider — what the "your own key" form should show
-   * when it is reopened: the saved service, its base URL, and whether a key is
-   * already saved (last FOUR characters only, never more). Loopback-only.
-   *
-   * Reopening that form used to show three empty fields, which reads as "nothing
-   * is saved" even when something was (DOR-2123, report FB-48).
-   */
-  router.get('/opencode/provider', async (c) => {
-    const refused = refuseNonLoopback(c);
-    if (refused) return refused;
-    try {
-      return c.json(await readOpenCodeDirectSetup());
-    } catch {
-      // Never surface a store/config failure's detail — it can carry a path.
-      logger.error('[Runtimes] Reading the saved key setup failed unexpectedly');
-      return c.json({ error: 'Could not read your saved settings.' }, 500);
-    }
-  });
-
-  /**
    * POST /api/runtimes/opencode/provider/credential/check — try a key against the
    * service it belongs to and save NOTHING. Backs the Test button, and runs the
    * same check a save runs. An omitted `secret` tries the key already saved for
@@ -422,7 +377,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
     if (refused) return refused;
     const parsed = CheckProviderBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
     if (!parsed.success) {
-      return c.json({ error: 'A provider id is required.' }, 400);
+      return validationProblem(c, parsed.error, { detail: 'Name the service the key is for.' });
     }
     try {
       const result = await checkProviderCredential({
@@ -432,11 +387,9 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
       });
       return c.json(result);
     } catch (err) {
-      if (err instanceof ConnectError) {
-        return c.json({ error: err.message }, err.status as ContentfulStatusCode);
-      }
+      if (err instanceof ConnectError) return connectErrorProblem(c, err);
       logger.error('[Runtimes] Provider key check failed unexpectedly');
-      return c.json({ error: 'Could not check the key.' }, 500);
+      return problem(c, 'internal_error', { detail: 'Could not check the key.' });
     }
   });
 
@@ -453,7 +406,9 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
     if (refused) return refused;
     const parsed = ProviderCredentialBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
-      return c.json({ error: 'A provider id and API key are required.' }, 400);
+      return validationProblem(c, parsed.error, {
+        detail: 'Send the service name and its API key.',
+      });
     }
     const { providerId, secret } = parsed.data;
     const baseURL = parsed.data.baseURL ?? null;
@@ -469,12 +424,10 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
           const { ref } = await storeProviderCredential({ providerId, secret, baseURL });
           return c.json({ ref });
         } catch (err) {
-          if (err instanceof ConnectError) {
-            return c.json({ error: err.message }, err.status as ContentfulStatusCode);
-          }
+          if (err instanceof ConnectError) return connectErrorProblem(c, err);
           // Never include the secret or a raw stack in the response or log.
           logger.error('[Runtimes] Provider credential store failed unexpectedly');
-          return c.json({ error: 'Could not save the provider key.' }, 500);
+          return problem(c, 'internal_error', { detail: 'Could not save the key. Try again.' });
         }
       },
     });
@@ -486,26 +439,11 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
   router.route('/doe', createDoeSetupRoutes());
 
   // --- Generic per-runtime connect (Claude, Codex) ---------------------------
+  // The reads (account usage, found folders, a key's status) are capabilities the
+  // mount serves (`services/core/runtime-doors`, DOR-4978).
 
   /**
-   * GET /api/runtimes/:runtime/accounts/usage — how much of each of this
-   * runtime's accounts is used, from the usage store's memory (spec
-   * `claude-account-fleet` D2). Registered accounts in registry order, the
-   * machine-wide `default` when it stands alone, then folders that are neither.
-   * Any runtime slug that keeps a ledger; anything else is a 400.
-   */
-  router.get('/:runtime/accounts/usage', (c) => {
-    const runtime = c.req.param('runtime');
-    if (!(LEDGER_RUNTIMES as readonly string[]).includes(runtime)) {
-      return c.json({ error: `Unknown runtime "${runtime}".` }, 400);
-    }
-    const store = getAccountUsageStore();
-    if (!store) return c.json({ error: 'Account usage is not available yet.' }, 503);
-    return c.json({ accounts: store.list(runtime as LedgerRuntime) });
-  });
-
-  /**
-   * POST /api/runtimes/claude-code/accounts/:id/probe — read an idle Claude
+   * POST /api/runtimes/claude-code/accounts/:id/usage-checks — read an idle Claude
    * account's usage without running a turn (spec `claude-account-fleet` D3). The
    * id is a registry id or `default`. Always 200 once the account is known: a
    * probe that could not read anything says so in `probe` and records nothing.
@@ -515,56 +453,26 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
    * an agent. Agents check an account through the `accounts_probe` MCP tool,
    * which runs through the tool gate like every other `act` tool.
    */
-  router.post('/claude-code/accounts/:id/probe', async (c) => {
+  router.post('/claude-code/accounts/:id/usage-checks', async (c) => {
     const caller = honoRequestFacts(c);
     const cookieRefusal = requireOperatorCookieUnderLogin(caller, "an account's usage check");
-    if (cookieRefusal) {
-      return c.json(
-        { error: cookieRefusal.error, code: cookieRefusal.code },
-        cookieRefusal.status as ContentfulStatusCode
-      );
-    }
+    if (cookieRefusal) return problem(c, 'person_only', { detail: cookieRefusal.error });
     if (!trustedCaller(readCallerAuthority(caller))) {
-      return c.json(
-        {
-          error:
-            'Only a person can start an account check here. Agents use the accounts_probe tool.',
-          code: 'PERSON_ONLY',
-        },
-        403
-      );
+      return problem(c, 'person_only', {
+        detail:
+          'Only a person can start an account check here. Agents use the accounts_probe tool.',
+      });
     }
     try {
       return c.json(await probeAccount(c.req.param('id')));
     } catch (err) {
       if (err instanceof UnknownAccountError) {
-        return c.json({ error: err.message, code: err.code }, 404);
+        return problem(c, 'not_found', { detail: err.message });
       }
       if (err instanceof AccountUsageUnavailableError) {
-        return c.json({ error: err.message }, 503);
+        return problem(c, 'temporarily_unavailable', { detail: err.message });
       }
       throw err;
-    }
-  });
-
-  /**
-   * GET /api/runtimes/claude-code/accounts/found — the Claude account folders on
-   * this computer that are not registered, not the machine default and not
-   * dismissed (spec `claude-account-ui` §7.4). Read-only: it stats folders and
-   * never opens a file.
-   *
-   * Readable by any caller the API already lets in, with no operator bar: the
-   * answer is folder paths under the home folder, the same class of fact
-   * `GET /api/config` and the agent-facing config snapshot already disclose
-   * (`runtimes.claudeCode.accounts[].path`, `dismissedFolders`).
-   */
-  router.get('/claude-code/accounts/found', (c) => {
-    try {
-      const folders = findUnregisteredClaudeFolders({ runtimes: configManager.get('runtimes') });
-      return c.json({ folders });
-    } catch (err) {
-      logger.error('[Runtimes] Could not look for Claude account folders', { err: String(err) });
-      return c.json({ error: 'Could not look for Claude account folders.' }, 500);
     }
   });
 
@@ -591,35 +499,22 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
       caller,
       'which account folders are hidden'
     );
-    if (cookieRefusal) {
-      return c.json(
-        { error: cookieRefusal.error, code: cookieRefusal.code },
-        cookieRefusal.status as ContentfulStatusCode
-      );
-    }
+    if (cookieRefusal) return problem(c, 'person_only', { detail: cookieRefusal.error });
     if (!trustedCaller(readCallerAuthority(caller))) {
-      return c.json(
-        {
-          error: OPERATOR_ONLY_CONFIG_ERROR,
-          code: OPERATOR_ONLY_CONFIG_CODE,
-          message: 'Only a person can hide an account folder.',
-        },
-        403
-      );
+      return problem(c, 'person_only', { detail: 'Only a person can hide an account folder.' });
     }
     const parsed = DismissFoundFolderRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
     if (!parsed.success) {
-      return c.json({ error: 'Send the folder to hide as `path`.' }, 400);
+      return validationProblem(c, parsed.error, { detail: 'Send the folder to hide as `path`.' });
     }
     try {
       const plan = planDismissFoundFolder(parsed.data.path, {
         runtimes: configManager.get('runtimes'),
       });
       if (plan.outcome === 'not-a-candidate') {
-        return c.json(
-          { error: 'That folder is not one of the account folders found on this computer.' },
-          400
-        );
+        return problem(c, 'invalid_request', {
+          detail: 'That folder is not one of the account folders found on this computer.',
+        });
       }
       if (plan.outcome === 'save') {
         const before = configManager.get('runtimes');
@@ -634,26 +529,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
       return c.body(null, 204);
     } catch (err) {
       logger.error('[Runtimes] Could not hide a Claude account folder', { err: String(err) });
-      return c.json({ error: 'Could not hide that folder. Try again.' }, 500);
-    }
-  });
-
-  /**
-   * GET /api/runtimes/:type/credential — whether this runtime's own key is already
-   * saved, and its last FOUR characters when it is. Never more of the key than
-   * that. Loopback-only.
-   */
-  router.get('/:type/credential', async (c) => {
-    const refused = refuseNonLoopback(c);
-    if (refused) return refused;
-    try {
-      return c.json(await readRuntimeKeyStatus(c.req.param('type')));
-    } catch (err) {
-      if (err instanceof ConnectError) {
-        return c.json({ error: err.message }, err.status as ContentfulStatusCode);
-      }
-      logger.error('[Runtimes] Reading the saved key status failed unexpectedly');
-      return c.json({ error: 'Could not read your saved key.' }, 500);
+      return problem(c, 'internal_error', { detail: 'Could not hide that folder. Try again.' });
     }
   });
 
@@ -668,17 +544,15 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
     const type = c.req.param('type');
     const parsed = CheckSecretBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
     if (!parsed.success) {
-      return c.json({ error: 'An API key must be a string.' }, 400);
+      return validationProblem(c, parsed.error, { detail: 'An API key must be a string.' });
     }
     try {
       const result = await checkRuntimeCredential(type, parsed.data.secret ?? null);
       return c.json(result);
     } catch (err) {
-      if (err instanceof ConnectError) {
-        return c.json({ error: err.message }, err.status as ContentfulStatusCode);
-      }
+      if (err instanceof ConnectError) return connectErrorProblem(c, err);
       logger.error('[Runtimes] Credential check failed unexpectedly', { type });
-      return c.json({ error: 'Could not check the API key.' }, 500);
+      return problem(c, 'internal_error', { detail: 'Could not check the API key.' });
     }
   });
 
@@ -693,7 +567,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
     const type = c.req.param('type');
     const parsed = SecretBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
-      return c.json({ error: 'An API key is required.' }, 400);
+      return validationProblem(c, parsed.error, { detail: 'An API key is required.' });
     }
     const { secret } = parsed.data;
     // The key chooses whose account every prompt is sent on (Security S6 on DOR-4355 M3).
@@ -706,12 +580,10 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
           const { ref } = await storeRuntimeCredential(type, secret);
           return c.json({ ref });
         } catch (err) {
-          if (err instanceof ConnectError) {
-            return c.json({ error: err.message }, err.status as ContentfulStatusCode);
-          }
+          if (err instanceof ConnectError) return connectErrorProblem(c, err);
           // Never include the secret or a raw stack in the response or log.
           logger.error('[Runtimes] Credential store failed unexpectedly', { type });
-          return c.json({ error: 'Could not save the API key.' }, 500);
+          return problem(c, 'internal_error', { detail: 'Could not save the API key.' });
         }
       },
     });

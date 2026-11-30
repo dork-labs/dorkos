@@ -35,6 +35,9 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import type { ServerRefs } from '../server-refs.js';
 import { spendTapRefusal } from '../../services/connectors/spending/spend-gate.js';
+import { searchAnswerer } from '../../services/search/index.js';
+import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
+import { describeApprovalCapability } from '../describe-approval-capability.js';
 import {
   setSpendCardLookup,
   spendCardLookupFrom,
@@ -52,8 +55,6 @@ export interface MountLateRoutesInput {
   mountedRouters: string[];
   activityService: WireCoreStoresResult['activityService'];
   permissionService: MountCoreRoutesResult['permissionService'];
-  auditLog: WireCoreStoresResult['auditLog'];
-  auditAccounts: WireCoreStoresResult['auditAccounts'];
   notificationService: WireSessionServicesResult['notificationService'];
   pushSubscriptions: WireSessionServicesResult['pushSubscriptions'];
   webPushChannel: WireSessionServicesResult['webPushChannel'];
@@ -82,8 +83,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     mountedRouters,
     activityService,
     permissionService,
-    auditLog,
-    auditAccounts,
     notificationService,
     pushSubscriptions,
     webPushChannel,
@@ -163,12 +162,12 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   // mounted and read-only. An install whose index is empty answers `[]`, which is
   // the honest answer and needs no flag; who may see what is resolved per request
   // through the rooms domain, never from this line.
-  deps.search = { db };
+  deps.search = { answer: searchAnswerer(db) };
 
   // Template catalog — always available, merges built-in + user templates.
   // Served from the Hono `/api` app, like the saved chat folders beside it.
   deps.templates = { dorkHome };
-  deps.sessionLocations = db;
+  deps.sessionLocations = sessionLocationStore(db);
 
   // Harness Sync — "what does every agent tool do with every agent file in this
   // project", and the Sync now button that acts on it. The GET writes nothing
@@ -188,9 +187,10 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
       // An "Always allow" writes through the one permission write owner, like
       // Settings does (spec `agent-permissions` D7).
       permissions: permissionService,
-      // Names the action for the answer's audit line. Read lazily: the registry
-      // is composed later in boot.
-      describeCapability: (capabilityId) => refs.capabilityRegistry?.get(capabilityId),
+      // Names the action for the answer's audit line, by the gate view so a moved
+      // tool reads its title (C9b). Read lazily: the registry is composed later in boot.
+      describeCapability: (capabilityId) =>
+        describeApprovalCapability(refs.capabilityRegistry, capabilityId),
       // A paid-run card re-checks the monthly limit at the tap (DOR-4204 PR 2).
       spending: { tapRefusal: (id) => spendTapRefusal(approvalService.serviceActionOf(id)) },
     },
@@ -200,7 +200,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
 
   // Activity feed — always available, not behind a feature flag.
   deps.activity = activityService;
-  deps.audit = { log: auditLog, accounts: auditAccounts };
   mountedRouters.push('activity');
 
   // The Inbox — always available for the same reason: the history is written

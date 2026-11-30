@@ -2,11 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   stripRelayContext,
   stripSystemTags,
-  parseTranscript,
   buildCommandMessage,
   extractLocalCommandOutput,
-  extractCommandMeta,
 } from '../runtimes/claude-code/sessions/transcript-parser.js';
+import { parseTranscript } from '../runtimes/claude-code/sessions/__tests__/parse-transcript.js';
 import { applyToolResult } from '../runtimes/claude-code/sessions/tool-result-outcome.js';
 // These cases are about SHAPE — a typed error part instead of assistant text —
 // so they ask for the auth copy rather than restating it, and a reword by the
@@ -17,35 +16,40 @@ import type { HistoryToolCall, ToolCallPart } from '@dorkos/shared/types';
 import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
 import { wrapKickoff } from '@dorkos/shared/kickoff';
 
+/**
+ * The command a `local_command` record names, read through the parser the way a
+ * transcript is read: `{ commandName, commandArgs }`, or `null` when it names none.
+ */
+function commandOf(raw: string): { commandName: string; commandArgs: string } | null {
+  const record = { type: 'system', subtype: 'local_command', content: raw, uuid: 'c1' };
+  const [message] = parseTranscript([JSON.stringify(record)]);
+  if (message?.messageType !== 'command' || !message.commandName) return null;
+  return { commandName: message.commandName, commandArgs: message.commandArgs ?? '' };
+}
+
 describe('stripRelayContext', () => {
-  it('returns original text when no relay_context prefix', () => {
-    expect(stripRelayContext('Hello world')).toBe('Hello world');
-  });
-
-  it('returns user content after closing tag', () => {
-    const text =
-      '<relay_context>\nAgent-ID: abc\nSubject: test\n</relay_context>\n\nWrite a bubble sort';
-    expect(stripRelayContext(text)).toBe('Write a bubble sort');
-  });
-
-  it('returns null for pure relay metadata (no content after closing tag)', () => {
-    const text = '<relay_context>\nAgent-ID: abc\n</relay_context>';
-    expect(stripRelayContext(text)).toBeNull();
-  });
-
-  it('returns null for malformed relay_context (no closing tag)', () => {
-    const text = '<relay_context>\nAgent-ID: abc\nno closing tag';
-    expect(stripRelayContext(text)).toBeNull();
-  });
-
-  it('handles multiple paragraphs of user content after closing tag', () => {
-    const text = '<relay_context>\nAgent-ID: abc\n</relay_context>\n\nParagraph 1\n\nParagraph 2';
-    expect(stripRelayContext(text)).toBe('Paragraph 1\n\nParagraph 2');
-  });
-
-  it('preserves command-like text after relay context', () => {
-    const text = '<relay_context>\nAgent-ID: abc\n</relay_context>\n\n/help';
-    expect(stripRelayContext(text)).toBe('/help');
+  const CTX = '<relay_context>\nAgent-ID: abc\n</relay_context>';
+  it.each([
+    ['text with no relay_context prefix as it is', 'Hello world', 'Hello world'],
+    [
+      'the user content after the closing tag',
+      `${CTX}\n\nWrite a bubble sort`,
+      'Write a bubble sort',
+    ],
+    ['null for pure relay metadata', CTX, null],
+    [
+      'null for a relay_context with no closing tag',
+      '<relay_context>\nAgent-ID: abc\nno closing tag',
+      null,
+    ],
+    [
+      'every paragraph after the closing tag',
+      `${CTX}\n\nParagraph 1\n\nParagraph 2`,
+      'Paragraph 1\n\nParagraph 2',
+    ],
+    ['command-like text after the context', `${CTX}\n\n/help`, '/help'],
+  ])('returns %s', (_case, text, expected) => {
+    expect(stripRelayContext(text)).toBe(expected);
   });
 });
 
@@ -800,33 +804,15 @@ describe('parseTranscript synthetic CLI record suppression', () => {
 });
 
 describe('extractLocalCommandOutput', () => {
-  it('extracts stdout wrapper inner text', () => {
-    expect(extractLocalCommandOutput('<local-command-stdout>hi there</local-command-stdout>')).toBe(
-      'hi there'
-    );
-  });
-
-  it('extracts stderr wrapper inner text', () => {
-    expect(
-      extractLocalCommandOutput('<local-command-stderr>Error: boom</local-command-stderr>')
-    ).toBe('Error: boom');
-  });
-
-  it('preserves multi-line / ANSI inner content', () => {
-    const ansi = '\x1b[32mContext\x1b[0m\nLine 2';
-    expect(extractLocalCommandOutput(`<local-command-stdout>${ansi}</local-command-stdout>`)).toBe(
-      ansi
-    );
-  });
-
-  it('returns null for a caveat record (not stdout/stderr)', () => {
-    expect(
-      extractLocalCommandOutput('<local-command-caveat>Caveat: heads up</local-command-caveat>')
-    ).toBeNull();
-  });
-
-  it('returns null for non-wrapper content', () => {
-    expect(extractLocalCommandOutput('just some text')).toBeNull();
+  const ansi = '\x1b[32mContext\x1b[0m\nLine 2';
+  it.each([
+    ['a stdout wrapper', '<local-command-stdout>hi there</local-command-stdout>', 'hi there'],
+    ['a stderr wrapper', '<local-command-stderr>Error: boom</local-command-stderr>', 'Error: boom'],
+    ['multi-line ANSI content', `<local-command-stdout>${ansi}</local-command-stdout>`, ansi],
+    ['a caveat record', '<local-command-caveat>Caveat: heads up</local-command-caveat>', null],
+    ['non-wrapper content', 'just some text', null],
+  ])('reads %s', (_case, text, expected) => {
+    expect(extractLocalCommandOutput(text)).toBe(expected);
   });
 });
 
@@ -1202,7 +1188,7 @@ describe('transcript parsing stays linear on hostile text (js/polynomial-redos)'
 
   it('reads command args out of a wall of unclosed opens quickly', () => {
     const hostile = `<command-name>/go</command-name>${'<command-args>'.repeat(50_000)}`;
-    const { result, elapsed } = timed(() => extractCommandMeta(hostile));
+    const { result, elapsed } = timed(() => commandOf(hostile));
     expect(result).toEqual({ commandName: '/go', commandArgs: '' });
     expect(elapsed).toBeLessThan(budgetMs);
   });
@@ -1215,37 +1201,27 @@ describe('transcript parsing stays linear on hostile text (js/polynomial-redos)'
   });
 });
 
-describe('extractCommandMeta — behaviour preserved by the linear rewrite', () => {
-  it('reads name and args out of a normal command record', () => {
-    expect(
-      extractCommandMeta('<command-name>/flow</command-name><command-args> verify </command-args>')
-    ).toEqual({ commandName: '/flow', commandArgs: 'verify' });
-  });
-
-  it('returns empty args when the args block is absent', () => {
-    expect(extractCommandMeta('<command-name>/flow</command-name>')).toEqual({
-      commandName: '/flow',
-      commandArgs: '',
-    });
-  });
-
-  it('returns empty args when the args block is opened but never closed', () => {
-    expect(extractCommandMeta('<command-name>/flow</command-name><command-args>oops')).toEqual({
-      commandName: '/flow',
-      commandArgs: '',
-    });
-  });
-
-  it('takes the FIRST args block when several are present', () => {
-    expect(
-      extractCommandMeta(
-        '<command-name>/flow</command-name><command-args>one</command-args><command-args>two</command-args>'
-      )
-    ).toEqual({ commandName: '/flow', commandArgs: 'one' });
+describe('command records — behaviour preserved by the linear rewrite', () => {
+  const NAME = '<command-name>/flow</command-name>';
+  it.each([
+    [
+      'name and args out of a normal record',
+      `${NAME}<command-args> verify </command-args>`,
+      'verify',
+    ],
+    ['empty args when the args block is absent', NAME, ''],
+    ['empty args when the args block is opened but never closed', `${NAME}<command-args>oops`, ''],
+    [
+      'the FIRST args block when several are present',
+      `${NAME}<command-args>one</command-args><command-args>two</command-args>`,
+      'one',
+    ],
+  ])('reads %s', (_case, text, commandArgs) => {
+    expect(commandOf(text)).toEqual({ commandName: '/flow', commandArgs });
   });
 
   it('returns null when there is no command name', () => {
-    expect(extractCommandMeta('<command-args>orphan</command-args>')).toBeNull();
+    expect(commandOf('<command-args>orphan</command-args>')).toBeNull();
   });
 });
 

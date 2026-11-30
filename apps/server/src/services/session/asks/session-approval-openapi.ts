@@ -1,65 +1,52 @@
-/** Contracts for per-request runtime approval confirmation. */
+/** Contract for the one door that answers what a chat's turn waits on. */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  ApprovalRequestSchema,
-  BatchApprovalRequestSchema,
-  ErrorResponseSchema,
-} from '@dorkos/shared/schemas';
+import { SessionAnswerRequestSchema } from '@dorkos/shared/schemas';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
+import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
-/** Register individual and batch runtime-tool grants. */
+/** Register `POST /api/sessions/{sessionId}/answers`. */
 export function registerSessionApprovalOpenApi(registry: OpenAPIRegistry): void {
   const json = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } });
-  const failure = (description: string) => ({ description, content: json(ErrorResponseSchema) });
-  const confirmation = {
-    description: 'Fresh confirmation for this request is required before granting it',
-    content: json(StepUpRequiredBodySchema),
-  };
+  const failure = problemResponse;
   registry.registerPath({
     method: 'post',
-    path: '/api/sessions/{id}/approve',
+    path: '/api/sessions/{sessionId}/answers',
     tags: ['Sessions'],
-    summary: 'Approve pending tool call',
+    summary: 'Answer what a chat is waiting on',
     description:
-      'Away from this computer, a yes needs fresh confirmation bound to the pending request. Denying does not ask for confirmation.',
+      'One door for every answer: the body names its `kind`. `approve` and `deny` answer one ' +
+      'tool call; `approve-batch` and `deny-batch` answer several; `answer` answers an ' +
+      'AskUserQuestion; `elicitation` answers an MCP server’s form. A body that mixes two ' +
+      'kinds is refused. Away from this computer, a yes needs fresh confirmation bound to the ' +
+      'pending request, and a batch yes of more than one is refused: confirm each request ' +
+      'separately. Denying does not ask for confirmation.',
     request: {
-      params: z.object({ id: z.string().uuid() }),
-      body: { content: json(ApprovalRequestSchema) },
-    },
-    responses: {
-      200: { description: 'Approved', content: json(z.object({ ok: z.boolean() })) },
-      400: failure('Validation error'),
-      403: failure('Only a person may answer; standing yeses are refused from the network'),
-      404: failure('No pending approval'),
-      409: failure('The pending interaction was already resolved'),
-      428: confirmation,
-    },
-  });
-  registry.registerPath({
-    method: 'post',
-    path: '/api/sessions/{id}/batch-approve',
-    tags: ['Sessions'],
-    summary: 'Approve pending tool calls',
-    description:
-      'Desk batches keep their usual behavior. Remote callers confirm each request separately. A single-item remote batch follows the individual confirmation flow.',
-    request: {
-      params: z.object({ id: z.string().uuid() }),
-      body: { content: json(BatchApprovalRequestSchema) },
+      params: z.object({ sessionId: z.string().uuid() }),
+      body: { content: json(SessionAnswerRequestSchema) },
     },
     responses: {
       200: {
-        description: 'Individual results',
+        description: 'Answered: `ok` for one answer, `results` for a batch',
         content: json(
-          z.object({ results: z.array(z.object({ toolCallId: z.string(), ok: z.boolean() })) })
+          z.union([
+            z.object({ ok: z.boolean() }),
+            z.object({ results: z.array(z.object({ toolCallId: z.string(), ok: z.boolean() })) }),
+          ])
         ),
       },
-      400: failure('Validation error'),
+      400: failure('`invalid_request`: the body or the chat id failed its checks'),
+      401: failure('`unauthenticated`: sign-in is on and nobody is signed in'),
       403: failure(
-        'Only a person may answer; remote multi-item batches need separate confirmations'
+        'Only a person may answer (`person_only`); a yes, or typed words, from the network ' +
+          '(`not_from_wifi`); a remote batch yes of more than one (`forbidden`)'
       ),
-      404: failure('No pending approval'),
-      428: confirmation,
+      404: failure('`not_found`: nothing of that kind is waiting for an answer'),
+      409: failure('`already_resolved`: it was already answered'),
+      428: {
+        description: 'Fresh confirmation for this request is required before granting it',
+        content: json(StepUpRequiredBodySchema),
+      },
     },
   });
 }

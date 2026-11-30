@@ -8,9 +8,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
+import { marketplaceReadsDomain } from '../../services/marketplace/doors/marketplace-read-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
 import {
@@ -20,6 +23,10 @@ import {
 } from '../../services/marketplace/lib/records/installed-files.js';
 import { verifyInstall } from '../../services/marketplace/lib/integrity/verify-install.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { wireTestConsent } from '../../services/core/approvals/computer-asks/__tests__/wire-test-asks.js';
+
+// The space side's consent writes reach a config store, as at startup.
+beforeAll(() => wireTestConsent());
 
 const KEPT_SKILL = '---\nname: kept\ndescription: Kept.\n---\n\nKept.\n';
 
@@ -39,6 +46,10 @@ describe('held-back package and kept files confirmation', () => {
   const dorkHome = mkdtempSync(join(tmpdir(), 'marketplace-held-back-step-up-'));
   const heldBackCards = { approvals: new ApprovalService(createTestDb()), onGranted: vi.fn() };
   const owner = frontDoorStepUpHarness(() => [
+    // The held-back list is served by the capability mount (DOR-4978).
+    capabilityGroup(marketplaceReadsDomain, {
+      marketplaceDeps: { dorkHome } as unknown as MarketplaceMcpDeps,
+    }),
     {
       path: '/api/marketplace',
       routes: createMarketplaceRoutes({
@@ -102,7 +113,7 @@ describe('held-back package and kept files confirmation', () => {
       .send({ decision: 'allow', effects, bindsTo });
     expect(held.status).toBe(428);
     expect((await owner.confirm(held.body.heldActionId, 'own-tunnel', true)).body.code).toBe(
-      'not-your-action'
+      'held_by_another_browser'
     );
     expect(heldBackCards.onGranted).not.toHaveBeenCalled();
     expect(await shown('northwind-held')).toBeDefined();
@@ -118,10 +129,11 @@ describe('held-back package and kept files confirmation', () => {
     const res = await owner
       .call('post', '/api/marketplace/held-back/northwind-nowhere/decision', 'own-tunnel')
       .send({ decision: 'allow', effects: RUNS_NOTHING, bindsTo: 'sha256:none' });
-    expect(res.status).toBe(409);
-    expect(res.body).toEqual({
-      error: 'northwind-nowhere is not held back.',
-      code: 'not_decidable',
+    expect(res.status).toBe(412);
+    expect(res.body).toMatchObject({
+      status: 412,
+      code: 'precondition_failed',
+      detail: "That package isn't held back as shown. Check again, then decide.",
     });
   });
 
@@ -156,7 +168,7 @@ describe('held-back package and kept files confirmation', () => {
       .send({ keepKey });
     expect(held.status).toBe(428);
     expect((await owner.confirm(held.body.heldActionId, 'own-tunnel', true)).body.code).toBe(
-      'not-your-action'
+      'held_by_another_browser'
     );
     expect((await readInstalledFiles(root))?.unproven).toBeDefined();
     expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body).toMatchObject({

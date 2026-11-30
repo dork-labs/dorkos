@@ -43,10 +43,10 @@
  * @module routes/extensions-rooms-bar
  */
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { personSessionRequired } from '../services/core/auth/gate-policy.js';
 import { notePersonSessionMissing } from '../lib/person-without-session.js';
-import { presentsProgramCredential } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
 import type { RequestFacts } from '../http/request-facts.js';
 
@@ -91,6 +91,5 @@ export const ROOM_WRITE_REFUSAL_MESSAGE: Record<RoomWriteRefusal, string> = {
   'no-origin': 'Nothing was posted. A mini app can only reply from your own window of DorkOS.',
   'other-site': 'Nothing was posted. This request came from a page that is not DorkOS.',
   'no-app-window': 'Nothing was posted. A mini app can only reply from your own window of DorkOS.',
-  'not-a-browser-session':
-    'Nothing was posted. Sign in to DorkOS in your browser to reply from a mini app.',
+  'not-a-browser-session': 'Nothing was posted. Sign in to DorkOS in your browser first.',
 };

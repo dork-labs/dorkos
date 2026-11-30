@@ -52,18 +52,19 @@ import {
 import { TODO_NOTES_MAX, TODO_RANK_MAX, TodoSchema } from '@dorkos/shared/todo-schemas';
 import { marksOf, passedOnLevelOf } from '../core/turn-power/turn-levels.js';
 import { hasMarks } from '../core/turn-power/turn-marks.js';
+import { type CapabilityHandlerContext } from '../core/capabilities/index.js';
 import {
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../core/capabilities/index.js';
+} from '../core/capabilities/capability-definition.js';
 import { callerAgentId } from './caller.js';
 import { TodoPromiseError, PERSON_ASSIGNER } from './todo-promise-service.js';
 import type { TodoActor } from './todo-authority.js';
 import type { TodoAssignee, TodoParent, TodoService, TodoSource } from './todo-service.js';
 import { titleIsFromSource, type TodoSourceFacts } from './todo-source.js';
 import { markTurnIfOutside } from './todo-word-marks.js';
+import { announceTodoMadeInChat } from './links/todo-made-in-chat.js';
 import { changeToTell, type TodoChangeNotice } from './notice/todo-recipient-notice.js';
 
 /** The MCP tool names. */
@@ -319,6 +320,8 @@ export const todosDomain: CapabilityDomain = {
         }));
         // A to-do made from a stranger's post hands their words back (DOR-4666).
         if (made.ok) markIfOutside(todoDeps, context, [made.todo.id]);
+        // The chat this turn runs, as the server knows it, produced it (DOR-5266).
+        if (made.ok) announceTodoMadeInChat(context, made.todo.id);
         return made;
       },
     }),

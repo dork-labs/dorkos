@@ -1,7 +1,7 @@
 /**
- * A person's new agent runs on the runtime they picked (DOR-3459): both
- * creation routes pin what DorkOS wrote when a PERSON asked, and leave an
- * agent's new agent unpinned, so its runtime waits for a person's card.
+ * A person's new agent runs on the runtime they picked (DOR-3459): creating
+ * one pins what DorkOS wrote when a PERSON asked, and leaves an agent's new
+ * agent unpinned, so its runtime waits for a person's card.
  *
  * Driven through the real `/api` chain and identity middleware, with only the
  * token→agent lookup and the pin itself faked: the subject is who triggers it.
@@ -34,26 +34,6 @@ vi.mock('../../lib/boundary.js', () => ({
   BoundaryError: class BoundaryError extends Error {},
 }));
 
-vi.mock('@dorkos/shared/manifest', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dorkos/shared/manifest')>()),
-  readManifest: vi.fn(async () => null),
-  writeManifest: vi.fn(async () => undefined),
-}));
-
-vi.mock('@dorkos/shared/convention-files-io', () => ({
-  readConventionFile: vi.fn(async () => null),
-  writeConventionFile: vi.fn(async () => undefined),
-  writeConventionFileIfAbsent: vi.fn(async () => true),
-}));
-
-vi.mock('../../services/heartbeats/heartbeat-file.js', () => ({
-  seedHeartbeatFile: vi.fn(async () => undefined),
-}));
-
-vi.mock('../../services/core/agent-created-hook.js', () => ({
-  notifyAgentCreated: vi.fn(async () => undefined),
-}));
-
 vi.mock('../../services/core/agent-creator.js', () => ({
   createAgentWorkspace: vi.fn(async () => ({
     manifest: { id: 'created-1', name: 'created' },
@@ -74,11 +54,6 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-vi.mock('ulidx', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('ulidx')>()),
-  ulid: vi.fn(() => 'NEW_AGENT_ID'),
-}));
-
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createAgentsRoutes } from '../agents.js';
@@ -93,15 +68,6 @@ const ROUTES = [
     drive: (headers: Record<string, string>) =>
       request(target.server)
         .post('/api/agents')
-        .set(headers)
-        .send({ path: '/tmp/agents/new', name: 'new', runtime: 'codex' }),
-    pinned: ['NEW_AGENT_ID', '/tmp/agents/new'],
-  },
-  {
-    name: 'POST /api/agents/create',
-    drive: (headers: Record<string, string>) =>
-      request(target.server)
-        .post('/api/agents/create')
         .set(headers)
         .send({ name: 'created', directory: '/tmp/agents/created', runtime: 'opencode' }),
     pinned: ['created-1', '/tmp/agents/created'],

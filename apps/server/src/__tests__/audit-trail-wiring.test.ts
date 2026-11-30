@@ -21,12 +21,8 @@ describe('audit trail startup wiring', () => {
     expect(prune).toBeGreaterThan(wire);
   });
 
-  it('serves /api/audit and registers the audit capabilities with the same log', () => {
-    // Served from the Hono `/api` app (`http/hono-api.ts`), which reads this.
-    expect(source).toContain('deps.audit = { log: auditLog, accounts: auditAccounts };');
-    expect(source).toContain(
-      'auditDeps: auditCapabilityDeps(auditLog, auditAccounts, runtimeRegistry),'
-    );
+  it('registers the audit capabilities, which the mount serves at /api/audit', () => {
+    expect(source).toContain('...auditCapabilityDeps(auditLog, auditAccounts, runtimeRegistry),');
   });
 
   it('sets the session visibility lookup from the stored origin and the overlays', () => {
@@ -37,7 +33,7 @@ describe('audit trail startup wiring', () => {
 
   it('enters the request audit scope after both identity gates, before any route', () => {
     const chain = readFileSync(new URL('../http/api-chain.ts', import.meta.url), 'utf8');
-    const gate = chain.indexOf('decideSessionGate(c.req.method');
+    const gate = chain.indexOf('await decideSessionGate(');
     const identity = chain.indexOf('resolveAgentIdentityFromHeaders(c.env.incoming.headers');
     const scope = chain.indexOf('app.use(enterAuditScope);');
     // Every route is mounted on the app the chain returns, after all of it.

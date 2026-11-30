@@ -1506,6 +1506,111 @@
       "when": 1795483889535,
       "tag": "20261124013129_dor5097_task_account_fallback",
       "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "6",
+      "when": 1795525600680,
+      "tag": "20261124130640_dor4148_session_outside_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "6",
+      "when": 1795547437372,
+      "tag": "20261124191037_dor4626_room_seat_failures",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "6",
+      "when": 1795550801626,
+      "tag": "20261124200641_dor4968_work_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "6",
+      "when": 1795552024440,
+      "tag": "20261124202704_dor5196_room_entries_id_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "6",
+      "when": 1795578092386,
+      "tag": "20261125034132_dor5230_turn_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "6",
+      "when": 1795581457091,
+      "tag": "20261125043737_dor5231_turn_effects",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "6",
+      "when": 1795600143669,
+      "tag": "20261125094903_dor5232_start_prompt_and_run_warnings",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "6",
+      "when": 1795633553153,
+      "tag": "20261125190553_dor5264_work_link_turn_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "6",
+      "when": 1795728922562,
+      "tag": "20261126213522_dor4972_claim_spans",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "6",
+      "when": 1795897343630,
+      "tag": "20261128202223_dor5217_outbox_leases",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "6",
+      "when": 1795944940925,
+      "tag": "20261129093540_dor5313_program_callers",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "6",
+      "when": 1795946371300,
+      "tag": "20261129095931_dor5313_audit_program_actor",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "6",
+      "when": 1795980062471,
+      "tag": "20261129192102_dor5335_audit_member_mark",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "6",
+      "when": 1795986091912,
+      "tag": "20261129210131_dor5532_room_agent_place",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "6",
+      "when": 1796028143261,
+      "tag": "20261130084223_dor5463_work_program_claims",
+      "breakpoints": true
     }
   ]
 }

@@ -12,16 +12,19 @@ import {
   CanvasDocRouteRevokeRequestSchema,
   CanvasDocRoutesSchema,
   CanvasDocWorkChangeSchema,
-  CanvasDocWorkClearRequestSchema,
+  CanvasDocWorkSetAsideRequestSchema,
   CanvasDocWorkReplayRequestSchema,
-  CanvasDocWorkSchema,
+  CanvasDocWorkPageSchema,
+  CANVAS_DOC_WORK_PAGE_MAX,
 } from '@dorkos/shared/canvas-doc-routes';
+import { pageCursorInput, pageLimitInput } from '@dorkos/shared/paging';
+import { problemResponse } from '../../../core/openapi/problem-openapi.js';
 
-const RefusalSchema = z.object({ error: z.string(), code: z.string() });
-const refusal = (description: string) => ({
-  description,
-  content: { 'application/json': { schema: RefusalSchema } },
-});
+/**
+ * A refusal: a problem document whose `code` follows the status and whose
+ * `detail` says which of the document channel's refusals it was.
+ */
+const refusal = problemResponse;
 const id = z.string().min(1).max(200);
 const PERSON =
   'Operator only. Writes also refuse an agent identity or approval token in every posture, ' +
@@ -30,11 +33,13 @@ const PERSON =
 /** Register the four route-control paths and the three work review paths. */
 export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void {
   const failures = {
-    400: refusal('Invalid path, query or body'),
-    401: refusal('Sign-in required'),
-    403: refusal('Not a person, or the document is out of reach'),
-    404: refusal('Document, route or grant unavailable'),
-    503: refusal('Document routes are not composed on this server'),
+    400: refusal('`invalid_request`: invalid path, query or body'),
+    401: refusal('`unauthenticated` or `agent_identity_unverified`: sign-in required'),
+    403: refusal(
+      '`person_only` (not a person), `not_from_wifi` (allowing a route from Wi-Fi), or `forbidden` (the document is out of reach; `detail` says why)'
+    ),
+    404: refusal('`not_found`: document, route or grant unavailable (`detail` says which)'),
+    503: refusal('`temporarily_unavailable`: document routes are not composed on this server'),
   };
   registry.registerPath({
     method: 'get',
@@ -75,11 +80,12 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/canvas/docs/{id}/routes/{routeId}/approve',
+    method: 'put',
+    path: '/api/canvas/docs/{id}/routes/{routeId}/grant',
+    operationId: 'canvas.grant_doc_route',
     tags: ['Canvas'],
     summary: 'Allow a reviewed route',
-    description: `${PERSON} Records a person's approval through the approval service and grants it only while the current binding still matches reviewHash; otherwise 409 ROUTE_CHANGED.`,
+    description: `${PERSON} Records a person's approval through the approval service and grants it only while the current binding still matches reviewHash; otherwise 412 precondition_failed.`,
     request: {
       params: z.object({ id, routeId: id }),
       body: {
@@ -93,19 +99,20 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
         content: { 'application/json': { schema: CanvasDocRouteChangeSchema } },
       },
       ...failures,
-      409: refusal('The route changed since review, or is already on'),
+      409: refusal('`conflict`: the route is already on'),
+      412: refusal('`precondition_failed`: the route changed since it was reviewed'),
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/canvas/docs/{id}/routes/{routeId}/revoke',
+    method: 'delete',
+    path: '/api/canvas/docs/{id}/routes/{routeId}/grant',
+    operationId: 'canvas.revoke_doc_route',
     tags: ['Canvas'],
     summary: 'Turn a route’s grant off',
     description: `${PERSON} New events stop starting work. Work already started keeps its recorded source.`,
     request: {
       params: z.object({ id, routeId: id }),
       body: {
-        required: true,
         content: { 'application/json': { schema: CanvasDocRouteRevokeRequestSchema } },
       },
     },
@@ -125,12 +132,21 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     description:
       'Operator only. Work that expired unadmitted after 24 hours, or reached the agent with ' +
       'its result unknown, oldest first. Nothing here replays on its own. Event payloads are ' +
-      'never returned.',
-    request: { params: z.object({ id }) },
+      'never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for ' +
+      'the next page; null on the last one. Items go by when they last changed, so one updated ' +
+      'while you page can repeat: drop repeats by `batchId`. A cursor from another ' +
+      'document, or one this list did not give, is refused `invalid_request`.',
+    request: {
+      params: z.object({ id }),
+      query: z.object({
+        cursor: pageCursorInput,
+        limit: pageLimitInput(CANVAS_DOC_WORK_PAGE_MAX),
+      }),
+    },
     responses: {
       200: {
-        description: 'The work waiting on a person',
-        content: { 'application/json': { schema: CanvasDocWorkSchema } },
+        description: 'One page of the work waiting on a person',
+        content: { 'application/json': { schema: CanvasDocWorkPageSchema } },
       },
       ...failures,
     },
@@ -155,21 +171,23 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
       },
       ...failures,
       409: refusal(
-        'Already reviewed, not reviewable, still running, no current grant, route changed, newer work waiting, inputs gone, or confirmation missing'
+        '`conflict`: already reviewed, not reviewable, still running, no current grant, newer work waiting, inputs gone, or confirmation missing (`detail` says which)'
       ),
+      412: refusal('`precondition_failed`: the route changed, so this work can’t run again'),
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/canvas/docs/{id}/work/{batchId}/clear',
+    method: 'patch',
+    path: '/api/canvas/docs/{id}/work/{batchId}',
+    operationId: 'canvas.set_aside_doc_work',
     tags: ['Canvas'],
     summary: 'Set reviewed work aside without running it',
-    description: `${PERSON} Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.`,
+    description: `${PERSON} The body is \`{ status: "set-aside" }\`, the one status a person may set; any other is a 400. Needs current ownership; no grant, since it starts nothing. In-doubt work frees its route.`,
     request: {
       params: z.object({ id, batchId: id }),
       body: {
         required: true,
-        content: { 'application/json': { schema: CanvasDocWorkClearRequestSchema } },
+        content: { 'application/json': { schema: CanvasDocWorkSetAsideRequestSchema } },
       },
     },
     responses: {
@@ -178,7 +196,9 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
         content: { 'application/json': { schema: CanvasDocWorkChangeSchema } },
       },
       ...failures,
-      409: refusal('Already reviewed, not reviewable, or still running'),
+      409: refusal(
+        '`conflict`: already reviewed, not reviewable, or still running (`detail` says which)'
+      ),
     },
   });
 }

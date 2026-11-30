@@ -132,9 +132,9 @@ const agentAddsApprover = (config: Record<string, unknown> = ADD_APPROVER) =>
 /** The person says yes over Remote Access, then confirms it's them. */
 async function yesWithStepUp(approvalId: string) {
   const held = await request(app())
-    .post(`/api/approvals/${approvalId}/grant`)
+    .post(`/api/approvals/${approvalId}/decision`)
     .set('Origin', ORIGIN)
-    .send({});
+    .send({ answer: 'once' });
   expect(held.status).toBe(428);
   expect(held.body.code).toBe('step_up_required');
   return request(app())
@@ -293,9 +293,9 @@ describe('an agent adding someone who may approve on a chat connection', () => {
     const asked = await agentAddsApprover();
     await yesWithStepUp(asked.body.approvalId);
     const again = await request(app())
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
-      .send({});
+      .send({ answer: 'once' });
     expect(again.status).toBeGreaterThanOrEqual(400);
     expect(manager.updateConfig).toHaveBeenCalledTimes(1);
   });
@@ -304,16 +304,20 @@ describe('an agent adding someone who may approve on a chat connection', () => {
     const asked = await agentAddsApprover();
     lists = { ...lists, approverAllowlist: '' };
     const done = await yesWithStepUp(asked.body.approvalId);
-    expect(done.body).toMatchObject({ ok: true, status: 409, result: { code: 'LISTS_CHANGED' } });
+    expect(done.body).toMatchObject({
+      ok: true,
+      status: 412,
+      result: { code: 'precondition_failed' },
+    });
     expect(manager.updateConfig).not.toHaveBeenCalled();
   });
 
   it('asks for the same step-up at this computer once an owner exists', async () => {
     const asked = await agentAddsApprover();
     const held = await request(app('desk'))
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
-      .send({});
+      .send({ answer: 'once' });
     expect(held.status).toBe(428);
     expect(held.body.code).toBe('step_up_required');
     expect(manager.updateConfig).not.toHaveBeenCalled();
@@ -349,20 +353,20 @@ describe('an agent adding someone who may approve on a chat connection', () => {
   it('never offers Always allow', async () => {
     const asked = await agentAddsApprover();
     const always = await request(app())
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
       .send({ answer: 'always' });
     expect(always.status).toBe(409);
-    expect(always.body.code).toBe('ALWAYS_NOT_OFFERED');
+    expect(always.body.code).toBe('always_not_offered');
     expect(manager.updateConfig).not.toHaveBeenCalled();
   });
 
   it('takes no yes from Wi-Fi', async () => {
     const asked = await agentAddsApprover();
     const res = await request(app('wifi'))
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
-      .send({});
+      .send({ answer: 'once' });
     expect(res.status).toBe(403);
     expect(manager.updateConfig).not.toHaveBeenCalled();
   });
@@ -370,7 +374,7 @@ describe('an agent adding someone who may approve on a chat connection', () => {
   it('refuses a marked turn with no card', async () => {
     const res = await duringMarkedTurn(() => agentAddsApprover());
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('agent_raise_marked');
+    expect(res.body.code).toBe('forbidden');
     expect(approvals.listPending()).toEqual([]);
   });
 
@@ -379,14 +383,15 @@ describe('an agent adding someone who may approve on a chat connection', () => {
       .patch('/api/relay/adapters/sl/config')
       .set('X-DorkOS-Agent', 'made-up-unknown-token')
       .send({ config: ADD_APPROVER });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('agent_identity_unverified');
     expect(approvals.listPending()).toEqual([]);
   });
 
   it('turns the card down when the agent’s turn is marked before the yes', async () => {
     const asked = await agentAddsApprover();
     const done = await duringMarkedTurn(() => yesWithStepUp(asked.body.approvalId));
-    expect(done.body).toMatchObject({ status: 409, result: { code: 'agent_raise_marked' } });
+    expect(done.body).toMatchObject({ status: 412, result: { code: 'precondition_failed' } });
     expect(manager.updateConfig).not.toHaveBeenCalled();
   });
 
@@ -395,7 +400,7 @@ describe('an agent adding someone who may approve on a chat connection', () => {
     const now = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(now + AGENT_RAISE_TTL_MS + 1);
     const done = await yesWithStepUp(asked.body.approvalId);
-    expect(done.body).toMatchObject({ status: 409, result: { code: 'agent_raise_expired' } });
+    expect(done.body).toMatchObject({ status: 410, result: { code: 'expired' } });
     expect(manager.updateConfig).not.toHaveBeenCalled();
   });
 
@@ -420,7 +425,7 @@ describe('an agent adding someone who may approve on a chat connection', () => {
     expect((await raise(routes[1]!.id)).status).toBe(428);
     const capped = await raise(routes[2]!.id);
     expect(capped.status).toBe(429);
-    expect(capped.body.code).toBe('agent_raise_cap');
+    expect(capped.body.code).toBe('rate_limited');
   });
 
   it('still refuses a person who isn’t the owner', async () => {
@@ -464,13 +469,13 @@ describe('an agent raising a chat route', () => {
       .send({ canInitiate: true });
     await store.update(routeId, { chatId: '555' });
     const done = await yesWithStepUp(asked.body.approvalId);
-    expect(done.body).toMatchObject({ status: 409, result: { code: 'BINDING_CHANGED' } });
+    expect(done.body).toMatchObject({ status: 412, result: { code: 'precondition_failed' } });
     expect(store.getById(routeId)?.canInitiate).toBe(false);
   });
 
   it('still refuses an agent pointing a route at another agent: no card for that yet', async () => {
     const res = await request(app())
-      .post(`/api/relay/bindings/${routeId}/move`)
+      .patch(`/api/relay/bindings/${routeId}`)
       .set(...AGENT)
       .send({ agentId: 'agent-b' });
     expect(res.status).toBe(403);

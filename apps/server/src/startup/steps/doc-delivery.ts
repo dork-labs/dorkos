@@ -1,4 +1,6 @@
 import { recoverChatReports } from '../../services/session/chat-messages/chat-message-current.js';
+import { handoffLeaseOwner } from '../../services/rooms/handoff/outbox/handoff-lease-owner.js';
+import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { HandoffTerminalNotices } from '../../services/rooms/handoff/handoff-terminal-notices.js';
 /**
  * Document delivery to private sessions, connector agent requests, and the
@@ -29,7 +31,7 @@ import { ConnectorEventNativeDestination } from '../../services/connectors/event
 import { createAgentSubjectResolver } from '../../services/relay/initiate-consent.js';
 import { ConnectorEventDeliveryService } from '../../services/connectors/events/delivery-service.js';
 import { ConnectorAgentRequestService } from '../../services/connectors/agent-request-service.js';
-import { connectorAgentRequestsChangedAnnouncer } from '../../services/core/streams/live-change-broadcasts.js';
+import { connectorAgentRequestsChangedAnnouncer } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { ConnectorAccessQueryService } from '../../services/connectors/execution/access-query-service.js';
 import { createConnectorExecution } from '../../services/connectors/execution/create-execution.js';
@@ -150,10 +152,12 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     (sessionId) => nudgePrivateSession(sessionId)
   );
   roomService.handoffs.initializeDurable(() => handoffNotices.flush());
-  const recoverAcceptedPrivateSessions = (): void => {
-    void recoverChatReports().catch((error: unknown) => {
-      logger.warn('[reports] startup recovery remains durable', logError(error));
-    });
+  // A hand-off a dead boot left is handed back here by the outbox worker (DOR-5217).
+  setRoomOutboxOwner(
+    'deliver_room_handoff',
+    handoffLeaseOwner(roomService.handoffs, roomStore.handoffOutbox)
+  );
+  const recoverPrivateWork = (): void => {
     try {
       roomService.handoffs.flushTerminals();
     } catch (error) {
@@ -167,7 +171,15 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     refs.acceptedPrivateSessionCursor = sessionIds.length === 100 ? sessionIds.at(-1) : undefined;
     for (const sessionId of sessionIds) nudgePrivateSession(sessionId);
   };
-  recoverAcceptedPrivateSessions();
+  const recoverAcceptedPrivateSessions = (): void => {
+    void recoverChatReports().catch((error: unknown) => {
+      logger.warn('[reports] startup recovery remains durable', logError(error));
+    });
+    recoverPrivateWork();
+  };
+  // Saved spin-off reports wait for the rooms link (`mountCoreRoutes`), so they first resume in
+  // `startAfterListen`: before it, a report into a room's old chat is refused (DOR-3753).
+  recoverPrivateWork();
   const docPump = new DocBatchDeliveryPump({
     db,
     store: docChannelHttp.channels,

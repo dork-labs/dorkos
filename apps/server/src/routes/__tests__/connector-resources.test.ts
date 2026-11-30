@@ -7,12 +7,15 @@ import {
   type ConnectorResourcesRouterDeps,
 } from '../connector-resources.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { withOwnerDoors } from './connector-owner-doors.js';
+import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
 import { ConnectorAuthenticationFlowError } from '../../services/connectors/resources/authentication-flow-service.js';
 import { ConnectorAppActionsError } from '../../services/connectors/resources/app-actions-service.js';
 import { ConnectorOperatorQueryError } from '../../services/connectors/resources/operator-query-service.js';
 import { ConnectorSessionAccessError } from '../../services/connectors/resources/session-access-service.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 import { logger } from '../../lib/logger.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install. The routes' own
@@ -24,8 +27,15 @@ vi.mock('../../services/core/config-manager.js', () => ({
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const fixtureTarget = swappableServer();
 
+/** The hand group and its account doors on the mount (DOR-4978), in the app's order. */
+type Deps = ConnectorResourcesRouterDeps & ConnectionOwnerDeps;
+const groups = (deps: Deps) => withOwnerDoors(createConnectorResourcesRoutes, deps);
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'program-key', keyId: 'key-program-key', userId: 'user-program' }]);
+
 describe('connector resource routes', () => {
-  let deps: ConnectorResourcesRouterDeps;
+  let deps: Deps;
   let app: RequestListener;
 
   beforeEach(() => {
@@ -37,6 +47,7 @@ describe('connector resource routes', () => {
         listConnections: vi.fn().mockReturnValue([]),
         getConnection: vi.fn().mockReturnValue({ connection: { connectionId: 'connection-a' } }),
         disconnectImpact: vi.fn().mockReturnValue({ connectionId: 'connection-a' }),
+        createdAtOf: vi.fn().mockReturnValue(new Map()),
         agentConnections: vi.fn().mockResolvedValue({ agentId: 'agent-a', connections: [] }),
         sessionConnections: vi
           .fn()
@@ -66,11 +77,8 @@ describe('connector resource routes', () => {
           .fn()
           .mockResolvedValue({ sessionId: 'session-a', agentId: 'agent-a', connections: [] }),
       },
-    } as unknown as ConnectorResourcesRouterDeps;
-    app = honoGroupListener({
-      path: '/api/connectors',
-      routes: createConnectorResourcesRoutes(deps),
-    });
+    } as unknown as Deps;
+    app = honoGroupListener(groups(deps));
   });
 
   function api() {
@@ -83,14 +91,11 @@ describe('connector resource routes', () => {
   describe('with login on, the owner of this DorkOS alone', () => {
     function signedInAs(userId: string) {
       const signedIn = honoGroupListener(
-        {
-          path: '/api/connectors',
-          routes: createConnectorResourcesRoutes({
-            ...deps,
-            loginEnabled: () => true,
-            isAccountOwner: (user) => user?.userId === 'user-owner',
-          }),
-        },
+        groups({
+          ...deps,
+          loginEnabled: () => true,
+          isAccountOwner: (user) => user?.userId === 'user-owner',
+        }),
         {
           before: async (c, next) => {
             c.set('user', { userId, credential: 'cookie' });
@@ -109,7 +114,7 @@ describe('connector resource routes', () => {
     ] as const)('refuses a signed-in non-owner trying to %s', async (_name, method, url) => {
       const res = await signedInAs('user-member')[method](url).send({}).expect(403);
       expect(res.body.code).toBe('owner_only');
-      expect(res.body.error).toBe(
+      expect(res.body.detail).toBe(
         'Only the owner of this DorkOS can manage the connections on its DorkOS account.'
       );
       expect(deps.authentication.start).not.toHaveBeenCalled();
@@ -153,7 +158,9 @@ describe('connector resource routes', () => {
 
     expect(resolveOwner).not.toHaveBeenCalled();
 
-    expect(response.body).toEqual({ error: 'This app has no logo.' });
+    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(response.body).toMatchObject({ code: 'not_found', detail: 'This app has no logo.' });
+    expect(response.body).not.toHaveProperty('error');
     expect(response.headers['cache-control']).toBe('private, max-age=300');
   });
 
@@ -227,7 +234,7 @@ describe('connector resource routes', () => {
       .get('/api/connectors/apps/gmail/actions?providerInstanceId=provider-a')
       .set('X-DorkOS-Agent', 'agent-a')
       .expect(403);
-    expect(refused.body).toMatchObject({ code: 'connector_owner_required' });
+    expect(refused.body).toMatchObject({ code: 'person_only' });
     expect(deps.actions.list).not.toHaveBeenCalled();
   });
 
@@ -237,10 +244,14 @@ describe('connector resource routes', () => {
       .mockRejectedValueOnce(new ConnectorAppActionsError('actions_unavailable', 'Try again.'));
     await api()
       .get('/api/connectors/apps/gmail/actions?providerInstanceId=provider-a')
-      .expect(404, { error: 'Not set up.', code: 'provider_not_found' });
+      .expect(404)
+      .expect((res) => expect(res.body.code).toBe('app_not_set_up'));
     await api()
       .get('/api/connectors/apps/gmail/actions?providerInstanceId=provider-a')
-      .expect(502, { error: 'Try again.', code: 'actions_unavailable' });
+      .expect(502)
+      .expect((res) => {
+        expect(res.body.code).toBe('upstream_unavailable');
+      });
   });
 
   it('passes a known cloud refusal behind a failed listing through the honest mapping', async () => {
@@ -259,9 +270,11 @@ describe('connector resource routes', () => {
       );
     const url = '/api/connectors/apps/gmail/actions?providerInstanceId=provider-a';
     expect((await api().get(url).expect(401)).body.code).toBe('cloud_link_required');
-    expect((await api().get(url).expect(409)).body.code).toBe('cloud_link_needs_update');
+    expect((await api().get(url).expect(401)).body.code).toBe('cloud_link_required');
     expect((await api().get(url).expect(503)).body.code).toBe('cloud_unavailable');
-    await api().get(url).expect(502, { error: 'Try again.', code: 'actions_unavailable' });
+    const outage = await api().get(url).expect(502);
+    expect(outage.body.code).toBe('upstream_unavailable');
+    expect(JSON.stringify(outage.body)).not.toContain('composio outage');
   });
 
   it('answers a cloud refusal from any resource route honestly, not as a generic 500', async () => {
@@ -278,9 +291,12 @@ describe('connector resource routes', () => {
     });
 
     const logged = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
-    await api().get('/api/connectors/connections').expect(500, {
-      error: 'DorkOS could not complete this connection request. Try again.',
+    const failed = await api().get('/api/connectors/connections').expect(500);
+    expect(failed.body).toMatchObject({
+      code: 'internal_error',
+      detail: 'DorkOS couldn’t finish that for this app. Try again.',
     });
+    expect(JSON.stringify(failed.body)).not.toContain('private upstream detail');
     // The failure the body hides is the one the log must name, once.
     expect(logged).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledWith(
@@ -317,7 +333,7 @@ describe('connector resource routes', () => {
       .set('X-DorkOS-Agent', 'agent-a')
       .expect(403);
 
-    expect(response.body).toMatchObject({ code: 'connector_owner_required' });
+    expect(response.body).toMatchObject({ code: 'person_only' });
     expect(deps.query.listConnections).not.toHaveBeenCalled();
     expect(deps.signIns.refreshOnDemand).not.toHaveBeenCalled();
   });
@@ -416,10 +432,13 @@ describe('connector resource routes', () => {
     await api().post('/api/connectors/connections/connection-a/pause').send({}).expect(200);
     await api()
       .get('/api/connectors/agents/agent-a/connections')
-      .expect(200, { agentId: 'agent-a', connections: [] });
-    await api()
-      .get('/api/connectors/sessions/session-a/connections')
-      .expect(200, { sessionId: 'session-a', agentId: 'agent-a', connections: [] });
+      .expect(200, { agentId: 'agent-a', connections: [], nextCursor: null });
+    await api().get('/api/connectors/sessions/session-a/connections').expect(200, {
+      sessionId: 'session-a',
+      agentId: 'agent-a',
+      connections: [],
+      nextCursor: null,
+    });
 
     expect(deps.lifecycle.pause).toHaveBeenCalledWith(
       OWNER,
@@ -445,7 +464,7 @@ describe('connector resource routes', () => {
       .set('X-DorkOS-Agent', 'agent-a')
       .send({ on: true })
       .expect(403);
-    expect(refused.body).toMatchObject({ code: 'connector_owner_required' });
+    expect(refused.body).toMatchObject({ code: 'person_only' });
     await api()
       .put('/api/connectors/sessions/session-a/connections/connection-a')
       .set('Authorization', 'Bearer program-key')
@@ -469,7 +488,11 @@ describe('connector resource routes', () => {
     await api()
       .put('/api/connectors/sessions/session-a/connections/connection-b')
       .send({ on: true })
-      .expect(404, { error: 'Nothing to switch.', code: 'connection_not_found' });
+      .expect(404)
+      .expect((res) => {
+        expect(res.body.code).toBe('not_found');
+        expect(JSON.stringify(res.body)).not.toContain('Nothing to switch.');
+      });
   });
 
   it('answers 409 with the owner’s words when turning on would drop another agent’s limit', async () => {
@@ -479,7 +502,8 @@ describe('connector resource routes', () => {
     await api()
       .put('/api/connectors/sessions/session-a/connections/connection-a')
       .send({ on: true })
-      .expect(409, { error: 'Limited for another agent.', code: 'session_access_other_agent' });
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('other_agent_chat'));
   });
 
   it('passes an owned reconnect identity unchanged and keeps foreign accounts hidden', async () => {
@@ -500,6 +524,7 @@ describe('connector resource routes', () => {
     await api()
       .post('/api/connectors/connections/another-owner/reconnect')
       .send({ idempotencyKey: 'reconnect-foreign' })
-      .expect(404, { error: 'Connection not found.', code: 'connection_not_found' });
+      .expect(404)
+      .expect((res) => expect(res.body.code).toBe('not_found'));
   });
 });

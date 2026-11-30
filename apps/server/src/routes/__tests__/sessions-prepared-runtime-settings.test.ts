@@ -25,6 +25,7 @@ import { DoeRuntime } from '../../services/runtimes/doe/doe-runtime.js';
 import { TestModeSessionRegistry } from '../../services/runtimes/test-mode/session-registry.js';
 import { TestModeRuntime } from '../../services/runtimes/test-mode/test-mode-runtime.js';
 import { createSessionLocationsRoutes } from '../session-locations.js';
+import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import { createSessionRoutes } from '../sessions.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
@@ -74,8 +75,14 @@ const harness = frontDoorStepUpHarness(() => {
   }
   setChatRiseFacts(createChatRiseFacts(db));
   return [
-    { path: '/api/session-locations', routes: createSessionLocationsRoutes(db) },
-    { path: '/api/sessions', routes: createSessionRoutes({ personBirthDb: db }) },
+    {
+      path: '/api/session-locations',
+      routes: createSessionLocationsRoutes(sessionLocationStore(db)),
+    },
+    {
+      path: '/api/sessions',
+      routes: createSessionRoutes({ personBirth: sessionLocationStore(db) }),
+    },
   ];
 });
 
@@ -161,7 +168,7 @@ it.each([
     try {
       const unsupported = await update({ ...requested, permissionMode: 'unknown-fixture-mode' });
       expect(unsupported.status).toBe(400);
-      expect(unsupported.body).toMatchObject({ code: 'UNSUPPORTED_PERMISSION_MODE' });
+      expect(unsupported.body).toMatchObject({ code: 'invalid_request' });
       expect(read(id)).toEqual(before);
 
       // The write reaches SQLite. Replacing the source generation inside that
@@ -178,7 +185,7 @@ it.each([
         const refused = await update(requested);
         expect(transactionWrite).toHaveBeenCalledExactlyOnceWith(id);
         expect(refused.status).toBe(404);
-        expect(refused.body).toMatchObject({ code: 'SESSION_NOT_FOUND' });
+        expect(refused.body).toMatchObject({ code: 'session_not_found' });
         expect(read(id)).toEqual(before);
         expect(codexPublication).not.toHaveBeenCalled();
         expect(testPublication).not.toHaveBeenCalled();

@@ -560,7 +560,7 @@ function notYetInstalled(probe: unknown): boolean {
  * `TokenConfirmationProvider` records the request on the shared
  * `ApprovalService` (`services/marketplace-mcp/confirmation-provider.ts`), which
  * is the same store `GET /api/approvals/pending` serves and
- * `POST /api/approvals/:id/grant` decides. So the harness can answer it exactly
+ * `POST /api/approvals/:id/decision` decides. So the harness can answer it exactly
  * as the cockpit does, through its `approvalPolicy`, and the case exercises
  * production code end to end rather than a test-only auto-approve branch.
  *

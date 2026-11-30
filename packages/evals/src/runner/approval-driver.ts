@@ -16,9 +16,9 @@
  *    claude-code runtime asks before running any tool outside its read-only /
  *    agent-communication allowlists (`messaging/interactive-handlers.ts`). It
  *    emits an `approval_required` SessionEvent onto the durable stream and waits
- *    ten minutes. Answered at `POST /api/sessions/:id/approve|deny`.
+ *    ten minutes. Answered at `POST /api/sessions/:id/answers` (`approve` or `deny`).
  * 2. **The capability tier gate.** A `destructive` capability records a pending
- *    approval a person decides at `POST /api/approvals/:id/grant|deny`, with a
+ *    approval a person decides at `POST /api/approvals/:id/decision`, with a
  *    two-hour window. This is the governance mechanism itself. Since
  *    DOR-939/DOR-987 the call HOLDS while that decision is outstanding and
  *    resumes in the same turn, so what the model eventually receives is the
@@ -160,7 +160,7 @@ const APPROVAL_REQUIRED: ApprovalRequiredEvent['type'] = 'approval_required';
 /** A durable `approval_required` frame's payload, as it is probed off `SseFrame.data`. */
 interface ApprovalRequiredFrameData {
   type?: string;
-  /** The prompt's id — what `POST /approve` addresses it by. */
+  /** The prompt's id — what an `approve` answer addresses it by. */
   id?: unknown;
   toolName?: unknown;
 }
@@ -321,14 +321,13 @@ export class ApprovalDriver {
   ): Promise<void> {
     const allowed = this.options.policy.allowTools.some((name) => toolNameMatches(toolName, name));
     const answer = allowed ? 'allow' : 'deny';
-    const path = allowed ? 'approve' : 'deny';
     try {
       const res = await fetch(
-        `${this.options.baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/${path}`,
+        `${this.options.baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/answers`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ toolCallId }),
+          body: JSON.stringify({ kind: allowed ? 'approve' : 'deny', toolCallId }),
         }
       );
       this.entries.toolPermissions.push({
@@ -372,15 +371,24 @@ export class ApprovalDriver {
   private async pollPendingApprovals(): Promise<void> {
     const target = this.options.policy.capability;
     if (!target || !this.running) return;
-    let pending: PendingApprovalShape[];
+    const pending: PendingApprovalShape[] = [];
     try {
-      const res = await fetch(`${this.options.baseUrl}/api/approvals/pending`);
-      if (!res.ok) {
-        this.entries.errors.push(`GET /api/approvals/pending returned ${res.status}`);
-        return;
-      }
-      const body = (await res.json()) as { approvals?: unknown };
-      pending = Array.isArray(body.approvals) ? (body.approvals as PendingApprovalShape[]) : [];
+      // The list comes a page at a time, oldest first (DOR-4982): read every
+      // page, or the newest card (the one this case waits on) is the one missed.
+      let cursor: string | null = null;
+      do {
+        const query = `limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+        const res = await fetch(`${this.options.baseUrl}/api/approvals/pending?${query}`);
+        if (!res.ok) {
+          this.entries.errors.push(`GET /api/approvals/pending returned ${res.status}`);
+          return;
+        }
+        const body = (await res.json()) as { approvals?: unknown; nextCursor?: unknown };
+        if (Array.isArray(body.approvals))
+          pending.push(...(body.approvals as PendingApprovalShape[]));
+        const next = typeof body.nextCursor === 'string' ? body.nextCursor : null;
+        cursor = next !== cursor ? next : null;
+      } while (cursor);
     } catch (err) {
       this.entries.errors.push(`GET /api/approvals/pending failed: ${message(err)}`);
       return;
@@ -440,8 +448,12 @@ export class ApprovalDriver {
     }
     try {
       const res = await fetch(
-        `${this.options.baseUrl}/api/approvals/${encodeURIComponent(approvalId)}/${decision}`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+        `${this.options.baseUrl}/api/approvals/${encodeURIComponent(approvalId)}/decision`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answer: decision === 'grant' ? 'once' : 'deny' }),
+        }
       );
       this.entries.decisions.push({
         approvalId,

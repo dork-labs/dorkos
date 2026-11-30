@@ -3,8 +3,8 @@
  *
  * - `GET  /:id/routes` — every declared route with its state
  * - `POST /:id/routes/:routeId/review` — the exact details allowing it would bind
- * - `POST /:id/routes/:routeId/approve` — allow a reviewed route
- * - `POST /:id/routes/:routeId/revoke` — turn a route off, every grant it holds
+ * - `PUT  /:id/routes/:routeId/grant` — allow a reviewed route
+ * - `DELETE /:id/routes/:routeId/grant` — turn a route off, every grant it holds
  *
  * Every one needs the operator principal the document routes already resolve
  * (`DocChannelHttp.actor`), so login, the session gate and scope authorization
@@ -21,7 +21,6 @@
  * @module routes/canvas-doc-route-controls
  */
 import { Hono, type Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import {
   PERMISSION_ANSWERED_EVENT,
@@ -33,7 +32,7 @@ import {
   type DocRouteTurnedOffMetadata,
 } from '@dorkos/shared/canvas-doc-routes';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
@@ -45,6 +44,7 @@ import { logger } from '../lib/logger.js';
 import { writerForPosture } from './permissions.js';
 import type { DocChannelHttpSource } from './canvas-doc-events.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
+import { docRefusalProblem } from './canvas-doc-refusal.js';
 
 const IdSchema = z.string().min(1).max(200);
 
@@ -96,7 +96,7 @@ function failure(c: Context<ApiEnv>, error: unknown): Response {
   if (status === 500) logger.error('[canvas-doc-route-controls] request failed', error);
   const message =
     CODE_MESSAGES[code] ?? STATUS_MESSAGES[status] ?? 'The route request could not be completed.';
-  return c.json({ error: message, code }, status as ContentfulStatusCode);
+  return docRefusalProblem(c, { status, refusal: code, detail: message });
 }
 
 /**
@@ -152,7 +152,7 @@ export function createCanvasDocRouteControlRoutes(
     const result = decideAsPerson(honoRequestFacts(c));
     if ('decision' in result) return result.decision;
     const { status, error, code } = result.refusal;
-    return c.json({ error, code }, status as ContentfulStatusCode);
+    return docRefusalProblem(c, { status, refusal: code, detail: error });
   }
 
   /** One `permission.answered` line for a person's allow, as `/api/approvals` writes. */
@@ -246,16 +246,13 @@ export function createCanvasDocRouteControlRoutes(
     }
   });
 
-  router.post('/:id/routes/:routeId/approve', async (c) => {
+  router.put('/:id/routes/:routeId/grant', async (c) => {
     c.header('Cache-Control', 'no-store');
     // Allowing a route gives an agent a standing event route, and from Wi-Fi a
     // person's yes is never a standing one (DOR-2969). Review and turning off
     // stay open there: one changes nothing, the other only narrows.
     if (honoRequestFacts(c).ingress === 'wifi') {
-      return c.json(
-        { error: 'Allow document routes at this computer.', code: 'NOT_FROM_WIFI' },
-        403
-      );
+      return problem(c, 'not_from_wifi', { detail: 'Allow document routes at this computer.' });
     }
     const person = personOrRefuse(c);
     if (person instanceof Response) return person;
@@ -276,7 +273,7 @@ export function createCanvasDocRouteControlRoutes(
             const decided = decideAsPerson(who);
             if (!('decision' in decided)) {
               const { status, error, code } = decided.refusal;
-              return c.json({ error, code }, status as ContentfulStatusCode);
+              return docRefusalProblem(c, { status, refusal: code, detail: error });
             }
             const { controls: service, actor } = controls();
             const { route, approvalId } = await service.approve(
@@ -298,7 +295,7 @@ export function createCanvasDocRouteControlRoutes(
     }
   });
 
-  router.post('/:id/routes/:routeId/revoke', async (c) => {
+  router.delete('/:id/routes/:routeId/grant', async (c) => {
     c.header('Cache-Control', 'no-store');
     const person = personOrRefuse(c);
     if (person instanceof Response) return person;

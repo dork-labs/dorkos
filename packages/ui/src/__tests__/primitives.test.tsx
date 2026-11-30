@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { createRef, type FormEvent } from 'react';
+import { createRef, type FormEvent, type ReactElement } from 'react';
 import { Button, Field, FieldError, FieldLabel, Input, Notice } from '../index.js';
 
 afterEach(() => {
@@ -62,6 +62,19 @@ describe('portable control contract', () => {
     expect(button).toHaveAttribute('data-size', 'icon-sm');
     expect(button.className).toContain('size-11 md:size-8');
     expect(button.className).toContain('motion-safe:active:scale-[0.97]');
+  });
+
+  // `transition-all` animated the md: height swap on every button when a window crossed
+  // 768px; a disabled button dims and leaves the pointer path rather than showing a
+  // not-allowed cursor.
+  it('transitions only colour and scale, and dims a disabled button', () => {
+    const { getByRole } = render(<Button disabled>Save</Button>);
+    const classes = getByRole('button').className;
+    expect(classes).not.toContain('transition-all');
+    expect(classes).toContain('transition-[color,background-color,scale]');
+    expect(classes).toContain('disabled:opacity-50');
+    expect(classes).toContain('disabled:pointer-events-none');
+    expect(classes).not.toContain('cursor-not-allowed');
   });
 
   // Destructive foreground follows the package theme instead of a host white utility.
@@ -221,6 +234,27 @@ describe('portable control contract', () => {
       expect(cells()[0]!.className).toContain('invisible');
       expect(cells()[1]!.className).not.toContain('invisible');
       expect(getByTestId('icon').parentElement!.tagName).toBe('BUTTON');
+    });
+
+    // Centred, the shorter label sat half the width difference away from its icon.
+    it('starts the label at the icon when there is one, and centres it when not', () => {
+      const cell = (ui: ReactElement) =>
+        render(ui).container.querySelector('button > span')!.className;
+      expect(
+        cell(
+          <Button loadingLabel="Stopping…" loading={false}>
+            <svg />
+            Stop
+          </Button>
+        )
+      ).toContain('justify-items-start');
+      expect(
+        cell(
+          <Button loadingLabel="Stopping…" loading={false}>
+            Stop
+          </Button>
+        )
+      ).toContain('justify-items-center');
     });
 
     it('names an icon-only button by its loading label', () => {

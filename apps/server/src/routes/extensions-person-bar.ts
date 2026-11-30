@@ -7,15 +7,17 @@
  * than a leaf of `extensions` in `~/.dork/config.json`, and they are not covered
  * here. What this bar governs is the seven routes that move a leaf of that
  * section — a section whose every leaf is `operator-only` in
- * `config-write-policy.ts`:
+ * `config-write-policy.ts`. The rows marked (mount) are capabilities the
+ * capability mount serves, running this same bar (`http.callerBar: 'person'`,
+ * DOR-4978):
  *
  * | Route                                       | Writes                             |
  * | ------------------------------------------- | ---------------------------------- |
- * | `POST /api/extensions/:id/enable`           | `extensions.enabled` / `.disabled` |
- * | `POST /api/extensions/:id/disable`          | `extensions.enabled` / `.disabled` |
- * | `POST /api/extensions/:id/approve`          | `extensions.approvedToRun`         |
- * | `POST /api/extensions/:id/revoke`           | `extensions.approvedToRun`         |
- * | `POST /api/extensions/:id/dismiss-approval` | `extensions.dismissedApprovals`    |
+ * | `PUT /api/extensions/:id/enabled`           | `extensions.enabled` / `.disabled` |
+ * | `DELETE /api/extensions/:id/enabled`        | `extensions.enabled` / `.disabled` |
+ * | `PUT /api/extensions/:id/run-approval`      | `extensions.approvedToRun`         |
+ * | `DELETE /api/extensions/:id/run-approval`   | `extensions.approvedToRun`         |
+ * | `…/:id/dismiss-approval` (mount)            | `extensions.dismissedApprovals`    |
  * | `POST /api/extensions/trusted-sources`      | `extensions.trustedSources`        |
  * | `DELETE /api/extensions/trusted-sources`    | `extensions.trustedSources`        |
  *
@@ -98,98 +100,23 @@
  *
  * ## Why the narrowing direction is barred too
  *
- * `/disable` and `/revoke` only ever turn code OFF, and the tunnel route leaves
- * its `/stop` ungated on exactly that reasoning. Extensions do not follow it.
+ * Turning one off and taking its yes back only ever turn code OFF, and the
+ * tunnel route leaves its close ungated on exactly that reasoning. Extensions do not follow it.
  * `operator-only` is a rule about PATHS and never about values —
  * `config-write-policy.ts` says so and a drift guard pins it — so an agent may
  * not switch a person's extensions off on their behalf either. Silently
  * disabling the extension somebody's workflow depends on is not a favour.
  *
+ * The bars themselves now live in `lib/http/person-bar.ts` (`assessPerson`), one
+ * definition the capability mount runs too (`http.callerBar: 'person'`,
+ * DOR-4978). This file keeps the thin wrapper a hand route calls.
+ *
  * @module routes/extensions-person-bar
  */
 import type { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { trustedCaller } from '../services/core/capabilities/index.js';
-import { readCallerAuthority, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
-import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
-import {
-  honoRequestFacts,
-  type RequestFacts,
-  type RequestFactsEnv,
-} from '../http/request-facts.js';
-
-/**
- * What one surface calls itself when it refuses, so the reader is told what
- * DorkOS did not do and what to do instead — never a bare code.
- *
- * Passed in rather than derived, because the two surfaces answer with different
- * vocabularies on purpose: approving is a security decision and answers with
- * `extension_not_approved_to_run`, while turning one on is an operator-only
- * config write and answers with `operator_only_config`, the same code
- * `PATCH /api/config` gives for the same paths.
- */
-export interface PersonBarCopy {
-  /** The headline, the same for every refusal from this surface. */
-  error: string;
-  /** Machine-readable code for the origin and agent bars. */
-  code: string;
-  /**
-   * What the cookie bar names as the thing being changed, as a noun phrase that
-   * completes "only a person signed in to DorkOS can change …".
-   */
-  subject: string;
-  /**
-   * The body for a request that arrived from another site, given that site's
-   * origin. Say what the page tried to do, in the person's words.
-   */
-  crossSite: (origin: string) => string;
-  /** The body for a caller that named itself an agent. */
-  agent: string;
-}
-
-/** A refusal {@link assessPerson} decided on, not yet written. */
-export interface PersonRefusal {
-  /** The HTTP status to answer with. */
-  status: 403;
-  /** The JSON body to answer with. */
-  body: { error: string; code: string; message: string };
-}
-
-/**
- * Run the three bars without answering: the verdict, for a caller that
- * writes it itself or carries it elsewhere. An isolated extension's router
- * gets this verdict in a header, because the request it sees has the
- * person's cookie and tokens stripped (DOR-2686, spec §7).
- *
- * @param facts - The request's facts (`http/request-facts.ts`): read for
- *   `Origin`, the agent-identity and approval-token headers, and a resolved
- *   session user.
- * @param copy - What this surface says when it refuses.
- * @returns The refusal, or `null` when a person is asking.
- */
-export function assessPerson(facts: RequestFacts, copy: PersonBarCopy): PersonRefusal | null {
-  const origin = facts.headers.origin;
-  if (origin && !resolveTrustedOrigins().includes(origin)) {
-    return {
-      status: 403,
-      body: { error: copy.error, code: copy.code, message: copy.crossSite(origin) },
-    };
-  }
-
-  const cookieRefusal = requireOperatorCookieUnderLogin(facts, copy.subject);
-  if (cookieRefusal) {
-    return {
-      status: cookieRefusal.status,
-      body: { error: copy.error, code: cookieRefusal.code, message: cookieRefusal.error },
-    };
-  }
-
-  if (!trustedCaller(readCallerAuthority(facts))) {
-    return { status: 403, body: { error: copy.error, code: copy.code, message: copy.agent } };
-  }
-
-  return null;
-}
+import { sendProblem } from '@dorkos/http-kit';
+import { assessPerson, type PersonBarCopy } from '../lib/http/person-bar.js';
+import { honoRequestFacts, type RequestFactsEnv } from '../http/request-facts.js';
 
 /**
  * Run the three bars for a route on the Hono chain.
@@ -204,6 +131,6 @@ export function refusedNotAPerson(
   c: Context<RequestFactsEnv>,
   copy: PersonBarCopy
 ): Response | undefined {
-  const refusal = assessPerson(honoRequestFacts(c), copy);
-  return refusal ? c.json(refusal.body, refusal.status as ContentfulStatusCode) : undefined;
+  const refused = assessPerson(honoRequestFacts(c), copy);
+  return refused ? sendProblem(c, refused.body) : undefined;
 }

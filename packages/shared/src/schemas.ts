@@ -63,6 +63,13 @@ export {
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+import {
+  nextCursorOutput,
+  pageCursorInput,
+  pageLimitInput,
+  PageQuerySchema,
+  retiredPageParam,
+} from './paging.js';
 // `ClientContextSchema` lives in additional-context.ts (which imports UiStateSchema
 // from here). The reference below is wrapped in `z.lazy`, so this cyclic import is
 // resolved at validation time, not module-load time — no initialization hazard.
@@ -577,7 +584,7 @@ export const WaitForResetRequestSchema = z
 /** Inferred type for {@link WaitForResetRequestSchema}. */
 export type WaitForResetRequest = z.infer<typeof WaitForResetRequestSchema>;
 
-/** The answer to `POST /api/sessions/:id/wait` and `POST /api/sessions/:id/continue/cancel`. */
+/** The answer to `POST /api/sessions/:id/wait` and `DELETE /api/sessions/:id/continue`. */
 export const LimitPlanResponseSchema = z
   .object({ plan: LimitPlanSchema })
   .openapi('LimitPlanResponse');
@@ -944,7 +951,7 @@ export const SessionSettingsSchema = z.object({
 export type SessionSettings = z.infer<typeof SessionSettingsSchema>;
 
 /**
- * What `GET /api/sessions/{id}/settings` answers: the settings STORED for a
+ * What `GET /api/sessions/{sessionId}/settings` answers: the settings STORED for a
  * session id, or `null` when nothing is stored for it.
  *
  * ## Why this read exists at all (DOR-2103)
@@ -954,7 +961,7 @@ export type SessionSettings = z.infer<typeof SessionSettingsSchema>;
  * (DOR-812) — and until DOR-2103 no read on this server could see one. The
  * session endpoints all resolve a session out of its RUNTIME's store
  * (SDK JSONL, SDK threads, the sidecar — ADR-0310), so a session with a stored
- * row and no transcript is a 404 on `GET /api/sessions/{id}` and absent from
+ * row and no transcript is a 404 on `GET /api/sessions/{sessionId}` and absent from
  * `GET /api/sessions`. The person's own explicit choice was therefore invisible
  * to the screen the moment the page was reloaded, which is how the trust dial
  * came to show the operator's configured default over a level that person had
@@ -1304,7 +1311,8 @@ export const QueuedWaitingOnSchema = z
     /**
      * What the agent is doing, when the counts above are all zero: a helper's
      * report still owed (`delivery-owed`), a question waiting on the person
-     * (`waiting-on-person`), a reminder the agent set (`timer-pending`), or a
+     * (`waiting-on-person`), a reminder the agent set (`timer-pending`), the
+     * agent's next step begun and not yet speaking (`segment-starting`), or a
      * turn still open. A string rather than an
      * enum, so a reason added later reads as "busy" on an older client.
      */
@@ -1351,6 +1359,14 @@ export const QueuedMessageSchema = z
      * entry per message, in the order they were sent (DOR-3060).
      */
     fromChats: z.array(QueuedChatEntrySchema).optional(),
+    /**
+     * True for a restored draft (spec `turns-survive-restarts` §4.6, §7.3): a
+     * turn started with these words, DorkOS restarted before the runtime read
+     * them, and they came back. It never runs by itself. Sending it starts a
+     * new turn and uses the row up; removing it discards the draft. Missing
+     * means the row is waiting in line.
+     */
+    restored: z.boolean().optional(),
   })
   .openapi('QueuedMessage');
 
@@ -1573,44 +1589,6 @@ export const AlwaysAllowBreadthSchema = z.enum(['tool', 'server']).openapi('Alwa
 
 export type AlwaysAllowBreadth = z.infer<typeof AlwaysAllowBreadthSchema>;
 
-export const ApprovalRequestSchema = z
-  .object({
-    toolCallId: z.string(),
-    /** When true, resolves as "Always Allow" — forwards SDK permission suggestions. */
-    alwaysAllow: z.boolean().optional(),
-    /**
-     * On a card whose Always Allow could cover a whole MCP server, the person's
-     * pick (DOR-4101). Anything but `server` writes the one tool's rule.
-     */
-    alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
-    /**
-     * Why the person refused, in their own words — delivered to the agent with
-     * the denial so it can adjust instead of retrying the same call. Ignored on
-     * the approve route. Blank is the same as absent: no reason was given.
-     */
-    reason: z.string().max(DENY_REASON_MAX_LENGTH).optional(),
-  })
-  .openapi('ApprovalRequest');
-
-export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;
-
-export const BatchApprovalRequestSchema = z
-  .object({
-    toolCallIds: z.array(z.string()).min(1),
-  })
-  .openapi('BatchApprovalRequest');
-
-export type BatchApprovalRequest = z.infer<typeof BatchApprovalRequestSchema>;
-
-export const SubmitAnswersRequestSchema = z
-  .object({
-    toolCallId: z.string(),
-    answers: z.record(z.string(), z.string()),
-  })
-  .openapi('SubmitAnswersRequest');
-
-export type SubmitAnswersRequest = z.infer<typeof SubmitAnswersRequestSchema>;
-
 /** Character cap for ui-action identifier fields (`actionId`, `widgetId`). */
 export const UI_ACTION_ID_MAX_LENGTH = 200;
 /** Character cap for the forwarded widget title. */
@@ -1651,6 +1629,15 @@ export const UiActionRequestSchema = z
     widgetTitle: z.string().max(UI_ACTION_TITLE_MAX_LENGTH).optional(),
     /** Optional working-directory override, mirroring the message trigger. */
     cwd: z.string().optional(),
+    /**
+     * One click's own id, minted by the app once per click and sent again on a
+     * retry, so the same click starts at most one turn. Absent, the server
+     * mints one for the request.
+     */
+    eventId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/u)
+      .optional(),
   })
   .openapi('UiActionRequest');
 
@@ -1716,28 +1703,60 @@ export const ElicitationActionSchema = z
   .openapi('ElicitationAction');
 export type ElicitationAction = z.infer<typeof ElicitationActionSchema>;
 
-export const SubmitElicitationRequestSchema = z
-  .object({
-    interactionId: z.string(),
-    action: ElicitationActionSchema,
-    content: z.record(z.string(), z.unknown()).optional(),
-  })
-  .openapi('SubmitElicitationRequest');
+/** Several tool calls answered at once, with no reason. */
+const ToolCallIdsSchema = z.array(z.string()).min(1);
 
-export type SubmitElicitationRequest = z.infer<typeof SubmitElicitationRequestSchema>;
+/**
+ * One answer to what a chat's turn waits on (`POST /api/sessions/{sessionId}/answers`),
+ * named by `kind` as the hub's `/answers` and the session relay name theirs. One kind
+ * per body: a field only another kind carries is refused, so a body never means two things.
+ *
+ * - `approve`, `deny`: one tool call. `alwaysAllow` resolves as "Always Allow", and
+ *   `alwaysAllowBreadth` is the pick on a card that could cover a whole MCP server
+ *   (DOR-4101). `reason` is the person's own words, sent to the agent with the denial.
+ * - `approve-batch`, `deny-batch`: several tool calls at once.
+ * - `answer`: an AskUserQuestion's answers. `elicitation`: an MCP server's form.
+ */
+export const SessionAnswerRequestSchema = z
+  .discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('approve'),
+      toolCallId: z.string(),
+      alwaysAllow: z.boolean().optional(),
+      alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
+    }),
+    z.strictObject({
+      kind: z.literal('deny'),
+      toolCallId: z.string(),
+      reason: z.string().max(DENY_REASON_MAX_LENGTH).optional(),
+    }),
+    z.strictObject({ kind: z.literal('approve-batch'), toolCallIds: ToolCallIdsSchema }),
+    z.strictObject({ kind: z.literal('deny-batch'), toolCallIds: ToolCallIdsSchema }),
+    z.strictObject({
+      kind: z.literal('answer'),
+      toolCallId: z.string(),
+      answers: z.record(z.string(), z.string()),
+    }),
+    z.strictObject({
+      kind: z.literal('elicitation'),
+      interactionId: z.string(),
+      action: ElicitationActionSchema,
+      content: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ])
+  .openapi('SessionAnswerRequest');
 
-export const ListSessionsQuerySchema = z
-  .object({
-    limit: z.coerce.number().int().min(1).max(500).optional().default(200),
-    cwd: z.string().optional(),
-    /**
-     * Filter the list to sessions owned by a single runtime type (e.g.
-     * `'claude-code'`). Must name a runtime registered on the server —
-     * unknown types are rejected with a 400 `UNKNOWN_RUNTIME`.
-     */
-    runtime: z.string().optional(),
-  })
-  .openapi('ListSessionsQuery');
+export type SessionAnswerRequest = z.infer<typeof SessionAnswerRequestSchema>;
+
+export const ListSessionsQuerySchema = PageQuerySchema.extend({
+  cwd: z.string().optional(),
+  /**
+   * Filter the list to sessions owned by a single runtime type (e.g.
+   * `'claude-code'`). Must name a runtime registered on the server —
+   * unknown types are rejected with a 400 `UNKNOWN_RUNTIME`.
+   */
+  runtime: z.string().optional(),
+}).openapi('ListSessionsQuery');
 
 export type ListSessionsQuery = z.infer<typeof ListSessionsQuerySchema>;
 
@@ -1779,8 +1798,9 @@ export type SessionListWarning = z.infer<typeof SessionListWarningSchema>;
  */
 export const SessionListResponseSchema = z
   .object({
-    /** Merged across runtimes, sorted by `updatedAt` descending. */
+    /** One page, merged across runtimes, latest activity first (`updatedAt`, then id). */
     sessions: z.array(SessionSchema),
+    nextCursor: nextCursorOutput,
     /** Present only when at least one runtime failed or timed out. */
     warnings: z.array(SessionListWarningSchema).optional(),
     /**
@@ -1795,30 +1815,26 @@ export const SessionListResponseSchema = z
 export type SessionListResponse = z.infer<typeof SessionListResponseSchema>;
 
 /**
- * Query for `GET /api/sessions/recent` (DOR-329): how many most-recent sessions
- * to return across all agents. `limit` is coerced from the query string and
- * validated to 1-50 (default 10); out-of-range values are rejected (400).
+ * Query for `GET /api/sessions/recent` (DOR-329): one page of the most-recent
+ * sessions across all agents, in the one paging shape (`cursor`, `limit`).
  */
-export const RecentSessionsQuerySchema = z
-  .object({
-    limit: z.coerce.number().int().min(1).max(50).default(10),
-    /**
-     * Also return every chat you touched at or after this ISO-8601 time
-     * ({@link SessionSchema}'s `lastTouchedByYouAt`), beyond `limit` (spec
-     * `your-activity-first` D6). The sidebar passes the start of its day, so
-     * no window can drop a chat you used today however busy the agents are.
-     */
-    touchedSince: z.string().datetime({ offset: true }).optional(),
-  })
-  .openapi('RecentSessionsQuery');
+export const RecentSessionsQuerySchema = PageQuerySchema.extend({
+  /**
+   * The first page also returns every chat you touched at or after this
+   * ISO-8601 time ({@link SessionSchema}'s `lastTouchedByYouAt`), beyond
+   * `limit`, and later pages leave them out (spec `your-activity-first` D6).
+   * The sidebar passes the start of its day, so no window drops today's chats.
+   */
+  touchedSince: z.string().datetime({ offset: true }).optional(),
+}).openapi('RecentSessionsQuery');
 
 export type RecentSessionsQuery = z.infer<typeof RecentSessionsQuerySchema>;
 
 /**
  * Response envelope for `GET /api/sessions/recent` (DOR-329, ADR-0310).
  *
- * `sessions` are the most-recent sessions merged across every registered agent,
- * sorted `updatedAt` descending and trimmed to the requested limit.
+ * `sessions` are one page of the sessions merged across every registered agent,
+ * latest `updatedAt` first (then id); `nextCursor` goes on to the next page.
  * `agentActivity` maps each agent's `projectPath` to its latest session
  * `updatedAt` (ISO string), computed before the trim so it is complete even for
  * agents with no session in the top `limit` — it powers the client's per-group
@@ -1828,6 +1844,7 @@ export type RecentSessionsQuery = z.infer<typeof RecentSessionsQuerySchema>;
 export const RecentSessionsResponseSchema = z
   .object({
     sessions: z.array(SessionSchema),
+    nextCursor: nextCursorOutput,
     agentActivity: z.record(z.string(), z.string()),
     warnings: z.array(SessionListWarningSchema).optional(),
   })
@@ -4429,7 +4446,7 @@ export const WorkbenchSignResponseSchema = z
 export type WorkbenchSignResponse = z.infer<typeof WorkbenchSignResponseSchema>;
 
 /**
- * Request for `POST /api/workbench/probe` — ask whether a loopback port has a
+ * Request for `POST /api/workbench/port-checks` — ask whether a loopback port has a
  * server on it before the embedded browser frames it. A dead port would
  * otherwise render as a blank frame with nothing to explain it.
  *
@@ -4446,7 +4463,7 @@ export const WorkbenchProbeRequestSchema = z
 
 export type WorkbenchProbeRequest = z.infer<typeof WorkbenchProbeRequestSchema>;
 
-/** Response for `POST /api/workbench/probe`: whether the port accepted a connection. */
+/** Response for `POST /api/workbench/port-checks`: whether the port accepted a connection. */
 export const WorkbenchProbeResponseSchema = z
   .object({
     /** True when something on this machine accepted a connection on that port. */
@@ -5726,27 +5743,23 @@ export const GitStatusErrorSchema = z
 
 export type GitStatusError = z.infer<typeof GitStatusErrorSchema>;
 
-// === Error Response ===
+// === The login gate's answer ===
 
-export const ErrorResponseSchema = z
+/**
+ * The login gate's `401` (`AUTH_REQUIRED`): the one error answer that is not a
+ * problem document, on purpose (ADR 261123-170831). Every client reads its
+ * `code` to show the sign-in screen, and `signInWith` to say which kind.
+ */
+export const AuthRequiredBodySchema = z
   .object({
     error: z.string(),
-    details: z.any().optional(),
+    code: z.literal('AUTH_REQUIRED'),
+    signInWith: z.enum(['dorkos', 'wifi-code']).optional(),
   })
-  .openapi('ErrorResponse');
+  .openapi('AuthRequired');
 
-export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
-
-export const SessionLockedErrorSchema = z
-  .object({
-    error: z.literal('Session locked'),
-    code: z.literal('SESSION_LOCKED'),
-    lockedBy: z.string(),
-    lockedAt: z.string(),
-  })
-  .openapi('SessionLockedError');
-
-export type SessionLockedError = z.infer<typeof SessionLockedErrorSchema>;
+/** See {@link AuthRequiredBodySchema}. */
+export type AuthRequiredBody = z.infer<typeof AuthRequiredBodySchema>;
 
 // === Tasks Scheduler Types ===
 
@@ -6456,6 +6469,15 @@ export const CancelTaskRunResponseSchema = z
 
 export type CancelTaskRunResponse = z.infer<typeof CancelTaskRunResponseSchema>;
 
+/** Body of `PATCH /api/tasks/runs/:id`: the one change a person can make to a run is to stop it. */
+export const CancelTaskRunRequestSchema = z
+  .object({ status: z.literal('cancelled') })
+  .strict()
+  .openapi('CancelTaskRunRequest');
+
+/** Body of `PATCH /api/tasks/runs/:id`. */
+export type CancelTaskRunRequest = z.infer<typeof CancelTaskRunRequestSchema>;
+
 export const TaskTemplateSchema = z
   .object({
     id: z.string(),
@@ -6857,16 +6879,28 @@ export const TriggerTaskRequestSchema = z
 /** The body of a manual trigger. */
 export type TriggerTaskRequest = z.infer<typeof TriggerTaskRequestSchema>;
 
+/**
+ * The query of `GET /api/tasks/runs`: the filters, and the page's `cursor` and
+ * `limit` (DOR-4982). `offset` is refused by name: page with `cursor`.
+ */
 export const ListTaskRunsQuerySchema = z
   .object({
     scheduleId: z.string().optional(),
     status: TaskRunStatusSchema.optional(),
-    limit: z.coerce.number().int().min(1).max(500).optional().default(50),
-    offset: z.coerce.number().int().min(0).optional().default(0),
+    cursor: pageCursorInput,
+    limit: pageLimitInput(),
+    offset: retiredPageParam('offset'),
   })
   .openapi('ListTaskRunsQuery');
 
 export type ListTaskRunsQuery = z.infer<typeof ListTaskRunsQuerySchema>;
+
+/** One page of task runs, newest first, and where the next one starts. */
+export const TaskRunPageSchema = z
+  .object({ runs: z.array(TaskRunSchema), nextCursor: nextCursorOutput })
+  .openapi('TaskRunPage');
+
+export type TaskRunPage = z.infer<typeof TaskRunPageSchema>;
 
 // === Config PATCH Schemas ===
 
@@ -7438,7 +7472,7 @@ export type UiCommandReach = 'client-only' | 'reaches-the-machine';
  * auto-allows tools by NAME. So a single tool-level "safe" verdict had to cover
  * all 22 at once, and it did: the tool was auto-allowed under the comment "pure
  * client-side UI mutations, no system access". `apply_layout` is not that. The
- * client answers it by POSTing `/api/shapes/:name/apply`, and what that touches is
+ * client answers it by POSTing `/api/shapes/:name/applications`, and what that touches is
  * a person's disk and configuration, not just pixels: it writes a `SKILL.md` into
  * their skills root for each schedule the Shape declares, records a receipt under
  * the DorkOS home naming what it wrote, rewrites `ui.shapes.active` in

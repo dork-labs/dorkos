@@ -17,7 +17,7 @@ import {
   runSafeGit,
 } from '@dorkos/shared/safe-git';
 import type { WorkspaceCreateRequest } from '@dorkos/shared/workspace';
-import { mayRunGitHere } from '../../core/agent-identity/index.js';
+import { workspaceFacts } from '../agent-facts.js';
 import { recordFullAction } from '../../core/turn-power/full-autonomy.js';
 import {
   gitConfigArgs,
@@ -25,6 +25,7 @@ import {
   SESSION_GIT_CONFIG,
   type GitConfigEntry,
 } from '@dorkos/shared/git-hardening';
+import { childEnvironment } from '@dorkos/shared/child-environment';
 
 const execFileAsync = promisify(execFile);
 
@@ -151,13 +152,16 @@ export async function runGit(
           ...minimalGitEnv(),
           ...(unsafe.length > 0 ? { GIT_ATTR_SOURCE: EMPTY_TREE } : {}),
         }
-      : {
-          // eslint-disable-next-line no-restricted-syntax -- a clone from an address needs PATH/HOME/credential vars; only the transport allowlist and prompt are added.
-          ...process.env,
-          ...env,
-          GIT_ALLOW_PROTOCOL: WORKSPACE_GIT_PROTOCOLS,
-          GIT_TERMINAL_PROMPT: '0',
-        },
+      : // Only the clone into a new folder runs unaudited; it needs PATH, HOME
+        // and the credential helper, never the token (it runs in the
+        // workspaces folder, not one made for it).
+        childEnvironment('git-local', {
+          set: {
+            ...env,
+            GIT_ALLOW_PROTOCOL: WORKSPACE_GIT_PROTOCOLS,
+            GIT_TERMINAL_PROMPT: '0',
+          },
+        }),
   });
   return stdout;
 }
@@ -262,7 +266,8 @@ export async function isBareRepository(
 export async function computeDirtyState(cwd: string): Promise<DirtyState> {
   // An agent's checkout: DorkOS runs no git there yet (DOR-3343), so it can't
   // tell, and counts it as dirty. Removing it then needs `force`.
-  if (!mayRunGitHere(cwd)) return { dirty: true, uncommitted: [], untracked: [], unpushed: 0 };
+  if (!workspaceFacts().mayRunGit(cwd))
+    return { dirty: true, uncommitted: [], untracked: [], unpushed: 0 };
   // Anywhere else, the audited runner.
   const porcelain = await runSafeGit(['status', '--porcelain=v1'], cwd, {
     timeoutMs: GIT_TIMEOUT_MS,

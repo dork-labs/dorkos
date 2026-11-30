@@ -382,7 +382,7 @@ export function InstalledPackagesView() {
   // lists, so the catalog is read only when a dev link has no installed copy
   // set aside.
   const needsCatalog = (installed ?? []).some((p) => p.devLink && !p.devLink.parked);
-  const { data: catalog } = useMarketplacePackages(undefined, { enabled: needsCatalog });
+  const { data: catalog } = useMarketplacePackages({ enabled: needsCatalog });
 
   // The toolbar and the dev-link dialogs sit around every state below, so a
   // folder can be linked from an empty list too.

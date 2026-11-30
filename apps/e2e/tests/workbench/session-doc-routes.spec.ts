@@ -126,7 +126,9 @@ test('a person reviews, allows and turns off a document route from the canvas he
   await page.emulateMedia({ colorScheme: 'light' });
   await review.getByRole('radio', { name: '1 hour' }).click();
   await expect(panel.getByTestId('doc-route-allow-owner')).toBeEnabled();
-  const approved = page.waitForResponse((r) => r.url().endsWith('/routes/owner/approve'));
+  const approved = page.waitForResponse(
+    (r) => r.url().endsWith('/routes/owner/grant') && r.request().method() === 'PUT'
+  );
   await panel.getByTestId('doc-route-allow-owner').click();
   expect((await approved).ok()).toBe(true);
   await expect(panel.getByTestId('doc-route-state-owner')).toHaveText('On');
@@ -147,7 +149,7 @@ test('a person reviews, allows and turns off a document route from the canvas he
   // A route to an agent that is not there refuses with a reason and allows nothing.
   await panel.getByTestId('doc-route-review-button-helper').click();
   await expect(panel.getByTestId('doc-route-review-helper').getByRole('alert')).toHaveText(
-    'The agent for this route isn’t available.'
+    'The agent for this route is not available.'
   );
   await expect(panel.getByTestId('doc-route-allow-helper')).toBeDisabled();
   await panel

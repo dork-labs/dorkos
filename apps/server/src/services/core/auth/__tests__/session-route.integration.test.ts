@@ -30,6 +30,8 @@ import { markIngress, type RequestIngress } from '../../remote/ingress-mark.js';
 import { authorizeStreamUpgrade } from '../../streams/stream-upgrade-auth.js';
 import { decideMcpAuth } from '../../../../middleware/mcp-auth.js';
 import { env } from '../../../../env.js';
+import { resolveAgentIdentityFromHeaders } from '../../../../middleware/agent-identity.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';
@@ -173,7 +175,9 @@ describe('a sign-in works only on the route it was made on', () => {
     for (const elsewhere of ['own-tunnel', 'managed', 'direct'] as const) {
       expect((await callVia('get', elsewhere, cookie)).status).toBe(401);
       expect((await callVia('post', elsewhere, cookie)).status).toBe(401);
-      expect(await authorizeStreamUpgrade(upgradeVia(elsewhere, cookie))).toMatchObject({
+      expect(
+        await authorizeStreamUpgrade(upgradeVia(elsewhere, cookie), resolveAgentIdentityFromHeaders)
+      ).toMatchObject({
         ok: false,
         status: 401,
       });
@@ -184,7 +188,9 @@ describe('a sign-in works only on the route it was made on', () => {
       });
       expect(mcp.allowed).toBe(false);
     }
-    expect(await authorizeStreamUpgrade(upgradeVia('wifi', cookie))).toMatchObject({ ok: true });
+    expect(
+      await authorizeStreamUpgrade(upgradeVia('wifi', cookie), resolveAgentIdentityFromHeaders)
+    ).toMatchObject({ ok: true });
     const mcp = await decideMcpAuth('mcp', {
       method: 'POST',
       body: undefined,
@@ -219,7 +225,7 @@ describe('a sign-in works only on the route it was made on', () => {
       });
       // The route-bound cookie proves nobody, so no action can be held.
       expect(created.status).toBe(401);
-      expect(created.body.code).toBe('not-a-person');
+      expect(created.body.code).toBe('unauthenticated');
       expect(keys()).toBe(before);
       const listed = await authCall('get', 'list-sessions', elsewhere, cookie);
       expect(listed.status).toBe(401);
@@ -295,7 +301,7 @@ describe('a sign-in works only on the route it was made on', () => {
         });
         if (ingress === 'wifi') {
           expect(refused.status).toBe(403);
-          expect(refused.body.code).toBe(NOT_FROM_WIFI);
+          expect(refused.body.code).toBe('not_from_wifi');
         } else {
           expect(refused.status).toBe(428);
           expect(refused.body.code).toBe('step_up_required');
@@ -375,7 +381,9 @@ describe('a sign-in works only on the route it was made on', () => {
     expect((await callVia('post', 'direct', cookie)).status).toBe(200);
     expect((await callVia('get', 'wifi', cookie)).status).toBe(401);
     expect((await callVia('post', 'wifi', cookie)).status).toBe(401);
-    expect(await authorizeStreamUpgrade(upgradeVia('wifi', cookie))).toMatchObject({
+    expect(
+      await authorizeStreamUpgrade(upgradeVia('wifi', cookie), resolveAgentIdentityFromHeaders)
+    ).toMatchObject({
       ok: false,
     });
   });

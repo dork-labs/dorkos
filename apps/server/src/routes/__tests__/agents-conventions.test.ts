@@ -85,6 +85,7 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { createAgentsRoutes } from '../agents.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { personaMoveGroup } from './persona-move-group.js';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import {
   clearTestHomes,
@@ -96,7 +97,11 @@ import {
 beforeEach(() => registerEveryFolderAsHome());
 afterEach(() => clearTestHomes());
 
-const app = honoGroupListener({ path: '/api/agents', routes: createAgentsRoutes() });
+// With the capability mount's persona move (`POST /current/migrate-persona`, DOR-4978).
+const app = honoGroupListener([
+  { path: '/api/agents', routes: createAgentsRoutes() },
+  personaMoveGroup(),
+]);
 
 /**
  * ONE listener for the whole file (DOR-483). Requests target `server`, never
@@ -132,113 +137,6 @@ describe('Agent Convention File Operations', () => {
       (traitBlock: string, prose: string) =>
         `<!-- TRAITS:START -->\n${traitBlock}\n<!-- TRAITS:END -->\n\n${prose}`
     );
-  });
-
-  describe('POST /api/agents (convention file scaffolding)', () => {
-    it('scaffolds SOUL.md with default template on agent creation', async () => {
-      const res = await request(server).post('/api/agents').send({ path: '/home/user/project' });
-
-      expect(res.status).toBe(201);
-      expect(mockDefaultSoulTemplate).toHaveBeenCalledWith('project', 'rendered-traits');
-      expect(mockWriteConventionFile).toHaveBeenCalledWith(
-        '/home/user/project',
-        'SOUL.md',
-        'default-soul-content'
-      );
-    });
-
-    it('scaffolds NOPE.md with default template on agent creation', async () => {
-      const res = await request(server).post('/api/agents').send({ path: '/home/user/project' });
-
-      expect(res.status).toBe(201);
-      expect(mockDefaultNopeTemplate).toHaveBeenCalled();
-      expect(mockWriteConventionFile).toHaveBeenCalledWith(
-        '/home/user/project',
-        'NOPE.md',
-        '# Safety Boundaries'
-      );
-    });
-
-    it('renders traits with DEFAULT_TRAITS for scaffolding', async () => {
-      await request(server).post('/api/agents').send({ path: '/home/user/project' });
-
-      expect(mockRenderTraits).toHaveBeenCalledWith({
-        verbosity: 3,
-        autonomy: 3,
-        chaos: 3,
-        creativity: 3,
-        humor: 3,
-        spice: 3,
-      });
-    });
-
-    it('uses provided agent name in soul template', async () => {
-      await request(server)
-        .post('/api/agents')
-        .send({ path: '/home/user/project', name: 'My Custom Agent' });
-
-      expect(mockDefaultSoulTemplate).toHaveBeenCalledWith('My Custom Agent', 'rendered-traits');
-    });
-  });
-
-  describe('POST /api/agents (registering a directory that may already be one)', () => {
-    // Red when: MEMORY.md is scaffolded unconditionally here. This route
-    // registers a directory that may ALREADY have been an agent — a
-    // re-register after a rename, a workspace moved and pointed at again — and
-    // the memory file is the one convention file the AGENT wrote. Overwriting
-    // it deletes everything the agent had learned, at a moment nobody
-    // associates with data loss.
-    it('never overwrites an existing MEMORY.md', async () => {
-      mockReadConventionFile.mockImplementation(async (_path: string, filename: string) =>
-        filename === 'MEMORY.md' ? '## Notes\n\n- years of notes\n' : null
-      );
-
-      await request(server)
-        .post('/api/agents')
-        .send({ path: '/home/user/project', name: 'My Agent' });
-
-      expect(mockWriteConventionFile).not.toHaveBeenCalledWith(
-        '/home/user/project',
-        'MEMORY.md',
-        expect.anything()
-      );
-    });
-
-    it('scaffolds MEMORY.md when the directory has none', async () => {
-      // The control: the guard must not turn the scaffold off entirely, or a
-      // freshly registered directory never gets the file at all.
-      mockReadConventionFile.mockResolvedValue(null);
-
-      await request(server)
-        .post('/api/agents')
-        .send({ path: '/home/user/project', name: 'My Agent' });
-
-      expect(mockWriteConventionFile).toHaveBeenCalledWith(
-        '/home/user/project',
-        'MEMORY.md',
-        expect.stringContaining('can come up in ANY conversation')
-      );
-    });
-
-    it('still rewrites SOUL.md and NOPE.md, which are scaffolds rather than notes', async () => {
-      // The distinction the guard encodes, asserted rather than implied.
-      mockReadConventionFile.mockResolvedValue('## existing content');
-
-      await request(server)
-        .post('/api/agents')
-        .send({ path: '/home/user/project', name: 'My Agent' });
-
-      expect(mockWriteConventionFile).toHaveBeenCalledWith(
-        '/home/user/project',
-        'SOUL.md',
-        expect.anything()
-      );
-      expect(mockWriteConventionFile).toHaveBeenCalledWith(
-        '/home/user/project',
-        'NOPE.md',
-        expect.anything()
-      );
-    });
   });
 
   describe('GET /api/agents/current (convention file contents)', () => {
@@ -351,8 +249,8 @@ describe('Agent Convention File Operations', () => {
       expect(res.status).toBe(400);
       // The refusal names MEMORY.md and its own budget — not SOUL.md's, which is
       // what a `too_big` map that forgot this field would have said.
-      expect(res.body.error).toContain('MEMORY.md');
-      expect(res.body.error).toContain('8,000');
+      expect(res.body.detail).toContain('MEMORY.md');
+      expect(res.body.detail).toContain('8,000');
       expect(mockWriteConventionFile).not.toHaveBeenCalledWith(
         '/home/user/project',
         'MEMORY.md',
@@ -473,7 +371,7 @@ describe('Agent Convention File Operations', () => {
       const res = await request(server).post('/api/agents/current/migrate-persona');
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('path query parameter required');
+      expect(res.body.code).toBe('invalid_request');
     });
 
     it('returns 404 when no manifest found', async () => {
@@ -484,7 +382,7 @@ describe('Agent Convention File Operations', () => {
         .query({ path: '/home/user/project' });
 
       expect(res.status).toBe(404);
-      expect(res.body.error).toBe('No agent registered at this path');
+      expect(res.body.code).toBe('not_found');
     });
 
     it('migrates persona text to SOUL.md', async () => {

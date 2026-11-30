@@ -21,7 +21,7 @@ export const st = {
 
 export const mockSecretGet = vi.fn<(key: string) => Promise<string | null>>();
 
-vi.mock('@dorkos/shared/extension-secrets', () => ({
+vi.mock('../../../../lib/secret-store/extension-secrets.js', () => ({
   ExtensionSecretStore: vi.fn().mockImplementation(function () {
     return {
       get: mockSecretGet,
@@ -47,14 +47,19 @@ vi.mock('../../../../lib/logger.js', () => ({
 }));
 
 // The real limiter's behaviour is pinned in
-// `middleware/__tests__/extension-proxy-rate-limit.test.ts`. Here it stands in
+// `__tests__/extension-proxy-rate-limit.test.ts`. Here it stands in
 // as a spy so these tests can prove WHERE it is asked — ahead of the forwarder,
 // so a refusal costs no outbound request — without driving 120 requests.
 const limiterHoisted = vi.hoisted(() => ({ hits: 0, refuse: false }));
 
-vi.mock('../../../../middleware/extension-proxy-rate-limit.js', () => ({
+vi.mock('../extension-proxy-rate-limit.js', () => ({
   EXTENSION_PROXY_RATE_LIMIT_DEFAULT: 120,
-  EXTENSION_PROXY_RATE_LIMITED_BODY: { error: 'Too many requests', code: 'PROXY_RATE_LIMITED' },
+  EXTENSION_PROXY_RATE_LIMITED_BODY: {
+    type: 'urn:dorkos:problem:rate_limited',
+    title: 'Too many requests. Wait a moment, then try again.',
+    status: 429,
+    code: 'rate_limited',
+  },
   buildExtensionProxyRateLimiter: () => () => {
     limiterHoisted.hits += 1;
     return { allowed: !limiterHoisted.refuse, headers: { 'RateLimit-Limit': '120' } };
@@ -166,7 +171,7 @@ export function getProxyHandler(
     });
     res.status(answer.status);
     for (const [name, value] of Object.entries(answer.headers)) res.setHeader(name, value);
-    if (answer.json !== undefined) res.json(answer.json);
+    if (answer.problem !== undefined) res.json(answer.problem);
     else res.send(answer.text);
   };
 }

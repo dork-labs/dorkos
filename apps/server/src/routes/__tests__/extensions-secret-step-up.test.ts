@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExtensionSecretStore } from '@dorkos/shared/extension-secrets';
+import { ExtensionSecretStore } from '../../lib/secret-store/extension-secrets.js';
 import { createExtensionsRoutes } from '../extensions.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
@@ -63,7 +63,7 @@ describe('extension secret confirmation', () => {
       expect(JSON.stringify(held.body)).not.toContain(SECRET);
       expect(await secrets().has('api_key')).toBe(false);
       expect((await owner.confirm(held.body.heldActionId, via, true)).body.code).toBe(
-        'not-your-action'
+        'held_by_another_browser'
       );
       expect(await secrets().has('api_key')).toBe(false);
       expect((await owner.confirm(held.body.heldActionId, via)).body).toMatchObject({

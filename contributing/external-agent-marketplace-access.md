@@ -58,8 +58,8 @@ The `Auth` column describes authentication, not permission. “Local read carve-
 | ------------------------------- | ------------------------------------------------------------ | -------------------- |
 | `marketplace_search`            | Search for packages by query, type, category, tags           | Local read carve-out |
 | `marketplace_get`               | Get full package details + README                            | Local read carve-out |
-| `marketplace_list_marketplaces` | List configured marketplace sources                          | Local read carve-out |
-| `marketplace_list_installed`    | List installed packages                                      | Local read carve-out |
+| `marketplace_list_marketplaces` | List configured marketplace sources, a page at a time        | Local read carve-out |
+| `marketplace_list_installed`    | List installed packages, a page at a time                    | Local read carve-out |
 | `marketplace_recommend`         | Recommend packages from a context description                | Local read carve-out |
 | `marketplace_install`           | Install a package; confirmation depends on caller permission | Always required      |
 | `marketplace_update`            | Check for newer versions (confirmation only with `apply`)    | Always required      |
@@ -76,7 +76,7 @@ When the capability gate allows the call but the handler still needs package con
 
 1. Agent calls `marketplace_install({ name: 'foo' })`.
 2. The handler builds the preview and returns `{ status: 'requires_confirmation', preview, confirmationToken: '...' }`.
-3. The person answers the approval card in DorkOS. Decisions use the approval id at `POST /api/approvals/:id/grant` or `/deny`, subject to the caller checks above.
+3. The person answers the approval card in DorkOS. Decisions use the approval id at `POST /api/approvals/:id/decision` (`{ "answer": "once" }`, `"always"` or `"deny"`), subject to the caller checks above.
 4. Agent re-calls `marketplace_install` with the same arguments plus `confirmationToken`.
 5. The handler returns `installed`, `declined`, another confirmation if the package changed, or a structured error.
 

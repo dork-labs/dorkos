@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# scripts-suite-lane: harness (needs node_modules; see scripts/run-scripts-suites.sh)
 # Fixture suite for the app's line in scripts/heavy-run-lock.sh (DOR-4209 PR5a):
 # a --job waits its turn in the same first-come line as agents' heavy shell
 # jobs, through scripts/load-gate/turn.ts and the server's own TicketQueue.
@@ -44,7 +45,8 @@ TSX_BIN="$repo_root/node_modules/.bin/tsx"
 unset CI DORKOS_HEAVY_SLOT_HELD DORKOS_HEAVY_LOCK DORKOS_HEAVY_WAIT_SECONDS DORKOS_HEAVY_SLOTS \
   DORKOS_IGNORE_LOAD DORKOS_LOAD_GATE_LINE DORKOS_LOAD_GATE_TSX DORKOS_LOAD_GATE_SLOTS \
   DORKOS_LOAD_GATE_MAX_LOAD DORKOS_LOAD_GATE_HARD_CAP_MINUTES DORKOS_LOAD_GATE_START_SECONDS \
-  DORKOS_LOAD_GATE_IN_TURN DORKOS_LOAD_GATE_TURN_FILE CI_STEWARD_TIMINGS_FILE CI_STEWARD_RUN_ID
+  DORKOS_LOAD_GATE_IN_TURN DORKOS_LOAD_GATE_TURN_FILE CI_STEWARD_TIMINGS_FILE CI_STEWARD_RUN_ID \
+  DORKOS_LOAD_GATE_CALLER_NODE_PATH DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET
 export DORKOS_HEAVY_LOADAVG_CMD='echo 0.00'
 export DORKOS_LOAD_GATE_LOAD=0
 export DORKOS_LOAD_GATE_POLL_MS=200
@@ -401,6 +403,26 @@ check_lacks 'DORKOS_LOAD_GATE_LINE=0 keeps a job out of the line' 'waiting in' "
 check_contains 'and it ran' 'line-off' "$out"
 check_contains 'and the opt-out is recorded as line_off' '"o":"line_off"' "$(cat "$notes")"
 wait "$app_pid" 2>/dev/null
+
+echo ""
+echo "== the command gets its caller's NODE_PATH, not pnpm's tsx shim's (DOR-5530) =="
+
+# The helper runs through node_modules/.bin/tsx, which exports NODE_PATH; the
+# command must see exactly what its caller had, unset included.
+fresh
+# shellcheck disable=SC2016 # ${NODE_PATH-...} expands in the gated command, not here
+out=$(env -u NODE_PATH bash "$LOCK" --job bash -c 'echo "node-path=${NODE_PATH-<unset>}"' 2>&1)
+check_eq 'a job with no NODE_PATH still exits 0' 0 "$?"
+check_contains 'a caller with no NODE_PATH gives the command none' 'node-path=<unset>' "$out"
+check_eq 'nothing is left in the line' 0 "$(leftovers)"
+
+fresh
+# shellcheck disable=SC2016 # ${NODE_PATH-...} expands in the gated command, not here
+out=$(NODE_PATH=/caller/own/path bash "$LOCK" --job bash -c 'echo "node-path=${NODE_PATH-<unset>}"' 2>&1)
+check_eq 'a job with a NODE_PATH still exits 0' 0 "$?"
+check_contains "a caller's NODE_PATH reaches the command unchanged" 'node-path=/caller/own/path' "$out"
+check_lacks 'the carrier variables never reach the command' 'DORKOS_LOAD_GATE_CALLER' \
+  "$(NODE_PATH=/x bash "$LOCK" --job env 2>&1)"
 
 echo ""
 printf '%s passed, %s failed\n' "$pass" "$fail"

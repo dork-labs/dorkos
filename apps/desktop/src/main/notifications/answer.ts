@@ -3,9 +3,9 @@ import type { GetServerPort } from '../event-stream';
 import { serverOrigin } from '../../shared/server-address';
 
 /**
- * Act on an Ask from the Electron shell — the same three routes the cockpit's
- * own Allow/Deny/Reply buttons call (`POST /api/sessions/:id/{approve,deny,
- * submit-answers}`), reached over localhost from the main process rather than
+ * Act on an Ask from the Electron shell — the same door the app's own
+ * Allow/Deny/Reply buttons call (`POST /api/sessions/:id/answers`, by `kind`),
+ * reached over localhost from the main process rather than
  * through a renderer (spec `notification-system`, Desktop section).
  *
  * These calls carry no credentials. That is correct when remote login is off —
@@ -36,11 +36,17 @@ export type AnswerOutcome =
 /** Whether the last `unauthorized` outcome was already logged — once per outage, not once per click. */
 let unauthorizedLogged = false;
 
+/** Post one answer to the session's answers door. */
 async function postAnswer(
   getPort: GetServerPort,
-  path: string,
-  body: unknown
+  sessionId: string,
+  body: {
+    kind: 'approve' | 'deny' | 'answer';
+    toolCallId: string;
+    answers?: Record<string, string>;
+  }
 ): Promise<AnswerOutcome> {
+  const path = `/api/sessions/${encodeURIComponent(sessionId)}/answers`;
   const port = getPort();
   if (port === null) return { ok: false, reason: 'no-server' };
 
@@ -72,7 +78,7 @@ async function postAnswer(
 }
 
 /**
- * `POST /api/sessions/:id/approve` — Allow.
+ * Allow: an `approve` answer.
  *
  * @param getPort - Point-in-time accessor for the server's port.
  * @param sessionId - The session the tool call is parked on.
@@ -83,13 +89,11 @@ export function approveTool(
   sessionId: string,
   toolCallId: string
 ): Promise<AnswerOutcome> {
-  return postAnswer(getPort, `/api/sessions/${encodeURIComponent(sessionId)}/approve`, {
-    toolCallId,
-  });
+  return postAnswer(getPort, sessionId, { kind: 'approve', toolCallId });
 }
 
 /**
- * `POST /api/sessions/:id/deny` — Deny. Carries no reason: a notification
+ * Deny: a `deny` answer. Carries no reason: a notification
  * banner has no field to write one in.
  *
  * @param getPort - Point-in-time accessor for the server's port.
@@ -101,11 +105,11 @@ export function denyTool(
   sessionId: string,
   toolCallId: string
 ): Promise<AnswerOutcome> {
-  return postAnswer(getPort, `/api/sessions/${encodeURIComponent(sessionId)}/deny`, { toolCallId });
+  return postAnswer(getPort, sessionId, { kind: 'deny', toolCallId });
 }
 
 /**
- * `POST /api/sessions/:id/submit-answers` — the notification's Reply text,
+ * The notification's Reply text, as an `answer`,
  * answering a single-question Ask.
  *
  * @param getPort - Point-in-time accessor for the server's port.
@@ -121,10 +125,7 @@ export function submitReplyAnswer(
   toolCallId: string,
   answer: string
 ): Promise<AnswerOutcome> {
-  return postAnswer(getPort, `/api/sessions/${encodeURIComponent(sessionId)}/submit-answers`, {
-    toolCallId,
-    answers: { '0': answer },
-  });
+  return postAnswer(getPort, sessionId, { kind: 'answer', toolCallId, answers: { '0': answer } });
 }
 
 /**

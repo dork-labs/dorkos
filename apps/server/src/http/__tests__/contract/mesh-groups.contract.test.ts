@@ -4,7 +4,7 @@
  * discovery scan stream (`/api/discovery`), and the two groups that share the
  * `/api/agents` prefix, the managed-MCP sign-in landing
  * (`/api/agents/mcp-oauth`) and an agent's promises
- * (`/api/agents/:id/todo-promises`, with their list at `/api/todo-promises`).
+ * (`/api/agents/:agentId/todo-promises`, with their list at `/api/todo-promises`).
  * That PR must pass this file unchanged.
  *
  * Two servers, both with login off:
@@ -47,6 +47,24 @@ import {
   type ComposedServer,
   type ContractCase,
 } from './harness.js';
+import {
+  JSON_TYPE,
+  NOT_FOUND,
+  PROBLEM_TYPE,
+  AGENT_NOT_FOUND,
+  OUTSIDE,
+  NO_PATH,
+  NO_PATH_FIELD,
+  NO_AGENT_HERE,
+  AGENT,
+  UNKNOWN_ULID,
+  VALIDATION_FAILED,
+  NEEDS_APPROVAL,
+  MALFORMED_JSON,
+  AGENT_LIST,
+  AGENT_PAGE,
+  EVENT_STREAM,
+} from './mesh-groups.fixtures.js';
 import { problemBody } from '@dorkos/http-kit';
 
 /** The repository root: the composed server's directory boundary. */
@@ -57,28 +75,6 @@ const REPO_ROOT = realpathSync(
 const WORK = path.join(REPO_ROOT, '.temp', `contract-mesh-${randomUUID().slice(0, 8)}`);
 mkdirSync(WORK, { recursive: true });
 afterAll(() => rmSync(WORK, { recursive: true, force: true }));
-
-const JSON_TYPE = { 'content-type': /^application\/json\b/ };
-const NOT_FOUND = problemBody('not_found', {
-  detail: 'This server has no API route at that path.',
-});
-const AGENT_NOT_FOUND = { error: 'Agent not found' };
-/** An agent header this machine never minted: the caller is a machine, unverified. */
-const AGENT = { 'X-DorkOS-Agent': 'not-a-real-token' };
-/** A ULID nothing in a fresh install has. */
-const UNKNOWN_ULID = '01JZZZZZZZZZZZZZZZZZZZZZZZ';
-const VALIDATION_FAILED = z
-  .object({ code: z.literal('invalid_request'), issues: z.unknown() })
-  .loose();
-const BOUNDARY_REFUSAL = z.object({ error: z.string(), code: z.string() }).strict();
-const NEEDS_APPROVAL = z.object({ error: z.string(), code: z.literal('NEEDS_APPROVAL') }).strict();
-const MALFORMED_JSON = z.object({ code: z.literal('malformed_request') }).loose();
-const AGENT_LIST = z.object({ agents: z.array(z.object({ id: z.string() }).loose()) }).strict();
-const EVENT_STREAM = {
-  'content-type': 'text/event-stream',
-  'cache-control': 'no-cache',
-  'x-accel-buffering': 'no',
-};
 
 contractSuite('mesh, agent and discovery groups', [
   // mesh: reads
@@ -99,17 +95,13 @@ contractSuite('mesh, agent and discovery groups', [
     expect: {
       status: 200,
       headers: JSON_TYPE,
-      schema: z.object({
-        agents: z
-          .array(z.object({ isSystem: z.boolean().optional() }).loose())
-          .refine((agents) => agents.some((agent) => agent.isSystem === true)),
-      }),
+      schema: AGENT_PAGE.refine((page) => page.agents.some((agent) => agent.isSystem === true)),
     },
   },
   {
     name: 'GET /api/mesh/agents/ answers with a trailing slash',
     path: '/api/mesh/agents/?runtime=claude-code',
-    expect: { status: 200, schema: AGENT_LIST },
+    expect: { status: 200, schema: AGENT_PAGE },
   },
   {
     name: 'GET /api/mesh/agents refuses a runtime it does not know',
@@ -127,7 +119,7 @@ contractSuite('mesh, agent and discovery groups', [
   {
     name: 'GET /api/mesh/agents/:id answers 404 for an unknown agent',
     path: `/api/mesh/agents/${UNKNOWN_ULID}`,
-    expect: { status: 404, headers: JSON_TYPE, body: AGENT_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: AGENT_NOT_FOUND },
   },
   {
     name: 'HEAD /api/mesh/agents/:id answers 404 with no body',
@@ -163,7 +155,7 @@ contractSuite('mesh, agent and discovery groups', [
   {
     name: 'GET /api/mesh/denied lists no denied folders',
     path: '/api/mesh/denied',
-    expect: { status: 200, body: { denied: [] } },
+    expect: { status: 200, body: { denied: [], nextCursor: null } },
   },
   {
     name: 'GET /api/mesh/nothing is the /api 404',
@@ -183,26 +175,12 @@ contractSuite('mesh, agent and discovery groups', [
 
   // mesh: writes refused
   {
-    name: 'POST /api/mesh/discover refuses a body with no roots',
+    // Folded into `POST /api/discovery/scans`, the one scan (DOR-4982).
+    name: 'POST /api/mesh/discover is the /api 404',
     method: 'POST',
     path: '/api/mesh/discover',
-    body: { roots: [] },
-    expect: { status: 400, schema: VALIDATION_FAILED },
-  },
-  {
-    name: 'POST /api/mesh/discover refuses a root outside the boundary',
-    method: 'POST',
-    path: '/api/mesh/discover',
-    body: { roots: ['/'] },
-    expect: { status: 403, body: { error: 'Path outside boundary: /' } },
-  },
-  {
-    name: 'POST /api/mesh/discover refuses malformed JSON as the chain does',
-    method: 'POST',
-    path: '/api/mesh/discover',
-    headers: { 'content-type': 'application/json' },
-    body: '{"roots":',
-    expect: { status: 400, schema: MALFORMED_JSON },
+    body: { roots: [REPO_ROOT] },
+    expect: { status: 404, body: NOT_FOUND },
   },
   {
     name: 'POST /api/mesh/agents refuses an empty body',
@@ -215,7 +193,7 @@ contractSuite('mesh, agent and discovery groups', [
     method: 'POST',
     path: '/api/mesh/agents',
     body: { path: '/', overrides: { name: 'x', runtime: 'claude-code' } },
-    expect: { status: 403, body: { error: 'Path outside boundary: /' } },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE },
   },
   {
     name: 'POST /api/mesh/agents refuses a new folder with no name or runtime',
@@ -224,11 +202,9 @@ contractSuite('mesh, agent and discovery groups', [
     body: { path: REPO_ROOT + '/.temp' },
     expect: {
       status: 400,
-      body: {
-        error:
-          'overrides.name and overrides.runtime are required to register a directory that has ' +
-          'no .dork/agent.json of its own',
-      },
+      body: problemBody('invalid_request', {
+        detail: 'Send overrides.name and overrides.runtime: this folder has no agent.json yet.',
+      }),
     },
   },
   {
@@ -238,7 +214,9 @@ contractSuite('mesh, agent and discovery groups', [
     body: { path: REPO_ROOT + '/.temp', scanRoot: REPO_ROOT + '/apps' },
     expect: {
       status: 400,
-      body: { error: `Scan root must be an ancestor of the agent path: ${REPO_ROOT}/apps` },
+      body: problemBody('invalid_request', {
+        detail: '`scanRoot` must be a folder that holds the agent’s folder.',
+      }),
     },
   },
   {
@@ -248,12 +226,10 @@ contractSuite('mesh, agent and discovery groups', [
     body: { permissions: {}, tierCeiling: 'act' },
     expect: {
       status: 400,
-      body: {
-        error:
-          'Only a person can change permissions, from the Permissions page. Agents can ask the person.',
-        code: 'USE_PERMISSIONS_API',
-        fields: ['permissions', 'tierCeiling'],
-      },
+      body: problemBody('invalid_request', {
+        detail: 'Only a person changes permissions, on the Permissions page. Agents can ask.',
+        extensions: { fields: ['permissions', 'tierCeiling'] },
+      }),
     },
   },
   {
@@ -276,7 +252,7 @@ contractSuite('mesh, agent and discovery groups', [
     path: `/api/mesh/agents/${UNKNOWN_ULID}`,
     headers: AGENT,
     body: { model: 'some-model' },
-    expect: { status: 403, schema: NEEDS_APPROVAL },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: NEEDS_APPROVAL },
   },
   {
     name: 'POST /api/mesh/agents/:id/heartbeat answers 404 for an unknown agent',
@@ -304,36 +280,42 @@ contractSuite('mesh, agent and discovery groups', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /api/mesh/deny refuses a body with no path',
+    name: 'POST /api/mesh/denied refuses a body with no path',
     method: 'POST',
-    path: '/api/mesh/deny',
+    path: '/api/mesh/denied',
     body: { reason: 'nothing' },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /api/mesh/deny refuses a path outside the boundary',
+    name: 'POST /api/mesh/denied refuses a path outside the boundary',
     method: 'POST',
-    path: '/api/mesh/deny',
+    path: '/api/mesh/denied',
     body: { path: '/' },
-    expect: { status: 403, body: { error: 'Path outside boundary: /' } },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE },
   },
   {
     name: 'DELETE /api/mesh/denied?path= refuses a dot-dot walk',
     method: 'DELETE',
     path: `/api/mesh/denied?path=${encodeURIComponent(`${REPO_ROOT}/../outside`)}`,
-    expect: { status: 400, body: { error: 'Invalid path' } },
+    expect: {
+      status: 400,
+      body: problemBody('invalid_request', { detail: 'That path isn’t allowed.' }),
+    },
   },
   {
     name: 'DELETE /api/mesh/denied?path= refuses a path outside the boundary',
     method: 'DELETE',
     path: `/api/mesh/denied?path=${encodeURIComponent('/')}`,
-    expect: { status: 403, body: { error: 'Path outside boundary: /' } },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE },
   },
   {
     name: 'DELETE /api/mesh/denied with no path is a 400',
     method: 'DELETE',
     path: '/api/mesh/denied',
-    expect: { status: 400, body: { error: 'Missing required parameter: path' } },
+    expect: {
+      status: 400,
+      body: problemBody('invalid_request', { detail: 'Send the folder as `path`.' }),
+    },
   },
   {
     // The folder never rides in the path (DOR-4212): Remote Access refuses the
@@ -348,7 +330,7 @@ contractSuite('mesh, agent and discovery groups', [
   {
     name: 'GET /api/agents/current refuses a request with no path',
     path: '/api/agents/current',
-    expect: { status: 400, headers: JSON_TYPE, body: { error: 'path query parameter required' } },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: NO_PATH_FIELD },
   },
   {
     name: 'HEAD /api/agents/current answers the GET’s status with no body',
@@ -359,7 +341,7 @@ contractSuite('mesh, agent and discovery groups', [
   {
     name: 'GET /api/agents/current/ refuses a path outside the boundary with a trailing slash',
     path: '/api/agents/current/?path=/',
-    expect: { status: 403, schema: BOUNDARY_REFUSAL },
+    expect: { status: 403, body: OUTSIDE },
   },
   {
     name: 'GET /api/agents/current answers null for a folder with no agent',
@@ -384,14 +366,14 @@ contractSuite('mesh, agent and discovery groups', [
     name: 'POST /api/agents refuses an empty body',
     method: 'POST',
     path: '/api/agents',
-    expect: { status: 400, schema: VALIDATION_FAILED },
+    expect: { status: 400, schema: z.object({ code: z.literal('invalid_request') }).loose() },
   },
   {
-    name: 'POST /api/agents refuses a path outside the boundary',
+    name: 'POST /api/agents refuses a folder outside the boundary',
     method: 'POST',
     path: '/api/agents',
-    body: { path: '/', name: 'outside' },
-    expect: { status: 403, schema: BOUNDARY_REFUSAL },
+    body: { directory: '/', name: 'outside' },
+    expect: { status: 403, body: OUTSIDE },
   },
   {
     name: 'POST /api/agents/ refuses malformed JSON as the chain does, with a trailing slash',
@@ -402,27 +384,29 @@ contractSuite('mesh, agent and discovery groups', [
     expect: { status: 400, schema: MALFORMED_JSON },
   },
   {
-    name: 'POST /api/agents/create refuses a template and a package together',
+    name: 'POST /api/agents refuses a template and a package together',
     method: 'POST',
-    path: '/api/agents/create',
+    path: '/api/agents',
     body: { template: 'x', package: {} },
     expect: {
       status: 400,
-      body: { error: 'Send a template or a package to create the agent from, not both.' },
+      body: problemBody('invalid_request', {
+        detail: 'Send a template or a package to create the agent from, not both.',
+      }),
     },
   },
   {
-    name: 'POST /api/agents/create refuses an agent creating from a package',
+    name: 'POST /api/agents refuses an agent creating from a package',
     method: 'POST',
-    path: '/api/agents/create',
+    path: '/api/agents',
     headers: AGENT,
     body: { package: { name: 'some-agent' } },
     expect: { status: 403, schema: z.object({ code: z.literal('operator_only') }).loose() },
   },
   {
-    name: 'POST /api/agents/create refuses a confirmation token that is not text',
+    name: 'POST /api/agents refuses a confirmation token that is not text',
     method: 'POST',
-    path: '/api/agents/create',
+    path: '/api/agents',
     body: { name: 'x', confirmationToken: 42 },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
@@ -431,7 +415,7 @@ contractSuite('mesh, agent and discovery groups', [
     method: 'PATCH',
     path: '/api/agents/current',
     body: { description: 'x' },
-    expect: { status: 400, body: { error: 'path query parameter required' } },
+    expect: { status: 400, body: NO_PATH },
   },
   {
     name: 'PATCH /api/agents/current refuses an agent changing a runtime, before the path',
@@ -439,26 +423,26 @@ contractSuite('mesh, agent and discovery groups', [
     path: '/api/agents/current',
     headers: AGENT,
     body: { runtime: 'codex' },
-    expect: { status: 403, schema: NEEDS_APPROVAL },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: NEEDS_APPROVAL },
   },
   {
     name: 'PATCH /api/agents/current answers 404 for a folder with no agent',
     method: 'PATCH',
     path: `/api/agents/current?path=${encodeURIComponent(REPO_ROOT + '/apps')}`,
     body: { description: 'x' },
-    expect: { status: 404, body: { error: 'No agent registered at this path' } },
+    expect: { status: 404, body: NO_AGENT_HERE },
   },
   {
     name: 'POST /api/agents/current/migrate-persona refuses a request with no path',
     method: 'POST',
     path: '/api/agents/current/migrate-persona',
-    expect: { status: 400, body: { error: 'path query parameter required' } },
+    expect: { status: 400, body: NO_PATH_FIELD },
   },
   {
     name: 'POST /api/agents/current/migrate-persona answers 404 for a folder with no agent',
     method: 'POST',
     path: `/api/agents/current/migrate-persona?path=${encodeURIComponent(REPO_ROOT + '/apps')}`,
-    expect: { status: 404, body: { error: 'No agent registered at this path' } },
+    expect: { status: 404, body: NO_AGENT_HERE },
   },
   {
     name: 'GET /api/agents is the /api 404',
@@ -505,7 +489,7 @@ contractSuite('mesh, agent and discovery groups', [
     path: '/api/sign-in-landings/nobody',
     expect: {
       status: 404,
-      body: { error: 'This sign-in page expired.', code: 'SIGNIN_LANDING_GONE' },
+      body: problemBody('expired', { detail: 'This sign-in page expired.', status: 404 }),
     },
   },
   {
@@ -515,7 +499,7 @@ contractSuite('mesh, agent and discovery groups', [
     body: {},
     expect: {
       status: 404,
-      body: { error: 'This sign-in page expired.', code: 'SIGNIN_LANDING_GONE' },
+      body: problemBody('expired', { detail: 'This sign-in page expired.', status: 404 }),
     },
   },
   {
@@ -531,66 +515,65 @@ contractSuite('mesh, agent and discovery groups', [
     expect: { status: 404, body: NOT_FOUND },
   },
   {
-    name: 'POST /api/agents/:id/todo-promises refuses an agent',
+    name: 'POST /api/agents/:agentId/todo-promises refuses an agent',
     method: 'POST',
     path: `/api/agents/${UNKNOWN_ULID}/todo-promises`,
     headers: AGENT,
     body: {},
     expect: {
       status: 403,
-      body: {
-        error: 'Agents record their own promises with todo_promise_add.',
-        code: 'NOT_A_PERSON',
-      },
+      headers: PROBLEM_TYPE,
+      // The capability mount's person bar answers it (DOR-4978).
+      body: problemBody('person_only', { detail: 'Only a person can do that, not an agent.' }),
     },
   },
   {
-    name: 'POST /api/agents/:id/todo-promises refuses an empty body',
+    name: 'POST /api/agents/:agentId/todo-promises refuses an empty body',
     method: 'POST',
     path: `/api/agents/${UNKNOWN_ULID}/todo-promises`,
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'GET /api/agents/:id/work-queue refuses an agent',
+    name: 'GET /api/agents/:agentId/work-queue refuses an agent',
     path: `/api/agents/${UNKNOWN_ULID}/work-queue`,
     headers: AGENT,
     expect: {
       status: 403,
-      body: { error: 'Agents use their own work queue tools.', code: 'NOT_A_PERSON' },
+      body: problemBody('person_only', { detail: 'Only a person can do that, not an agent.' }),
     },
   },
   {
-    name: 'PATCH /api/agents/:id/work-queue refuses an agent turning a queue on',
+    name: 'PATCH /api/agents/:agentId/work-queue refuses an agent turning a queue on',
     method: 'PATCH',
     path: `/api/agents/${UNKNOWN_ULID}/work-queue`,
     headers: AGENT,
     body: { enabled: true },
     expect: {
       status: 403,
-      body: { error: 'Agents use their own work queue tools.', code: 'NOT_A_PERSON' },
+      body: problemBody('person_only', { detail: 'Only a person can do that, not an agent.' }),
     },
   },
   {
-    name: 'GET /api/agents/:id/work-queue answers 404 for an unknown agent',
+    name: 'GET /api/agents/:agentId/work-queue answers 404 for an unknown agent',
     path: `/api/agents/${UNKNOWN_ULID}/work-queue`,
     expect: {
       status: 404,
-      body: { error: 'No agent on the team has that id.', code: 'NOT_FOUND' },
+      body: problemBody('not_found', { detail: 'No agent on the team has that id.' }),
     },
   },
   {
-    name: 'PUT /api/work-queues/stop refuses an agent',
+    name: 'PUT /api/work-queues/stopped refuses an agent',
     method: 'PUT',
-    path: '/api/work-queues/stop',
+    path: '/api/work-queues/stopped',
     headers: AGENT,
     body: { stopped: false },
     expect: {
       status: 403,
-      body: { error: 'Only the owner can stop every queue.', code: 'NOT_YOURS' },
+      body: problemBody('person_only', { detail: 'Only a person can do that, not an agent.' }),
     },
   },
   {
-    name: 'GET /api/agents/:id/todo-promises is the /api 404',
+    name: 'GET /api/agents/:agentId/todo-promises is the /api 404',
     path: `/api/agents/${UNKNOWN_ULID}/todo-promises`,
     expect: { status: 404, body: NOT_FOUND },
   },
@@ -598,7 +581,7 @@ contractSuite('mesh, agent and discovery groups', [
   {
     name: 'GET /api/todo-promises lists no promises',
     path: '/api/todo-promises',
-    expect: { status: 200, headers: JSON_TYPE, body: { todoPromises: [] } },
+    expect: { status: 200, headers: JSON_TYPE, body: { todoPromises: [], nextCursor: null } },
   },
   {
     name: 'GET /api/todo-promises/ answers with a trailing slash and a filter',
@@ -632,10 +615,11 @@ contractSuite('mesh, agent and discovery groups', [
     body: { state: 'kept' },
     expect: {
       status: 403,
-      body: {
-        error: 'Agents change their own promises with todo_promise_update.',
-        code: 'NOT_A_PERSON',
-      },
+      headers: PROBLEM_TYPE,
+      // The capability mount's person bar answers it, with the tool agents use (DOR-4978).
+      body: problemBody('person_only', {
+        detail: 'Agents change their own promises with todo_promise_update.',
+      }),
     },
   },
   {
@@ -643,7 +627,7 @@ contractSuite('mesh, agent and discovery groups', [
     method: 'PATCH',
     path: '/api/todo-promises/no-such-promise',
     body: { state: 'kept' },
-    expect: { status: 404, schema: z.object({ code: z.literal('NOT_FOUND') }).loose() },
+    expect: { status: 404, schema: z.object({ code: z.literal('not_found') }).loose() },
   },
   {
     name: 'GET /api/todo-promises/:id is the /api 404',
@@ -653,26 +637,36 @@ contractSuite('mesh, agent and discovery groups', [
 
   // discovery
   {
-    name: 'POST /api/discovery/scan refuses a depth out of range',
+    name: 'POST /api/discovery/scans refuses a depth out of range',
     method: 'POST',
-    path: '/api/discovery/scan',
+    path: '/api/discovery/scans',
     body: { root: REPO_ROOT, maxDepth: 0 },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /api/discovery/scan refuses a root outside the boundary, before streaming',
+    name: 'POST /api/discovery/scans refuses a root outside the boundary, before streaming',
     method: 'POST',
-    path: '/api/discovery/scan',
+    path: '/api/discovery/scans',
     body: { roots: [REPO_ROOT, '/'] },
     expect: {
       status: 403,
-      headers: JSON_TYPE,
-      body: { error: 'Root path outside directory boundary' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('outside_boundary', {
+        detail: 'Pick a folder inside the ones DorkOS may use.',
+      }),
     },
   },
   {
-    name: 'GET /api/discovery/scan is the /api 404',
-    path: '/api/discovery/scan',
+    name: 'POST /api/discovery/scans refuses malformed JSON as the chain does',
+    method: 'POST',
+    path: '/api/discovery/scans',
+    headers: { 'content-type': 'application/json' },
+    body: '{"roots":',
+    expect: { status: 400, schema: MALFORMED_JSON },
+  },
+  {
+    name: 'GET /api/discovery/scans is the /api 404',
+    path: '/api/discovery/scans',
     expect: { status: 404, body: NOT_FOUND },
   },
 
@@ -681,7 +675,7 @@ contractSuite('mesh, agent and discovery groups', [
     name: 'GET /api/mesh/agents refuses a foreign Host',
     path: '/api/mesh/agents',
     headers: { host: 'evil.example.com' },
-    expect: { status: 403, schema: z.object({ error: z.string() }).loose() },
+    expect: { status: 403, schema: z.object({ code: z.literal('host_not_allowed') }).loose() },
   },
   {
     name: 'GET /api/mesh/status answers a same-origin browser with its CORS headers',
@@ -750,14 +744,13 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     await check(server, {
       method: 'POST',
       path: '/api/agents',
-      body: { path: dir, name: 'Contract Agent', description: 'made by the contract' },
+      body: { directory: dir, name: 'contract-agent', displayName: 'Contract Agent' },
       expect: {
         status: 201,
         headers: JSON_TYPE,
         schema: MANIFEST.extend({
           name: z.literal('contract-agent'),
           displayName: z.literal('Contract Agent'),
-          description: z.literal('made by the contract'),
           isSystem: z.literal(false),
         }),
       },
@@ -765,11 +758,18 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     await check(server, {
       method: 'POST',
       path: '/api/agents',
-      body: { path: dir, name: 'again' },
+      body: { directory: dir, name: 'again' },
       expect: {
         status: 409,
+        headers: PROBLEM_TYPE,
         schema: z
-          .object({ error: z.literal('Agent already exists at this path'), agent: MANIFEST })
+          .object({
+            type: z.literal('urn:dorkos:problem:conflict'),
+            title: z.string(),
+            status: z.literal(409),
+            code: z.literal('conflict'),
+            detail: z.string(),
+          })
           .strict(),
       },
     });
@@ -817,7 +817,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
       path: '/api/mesh/agents',
       expect: {
         status: 200,
-        schema: AGENT_LIST.refine((list) => list.agents.some((agent) => agent.id === id)),
+        schema: AGENT_PAGE.refine((list) => list.agents.some((agent) => agent.id === id)),
       },
     });
     await check(server, {
@@ -858,18 +858,18 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
       path: `/api/mesh/agents/${id}`,
       headers: asAgent,
       body: { effort: 'high' },
-      expect: { status: 403, schema: NEEDS_APPROVAL },
+      expect: { status: 403, headers: PROBLEM_TYPE, body: NEEDS_APPROVAL },
     });
     await check(server, {
       method: 'POST',
       path: `/api/agents/${id}/todo-promises`,
       headers: asAgent,
       body: { text: 'a promise' },
-      expect: { status: 403, schema: z.object({ code: z.literal('NOT_A_PERSON') }).loose() },
+      expect: { status: 403, schema: z.object({ code: z.literal('person_only') }).loose() },
     });
     await check(server, {
       method: 'POST',
-      path: '/api/agents/create',
+      path: '/api/agents',
       headers: asAgent,
       body: { package: { name: 'some-agent' } },
       expect: { status: 403, schema: z.object({ code: z.literal('operator_only') }).loose() },
@@ -912,7 +912,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
       body: { what: 'For nobody' },
       expect: {
         status: 404,
-        body: { error: 'No agent on the team has that id.', code: 'UNKNOWN_AGENT' },
+        body: problemBody('not_found', { detail: 'No agent on the team has that id.' }),
       },
     });
 
@@ -965,17 +965,28 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
       method: 'PATCH',
       path: `/api/mesh/agents/${system!.id}`,
       body: { name: 'renamed', description: 'changed' },
-      expect: { status: 403, body: { error: 'Cannot modify name, description on system agents' } },
+      expect: {
+        status: 403,
+        body: problemBody('forbidden', {
+          detail: 'A system agent’s name, description can’t be changed.',
+        }),
+      },
     });
     await check(server, {
       method: 'DELETE',
       path: `/api/mesh/agents/${system!.id}`,
-      expect: { status: 403, body: { error: 'System agents cannot be removed' } },
+      expect: {
+        status: 403,
+        body: problemBody('forbidden', { detail: 'A system agent can’t be removed.' }),
+      },
     });
     await check(server, {
       method: 'DELETE',
       path: `/api/mesh/agents/${system!.id}/data`,
-      expect: { status: 403, body: { error: 'System agents cannot be deleted' } },
+      expect: {
+        status: 403,
+        body: problemBody('forbidden', { detail: 'A system agent can’t be deleted.' }),
+      },
     });
     await check(server, {
       path: `/api/mesh/agents/${system!.id}`,
@@ -987,7 +998,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     const dir = freshDir('denied');
     await check(server, {
       method: 'POST',
-      path: '/api/mesh/deny',
+      path: '/api/mesh/denied',
       body: { path: dir, reason: 'contract' },
       expect: { status: 201, body: { success: true } },
     });
@@ -1009,7 +1020,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     });
     await check(server, {
       path: '/api/mesh/denied',
-      expect: { status: 200, body: { denied: [] } },
+      expect: { status: 200, body: { denied: [], nextCursor: null } },
     });
   });
 
@@ -1044,30 +1055,14 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     });
   });
 
-  it('lists candidates through the mesh and streams a scan through discovery', async () => {
+  it('streams a scan through discovery', async () => {
     const root = freshDir('scan');
     const project = path.join(root, 'project');
     mkdirSync(project, { recursive: true });
     writeFileSync(path.join(project, 'CLAUDE.md'), '# A project an agent works in\n');
     await check(server, {
       method: 'POST',
-      path: '/api/mesh/discover',
-      body: { roots: [root], maxDepth: 2 },
-      expect: {
-        status: 200,
-        schema: z
-          .object({
-            candidates: z
-              .array(z.object({ path: z.string() }).loose())
-              .refine((found) => found.some((candidate) => candidate.path === project)),
-            truncated: z.literal(false),
-          })
-          .strict(),
-      },
-    });
-    await check(server, {
-      method: 'POST',
-      path: '/api/discovery/scan',
+      path: '/api/discovery/scans',
       headers: { origin: SERVER_ORIGIN },
       body: { root, maxDepth: 2, timeout: 10_000 },
       expect: {
@@ -1089,7 +1084,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     // A trailing slash reaches the same stream; only its headers are pinned.
     await check(server, {
       method: 'POST',
-      path: '/api/discovery/scan/',
+      path: '/api/discovery/scans/',
       body: { roots: [root], maxDepth: 1, timeout: 10_000 },
       expect: { status: 200, headers: EVENT_STREAM },
     });

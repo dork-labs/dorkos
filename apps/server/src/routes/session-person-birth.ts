@@ -1,30 +1,39 @@
 /** Keep a person's acknowledged chat tied to its exact source until first binding. */
-import { agents, and, eq, sessionBirthAllocations, sessionLocations, type Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import type { RequestFacts } from '../http/request-facts.js';
 import { BoundaryError, validateBoundaryOrDorkHome } from '../lib/boundary.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { PreparedSettingsWriteError } from '../services/core/runtime-seam/prepared-settings-write.js';
-import {
-  readDraftSource,
-  type PersonChatBinding,
-} from '../services/core/runtime-seam/person-draft-settings.js';
+import type { PersonChatBinding } from '../services/core/runtime-seam/person-draft-settings.js';
 import { SessionBirthWriteError } from '../services/core/runtime-seam/session-birth-write.js';
+import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { primaryOf } from '../services/session/resolution/session-key-registry.js';
-import { assessPerson, type PersonBarCopy } from './extensions-person-bar.js';
+import { problemBody } from '@dorkos/http-kit';
+import type { Problem } from '@dorkos/shared/problem';
+import {
+  assessPerson,
+  PERSON_BAR_CROSS_SITE,
+  type PersonBarCopy,
+  type PersonRefusal,
+} from '../lib/http/person-bar.js';
 
 const PERSON_BAR: PersonBarCopy = {
-  error: 'Only a person can choose a chat folder.',
-  code: 'SESSION_LOCATION_PERSON_REQUIRED',
+  code: 'person_only',
   subject: 'chat folders',
-  crossSite: () => 'Open DorkOS to choose a chat folder.',
   agent: 'Only a person can choose a chat folder.',
 };
 
-/** Preserve the existing person and site checks for all uses of a saved folder. */
-export function assessSessionLocationPerson(facts: RequestFacts) {
-  if (facts.headers['sec-fetch-site'] === 'cross-site')
-    return { status: 403 as const, body: { error: PERSON_BAR.error, code: PERSON_BAR.code } };
+/**
+ * Preserve the existing person and site checks for all uses of a saved folder.
+ *
+ * @param facts - The request's facts.
+ * @returns The refusal as a problem document, or `null` when a person is asking.
+ */
+export function assessSessionLocationPerson(facts: RequestFacts): PersonRefusal | null {
+  if (facts.headers['sec-fetch-site'] === 'cross-site') {
+    const body = problemBody('person_only', { detail: PERSON_BAR_CROSS_SITE });
+    return { status: body.status, body };
+  }
   return assessPerson(facts, PERSON_BAR);
 }
 
@@ -36,7 +45,7 @@ export function sessionLocationOwnerId(facts: RequestFacts): string {
 /** The same response for a missing or differently owned acknowledged chat. */
 export const personChatMissing = {
   status: 404 as const,
-  body: { error: 'Session not found', code: 'SESSION_NOT_FOUND' },
+  body: problemBody('session_not_found', { detail: 'No chat with that id.' }),
 };
 
 /** A source or draft rejected before its settings or runtime could be stored. */
@@ -48,32 +57,23 @@ export function isPersonChatWriteRefusal(error: unknown): boolean {
   );
 }
 
-type PersonChatRefusal =
-  | typeof personChatMissing
-  | {
-      status: 403;
-      body: { error: string; code: string };
-    };
+type PersonChatRefusal = { status: number; body: Problem };
 
 type PreparedPersonChat =
   | { binding: PersonChatBinding; cwd: string; registeredAgentPath?: never }
   | { binding: PersonChatBinding; registeredAgentPath: string; cwd?: never };
 
 /** Capture the exact source before runtime/model or placement reads can yield. */
-export function observePersonChat(db: Db, id: string) {
-  const allocation = db
-    .select()
-    .from(sessionBirthAllocations)
-    .where(eq(sessionBirthAllocations.sessionId, id))
-    .get();
-  const draft = readDraftSource(db, id);
+export function observePersonChat(store: SessionLocationStore, id: string) {
+  const allocation = store.birthAllocation(id);
+  const draft = store.draftSource(id);
   if ((!allocation || allocation.sourceKind === 'internal') && !draft) return;
   return { allocation, draft };
 }
 
 /** Revalidate an observed source for either ordinary settings or ordinary first send. */
 export async function preparePersonChat(
-  db: Db,
+  store: SessionLocationStore,
   id: string,
   facts: RequestFacts,
   source: NonNullable<ReturnType<typeof observePersonChat>>,
@@ -101,7 +101,7 @@ export async function preparePersonChat(
       meshCore?.getProjectPath(registeredAgentId) !== recordedPath
     )
       return { refusal: personChatMissing };
-    const agent = db.select().from(agents).where(eq(agents.id, registeredAgentId)).get();
+    const agent = store.registeredAgent(registeredAgentId);
     if (!agent || agent.projectPath !== recordedPath) return { refusal: personChatMissing };
     if (draft) {
       if (draft.sourceCreatedAt !== agent.registeredAt) return { refusal: personChatMissing };
@@ -127,11 +127,7 @@ export async function preparePersonChat(
     };
   }
   if (!owned.locationId) return { refusal: personChatMissing };
-  const location = db
-    .select()
-    .from(sessionLocations)
-    .where(and(eq(sessionLocations.id, owned.locationId), eq(sessionLocations.ownerId, ownerId)))
-    .get();
+  const location = store.owned(owned.locationId, ownerId);
   if (!location) return { refusal: personChatMissing };
   try {
     if (
@@ -140,8 +136,18 @@ export async function preparePersonChat(
     )
       return { refusal: personChatMissing };
   } catch (error) {
-    if (error instanceof BoundaryError)
-      return { refusal: { status: 403, body: { error: error.message, code: error.code } } };
+    if (error instanceof BoundaryError) {
+      // A fixed sentence: the boundary's own message can name the path.
+      const body =
+        error.code === 'NULL_BYTE'
+          ? problemBody('invalid_request', {
+              detail: 'That path has a character paths can’t hold.',
+            })
+          : problemBody('outside_boundary', {
+              detail: 'Pick a folder inside the ones DorkOS may use.',
+            });
+      return { refusal: { status: body.status, body } };
+    }
     throw error;
   }
   if (draft) {

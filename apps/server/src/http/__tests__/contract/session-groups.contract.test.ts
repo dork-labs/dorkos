@@ -7,11 +7,10 @@
  * file unchanged.
  *
  * The stream is the public integration contract
- * (`docs/integrations/sse-protocol.mdx`); the browser pins its head and its
- * first frame in `apps/e2e/tests/streams/sse-contract.spec.ts`. This file pins
- * the bytes: the head, the snapshot first on a cold connect, the `id:` line on
- * every live frame, and a resume that replays exactly the frames after its
- * cursor, in order and with no gap.
+ * (`docs/integrations/sse-protocol.mdx`), and no browser spec reads it, so
+ * this file is its only guard. It pins the bytes: the head, the snapshot first
+ * on a cold connect, the `id:` line on every live frame, and a resume that
+ * replays exactly the frames after its cursor, in order and with no gap.
  *
  * Three servers, all on the test-mode runtime:
  *
@@ -62,30 +61,37 @@ const PROBLEM_TYPE = { 'content-type': /^application\/problem\+json$/ };
 const NOT_FOUND = problemBody('not_found', {
   detail: 'This server has no API route at that path.',
 });
-const SESSION_NOT_FOUND = { error: 'Session not found', code: 'SESSION_NOT_FOUND' };
-const SESSION_CWD_REQUIRED = {
-  error:
-    "Could not determine this session's working directory. Pass ?cwd= with the session's project directory.",
-  code: 'SESSION_CWD_REQUIRED',
-};
-const INVALID_SESSION_ID = { error: 'Invalid session ID', code: 'INVALID_SESSION_ID' };
-const INVALID_REQUEST = { error: 'Invalid request', code: 'VALIDATION_ERROR' };
+const SESSION_NOT_FOUND = problemBody('session_not_found');
+const SESSION_CWD_REQUIRED = problemBody('session_not_found', {
+  detail: "Couldn't place this chat. Pass ?cwd= with its project folder.",
+});
+/** A body that failed its schema, as a problem document: the fields ride in `issues`. */
+const SCHEMA_REFUSED = z
+  .object({
+    code: z.literal('invalid_request'),
+    status: z.literal(400),
+    issues: z.object({}).loose(),
+  })
+  .loose();
+/** A chat id that does not parse, from a route that answers problem documents. */
+const BAD_CHAT_ID = problemBody('invalid_request', { detail: 'That chat id isn’t valid.' });
+/** A canvas document the session does not hold. */
+const NO_SUCH_DOCUMENT = problemBody('not_found', { detail: 'No such document on this canvas' });
 /** An agent header this machine never minted: the caller is a machine, unverified. */
 const AGENT = { 'X-DorkOS-Agent': 'not-a-real-token' };
-const AGENT_UNVERIFIED = {
-  error:
-    'That agent identity could not be verified. Its token may have been revoked, or it may have expired.',
-  code: 'AGENT_IDENTITY_UNVERIFIED',
-};
 const MALFORMED_JSON = z.object({ code: z.literal('malformed_request') }).loose();
 const CORS_REFUSED = z.object({ code: z.literal('origin_not_allowed') }).loose();
-const HOST_REFUSED = z.object({ code: z.literal('HOST_NOT_ALLOWED') }).loose();
+const HOST_REFUSED = z.object({ code: z.literal('host_not_allowed') }).loose();
 const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
-const OUTSIDE_BOUNDARY = {
-  error: 'Access denied: path outside directory boundary',
-  code: 'OUTSIDE_BOUNDARY',
-};
-const ISO = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
+const OUTSIDE_BOUNDARY = problemBody('outside_boundary', {
+  detail: 'This chat is outside the allowed directory.',
+});
+/** What a chat that never ran out of usage answers a continue, a wait or a cancel. */
+const NO_LIMIT = problemBody('conflict', {
+  detail: 'This chat has not run out of usage, so there is nothing to continue.',
+});
+/** A queued message id this queue does not hold. */
+const NOT_QUEUED = problemBody('queued_message_not_found');
 /** The 202 every accepted message answers with. */
 const ACCEPTED = z
   .object({
@@ -139,7 +145,7 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions lists across runtimes, empty here',
     path: S,
-    expect: { status: 200, headers: JSON_TYPE, body: { sessions: [] } },
+    expect: { status: 200, headers: JSON_TYPE, body: { sessions: [], nextCursor: null } },
   },
   {
     name: 'GET /api/sessions with a limit that is not a number is a 400 with the details',
@@ -158,14 +164,14 @@ contractSuite('the session routes, login off, nothing started', [
     path: `${S}?runtime=nope`,
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      body: { error: 'Unknown runtime: nope', code: 'UNKNOWN_RUNTIME' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('invalid_request', { detail: 'Unknown runtime: nope' }),
     },
   },
   {
     name: 'GET /api/sessions in a folder outside the boundary is a 403',
     path: `${S}?cwd=${encodeURIComponent('/etc')}`,
-    expect: { status: 403, headers: JSON_TYPE, body: OUTSIDE_BOUNDARY },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE_BOUNDARY },
   },
   {
     name: 'GET /api/sessions/recent across every agent',
@@ -173,7 +179,7 @@ contractSuite('the session routes, login off, nothing started', [
     expect: {
       status: 200,
       headers: JSON_TYPE,
-      body: { sessions: [], agentActivity: {}, warnings: [] },
+      body: { sessions: [], nextCursor: null, agentActivity: {}, warnings: [] },
     },
   },
   {
@@ -219,12 +225,12 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions/:id with an id that is not one is a 400',
     path: `${S}/not-a-uuid`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
   {
     name: 'GET /api/sessions/:id nobody started is a 404',
     path: `${S}/${UNKNOWN}`,
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
   },
   {
     name: 'GET /api/sessions/:id/runtime-type infers the owner, writing nothing',
@@ -234,7 +240,7 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions/:id/runtime-type with a bad id is a 400',
     path: `${S}/nope/runtime-type`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
   {
     name: 'GET /api/sessions/:id/settings with nothing stored is null',
@@ -244,7 +250,7 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions/:id/settings with a bad id is a 400',
     path: `${S}/nope/settings`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
   {
     name: 'GET /api/sessions/:id/tasks of a session nobody started has none',
@@ -254,14 +260,14 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions/:id/tasks in a folder outside the boundary is a 403',
     path: `${S}/${UNKNOWN}/tasks?cwd=${encodeURIComponent('/etc')}`,
-    expect: { status: 403, headers: JSON_TYPE, body: OUTSIDE_BOUNDARY },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE_BOUNDARY },
   },
   {
     // The runtime knows each chat's folder, as Claude Code does (DOR-5035), so an id it never
     // ran has no folder to read from, and the caller is told to name one.
     name: 'GET /api/sessions/:id/messages of a session nobody started asks for its folder',
     path: `${S}/${UNKNOWN}/messages`,
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_CWD_REQUIRED },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_CWD_REQUIRED },
   },
   {
     name: 'GET /api/sessions/:id/messages of a session nobody started, with its folder, is empty',
@@ -271,7 +277,7 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions/:id/messages in a folder outside the boundary is a 403',
     path: `${S}/${UNKNOWN}/messages?cwd=${encodeURIComponent('/etc')}`,
-    expect: { status: 403, headers: JSON_TYPE, body: OUTSIDE_BOUNDARY },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE_BOUNDARY },
   },
   {
     name: 'GET /api/sessions/:id/chat-messages: nothing sent, nothing stopped',
@@ -281,15 +287,15 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions/:id/limit-history of a session this server does not know is a 404',
     path: `${S}/${UNKNOWN}/limit-history`,
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
   },
   {
     name: 'GET /api/sessions/:id/attachments/:file nobody wrote is a 404',
     path: `${S}/${UNKNOWN}/attachments/abc.png`,
     expect: {
       status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No such image.', code: 'ATTACHMENT_NOT_FOUND' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('not_found', { detail: 'No such image.' }),
     },
   },
   {
@@ -310,14 +316,14 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'PATCH',
     path: `${S}/${UNKNOWN}`,
     body: { title: 5 },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'PATCH /api/sessions/:id with a bad id is a 400',
     method: 'PATCH',
     path: `${S}/nope`,
     body: { title: 'x' },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
   {
     name: 'PATCH /api/sessions/:id naming a mode the runtime does not declare is a 400',
@@ -326,8 +332,8 @@ contractSuite('the session routes, login off, nothing started', [
     body: { permissionMode: 'no-such-mode' },
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      schema: z.object({ code: z.literal('UNSUPPORTED_PERMISSION_MODE') }).loose(),
+      headers: PROBLEM_TYPE,
+      schema: z.object({ code: z.literal('invalid_request'), detail: z.string() }).loose(),
     },
   },
   {
@@ -335,7 +341,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'PATCH',
     path: `${S}/${fresh()}?cwd=${encodeURIComponent('/etc')}`,
     body: { title: 'x' },
-    expect: { status: 403, headers: JSON_TYPE, body: OUTSIDE_BOUNDARY },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE_BOUNDARY },
   },
 
   // ---- fork, plugins ---------------------------------------------------------
@@ -344,7 +350,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${UNKNOWN}/fork`,
     body: { upToMessageId: 5 },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'POST /api/sessions/:id/fork of a session nobody started is a 404',
@@ -353,8 +359,8 @@ contractSuite('the session routes, login off, nothing started', [
     body: {},
     expect: {
       status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'Session not found or fork failed', code: 'FORK_FAILED' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('session_not_found', { detail: 'Nothing was forked.' }),
     },
   },
   {
@@ -362,7 +368,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${UNKNOWN}/fork?cwd=${encodeURIComponent('/etc')}`,
     body: {},
-    expect: { status: 403, headers: JSON_TYPE, body: OUTSIDE_BOUNDARY },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE_BOUNDARY },
   },
   {
     name: 'POST /api/sessions/:id/reload-plugins with nothing running is a 409',
@@ -370,11 +376,8 @@ contractSuite('the session routes, login off, nothing started', [
     path: `${S}/${UNKNOWN}/reload-plugins`,
     expect: {
       status: 409,
-      headers: JSON_TYPE,
-      body: {
-        error: 'No active query — send a message first to establish a session',
-        code: 'NO_ACTIVE_QUERY',
-      },
+      headers: PROBLEM_TYPE,
+      body: problemBody('conflict', { detail: 'Send a message first, then reload plugins.' }),
     },
   },
 
@@ -383,21 +386,21 @@ contractSuite('the session routes, login off, nothing started', [
     name: 'POST /api/sessions/:id/messages with no body is a 400',
     method: 'POST',
     path: `${S}/${UNKNOWN}/messages`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'POST /api/sessions/:id/messages with an empty message is a 400',
     method: 'POST',
     path: `${S}/${UNKNOWN}/messages`,
     body: { content: '' },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'POST /api/sessions/:id/messages with a bad id is a 400',
     method: 'POST',
     path: `${S}/nope/messages`,
     body: { content: 'hi' },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
   {
     name: 'POST /api/sessions/:id/messages to an id nobody started, without create, is a 404',
@@ -406,11 +409,10 @@ contractSuite('the session routes, login off, nothing started', [
     body: { content: 'hi' },
     expect: {
       status: 404,
-      headers: JSON_TYPE,
-      body: {
-        error: 'No session has this id. To start a new one, send create: true.',
-        code: 'SESSION_NOT_FOUND',
-      },
+      headers: PROBLEM_TYPE,
+      body: problemBody('session_not_found', {
+        detail: 'No session has this id. To start a new one, send create: true.',
+      }),
     },
   },
   {
@@ -444,7 +446,7 @@ contractSuite('the session routes, login off, nothing started', [
     name: 'POST /api/sessions/:id/opened with a bad id is a 400',
     method: 'POST',
     path: `${S}/nope/opened`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
 
   // ---- the queue -------------------------------------------------------------
@@ -458,7 +460,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'PATCH',
     path: `${S}/${UNKNOWN}/queue/m1`,
     body: { content: 5 },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'PATCH /api/sessions/:id/queue/:messageId nobody queued is a 404',
@@ -467,8 +469,8 @@ contractSuite('the session routes, login off, nothing started', [
     body: { content: 'x' },
     expect: {
       status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No such queued message', code: 'QUEUED_MESSAGE_NOT_FOUND' },
+      headers: PROBLEM_TYPE,
+      body: NOT_QUEUED,
     },
   },
   {
@@ -477,53 +479,49 @@ contractSuite('the session routes, login off, nothing started', [
     path: `${S}/${UNKNOWN}/queue/m1`,
     expect: {
       status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No such queued message', code: 'QUEUED_MESSAGE_NOT_FOUND' },
+      headers: PROBLEM_TYPE,
+      body: NOT_QUEUED,
     },
   },
 
   // ---- answering a prompt ----------------------------------------------------
-  ...(['approve', 'deny', 'submit-answers', 'submit-elicitation'] as const).map((route) => ({
-    name: `POST /api/sessions/:id/${route} with a body it cannot read is a 400`,
+  ...(
+    ['approve', 'deny', 'approve-batch', 'deny-batch', 'answer', 'elicitation', 'none'] as const
+  ).map((kind) => ({
+    name: `POST /api/sessions/:id/answers with a ${kind} body it cannot read is a 400`,
     method: 'POST',
-    path: `${S}/${UNKNOWN}/${route}`,
-    body: {},
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    path: `${S}/${UNKNOWN}/answers`,
+    body: { kind },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   })),
-  ...(['batch-approve', 'batch-deny'] as const).map((route) => ({
-    name: `POST /api/sessions/:id/${route} with a body it cannot read is a 400`,
+  ...(
+    [
+      [{ kind: 'approve', toolCallId: 't1' }, 'No request is waiting for an answer here.'],
+      [
+        { kind: 'deny', toolCallId: 't1', reason: '  ' },
+        'No request is waiting for an answer here.',
+      ],
+      [
+        { kind: 'answer', toolCallId: 't1', answers: {} },
+        'No question is waiting for an answer here.',
+      ],
+      [
+        { kind: 'elicitation', interactionId: 'i1', action: 'decline' },
+        'No form is waiting for an answer here.',
+      ],
+    ] as const
+  ).map(([body, detail]) => ({
+    name: `POST /api/sessions/:id/answers (${body.kind}) with nothing pending is a 404`,
     method: 'POST',
-    path: `${S}/${UNKNOWN}/${route}`,
-    body: {},
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    path: `${S}/${UNKNOWN}/answers`,
+    body,
+    expect: { status: 404, headers: PROBLEM_TYPE, body: problemBody('not_found', { detail }) },
   })),
   {
-    name: 'POST /api/sessions/:id/approve with nothing pending is a 404',
+    name: 'POST /api/sessions/:id/answers (approve-batch) reports each call',
     method: 'POST',
-    path: `${S}/${UNKNOWN}/approve`,
-    body: { toolCallId: 't1' },
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No pending approval', code: 'NO_PENDING_APPROVAL' },
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/deny with nothing pending is a 404',
-    method: 'POST',
-    path: `${S}/${UNKNOWN}/deny`,
-    body: { toolCallId: 't1', reason: '  ' },
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No pending approval', code: 'NO_PENDING_APPROVAL' },
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/batch-approve reports each call',
-    method: 'POST',
-    path: `${S}/${UNKNOWN}/batch-approve`,
-    body: { toolCallIds: ['t1', 't2'] },
+    path: `${S}/${UNKNOWN}/answers`,
+    body: { kind: 'approve-batch', toolCallIds: ['t1', 't2'] },
     expect: {
       status: 200,
       headers: JSON_TYPE,
@@ -536,10 +534,10 @@ contractSuite('the session routes, login off, nothing started', [
     },
   },
   {
-    name: 'POST /api/sessions/:id/batch-deny reports each call',
+    name: 'POST /api/sessions/:id/answers (deny-batch) reports each call',
     method: 'POST',
-    path: `${S}/${UNKNOWN}/batch-deny`,
-    body: { toolCallIds: ['t1'] },
+    path: `${S}/${UNKNOWN}/answers`,
+    body: { kind: 'deny-batch', toolCallIds: ['t1'] },
     expect: {
       status: 200,
       headers: JSON_TYPE,
@@ -547,33 +545,11 @@ contractSuite('the session routes, login off, nothing started', [
     },
   },
   {
-    name: 'POST /api/sessions/:id/submit-answers with nothing pending is a 404',
+    name: 'POST /api/sessions/:id/answers with a bad id is a 400',
     method: 'POST',
-    path: `${S}/${UNKNOWN}/submit-answers`,
-    body: { toolCallId: 't1', answers: {} },
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No pending question', code: 'NO_PENDING_QUESTION' },
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/submit-elicitation with nothing pending is a 404',
-    method: 'POST',
-    path: `${S}/${UNKNOWN}/submit-elicitation`,
-    body: { interactionId: 'i1', action: 'decline' },
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No pending elicitation', code: 'NO_PENDING_ELICITATION' },
-    },
-  },
-  {
-    name: 'POST /api/sessions/:id/approve with a bad id is a 400',
-    method: 'POST',
-    path: `${S}/nope/approve`,
-    body: { toolCallId: 't1' },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    path: `${S}/nope/answers`,
+    body: { kind: 'approve', toolCallId: 't1' },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
 
   // ---- widget actions and command intents ------------------------------------
@@ -584,11 +560,10 @@ contractSuite('the session routes, login off, nothing started', [
     body: {},
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      body: {
-        error: 'Invalid input: expected string, received undefined',
-        code: 'VALIDATION_ERROR',
-      },
+      headers: PROBLEM_TYPE,
+      schema: SCHEMA_REFUSED.and(
+        z.object({ detail: z.string().regex(/expected string, received undefined/) }).loose()
+      ),
     },
   },
   {
@@ -596,7 +571,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${fresh()}/ui-action`,
     body: { actionId: 'a', widgetId: 'w', toolCallId: 't' },
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
   },
   {
     name: 'POST /api/sessions/:id/command-intents/:intent that is not one is a 422',
@@ -604,8 +579,11 @@ contractSuite('the session routes, login off, nothing started', [
     path: `${S}/${UNKNOWN}/command-intents/bogus`,
     expect: {
       status: 422,
-      headers: JSON_TYPE,
-      body: { error: 'Unknown command intent: bogus', code: 'INVALID_COMMAND_INTENT' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('invalid_request', {
+        detail: 'Unknown command intent: bogus',
+        status: 422,
+      }),
     },
   },
   {
@@ -615,15 +593,15 @@ contractSuite('the session routes, login off, nothing started', [
     body: { instructions: 5 },
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      body: { error: 'Invalid request body', code: 'VALIDATION_ERROR' },
+      headers: PROBLEM_TYPE,
+      schema: SCHEMA_REFUSED,
     },
   },
   {
     name: 'POST /api/sessions/:id/command-intents/compact on a session that exists nowhere is a 404',
     method: 'POST',
     path: `${S}/${fresh()}/command-intents/compact`,
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
   },
 
   // ---- the session canvas ----------------------------------------------------
@@ -651,53 +629,37 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${fresh()}/canvas`,
     body: { content: { type: 'markdown', title: 'Notes', content: '# Notes' } },
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: problemBody('session_not_found') },
   },
   {
     name: 'GET /api/sessions/:id/canvas/:documentId nobody opened is a 404',
     path: `${S}/${UNKNOWN}/canvas/doc1`,
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No such document on this canvas', code: 'CANVAS_DOCUMENT_NOT_FOUND' },
-    },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: NO_SUCH_DOCUMENT },
   },
   {
     name: 'PATCH /api/sessions/:id/canvas/:documentId nobody opened is a 404',
     method: 'PATCH',
     path: `${S}/${UNKNOWN}/canvas/doc1`,
     body: {},
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No such document on this canvas', code: 'CANVAS_DOCUMENT_NOT_FOUND' },
-    },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: NO_SUCH_DOCUMENT },
   },
   {
     name: 'DELETE /api/sessions/:id/canvas/:documentId nobody opened is a 404',
     method: 'DELETE',
     path: `${S}/${UNKNOWN}/canvas/doc1`,
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No such document on this canvas', code: 'CANVAS_DOCUMENT_NOT_FOUND' },
-    },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: NO_SUCH_DOCUMENT },
   },
   {
     name: 'POST /api/sessions/:id/canvas/:documentId/editing nobody opened is a 404',
     method: 'POST',
     path: `${S}/${UNKNOWN}/canvas/doc1/editing`,
     body: { editing: true },
-    expect: {
-      status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No such document on this canvas', code: 'CANVAS_DOCUMENT_NOT_FOUND' },
-    },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: NO_SUCH_DOCUMENT },
   },
   {
     name: 'GET /api/sessions/:id/canvas with a bad id is a 400',
     path: `${S}/nope/canvas`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
 
   // ---- continuing on another account -----------------------------------------
@@ -706,11 +668,8 @@ contractSuite('the session routes, login off, nothing started', [
     path: `${S}/${UNKNOWN}/continue-options`,
     expect: {
       status: 409,
-      headers: JSON_TYPE,
-      body: {
-        error: 'This chat has not run out of usage, so there is nothing to continue.',
-        code: 'NO_LIMIT',
-      },
+      headers: PROBLEM_TYPE,
+      body: NO_LIMIT,
     },
   },
   {
@@ -718,7 +677,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${UNKNOWN}/continue`,
     body: { account: 5 },
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'POST /api/sessions/:id/continue naming nothing to continue on is a 400',
@@ -727,21 +686,20 @@ contractSuite('the session routes, login off, nothing started', [
     body: {},
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      body: { error: 'Choose an account or a model to continue on.', code: 'VALIDATION_ERROR' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('invalid_request', {
+        detail: 'Choose an account or a model to continue on.',
+      }),
     },
   },
   {
-    name: 'POST /api/sessions/:id/continue/cancel on a session that never ran out is a 409',
-    method: 'POST',
-    path: `${S}/${UNKNOWN}/continue/cancel`,
+    name: 'DELETE /api/sessions/:id/continue on a session that never ran out is a 409',
+    method: 'DELETE',
+    path: `${S}/${UNKNOWN}/continue`,
     expect: {
       status: 409,
-      headers: JSON_TYPE,
-      body: {
-        error: 'This chat has not run out of usage, so there is nothing to continue.',
-        code: 'NO_LIMIT',
-      },
+      headers: PROBLEM_TYPE,
+      body: NO_LIMIT,
     },
   },
   {
@@ -751,17 +709,14 @@ contractSuite('the session routes, login off, nothing started', [
     body: {},
     expect: {
       status: 409,
-      headers: JSON_TYPE,
-      body: {
-        error: 'This chat has not run out of usage, so there is nothing to continue.',
-        code: 'NO_LIMIT',
-      },
+      headers: PROBLEM_TYPE,
+      body: NO_LIMIT,
     },
   },
   {
     name: 'GET /api/sessions/:id/continue-options with a bad id is a 400',
     path: `${S}/nope/continue-options`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
 
   // ---- the DevTools sinks and the recording upload ---------------------------
@@ -772,8 +727,8 @@ contractSuite('the session routes, login off, nothing started', [
     body: {},
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      body: { error: 'Invalid DevTools ingest batch', code: 'VALIDATION_ERROR' },
+      headers: PROBLEM_TYPE,
+      schema: SCHEMA_REFUSED,
     },
   },
   {
@@ -783,8 +738,8 @@ contractSuite('the session routes, login off, nothing started', [
     body: {},
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      body: { error: 'Invalid DevTools action result', code: 'VALIDATION_ERROR' },
+      headers: PROBLEM_TYPE,
+      schema: SCHEMA_REFUSED,
     },
   },
   {
@@ -792,11 +747,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${UNKNOWN}/devtools/recording`,
     body: {},
-    expect: {
-      status: 400,
-      headers: JSON_TYPE,
-      body: { error: 'Invalid recording upload', code: 'VALIDATION_ERROR' },
-    },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'POST /api/sessions/:id/devtools/recording nobody is waiting for is a 404',
@@ -811,8 +762,8 @@ contractSuite('the session routes, login off, nothing started', [
     ),
     expect: {
       status: 404,
-      headers: JSON_TYPE,
-      body: { error: 'No recording is waiting for that upload', code: 'RECORDING_NOT_PENDING' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('not_found', { detail: 'No recording is waiting for that upload.' }),
     },
   },
   {
@@ -898,7 +849,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${UNKNOWN}/mcp-app/resource`,
     body: {},
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_REQUEST },
+    expect: { status: 400, headers: PROBLEM_TYPE, schema: SCHEMA_REFUSED },
   },
   {
     name: 'POST /api/sessions/:id/mcp-app/resource outside the ui:// scheme is a 400',
@@ -907,8 +858,8 @@ contractSuite('the session routes, login off, nothing started', [
     body: { serverName: 's', uri: 'http://x' },
     expect: {
       status: 400,
-      headers: JSON_TYPE,
-      body: { error: 'Resource URI must use the ui:// scheme', code: 'INVALID_URI' },
+      headers: PROBLEM_TYPE,
+      body: problemBody('invalid_request', { detail: 'Resource URI must use the ui:// scheme' }),
     },
   },
   {
@@ -916,7 +867,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${fresh()}/mcp-app/resource`,
     body: { serverName: 's', uri: 'ui://x' },
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
   },
 
   // ---- stopping --------------------------------------------------------------
@@ -924,7 +875,12 @@ contractSuite('the session routes, login off, nothing started', [
     name: 'POST /api/sessions/:id/tasks/:taskId/stop of a session nobody started is a 404',
     method: 'POST',
     path: `${S}/${fresh()}/tasks/t1/stop`,
-    expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+    // On the mount (DOR-4978): its refusals repeat the title as their detail.
+    expect: {
+      status: 404,
+      headers: PROBLEM_TYPE,
+      body: { ...SESSION_NOT_FOUND, detail: SESSION_NOT_FOUND.title },
+    },
   },
   {
     name: 'POST /api/sessions/:id/process/switch with no agent running switches nothing',
@@ -949,19 +905,19 @@ contractSuite('the session routes, login off, nothing started', [
     name: 'POST /api/sessions/:id/interrupt with a bad id is a 400',
     method: 'POST',
     path: `${S}/nope/interrupt`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
 
   // ---- the stream's refusals -------------------------------------------------
   {
     name: 'GET /api/sessions/:id/events with a bad id is a 400',
     path: `${S}/nope/events`,
-    expect: { status: 400, headers: JSON_TYPE, body: INVALID_SESSION_ID },
+    expect: { status: 400, headers: PROBLEM_TYPE, body: BAD_CHAT_ID },
   },
   {
     name: 'GET /api/sessions/:id/events in a folder outside the boundary is a 403',
     path: `${S}/${UNKNOWN}/events?cwd=${encodeURIComponent('/etc')}`,
-    expect: { status: 403, headers: JSON_TYPE, body: OUTSIDE_BOUNDARY },
+    expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE_BOUNDARY },
   },
 
   // ---- the chain -------------------------------------------------------------
@@ -997,7 +953,7 @@ contractSuite('the session routes, login off, nothing started', [
         vary: 'Origin',
         'x-content-type-options': 'nosniff',
       },
-      body: { sessions: [] },
+      body: { sessions: [], nextCursor: null },
     },
   },
 ]);
@@ -1257,7 +1213,7 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     const list = await call(server, 'GET', `${S}?cwd=${encodeURIComponent(WORK)}`);
     expect(list.status).toBe(200);
     const listed = z
-      .object({ sessions: z.array(SESSION) })
+      .object({ sessions: z.array(SESSION), nextCursor: z.string().nullable() })
       .strict()
       .parse(list.json);
     expect(listed.sessions.map((s) => s.id)).toContain(sessionId);
@@ -1276,11 +1232,13 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
 
     const messages = await call(server, 'GET', `${S}/${sessionId}/messages`);
     expect(messages.status).toBe(200);
+    // A log-backed history row is named by its turn's `turn_start` seq, and the
+    // run record's `run_update` for the accepted message takes a seq before it.
     expect(messages.json).toEqual({
       messages: [
-        { id: 'user-3', role: 'user', content: 'hello', timestamp: expect.any(String) },
+        { id: 'user-4', role: 'user', content: 'hello', timestamp: expect.any(String) },
         {
-          id: 'assistant-3',
+          id: 'assistant-4',
           role: 'assistant',
           content: 'Echo: hello',
           timestamp: expect.any(String),
@@ -1348,7 +1306,6 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       `${S}/${person}`,
       `${S}/${person}/messages`,
       `${S}/${person}/tasks`,
-      `${S}/${person}/queue`,
       `${S}/${person}/canvas`,
       `${S}/${person}/continue-options`,
       `${S}/${person}/limit-history`,
@@ -1357,7 +1314,7 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       expect(answer.status, url).toBe(404);
       expect(answer.json, url).toEqual(SESSION_NOT_FOUND);
     }
-    for (const route of ['approve', 'process/switch', 'interrupt', 'opened']) {
+    for (const route of ['answers', 'process/switch', 'opened']) {
       const answer = await call(
         server,
         'POST',
@@ -1409,7 +1366,7 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       await call(server, 'POST', `${S}/${agents}/process/switch`, undefined, AGENT)
     ).toMatchObject({
       status: 403,
-      json: { error: 'Only you can switch now, from the DorkOS app.', code: 'person_only' },
+      json: { detail: 'Only you can switch now, from the DorkOS app.', code: 'person_only' },
     });
     expect(
       await call(
@@ -1422,15 +1379,17 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     ).toMatchObject({
       status: 403,
       json: {
-        error: 'Only you can run a chat on your DorkOS credits, from the DorkOS app.',
+        detail: 'Only you can run a chat on your DorkOS credits, from the DorkOS app.',
         code: 'person_only',
       },
     });
-    for (const url of [`${S}/${agents}/canvas`, `${S}/${agents}/continue-options`]) {
+    for (const url of [`${S}/${agents}/continue-options`]) {
       const answer = await call(server, 'GET', url, undefined, AGENT);
       expect(answer.status, url).toBe(401);
-      expect(answer.json, url).toEqual(AGENT_UNVERIFIED);
+      expect(answer.json, url).toMatchObject({ code: 'agent_identity_unverified' });
     }
+    const canvas = await call(server, 'GET', `${S}/${agents}/canvas`, undefined, AGENT);
+    expect(canvas).toMatchObject({ status: 401, json: { code: 'agent_identity_unverified' } });
   });
 
   it('answers a prompt for a person, never for an agent', async () => {
@@ -1454,32 +1413,38 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     });
 
     expect(
-      await call(server, 'POST', `${S}/${asked}/approve`, { toolCallId: 'gated-edit-1' })
+      await call(server, 'POST', `${S}/${asked}/answers`, {
+        kind: 'approve',
+        toolCallId: 'gated-edit-1',
+      })
     ).toMatchObject({ status: 200, json: { ok: true } });
     expect(
-      await call(server, 'POST', `${S}/${asked}/approve`, { toolCallId: 'gated-edit-1' })
+      await call(server, 'POST', `${S}/${asked}/answers`, {
+        kind: 'approve',
+        toolCallId: 'gated-edit-1',
+      })
     ).toMatchObject({
       status: 409,
-      json: { error: 'Interaction already resolved', code: 'INTERACTION_ALREADY_RESOLVED' },
+      json: { code: 'already_resolved' },
     });
 
     // An agent's own chat asks too, and the agent still cannot answer it.
     const agents = await startChat(server, { scenario: 'approval-gated', headers: AGENT });
     await until(server, agents, 'blocked', AGENT);
     const refused = {
-      error: 'Approvals are decided by a person in DorkOS, not by an agent',
-      code: 'AGENT_CANNOT_DECIDE',
+      detail: 'Approvals are decided by a person in DorkOS, not by an agent',
+      code: 'person_only',
     };
     for (const [route, body] of [
-      ['approve', { toolCallId: 'gated-edit-1' }],
-      ['deny', { toolCallId: 'gated-edit-1' }],
-      ['batch-approve', { toolCallIds: ['gated-edit-1'] }],
-      ['batch-deny', { toolCallIds: ['gated-edit-1'] }],
-      ['submit-answers', { toolCallId: 'gated-edit-1', answers: {} }],
-      ['submit-elicitation', { interactionId: 'gated-edit-1', action: 'decline' }],
+      ['approve', { kind: 'approve', toolCallId: 'gated-edit-1' }],
+      ['deny', { kind: 'deny', toolCallId: 'gated-edit-1' }],
+      ['approve-batch', { kind: 'approve-batch', toolCallIds: ['gated-edit-1'] }],
+      ['deny-batch', { kind: 'deny-batch', toolCallIds: ['gated-edit-1'] }],
+      ['answer', { kind: 'answer', toolCallId: 'gated-edit-1', answers: {} }],
+      ['elicitation', { kind: 'elicitation', interactionId: 'gated-edit-1', action: 'decline' }],
     ] as const) {
       expect(
-        await call(server, 'POST', `${S}/${agents}/${route}`, body, AGENT),
+        await call(server, 'POST', `${S}/${agents}/answers`, body, AGENT),
         route
       ).toMatchObject({
         status: 403,
@@ -1487,7 +1452,8 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       });
     }
     expect(
-      await call(server, 'POST', `${S}/${agents}/deny`, {
+      await call(server, 'POST', `${S}/${agents}/answers`, {
+        kind: 'deny',
         toolCallId: 'gated-edit-1',
         reason: 'not now',
       })
@@ -1507,22 +1473,17 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     expect(first.status).toBe(202);
     await until(server, busy, 'streaming');
 
-    // A widget action is answered by the turn it was clicked in: refused while
-    // another window's turn runs, naming that window.
-    const locked = await call(
+    // A widget action is accepted while another window's turn runs: it waits
+    // for that turn, briefly, and never as a message in the queue (spec
+    // `turns-survive-restarts` §6.3).
+    const clicked = await call(
       server,
       'POST',
       `${S}/${busy}/ui-action`,
       { actionId: 'a', widgetId: 'w', toolCallId: 't' },
       { 'X-Client-Id': 'window-two' }
     );
-    expect(locked.status).toBe(409);
-    expect(locked.json).toEqual({
-      error: 'Session locked',
-      code: 'SESSION_LOCKED',
-      lockedBy: 'window-one',
-      lockedAt: expect.stringMatching(ISO),
-    });
+    expect(clicked.status).toBe(202);
 
     // A message is never refused: it waits its turn.
     const queued = await call(
@@ -1606,11 +1567,13 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       'queuedMessages',
       'canvas',
       'cursor',
+      // Decorated after the runtime's snapshot, beside the canvas (DOR-5212).
+      'runs',
     ]);
     const cursor = snapshot!.data.cursor as number;
     expect(snapshot!.data.messages).toEqual([
-      { id: 'user-3', role: 'user', content: 'hello', timestamp: expect.any(String) },
-      { id: 'assistant-3', role: 'assistant', content: 'Echo: hello' },
+      { id: 'user-4', role: 'user', content: 'hello', timestamp: expect.any(String) },
+      { id: 'assistant-4', role: 'assistant', content: 'Echo: hello' },
     ]);
 
     // A live turn arrives as frames, each with its id and the next seq.
@@ -1618,7 +1581,12 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     const live = await stream.waitFor((text) => text.includes('event: turn_end'));
     const liveFrames = framesOf(live).slice(1);
     expectGapFree(liveFrames, cursor + 1);
-    expect(liveFrames.map((frame) => frame.event)).toEqual([
+    // The run record's `run_update` frames ride between the turn's (DOR-5212):
+    // one for the accepted message before its `turn_start`, then one per move.
+    // How many land before `turn_end` depends on when its settle lands, so the
+    // turn's own order is pinned apart from them.
+    const events = liveFrames.map((frame) => frame.event);
+    expect(events.filter((event) => event !== 'run_update')).toEqual([
       'queue_update',
       'turn_start',
       'queue_update',
@@ -1626,8 +1594,11 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       'text_delta',
       'turn_end',
     ]);
+    expect(events.indexOf('run_update')).toBeGreaterThan(-1);
+    expect(events.indexOf('run_update')).toBeLessThan(events.indexOf('turn_start'));
+    const delta = liveFrames.find((frame) => frame.event === 'text_delta')!;
     expect(live).toContain(
-      `\nevent: text_delta\ndata: {"type":"text_delta","text":"Echo: second","seq":${cursor + 5}}\n\n`
+      `\nevent: text_delta\ndata: {"type":"text_delta","text":"Echo: second","seq":${seqOf(delta.id!)}}\n\n`
     );
     const lastId = liveFrames.at(-1)!.id!;
     stream.close();
@@ -1695,7 +1666,7 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       name: 'an agent asking for a person’s stream',
       path: `${S}/${person}/events`,
       headers: AGENT,
-      expect: { status: 404, headers: JSON_TYPE, body: SESSION_NOT_FOUND },
+      expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
     });
 
     // Its own chat is readable, so the stream opens; the document channel then
@@ -1758,7 +1729,7 @@ describe('contract: the session routes with login on', { timeout: 60_000 }, () =
       ['GET', `${S}/${sessionId}/nonexistent`],
       ['PATCH', `${S}/${sessionId}`, { title: 'x' }],
       ['POST', `${S}/${sessionId}/messages`, { content: 'hi' }],
-      ['POST', `${S}/${sessionId}/approve`, { toolCallId: 't' }],
+      ['POST', `${S}/${sessionId}/answers`, { kind: 'approve', toolCallId: 't' }],
       ['POST', `${S}/${sessionId}/interrupt`],
       ['POST', `${S}/${sessionId}/devtools/recording`],
     ] as const) {
@@ -1801,7 +1772,13 @@ describe('contract: the session routes with login on', { timeout: 60_000 }, () =
 
     // Answering is the person's, by cookie; there is nothing pending here.
     expect(
-      await call(server, 'POST', `${S}/${sessionId}/approve`, { toolCallId: 't' }, cookie)
-    ).toMatchObject({ status: 409, json: { code: 'INTERACTION_ALREADY_RESOLVED' } });
+      await call(
+        server,
+        'POST',
+        `${S}/${sessionId}/answers`,
+        { kind: 'approve', toolCallId: 't' },
+        cookie
+      )
+    ).toMatchObject({ status: 409, json: { code: 'already_resolved' } });
   });
 });

@@ -141,7 +141,7 @@ const testServer = listeningServer(
   })
 );
 
-describe('POST /api/agents/create', () => {
+describe('POST /api/agents', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockReadManifest.mockResolvedValue(null);
@@ -153,7 +153,7 @@ describe('POST /api/agents/create', () => {
   });
 
   it('creates agent with full pipeline — 201 + manifest with correct fields', async () => {
-    const res = await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    const res = await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     expect(res.status).toBe(201);
     expect(res.body.id).toBe('MOCK_ULID_001');
@@ -179,16 +179,16 @@ describe('POST /api/agents/create', () => {
 
   it('refuses a new agent a model DorkOS credits do not cover when it will run on them (DOR-2636)', async () => {
     const res = await request(testServer)
-      .post('/api/agents/create')
+      .post('/api/agents')
       .send({ name: 'my-agent', model: 'opus' });
 
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ code: 'UNSUPPORTED_MODEL' });
+    expect(res.body).toMatchObject({ code: 'invalid_request' });
     expect(mockWriteManifest).not.toHaveBeenCalled();
   });
 
   it('creates directory structure: parent (recursive) + agent dir + .dork/', async () => {
-    await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     const mkdirCalls = mockMkdir.mock.calls;
     // Parent directory created recursively
@@ -204,7 +204,7 @@ describe('POST /api/agents/create', () => {
   });
 
   it('scaffolds SOUL.md and NOPE.md via writeConventionFile', async () => {
-    await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     expect(mockWriteConventionFile).toHaveBeenCalledWith(
       '/mock/agents/my-agent',
@@ -219,7 +219,7 @@ describe('POST /api/agents/create', () => {
   });
 
   it('DorkBot creation scaffolds instructions with its orientation template', async () => {
-    await request(testServer).post('/api/agents/create').send({ name: 'dorkbot' });
+    await request(testServer).post('/api/agents').send({ name: 'dorkbot' });
 
     expect(mockDorkbotTemplate).toHaveBeenCalled();
     // DOR-142: scaffolds into the workspace root via @dorkos/harness, with the
@@ -232,7 +232,7 @@ describe('POST /api/agents/create', () => {
   });
 
   it('non-DorkBot agents scaffold instructions with a fillable default body', async () => {
-    await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     // DOR-142: scaffolding now extends to every agent, not just DorkBot — but a
     // non-DorkBot agent gets the default body, never the DorkBot template.
@@ -247,32 +247,31 @@ describe('POST /api/agents/create', () => {
     // Both directory and .dork/ exist
     mockStat.mockResolvedValue({ isDirectory: () => true } as never);
 
-    const res = await request(testServer)
-      .post('/api/agents/create')
-      .send({ name: 'existing-agent' });
+    const res = await request(testServer).post('/api/agents').send({ name: 'existing-agent' });
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toContain('DorkOS project');
+    expect(res.body.code).toBe('conflict');
+    expect(res.body.detail).toContain('DorkOS project');
   });
 
   it('returns 400 for invalid agent name', async () => {
-    const res = await request(testServer).post('/api/agents/create').send({ name: 'INVALID_NAME' });
+    const res = await request(testServer).post('/api/agents').send({ name: 'INVALID_NAME' });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation failed');
+    expect(res.body.code).toBe('invalid_request');
   });
 
   it('returns 400 for missing name', async () => {
-    const res = await request(testServer).post('/api/agents/create').send({});
+    const res = await request(testServer).post('/api/agents').send({});
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation failed');
+    expect(res.body.code).toBe('invalid_request');
   });
 
   it('rolls back on scaffold failure — directory cleaned up', async () => {
     mockWriteManifest.mockRejectedValue(new Error('disk full'));
 
-    const res = await request(testServer).post('/api/agents/create').send({ name: 'fail-agent' });
+    const res = await request(testServer).post('/api/agents').send({ name: 'fail-agent' });
 
     expect(res.status).toBe(500);
     expect(mockRm).toHaveBeenCalledWith('/mock/agents/fail-agent', {
@@ -282,7 +281,7 @@ describe('POST /api/agents/create', () => {
   });
 
   it('resolves default directory when no directory provided', async () => {
-    const res = await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    const res = await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     expect(res.status).toBe(201);
     // Agent path should be default directory + name
@@ -291,7 +290,7 @@ describe('POST /api/agents/create', () => {
 
   it('uses custom directory when provided', async () => {
     const res = await request(testServer)
-      .post('/api/agents/create')
+      .post('/api/agents')
       .send({ name: 'my-agent', directory: '/custom/path/my-agent' });
 
     expect(res.status).toBe(201);
@@ -299,7 +298,7 @@ describe('POST /api/agents/create', () => {
   });
 
   it('conventions default to all true', async () => {
-    const res = await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    const res = await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     expect(res.status).toBe(201);
     expect(res.body.conventions).toEqual({
@@ -312,7 +311,7 @@ describe('POST /api/agents/create', () => {
 
   it('accepts custom conventions', async () => {
     const res = await request(testServer)
-      .post('/api/agents/create')
+      .post('/api/agents')
       .send({
         name: 'my-agent',
         conventions: { soul: false, nope: true, memory: false, dorkosKnowledge: false },
@@ -329,16 +328,14 @@ describe('POST /api/agents/create', () => {
 
   it('accepts custom traits', async () => {
     const traits = { ...DEFAULT_TRAITS, verbosity: 1, autonomy: 5, chaos: 2, humor: 4 };
-    const res = await request(testServer)
-      .post('/api/agents/create')
-      .send({ name: 'my-agent', traits });
+    const res = await request(testServer).post('/api/agents').send({ name: 'my-agent', traits });
 
     expect(res.status).toBe(201);
     expect(res.body.traits).toEqual(traits);
   });
 
   it('meshCore.syncFromDisk called on success', async () => {
-    await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     expect(mockSyncFromDisk).toHaveBeenCalledWith('/mock/agents/my-agent');
   });
@@ -346,7 +343,7 @@ describe('POST /api/agents/create', () => {
   it('succeeds even if meshCore.syncFromDisk fails', async () => {
     mockSyncFromDisk.mockRejectedValueOnce(new Error('sync failed'));
 
-    const res = await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+    const res = await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
     expect(res.status).toBe(201);
   });
@@ -363,7 +360,7 @@ describe('POST /api/agents/create', () => {
       setOnAgentCreated(listener);
 
       const res = await request(testServer)
-        .post('/api/agents/create')
+        .post('/api/agents')
         .send({ name: 'my-agent', displayName: 'My Agent' });
 
       expect(res.status).toBe(201);
@@ -389,7 +386,7 @@ describe('POST /api/agents/create', () => {
     it('still returns 201 when the seam listener throws (never-500 guarantee)', async () => {
       setOnAgentCreated(vi.fn().mockRejectedValue(new Error('shape re-bind exploded')));
 
-      const res = await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+      const res = await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
       expect(res.status).toBe(201);
       expect(res.body.id).toBe('MOCK_ULID_001');
@@ -401,7 +398,7 @@ describe('POST /api/agents/create', () => {
       // Directory exists AND contains a .dork project → 409 collision.
       mockStat.mockResolvedValue({ isDirectory: () => true });
 
-      const res = await request(testServer).post('/api/agents/create').send({ name: 'my-agent' });
+      const res = await request(testServer).post('/api/agents').send({ name: 'my-agent' });
 
       expect(res.status).toBe(409);
       expect(listener).not.toHaveBeenCalled();
@@ -417,10 +414,10 @@ describe('POST /api/agents/create', () => {
     );
 
     const res = await request(testServer)
-      .post('/api/agents/create')
+      .post('/api/agents')
       .send({ name: 'my-agent', directory: '/etc/evil' });
 
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('OUTSIDE_BOUNDARY');
+    expect(res.body.code).toBe('outside_boundary');
   });
 });

@@ -95,7 +95,7 @@ describe('runAgentList', () => {
     });
     const code = await runAgentList(false);
     expect(code).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('GET', '/api/mesh/agents');
+    expect(apiCallMock).toHaveBeenCalledWith('GET', '/api/mesh/agents?limit=200');
   });
 
   it('prints raw JSON with --json', async () => {
@@ -161,7 +161,7 @@ describe('runAgentCreate with a template (DOR-2325)', () => {
   it('prints what a template brings and creates with the hash it showed (--yes)', async () => {
     apiCallMock
       .mockRejectedValueOnce(
-        new ApiError(409, { code: 'template_needs_review', template: TEMPLATE } as never)
+        new ApiError(409, { code: 'needs_review', template: TEMPLATE } as never)
       )
       .mockResolvedValueOnce({ id: 'new', name: 'bot', _path: '/tmp/bot' });
 
@@ -182,7 +182,7 @@ describe('runAgentCreate with a template (DOR-2325)', () => {
 
   it('creates nothing without a yes when it cannot ask', async () => {
     apiCallMock.mockRejectedValueOnce(
-      new ApiError(409, { code: 'template_needs_review', template: TEMPLATE } as never)
+      new ApiError(409, { code: 'needs_review', template: TEMPLATE } as never)
     );
     expect(await runAgentCreate({ ...base })).toBe(1);
     expect(apiCallMock).toHaveBeenCalledTimes(1);
@@ -212,7 +212,7 @@ describe('runAgentCreate with a template (DOR-2325)', () => {
 });
 
 describe('runAgentCreate', () => {
-  it('POSTs to /api/agents/create with directory mapped from --path', async () => {
+  it('POSTs to /api/agents with directory mapped from --path', async () => {
     apiCallMock.mockResolvedValue({ id: 'new', name: 'my-bot', _path: '/tmp/my-bot' });
     const code = await runAgentCreate({
       name: 'my-bot',
@@ -223,7 +223,7 @@ describe('runAgentCreate', () => {
       json: false,
     });
     expect(code).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/agents/create', {
+    expect(apiCallMock).toHaveBeenCalledWith('POST', '/api/agents', {
       name: 'my-bot',
       directory: '/tmp/my-bot',
     });
@@ -277,7 +277,7 @@ describe('runAgentDispatcher', () => {
   it('dispatches list', async () => {
     apiCallMock.mockResolvedValue({ agents: [] });
     expect(await runAgentDispatcher(['list'])).toBe(0);
-    expect(apiCallMock).toHaveBeenCalledWith('GET', '/api/mesh/agents');
+    expect(apiCallMock).toHaveBeenCalledWith('GET', '/api/mesh/agents?limit=200');
   });
 });
 

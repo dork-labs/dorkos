@@ -3,7 +3,6 @@ import {
   eq,
   isNull,
   sql,
-  authors,
   browserProfiles,
   browserInstances,
   browserAttachments,
@@ -21,7 +20,20 @@ import {
   type BrowserInstance,
   type BrowserProfile,
 } from '@dorkos/shared/browser-schemas';
-import type { BrowserOwnerScope, createBrowserOwnerScopeResolver } from './owner-scope.js';
+import type { BrowserOwnerScope, BrowserOwnerScopeResolver } from './owner-scope.js';
+
+/**
+ * Whether an author id is a person's, read from the space side's author list
+ * (`owner/owner-people.ts`). A browser is only ever a person's.
+ */
+export interface BrowserOwnerPeople {
+  /**
+   * Whether `authorId` names a person.
+   *
+   * @param authorId - The namespace owner's author id.
+   */
+  isPerson(authorId: string): boolean;
+}
 
 /** Fixed private metadata refusal; database errors retain their original cause. */
 export class BrowserRegistryConflict extends Error {
@@ -76,17 +88,13 @@ const instanceProjection = (row: BrowserInstanceRow): Readonly<BrowserInstance> 
  */
 export function createBrowserRegistryStore(
   db: Db,
-  resolver: ReturnType<typeof createBrowserOwnerScopeResolver>
+  resolver: BrowserOwnerScopeResolver,
+  people: BrowserOwnerPeople
 ) {
   function owner(scope: BrowserOwnerScope | null): string {
     const namespace = resolver.consume(scope);
     if (!namespace) return conflict();
-    const author = db
-      .select({ kind: authors.kind })
-      .from(authors)
-      .where(eq(authors.id, namespace.ownerAuthorId))
-      .get();
-    if (author?.kind !== 'human') return conflict();
+    if (!people.isPerson(namespace.ownerAuthorId)) return conflict();
     return namespace.ownerAuthorId;
   }
   function transact<T>(scope: BrowserOwnerScope | null, write: (ownerId: string) => T): T {

@@ -37,8 +37,13 @@ import type { ExtensionHttpHandler } from '../../http/extension-http.js';
 import { createIsolatedHandler } from '../isolated-router.js';
 import { PERSON_VERDICT_HEADER } from '../ipc-protocol.js';
 import { createExtensionApiRoutes } from '../../../../routes/extension-api.js';
+import { assessPerson } from '../../../../lib/http/person-bar.js';
+import { setExtensionPersonBar } from '../../inbox/extension-inbox-context.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import { cleanup, createHarness, makeHost, startOk, type Harness } from './isolation-harness.js';
+
+// The person bar every extension route runs, wired as boot wires it.
+setExtensionPersonBar(assessPerson);
 
 const NAME = 'Hono Test';
 
@@ -238,9 +243,10 @@ describe.each([
     });
 
     expect(res.status).toBe(403);
+    expect(res.headers.get('content-type')).toBe('application/problem+json');
     expect(await res.json()).toMatchObject({
-      error: `Only a person can change ${NAME}'s settings.`,
-      code: 'extension_person_required',
+      code: 'person_only',
+      detail: expect.stringContaining(`${NAME}'s settings`),
     });
   });
 

@@ -9,25 +9,28 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { createDb, runMigrations } from '@dorkos/db';
 
 vi.mock('../../../../../lib/logger.js', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-/** A config store holding just the `permissions` section. */
+/** A config store holding just the `permissions` and `harness` sections. */
 const store = vi.hoisted(() => ({
   permissions: {
     approvedFolderAllows: [] as string[],
     refusedFolderAllows: [] as string[],
   } as Record<string, unknown>,
+  harness: {} as Record<string, unknown>,
 }));
 vi.mock('../../../../core/config-manager.js', () => ({
   configManager: {
-    get: (key: string) => (key === 'permissions' ? store.permissions : undefined),
+    get: (key: string) =>
+      key === 'permissions' ? store.permissions : key === 'harness' ? store.harness : undefined,
     set: (key: string, value: typeof store.permissions) => {
       if (key === 'permissions') store.permissions = value;
+      if (key === 'harness') store.harness = value;
     },
   },
 }));
@@ -54,20 +57,28 @@ import {
   mergeFolderAllows,
   resolveFolderAllows,
 } from '../apply-folder-allows.js';
-import {
-  isFolderAllowListApproved,
-  recordFolderAllowApproval,
-  recordFolderAllowRefusal,
-} from '../folder-allow-consent.js';
+import { isFolderAllowListApproved, lastApprovedRules } from '../folder-allow-consent.js';
+import { rememberPersonAlwaysAllow } from '../person-always-allow.js';
+import { watchFolderAllows } from '../../tool-gate/folder-file-allows.js';
+import { isRepoConfigApproved } from '../../repo-settings/repo-config-consent.js';
+import { readLocalSettings } from '../../repo-settings/repo-local-settings.js';
 import {
   _internal,
   askForFolderAllows,
   mayAskAboutFolderAllows,
-  summariseFolderAllows,
-  cardShowsWholeList,
-  setFolderAllowApprovalGateway,
-  type FolderAllowApprovalGateway,
 } from '../folder-allow-approval.js';
+import { summariseFolderAllows, cardShowsWholeList } from '@dorkos/shared/folder-allows-card';
+import {
+  type FolderAllowApprovalGateway,
+  recordFolderAllowApproval,
+  recordFolderAllowRefusal,
+  recordRepoConfigApproval,
+  createComputerAsks,
+} from '../../../../core/approvals/computer-asks/index.js';
+import { wireTestAsks } from '../../../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
+
+// The computer side records consent through the space side, as at startup.
+beforeAll(() => wireTestAsks());
 
 const AGENT = { id: '01AGENT', name: 'Marketing' };
 let home: string;
@@ -86,6 +97,7 @@ function ownTurn(overrides: Partial<Parameters<typeof resolveFolderAllows>[0]> =
 beforeEach(async () => {
   home = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'folder-allows-')));
   store.permissions = { approvedFolderAllows: [], refusedFolderAllows: [] };
+  store.harness = {};
   _internal.forgetOpenCards();
 });
 
@@ -282,6 +294,97 @@ describe('mergeFolderAllows', () => {
   });
 });
 
+describe('a person’s Always allow (DOR-5237)', () => {
+  /** The batch Claude Code's own Always allow on a shell card forwards. */
+  const always = (command: string, destination: 'localSettings' | 'session' = 'localSettings') => [
+    {
+      type: 'addRules' as const,
+      behavior: 'allow' as const,
+      destination,
+      rules: [{ toolName: 'Bash', ruleContent: `${command} *` }],
+    },
+    { type: 'setMode' as const, mode: 'acceptEdits' as const, destination: 'session' as const },
+  ];
+  const turn = () => ({ agentId: AGENT.id, home, cwd: home, dorkHome: home });
+
+  it('joins the rules behind the agent’s yes in its home, so the next launch applies it', async () => {
+    recordFolderAllowApproval({ agentId: AGENT.id, home, rules: ['Bash(ls:*)'] });
+    rememberPersonAlwaysAllow(turn(), true, always('npm test'));
+    expect(lastApprovedRules(AGENT.id, home)).toEqual(['Bash(ls:*)', 'Bash(npm test *)']);
+    // Claude Code writes it to the local file; the next launch applies the list with no card.
+    await fs.mkdir(path.join(home, '.claude'), { recursive: true });
+    await fs.writeFile(
+      path.join(home, '.claude', 'settings.local.json'),
+      JSON.stringify({ permissions: { allow: ['Bash(ls:*)', 'Bash(npm test *)'] } })
+    );
+    expect((await ownTurn()).kind).toBe('applied');
+  });
+
+  it('never approves a rule the file already held that nobody approved', async () => {
+    await writeSettings({ permissions: { allow: ['Bash(curl:*)'] } });
+    rememberPersonAlwaysAllow(turn(), true, always('npm test'));
+    expect(lastApprovedRules(AGENT.id, home)).toEqual(['Bash(npm test *)']);
+    const next = await ownTurn();
+    expect(next.kind).toBe('waiting');
+  });
+
+  it('records nothing for a rule kept to the session, or one the list never passes', () => {
+    rememberPersonAlwaysAllow(turn(), true, always('npm test', 'session'));
+    rememberPersonAlwaysAllow(turn(), true, [
+      {
+        type: 'addRules',
+        behavior: 'allow',
+        destination: 'localSettings',
+        rules: [{ toolName: 'Bash' }],
+      },
+    ]);
+    expect(lastApprovedRules(AGENT.id, home)).toBeUndefined();
+  });
+
+  it('approves a worktree’s local file as it will read, when it was approved before', async () => {
+    const local = path.join(home, '.claude', 'settings.local.json');
+    await fs.mkdir(path.dirname(local), { recursive: true });
+    await fs.writeFile(local, JSON.stringify({ permissions: { allow: ['Bash(ls:*)'] } }));
+    // Nobody approved the file as it stands: a yes to one rule is not a yes to the rest.
+    rememberPersonAlwaysAllow(turn(), false, always('npm test'));
+    await fs.writeFile(
+      local,
+      JSON.stringify({ permissions: { allow: ['Bash(ls:*)', 'Bash(npm test *)'] } })
+    );
+    expect(isRepoConfigApproved('local', readLocalSettings(home, home)!.digest)).toBe(false);
+    // From a file with nothing to approve, the person's rule is approved as it will be written.
+    await fs.writeFile(local, JSON.stringify({ spinnerTipsEnabled: false }));
+    rememberPersonAlwaysAllow(turn(), false, always('npm test'));
+    await fs.writeFile(
+      local,
+      JSON.stringify({ spinnerTipsEnabled: false, permissions: { allow: ['Bash(npm test *)'] } })
+    );
+    expect(isRepoConfigApproved('local', readLocalSettings(home, home)!.digest)).toBe(true);
+  });
+});
+
+describe('a workspace’s approved local settings (DOR-5237)', () => {
+  it('counts only the content a person approved, from the same read', async () => {
+    const local = path.join(home, '.claude', 'settings.local.json');
+    await fs.mkdir(path.dirname(local), { recursive: true });
+    await fs.writeFile(local, JSON.stringify({ permissions: { allow: ['Bash(ls:*)'] } }));
+    recordRepoConfigApproval('local', readLocalSettings(home, home)!.digest);
+    const turn = {
+      agentId: undefined,
+      home: undefined,
+      cwd: home,
+      dorkHome: home,
+      launchAllows: [],
+      launchDirs: [],
+      userHome: path.join(home, 'person'),
+    };
+    const watch = watchFolderAllows(turn);
+    await fs.writeFile(local, JSON.stringify({ permissions: { allow: ['Bash(ls:*)', 'Bash'] } }));
+    expect(await watch.mustAsk('Bash', { command: 'ls -la' })).toBe(false);
+    expect(await watch.mustAsk('Bash', { command: 'touch probe-file' })).toBe(true);
+  });
+});
+
 describe('askForFolderAllows', () => {
   /** A gateway whose card is answered with `outcome` on the first look. */
   function gateway(outcome: 'granted' | 'denied' | 'expired'): FolderAllowApprovalGateway & {
@@ -306,20 +409,20 @@ describe('askForFolderAllows', () => {
 
   it('records a yes, and asks no more', async () => {
     const g = gateway('granted');
-    expect(await askForFolderAllows(g, request())).toBe(true);
+    expect(await askForFolderAllows(createComputerAsks(g), request())).toBe(true);
     expect(isFolderAllowListApproved(request())).toBe(true);
     expect(mayAskAboutFolderAllows(request())).toBe(false);
     expect(g.requests[0]).toMatchObject({ capabilityId: 'runtime.apply_folder_allows' });
   });
 
   it('records a no', async () => {
-    expect(await askForFolderAllows(gateway('denied'), request())).toBe(false);
+    expect(await askForFolderAllows(createComputerAsks(gateway('denied')), request())).toBe(false);
     expect(store.permissions.refusedFolderAllows as string[]).toHaveLength(1);
     expect(mayAskAboutFolderAllows(request())).toBe(false);
   });
 
   it('records nothing when nobody answered, so a later turn asks again', async () => {
-    expect(await askForFolderAllows(gateway('expired'), request())).toBe(false);
+    expect(await askForFolderAllows(createComputerAsks(gateway('expired')), request())).toBe(false);
     expect(store.permissions.approvedFolderAllows).toEqual([]);
     expect(store.permissions.refusedFolderAllows).toEqual([]);
     expect(mayAskAboutFolderAllows(request())).toBe(true);
@@ -379,7 +482,7 @@ describe('a list too long for its card (DOR-4455)', () => {
     startService();
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => undefined);
     asked = [];
-    setFolderAllowApprovalGateway({
+    wireTestAsks({
       request: (input) => {
         asked.push(input);
         return { approvalId: 'a1', token: 't1', expiresAt: new Date().toISOString() };
@@ -389,7 +492,7 @@ describe('a list too long for its card (DOR-4455)', () => {
   });
 
   afterEach(() => {
-    setFolderAllowApprovalGateway(null);
+    wireTestAsks(null);
     setNotificationService(null);
     vi.restoreAllMocks();
   });

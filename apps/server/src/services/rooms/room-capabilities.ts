@@ -200,7 +200,7 @@ import {
   CapabilityToolError,
   defineCapability,
   type CapabilityDomain,
-} from '../core/capabilities/index.js';
+} from '../core/capabilities/capability-definition.js';
 import { configManager } from '../core/config-manager.js';
 import type { AuthorRecord } from './author-registry.js';
 import { RoomError } from './room-errors.js';
@@ -681,7 +681,7 @@ export const roomsDomain: CapabilityDomain = {
               : {}),
           })
         );
-        noteHistoryRead(input.roomId, readerId, input, entries);
+        noteHistoryRead(input.roomId, readerId, input, entries, context.sessionId);
         return Promise.resolve({
           note: UNTRUSTED_NOTE,
           entries: projectRead(rooms, context, input.roomId, entries),

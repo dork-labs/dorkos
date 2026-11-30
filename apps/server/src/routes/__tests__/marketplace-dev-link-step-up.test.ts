@@ -61,7 +61,7 @@ describe('dev link confirmation', () => {
     expect(held.status).toBe(428);
     expect(devLinks.link).not.toHaveBeenCalled();
     expect((await owner.confirm(held.body.heldActionId, via, true)).body.code).toBe(
-      'not-your-action'
+      'held_by_another_browser'
     );
     expect(devLinks.link).not.toHaveBeenCalled();
     expect((await owner.confirm(held.body.heldActionId, via)).body).toMatchObject({
@@ -74,9 +74,11 @@ describe('dev link confirmation', () => {
   });
 
   it('unlinks at once', async () => {
-    const res = await owner
-      .call('post', '/api/marketplace/dev-links/northwind-pack/unlink', 'own-tunnel')
-      .send({ scope: 'global' });
+    const res = await owner.call(
+      'delete',
+      '/api/marketplace/dev-links/northwind-pack?scope=global',
+      'own-tunnel'
+    );
     expect(res.status).toBe(200);
     expect(res.body.heldActionId).toBeUndefined();
     expect(devLinks.unlink).toHaveBeenCalledOnce();

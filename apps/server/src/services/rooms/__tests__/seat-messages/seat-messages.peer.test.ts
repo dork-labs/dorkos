@@ -21,6 +21,7 @@ import {
   seatInbox,
   turns,
   useSeatMessageRoom,
+  seatClaims,
 } from './seat-messages.fixtures.js';
 
 useSeatMessageRoom();
@@ -68,7 +69,7 @@ describe('peer messages into a room seat', () => {
     // Hold only through the real claim map, not a mock of the service under test.
     const triggers = (harness.service as unknown as { triggers: { claimed: Map<string, unknown> } })
       .triggers;
-    triggers.claimed.set(agentKey(roomId, bo), {
+    seatClaims(triggers).set(agentKey(roomId, bo), {
       roomId,
       authorId: bo,
       sessionId: 'seat-chat',
@@ -88,7 +89,7 @@ describe('peer messages into a room seat', () => {
     });
     harness.store.bindRoomSession(roomId, bo, 'replacement-seat', before.joinedAt);
     expect(harness.store.getMember(roomId, bo)?.joinedAt).toBe(before.joinedAt);
-    triggers.claimed.clear();
+    seatClaims(triggers).clear();
     await vi.advanceTimersByTimeAsync(30_000);
     await seatInbox?.idle();
     expect(turns).toHaveLength(0);
@@ -103,7 +104,7 @@ describe('bounded seat queues', () => {
   function hold(): () => void {
     const triggers = (harness.service as unknown as { triggers: { claimed: Map<string, unknown> } })
       .triggers;
-    triggers.claimed.set(agentKey(roomId, bo), {
+    seatClaims(triggers).set(agentKey(roomId, bo), {
       roomId,
       authorId: bo,
       sessionId: 'seat-chat',
@@ -114,7 +115,7 @@ describe('bounded seat queues', () => {
       depth: 0,
       aside: false,
     });
-    return () => triggers.claimed.delete(agentKey(roomId, bo));
+    return () => seatClaims(triggers).delete(agentKey(roomId, bo));
   }
 
   it('M9: waiting messages share one fitting aside and admission is bounded at 25', async () => {
@@ -151,13 +152,14 @@ describe('bounded seat queues', () => {
       expect(turns.filter((turn) => turn.prompt.includes(`${n}:`))).toHaveLength(1);
   });
 
-  it('M9: an hour waiting settles failed and shutdown clears release waits', async () => {
+  it('M9: two minutes waiting settles failed and shutdown clears release waits', async () => {
     vi.useFakeTimers();
     hold();
     const receipt = await chats.send(caller, { to: 'seat-chat', message: 'expires' });
-    await vi.advanceTimersByTimeAsync(60 * 60_000 + 1);
-    await seatInbox?.idle();
+    await vi.advanceTimersByTimeAsync(2 * 60_000 + 1);
+    // Checked before idle(), so a note still waiting fails here, not on a timeout.
     expect(receipts.get(receipt.messageId)?.status).toBe('failed');
+    await seatInbox?.idle();
     expect(turns).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -183,7 +185,7 @@ describe('immutable sender carry and current room restrictions', () => {
     vi.useFakeTimers();
     const triggers = (harness.service as unknown as { triggers: { claimed: Map<string, unknown> } })
       .triggers;
-    triggers.claimed.set(agentKey(roomId, bo), {
+    seatClaims(triggers).set(agentKey(roomId, bo), {
       roomId,
       authorId: bo,
       sessionId: 'seat-chat',
@@ -195,7 +197,7 @@ describe('immutable sender carry and current room restrictions', () => {
       { to: 'seat-chat', message: 'Words from the marked turn.' }
     );
     expect(receipts.get(receipt.messageId)?.ceilingJson).toContain('carriedOutsider');
-    triggers.claimed.clear();
+    seatClaims(triggers).clear();
     await vi.advanceTimersByTimeAsync(30_000);
     await seatInbox?.idle();
     const turn = turns[0]!;

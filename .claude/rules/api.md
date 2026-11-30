@@ -10,7 +10,7 @@ These rules apply to all API route handlers in the Hono server.
 
 ### Input Validation
 
-Always validate the request body with Zod before processing, reading it through `readJsonBody` (`http/request-body.ts`), never a raw body property:
+Always validate the request body with Zod before processing, reading it through `readJsonBody` (`@dorkos/http-kit`), never a raw body property. Lint refuses `c.req.json()` in `routes/` (`dorkos/restricted-syntax` in `apps/server/eslint.config.js`):
 
 ```typescript
 import { z } from 'zod';
@@ -30,7 +30,7 @@ router.post('/', async (c) => {
 
 ### Error Handling
 
-Every failure is an RFC 9457 problem document (`application/problem+json`), sent with `problem()` from `@dorkos/http-kit` and a code from `PROBLEM_CODE_LIST` (`packages/shared/src/problem.ts`). The full contract is the Errors section of `contributing/api-reference.md`.
+Every failure is an RFC 9457 problem document (`application/problem+json`), sent with `problem()` from `@dorkos/http-kit` and a code from `PROBLEM_CODE_LIST` (`packages/shared/src/problem.ts`; the codes live in `packages/shared/src/problem-codes/`). The full contract is the Errors section of `contributing/api-reference.md`.
 
 ```typescript
 import { problem } from '@dorkos/http-kit';
@@ -60,6 +60,8 @@ const data = readFileSync(transcriptPath);
 import { getWorkspaceManager } from '../services/workspace/index.js';
 const workspaces = await getWorkspaceManager().list({ projectKey });
 ```
+
+Lint holds this (DOR-4923, `apps/server/eslint-rules/routes-imports.js`): a non-test file under `src/routes/` may not import `@dorkos/db` or `drizzle-orm` (types included), `fs`/`node:fs`, or a concrete runtime adapter under `services/runtimes/{claude-code,codex,opencode,doe}/`. A query goes in the service that owns the data, behind a named function; a route that needs the database takes that service bound to it (as `sessionLocationStore(db)` or `searchAnswerer(db)` are), never a `Db`. The files that still import `fs` or a concrete runtime are listed there, and those lists only shrink.
 
 ## Security Checklist
 

@@ -14,9 +14,6 @@ export function createFakeAuthClient(overrides?: {
   signInSocial?: AuthClient['signIn']['social'];
   signUpEmail?: AuthClient['signUp']['email'];
   getSession?: AuthClient['getSession'];
-  apiKeyCreate?: AuthClient['apiKey']['create'];
-  apiKeyList?: AuthClient['apiKey']['list'];
-  apiKeyDelete?: AuthClient['apiKey']['delete'];
   signOut?: AuthClient['signOut'];
 }): AuthClient {
   return {
@@ -37,14 +34,5 @@ export function createFakeAuthClient(overrides?: {
     signOut:
       overrides?.signOut ?? vi.fn().mockResolvedValue({ data: { success: true }, error: null }),
     getSession: overrides?.getSession ?? vi.fn().mockResolvedValue({ data: null, error: null }),
-    apiKey: {
-      create: overrides?.apiKeyCreate ?? vi.fn().mockResolvedValue({ data: null, error: null }),
-      list:
-        overrides?.apiKeyList ??
-        vi.fn().mockResolvedValue({ data: { apiKeys: [], total: 0 }, error: null }),
-      delete:
-        overrides?.apiKeyDelete ??
-        vi.fn().mockResolvedValue({ data: { success: true }, error: null }),
-    },
   };
 }

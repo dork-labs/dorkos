@@ -8,11 +8,11 @@ import {
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import {
-  isServerPrincipal,
-  type ServerPrincipalProof,
-  type ServerPrincipalClaims,
-} from '../../connectors/principal/server-principal.js';
+import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
+import type {
+  ServerPrincipalClaims,
+  ServerPrincipalProof,
+} from '../../core/connections-lease/index.js';
 import { parseScope } from '../scopes.js';
 import type { CanvasDocumentStore } from '../canvas-document-store.js';
 import type { DocSaveRefusalReason } from '@dorkos/shared/file-save/recovery';
@@ -34,20 +34,20 @@ export class DocChannelNotFoundError extends Error {
 }
 
 /**
- * A refusal's reason: the ones the owner may be told, plus `NOT_OPERATOR`, which
+ * A refusal's reason: the ones the owner may be told, plus `not_operator`, which
  * is logged only. It is decided before the caller is known to be the owner, so
  * telling the caller would say the document exists to someone who may not.
  */
-export type DocRefusalReason = DocSaveRefusalReason | 'NOT_OPERATOR';
+export type DocRefusalReason = DocSaveRefusalReason | 'not_operator';
 
 /**
  * The reason a refusal may carry to its caller, or undefined. Every code but
- * `NOT_OPERATOR` is decided only after the owner's own access was checked.
+ * `not_operator` is decided only after the owner's own access was checked.
  *
  * @param error - Anything a document route caught.
  */
 export function disclosableRefusalReason(error: unknown): DocSaveRefusalReason | undefined {
-  if (!(error instanceof DocChannelNotFoundError) || error.reason === 'NOT_OPERATOR') return;
+  if (!(error instanceof DocChannelNotFoundError) || error.reason === 'not_operator') return;
   return error.reason;
 }
 /** An authorized room remains readable while its writes are stopped. */

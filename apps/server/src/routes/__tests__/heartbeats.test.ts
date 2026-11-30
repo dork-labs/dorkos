@@ -1,7 +1,8 @@
 /**
- * `GET /api/agents/:id/heartbeat` (spec `heartbeats` §7.6, §13): what the
+ * `GET /api/agents/:agentId/heartbeat` (spec `heartbeats` §7.6, §13): what the
  * Heartbeat page reads, over a real heartbeat store, real measures and a real
- * HEARTBEAT.md on disk.
+ * HEARTBEAT.md on disk. Served by the capability mount (`heartbeat.view_page`,
+ * DOR-4978): a person's page, which an agent and a program are refused.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,17 +22,23 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { HeartbeatStatusSchema } from '@dorkos/shared/heartbeat-schemas';
 
 const viewer = vi.hoisted(() => ({ owner: true }));
-vi.mock('../../lib/caller-authority.js', () => ({
+vi.mock('../../lib/caller-authority.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/caller-authority.js')>()),
   refuseUnlessAccountOwner: () => (viewer.owner ? undefined : 'not-the-owner'),
 }));
 
-import { createHeartbeatRoutes } from '../heartbeats.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  heartbeatPageCapability,
+  setHeartbeatPageReader,
+} from '../../services/heartbeats/measures/page-capability.js';
 import { HeartbeatStore } from '../../services/heartbeats/heartbeat-store.js';
 import { heartbeatStatus } from '../../services/heartbeats/heartbeat-status.js';
 import { RaiseStore } from '../../services/heartbeats/raises/raise-store.js';
 import { measureAgent } from '../../services/heartbeats/measures/measures.js';
 import type { Db } from '@dorkos/db';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const target = swappableServer();
 let root: string;
@@ -49,7 +56,7 @@ beforeEach(async () => {
   enabled = true;
   viewer.owner = true;
   const agent = { id: 'agent-juno', name: 'Juno', runtime: 'doe', projectPath: root };
-  const routes = createHeartbeatRoutes({
+  setHeartbeatPageReader({
     status: (agentId, viewerIsOwner, days) =>
       heartbeatStatus({
         viewerIsOwner,
@@ -81,15 +88,23 @@ beforeEach(async () => {
           }),
       }),
   });
-  target.mount(honoGroupListener({ path: '/api/agents/:id/heartbeat', routes }));
+  target.mount(
+    honoGroupListener(
+      capabilityGroup({ name: 'heartbeat', capabilities: [heartbeatPageCapability] })
+    )
+  );
 });
 
 afterEach(async () => {
+  setHeartbeatPageReader(undefined);
   vi.useRealTimers();
   await rm(root, { recursive: true, force: true });
 });
 
-describe('GET /api/agents/:id/heartbeat', () => {
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
+
+describe('GET /api/agents/:agentId/heartbeat', () => {
   it('answers how the agent wakes, its next beat, its last beats and what is held for people', async () => {
     // The fixtures below are fixed instants, and what is held and reported
     // depends on the clock. Pinned to the afternoon they describe, or the test
@@ -188,6 +203,24 @@ describe('GET /api/agents/:id/heartbeat', () => {
   it('answers 404 for an agent that does not exist', async () => {
     const res = await request(target.server).get('/api/agents/nobody/heartbeat');
     expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ code: 'not_found', detail: 'No agent with that id.' });
+  });
+
+  it('refuses an agent and a program, naming the tool an agent reads a heartbeat with', async () => {
+    for (const header of [
+      ['X-DorkOS-Agent', 'juno-token'],
+      ['Authorization', 'Bearer some-key'],
+    ] as const) {
+      const res = await request(target.server)
+        .get('/api/agents/agent-juno/heartbeat')
+        .set(header[0], header[1]);
+      expect(res.status, header[0]).toBe(403);
+      expect(res.body).toMatchObject({ code: 'person_only' });
+    }
+    const agent = await request(target.server)
+      .get('/api/agents/agent-juno/heartbeat')
+      .set('X-DorkOS-Agent', 'juno-token');
+    expect(agent.body.detail).toBe('Agents read a heartbeat with heartbeat_status.');
   });
 
   it('lists the last 50 beats and the measures over the default 7 days', async () => {
@@ -227,7 +260,7 @@ describe('GET /api/agents/:id/heartbeat', () => {
     for (const days of ['0', '91', 'soon']) {
       const res = await request(target.server).get(`/api/agents/agent-juno/heartbeat?days=${days}`);
       expect(res.status, days).toBe(400);
-      expect(res.body.code).toBe('INVALID_DAYS');
+      expect(res.body.code).toBe('invalid_request');
     }
   });
 });

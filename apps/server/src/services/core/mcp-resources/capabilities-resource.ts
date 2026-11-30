@@ -18,19 +18,23 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
-import type { CapabilityRegistry } from '../capabilities/index.js';
+import type { CapabilityCallerFacts, CapabilityRegistry } from '../capabilities/index.js';
+import { capabilityCaller } from '../member-checks/member-gate.js';
 import { jsonResourceContents } from './resource-helpers.js';
 
 /**
  * Register `dorkos://capabilities` against `server`, serving the registry's live
- * catalog.
+ * catalog as the reader is shown it (spec `member-checks` §7.4).
  *
  * @param server - The `McpServer` instance to register the resource against.
  * @param registry - The composed capability registry whose catalog is served.
+ * @param callerFacts - The facts this server's capability calls carry, read at each
+ *   read, so the resource and a call from one caller name the same member.
  */
 export function registerCapabilitiesResource(
   server: McpServer,
-  registry: CapabilityRegistry
+  registry: CapabilityRegistry,
+  callerFacts: () => CapabilityCallerFacts | Promise<CapabilityCallerFacts>
 ): void {
   server.registerResource(
     'capabilities',
@@ -40,14 +44,13 @@ export function registerCapabilitiesResource(
       description:
         'The live catalog of the DorkOS capabilities you can invoke by id: each one with its id, ' +
         'title, description, permission tier, input/output JSON Schema, and surfaces (MCP tool, CLI ' +
-        'verb, HTTP route). Includes a content-hash catalogVersion you can cache on. This is NOT the ' +
-        'full list of DorkOS tools: the task, relay, mesh, binding, extension, and UI tools are ' +
-        'registered directly on the MCP server, so they do not appear here and cannot be reached ' +
-        'by `dorkos call`. They carry a permission tier all the same and answer to the same ' +
-        'approval gate, so a tool being absent here is not a tool that runs unasked: ' +
-        '`tasks_delete` and `mesh_unregister` are destructive and stop for a person.',
+        'verb, HTTP route). Includes a content-hash catalogVersion you can cache on.',
       mimeType: 'application/json',
     },
-    async () => jsonResourceContents('dorkos://capabilities', registry.catalog())
+    async () =>
+      jsonResourceContents(
+        'dorkos://capabilities',
+        registry.catalogSeenBy(capabilityCaller(await callerFacts()))
+      )
   );
 }

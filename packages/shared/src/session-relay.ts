@@ -146,6 +146,22 @@ export const SESSION_RELAY_MAX_OPEN_STREAMS = 32;
 /** Most requests one connection may have unanswered at once; the next is refused. */
 export const SESSION_RELAY_MAX_INFLIGHT_REQUESTS = 16;
 
+/**
+ * The prefix of the lock identity a message sent from the web runs under:
+ * `relay:<run id>`. The dispatcher reads it so a web message is never taken
+ * for the owner's own clean send (DOR-4693); the turn port writes it.
+ */
+export const RELAY_CLIENT_PREFIX = 'relay:';
+
+/**
+ * The lock identity of one message sent from the web.
+ *
+ * @param id - The message's run id.
+ */
+export function relayClientId(id: string): string {
+  return `${RELAY_CLIENT_PREFIX}${id}`;
+}
+
 /** Most chats one `chats.list` answer carries. */
 export const SESSION_RELAY_MAX_CHATS = 200;
 
@@ -197,9 +213,22 @@ export type SessionRelayFeature = (typeof SESSION_RELAY_FEATURES)[number];
 
 /**
  * A peer's advertised features. Plain strings rather than the enum, so a newer
- * peer's feature this build has never heard of is carried, not refused.
+ * peer's feature this build has never heard of is carried, not refused. Each
+ * is bounded (at most 64 of them, each at most 64 characters of `a-z`, `0-9`,
+ * `.`, `_` and `-`), and a list past a bound is refused whole, never trimmed
+ * (spec `space-computer-contract` §4.1, Security's terms on DOR-5164). An id
+ * this build does not know is carried only: it never joins an agreed set
+ * (`wire/features.ts`), a log line or a decision.
  */
-export const RelayAdvertisedFeaturesSchema = z.array(z.string().min(1).max(64)).max(64);
+export const RelayAdvertisedFeaturesSchema = z
+  .array(
+    z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-z0-9._-]+$/)
+  )
+  .max(64);
 
 // === Ids ===
 

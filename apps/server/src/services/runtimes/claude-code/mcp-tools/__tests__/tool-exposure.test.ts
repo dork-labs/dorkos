@@ -28,6 +28,7 @@
  *
  * @vitest-environment node
  */
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -51,13 +52,16 @@ import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
   alwaysLoadedToolsFor,
-  IN_SESSION_TOOL_PREFIX,
-  inSessionToolName,
   searchHintFrom,
   toolExposure,
 } from '../tool-exposure.js';
+import { searchHintSourceOf } from '../capability-mcp-tools.js';
+import {
+  IN_SESSION_TOOL_PREFIX,
+  inSessionToolName,
+} from '../../../../core/tool-names/tool-names.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
-import type { McpToolDeps } from '../types.js';
+import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import { CONNECTOR_RUNTIME_CAPABILITY_IDS } from '../../../../connectors/runtime-capability-scope.js';
 import { createServerPrincipal } from '../../../../connectors/principal/server-principal.js';
 import { composeDorkOsCapabilityRegistry } from '../../../../core/self-description/dorkos-registry.js';
@@ -69,7 +73,7 @@ import {
 import { toolSurfaceDigest } from '../tool-surface.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { CapabilityRegistry } from '../../../../core/capabilities/index.js';
-import type { ServerPrincipalProof } from '../../../../connectors/principal/server-principal.js';
+import type { ServerPrincipalProof } from '../../../../core/connections-lease/index.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -84,15 +88,16 @@ afterEach(() => clearTestHomes());
 const ALWAYS_LOAD_META = 'anthropic/alwaysLoad';
 
 /** Deps with every optional service handle present, so the whole surface builds. */
-function createFullDeps(): McpToolDeps {
+function createFullDeps(): AgentToolDeps {
   const stub = {} as never;
   return {
     transcriptReader: {
       listSessions: vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/dor-1292-exposure',
     dorkHome: '/tmp/dorkos-test-home',
     taskStore: stub,
+    tasksReach: createTaskToolReach(),
     relayCore: stub,
     adapterManager: stub,
     traceStore: stub,
@@ -122,7 +127,7 @@ interface AdvertisedTool {
  */
 async function advertisedTools(
   session?: { cwd?: string; connectorTurn?: unknown },
-  deps: McpToolDeps = createFullDeps(),
+  deps: AgentToolDeps = createFullDeps(),
   registry: CapabilityRegistry = composeCapabilityRegistryForDocs()
 ): Promise<AdvertisedTool[]> {
   const server = createDorkOsToolServer(
@@ -148,10 +153,10 @@ async function advertisedTools(
  * Deps whose Mesh recognises `/agents/alpha` as a registered agent.
  *
  * `getSubjectByPath` is the ONLY thing that makes a session an agent session —
- * the same server-side lookup `resolveSenderIdentity` uses, so nothing the model
+ * the same server-side lookup `senderIdentityOf` uses, so nothing the model
  * says can put a session on this path.
  */
-function createAgentSessionDeps(overrides: Partial<McpToolDeps> = {}): McpToolDeps {
+function createAgentSessionDeps(overrides: Partial<AgentToolDeps> = {}): AgentToolDeps {
   return {
     ...createFullDeps(),
     meshCore: {
@@ -159,7 +164,7 @@ function createAgentSessionDeps(overrides: Partial<McpToolDeps> = {}): McpToolDe
         cwd === '/agents/alpha'
           ? { subject: 'relay.agent.team.alpha', agentId: 'alpha' }
           : undefined,
-    } as unknown as McpToolDeps['meshCore'],
+    } as unknown as AgentToolDeps['meshCore'],
     ...overrides,
   };
 }
@@ -597,7 +602,7 @@ describe('complete full-object wire surface', () => {
             cap.description,
             {},
             async () => ({ content: [] }),
-            toolExposure(name, cap.title, alwaysLoadedToolsFor(kind !== 'plain'))
+            toolExposure(name, searchHintSourceOf(cap), alwaysLoadedToolsFor(kind !== 'plain'))
           );
           expect(byName.get(name)?._meta, name).toEqual(descriptor._meta);
           expect(byName.get(name)?.annotations, name).toBeUndefined();

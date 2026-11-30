@@ -5,9 +5,10 @@
  *
  * @module services/session/message-dispatcher/adopt
  */
+import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import crypto from 'node:crypto';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
-import { newDispatchId } from '@dorkos/shared/dispatch-id';
+import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
 import { getMessageQueueStore } from '../message-queue-store.js';
 import type { SessionStateProjector } from '../session-state-projector.js';
 import { primaryOf, queueKeyOf } from '../resolution/session-key-registry.js';
@@ -20,11 +21,13 @@ import {
   getPrivateSessionMessageAcceptanceService,
   PrivateSessionMessageRefusalError,
 } from '../private-messages/acceptance.js';
-import { isChatClientId } from '../chat-messages/chat-client-id.js';
+import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { launching, pending } from './state.js';
 import { parkDispatch, unwatchedSettle } from './park.js';
 import { schedulePump } from './pump.js';
 import { awaitsPersonSend } from './pause-hold.js';
+import { adoptRun } from './run-feed.js';
+import { launchGateHolds } from '../turn-port/launch-gate.js';
 import type { DispatchMessageOpts, DispatchPlan, MessageDispatchResult } from './types.js';
 
 /** Inputs for {@link adoptQueuedMessages}. */
@@ -56,6 +59,12 @@ export interface AdoptQueuedMessagesOpts {
    * when they next send.
    */
   onlyFromChats?: boolean;
+  /**
+   * With {@link onlyFromChats}, a mini app's rows too (`extension:` lock
+   * identity): nobody is watching those either, and a restart must not leave
+   * one waiting in an idle chat (DOR-5232).
+   */
+  orFromApps?: boolean;
 }
 
 /**
@@ -117,7 +126,9 @@ export function adoptMessagesForDispatch(
  * sends somebody's message twice.
  *
  * Ends by giving the queue a chance to move: an idle session with rows on disk
- * has nothing else coming that would ever start them.
+ * has nothing else coming that would ever start them. Unless the launch gate
+ * holds the chat (§7.5): the rows wait parked, and the gate's clearing wakes
+ * the pump.
  *
  * @param opts - The session, its projector, and the runtime to run on
  * @returns How many rows were newly adopted
@@ -135,7 +146,12 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
     // no other dispatch may press it for them after a resume. Any other person
     // row (queued behind a busy turn, then a restart) is adopted and runs.
     if (awaitsPersonSend(row.id)) continue;
-    if (opts.onlyFromChats && !isChatClientId(row.enqueuedBy)) continue;
+    if (
+      opts.onlyFromChats &&
+      !isChatClientId(row.enqueuedBy) &&
+      !(opts.orFromApps && isExtensionClientId(row.enqueuedBy))
+    )
+      continue;
     // Protected rows have their own adoption path because their visible queue
     // text is only a placeholder. Generic recovery must never send it or bypass
     // the source adapter's final authority preflight.
@@ -166,12 +182,15 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
     // under nothing at all.
     const dispatchId = newDispatchId();
     recordDispatchStart({ dispatchId, origin: 'queue-recovery', sessionId: sessionKey });
+    // The run its acceptance wrote, or one for a row an earlier build queued.
+    const runId = adoptRun(opts.sessionId, row.id);
     const plan: DispatchPlan = {
       sessionId: opts.sessionId,
       sessionKey,
       clientId: row.enqueuedBy,
       content: row.content,
       messageId: row.id,
+      ...(runId !== undefined ? { runId } : {}),
       projector: opts.projector,
       runtime: opts.runtime,
       budgetMs: SESSIONS.LOCK_TTL_MS,
@@ -224,7 +243,9 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
       rows: swept,
     });
   }
-  if (adopted > 0) schedulePump(sessionKey);
+  // Parked, but not pumped while the launch gate holds the chat (spec
+  // `turns-survive-restarts` §7.5): its clearing wakes the pump.
+  if (adopted > 0 && !launchGateHolds(sessionKey)) schedulePump(sessionKey);
   return adopted;
 }
 
@@ -258,12 +279,14 @@ export function adoptAcceptedPrivateMessages(opts: AdoptQueuedMessagesOpts): num
     }
     const dispatchId = newDispatchId();
     recordDispatchStart({ dispatchId, origin: 'queue-recovery', sessionId: sessionKey });
+    const runId = adoptRun(opts.sessionId, row.id);
     const plan: DispatchPlan = {
       sessionId: receipt.sessionId,
       sessionKey,
       clientId: service.sender(receipt) ?? `system:${receipt.sourceKind}:${receipt.sourceId}`,
       content: row.content,
       messageId: row.id,
+      ...(runId !== undefined ? { runId } : {}),
       projector: opts.projector,
       runtime: opts.runtime,
       budgetMs: SESSIONS.LOCK_TTL_MS,
@@ -315,6 +338,6 @@ export function adoptAcceptedPrivateMessages(opts: AdoptQueuedMessagesOpts): num
     }
     adopted += 1;
   }
-  if (adopted > 0) schedulePump(sessionKey);
+  if (adopted > 0 && !launchGateHolds(sessionKey)) schedulePump(sessionKey);
   return adopted;
 }

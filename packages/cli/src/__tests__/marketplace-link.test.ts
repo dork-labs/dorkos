@@ -120,7 +120,7 @@ describe('runMarketplaceLink', () => {
     expect(await runMarketplaceLink(args())).toBe(0);
 
     expect(confirmMock).toHaveBeenCalledWith(`Run flow from ${realFolder}?`);
-    expect(call(0).url).toMatch(/\/api\/marketplace\/dev-links\/preview$/);
+    expect(call(0).url).toMatch(/\/api\/marketplace\/dev-links\/previews$/);
     // The link the person typed is resolved: the folder shown is the folder linked.
     expect(call(0).body).toEqual({ path: realFolder, scope: 'global' });
     expect(call(1).url).toMatch(/\/api\/marketplace\/dev-links$/);
@@ -233,9 +233,12 @@ describe('runMarketplaceLink', () => {
     // refused; the person is told what happened and what to do, not a code.
     confirmMock.mockResolvedValueOnce(true);
     fetchMock.mockResolvedValueOnce(mockResponse(200, preview())).mockResolvedValueOnce(
-      mockResponse(409, {
-        error: 'The folder changed after you approved it. Ask again.',
-        code: 'dev_link_changed',
+      mockResponse(412, {
+        type: 'urn:dorkos:problem:precondition_failed',
+        title: 'Something changed since you last looked.',
+        status: 412,
+        code: 'precondition_failed',
+        detail: 'The folder changed after you approved it. Ask again.',
       })
     );
 
