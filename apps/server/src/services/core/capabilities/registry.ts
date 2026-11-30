@@ -752,7 +752,13 @@ export function composeRegistry(
         escalated.note(decision);
         if (decision.outcome !== 'allowed') throw new CapabilityGateRefusal(decision);
         if (decision.approval) invocationContext.approval = decision.approval;
-        if (permission && permission.state !== 'allowed') invocationContext.permissionAsked = true;
+        // Unknown counts as a card: a permission that did not resolve never reads as allowed, and
+        // a call a person said yes to, or a hold let through, stood a card (C9b-9). A plain
+        // allow from the settings (`via: 'permission'`) did not.
+        const stoodCard = decision.approval !== undefined && decision.approval.via !== 'permission';
+        if (!permission || permission.state !== 'allowed' || stoodCard) {
+          invocationContext.permissionAsked = true;
+        }
         if (subject) invocationContext.subject = subject;
         rememberPackageReview = remember;
         if (change !== undefined) invocationContext.approvedChange = change;
