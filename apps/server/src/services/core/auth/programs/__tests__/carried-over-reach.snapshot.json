@@ -83,6 +83,7 @@
   "tasks.view_run GET /api/tasks/runs/{id} (observe)",
   "tasks.view_runs GET /api/tasks/runs (observe)",
   "templates.list GET /api/templates (observe)",
+  "terminal.close DELETE /api/terminal/{id} (act)",
   "todos.view_card GET /api/todos/{id} (observe)",
   "todos.view_list GET /api/todos (observe)",
   "todos.view_promises GET /api/todo-promises (observe)",

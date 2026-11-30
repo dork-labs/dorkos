@@ -219,6 +219,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      // Closing a terminal, wherever one runs (DOR-4978).
+      ...(deps.terminal && {
+        terminalCloseDeps: { destroy: deps.terminal.destroy.bind(deps.terminal) },
+      }),
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),

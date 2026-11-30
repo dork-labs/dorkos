@@ -307,6 +307,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
+  // Closing a terminal (DOR-4978): it answers nothing.
+  'terminal.close': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',

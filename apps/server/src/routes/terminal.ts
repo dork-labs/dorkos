@@ -10,7 +10,8 @@ import { TerminalLimitError, type TerminalManager } from '../services/terminal/i
 
 /**
  * Embedded-terminal REST routes (spec right-panel-workbench, Chunk E). Thin
- * handlers over {@link TerminalManager}: create a PTY and tear one down. The
+ * handler over {@link TerminalManager}: create a PTY. Tearing one down is
+ * `terminal.close` on the capability mount (DOR-4978). The
  * bidirectional byte stream itself rides the WebSocket at
  * `GET /api/terminal/:id/socket`, wired separately in `terminal-websocket.ts`.
  *
@@ -50,14 +51,8 @@ export function createTerminalRoutes(manager: TerminalManager): Hono<ApiEnv> {
     }
   });
 
-  // DELETE /api/terminal/:id — teardown (idempotent). The explicit destroy:
-  // the web client calls it when a user closes a terminal tab
-  // (Transport.closeTerminal, DOR-226), while unmount/refresh only detaches so
-  // the PTY stays re-attachable (DOR-225). Also serves external API consumers.
-  router.delete('/:id', (c) => {
-    manager.destroy(c.req.param('id'));
-    return c.body(null, 204);
-  });
+  // DELETE /api/terminal/:id is `terminal.close` on the capability mount (DOR-4978): the
+  // explicit destroy a closed tab sends (DOR-226); unmount/refresh only detaches (DOR-225).
 
   return router;
 }

@@ -328,6 +328,8 @@ export function conformanceSampleInputs(
     'push.remove_subscription': { id: 'conformance-device' },
     // A port is required; the conformance probe finds nothing listening.
     'workbench.check_port': { port: 9 },
+    // A terminal id; closing one that is not open answers the same (DOR-4978).
+    'terminal.close': { id: 'conformance-terminal' },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',

@@ -193,4 +193,5 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'templates.list',
   'errors.report',
   'workbench.check_port',
+  'terminal.close',
 ];

@@ -3,9 +3,10 @@
  * (`permission_blocked`, not approvable) on the doors Wi-Fi batch 1 moved onto
  * the capability mount (DOR-4978), before any handler runs. On purpose: a
  * revoked token reaches nothing above reading. The hand routes answered it
- * `operator_only`, or ran the crash report, the port check and a window's
- * missed-turn report. One route per area: the Inbox, push devices, crash
- * reports, the port check and the chats train's report.
+ * `operator_only`, or ran the crash report, the port check, a window's
+ * missed-turn report and the terminal close. One route per area: the Inbox,
+ * push devices, crash reports, the port check, the chats train's report and
+ * the terminal.
  *
  * @vitest-environment node
  */
@@ -27,6 +28,7 @@ import {
   chatWindowDomain,
   setChatWindowControl,
 } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
 
 const REVOKED: AgentIdentity = {
   agentPath: '/projects/revoked',
@@ -57,6 +59,7 @@ const server = listeningServer(
         portCheckDeps: { probe: ran, personalComputer: () => true },
       }),
       capabilityGroup(chatWindowDomain),
+      capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
     ],
     {
       before: async (c, next) => {
@@ -88,6 +91,7 @@ describe('a revoked agent on the moved doors', () => {
       '/api/sessions/00000000-0000-4000-8000-000000000001/stream-health',
       { kind: 'silent-turn', silentMs: 1, lastSeq: 0, connectionState: 'connected' },
     ],
+    ['delete', '/api/terminal/t-1', {}],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);

@@ -45,7 +45,6 @@
     "DELETE /api/sessions/:id/continue",
     "DELETE /api/sessions/:id/queue/:messageId",
     "DELETE /api/templates/:id",
-    "DELETE /api/terminal/:id",
     "DELETE /api/tunnel",
     "DELETE /api/workspaces/:id",
     "GET /api/agent-instructions",

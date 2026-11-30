@@ -62,6 +62,7 @@ import { notificationReadDomain } from '../../notifications/reads/notification-r
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
+import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../session/claims/program-claim-service.js';
@@ -348,6 +349,8 @@ export function composeDorkOsCapabilityRegistry(
   // The crash-report intake and the dev-server port check (DOR-4978).
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
+  // Closing a terminal, where the hand route answered (DOR-4978).
+  if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
 
@@ -470,6 +473,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     templatesDomain,
     clientErrorDomain,
     workbenchPortCheckDomain,
+    terminalCloseDomain,
   ];
   const deps: CapabilityDeps = {
     logger: noopLogger,
@@ -488,6 +492,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
+    terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],

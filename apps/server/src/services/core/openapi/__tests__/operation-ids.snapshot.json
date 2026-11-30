@@ -49,6 +49,7 @@
   "DELETE /api/sessions/{sessionId}/queue/{messageId}": "sessions.deleteQueue",
   "DELETE /api/step-up/{heldActionId}": "stepUp.delete",
   "DELETE /api/tasks/{id}": "tasks.delete",
+  "DELETE /api/terminal/{id}": "terminal.close",
   "DELETE /api/workspaces/{id}": "workspaces.delete",
   "GET /api/activity": "operator.activity_list",
   "GET /api/agents/current": "agent.current",
