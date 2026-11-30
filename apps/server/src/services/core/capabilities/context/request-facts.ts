@@ -168,6 +168,14 @@ export interface CapabilityRequestFacts {
    */
   readonly ownerOrNoAccount: boolean;
   /**
+   * Whether the caller may change the person's Inbox and push devices: the
+   * notification entitlement `manage` (`notificationEntitlement` of
+   * `readCallerPrincipal`), so neither an agent identity nor an API key. The
+   * hand routes that marked notifications read and added push devices asked
+   * exactly this (DOR-4978).
+   */
+  readonly managesNotifications: boolean;
+  /**
    * Whether this call is a person's read on the capability's own REST path:
    * that path minted its person proof for an `observe` call (`personCaller`)
    * and the request carried no program credential at all, no `x-api-key` and

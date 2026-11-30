@@ -83,6 +83,9 @@ import {
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
+import { captureClientError } from '../../services/core/error-reporter.js';
+import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
+import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
 import {
@@ -234,6 +237,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
       ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
+      // The push devices, on `/api/push/subscriptions` (DOR-4978).
+      ...(deps.push && { pushDoorDeps: { subscriptions: deps.push.subscriptions } }),
+      // The app's crash reports and the dev-server port check, on every server (DOR-4978).
+      clientErrorDeps: { capture: captureClientError },
+      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),

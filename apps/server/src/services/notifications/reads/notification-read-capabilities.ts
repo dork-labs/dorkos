@@ -11,7 +11,8 @@
  * tells an agent that notifications about it exist. Over HTTP an agent is
  * anything that presented an agent identity, resolved or not
  * (`readCallerPrincipal`); the mount hands the handler exactly that fact. There
- * is no MCP tool. Marking one read stays a hand route (`routes/notifications.ts`).
+ * is no MCP tool. Marking them read is in the same domain
+ * (`../doors/notification-mark-capabilities.ts`).
  *
  * The query is described as it arrives (text), and read through
  * `ListNotificationsQuerySchema` inside the handler, so `kind` and `unread`
@@ -35,13 +36,17 @@ import {
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import { encodePageCursor, openPageCursor } from '../../../lib/paging/keyset-page.js';
 import type { NotificationService } from '../notification-service.js';
+import {
+  markAllNotificationsReadCapability,
+  markNotificationReadCapability,
+} from '../doors/notification-mark-capabilities.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
-    /** The Inbox, when the server keeps one; gates `notifications.list` (DOR-4978). */
+    /** The Inbox, when the server keeps one; gates the `notifications` domain (DOR-4978). */
     notificationReadDeps?: {
-      /** The notification pipeline, for a page of history. */
-      readonly service: Pick<NotificationService, 'list'>;
+      /** The notification pipeline, for a page of history and its read state. */
+      readonly service: Pick<NotificationService, 'list' | 'markRead' | 'markAllRead'>;
     };
   }
 }
@@ -124,9 +129,13 @@ export const listNotificationsCapability = defineCapability({
   },
 });
 
-/** The Inbox read, served on `/api/notifications` by the mount. */
+/** The Inbox's history and read state, served on `/api/notifications` by the mount. */
 export const notificationReadDomain: CapabilityDomain = {
   name: 'notifications',
   assertDeps: notificationReadDepsOf,
-  capabilities: [listNotificationsCapability],
+  capabilities: [
+    listNotificationsCapability,
+    markAllNotificationsReadCapability,
+    markNotificationReadCapability,
+  ],
 };

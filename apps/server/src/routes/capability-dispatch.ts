@@ -78,6 +78,8 @@ import { holdConfirmFirst } from './capability-confirm-first.js';
 import { mountRefusesWifi } from './capability-wifi.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
+import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
 import {
@@ -508,6 +510,7 @@ export function capabilityRequestFacts(
   let held: boolean | undefined;
   let wifi: boolean | undefined;
   let turnHeld: boolean | undefined;
+  let manages: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -542,6 +545,9 @@ export function capabilityRequestFacts(
     },
     get ownerOrNoAccount() {
       return isDocOperatorAccount(facts.user);
+    },
+    get managesNotifications() {
+      return (manages ??= notificationEntitlement(readCallerPrincipal(facts)) === 'manage');
     },
     personOnRestPath,
   });

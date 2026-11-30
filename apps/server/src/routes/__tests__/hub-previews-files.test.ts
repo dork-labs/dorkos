@@ -45,6 +45,10 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { workbenchTokenSigner } from '../../services/workbench-serve/index.js';
 import workbenchRoutes from '../workbench-serve.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
+import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
+import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { createFileRoutes } from '../files.js';
 import uploadRoutes from '../uploads.js';
 import { servesInlineHere } from '../../lib/file-route-guards.js';
@@ -56,6 +60,10 @@ registerClaudeCodeFacts();
 
 const server = listeningServer(
   honoGroupListener([
+    // The port check is `workbench.check_port` on the capability mount (DOR-4978).
+    capabilityGroup(workbenchPortCheckDomain, {
+      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+    }),
     { path: '/api/workbench', routes: workbenchRoutes },
     { path: '/api/files', routes: createFileRoutes() },
     { path: '/api/uploads', routes: uploadRoutes },
@@ -116,6 +124,10 @@ describe('previews on a hub', () => {
   it('does not say which of its own ports are in use', async () => {
     const res = await request(server).post('/api/workbench/port-checks').send({ port: 5173 });
     expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      code: 'conflict',
+      detail: 'This computer doesn’t look for dev servers.',
+    });
     expect(res.body.listening).toBeUndefined();
   });
 

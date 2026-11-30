@@ -265,8 +265,17 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'lan-access.status': 'local',
   // Where remote access stands (DOR-4978): this computer's own setting and address.
   'remote-access.report': 'local',
-  // The Inbox (DOR-4978): an agent reads it empty.
+  // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
+  // devices; each answers counts and device rows only.
   'notifications.list': 'local',
+  'notifications.mark_all_read': 'local',
+  'notifications.mark_read': 'local',
+  'push.save_subscription': 'local',
+  'push.remove_subscription': 'local',
+  // The crash-report intake and the port check (DOR-4978): each answers `ok`, or a yes or no
+  // about a port.
+  'errors.report': 'local',
+  'workbench.check_port': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',

@@ -341,8 +341,10 @@ describe('main HTTP admission through the real app', () => {
     // 84 -> 83: the credits answer moved there too (DOR-4978). 83 -> 82: the
     // Heartbeat page moved there too, so it is asked for by hand. 82 -> 80: keep-awake
     // and git status moved there too (DOR-4978). 80 -> 79: making a folder moved there
-    // too, so `/api/directory` is asked for by hand.
-    expect(mounts).toHaveLength(79);
+    // too, so `/api/directory` is asked for by hand. 79 -> 77: the crash reports and the
+    // Inbox's read state moved there too, so `/api/errors` and `/api/notifications` are
+    // asked for by hand.
+    expect(mounts).toHaveLength(77);
     const byHand = [
       '/',
       '/x/fixture',
@@ -367,6 +369,8 @@ describe('main HTTP admission through the real app', () => {
       '/api/keep-awake',
       '/api/git/status',
       '/api/directory',
+      '/api/errors',
+      '/api/notifications',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(
