@@ -3,7 +3,8 @@
  * each account is used, carrying a session whose account ran out over to
  * another one, the Claude account folders found on this computer, which
  * accounts may work in which projects (spec `flow-multiproject` §8.6), and
- * which accounts agents are kept off in automatic moves (Re-seat P0).
+ * which accounts agents are kept off in automatic moves (Re-seat P0), and a
+ * started chat continued on another runtime (ADR `261130-135004`).
  *
  * Every refusal rejects through {@link fetchJSON}'s error, which carries the
  * server's message and the HTTP `status`: the picker and the banner show that
@@ -23,6 +24,11 @@ import type {
   NoAutoMove,
   OnlyProjectsResponse,
 } from '@dorkos/shared/project-schemas';
+import type {
+  ChatLinksResponse,
+  ContinueOnRuntimeResponse,
+  RuntimeMoveTarget,
+} from '@dorkos/shared/chat-links';
 import { createTransportApiClient } from './api-client';
 
 /** Create the account methods bound to a base URL. */
@@ -59,6 +65,28 @@ export function createAccountMethods(baseUrl: string) {
 
     async cancelAutoContinue(sessionId: string): Promise<void> {
       await api.call('sessions.cancel_continue', { path: { sessionId } });
+    },
+
+    // A started chat continued on another runtime (ADR 261130-135004).
+    async getRuntimeMoveTargets(sessionId: string): Promise<RuntimeMoveTarget[]> {
+      const { targets } = (await api.call('sessions.runtime_move_targets', {
+        path: { sessionId },
+      })) as { targets: RuntimeMoveTarget[] };
+      return targets;
+    },
+
+    async continueOnRuntime(
+      sessionId: string,
+      runtime: string
+    ): Promise<ContinueOnRuntimeResponse> {
+      return (await api.call('sessions.continue_on_runtime', {
+        path: { sessionId },
+        body: { runtime },
+      })) as ContinueOnRuntimeResponse;
+    },
+
+    async getChatLinks(sessionId: string): Promise<ChatLinksResponse> {
+      return (await api.call('sessions.links', { path: { sessionId } })) as ChatLinksResponse;
     },
 
     async getLimitHistory(sessionId: string): Promise<{ entries: LimitHistoryEntry[] }> {

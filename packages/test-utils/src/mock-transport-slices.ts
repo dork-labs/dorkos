@@ -89,7 +89,10 @@ type SliceMethods =
   | 'sendFeedback'
   | 'listMyFeedback'
   | 'previewRoomTranscript'
-  | 'steerQueuedChatMessage';
+  | 'steerQueuedChatMessage'
+  | 'getRuntimeMoveTargets'
+  | 'continueOnRuntime'
+  | 'getChatLinks';
 
 /** An instructions view with no blocks, for tests that never open the viewer. */
 const EMPTY_INSTRUCTIONS_VIEW: InstructionsView = {
@@ -231,5 +234,9 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     approveTaskFile: vi.fn().mockRejectedValue(new Error('Nothing to change')),
     // Another chat's queued message joins the running turn.
     steerQueuedChatMessage: vi.fn().mockResolvedValue({ outcome: 'steered' }),
+    // No other runtime to continue a chat on, and no chat continues another.
+    getRuntimeMoveTargets: vi.fn().mockResolvedValue([]),
+    continueOnRuntime: vi.fn().mockRejectedValue(new Error('No other runtime here.')),
+    getChatLinks: vi.fn().mockResolvedValue({}),
   };
 }

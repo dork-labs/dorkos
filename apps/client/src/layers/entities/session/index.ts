@@ -38,6 +38,11 @@ export { sessionDisplayTitle, UNTITLED_SESSION_LABEL } from './lib/session-displ
 export { sessionLimitDisplay } from './lib/session-limit-text';
 export type { SessionLimitDisplay } from './lib/session-limit-text';
 export { useSessionRuntime } from './model/query/use-session-runtime';
+export {
+  useChatLinks,
+  useContinueOnRuntime,
+  useRuntimeMoveTargets,
+} from './model/query/use-chat-links';
 export { useSessionId, useStartNewSession } from './model/navigation/use-session-id';
 export type { SetSessionIdOptions } from './model/navigation/use-session-id';
 // The router's location read at the moment a late navigation would land, so
