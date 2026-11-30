@@ -85,6 +85,8 @@ Operator decision, 2026-11-30. The eleven rules above stand, except what rule 3 
 10. **Pages are served from `dork.page`**, each page on a name of its own under it (operator, 2026-11-30). Rule 7 binds it: it is apart from the app's domain and the sign-in's, and it is used for nothing else. It needs its own entry in the Public Suffix List before any link is promised to last, so that no page can read or set another page's cookies.
 11. **A person with only a Mac can publish** once the app publishes through the contract and they have an account on the hosted service. Rule 3's last sentence now applies only to a person with no such account.
 
+12. **DorkOS Publish gets a public MCP server of its own**, so an agent that is not in DorkOS can publish (operator, 2026-11-30). It comes after the first stage works. It is a thin layer over the contract and adds no rule of its own: each tool is one call of the contract. A person signs in through the browser, or gives the agent a key for their account; each key and token is good for DorkOS Publish only, for one account, and can be ended. **Rule 5 still holds there.** An agent that comes in this way may publish, update, narrow and take down. To widen who can open a page it gets back a link, and a signed-in person gives the yes on a page of DorkOS Publish; no tool call alone widens. The contract leaves room for this from its first version (what a key may do is part of the key).
+
 ### For the first stage
 
 These are settled so its builder does not have to guess. Each is a requirement on the contract (DOR-5568).
