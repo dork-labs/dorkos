@@ -98,6 +98,28 @@ export interface CommandRef {
   readonly processId: string;
 }
 
+/**
+ * What became of what the commands started, for the words a person and the
+ * agent are given about the ending. Only `'none'` and `'ended'` may be told
+ * as "stopped"; `'may-remain'` must be told as "some of it may still be
+ * running".
+ *
+ * - `'none'`: listed, and nothing it started outlived the stop.
+ * - `'ended'`: listed, and what outlived the stop was ended here.
+ * - `'may-remain'`: DorkOS could not list it (no app-server pid, a failed
+ *   read, Windows), or it bailed out (more commands ended than Codex
+ *   stopped), so leftovers it cannot attribute may still run.
+ */
+export type LeftoverOutcome = 'none' | 'ended' | 'may-remain';
+
+/** What one {@link stopCommands} did. */
+export interface StopOutcome {
+  /** Whether Codex said it terminated each command, in order. */
+  readonly terminated: boolean[];
+  /** What became of what they started. */
+  readonly leftovers: LeftoverOutcome;
+}
+
 const queues = new Map<number, Promise<unknown>>();
 
 /**
@@ -110,7 +132,7 @@ const queues = new Map<number, Promise<unknown>>();
  * @param timeoutMs - Bound on each Codex request.
  * @param table - The process table (tests pass a fake).
  * @param graceMs - Each wait before a signal.
- * @returns Whether Codex said it terminated each command, in order.
+ * @returns Whether Codex terminated each command, and what became of what they started.
  */
 export function stopCommands(
   host: CommandHost,
@@ -118,7 +140,7 @@ export function stopCommands(
   timeoutMs: number,
   table: ProcessTable = systemProcessTable,
   graceMs = COMMAND_TREE_GRACE_MS
-): Promise<boolean[]> {
+): Promise<StopOutcome> {
   const key = host.pid ?? -1;
   const previous = queues.get(key) ?? Promise.resolve();
   const next = previous
@@ -140,24 +162,30 @@ export function stopCommands(
  * @param hostOf - The live app-server for a process key.
  * @param timeoutMs - Bound on each Codex request.
  * @param onStopped - Called for each command Codex said it terminated.
+ * @returns The least certain {@link LeftoverOutcome} across the app-servers
+ *   (`'may-remain'` too when a command's app-server was already gone).
  */
 export async function stopTasks<T extends { processKey: string } & Partial<CommandRef>>(
   tasks: readonly T[],
   hostOf: (processKey: string) => CommandHost | undefined,
   timeoutMs: number,
   onStopped?: (task: T) => void
-): Promise<void> {
+): Promise<LeftoverOutcome> {
   const keys = new Set(tasks.map((task) => task.processKey));
-  await Promise.allSettled(
-    [...keys].map(async (key) => {
+  const outcomes = await Promise.allSettled(
+    [...keys].map(async (key): Promise<LeftoverOutcome> => {
       const host = hostOf(key);
       const mine = tasks.filter((t) => t.processKey === key && t.processId !== undefined);
-      if (!host || mine.length === 0) return;
+      if (mine.length === 0) return 'none';
+      if (!host) return 'may-remain';
       const refs = mine.map((t) => ({ threadId: t.threadId!, processId: t.processId! }));
-      const stopped = await stopCommands(host, refs, timeoutMs);
-      mine.forEach((task, i) => stopped[i] && onStopped?.(task));
+      const { terminated, leftovers } = await stopCommands(host, refs, timeoutMs);
+      mine.forEach((task, i) => terminated[i] && onStopped?.(task));
+      return leftovers;
     })
   );
+  const each = outcomes.map((o) => (o.status === 'fulfilled' ? o.value : 'may-remain'));
+  return each.includes('may-remain') ? 'may-remain' : each.includes('ended') ? 'ended' : 'none';
 }
 
 async function stopNow(
@@ -166,30 +194,36 @@ async function stopNow(
   timeoutMs: number,
   table: ProcessTable,
   graceMs: number
-): Promise<boolean[]> {
-  const listed = await listTerminals(host, commands, timeoutMs, table).catch(() => []);
+): Promise<StopOutcome> {
+  const listed = await listTerminals(host, commands, timeoutMs, table).catch(() => undefined);
   const results = await Promise.allSettled(
     commands.map((command) =>
       host.client.request('thread/backgroundTerminals/terminate', command, { timeoutMs })
     )
   );
   const terminated = results.map((r) => r.status === 'fulfilled' && r.value.terminated);
-  await endLeftovers(listed, terminated.filter(Boolean).length, table, graceMs);
+  const swept = listed
+    ? await endLeftovers(listed, terminated.filter(Boolean).length, table, graceMs)
+    : 'may-remain';
   if (commands.length === 1 && results[0]!.status === 'rejected') throw results[0]!.reason;
-  return terminated;
+  return {
+    terminated,
+    leftovers: swept === 'may-remain' ? swept : swept.length ? 'ended' : 'none',
+  };
 }
 
 /**
  * The terminals and every descendant of each, with start times, read while
- * they are alive. Empty on Windows or without an app-server pid.
+ * they are alive. `undefined` on Windows or without an app-server pid: then
+ * nothing can be said about leftovers.
  */
 async function listTerminals(
   host: CommandHost,
   commands: readonly CommandRef[],
   timeoutMs: number,
   table: ProcessTable
-): Promise<ListedProcess[]> {
-  if (process.platform === 'win32' || host.pid === undefined) return [];
+): Promise<ListedProcess[] | undefined> {
+  if (process.platform === 'win32' || host.pid === undefined) return undefined;
   const osPids = await Promise.all(commands.map((c) => osPidOf(host.client, c, timeoutMs)));
   const terminals = osPids.every((pid) => pid !== undefined)
     ? (osPids as number[])
@@ -218,14 +252,14 @@ async function listTerminals(
  * @param terminated - How many commands Codex said it terminated.
  * @param table - The process table.
  * @param graceMs - Each wait.
- * @returns The pids it signalled.
+ * @returns The pids it signalled, or `'may-remain'` when it bailed out.
  */
 export async function endLeftovers(
   listed: readonly ListedProcess[],
   terminated: number,
   table: ProcessTable,
   graceMs = COMMAND_TREE_GRACE_MS
-): Promise<number[]> {
+): Promise<number[] | 'may-remain'> {
   if (listed.length === 0 || terminated === 0) return [];
   const running = async (among: readonly ListedProcess[]) => {
     const now = await Promise.all(among.map((proc) => table.startedAt(proc.pid)));
@@ -240,7 +274,7 @@ export async function endLeftovers(
       died: died.size,
       terminated,
     });
-    return [];
+    return 'may-remain';
   }
   const leftovers = await running(
     listed.filter((proc) => proc.pid !== proc.terminal && died.has(proc.terminal))

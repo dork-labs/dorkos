@@ -1028,7 +1028,7 @@ export class AppServerCodexTransport implements CodexTransport {
     const process = this.liveProcess(task.processKey);
     if (!process || task.processId === undefined) return false;
     const command = { threadId: task.threadId, processId: task.processId };
-    return (await stopCommands(process, [command], timeoutMs))[0]!;
+    return (await stopCommands(process, [command], timeoutMs)).terminated[0]!;
   }
 
   /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endLeftovers, stopCommands, type ProcessTable } from '../command-tree.js';
+import { endLeftovers, stopCommands, stopTasks, type ProcessTable } from '../command-tree.js';
 
 type Procs = Record<number, { parent: number; start: string }>;
 
@@ -64,7 +64,10 @@ describe('stopCommands', () => {
       delete procs[100]; // Codex ends the terminal's process group
       delete procs[101];
     });
-    await expect(stopCommands(host, [ref('a')], 1_000, table, 0)).resolves.toEqual([true]);
+    await expect(stopCommands(host, [ref('a')], 1_000, table, 0)).resolves.toEqual({
+      terminated: [true],
+      leftovers: 'ended',
+    });
     expect(signals).toEqual(['102:SIGTERM', '102:SIGKILL']);
   });
 
@@ -77,19 +80,39 @@ describe('stopCommands', () => {
       procs[102] = { parent: 1, start: 'Mon 11:30:00' }; // 102 ended; a stranger has its pid
       procs[103] = { parent: 102, start: 'Mon 11:30:01' };
     });
-    await stopCommands(host, [ref('a')], 1_000, table, 0);
+    const outcome = await stopCommands(host, [ref('a')], 1_000, table, 0);
     expect(signals).toEqual([]);
+    expect(outcome.leftovers).toBe('none');
   });
 
-  it('ends nothing when more terminals died than Codex stopped', async () => {
-    const procs = twoTerminals();
+  it('bails out when more terminals died than Codex stopped: ends nothing, says some may still run', async () => {
+    const procs: Procs = {
+      ...twoTerminals(),
+      300: { parent: 50, start: 'Mon 09:00:00' }, // a tool server the app-server runs
+      301: { parent: 300, start: 'Mon 09:00:01' },
+    };
     const { table, signals } = fakeTable(procs);
     const host = fakeHost(() => {
       delete procs[100];
       delete procs[200]; // another command ended by itself at the same moment
     });
-    await stopCommands(host, [ref('a')], 1_000, table, 0);
+    const outcome = await stopCommands(host, [ref('a')], 1_000, table, 0);
     expect(signals).toEqual([]);
+    expect(outcome).toEqual({ terminated: [true], leftovers: 'may-remain' });
+    expect(Object.keys(procs).map(Number)).toEqual([101, 102, 201, 300, 301]);
+  });
+
+  it('says some work may still run when it cannot list the commands', async () => {
+    const { table, signals } = fakeTable(twoTerminals());
+    const host = { ...(fakeHost(() => {}) as object), pid: undefined } as never;
+    const outcome = await stopCommands(host, [ref('a')], 1_000, table, 0);
+    expect(signals).toEqual([]);
+    expect(outcome.leftovers).toBe('may-remain');
+  });
+
+  it('says some work may still run for a command whose app-server is gone', async () => {
+    const task = { processKey: 'k', threadId: 'thread-1', processId: 'a' };
+    await expect(stopTasks([task], () => undefined, 1_000)).resolves.toBe('may-remain');
   });
 
   it('runs stops on one app-server one at a time, so each sees only its own terminal die', async () => {
