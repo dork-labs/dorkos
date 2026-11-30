@@ -135,6 +135,22 @@ export interface CapabilityRequestFacts {
    */
   readonly heldWifiOwner: boolean;
   /**
+   * Whether the Wi-Fi listener admitted the request (`isFromWifi`), the same
+   * test the Wi-Fi level runs. A `handler-rules` handler reads it to keep its
+   * hand route's own Wi-Fi rules: no raise, and no standing or destructive yes
+   * (ADR 261125-114705, decision 3). Worked out by the mount from the gate's
+   * facts, never from the input or a header.
+   */
+  readonly fromWifi: boolean;
+  /**
+   * Whether a turn this request starts or answers is held to the runtime's
+   * default (`wifiTurnHeld`, DOR-3037): from Wi-Fi and not the owner's own
+   * words on a device they let run agents. A `handler-rules` handler reads it
+   * for the turn limit and to refuse a reason on a held Deny. Worked out by
+   * the mount from the gate's facts, never from the input or a header.
+   */
+  readonly wifiTurnHeld: boolean;
+  /**
    * Whether the caller clears the front-door bar (`refuseFrontDoorChange`):
    * the owner, at this computer or over their own encrypted connection, the
    * bar for settings that decide what code DorkOS runs.
