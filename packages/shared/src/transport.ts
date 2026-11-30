@@ -156,7 +156,6 @@ import type {
 } from './notification-schemas.js';
 import type {
   AggregatedPackage,
-  PackageFilter,
   MarketplacePackageDetail,
   InstallOptions,
   InstallResult,
@@ -2372,12 +2371,8 @@ export interface Transport extends TransportSlices {
 
   // --- Marketplace ---
 
-  /**
-   * List packages from all enabled marketplace sources, with optional filtering.
-   *
-   * @param filter - Optional filter by marketplace source or free-text query.
-   */
-  listMarketplacePackages(filter?: PackageFilter): Promise<AggregatedPackage[]>;
+  /** List every package from every enabled marketplace source. */
+  listMarketplacePackages(): Promise<AggregatedPackage[]>;
 
   /**
    * Fetch and validate a single package entry by name, returning its manifest

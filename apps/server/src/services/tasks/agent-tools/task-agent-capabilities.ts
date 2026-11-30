@@ -125,15 +125,16 @@ type CallerResolvers = [TaskProvenanceResolver?, CallerMarksResolver?, CallerAge
 function callerOf(tools: AgentToolDeps, context: CapabilityHandlerContext): CallerResolvers {
   if (context.mcpServer === 'in-session') {
     const { sessionId, identity, cwd, turnSessionIds, narrowedReads } = context;
-    const provenance: TaskProvenanceResolver | undefined = sessionId
-      ? () => ({
-          sessionId,
-          ...(identity ? { agentPath: identity.agentPath } : {}),
-          ...(cwd ? { cwd } : {}),
-          turnSessionIds: [...(turnSessionIds ?? [sessionId])],
-          ...(narrowedReads ? { narrowedReads: true } : {}),
-        })
-      : undefined;
+    // Built for every in-session call from what the registry verified, so the turn's marks are
+    // read (by its session, its agent, or both) and follow what it makes (Security on C9b-6).
+    const turnIds = turnSessionIds ?? (sessionId ? [sessionId] : []);
+    const provenance: TaskProvenanceResolver = () => ({
+      ...(sessionId ? { sessionId } : {}),
+      ...(identity ? { agentPath: identity.agentPath } : {}),
+      ...(cwd ? { cwd } : {}),
+      ...(turnIds.length > 0 ? { turnSessionIds: [...turnIds] } : {}),
+      ...(narrowedReads ? { narrowedReads: true } : {}),
+    });
     // A chat whose agent DorkOS cannot name carries the outsider mark, as a caller the external
     // server cannot name does: nothing vouches for it (Security on C9a).
     return identity ? [provenance] : [provenance, () => ({ outsider: true })];

@@ -55,6 +55,8 @@ const RELAY = 'Relay message view; the one message system (roadmap item 17) reti
 const EVENTS = 'Connection events wait for one wake (roadmap item 9).';
 const PER_CHAT = "One chat's own read; the architect keeps per-chat reads out of paging.";
 const ROOMS = 'Room lists wait for the rooms and mini app rework; paged then if still a list.';
+const MESH_PATHS =
+  'Every agent, unpaged; the A5 paging work pages it with the reads routes/mesh.ts:6 names.';
 const RUNTIME = "One runtime's accounts on this computer: a handful at most.";
 
 const e = (
@@ -150,6 +152,7 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     'Wiki links resolve against the whole index; a timed walk capped at 2,000 docs.'
   ),
   // Wait for a later item that reshapes them.
+  e('/api/mesh/agents/paths', 'waits-later-item', MESH_PATHS),
   e('/api/rooms', 'waits-later-item', ROOMS),
   e('/api/rooms/threads', 'waits-later-item', ROOMS),
   e('/api/rooms/{id}/canvas', 'waits-later-item', ROOMS),

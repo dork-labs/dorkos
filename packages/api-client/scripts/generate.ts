@@ -7,7 +7,8 @@
  * `openapi-fresh` check (`.github/workflows/docs-openapi-check.yml`):
  *
  * - `src/generated/openapi.ts`: the document's types, from `openapi-typescript`
- *   (`paths`, `components` and `operations`, the last keyed by operationId).
+ *   (`paths`, `components` and `operations`, the last keyed by operationId). A
+ *   field a request-only component defaults is optional (`./request-defaults.ts`).
  * - `src/generated/operation-routes.ts`: each operationId's method and path, the
  *   one fact the types cannot carry to run time.
  *
@@ -21,6 +22,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import openapiTS, { astToString, type OpenAPI3 } from 'openapi-typescript';
 import { INTERNAL_PART_PATH, PUBLISHED_DOCUMENT_PATH, mergeInternalPart } from './api-document.js';
+import { withOptionalRequestDefaults } from './request-defaults.js';
 
 const PACKAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(PACKAGE_DIR, '..', '..');
@@ -86,7 +88,8 @@ const document = mergeInternalPart(
   readJson(PUBLISHED_DOCUMENT_PATH) as OpenAPI3,
   readJson(INTERNAL_PART_PATH) as OpenAPI3
 );
-const types = astToString(await openapiTS(document, { silent: true }));
+// A field a request-only component defaults is one a caller may leave out (`./request-defaults.ts`).
+const types = astToString(await openapiTS(withOptionalRequestDefaults(document), { silent: true }));
 
 mkdirSync(OUT_DIR, { recursive: true });
 const written = [
