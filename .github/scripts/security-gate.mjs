@@ -609,7 +609,9 @@ async function checkPullRequestOnce(
       review = await api.setStatus(
         sha,
         state,
-        sensitive ? 'Security approval required for this SHA' : 'no security paths'
+        sensitive
+          ? 'Not required: pr-gates decides (cloud lens or signed review)'
+          : 'no security paths'
       );
     }
   }
@@ -739,10 +741,16 @@ async function audit(api, number, sha, review, botUserId) {
     )
     .at(-1);
   if (previous?.body.includes(marker)) return;
+  // The first line says what decides the merge. This status is not a required
+  // check: agents read "approvals require a security-reviewed label" as a
+  // reason to wait for a local review, which no PR needs (Dorian, Nov 30;
+  // AGENTS principles 1 and 8). `pr-gates` decides.
+  const decides =
+    "Not a merge requirement: `pr-gates` decides, and it passes on the cloud Security lens (`security-verdict`) or on Security's signed review. Nobody needs to wait for a label. This comment records who set the `security-review` status.";
   const rule =
     approvalMode(botUserId) === 'label-at-head'
-      ? `No Security App is set: sensitive approvals require a security-reviewed label newer than the last push, with no hold label. A P0 identity path also needs ${DEEP_LABEL}, newer than the last push. Both labels must also be newer than the last required check to finish at that head.`
-      : 'Sensitive approvals require the configured Security App as status creator. The security-reviewed label is a human signal only.';
+      ? `${decides}\n\nFor the record, the \`security-review\` status itself turns success only on a security-reviewed label newer than the last push, with no hold label (a P0 identity path also needs ${DEEP_LABEL}), both newer than the last required check to finish at that head.`
+      : `${decides}\n\nFor the record, the \`security-review\` status itself needs the configured Security App as its creator. The security-reviewed label is a human signal only.`;
   await api.comment(
     number,
     `Security gate: \`${CONTEXT} = ${review?.state ?? 'missing'}\` on \`${sha}\`, set by @${review?.creator?.login ?? 'unknown'}. Status id: ${review?.id ?? 'unknown'}.\n${marker}\n\n${rule}`
