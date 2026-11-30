@@ -164,6 +164,50 @@ export function memberGate(
   return { allowed: true, member: member === 'not-a-member' ? 'outside' : member };
 }
 
+/** What a list reads of one action it may show: its id, its fixed tier and its declared area. */
+export type ListedAction = Pick<GatedAction, 'id' | 'tier' | 'area'>;
+
+/**
+ * What a member is shown (§7.4): whether one action may appear in this caller's
+ * lists. The same predicate as {@link memberGate}, at the action's fixed tier and
+ * its declared area only, since the call itself is checked again with every area it
+ * touches. So a list and a call share the access rule, the caller and the directory
+ * ask, and never disagree about an action whose input names no other area.
+ *
+ * Built once per list: the directory is asked at most once per access (read for
+ * observe, write for act and destructive), when an action first needs it, and the
+ * answer is never kept past the list. It writes no audit line: leaving an action out
+ * of a list is not a refusal. A space that cannot be resolved shows nothing, as the
+ * gate refuses every call in it. Callers skip it on an agent computer (§5.3).
+ *
+ * @param caller - The server-made caller, as the gate is handed it.
+ * @param space - The space the list is for, from the one builder; `null` shows nothing.
+ * @param directory - The directory to ask; the port's slot by default.
+ */
+export function memberSees(
+  caller: MemberCaller,
+  space: SpaceInCall | null,
+  directory: MemberDirectory = memberDirectory()
+): (action: ListedAction) => boolean {
+  if (space === null) return () => false;
+  const asked = new Map<'read' | 'write', Member | 'not-a-member'>();
+  const memberAt = (access: 'read' | 'write'): Member | 'not-a-member' => {
+    let member = asked.get(access);
+    if (member === undefined) {
+      const answer = directory.memberOf(caller, space, access);
+      member = 'notAMember' in answer ? 'not-a-member' : answer;
+      asked.set(access, member);
+    }
+    return member;
+  };
+  return (action) =>
+    mayMember(
+      memberAt(accessOf(action.tier)),
+      { capabilityId: action.id, tier: action.tier, area: action.area },
+      space
+    ).allowed;
+}
+
 /** The refusal's audit line: the capability, the tier, the areas, the space and the reason. */
 function refusalLine(
   action: GatedAction,

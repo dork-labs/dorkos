@@ -420,6 +420,15 @@ dorkos permissions undo <id>                           # Undo one of them
 
 See the [Permissions guide](/docs/guides/permissions) for the areas, the presets, and the request-card flow. One edge worth knowing: a permission covers what an agent asks DorkOS to do. An agent that can run terminal commands can still act outside DorkOS. If you want that closed too, turn on **Ask for a password on this computer too** (Settings, under Access), which makes every request prove it is you.
 
+**`dorkos program list`**: see your programs. A program is one of your API keys, with what it may do: its level, whether its messages count as yours, and which chats it may read. It never shows a key.
+
+```bash
+dorkos program list                                  # Your programs as a table
+dorkos program list --json                           # Raw JSON, with nextCursor for the next page
+```
+
+Only you can see your programs. If you saved an API key for the command line, this command sends it, and a key can't see programs, so it says where they are managed. It only lists: make, change and revoke programs in the app, in Settings → Login & security → Programs.
+
 **`dorkos task`**: list, create, trigger, and inspect scheduled tasks.
 
 ```bash
@@ -471,7 +480,7 @@ When no server is running, `dorkos version --check` still answers: it reports th
 
 By default DorkOS has no login, and these commands just work. If you turned login on (Settings → Login & security), the server needs to know it is really you, so give the CLI an API key:
 
-1. In the app, open Settings → Login & security → API keys and create a key. Copy it right away; it is shown once.
+1. In the app, open Settings → Login & security → Programs and make one. Copy its key right away; it is shown once.
 2. Hand it to the CLI one of two ways:
 
 ```bash

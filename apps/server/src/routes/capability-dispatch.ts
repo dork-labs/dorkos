@@ -54,6 +54,7 @@ import {
   type CapabilityRequestFacts,
 } from '../services/core/capabilities/index.js';
 import { isFromWifi, WIFI_ACTION_REFUSAL } from '../services/core/auth/sessions/wifi-level.js';
+import { wifiTurnHeld } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
 import { deviceIdOf } from '../services/core/auth/sessions/signed-in-devices.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
@@ -74,6 +75,7 @@ import { heldWifiOwner, personProof } from '../services/todos/caller.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
+import { mountRefusesWifi } from './capability-wifi.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
@@ -104,7 +106,14 @@ const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabi
  * handler as `context.signal`. A held call's commit gets none, as the hand
  * route's closure over the asking request never fired once that request ended.
  */
-const FOLLOWS_CLIENT: ReadonlySet<string> = new Set(['connectors.answer_agent_request']);
+const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
+  'connectors.answer_agent_request',
+  // The owner's account doors (`services/connectors/owner-accounts/`, DOR-4978).
+  'connectors.list_connections',
+  'connectors.get_connection',
+  'connectors.disconnect_connection',
+  'connectors.pause_connection',
+]);
 
 /** What a commit answers when its confirmation was not for the call it ran. */
 const CONFIRMED_ANOTHER_CALL = 'That confirmation was for a different request. Confirm this one.';
@@ -202,13 +211,15 @@ export async function dispatchCapability(
   // A Wi-Fi sign-in reads through capabilities, but acts at the computer
   // (DOR-2969): an `act` or `destructive` one is refused before it runs,
   // unless it declares a network mode (ADR 261125-114705, decision 3): it only
-  // lowers an agent's power (`lowers-power`, a pause), or it is a person's own
+  // lowers an agent's power (`lowers-power`, a pause), it is a person's own
   // write (`person-held`), which only a person reaches (`audience: 'person'`,
   // asserted at compose) and which the request facts below hold to the Wi-Fi
-  // hold: a held device never proves the owner, and is named as held. The
-  // person bar does not depend on this line: `registry.invoke` re-checks the
-  // audience on every call, whatever door or network it came through.
-  if (isFromWifi(facts) && capability.tier !== 'observe' && capability.wifi === undefined) {
+  // hold: a held device never proves the owner, and is named as held; or it
+  // is a hand route that answered Wi-Fi on purpose (`handler-rules`), whose
+  // handler keeps its own Wi-Fi rules through `fromWifi` and `wifiTurnHeld`.
+  // The person bar does not depend on this line: `registry.invoke` re-checks
+  // the audience on every call, whatever door or network it came through.
+  if (isFromWifi(facts) && mountRefusesWifi(capability)) {
     return problem(c, 'not_from_wifi', { detail: WIFI_ACTION_REFUSAL });
   }
 
@@ -495,6 +506,8 @@ export function capabilityRequestFacts(
   let ownerProven: boolean | undefined;
   let local: boolean | undefined;
   let held: boolean | undefined;
+  let wifi: boolean | undefined;
+  let turnHeld: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -514,6 +527,12 @@ export function capabilityRequestFacts(
     },
     get heldWifiOwner() {
       return (held ??= heldWifiOwner(facts));
+    },
+    get fromWifi() {
+      return (wifi ??= isFromWifi(facts));
+    },
+    get wifiTurnHeld() {
+      return (turnHeld ??= wifiTurnHeld(facts));
     },
     get frontDoorOwner() {
       return frontDoorAnswer() === undefined;

@@ -80,8 +80,8 @@ const SETTINGS_TAB_PARTS: Record<BuiltInSettingsTab, SettingsTabParts> = {
   // (the DorkOS account, your own Composio or Nango key) and how chat apps
   // behave when a message arrives.
   connections: { icon: Cable, component: ConnectionsTab },
-  // Whether this computer asks for a login, and the API keys that stand in
-  // for one.
+  // Whether this computer asks for a login, and the programs (API keys) that
+  // stand in for one.
   security: { icon: ShieldCheck, component: SecurityPanel },
   // A real tab, not the sidebar button it used to be: that button looked like
   // a tab and opened a second modal on top of this one.

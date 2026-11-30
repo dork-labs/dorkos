@@ -256,64 +256,8 @@ export const MCP_TOOL_TIERS = {
   },
 
   // ── Mesh ────────────────────────────────────────────────────────────────
-  // Not `observe`: the scan auto-imports every agent file it walks past.
-  mesh_discover: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['roots', 'includeRegistered'],
-    title: 'Scan for agents',
-  },
-  mesh_register: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['path', 'name'],
-    title: 'Register an agent',
-  },
-  mesh_list: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'List registered agents',
-  },
-  mesh_deny: {
-    tier: 'act',
-    area: 'agents',
-    approvalDisplayFields: ['path', 'reason'],
-    title: 'Block a path from future scans',
-  },
-  // Worse than its name: it deletes the agent's `.dork/agent.json` from disk, tears
-  // down its Relay endpoint (which removes that endpoint's maildir), and cascades
-  // into disabling the agent's scheduled tasks. One call, three kinds of the
-  // person's own data. It already refuses system agents, which is the domain
-  // saying out loud that it knew.
-  mesh_unregister: {
-    tier: 'destructive',
-    area: 'agents',
-    // The title is the sentence a person reads before clicking Allow, so it says
-    // "turns off" rather than "deletes": the task cascade sets `enabled: false,
-    // status: 'paused'`, it does not remove the schedules. Overstating the loss on
-    // a card is its own kind of dishonest.
-    title: 'Remove an agent and its setup file, and turn off its scheduled tasks',
-    approvalDisplayFields: ['agentId'],
-    // The reported defect (DOR-1929): four of these arrived reading only
-    // `agentId: "01KXQ3P7ADJY9DSXMZW1XGWCV4"`, and a person was asked to approve
-    // four irreversible deletions they had no way to tell apart.
-    approvalSubject: { field: 'agentId', kind: 'agent' },
-  },
-  mesh_status: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'Read mesh health',
-  },
-  mesh_inspect: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'Inspect one agent',
-  },
-  mesh_query_topology: {
-    tier: 'observe',
-    area: 'agents',
-    title: 'Read the agent network layout',
-  },
+  // The eight agent directory tools are capabilities now, gated by these same
+  // names (`mesh/agent-tools/mesh-agent-capabilities.ts`, C9b).
 
   // ── Agents ──────────────────────────────────────────────────────────────
   create_agent: {

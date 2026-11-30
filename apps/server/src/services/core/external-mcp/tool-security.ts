@@ -78,11 +78,6 @@ const LEGACY_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'get_extension_api',
   'list_extensions',
   'get_extension_errors',
-  // mesh
-  'mesh_list',
-  'mesh_status',
-  'mesh_inspect',
-  'mesh_query_topology',
   // relay
   'relay_list_endpoints',
 ];
@@ -185,6 +180,11 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   'relay_list_adapters',
   // `relay_get_trace` needs the local token.
   'relay_get_trace',
+  // The agent directory reads need the local token.
+  'mesh_list',
+  'mesh_inspect',
+  'mesh_query_topology',
+  'mesh_status',
 ]);
 
 /** The registry the carve-out reads, once boot has composed it. */

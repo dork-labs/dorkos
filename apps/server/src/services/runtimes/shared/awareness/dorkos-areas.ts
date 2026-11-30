@@ -135,8 +135,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.answer_agent_request`, `connectors.start_agent_request_sign_in`, DOR-4978;
     // and the paged lists `connectors.list_every_agent_grants`, `connectors.list_agent_connections`,
     // `connectors.list_session_connections`, `connectors.list_reviews`,
-    // `connectors.list_exclusions`, DOR-4982), behind the account-decision bar, which refuse
-    // agents; let_agent_back_in, answer_agent_request and start_agent_request_sign_in also
+    // `connectors.list_exclusions`, DOR-4982; and `connectors.list_connections`,
+    // `connectors.get_connection`, `connectors.disconnect_connection`,
+    // `connectors.pause_connection`, DOR-4978), behind
+    // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request and start_agent_request_sign_in also
     // wait for the owner to confirm it's them.
     covers: ['connector.', 'connectors.'],
     areas: ['permissions'],
@@ -250,7 +252,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // own (DOR-5046): the block has no room left under its token cap.
       'link.resolve',
       // Folder, workspace and file reads ride here with no words of their own (DOR-4978).
-      // The file browser's writes are person-only, so no agent can call one.
+      // The file browser's writes and making a folder are person-only, so no agent can call one.
       'directory.',
       'workspaces.',
       'files.',
@@ -260,8 +262,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'system.',
       'keep-awake.',
       'git.',
-      // Where network access stands, and the Inbox an agent reads as empty (DOR-4978).
+      // Where network access and remote access stand, and the Inbox an agent reads as empty
+      // (DOR-4978).
       'lan-access.',
+      'remote-access.',
       'notifications.',
     ],
     areas: [],
@@ -296,6 +300,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // Chat from the web (`session-relay.*`, DOR-4978) rides here with no words of its own:
       // an agent reads only its status; the rest is person-only.
       'session-relay.',
+      // A person's own API keys (`program.*`, DOR-5313) ride here with no words of their own:
+      // each is person-only, so no agent can call one.
+      'program.',
       // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
       // words of their own: no MCP tool, reached through `dorkos call`.
       'cloud.',

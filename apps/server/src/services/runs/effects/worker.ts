@@ -352,6 +352,7 @@ export class EffectWorker {
     const lease: EffectLease = { id: effect.id, owner: this.opts.epoch };
     return this.opts.effects.transaction(() => {
       if (!this.opts.effects.finish(lease, state, outcome)) return false;
+      this.opts.handlers[effect.kind]?.onEnded?.(effect);
       this.settleRun(effect.runId);
       return true;
     });

@@ -237,8 +237,6 @@ import {
   ConnectorProvidersResourceSchema,
   ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
-  ConnectorConnectionDetailSchema,
-  ConnectorConnectionListResourceSchema,
   ConnectorAppActionsQuerySchema,
   ConnectorAppActionsSchema,
   ConnectorLifecycleResultSchema,
@@ -1197,7 +1195,7 @@ registry.registerPath({
   tags: ['Sessions'],
   summary: 'Dispatch a generative-UI widget agent action',
   description:
-    "A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). Unlike the message trigger (which queues instead), this route answers 409 `session_locked` while the agent is still PRODUCING a turn: a widget click is not a person's words waiting to be said, so it is refused rather than queued. A click that lands after the turn ended is accepted, even if the runtime is still closing that turn's stream behind it.",
+    'A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). The click is saved once per `eventId` (minted by the app per click, else by the server per request), so a retried request starts one turn. While the agent is still working, the click waits for its turn to end, for a few minutes at most; past that it is dropped rather than run against a later turn. It never waits in the composer as a queued message.',
   request: {
     params: z.object({ sessionId: z.string().uuid() }),
     body: {
@@ -1213,7 +1211,6 @@ registry.registerPath({
     },
     400: problemResponse('Validation error'),
     404: problemResponse('Session not found'),
-    409: problemResponse('Session is running a turn (locked)'),
   },
 });
 
@@ -3531,23 +3528,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/connections',
-  tags: ['Connectors'],
-  summary: 'List the operator’s stable connections',
-  description:
-    'Newest connected first, a page at a time: pass `nextCursor` back as `cursor` for the next. An account connected or removed while paging can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    200: {
-      description: 'One page of the owner’s connected accounts',
-      content: { 'application/json': { schema: ConnectorConnectionListResourceSchema } },
-    },
-    403: problemResponse('Verified operator authority is required'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/connections',
   tags: ['Connectors'],
@@ -3567,37 +3547,6 @@ registry.registerPath({
     404: problemResponse(
       '`app_not_set_up`: no working way to reach this app, so there is nothing to sign in to.'
     ),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Read one stable connection and its exact grants',
-  request: { params: z.object({ connectionId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Owner-visible connection detail',
-      content: { 'application/json': { schema: ConnectorConnectionDetailSchema } },
-    },
-    404: problemResponse('Connection absent or owned by someone else'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/connectors/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Disconnect one stable connection',
-  description: 'Closes local authority before provider or hosted cleanup is awaited.',
-  request: { params: z.object({ connectionId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Local lifecycle and external cleanup state',
-      content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
-    },
-    404: problemResponse('Connection absent or owned by someone else'),
   },
 });
 
@@ -3646,22 +3595,21 @@ registry.registerPath({
   },
 });
 
-for (const action of ['pause', 'resume'] as const) {
-  registry.registerPath({
-    method: 'post',
-    path: `/api/connectors/connections/{connectionId}/${action}`,
-    tags: ['Connectors'],
-    summary: `${action === 'pause' ? 'Pause' : 'Resume'} one stable connection`,
-    request: { params: z.object({ connectionId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'Local lifecycle and managed authority synchronization state',
-        content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
-      },
-      404: problemResponse('Connection absent or owned by someone else'),
+// Pausing is on the capability mount (`connectors.pause_connection`, DOR-4978).
+registry.registerPath({
+  method: 'post',
+  path: '/api/connectors/connections/{connectionId}/resume',
+  tags: ['Connectors'],
+  summary: 'Resume one stable connection',
+  request: { params: z.object({ connectionId: z.string().min(1) }) },
+  responses: {
+    200: {
+      description: 'Local lifecycle and managed authority synchronization state',
+      content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
     },
-  });
-}
+    404: problemResponse('Connection absent or owned by someone else'),
+  },
+});
 
 registry.registerPath({
   method: 'put',

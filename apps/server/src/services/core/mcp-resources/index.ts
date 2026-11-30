@@ -41,7 +41,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import type { CapabilityRegistry } from '../capabilities/index.js';
+import type { CapabilityCallerFacts, CapabilityRegistry } from '../capabilities/index.js';
 import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 import { registerSessionResources } from './session-resources.js';
 import { registerAgentResources } from './agent-resources.js';
@@ -65,18 +65,21 @@ import { registerCapabilitiesResource } from './capabilities-resource.js';
  *   project on the external surface.
  * @param caller - Who reads through this server, for what the agent resources
  *   leave out: the session's agent in-session, the request's caller on `/mcp`.
+ * @param callerFacts - The facts this server's capability calls carry, so
+ *   `dorkos://capabilities` shows the reader what its calls may use.
  */
 export function registerDorkOsResources(
   server: McpServer,
   deps: AgentToolDeps,
   registry: CapabilityRegistry,
   projectDir: string,
-  caller: PageCaller = {}
+  caller: PageCaller,
+  callerFacts: () => CapabilityCallerFacts | Promise<CapabilityCallerFacts>
 ): void {
   registerSessionResources(server, deps, projectDir);
   registerAgentResources(server, deps, caller);
   registerSkillResources(server, projectDir);
-  registerCapabilitiesResource(server, registry);
+  registerCapabilitiesResource(server, registry, callerFacts);
 
   // Correct the SDK's auto-advertised `listChanged: true`. See the module TSDoc.
   server.server.registerCapabilities({ resources: { listChanged: false } });

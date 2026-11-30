@@ -6,6 +6,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { createMockProgram } from '@dorkos/test-utils';
 import type { ServerConfig } from '@dorkos/shared/types';
 // The panel now carries the standing-permissions block, which subscribes to the
 // global event stream. This suite mounts the panel on its own rather than inside
@@ -20,7 +21,7 @@ import { TransportProvider } from '@/layers/shared/model';
 import { SecurityPanel } from '../ui/SecurityPanel';
 import { AuthClientProvider } from '../model/auth-client-context';
 import { createFakeAuthClient } from './fake-auth-client';
-import type { ApiKeyRecord, AuthClient, AuthSession } from '../model/auth-client';
+import type { AuthClient, AuthSession } from '../model/auth-client';
 
 /** A resolved owner session — what `getSession` returns once somebody is signed in. */
 const SIGNED_IN_SESSION: AuthSession = {
@@ -28,16 +29,8 @@ const SIGNED_IN_SESSION: AuthSession = {
   session: { id: 's1', expiresAt: '2099-01-01T00:00:00Z', userId: 'owner-1' },
 };
 
-/** One existing key, as `/api/auth/api-key/list` returns it (never the secret). */
-const KEY: ApiKeyRecord = {
-  id: 'k1',
-  name: 'laptop',
-  start: 'dork_ab',
-  prefix: 'dork',
-  createdAt: '2026-07-01T00:00:00Z',
-  expiresAt: null,
-  enabled: true,
-};
+/** One existing program, as `/api/programs` lists it (never the key). */
+const PROGRAM = createMockProgram({ programId: 'k1', name: 'laptop' });
 
 /** Better Auth's answer to a sign-up with the owner's own email — the DOR-2964 dead end. */
 const DUPLICATE_EMAIL = {
@@ -71,9 +64,14 @@ function setup(opts: {
   ownerEmail?: string | null;
   client?: AuthClient;
   serverRole?: 'computer' | 'hub';
+  programs?: ReturnType<typeof createMockProgram>[];
 }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const transport = createMockTransport();
+  vi.mocked(transport.listPrograms).mockResolvedValue({
+    programs: opts.programs ?? [],
+    nextCursor: null,
+  });
   vi.mocked(transport.getConfig).mockResolvedValue(
     configWith(opts.authEnabled, opts.ownerEmail ?? null, opts.serverRole)
   );
@@ -113,7 +111,7 @@ describe('SecurityPanel', () => {
     ).toBeInTheDocument();
     // …but nothing that implies a user concept.
     expect(screen.queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/API keys/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Programs')).not.toBeInTheDocument();
     expect(screen.queryByText(/signed in/i)).not.toBeInTheDocument();
   });
 
@@ -125,9 +123,9 @@ describe('SecurityPanel', () => {
     expect(screen.queryByRole('switch', { name: 'Standing permissions' })).not.toBeInTheDocument();
   });
 
-  it('shows API keys when this computer asks for a password', async () => {
+  it('shows programs when this computer asks for a password', async () => {
     setup({ authEnabled: true });
-    expect(await screen.findByText('API keys')).toBeInTheDocument();
+    expect(await screen.findByText('Programs')).toBeInTheDocument();
   });
 
   it('shows sign-out to anyone signed in, whether or not this computer asks', async () => {
@@ -143,11 +141,11 @@ describe('SecurityPanel', () => {
 
   it('shows no sign-out with nobody signed in', async () => {
     setup({ authEnabled: true });
-    await screen.findByText('API keys');
+    await screen.findByText('Programs');
     expect(screen.queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument();
   });
 
-  it('keeps API keys reachable after login is turned back off (DOR-1885)', async () => {
+  it('keeps programs reachable after login is turned back off (DOR-1885)', async () => {
     // Turning "Ask for a password on this computer too" off does not delete the keys, expire the session,
     // or stop the keys working — `/api/config` still reports `authSource:
     // 'user-keys'` and `/mcp` still accepts them. Hiding the section behind the
@@ -155,14 +153,12 @@ describe('SecurityPanel', () => {
     // how this was reported: "I made a key and the list never shows it."
     setup({
       authEnabled: false,
-      client: createFakeAuthClient({
-        getSession: vi.fn().mockResolvedValue({ data: SIGNED_IN_SESSION, error: null }),
-        apiKeyList: vi.fn().mockResolvedValue({ data: { apiKeys: [KEY], total: 1 }, error: null }),
-      }),
+      ownerEmail: 'owner@example.com',
+      programs: [PROGRAM],
     });
 
-    expect(await screen.findByText('API keys')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /revoke laptop/i })).toBeInTheDocument();
+    expect(await screen.findByText('Programs')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Change laptop' })).toBeInTheDocument();
     // …and it says why they still matter with login off.
     expect(screen.getByText(/keys still work with login off/i)).toBeInTheDocument();
   });

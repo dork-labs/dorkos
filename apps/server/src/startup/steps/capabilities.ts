@@ -7,10 +7,7 @@
  *
  * @module startup/steps/capabilities
  */
-import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
-import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
-import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/relay/agent-tools/relay-settings-capabilities.js';
-import { TRACE_TOOL_NAMES } from '../../services/relay/agent-tools/trace-capabilities.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import type { McpCapabilityDeps } from '../../services/mesh/mcp-capability-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -44,6 +41,7 @@ import {
 import {
   AgentIdentitySnapshotPrincipalPort,
   startConnectorRuntimeMcpListener,
+  agentRuntimeCallerFacts,
   createAgentRuntimeMcpServer,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
@@ -78,6 +76,7 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { wirePrograms } from '../programs.js';
 import {
   connectionOwnerDepsFor,
   type ConnectionOwnerServices,
@@ -272,6 +271,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
+      ...wirePrograms(db),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
       connectionOwnerDeps: connectionOwnerDepsFor(
@@ -471,9 +472,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         if (!identity) return null;
         // What a Blocked permission hides from this agent (spec
         // `agent-permissions` D15), read fresh for this turn.
-        const visibility = await resolveToolVisibilityFor(identity.agentPath, {
-          inactive: Boolean(identity.inactive),
-        });
+        // And what its level refuses (member-checks §7.4), for the facts its calls carry.
+        const visibility = await resolveToolVisibilityFor(
+          identity.agentPath,
+          { inactive: Boolean(identity.inactive) },
+          agentRuntimeCallerFacts(principal, identity)
+        );
         // A runtime that cannot summarize on request is not offered the tool
         // that asks it to (DOR-2732).
         const claims = principal.claims;
@@ -484,17 +488,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 .find((runtime) => runtime.type === claims.runtime)
                 ?.getCapabilities()
             : undefined;
-        // The tasks tools stay with Claude Code and the external server until C12d shows
-        // them here, whatever runtime is asking (C9a).
+        // Converted tools stay off this listener until their C12 step (C9a, C9b).
         const hidden = new Set([
           ...visibility.hiddenToolNames,
-          ...TASKS_AGENT_TOOL_NAMES,
-          // And the four core tools until C12a (C9b).
-          ...CORE_AGENT_TOOL_NAMES,
-          // And the four chat-connection tools until C12f (C9b).
-          ...RELAY_SETTINGS_TOOL_NAMES,
-          // And the two trace tools until C12g (C9b).
-          ...TRACE_TOOL_NAMES,
+          ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);

@@ -69,7 +69,7 @@ To move one:
 4. Run `pnpm --filter @dorkos/server census:update`, then `UPDATE_HAND_ROUTE_PENDING=1 pnpm vitest run apps/server/src/http/__tests__/hand-route-census.test.ts`, which only removes entries, and lower `PENDING_CEILING` in that test to the new count.
 5. Regenerate the docs (below) and `pnpm check:api-lint -- --update`.
 
-**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of eight categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`) and `network-reachable` (a write the app makes from Wi-Fi on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267). Each entry carries its category and a one-line reason. Apart from `network-reachable`, a JSON read or write is never one of these, however person-only or awkward it is.
+**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of nine categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`), `network-reachable` (a write the app makes from Wi-Fi on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267) and `confirm-binds-at-ask` (a confirm-first write whose confirm must run what the ask worked out; not for good, these leave when DOR-5540 lands). Each entry carries its category and a one-line reason. Apart from `network-reachable` and `confirm-binds-at-ask`, a JSON read or write is never one of these, however person-only or awkward it is.
 
 An allowlisted route keeps its hand route and a hand `registerPath` in `services/core/openapi-registry.ts`; validate the body with `Schema.safeParse(readJsonBody(c))` and answer `validationProblem(c, error)` (a 400 problem). Every failure is a problem document; see [Errors](#errors).
 
@@ -406,6 +406,27 @@ A source name rides in `?name=`, never the path: a name saved by an older DorkOS
 **Error responses** are problem documents from a centralised `mapErrorToProblem` helper — `400 invalid_request` for invalid manifests, `409 conflict` for file conflicts, `404 not_found` for missing packages/sources, `500 internal_error` for unexpected failures.
 
 See `contributing/marketplace-installs.md` for the full install pipeline, transaction semantics, and per-kind flow details.
+
+## Programs (`/api/programs`)
+
+A program is one of the owner's API keys, with what the owner set for it: a level, **Trust its words**, and what it may read (spec `send-to-an-agent` §8, DOR-5313). Four capabilities in `apps/server/src/services/core/auth/programs/program-capabilities.ts`, each `preview`, person-only, behind the person bar (`callerBar: 'person'`) and with no MCP surface. A caller the bar lets through with a key (with login off it lets one through) is refused `403 person_only` by the handler: a key never manages keys.
+
+| Method   | Path                        | Capability       | What it does                                                                     |
+| -------- | --------------------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `POST`   | `/api/programs`             | `program.create` | Make a key with a name, level, switch and reach. Answers `201` with the key once |
+| `GET`    | `/api/programs`             | `program.list`   | The owner's programs, newest made first, a page at a time (`cursor`, `limit`)    |
+| `PATCH`  | `/api/programs/{programId}` | `program.update` | Rename, or change the level, Trust its words or the reach                        |
+| `DELETE` | `/api/programs/{programId}` | `program.revoke` | Delete the key and its settings; its next request gets `401`. Answers `204`      |
+
+- **What waits for "Confirm it's you."** `program.create`, and a `program.update` that gives the program more, take the front-door confirm-first hold (`428`, then the step-up routes). "More" is decided on the server from the stored program, never the request: a looser level, Trust its words turned on, or reach widened from `own` to `all`, each alone or in any mix. The hold binds to the exact input and to the program as the sheet showed it, so a confirmation cannot be spent on another program, a wider change, or a program that changed while the sheet was up (`412`). Revoking, and an update that only lowers, narrows or renames, run at once.
+- **The key.** Only `program.create`'s answer carries it, in `key` (`readOnly` and `x-sensitive` in the API document, a placeholder example). The door and the step-up confirm answer with `Cache-Control: no-store`. No list, update, problem detail, log line or audit row carries a key or its first characters.
+- **`programId`** is the key's record id. An unknown id and another account's id answer the same `404`.
+- **The command line's own key** (`<dork home>/api-key`, read at boot and whenever the file changes) is never raised or trusted: such an update answers `400 invalid_request`, "This is the command line’s own key. Make a separate key to do more." It may still be renamed or lowered, and `savedKey` marks it in a program's view.
+- **The level** is one of four fixed pairs (`PROGRAM_LEVELS` in `program-schemas.ts`): Read only `{ always, read }`, and the agent Files & commands picker's three, Ask first `{ always, edit }`, Act `{ when-risky, edit }` and Full autonomy `{ never, everything }`. Any other pair is refused `400 invalid_request` before any hold. Read only has two forms in a view: `level: null` for a program whose owner never set one (every carried-over key), and the pair `{ asks: 'always', reach: 'read' }` once the owner sets Read only; both mean the same.
+- **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level, until the owner sets each one's reach. One standing notice tells the owner, by name, until then: raised at boot while any is left, looked at again after every reach change or revoke, closed once none is (`services/core/auth/programs/carried-over-notice.ts`).
+- **The name** is 1 to 32 characters (`PROGRAM_NAME_MAX`), the limit Better Auth's api-key plugin holds a key's name to; making and renaming both refuse a longer one with `400` before any hold.
+- **Where they answer.** A program is an API key, so the four doors are refused over Wi-Fi, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
+- The CLI's one verb is `dorkos program list`. A call carrying a key is that program, and one from an agent's shell carries its token; both are told "Programs are managed in the app, in Settings." Settings → Login & security → Programs lists them, makes them and changes them.
 
 ## Connected apps lists (`/api/connectors/*`)
 

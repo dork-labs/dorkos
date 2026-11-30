@@ -252,6 +252,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A program's requested changes carry the program's words and the app's own action text.
   'connectors.list_reviews': 'outside',
   'connectors.list_exclusions': 'local',
+  'connectors.list_connections': 'local',
+  'connectors.get_connection': 'local',
+  'connectors.disconnect_connection': 'local',
+  'connectors.pause_connection': 'local',
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -259,6 +263,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.restart': 'local',
   // Where network access stands (DOR-4978): this computer's own setting and addresses.
   'lan-access.status': 'local',
+  // Where remote access stands (DOR-4978): this computer's own setting and address.
+  'remote-access.report': 'local',
   // The Inbox (DOR-4978): an agent reads it empty.
   'notifications.list': 'local',
   'mcp.list': 'local',
@@ -279,6 +285,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.replace_global_server': 'local',
   'mcp.remove_global_server': 'local',
   'mcp.undo_global_allow': 'local',
+  // A person's own API keys (DOR-5313): agents are refused, and each returns the owner's own settings.
+  'program.create': 'local',
+  'program.list': 'local',
+  'program.update': 'local',
+  'program.revoke': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',
@@ -393,6 +404,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // computer, written by the team.
   'directory.browse': 'local',
   'directory.default': 'local',
+  'directory.create': 'local',
   // Any file's text inside a folder the caller names, a cloned repo's included.
   'diff.baseline': 'outside',
   'diff.advance_baseline': 'local',

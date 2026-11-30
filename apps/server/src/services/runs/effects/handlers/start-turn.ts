@@ -307,6 +307,7 @@ export function requestOf(
     content: words,
     origin,
     wireOrigin: wireOriginOf(origin),
+    ...(run.notAfter !== null ? { notAfter: run.notAfter } : {}),
     ...stripUndefined(options),
     ...(room && context ? { room: { ...room, context } } : {}),
     ...(verdict.accountRef !== undefined ? { accountRef: verdict.accountRef } : {}),

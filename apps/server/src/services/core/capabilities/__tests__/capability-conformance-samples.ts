@@ -23,7 +23,11 @@ export function conformanceOperatorDeps(sandboxCwd: string): AgentToolDeps {
     transcriptReader: {},
     activityService: { list: async () => ({ items: [], nextCursor: null }) },
     runtimeRegistry: { listRuntimes: () => [] },
-    meshCore: { listWithPaths: () => [] },
+    meshCore: {
+      listWithPaths: () => [],
+      getStatus: () => ({ totalAgents: 0, byProject: {} }),
+      getTopology: () => ({ callerNamespace: '*', namespaces: [], accessRules: [] }),
+    },
     adapterManager: { listAdapters: () => [], getAdapter: () => undefined },
     relayCore: {},
     traceStore: {
@@ -101,6 +105,12 @@ export function conformanceSampleInputs(
     'relay.disable_adapter': { id: 'conformance-connection' },
     // The trace tools (C9b): the stub store holds no trace, so the read answers that.
     'relay.get_trace': { messageId: 'conformance-message' },
+    // The agent directory tools (C9b): the smallest valid call of each.
+    'mesh.discover_agents': { roots: [fixture.sandboxCwd] },
+    'mesh.register_folder': { path: fixture.sandboxCwd },
+    'mesh.deny_path': { path: fixture.sandboxCwd },
+    'mesh.unregister_agent': { agentId: 'conformance-agent' },
+    'mesh.inspect_agent': { agentId: 'conformance-agent' },
     // Destructive, and `nopeContent` is REQUIRED — a fixture without it fails the
     // Zod parse before the gate ever runs, which would read as "the gate did not
     // refuse this" (DOR-1698).
@@ -178,6 +188,8 @@ export function conformanceSampleInputs(
     'todos.confirm_promise': { id: 'conformance-no-such-promise', answer: 'yes' },
     // A folder that is not there, so the handler answers its own `FOLDER_MISSING`.
     'directory.browse': { path: '/conformance-no-such-folder' },
+    // Valid input; the person bar refuses the anonymous call before it runs.
+    'directory.create': { parentPath: '/conformance-no-such-folder', folderName: 'conformance' },
     // Paths outside the boundary, so each answers its own path refusal.
     'diff.baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
     'diff.advance_baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
@@ -235,6 +247,10 @@ export function conformanceSampleInputs(
       connection: { transport: 'stdio', command: 'npx', args: ['-y', 'conformance-mcp@1.0.0'] },
     },
     'mcp.remove_global_server': { name: 'conformance-srv' },
+    // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
+    'program.create': { name: 'Conformance' },
+    'program.update': { programId: 'conformance-key', name: 'Conformance' },
+    'program.revoke': { programId: 'conformance-key' },
     // Behind the account-decision bar: refused before the handler without the mount's proof.
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },
@@ -259,6 +275,10 @@ export function conformanceSampleInputs(
     'connectors.list_session_connections': { sessionId: 'conformance-session' },
     'connectors.list_reviews': {},
     'connectors.list_exclusions': { connectionId: 'conformance-connection' },
+    'connectors.list_connections': {},
+    'connectors.get_connection': { connectionId: 'conformance-connection' },
+    'connectors.disconnect_connection': { connectionId: 'conformance-connection' },
+    'connectors.pause_connection': { connectionId: 'conformance-connection' },
     // Behind the person bar: refused before the handler without the mount's pass.
     'extensions.dismiss_approval': {
       id: 'conformance-ext',

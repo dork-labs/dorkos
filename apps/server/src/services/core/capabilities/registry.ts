@@ -46,7 +46,15 @@ import { connectorGateFacts, resolveCallPermission } from './permission-enforcem
 import { principalTurnOf } from './marked-turn-holds.js';
 import { refuseSpend, spendPermission } from './spend-permission.js';
 import { agentComputerActionRefusal, memberGateRuns } from '../agent-computer/hub-owned.js';
-import { capabilityCaller, memberGate, type GateMember } from '../member-checks/member-gate.js';
+import {
+  capabilityCaller,
+  memberGate,
+  memberSees,
+  type CapabilityCallerFacts,
+  type GateMember,
+} from '../member-checks/member-gate.js';
+import type { MemberCaller, MemberDirectory } from '../member-checks/member-directory.js';
+import { viewOfCatalog, type MemberListFilter } from './context/member-list-filter.js';
 import { preGateRefusal } from './pre-gate-refusals.js';
 import { resolveApprovalSubject } from '../approvals/approval-subject.js';
 import { escalateCall } from './declarations/escalation.js';
@@ -208,6 +216,13 @@ export interface CapabilityRegistry {
    */
   catalog(): CapabilityCatalog;
   /**
+   * The catalog as one caller is shown it (spec `member-checks` §7.4): every reader
+   * but the API document asks this, with the caller the gate is handed for its calls.
+   *
+   * @param caller - The server-made caller.
+   */
+  catalogSeenBy(caller: MemberCaller): CapabilityCatalog;
+  /**
    * Add one running extension's tools. Never throws: anything wrong comes back
    * as a refusal the caller reports on the extension.
    *
@@ -239,6 +254,38 @@ export type MemberGateVerdict =
       readonly allowed: false;
       readonly refusal: { readonly error: string; readonly code: string };
     };
+
+/** The one no-filter value; made here, beside the role check, and nowhere else. */
+const OFF_GATE = Object.freeze({ kind: 'off-gate' }) as MemberListFilter;
+
+/**
+ * The member filter for one list (spec `member-checks` §7.4): the member's view of
+ * the space the call acts in, or no filter where the gate does not run (§5.3), which
+ * is the only way the no-filter value is made. Build one per list and drop it after.
+ *
+ * @param caller - The server-made caller, as the gate is handed it.
+ * @param space - The space the list is for; the one builder's by default.
+ * @param directory - The directory to ask; the port's slot by default.
+ */
+export function memberListFilter(
+  caller: MemberCaller,
+  space: SpaceInCall | null = spaceInCall(),
+  directory?: MemberDirectory
+): MemberListFilter {
+  return memberGateRuns()
+    ? { kind: 'member', sees: memberSees(caller, space, directory) }
+    : OFF_GATE;
+}
+
+/**
+ * {@link memberListFilter} for a capability caller, built by `capabilityCaller` from
+ * the facts its calls carry, as the gate's caller is, so a list and a call agree.
+ *
+ * @param facts - The capability context, or the facts its calls carry.
+ */
+export function capabilityListFilter(facts: CapabilityCallerFacts): MemberListFilter {
+  return memberListFilter(capabilityCaller(facts));
+}
 
 /**
  * Compose one immutable {@link CapabilityRegistry} from the given domains,
@@ -658,6 +705,11 @@ export function composeRegistry(
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),
           retryChannel: supplied.retryChannel ?? 'http-header',
+          // Which MCP server built the call: a fact of this server, never of the input. The gate
+          // records it only for an unnamed caller, so that card says the surface it came over.
+          ...(supplied.mcpServer
+            ? { origin: supplied.mcpServer === 'external' ? 'external-mcp' : 'session' }
+            : {}),
           // Where a verdict decided after the in-session hold gave up should be
           // delivered (spec `approval-verdict-delivery`). The surface facts the
           // adapter already forwards, handed on as a delivery ADDRESS — the gate
@@ -773,6 +825,10 @@ export function composeRegistry(
       }
       // A capability whose service is not running here is not in the catalog (C9b).
       return runningCatalog(serializedCache, capabilities, deps.runningServices?.());
+    },
+    catalogSeenBy(caller) {
+      // The space the registry's gate reads, so the list and the call name one space.
+      return viewOfCatalog(registry.catalog(), memberListFilter(caller, spaceOf()));
     },
   };
 

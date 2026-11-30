@@ -28,7 +28,7 @@ import type { AgentContextSource } from '../shared/source/agent-context-source.j
 import { buildAgentContextAppend } from '../shared/agent-context.js';
 import {
   renderBlockedAreaLines,
-  resolveToolVisibilityFor,
+  resolveBlockedAreasFor,
 } from '../shared/permission-tool-filter.js';
 import { loadsAgentToAgentTools } from '../shared/tools/tool-exposure-policy.js';
 import { joinFitted } from '../../session/context-window/context-fit.js';
@@ -170,16 +170,16 @@ interface Built {
  * @param input - The view's facts.
  */
 async function buildClaudeCode(input: BuildInput): Promise<Built> {
-  const visibility = input.agent ? await resolveToolVisibilityFor(input.home) : undefined;
+  const blockedAreas = input.agent ? await resolveBlockedAreasFor(input.home) : undefined;
   const append = await buildSystemPromptAppend(
     input.home,
     input.cwd,
-    visibility ? toolDocGates(visibility.blockedAreas) : allGatesOpen(),
+    blockedAreas ? toolDocGates(blockedAreas) : allGatesOpen(),
     {
       agentSession: input.agent
         ? loadsAgentToAgentTools(!!input.meshCore?.getByPath(input.home))
         : true,
-      blockedAreaLines: visibility ? renderBlockedAreaLines(visibility.blockedAreas) : '',
+      blockedAreaLines: blockedAreas ? renderBlockedAreaLines(blockedAreas) : '',
       source: input.source,
     }
   );

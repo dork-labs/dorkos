@@ -59,8 +59,7 @@ vi.mock('@dorkos/shared/manifest', async (importOriginal) => ({
 }));
 
 import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
-import { MOVED_TASK_TOOLS } from '../../tasks/agent-tools/__tests__/gated-task-tools.js';
-import { externalProbeTools, inSessionProbeTools } from './mcp-tool-gate.fixtures.js';
+import { MOVED_TOOLS, externalProbeTools, inSessionProbeTools } from './mcp-tool-gate.fixtures.js';
 import { createExternalMcpServer } from '../mcp-server.js';
 import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
 import { MCP_TOOL_TIERS, gatedActionForMcpTool, type McpToolTier } from '../mcp-tool-tiers.js';
@@ -115,8 +114,7 @@ const TARGET_AGENT_ID = '01JXAMPLE0000000000000TEST';
  * That matters more than it looks: several in-session domains return no tools at
  * all when their handle is absent (bindings, adapters, traces, most of
  * extensions), so a thinner fixture would quietly shrink the surface under test
- * from 47 tools to 32 and take `binding_list_sessions` with it. The fixture has to
- * turn everything on, or the coverage check stops covering.
+ * and take `binding_list_sessions` with it, so the fixture turns everything on.
  *
  * The two destructive handlers get real behaviour, because "the call did not
  * happen" has to be read off the service they would have reached.
@@ -155,7 +153,7 @@ function createDeps(): AgentToolDeps {
 /** A registered tool as both servers expose it to this file (`mcp-tool-gate.fixtures.ts`). */
 const inSessionTools = (identity?: AgentIdentity) => inSessionProbeTools(createDeps, identity);
 const externalTools = (identity?: AgentIdentity) => externalProbeTools(createDeps, identity);
-const MOVED = MOVED_TASK_TOOLS;
+const MOVED = MOVED_TOOLS;
 
 /** Read the plain payload back out of an MCP text result. */
 function payloadOf(result: CallToolResult): Record<string, unknown> {
@@ -206,8 +204,14 @@ const registeredByServer = {
   external: [...externalTools().keys()].filter((name) => !MOVED.has(name)).sort(),
 };
 
-/** The two tools this PR puts behind a person. */
-const DESTRUCTIVE = declaredNames.filter((name) => MCP_TOOL_TIERS[name].tier === 'destructive');
+/** A tool's declaration: its hand row, or the capability it moved to (C9a, C9b). */
+const declOf = (name: string) =>
+  (MCP_TOOL_TIERS as Record<string, McpToolTier | undefined>)[name] ?? MOVED.get(name)!;
+
+/** The two tools behind a person, both capabilities gated by their old names now. */
+const DESTRUCTIVE = [...declaredNames, ...MOVED.keys()]
+  .filter((name) => declOf(name).tier === 'destructive')
+  .sort();
 
 /** A sample call for each destructive tool: what it would do, and to what. */
 const DESTRUCTIVE_INPUT: Record<string, Record<string, unknown>> = {
@@ -243,25 +247,25 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // A count, so a composer that silently registered nothing cannot make every
       // other check in this file vacuously green. Browser, canvas and chat tools are
       // capabilities, gated in `registry.invoke`, so they are not counted here.
-      // The five tasks tools (C9a), the four core tools, the four chat-connection
-      // tools and the two trace tools (C9b) are capabilities now, gated by these same names.
-      expect(registeredByServer['in-session']).toHaveLength(24);
-      expect(registeredByServer.external).toHaveLength(22);
-      expect(declaredNames).toHaveLength(24);
+      // The tasks tools (C9a), and the core, chat-connection, trace and agent directory tools
+      // (C9b) are capabilities now, gated by these same names.
+      expect(registeredByServer['in-session']).toHaveLength(16);
+      expect(registeredByServer.external).toHaveLength(14);
+      expect(declaredNames).toHaveLength(16);
     });
 
     it('names exactly two tools destructive', () => {
       // Pinned by name. Promoting a third is a product decision, not a refactor,
       // and an approval card people learn to dismiss makes every card weaker.
-      // `tasks_delete` is the other, now a capability gated as that name (C9a).
-      expect(DESTRUCTIVE).toEqual(['mesh_unregister']);
+      // Both moved onto the registry gated by these names (C9a, C9b); the hand table names none.
+      expect(DESTRUCTIVE).toEqual(['mesh_unregister', 'tasks_delete']);
     });
   });
 
   describe('the table itself', () => {
     it('lets every destructive tool NAME what it would destroy (DOR-1929)', () => {
       for (const name of DESTRUCTIVE) {
-        const subject = MCP_TOOL_TIERS[name].approvalSubject;
+        const subject = declOf(name).approvalSubject;
         expect(
           subject,
           `${name} would ask a person to approve destroying a bare id. Declare ` +
@@ -269,14 +273,14 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         ).toBeTruthy();
         // The subject must be a field the card shows; 'names only real arguments
         // on a card' below proves every card field is a real argument.
-        expect(MCP_TOOL_TIERS[name].approvalDisplayFields).toContain(subject!.field);
+        expect(declOf(name).approvalDisplayFields).toContain(subject!.field);
       }
     });
 
     it('carries the subject declaration onto the action the gate decides on', () => {
       // The table is only half the guarantee: a declaration the projection drops
       // is a field that reads correct here and resolves nothing in production.
-      expect(gatedActionForMcpTool('mesh_unregister').approvalSubject).toEqual({
+      expect(MOVED.get('mesh_unregister')!.approvalSubject).toEqual({
         field: 'agentId',
         kind: 'agent',
       });
@@ -284,7 +288,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         field: 'id',
         kind: 'task',
       });
-      expect(gatedActionForMcpTool('mesh_list').approvalSubject).toBeUndefined();
+      expect(gatedActionForMcpTool('binding_list').approvalSubject).toBeUndefined();
     });
 
     it('declares card fields exactly where a card can appear', () => {
@@ -362,7 +366,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // against the always-on tool-group set, which the permission areas replaced
       // (spec `agent-permissions` D2).
       expect(
-        DESTRUCTIVE.filter((name) => (MCP_TOOL_TIERS[name] as McpToolTier).area === null),
+        DESTRUCTIVE.filter((name) => declOf(name).area === null),
         'a destructive tool has no area, so nothing can turn it off'
       ).toEqual([]);
     });
@@ -564,7 +568,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         }),
       });
       // A person set both to Ask: under Trusted a delete runs, recorded, with no card.
-      askFor('tasks_delete', 'mesh_unregister');
+      askFor('tasks_delete', 'mesh_unregister', 'create_agent');
     });
 
     afterEach(() => {
@@ -585,7 +589,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
     describe('audit scope', () => {
       /** A real `act` tool name with a probe handler, so only the gate is under test. */
       const probeTool = (handler: SdkMcpTool['handler']): SdkMcpTool => ({
-        name: 'mesh_deny',
+        name: 'binding_create',
         description: 'probe',
         inputSchema: {},
         handler,
@@ -616,7 +620,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         const rows = auditDb.select().from(auditEvents).all();
         expect(rows.map((row) => [row.action, row.actorKind, row.source])).toEqual([
           ['probe.wrote', 'agent', '{"surface":"mcp"}'],
-          ['mcp.mesh_deny', 'agent', '{"surface":"mcp"}'],
+          ['mcp.binding_create', 'agent', '{"surface":"mcp"}'],
         ]);
       });
 
@@ -626,12 +630,13 @@ describe('hand-registered MCP tools carry a permission tier', () => {
           async () => ({ identity: AGENT })
         );
         await tool!.handler({}, {});
-        expect(gateAuditRows()).toMatchObject([{ action: 'mcp.mesh_deny', outcome: 'failed' }]);
+        const failed = { action: 'mcp.binding_create', outcome: 'failed' };
+        expect(gateAuditRows()).toMatchObject([failed]);
       });
 
       it('records a read as nothing at all', async () => {
         const [tool] = gateHandRegisteredMcpTools(
-          [{ ...probeTool(async () => ({ content: [] })), name: 'mesh_list' }],
+          [{ ...probeTool(async () => ({ content: [] })), name: 'binding_list' }],
           async () => ({ identity: AGENT })
         );
         await tool!.handler({}, {});
@@ -748,10 +753,8 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       // fail. Driven through the real composition roots, so the flag really is
       // set per server rather than merely accepted by the gate.
       it(`${server}: tells the agent to surface the approval to the operator`, async () => {
-        // A hand tool's poll answer: the moved tasks tools answer as every capability does (C9a).
-        const payload = payloadOf(
-          await toolsFor(AGENT).get('mesh_unregister')!.call(DESTRUCTIVE_INPUT.mesh_unregister)
-        );
+        // A hand tool's poll answer (a stored Ask): the moved tools answer as every capability does.
+        const payload = payloadOf(await toolsFor(AGENT).get('create_agent')!.call({ name: 'p' }));
         const instructions = String((payload.retry as { instructions: string }).instructions);
 
         expect(instructions).toContain('waiting on their approval');
@@ -776,11 +779,8 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       });
 
       it(`${server}: an act call is not touched`, async () => {
-        // `tasks_list` reads; `mesh_deny` changes something. Use the act one, so
-        // this says what it means: `act` passes without asking.
-        const result = await toolsFor(AGENT)
-          .get('mesh_deny')!
-          .call({ path: '/tmp/somewhere', reason: 'test' });
+        // An `act` hand tool with nothing set to Ask passes without asking.
+        const result = await toolsFor(AGENT).get('binding_create')!.call({ adapterId: 'a' });
         expect(payloadOf(result).status).not.toBe('approval_required');
       });
     }

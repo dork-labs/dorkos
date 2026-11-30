@@ -26,7 +26,6 @@ import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
 import { getBindingTools } from './binding-tools.js';
-import { getMeshTools } from './mesh/mesh-tool-definitions.js';
 import { getAgentTools } from './agent-tools.js';
 import { getExtensionTools } from './extension-tools.js';
 import {
@@ -46,6 +45,7 @@ import {
   type SdkMcpTool,
 } from '../../../core/mcp-tool-gate.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
+import { inSessionCallerFacts } from '../../agent-facts.js';
 import type {
   CapabilityApprovalHold,
   CapabilityRegistry,
@@ -75,16 +75,6 @@ export {
   createBindingListSessionsHandler,
 } from './binding-tools.js';
 export { createCreateAgentHandler } from './agent-tools.js';
-export {
-  createMeshDiscoverHandler,
-  createMeshRegisterHandler,
-  createMeshListHandler,
-  createMeshDenyHandler,
-  createMeshUnregisterHandler,
-  createMeshStatusHandler,
-  createMeshInspectHandler,
-  createMeshQueryTopologyHandler,
-} from './mesh-tools.js';
 export {
   createListExtensionsHandler,
   createGetExtensionErrorsHandler,
@@ -266,8 +256,6 @@ export function handRegisteredInSessionToolSet(
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
     ...getBindingTools(deps),
-    // The roster's cursor is sealed to the agent this session speaks for (DOR-5480).
-    ...getMeshTools(deps, () => readerOfHome(identity)),
     ...getAgentTools(deps),
     // The same provenance the task tools read: present in a session, so a
     // Trusted install approves an extension an agent at Full creates (ADR 261006-225605,
@@ -415,11 +403,9 @@ export function createDorkOsToolServer(
   // to the invoking session after SDK rekey. Both tool halves share identity;
   // caller arguments never select these values.
   const resolveCapabilityContext = async (capabilityId: string, signal?: AbortSignal) => {
-    const base = await resolveContext();
-    const invokingSessionId = session?.sdkSessionId || sessionId;
+    // The same facts the launch built this session's tool list for (member-checks §7.4).
     const invocation = {
-      ...(base ?? {}),
-      ...(invokingSessionId ? { sessionId: invokingSessionId } : {}),
+      ...inSessionCallerFacts(await resolveContext(), session, sessionId),
       ...(session?.cwd ? { cwd: session.cwd } : {}),
       // Every id the chat's turn levels may be kept under, read live, for the tasks tools (C9a).
       turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
@@ -551,7 +537,9 @@ export function createDorkOsToolServer(
     capabilityRegistry,
     session?.cwd ?? deps.defaultCwd,
     // The agent resources leave out what this session's agent may not read (DOR-5300).
-    readerOfHome(identity)
+    readerOfHome(identity),
+    // The context a `list_capabilities` call here would carry (member-checks §7.4).
+    () => resolveCapabilityContext('capabilities.list')
   );
 
   return server;

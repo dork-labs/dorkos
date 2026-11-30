@@ -31,6 +31,11 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *   the owner's answer to the credits offer, which a phone could always give:
  *   Not now runs; Use credits is confirm-first, and the front-door bar refuses
  *   it from Wi-Fi before anything is held.
+ * - `handler-rules`: a hand route that answered Wi-Fi on purpose, once it
+ *   moves (DOR-4978). Each id joins here with its batch, and its route must be
+ *   a `handler-rules` row of `http/hand-routes/wifi-reach.baseline.json`,
+ *   which holds the one-line reason and the rules its handler keeps
+ *   (`http/__tests__/wifi-reach-census.test.ts`).
  */
 export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> = new Map([
   ['agent.pause', 'lowers-power'],
@@ -64,6 +69,9 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   ['connectors.let_agent_back_in', 'front-door'],
   ['connectors.answer_agent_request', 'front-door'],
   ['connectors.start_agent_request_sign_in', 'front-door'],
+  // Making a program, and giving one more (DOR-5313, Security t1j round 2).
+  ['program.create', 'front-door'],
+  ['program.update', 'front-door'],
 ]);
 
 /**
@@ -71,8 +79,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  *
  * @param capability - The capability being composed.
  * @throws When it declares `cancelWindow`, a `wifi` mode or `confirmFirst`
- *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, or `person-held` or `confirmFirst` on a
- *   capability any agent may call.
+ *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
+ *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold.
  */
 export function assertNarrowDeclarations(
   capability: Pick<
@@ -108,6 +116,18 @@ export function assertNarrowDeclarations(
   if (capability.wifi === 'person-held' && capability.surfaces.http?.audience !== 'person') {
     throw new Error(`Capability registry: "${id}" is person-held, so only a person may call it.`);
   }
+  // handler-rules keeps its Wi-Fi rules over HTTP only, so it has no MCP surface (DOR-4978).
+  if (capability.wifi === 'handler-rules' && capability.surfaces.mcp !== undefined) {
+    throw new Error(
+      `Capability registry: "${id}" keeps its Wi-Fi rules over HTTP only, so it has no MCP surface.`
+    );
+  }
+  // handler-rules takes no account-owner hold (DOR-4978).
+  if (capability.wifi === 'handler-rules' && capability.confirmFirst?.bar === 'account-owner') {
+    throw new Error(
+      `Capability registry: "${id}" has the account-owner hold, so it takes no handler-rules mode.`
+    );
+  }
 }
 
 /**
@@ -115,7 +135,9 @@ export function assertNarrowDeclarations(
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
  * passes, so it has its own rules ({@link assertChatTurnBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
- * agents), and takes no MCP surface and no network mode. It takes a confirm-first hold only behind the `front-door`
+ * agents), and takes no MCP surface and no network mode but `handler-rules`
+ * (on the routes `http/hand-routes/wifi-reach.baseline.json` marks barred,
+ * Security t2d). It takes a confirm-first hold only behind the `front-door`
  * bar (Security t1j, 2026-11-27): the mount runs the caller bar afresh on the
  * confirming request, refuses a confirm from another kind of caller, and keeps
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
@@ -151,7 +173,11 @@ function assertCallerBar(
     fail('has the person bar, so it names its own copy');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
-  if (capability.wifi !== undefined) fail('has a caller bar, so it has no network mode');
+  // A hand route behind its bar that answered Wi-Fi keeps doing so (Security
+  // t2d, DOR-4978); the census pins which routes those are.
+  if (capability.wifi !== undefined && capability.wifi !== 'handler-rules') {
+    fail('has a caller bar, so its only network mode is handler-rules');
+  }
   if (capability.confirmFirst !== undefined && capability.confirmFirst.bar !== 'front-door') {
     fail('has a caller bar, so its confirm-first hold takes the front-door bar');
   }

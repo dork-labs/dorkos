@@ -36,6 +36,10 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['api-keys', 'POST', '/api/auth/api-key/update'],
   ['api-keys', 'POST', '/api/auth/api-key/delete'],
   ['api-keys', 'GET', '/api/auth/api-key/list'],
+  // A program is a key with its settings (DOR-5313).
+  ['api-keys', 'POST', '/api/programs'],
+  ['api-keys', 'GET', '/api/programs'],
+  ['api-keys', 'PATCH', '/api/programs/key-1'],
   ['mcp', 'POST', '/mcp'],
   ['a2a', 'POST', '/a2a'],
   ['a2a', 'POST', '/a2a/agents/a1'],

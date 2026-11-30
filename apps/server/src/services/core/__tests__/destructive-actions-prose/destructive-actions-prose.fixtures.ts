@@ -127,7 +127,7 @@ export const MARKER_FILES = ['blog/dorkos-0-8-0.mdx'];
 /** Hand-registered tools that stop and ask. */
 export function destructiveToolNames(): string[] {
   return Object.entries(MCP_TOOL_TIERS)
-    .filter(([, declared]) => declared.tier === 'destructive')
+    .filter(([, declared]) => (declared.tier as string) === 'destructive')
     .map(([name]) => name);
 }
 
