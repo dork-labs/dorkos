@@ -265,6 +265,21 @@ export class StartTurns implements HandedStarts {
   }
 
   /**
+   * Set how long a waiting run may wait: the run's `not_after` and its open
+   * start's, in one write (an account wait's bound, DOR-5190).
+   *
+   * @param runId - The run, `queued`.
+   * @param notAfter - Epoch ms.
+   */
+  setDeadline(runId: string, notAfter: number): void {
+    this.runs.transaction(() => {
+      if (this.runs.get(runId)?.status !== 'queued') return;
+      this.runs.annotate(runId, { notAfter });
+      this.effects.setStartDeadline(runId, notAfter);
+    });
+  }
+
+  /**
    * A waiting run's reason changes (transition 3).
    *
    * @param runId - The run, `queued`.

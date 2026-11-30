@@ -23,6 +23,13 @@ import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { TaskRun } from '@dorkos/shared/types';
 import type { ComputerTurnPort } from '../../session/turn-port/index.js';
 import { TaskStore } from '../../tasks/task-store.js';
+import {
+  endTaskRun,
+  NO_ACCOUNT_ROOM_LINE,
+  TaskRunSkippedError,
+} from '../../tasks/execution/task-run-endings.js';
+import { failedRunTerminal } from '../../tasks/session/finalize-run-terminal.js';
+import { createRefusedAskLog } from '@dorkos/shared/run-refusals';
 import { portTaskTurns, type TaskTurns } from '../../tasks/execution/task-turns.js';
 import { getRunRecord, installRunRecord, turnPort, uninstallRunRecord } from '../index.js';
 
@@ -72,14 +79,16 @@ function boot(): void {
 let events: AsyncIterable<unknown>;
 
 /** A scheduled fire of a task, its turn started through the door. */
-function fire(opts: { pinned?: boolean } = {}): TaskRun {
-  const task = tasks.createTask({
-    name: `post-digest-${crypto.randomUUID().slice(0, 8)}`,
-    description: 'test',
-    prompt: 'Write the digest.',
-    filePath: `/tmp/tasks/${crypto.randomUUID()}/SKILL.md`,
-  });
-  const run = tasks.createRun(task.id, 'scheduled');
+function fire(opts: { pinned?: boolean; taskId?: string } = {}): TaskRun {
+  const taskId =
+    opts.taskId ??
+    tasks.createTask({
+      name: `post-digest-${crypto.randomUUID().slice(0, 8)}`,
+      description: 'test',
+      prompt: 'Write the digest.',
+      filePath: `/tmp/tasks/${crypto.randomUUID()}/SKILL.md`,
+    }).id;
+  const run = tasks.createRun(taskId, 'scheduled');
   ({ events } = turns.open({
     runId: run.id,
     sessionId: crypto.randomUUID(),
@@ -214,5 +223,87 @@ describe('a scheduled run’s account', () => {
     expect(asked).toHaveLength(1);
     expect(handed.map((request) => request.accountRef)).toEqual(['orchard']);
     expect(tasks.getRun(run.id)!.accountMove).toMatchObject({ to: { id: 'orchard' } });
+  });
+});
+
+describe('a scheduled run’s account wait is bounded', () => {
+  const allOut = (usableAgainAt: string | null): TurnAccountFacts => ({
+    ledger: true,
+    chatOpen: false,
+    current: account('meadow', { room: 'out', usableAgainAt }),
+    others: [],
+  });
+
+  /** How the scheduler reads a fire's turn: until it ends, or the error it ends with. */
+  const readToEnd = (stream: AsyncIterable<unknown>) =>
+    (async () => {
+      for await (const _event of stream) {
+        // The scheduler reads the turn until it ends.
+      }
+    })();
+
+  it('ends an earlier fire still waiting when its task fires again: skipped, and the new fire waits', async () => {
+    facts = allOut(RESET);
+    const first = fire();
+    const firstRead = readToEnd(events);
+    await pass();
+    expect(turnRunOf(first).waitReason).toBe('account_out');
+
+    const second = fire({ taskId: first.scheduleId });
+    await pass();
+
+    expect(turnRunOf(first)).toMatchObject({
+      status: 'cancelled',
+      endingDetail: { cancelledBecause: 'account_out_superseded' },
+    });
+    await expect(firstRead).rejects.toBeInstanceOf(TaskRunSkippedError);
+    expect(turnRunOf(second).waitReason).toBe('account_out');
+  });
+
+  it('waits no longer than just past the reset it waits for, then ends skipped', async () => {
+    facts = allOut(RESET);
+    const run = fire();
+    const read = readToEnd(events);
+    await pass();
+    expect(turnRunOf(run).notAfter).toBeGreaterThan(Date.parse(RESET));
+
+    // The reset came and went, and still no account has room.
+    facts = allOut(null);
+    clock = Date.parse(RESET) + 60 * 60_000;
+    await pass();
+
+    expect(turnRunOf(run).endingDetail.cancelledBecause).toBe('account_out_expired');
+    await expect(read).rejects.toThrow(NO_ACCOUNT_ROOM_LINE);
+  });
+
+  it('waits at most a day when no reset is known, as a task that fires once would', async () => {
+    facts = allOut(null);
+    const run = fire();
+    await pass();
+    expect(turnRunOf(run).notAfter).toBe(clock + 24 * 60 * 60_000);
+  });
+
+  it('shows the skipped line in the task’s run history, on either path', async () => {
+    facts = allOut(RESET);
+    const run = fire();
+    await pass();
+    clock = Date.parse(RESET) + 60 * 60_000;
+    facts = allOut(null);
+    await pass();
+
+    // The scheduler that read the turn writes the row from the error it got.
+    const direct = failedRunTerminal({
+      sessionId: 'chat-digest',
+      startTime: clock,
+      error: new TaskRunSkippedError(NO_ACCOUNT_ROOM_LINE),
+      outputSummary: '',
+      refusals: createRefusedAskLog(),
+    });
+    expect(direct).toMatchObject({ status: 'skipped', error: NO_ACCOUNT_ROOM_LINE });
+
+    // With no reader left (a restart), the record ends the task's run itself.
+    endTaskRun(tasks, run.id, turnRunOf(run), true);
+    const [history] = tasks.listRuns({ taskId: run.scheduleId });
+    expect(history).toMatchObject({ id: run.id, status: 'skipped', error: NO_ACCOUNT_ROOM_LINE });
   });
 });
