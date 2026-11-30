@@ -97,6 +97,7 @@ import { connectionAccessDomain } from '../../connectors/owner-access/owner-acce
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
 import { spacesEnabled } from '../../communities/spaces-config.js';
 import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
+import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
@@ -334,9 +335,9 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, on every server as the hand route was (DOR-4978).
   domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
-  // A person stops a chat or one of its tasks, and reads its queue (DOR-4978); still
-  // starting until the session routes wire them.
-  domains.push(turnControlDomain);
+  // A person stops a chat or one of its tasks, and reads its queue, and a window's own reads
+  // and report (DOR-4978); still starting until the session routes wire them.
+  domains.push(turnControlDomain, chatWindowDomain);
   // The DorkOS account's reads, on every server as the hand routes were (DOR-4978).
   domains.push(cloudReadDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
@@ -458,6 +459,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createLanAccessReadDomain(readLanAccessStatus),
     createRemoteAccessReadDomain(readRemoteAccessReport),
     turnControlDomain,
+    chatWindowDomain,
     cloudReadDomain,
     connectionAccessDomain,
     providerKeyDomain,

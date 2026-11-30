@@ -3,8 +3,9 @@
  * (`permission_blocked`, not approvable) on the doors Wi-Fi batch 1 moved onto
  * the capability mount (DOR-4978), before any handler runs. On purpose: a
  * revoked token reaches nothing above reading. The hand routes answered it
- * `operator_only`, or ran the crash report and the port check. One route per area: the Inbox, push devices, crash reports and the
- * port check.
+ * `operator_only`, or ran the crash report, the port check and a window's
+ * missed-turn report. One route per area: the Inbox, push devices, crash
+ * reports, the port check and the chats train's report.
  *
  * @vitest-environment node
  */
@@ -22,6 +23,10 @@ import { notificationReadDomain } from '../../services/notifications/reads/notif
 import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../../services/core/telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
+import {
+  chatWindowDomain,
+  setChatWindowControl,
+} from '../../services/core/runtime-doors/chat-window-capabilities.js';
 
 const REVOKED: AgentIdentity = {
   agentPath: '/projects/revoked',
@@ -31,6 +36,13 @@ const REVOKED: AgentIdentity = {
 };
 
 const ran = vi.fn();
+// Every chat readable, so only the gate stands between the agent and the report.
+setChatWindowControl({
+  mayReadChat: () => true,
+  dailyCounts: ran,
+  pendingInteractions: ran,
+  reportStreamHealth: ran,
+});
 const server = listeningServer(
   honoGroupListener(
     [
@@ -44,6 +56,7 @@ const server = listeningServer(
       capabilityGroup(workbenchPortCheckDomain, {
         portCheckDeps: { probe: ran, personalComputer: () => true },
       }),
+      capabilityGroup(chatWindowDomain),
     ],
     {
       before: async (c, next) => {
@@ -69,6 +82,12 @@ describe('a revoked agent on the moved doors', () => {
     ['post', '/api/push/subscriptions', { endpoint: 'https://push.example/1', keys: {} }],
     ['post', '/api/errors', { name: 'TypeError' }],
     ['post', '/api/workbench/port-checks', { port: 5173 }],
+    // A window's missed-turn report (the chats train, t3).
+    [
+      'post',
+      '/api/sessions/00000000-0000-4000-8000-000000000001/stream-health',
+      { kind: 'silent-turn', silentMs: 1, lastSeq: 0, connectionState: 'connected' },
+    ],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);

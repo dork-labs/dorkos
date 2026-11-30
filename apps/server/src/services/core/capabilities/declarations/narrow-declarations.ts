@@ -57,6 +57,8 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
   ['connectors.revoke_mini_app_access', 'handler-rules'],
   ['connectors.set_chat_connection', 'handler-rules'],
+  // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
+  ['sessions.report_stream_health', 'handler-rules'],
 ]);
 
 /**

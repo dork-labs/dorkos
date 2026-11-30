@@ -10,6 +10,7 @@ import { composeFrontDoor, type HonoApiDeps } from '../hono-api.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import {
   clientErrorDomain,
   type ClientErrorDeps,
@@ -34,14 +35,19 @@ export function composedListener(
 }
 
 /**
- * Route-group deps with a registry holding the turn controls (stop, stop a
- * task, read the queue), which the capability mount serves (DOR-4978).
+ * Route-group deps with a registry holding the session routes' doors on the
+ * capability mount (DOR-4978): the turn controls (stop, stop a task, read the
+ * queue) and a window's own (the day counts, the prompts waiting on a person,
+ * the missed-turn report). The session routes wire both when they are built.
  *
  * @param deps - The rest of what the route groups read.
  * @returns The deps, with `capabilities` set.
  */
 export function withTurnControls(deps: HonoApiDeps = {}): HonoApiDeps {
-  return { ...deps, capabilities: composeRegistry([turnControlDomain], { logger: noopLogger }) };
+  return {
+    ...deps,
+    capabilities: composeRegistry([turnControlDomain, chatWindowDomain], { logger: noopLogger }),
+  };
 }
 
 /**

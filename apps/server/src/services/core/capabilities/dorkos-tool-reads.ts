@@ -435,6 +435,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.interrupt': 'outside',
   'sessions.queue': 'outside',
   'sessions.stop_task': 'local',
+  // A window's reads and report (DOR-4978): day counts, a list of prompts an agent reads empty,
+  // and an empty answer.
+  'sessions.list_daily_counts': 'local',
+  'sessions.list_pending_interactions': 'local',
+  'sessions.report_stream_health': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',

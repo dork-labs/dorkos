@@ -56,8 +56,6 @@ import {
   SessionListResponseSchema,
   RecentSessionsQuerySchema,
   RecentSessionsResponseSchema,
-  SessionDailyCountsQuerySchema,
-  SessionDailyCountsResponseSchema,
   UpdateSessionRequestSchema,
   SendMessageRequestSchema,
   SendMessageResponseSchema,
@@ -88,7 +86,6 @@ import {
   WorkbenchSignResponseSchema,
   WorkbenchBridgeStatusRequestSchema,
   WorkbenchBridgeStatusResponseSchema,
-  StreamHealthReportSchema,
 } from '@dorkos/shared/schemas';
 import {
   RelayEnvelopeSchema,
@@ -183,7 +180,6 @@ import {
   RoomFilesQuerySchema,
 } from '@dorkos/shared/room-files';
 import { RoomMainRepairRequestSchema, RoomMainRepairResultSchema } from '@dorkos/shared/room-repo';
-import { PendingInteractionsResponseSchema } from '@dorkos/shared/interaction-events';
 import {
   ReadCursorParamsSchema,
   ReadCursorResponseSchema,
@@ -643,21 +639,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/pending-interactions',
-  tags: ['Sessions'],
-  summary: 'Every prompt waiting on a person',
-  description:
-    'One envelope per prompt any live session is parked on — a tool approval, a question, or an MCP elicitation — with server-authoritative time left and expired entries already dropped. `roomId` is present only for a session bound to a room. This is the seed a window reads on mount; after that the `interaction_pending` and `interaction_resolved` events on `/api/events` keep it current, so it is never polled. Bounded to live sessions: a projector lives until its session is evicted or the server restarts, so this answers for the recent fleet and not for all history. The list is SCOPED TO THE CALLER: a prompt is only ever listed to somebody who could act on it, so a caller presenting `X-DorkOS-Agent` receives an empty array — and an empty array, never a `403`, because a refusal would itself say that prompts exist.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Every pending prompt, with the room each belongs to when it has one',
-      content: { 'application/json': { schema: PendingInteractionsResponseSchema } },
-    },
-  },
-});
+// `GET /api/sessions/pending-interactions` is `sessions.list_pending_interactions`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -680,26 +663,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/daily-counts',
-  tags: ['Sessions'],
-  summary: 'Count sessions started per day across all agents',
-  description:
-    'Counts the sessions started each local day across every registered agent (DOR-1039), oldest day first. Per-runtime failures degrade to `warnings[]`, which makes the counts a floor rather than a total (ADR-0310).',
-  request: {
-    query: SessionDailyCountsQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'Machine-wide daily session counts',
-      content: {
-        'application/json': { schema: SessionDailyCountsResponseSchema },
-      },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `GET /api/sessions/daily-counts` is `sessions.list_daily_counts`, described by the mount.
 
 registry.registerPath({
   method: 'get',
@@ -1018,28 +982,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/stream-health',
-  tags: ['Sessions'],
-  summary: 'Report a turn a window missed',
-  description:
-    'Called by the app when the fleet-wide `/api/events` stream says this session ran a ' +
-    "turn and the window's own `/api/sessions/{sessionId}/events` stream delivered none of it. " +
-    'The window reconnects on its own; the server only logs the report, beside its own ' +
-    'count of open windows and live subscribers for the session, so the miss can be found ' +
-    'later. Changes nothing.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    body: { content: { 'application/json': { schema: StreamHealthReportSchema } } },
-  },
-  responses: {
-    204: { description: 'Logged' },
-    400: problemResponse(
-      'The id is not a session id (`invalid_request`), or the body is not a report (`invalid_request`)'
-    ),
-  },
-});
+// `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',

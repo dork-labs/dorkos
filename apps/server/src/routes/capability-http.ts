@@ -112,6 +112,13 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  // The chat-window doors (`runtime-doors/chat-window-capabilities.ts`).
+  'GET /api/sessions/daily-counts skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on a session id, and `daily-counts` is not one.',
+  'GET /api/sessions/pending-interactions skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on a session id, and `pending-interactions` is not one.',
+  'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*':
+    '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
   'GET /api/connectors/connections/:connectionId/disconnect-impact skips ALL /api/connectors/*':

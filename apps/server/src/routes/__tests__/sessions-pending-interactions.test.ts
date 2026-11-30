@@ -132,6 +132,8 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createSessionRoutes, type SessionRouteDeps } from '../sessions.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import {
   disposeProjector,
   getOrCreateProjector,
@@ -180,7 +182,11 @@ function buildApp(
   }
   return target.mount(
     honoGroupListener(
-      { path: '/api/sessions', routes: createSessionRoutes(deps) },
+      [
+        // The list is `sessions.list_pending_interactions` on the capability mount (DOR-4978).
+        capabilityGroup(chatWindowDomain),
+        { path: '/api/sessions', routes: createSessionRoutes(deps) },
+      ],
       {
         before: (c, next) => {
           if (options.user) c.set('user', options.user);
