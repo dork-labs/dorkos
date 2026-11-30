@@ -32,6 +32,7 @@ import { resetChosenTurns } from '../../turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
+import { relayMessageAgentToolsDomain } from '../../../relay/agent-tools/relay-message-capabilities.js';
 
 const AGENT = {
   agentPath: '/agents/wren',
@@ -224,6 +225,21 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
       expect(held(chat)).toBe(false);
     });
 
+    // The endpoint list is a capability gated by its old name too (C9b).
+    it('leaves a turn that read only the endpoint list clean', async () => {
+      const chat = fresh();
+      await ranAtFull(chat);
+      const registry = composeRegistry([relayMessageAgentToolsDomain], {
+        logger: { debug() {}, info() {}, warn() {}, error() {} },
+        operatorDeps: {
+          relayCore: { listEndpoints: () => [], getDispatchInboxTtlMs: () => 1 },
+        } as never,
+        runningServices: () => new Set(['relay'] as const),
+      });
+      await registry.invoke('relay.list_endpoints', {}, asAgent(chat));
+      expect(held(chat)).toBe(false);
+    });
+
     it("never marks a chat for a person's own call on the API", async () => {
       const chat = fresh();
       await ranAtFull(chat);
@@ -232,35 +248,6 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
     });
   });
 
-  describe('through the hand-registered tool gate', () => {
-    const tool = (name: string, body: unknown = {}) =>
-      gateHandRegisteredMcpTools(
-        [
-          {
-            name,
-            description: 'probe',
-            inputSchema: {},
-            handler: async () => ({
-              content: [{ type: 'text' as const, text: JSON.stringify(body) }],
-            }),
-          },
-        ],
-        async () => ({ identity: AGENT }),
-        undefined,
-        () => ({ sessionId: chatInUse })
-      )[0]!;
-    let chatInUse = '';
-
-    it('leaves a turn that read only the endpoint list clean', async () => {
-      chatInUse = fresh();
-      await ranAtFull(chatInUse);
-      await (tool('relay_list_endpoints').handler as (a: unknown, b: unknown) => Promise<unknown>)(
-        {},
-        {}
-      );
-      expect(held(chatInUse)).toBe(false);
-    });
-  });
   describe('a list that may name a third-party package', () => {
     // Moved onto the registry gated by these names (C9b): read through a stand-in there.
     const MOVED_READS = ['mesh_list', 'mesh_inspect', 'list_extensions', 'test_extension'] as const;

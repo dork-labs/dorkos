@@ -1,5 +1,14 @@
 /**
- * The `relay_notify_user` MCP tool handler.
+ * The two relay messaging tools' handlers and words: `relay_list_endpoints`
+ * and the `relay_notify_user` handler, as plain functions the capabilities in
+ * `./relay-message-capabilities.ts` run (spec `computer-side-starts-alone`
+ * §5.1, C9b). They left Claude Code's folder: the beat count, the delivery and
+ * the inbox note come through `AgentToolDeps.relayReach`, and with nothing
+ * wired `relay_notify_user` refuses.
+ *
+ * Agent-to-agent messaging no longer rides Relay: the send, inbox and
+ * endpoint-registration tools were retired for the chat tools (spec
+ * `spin-off-chats` §7, ADR 261009-171114).
  *
  * Every other Relay tool speaks to the message bus; this one reaches a person —
  * on an external chat channel when one is connected, and in DorkOS's own direct
@@ -23,17 +32,132 @@
  * conversations" on for (`canInitiate`) — and every note is recorded in the
  * inbox. Etiquette (`meta/agent-etiquette.md`) is held by review, not refusal.
  *
- * @module services/runtimes/claude-code/mcp-tools/relay-notify-tools
+ * @module services/relay/agent-tools/relay-message-tools
  */
-import { noteBeatBypass } from '../../../heartbeats/beat-turns.js';
-import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { jsonContent } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { requireRelay, type SenderIdentity } from './relay-helpers.js';
-import { notify } from '../../../notifications/notification-service.js';
-import {
-  deliverOverRelay,
-  type RelayDeliveryOutcome,
-} from '../../../notifications/channels/relay.js';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { z } from 'zod';
+import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import type { RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
+
+/** Sender identity on a surface with no session (the external `/mcp` server). */
+const EXTERNAL_MCP_SENDER = 'relay.external.mcp';
+
+/** Server-resolved identity of the principal behind a Relay tool call. */
+export interface SenderIdentity {
+  /**
+   * Relay subject used as the publish `from`. Namespace deny/allow rules match on the agent
+   * subject `relay.agent.{ns}.{id}`, so this is the value access control keys on.
+   */
+  subject: string;
+  /** Mesh agent id, only when the caller is a registered agent: selects its own bindings. */
+  agentId?: string;
+  /** The calling chat, when the tool runs in one: counts a note sent from a running beat. */
+  sessionId?: () => string | undefined;
+}
+
+/**
+ * The trusted sender identity for a Relay publish, server-side, never from tool arguments:
+ * the verified agent's canonical subject (`meshCore.getSubjectByPath`, the un-stripped
+ * registry entry its access rules were written under); any other caller gets a deterministic
+ * non-agent subject, the session's folder leaf plus a short hash of the full path (DOR-514),
+ * or the external sender with no folder at all.
+ *
+ * @param deps - Tool dependencies, for the registry lookup.
+ * @param agentPath - The verified agent's home, when the call carries one.
+ * @param cwd - The session's working directory, when known.
+ */
+export function senderIdentityOf(
+  deps: AgentToolDeps,
+  agentPath: string | undefined,
+  cwd: string | undefined
+): SenderIdentity {
+  if (agentPath && deps.meshCore) {
+    const identity = deps.meshCore.getSubjectByPath(agentPath);
+    if (identity) return identity;
+  }
+  if (!cwd) return { subject: EXTERNAL_MCP_SENDER };
+  const hash = createHash('sha256').update(cwd, 'utf8').digest('hex').slice(0, 8);
+  return { subject: `relay.session.${path.basename(cwd)}-${hash}` };
+}
+
+/** The logical type of a Relay endpoint, from its subject prefix (as RelayCore names them). */
+function inferEndpointType(
+  subject: string
+): 'dispatch' | 'query' | 'persistent' | 'agent' | 'unknown' {
+  if (subject.startsWith('relay.inbox.dispatch.')) return 'dispatch';
+  if (subject.startsWith('relay.inbox.query.')) return 'query';
+  if (subject.startsWith('relay.inbox.')) return 'persistent';
+  if (subject.startsWith('relay.agent.')) return 'agent';
+  return 'unknown';
+}
+
+/** Guard that returns an error response when Relay is disabled. */
+function requireRelay(deps: AgentToolDeps) {
+  if (!deps.relayCore) {
+    return jsonContent({ error: 'Message delivery is off', code: 'RELAY_DISABLED' }, true);
+  }
+  return null;
+}
+
+/** List all registered Relay endpoints. */
+export function createRelayListEndpointsHandler(deps: AgentToolDeps) {
+  return async () => {
+    const err = requireRelay(deps);
+    if (err) return err;
+    const relay = deps.relayCore!;
+    const endpoints = relay.listEndpoints();
+    const dispatchTtlMs = relay.getDispatchInboxTtlMs();
+    const typed = endpoints.map((ep) => {
+      const type = inferEndpointType(ep.subject);
+      const expiresAt =
+        type === 'dispatch'
+          ? new Date(new Date(ep.registeredAt).getTime() + dispatchTtlMs).toISOString()
+          : null;
+      // `owner` is deliberately dropped. Agents need it for nothing, and naming
+      // every mailbox's owner in one unrestricted call is the reconnaissance
+      // step for impersonating one. The app's HTTP route still returns it.
+      const { owner: _owner, ...rest } = ep;
+      return { ...rest, type, expiresAt };
+    });
+    return jsonContent({ endpoints: typed, count: typed.length });
+  };
+}
+
+/** `relay_list_endpoints`' description, which the model reads. */
+export const LIST_ENDPOINTS_DESCRIPTION =
+  'List all registered message endpoints. Each endpoint includes subject, hash, maildirPath, ' +
+  "registeredAt, type ('dispatch'|'query'|'persistent'|'agent'|'unknown'), and expiresAt " +
+  '(ISO timestamp for dispatch endpoints indicating 30-min TTL expiry; null for others).';
+
+/** `relay_notify_user`'s description, which the model reads. */
+export const NOTIFY_USER_DESCRIPTION =
+  'Send a message to the user on a bound external channel (Telegram, Slack, etc.). ' +
+  'Automatically resolves the best active chat. If channel is omitted, sends to the ' +
+  'most recently active chat across all bound adapters, and — when no external chat ' +
+  'is connected at all — to your direct message with the user inside DorkOS. The ' +
+  'reply says which one it used as "surface": "integration" or "dorkos-dm". Specify ' +
+  'channel to target a specific adapter type (e.g., "telegram") or adapter ID (e.g., ' +
+  '"telegram-lifeos"); naming one means that channel or nothing, never the DorkOS ' +
+  'direct message. This always INITIATES a message — replying to an inbound chat ' +
+  'message happens automatically and does not need this tool. Fails with code ' +
+  'INITIATE_NOT_ALLOWED when the resolved binding has "Agent can start conversations" ' +
+  'turned off. Send one when something actually needs the person — anything you could say in the conversation you are ' +
+  'already in belongs there instead. The chat you are bound to may be a GROUP or a ' +
+  'conversation with someone other than your operator: write the message to be read by ' +
+  'whoever is in that chat, never as a private aside.';
+
+/** `relay_notify_user`'s input. */
+export const NOTIFY_USER_INPUT = {
+  message: z.string().describe('Message text to send to the user'),
+  channel: z
+    .string()
+    .optional()
+    .describe(
+      'Optional adapter type or ID to target (e.g., "telegram", "telegram-lifeos"). Omit for most recent.'
+    ),
+};
 
 /**
  * Turn the channel's outcome into the answer this tool has always given.
@@ -151,6 +275,13 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
   return async (args: { message: string; channel?: string }) => {
     const err = requireRelay(deps);
     if (err) return err;
+    const reach = deps.relayReach;
+    if (!reach) {
+      return jsonContent(
+        { error: 'The relay tools have nothing wired to reach.', code: 'RELAY_UNWIRED' },
+        true
+      );
+    }
     if (!deps.bindingRouter || !deps.bindingStore) {
       return jsonContent(
         { error: 'Binding system not available', code: 'BINDINGS_DISABLED' },
@@ -177,7 +308,7 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
     // differs between a chat integration and a DorkOS DM. It holds every relay
     // seam already, so it runs the shared delivery and hands the outcome to the
     // pipeline to record.
-    const outcome = await deliverOverRelay(
+    const outcome = await reach.deliverOverRelay(
       {
         agentId,
         message: args.message,
@@ -201,16 +332,15 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
 
     // A note sent from a running beat, outside `end_beat`, is counted (spec
     // `heartbeats` §8). Nothing is blocked: the count is how a person sees it.
-    noteBeatBypass(identity.sessionId?.());
+    reach.noteBeatBypass(identity.sessionId?.());
     const manifest = deps.meshCore?.get(agentId);
-    void notify(
-      'agent.note',
+    reach.notifyAgentNote(
       {
         agentId,
         agentName: manifest?.displayName ?? manifest?.name ?? 'An agent',
         message: args.message,
       },
-      { delivered: outcome }
+      outcome
     );
 
     return answerFor(outcome, args.channel);
