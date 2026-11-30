@@ -235,13 +235,17 @@ export interface SpaceTurnPortDeps {
    * moves into that run's saved start exactly once; the caller's own store
    * keeps it until then. Absent, nothing is taken.
    */
-  takeSeed?: (sessionId: string) => { seedContext: string; runtime: string } | undefined;
+  takeSeed?: (
+    sessionId: string,
+    runId: string
+  ) => { seedContext: string; runtime: string } | undefined;
   /**
    * Put back a seed {@link takeSeed} moved into a run that was cancelled
-   * before the chat ever had a turn, so the next first message carries it.
-   * Called inside the transaction that cancels the run.
+   * before its turn, so the next first message carries it. Only the run that
+   * took it can (the hook checks the run id). Called inside the transaction
+   * that cancels the run.
    */
-  returnSeed?: (sessionId: string, seedContext: string) => void;
+  returnSeed?: (sessionId: string, runId: string, seedContext: string) => void;
 }
 
 /** How a room reads its turn: the chat's events of that run's turn, then its end. */
@@ -335,7 +339,6 @@ export class SpaceTurnPort {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
       const made = start.startKey !== undefined ? runs.findByStartKey(start.startKey) : undefined;
       if (made) return [made, true];
-      const saved = this.withSavedSeed(start);
       let created = runs.create({
         ...(opts.runId !== undefined ? { id: opts.runId } : {}),
         chatKey: start.sessionId,
@@ -348,6 +351,7 @@ export class SpaceTurnPort {
         ...(start.startKey !== undefined ? { startKey: start.startKey } : {}),
         ...(start.askedByRef !== undefined ? { askedByRef: start.askedByRef } : {}),
       });
+      const saved = this.withSavedSeed(start, created.id);
       const waits = this.deps.preview?.(created, startPayloadOf(saved));
       if (waits !== undefined) created = runs.move(created, 'queued', { waitReason: waits });
       effects.insert({
@@ -374,17 +378,17 @@ export class SpaceTurnPort {
    * waits; any other start as it came. Inside `start()`'s transaction only.
    * The move's runtime binds the chat, whatever the window asked for.
    */
-  private withSavedSeed(start: StartTurnInput): StartTurnInput {
+  private withSavedSeed(start: StartTurnInput, runId: string): StartTurnInput {
     if (start.origin.kind !== 'interactive' || start.seedContext !== undefined) return start;
-    const taken = this.deps.takeSeed?.(start.sessionId);
+    const taken = this.deps.takeSeed?.(start.sessionId, runId);
     return taken ? { ...start, seedContext: taken.seedContext, runtime: taken.runtime } : start;
   }
 
   /**
    * A person's message was cancelled before its turn (refused at the door,
-   * withdrawn, lost): while the chat has never had a turn, a seed it carried
-   * goes back where {@link SpaceTurnPortDeps.takeSeed} took it from. Inside
-   * the cancelling transaction, before the run's start loses its seed.
+   * withdrawn, lost): a seed it took goes back where
+   * {@link SpaceTurnPortDeps.takeSeed} took it from, and only if this run took
+   * it. Inside the cancelling transaction, before the run's start loses its seed.
    *
    * @param run - The run, `cancelled`.
    */
@@ -392,9 +396,7 @@ export class SpaceTurnPort {
     if (run.origin?.kind !== 'interactive' || !this.deps.returnSeed) return;
     const seed = (this.deps.effects.openStartOf(run.id)?.payload as { seedContext?: unknown })
       ?.seedContext;
-    if (typeof seed !== 'string') return;
-    if (this.deps.runs.listForChat(run.sessionId).some((r) => r.startedAt !== null)) return;
-    this.deps.returnSeed(run.sessionId, seed);
+    if (typeof seed === 'string') this.deps.returnSeed(run.sessionId, run.id, seed);
   }
 
   /**

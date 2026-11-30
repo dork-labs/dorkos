@@ -15,7 +15,8 @@ import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
  * chat's first message (`why = 'person'`). It is written with the row, and it
  * MOVES into that message's saved start in the transaction that accepts it, so
  * it is sent once and a restart keeps it either way. NULL once taken, and
- * always NULL for an automatic move, which sends at once.
+ * always NULL for an automatic move, which sends at once. A first message
+ * cancelled before its turn puts it back, and only the run that took it can.
  *
  * Both chat ids follow a rekey: a new chat's id can be replaced by its
  * runtime's own, and a person can continue a new chat before it has sent
@@ -41,6 +42,11 @@ export const chatLinks = sqliteTable(
     createdBy: text('created_by'),
     /** The summary waiting for the new chat's first message, or NULL. */
     seed: text('seed'),
+    /**
+     * The run that took the seed: the one run whose cancel before its turn
+     * puts the seed back. NULL before the take, and once it is back.
+     */
+    seedTakenBy: text('seed_taken_by'),
   },
   (t) => ({
     /** The old chat's line reads its newest link and counts the rest. */

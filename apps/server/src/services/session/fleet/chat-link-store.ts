@@ -24,7 +24,7 @@ import {
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 
 /** A new chat's link, as the move writes it. */
-export type NewChatLink = Omit<ChatLinkRow, 'seed'> & { seed: string | null };
+export type NewChatLink = Omit<ChatLinkRow, 'seed' | 'seedTakenBy'> & { seed: string | null };
 
 /** A seed taken for a new chat's first message, and the runtime it was saved for. */
 export interface TakenSeed {
@@ -92,9 +92,10 @@ export class ChatLinkStore {
    * the seed is either still here or in that message's saved start.
    *
    * @param sessionId - The chat a first message is for.
+   * @param runId - The run that message is saved as.
    * @returns The seed and the runtime it was saved for, or `undefined` when none waits.
    */
-  takeSeed(sessionId: string): TakenSeed | undefined {
+  takeSeed(sessionId: string, runId: string): TakenSeed | undefined {
     // Nested in the caller's transaction it is a savepoint: the read and the
     // clear hold the same write lock, so no other message reads between them.
     return this.db.transaction((tx) => {
@@ -104,23 +105,34 @@ export class ChatLinkStore {
         .where(and(eq(chatLinks.toSessionId, sessionId), isNotNull(chatLinks.seed)))
         .get();
       if (!row?.seed) return undefined;
-      tx.update(chatLinks).set({ seed: null }).where(eq(chatLinks.toSessionId, sessionId)).run();
+      tx.update(chatLinks)
+        .set({ seed: null, seedTakenBy: runId })
+        .where(eq(chatLinks.toSessionId, sessionId))
+        .run();
       return { seedContext: row.seed, runtime: row.runtime };
     });
   }
 
   /**
-   * Put a taken seed back, for a first message cancelled before the chat's
-   * first turn. Only onto the chat's own link, and only while it holds none.
+   * Put a taken seed back, for a first message cancelled before its turn.
+   * Only the run that took it can: a run carrying a seed of its own puts
+   * nothing on the link.
    *
    * @param sessionId - The new chat.
-   * @param seed - The seed its cancelled message carried.
+   * @param runId - The cancelled run.
+   * @param seed - The seed it carried.
    */
-  returnSeed(sessionId: string, seed: string): void {
+  returnSeed(sessionId: string, runId: string, seed: string): void {
     this.db
       .update(chatLinks)
-      .set({ seed: capped(seed) })
-      .where(and(eq(chatLinks.toSessionId, sessionId), isNull(chatLinks.seed)))
+      .set({ seed: capped(seed), seedTakenBy: null })
+      .where(
+        and(
+          eq(chatLinks.toSessionId, sessionId),
+          eq(chatLinks.seedTakenBy, runId),
+          isNull(chatLinks.seed)
+        )
+      )
       .run();
   }
 

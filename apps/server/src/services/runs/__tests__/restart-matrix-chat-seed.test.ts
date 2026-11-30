@@ -84,7 +84,7 @@ describe('a moved chat’s seed', () => {
       now: () => h.now,
       ownerHolds: () => true,
       admission: { admit: () => ({ wait: 'machine_full' }) },
-      takeSeed: (sessionId) => links.takeSeed(sessionId),
+      takeSeed: (sessionId, runId) => links.takeSeed(sessionId, runId),
     });
     const answers = await Promise.all([
       dying.handOver(personSays('first: pick up where it stopped')),
@@ -141,8 +141,8 @@ describe('a moved chat’s seed', () => {
       computer: () => face,
       agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
       admission: { admission: { pausedAgent: () => undefined, machineFull: () => false } },
-      takeSeed: (sessionId) => links.takeSeed(sessionId),
-      returnSeed: (sessionId, seed) => links.returnSeed(sessionId, seed),
+      takeSeed: (sessionId, runId) => links.takeSeed(sessionId, runId),
+      returnSeed: (sessionId, runId, seed) => links.returnSeed(sessionId, runId, seed),
     });
 
     const refused = await record.handOver(personSays('first: while the agent is paused'));
@@ -153,6 +153,31 @@ describe('a moved chat’s seed', () => {
     expect(links.linkTo(h.sessionId)?.seed).toBeNull();
     await vi.waitFor(() => expect(h.answered).toEqual(['second: now it is back']));
     expect(whatTheRuntimeSaw().split('Plant-marker 7731')).toHaveLength(2);
+  });
+});
+
+describe('a seed a run did not take from the link', () => {
+  it('stays off the link when that run is cancelled', async () => {
+    // Purpose: fails if a cancel puts back a seed its run carried of its own.
+    const links = movedHere();
+    const record = createRunRecord(h.db, {
+      epoch: DEAD_EPOCH,
+      now: () => h.now,
+      ownerHolds: () => true,
+      admission: { admit: () => ({ wait: 'machine_full' }) },
+      takeSeed: (sessionId, runId) => links.takeSeed(sessionId, runId),
+      returnSeed: (sessionId, runId, seed) => links.returnSeed(sessionId, runId, seed),
+    });
+    // The first message takes the link's seed and waits for a slot.
+    await record.handOver(personSays('first: waiting for a slot'));
+    expect(links.linkTo(h.sessionId)?.seed).toBeNull();
+    // A second message carries a seed of its own, and is taken back.
+    const own = await record.handOver({
+      ...personSays('second: with its own background'),
+      seedContext: 'A seed of its own, not the link’s.',
+    });
+    expect(record.port.withdraw(own.runId, 'signed_out')).toBe(true);
+    expect(links.linkTo(h.sessionId)?.seed).toBeNull();
   });
 });
 
