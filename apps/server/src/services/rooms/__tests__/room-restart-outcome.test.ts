@@ -93,3 +93,19 @@ describe('a turn DorkOS restarted under, carried on by nothing', () => {
     expect(linesAboutAna(after, room)).toEqual([]);
   });
 });
+
+describe('the one key a turn’s line is written under', () => {
+  it('writes one line for two writers: the second write returns the first', () => {
+    const w = boot(gatedRunner(), { count: 1 });
+    const room = w.rooms[0]!;
+    const body = {
+      text: 'Ana stopped before finishing an answer here.',
+      notice: 'turn_failed' as const,
+    };
+    const first = w.h.service.postNotice(room.id, body, undefined, undefined, 'room-outcome:c1');
+    const second = w.h.service.postNotice(room.id, body, undefined, undefined, 'room-outcome:c1');
+    expect(second.id).toBe(first.id);
+    const notices = w.h.service.listEntries(room.id, w.h.human, { limit: 50 });
+    expect(notices.filter((entry) => entry.kind === 'notice')).toHaveLength(1);
+  });
+});
