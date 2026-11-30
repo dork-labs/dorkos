@@ -10,7 +10,7 @@
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
-import { t6CapabilityDeps } from './capability-wiring/t6-capability-deps.js';
+import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
@@ -85,13 +85,11 @@ import {
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/core/error-reporter.js';
-import { harnessStatusReader } from '../../services/harness/status-read.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
 import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
-import { shapeListDepsFrom } from '../../services/shapes/shape-list-capability.js';
 import {
   projectComputerPlacement,
   projectComputerPlacementById,
@@ -222,18 +220,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
-      // Closing a terminal, wherever one runs (DOR-4978).
-      ...(deps.terminal && {
-        terminalCloseDeps: { destroy: deps.terminal.destroy.bind(deps.terminal) },
-      }),
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
-      // `harness.status` reads where the harness routes are mounted (DOR-4978).
-      ...(deps.harness && {
-        harnessStatusDeps: { read: harnessStatusReader({ dorkHome: deps.harness.dorkHome }) },
-      }),
-      // The installed Shapes, where the marketplace mounted the Shape routes (DOR-4978).
-      ...(deps.shapes && { shapeListDeps: shapeListDepsFrom(deps.shapes) }),
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
@@ -286,7 +274,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
-      ...t6CapabilityDeps(deps), // the claim feed (DOR-4978)
+      // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
+      ...routeDoorDeps(deps),
       // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
       // agent has in the rooms it belongs to. The SAME service instances the
       // REST routes and the trigger dispatcher hold — one set of membership
