@@ -18,7 +18,7 @@ import { registerBrowserScanOpenApi } from '../../browser/profile-scan-openapi.j
 import { registerDiscoveryScanOpenApi } from './discovery-scan-openapi.js';
 import { registerLocalBrowserOpenApi } from '../../session/local-browser/openapi.js';
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
-import { registerRelayAdapterListOpenApi, registerRelayAdapterOpenApi } from './relay-adapters.js';
+import { registerRelayAdapterOpenApi } from './relay-adapters.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
 import { registerMiniAppAccessOpenApi } from '../../connectors/extensions/mini-app-access-openapi.js';
 import {
@@ -57,7 +57,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerDocRouteControlsOpenApi(registry);
   registerConnectorHoldsOpenApi(registry);
   registerRelayAdapterOpenApi(registry);
-  registerRelayAdapterListOpenApi(registry);
   registerConnectorExclusionsOpenApi(registry);
   registerMiniAppAccessOpenApi(registry);
   registerLocalBrowserOpenApi(registry);

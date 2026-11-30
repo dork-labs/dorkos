@@ -66,10 +66,12 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // (C9b-3), +2 for the two trace tools (C9b-4) and +8 for the eight agent directory
         // tools (C9b-5), +3 for the account tools and create_agent (C9b-6) and +6 for the mini
         // app builder tools (C9b-7); none has a default.
-        relevant: 169,
-        ordinary: 157,
-        inSession: 156,
-        external: 124,
+        // +6 relevant/ordinary/inSession and +4 external for the relay messaging and chat route
+        // tools (C9b-8), two of them in session only; none has a default.
+        relevant: 175,
+        ordinary: 163,
+        inSession: 162,
+        external: 128,
         private: 12,
         defaultNodes: 38,
         topDefaultFields: 24,

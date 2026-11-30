@@ -165,7 +165,7 @@ function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | unde
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger'>,
+  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox'>,
   deps: AdmissionDeps
 ): AdmissionVerdict {
   if (!personTyped(run.origin) && deps.pausedAgent(run.agentId, start.cwd, run.sessionId))
@@ -174,7 +174,11 @@ export function admit(
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
   const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
-  const composer = wordsWaitInComposer(run.origin, run.notAfter);
+  const composer = wordsWaitInComposer({
+    origin: run.origin,
+    chatBox: start.chatBox,
+    notAfter: run.notAfter,
+  });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;
   if (room) return room;

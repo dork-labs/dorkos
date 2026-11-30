@@ -830,7 +830,7 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     'apps/server/src/services/core/runtime-registry.ts',
     'apps/server/src/services/workspace/hooks.ts',
     'apps/server/src/services/workspace/room-session-place.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools.ts',
+    'apps/server/src/services/relay/agent-tools/binding-tools.ts',
     'apps/server/src/services/audit/account-ids.ts',
     'apps/server/src/services/heartbeats/beat-chat.ts',
     'apps/server/src/services/session/fleet/auto-handoff.ts',
@@ -845,7 +845,8 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     'apps/server/src/services/core/runtime-registry-cache.ts',
     'apps/server/src/services/workspaces/a.ts',
     'apps/server/src/services/auditing/a.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools-extra.ts',
+    // Its old home, which it left for `services/relay/` (a security path already, C9b).
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/binding-tools.ts',
     'apps/server/src/services/session/history/history-window.ts',
   ]) {
     assert.equal(touchesSecurity([{ filename }], pattern), false, filename);

@@ -46,6 +46,7 @@ export const StartPayloadSchema = z
     room: RoomTurnSchema.omit({ context: true }).optional(),
     roomTrigger: RoomHoldSchema.optional(),
     endIfBusy: StartTurnInputSchema.shape.endIfBusy,
+    chatBox: fields.chatBox,
     content: fields.content.optional(),
   })
   .transform(({ content: _content, ...payload }) => payload);

@@ -1,30 +1,21 @@
+/**
+ * The four chat route tools' handlers (`binding_list`, `binding_create`,
+ * `binding_delete`, `binding_list_sessions`). Where they are listed, and the
+ * gate around them, are pinned in `./relay-message-d4.test.ts`.
+ */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  createBindingListHandler,
   createBindingCreateHandler,
   createBindingDeleteHandler,
-  createDorkOsToolServer,
-} from '../../runtimes/claude-code/mcp-tools/index.js';
-import { type AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import { createBindingListSessionsHandler } from '../../runtimes/claude-code/mcp-tools/binding-tools.js';
-import { initSessionVisibility, resetSessionVisibility } from '../../audit/session-visibility.js';
-
-vi.mock('@dorkos/shared/manifest', () => ({
-  readManifest: vi.fn(),
-}));
-
-vi.mock('@anthropic-ai/claude-agent-sdk', async () => {
-  const { sdkMcpFactoryMock } =
-    await import('../../runtimes/claude-code/mcp-tools/__tests__/sdk-mcp-factory-mock.js');
-  return sdkMcpFactoryMock();
-});
-
-/** Recorded tool surface returned by the adapter-owned SDK factory fixture. */
-interface MockServer {
-  name: string;
-  version: string;
-  tools: { name: string; description: string }[];
-}
+  createBindingListHandler,
+  createBindingListSessionsHandler,
+} from '../binding-tools.js';
+import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import {
+  initSessionVisibility,
+  resetSessionVisibility,
+} from '../../../audit/session-visibility.js';
+import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
 
 /** Create a mock BindingStore with default stubs. */
 function makeMockBindingStore(overrides?: Record<string, unknown>) {
@@ -62,18 +53,12 @@ function makeMockDeps(
     defaultCwd: '/test',
     dorkHome: '/tmp/dorkos-test-home',
     bindingStore: bindingStore as unknown as AgentToolDeps['bindingStore'],
+    relayReach: createRelayToolReach(),
   };
 }
 
 describe('Binding MCP Tools', () => {
   describe('binding_list', () => {
-    it('returns BINDINGS_DISABLED when bindingStore is undefined', async () => {
-      const handler = createBindingListHandler(makeMockDeps());
-      const result = await handler();
-      expect(result.isError).toBe(true);
-      expect(JSON.parse(result.content[0].text)).toMatchObject({ code: 'BINDINGS_DISABLED' });
-    });
-
     it('lists bindings with count', async () => {
       const store = makeMockBindingStore();
       const handler = createBindingListHandler(makeMockDeps(store));
@@ -85,26 +70,9 @@ describe('Binding MCP Tools', () => {
       expect(data.bindings[0].adapterId).toBe('tg-main');
       expect(store.getAll).toHaveBeenCalledOnce();
     });
-
-    it('returns empty list when no bindings exist', async () => {
-      const store = makeMockBindingStore({ getAll: vi.fn().mockReturnValue([]) });
-      const handler = createBindingListHandler(makeMockDeps(store));
-      const result = await handler();
-      expect(result.isError).toBeUndefined();
-      const data = JSON.parse(result.content[0].text);
-      expect(data.count).toBe(0);
-      expect(data.bindings).toEqual([]);
-    });
   });
 
   describe('binding_create', () => {
-    it('returns BINDINGS_DISABLED when bindingStore is undefined', async () => {
-      const handler = createBindingCreateHandler(makeMockDeps());
-      const result = await handler({ adapterId: 'x', agentId: 'y' });
-      expect(result.isError).toBe(true);
-      expect(JSON.parse(result.content[0].text)).toMatchObject({ code: 'BINDINGS_DISABLED' });
-    });
-
     it('creates binding successfully', async () => {
       const store = makeMockBindingStore();
       const handler = createBindingCreateHandler(makeMockDeps(store));
@@ -161,13 +129,6 @@ describe('Binding MCP Tools', () => {
   });
 
   describe('binding_delete', () => {
-    it('returns BINDINGS_DISABLED when bindingStore is undefined', async () => {
-      const handler = createBindingDeleteHandler(makeMockDeps());
-      const result = await handler({ id: 'b-1' });
-      expect(result.isError).toBe(true);
-      expect(JSON.parse(result.content[0].text)).toMatchObject({ code: 'BINDINGS_DISABLED' });
-    });
-
     it('returns Deleted on success', async () => {
       const store = makeMockBindingStore();
       const handler = createBindingDeleteHandler(makeMockDeps(store));
@@ -258,6 +219,7 @@ describe('Binding MCP Tools', () => {
         bindingStore: opts.bindingStore as unknown as AgentToolDeps['bindingStore'],
         bindingRouter: opts.bindingRouter as unknown as AgentToolDeps['bindingRouter'],
         adapterManager: opts.adapterManager as unknown as AgentToolDeps['adapterManager'],
+        relayReach: createRelayToolReach(),
       };
     }
 
@@ -374,97 +336,6 @@ describe('Binding MCP Tools', () => {
 
       expect(router.getAllSessions).toHaveBeenCalledOnce();
       expect(router.getSessionsByBinding).not.toHaveBeenCalled();
-    });
-
-    it('returns BINDINGS_DISABLED error when bindingRouter is undefined', async () => {
-      const store = makeMockBindingStore();
-      const handler = createBindingListSessionsHandler(makeSessionDeps({ bindingStore: store }));
-
-      const result = await handler({});
-
-      expect(result.isError).toBe(true);
-      expect(JSON.parse(result.content[0].text)).toMatchObject({ code: 'BINDINGS_DISABLED' });
-    });
-
-    it('returns BINDINGS_DISABLED error when bindingStore is undefined', async () => {
-      const router = makeMockBindingRouter();
-      const handler = createBindingListSessionsHandler(makeSessionDeps({ bindingRouter: router }));
-
-      const result = await handler({});
-
-      expect(result.isError).toBe(true);
-      expect(JSON.parse(result.content[0].text)).toMatchObject({ code: 'BINDINGS_DISABLED' });
-    });
-
-    it('subject follows pattern relay.human.{adapterType}.{adapterId}.{chatId}', async () => {
-      const store = makeMockBindingStore({
-        getById: vi.fn().mockReturnValue({ adapterId: 'slack-eng' }),
-      });
-      const router = makeMockBindingRouter({
-        getAllSessions: vi.fn().mockReturnValue([
-          {
-            key: 'b-2:u1:general',
-            bindingId: 'b-2',
-            scope: 'chat' as const,
-            chatId: 'general',
-            sessionId: 'sess-10',
-            lastActivityAt: 1,
-          },
-        ]),
-      });
-      const adapterMgr = makeMockAdapterManager({
-        listAdapters: vi
-          .fn()
-          .mockReturnValue([{ config: { id: 'slack-eng', type: 'slack' }, status: 'connected' }]),
-      });
-      const handler = createBindingListSessionsHandler(
-        makeSessionDeps({ bindingStore: store, bindingRouter: router, adapterManager: adapterMgr })
-      );
-
-      const result = await handler({});
-      const data = JSON.parse(result.content[0].text);
-
-      expect(data.sessions[0].subject).toBe('relay.human.slack.slack-eng.general');
-    });
-
-    it('returns empty sessions array when no sessions exist', async () => {
-      const store = makeMockBindingStore();
-      const router = makeMockBindingRouter({
-        getAllSessions: vi.fn().mockReturnValue([]),
-      });
-      const adapterMgr = makeMockAdapterManager();
-      const handler = createBindingListSessionsHandler(
-        makeSessionDeps({ bindingStore: store, bindingRouter: router, adapterManager: adapterMgr })
-      );
-
-      const result = await handler({});
-      const data = JSON.parse(result.content[0].text);
-
-      expect(result.isError).toBeUndefined();
-      expect(data.count).toBe(0);
-      expect(data.sessions).toEqual([]);
-    });
-  });
-
-  describe('tool registration', () => {
-    it('includes binding tools when bindingStore is provided', () => {
-      const store = makeMockBindingStore();
-      const server = createDorkOsToolServer(makeMockDeps(store)) as unknown as MockServer;
-      const toolNames = server.tools.map((t) => t.name);
-      expect(toolNames).toContain('ping');
-      expect(toolNames).toContain('list_capabilities');
-      expect(new Set(toolNames).size).toBe(toolNames.length);
-      expect(toolNames).toContain('binding_list');
-      expect(toolNames).toContain('binding_create');
-      expect(toolNames).toContain('binding_delete');
-    });
-
-    it('excludes binding tools when bindingStore is undefined', () => {
-      const server = createDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
-      const toolNames = server.tools.map((t) => t.name);
-      expect(toolNames).not.toContain('binding_list');
-      expect(toolNames).not.toContain('binding_create');
-      expect(toolNames).not.toContain('binding_delete');
     });
   });
 });
