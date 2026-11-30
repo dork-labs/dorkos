@@ -112,7 +112,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/sources POST /sources/refreshes':
     'Re-reads a source a person already added; adds none.',
   'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',
-  'workspaces POST /ports': 'Reads a workspace’s ports.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -140,8 +139,6 @@ const EXCEPTIONS: Record<string, string> = {
   'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
   'extensions POST /:id/init-server':
     'Starts the server of an extension that is already on; turns nothing on.',
-  'extensions POST /rescans': 'Reloads the extensions that are already on.',
-  'extensions POST /cwd-changed': 'Loads the extensions of the folder the person opened.',
   'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
   'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
   'extensions PUT /:id/settings/:key':
