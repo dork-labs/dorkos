@@ -17,6 +17,10 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'marketplace.check_updates',
   'marketplace.list_held_back',
   'marketplace.list_dev_links',
+  'marketplace.clear_cache',
+  'marketplace.prune_cache',
+  'marketplace.review_held_back',
+  'marketplace.check_files',
   'mcp.list',
   'mcp.add',
   'mcp.import',
@@ -167,5 +171,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'files.delete',
   'files.rename',
   'files.reveal',
+  'config.set_default_agent',
   'templates.list',
 ];

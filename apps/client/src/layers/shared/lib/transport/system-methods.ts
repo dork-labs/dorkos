@@ -613,10 +613,7 @@ export function createSystemMethods(baseUrl: string) {
     // ── Default Agent ─────────────────────────────────────────────────────
 
     async setDefaultAgent(agentName: string): Promise<void> {
-      await fetchJSON<{ success: boolean }>(baseUrl, '/config/agents/defaultAgent', {
-        method: 'PUT',
-        body: JSON.stringify({ value: agentName }),
-      });
+      await api.call('config.set_default_agent', { body: { value: agentName } });
     },
   };
 }

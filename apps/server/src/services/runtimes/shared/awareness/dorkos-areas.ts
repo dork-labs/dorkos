@@ -306,6 +306,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
       // words of their own: no MCP tool, reached through `dorkos call`.
       'cloud.',
+      // The default agent (DOR-4978) rides here too, with no words of its own: no MCP tool,
+      // reached through `dorkos call`.
+      'config.set_default_agent',
     ],
     areas: ['settings', 'permissions'],
   },
