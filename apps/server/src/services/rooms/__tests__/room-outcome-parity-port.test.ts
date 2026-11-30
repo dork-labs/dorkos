@@ -225,6 +225,8 @@ describe('the parity table, through the real turn port (T10a)', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     await idle(w.h);
     expect(w.lines()).toEqual(['turn_failed']);
+    const run = world.record.line.latestFor(w.room.id, w.ana)!;
+    expect(run.endingDetail.cancelledBecause).toBe('expired');
     // The report's gate clears later: the turn the room gave up on never starts.
     world.runtime.isSegmentPending.mockReturnValue(false);
     schedulePump(w.h.store.getRoomSession(w.room.id, w.ana)!);
@@ -268,7 +270,9 @@ describe('the parity table, through the real turn port (T10a)', () => {
       await new Promise((resolve) => setTimeout(resolve, 1_200));
     }
     expect(world.runtime.acquireLock).toHaveBeenCalledTimes(1);
-    expect(world.record.line.latestFor(w.room.id, w.ana)?.status).toBe('cancelled');
+    const run = world.record.line.latestFor(w.room.id, w.ana)!;
+    expect(run.status).toBe('cancelled');
+    expect(run.endingDetail.cancelledBecause).toBe('start_failed');
     expect(w.lines()).toEqual(['turn_failed']);
   }, 10_000);
 

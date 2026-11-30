@@ -15,6 +15,7 @@ import { pausedDuringTurnOf } from '../turn-guards/paused-turn.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { takeContinuation } from './reseat.js';
+import { noteHeard } from './waiting-runs.js';
 
 /**
  * Put one turn's outcome into the room: what it chose to say, or why there is
@@ -97,6 +98,9 @@ export function deliver(
   // A busy chat is the run back in line (T10b): it waits its turn, and the room
   // says nothing unless the wait runs out (`waiting-runs.ts`).
   if (reply.unanswered === 'busy') return reply.unanswered;
+  // The frame speaks for its run from here: an ending heard after it (the room
+  // taking back a turn that never started) writes no second line.
+  if (target.port) noteHeard(self, target.port.runId);
   // A pause that landed mid-turn ends the turn unanswered, as a stop does. The
   // room says it was paused, once per pause, never that it broke (DOR-3178).
   const pausedMidTurn = reply.unanswered === 'failed' ? pausedDuringTurnOf(target.agentPath) : null;
