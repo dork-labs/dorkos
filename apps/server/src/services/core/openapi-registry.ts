@@ -232,15 +232,12 @@ import {
 import {
   ConnectorAuthenticationFlowCreateRequestSchema,
   ConnectorAuthenticationFlowStateSchema,
-  ConnectorProvidersResourceSchema,
   ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
   ConnectorAppActionsQuerySchema,
   ConnectorAppActionsSchema,
   ConnectorLifecycleResultSchema,
   ConnectorReconnectRequestSchema,
-  ConnectorSessionAccessUpdateSchema,
-  ConnectorSessionConnectionsSchema,
 } from '@dorkos/shared/connector-resource-schemas';
 import {
   AgentPermissionsResponseSchema,
@@ -3411,29 +3408,6 @@ const LocalConnectorProgramExecutionRequestSchema = z
   .strict();
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/providers',
-  tags: ['Connectors'],
-  summary: 'List connector provider setup statuses',
-  description:
-    'Reference-free setup state per credential-gated provider: configured/registered booleans, ' +
-    'the custody stance with its plain-language disclosure, and — when a configured provider ' +
-    'refused to register — the honest error text. `appConnections` lists every way set up to ' +
-    'reach apps and names the one new apps use. Never carries a secret or a credential reference.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Provider setup statuses',
-      content: {
-        'application/json': {
-          schema: ConnectorProvidersResourceSchema,
-        },
-      },
-    },
-  },
-});
-
-registry.registerPath({
   method: 'put',
   path: '/api/connectors/providers/{provider}/credential',
   tags: ['Connectors'],
@@ -3611,31 +3585,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
     },
     404: problemResponse('Connection absent or owned by someone else'),
-  },
-});
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Turn one app on or off for one chat',
-  description:
-    'Owner-only. Off hides the app from the chat’s agent in this chat alone. On only undoes Off: the chat gets back the access it had (its own hand-picked access, or else the agent’s account-wide access), and never more. Only apps the agent was given account-wide can be switched; switching to the state the chat is already in changes nothing.',
-  request: {
-    params: z.object({ sessionId: z.string().min(1), connectionId: z.string().min(1) }),
-    body: { content: { 'application/json': { schema: ConnectorSessionAccessUpdateSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The chat’s connector access after the change',
-      content: { 'application/json': { schema: ConnectorSessionConnectionsSchema } },
-    },
-    400: problemResponse('Invalid request body or connection id'),
-    403: problemResponse('Refused: agents and programs cannot make account decisions'),
-    404: problemResponse('Session absent, or the agent was not given that app account-wide'),
-    409: problemResponse(
-      '`other_agent_chat`: turning it on would drop a limit the owner set on this chat for another agent.'
-    ),
   },
 });
 

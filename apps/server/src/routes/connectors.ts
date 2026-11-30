@@ -16,9 +16,10 @@
  *    a connected app while it waits out its cancel window.
  * 7. **Access changes** (`/access-changes`): the person's list of what agents
  *    took away, and Undo.
- * 8. **Mini app access** (`/mini-app-access`): what mini apps wait for and
- *    may read, revoking a yes, and the one page outside the app where a
- *    person gives one (`routes/mini-app-access-page.ts`).
+ * 8. **Mini app access**: the one page outside the app where a person
+ *    gives a mini app a yes (`routes/mini-app-access-page.ts`). The list and
+ *    taking a yes back are capabilities the mount serves
+ *    (`services/connectors/owner-access/`, DOR-4978).
  * 9. **Writes back** (`/connections/:id/writes-back`): the person's switch that lets an agent
  *    that only read an app write back to it without asking (DOR-4794).
  *
@@ -54,10 +55,9 @@ import {
   type ConnectorAccessChangeRouterDeps,
 } from './connector-access-changes.js';
 import {
-  createConnectorMiniAppAccessRoutes,
-  type ConnectorMiniAppAccessRouterDeps,
-} from './connector-mini-app-access.js';
-import { createMiniAppAccessPageRoutes } from './mini-app-access-page.js';
+  createMiniAppAccessPageRoutes,
+  type MiniAppAccessPageRouterDeps,
+} from './mini-app-access-page.js';
 import {
   createConnectorWritesBackRoutes,
   type ConnectorWritesBackRouterDeps,
@@ -83,8 +83,8 @@ export interface ConnectorRoutesDeps {
   holds?: ConnectorHoldRouterDeps;
   /** Agent-made access changes: the person's list and Undo (`/access-changes`). */
   accessChanges?: ConnectorAccessChangeRouterDeps;
-  /** Mini apps' access to connected apps (`/mini-app-access`). */
-  miniAppAccess?: ConnectorMiniAppAccessRouterDeps;
+  /** The page outside the app where a person gives a mini app a yes (`/mini-app-access`). */
+  miniAppAccess?: MiniAppAccessPageRouterDeps;
   /** The monthly spend limit and prices per run (`/spending`, DOR-4204 PR 2). */
   spending?: ConnectorSpendingRouteDeps;
   /** Whether an agent that only read an app may write back to it unasked (DOR-4794). */
@@ -108,9 +108,6 @@ export function createConnectorRoutes(deps: ConnectorRoutesDeps): Hono<ApiEnv> {
   if (deps.accessChanges) app.route('/', createConnectorAccessChangeRoutes(deps.accessChanges));
   if (deps.spending) app.route('/spending', createConnectorSpendingRoutes(deps.spending));
   if (deps.writesBack) app.route('/', createConnectorWritesBackRoutes(deps.writesBack));
-  if (deps.miniAppAccess) {
-    app.route('/', createConnectorMiniAppAccessRoutes(deps.miniAppAccess));
-    app.route('/', createMiniAppAccessPageRoutes(deps.miniAppAccess));
-  }
+  if (deps.miniAppAccess) app.route('/', createMiniAppAccessPageRoutes(deps.miniAppAccess));
   return app;
 }

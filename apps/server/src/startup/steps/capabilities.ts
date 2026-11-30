@@ -126,6 +126,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   connectorOwner: WireCoreStoresResult['connectorOwner'];
   deps: WireMcpTasksAndSkillsResult['deps'];
   connectorRoutes: MountCoreRoutesResult['connectorRoutes'];
+  connectionAccessDeps: MountCoreRoutesResult['connectionAccessDeps'];
   connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   connectorEventSubscriptions: WireConnectorEventsAndApprovalsResult['connectorEventSubscriptions'];
   connectorOwnsAgent: WireConnectorServicesResult['connectorOwnsAgent'];
@@ -171,6 +172,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     connectorOwner,
     deps,
     connectorRoutes,
+    connectionAccessDeps,
     connectorProgramPrincipals,
     connectorEventSubscriptions,
     connectorOwnsAgent,
@@ -265,6 +267,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         refs.connectorAgentRequests,
         managedCloudRefusalCode
       ),
+      // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
+      connectionAccessDeps,
+      providerKeyDeps: connectorRoutes.providers,
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)

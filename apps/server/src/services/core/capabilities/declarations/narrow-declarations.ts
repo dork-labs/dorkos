@@ -54,6 +54,9 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['push.remove_subscription', 'handler-rules'],
   ['errors.report', 'handler-rules'],
   ['workbench.check_port', 'handler-rules'],
+  // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
+  ['connectors.revoke_mini_app_access', 'handler-rules'],
+  ['connectors.set_chat_connection', 'handler-rules'],
 ]);
 
 /**

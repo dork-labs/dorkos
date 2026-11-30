@@ -93,6 +93,8 @@ import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.j
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
+import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
+import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
 import { spacesEnabled } from '../../communities/spaces-config.js';
 import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
@@ -233,6 +235,9 @@ export function composeDorkOsCapabilityRegistry(
       connectionAccountDomain
     );
   }
+  // The owner's access doors and the provider statuses, on `/api/connectors` (DOR-4978).
+  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain);
+  if (deps.providerKeyDeps) domains.push(providerKeyDomain);
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
   if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
@@ -454,6 +459,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createRemoteAccessReadDomain(readRemoteAccessReport),
     turnControlDomain,
     cloudReadDomain,
+    connectionAccessDomain,
+    providerKeyDomain,
     directoryDomain,
     diffDomain,
     workspacesDomain,
@@ -472,6 +479,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
     programDeps: {} as CapabilityDeps['programDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
+    connectionAccessDeps: {} as CapabilityDeps['connectionAccessDeps'],
+    providerKeyDeps: {} as CapabilityDeps['providerKeyDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],

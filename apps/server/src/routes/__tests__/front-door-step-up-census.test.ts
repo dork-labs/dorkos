@@ -94,8 +94,6 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'connector-management POST /reconciliation/previews':
     'Builds a review of current access to read; writes no grant.',
-  'connector-resources PUT /sessions/:sessionId/connections/:connectionId':
-    'Turns an app the chat’s agent already holds on or off for one chat; never more than the agent’s own access.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
     'Removes an event subscription.',
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
@@ -221,7 +219,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'connector-mini-app-access.ts': 'Only revokes a mini app’s account access (N).',
   'extensions-removal.ts':
     'Lists approvals left behind; removing and forgetting are on the mount (N).',
   'extensions-start-work.ts': 'Starts one chat, capped from Wi-Fi; grants nothing lasting (N).',

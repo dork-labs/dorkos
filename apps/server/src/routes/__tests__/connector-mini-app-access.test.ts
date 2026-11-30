@@ -1,7 +1,8 @@
 /**
  * `/api/connectors/mini-app-access` (DOR-3547): only the owner at the app lists
  * or revokes a mini app's access to a connected app, and there is no route
- * here that gives one. Driven through the real `/api` chain.
+ * here that gives one. Both are capabilities on the mount (DOR-4978), behind
+ * the account-decision bar. Driven through the real `/api` chain.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,9 +11,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { initConfigManager } from '../../services/core/config-manager.js';
-import { createConnectorMiniAppAccessRoutes } from '../connector-mini-app-access.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { MiniAppAccess } from '../../services/connectors/extensions/mini-app-access.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  connectionAccessDomain,
+  type ConnectionAccessDeps,
+} from '../../services/connectors/owner-access/owner-access-capabilities.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const target = swappableServer();
@@ -31,16 +35,21 @@ describe('mini app access routes', () => {
     vi.clearAllMocks();
     access.list.mockReturnValue({ waiting: [], allowed: [] });
     access.revoke.mockReturnValue(true);
+    const doors = { miniAppAccess: () => access } as unknown as ConnectionAccessDeps;
     target.mount(
-      honoGroupListener({
-        path: '/api/connectors',
-        routes: createConnectorMiniAppAccessRoutes({
-          access: () => access as unknown as MiniAppAccess,
-          resolveOwner: () => OWNER,
-          loginEnabled: () => false,
-          trustedOrigins: () => ['http://localhost:4242'],
-        }),
-      })
+      honoGroupListener(
+        capabilityGroup(
+          connectionAccessDomain,
+          { connectionAccessDeps: doors },
+          {
+            accountDecision: {
+              resolveOwner: () => OWNER,
+              loginEnabled: () => false,
+              trustedOrigins: () => ['http://localhost:4242'],
+            },
+          }
+        )
+      )
     );
   });
 
@@ -71,7 +80,10 @@ describe('mini app access routes', () => {
     const revoke = await request(target.server)
       .delete('/api/connectors/mini-app-access/approval-a')
       .set(headers);
-    expect([list.status, revoke.status]).not.toContain(200);
+    // A key the gate can't verify is refused there (401), before the bar; the rest at the bar.
+    expect(list.status).not.toBe(200);
+    expect(revoke.status).toBe(list.status);
+    expect(revoke.body.code).toBe(list.body.code);
     expect(access.list).not.toHaveBeenCalled();
     expect(access.revoke).not.toHaveBeenCalled();
   });
@@ -79,7 +91,7 @@ describe('mini app access routes', () => {
   it('has no route that gives a yes', async () => {
     for (const p of ['/api/connectors/mini-app-access', '/api/connectors/mini-app-access/x']) {
       const res = await request(target.server).post(p).send({ decision: 'approve' });
-      expect(res.status).toBe(404);
+      expect([404, 405]).toContain(res.status);
     }
   });
 });

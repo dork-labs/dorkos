@@ -9,6 +9,7 @@ import {
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
 import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
+import type { ConnectionAccessDeps } from '../../services/connectors/owner-access/owner-access-capabilities.js';
 import { ConnectorAuthenticationFlowError } from '../../services/connectors/resources/authentication-flow-service.js';
 import { ConnectorAppActionsError } from '../../services/connectors/resources/app-actions-service.js';
 import { ConnectorOperatorQueryError } from '../../services/connectors/resources/operator-query-service.js';
@@ -28,7 +29,9 @@ const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const fixtureTarget = swappableServer();
 
 /** The hand group and its account doors on the mount (DOR-4978), in the app's order. */
-type Deps = ConnectorResourcesRouterDeps & ConnectionOwnerDeps;
+type Deps = ConnectorResourcesRouterDeps &
+  ConnectionOwnerDeps &
+  Pick<ConnectionAccessDeps, 'sessionAccess'>;
 const groups = (deps: Deps) => withOwnerDoors(createConnectorResourcesRoutes, deps);
 
 // The gate verifies a presented key in every posture (DOR-5313): these are live keys.
@@ -503,7 +506,12 @@ describe('connector resource routes', () => {
       .put('/api/connectors/sessions/session-a/connections/connection-a')
       .send({ on: true })
       .expect(409)
-      .expect((res) => expect(res.body.code).toBe('other_agent_chat'));
+      .expect((res) =>
+        expect(res.body).toMatchObject({
+          code: 'other_agent_chat',
+          detail: 'This chat’s access is set for another agent, so it can’t change here.',
+        })
+      );
   });
 
   it('passes an owned reconnect identity unchanged and keeps foreign accounts hidden', async () => {

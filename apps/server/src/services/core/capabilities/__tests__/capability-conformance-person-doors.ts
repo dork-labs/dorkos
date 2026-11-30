@@ -23,6 +23,8 @@ export const conformancePersonDoorDeps: Pick<
   | 'pushDoorDeps'
   | 'clientErrorDeps'
   | 'portCheckDeps'
+  | 'connectionAccessDeps'
+  | 'providerKeyDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -47,6 +49,18 @@ export const conformancePersonDoorDeps: Pick<
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
   connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
+  // The owner's access doors: behind the same bar, refused before any of these run.
+  connectionAccessDeps: {} as NonNullable<CapabilityDeps['connectionAccessDeps']>,
+  // `/api/connectors/providers`: nothing set up.
+  providerKeyDeps: {
+    bootstrapper: {
+      listStatuses: async () => [],
+      appConnections: async () => ({
+        ways: [],
+        newApps: { status: 'setup_needed', reason: 'nothing_set_up' },
+      }),
+    },
+  },
   // `GET /api/notifications`: an empty Inbox (DOR-4978).
   // Its writes refuse a caller the mount handed no answer about, before these run.
   notificationReadDeps: {

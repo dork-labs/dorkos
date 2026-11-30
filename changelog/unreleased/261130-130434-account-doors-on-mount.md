@@ -1,0 +1,8 @@
+---
+covers:
+  - 'feat(api): who may use your connected apps, and how DorkOS reaches apps, move onto the capability mount'
+---
+
+### Changed
+
+- Seeing what agents gave up in your connected apps, whether agents write back to an app without asking, what mini apps may read, taking a mini app's access back, turning one app on or off for one chat, and the list of ways DorkOS reaches apps all work as before, with the same answers and messages. They now go through the same door as DorkOS's other actions.

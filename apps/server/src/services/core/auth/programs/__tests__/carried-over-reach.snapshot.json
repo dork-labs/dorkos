@@ -15,6 +15,7 @@
   "cloud.offers GET /api/cloud/offers (observe)",
   "cloud.plan GET /api/cloud/plan (observe)",
   "cloud.usage GET /api/cloud/usage (observe)",
+  "connectors.list_providers GET /api/connectors/providers (observe)",
   "debug.auto_mode_stops GET /api/debug/auto-mode-stops (observe)",
   "debug.chat_spine GET /api/debug/sessions/{sessionId} (observe)",
   "diff.baseline GET /api/diff/baseline (observe)",

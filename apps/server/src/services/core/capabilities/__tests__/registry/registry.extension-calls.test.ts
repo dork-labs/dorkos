@@ -176,7 +176,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and six handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and eight handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -189,6 +189,20 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+      [
+        'connectors.revoke_mini_app_access',
+        'handler-rules',
+        'delete',
+        '/api/connectors/mini-app-access/{approvalId}',
+        'person',
+      ],
+      [
+        'connectors.set_chat_connection',
+        'handler-rules',
+        'put',
+        '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
+        'person',
+      ],
       ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
       [
         'heartbeat.choose_triage_credits',

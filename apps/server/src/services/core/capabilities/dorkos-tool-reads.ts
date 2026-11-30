@@ -272,6 +272,15 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.get_connection': 'local',
   'connectors.disconnect_connection': 'local',
   'connectors.pause_connection': 'local',
+  // The owner's access doors and the provider statuses (DOR-4978): agents are refused the doors;
+  // an access change carries the agent's own reason, the rest are switches, ids and statuses.
+  'connectors.list_owner_access_changes': 'outside',
+  'connectors.get_owner_access_change': 'outside',
+  'connectors.get_writes_back': 'local',
+  'connectors.list_mini_app_access': 'local',
+  'connectors.revoke_mini_app_access': 'local',
+  'connectors.set_chat_connection': 'local',
+  'connectors.list_providers': 'local',
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',

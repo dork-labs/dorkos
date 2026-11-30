@@ -1,26 +1,19 @@
 /**
  * OpenAPI entries for leaving one agent out of a connection's every-agent
- * share (DOR-3961), and for the per-app writes-back switch (DOR-4794), projected from the
- * schemas the routes answer with.
+ * share (DOR-3961), Undo of an agent's access change, and turning the per-app writes-back
+ * switch on or off (DOR-4794), projected from the schemas the routes answer with. Reading the
+ * access changes and the switch are capabilities the mount describes (DOR-4978).
  *
  * @module services/connectors/access/exclusions-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  ConnectorAccessChangeListQuerySchema,
-  ConnectorAccessChangeListSchema,
-  ConnectorAccessChangeSchema,
   ConnectorAccessChangeUndoSchema,
   ConnectorWritesBackChangeRequestSchema,
   ConnectorWritesBackChangeSchema,
-  ConnectorWritesBackSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
-import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../../core/openapi/problem-openapi.js';
-
-const notFound = problemResponse(
-  '`not_found`: no such app account here, it belongs to someone else, or no such agent'
-);
+import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
 /**
  * Register the exclusion routes.
@@ -28,44 +21,6 @@ const notFound = problemResponse(
  * @param registry - The server's OpenAPI registry.
  */
 export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/access-changes',
-    tags: ['Connectors'],
-    summary: 'Access changes agents made on your apps',
-    description:
-      "Owner only. Newest first (`createdAt`, then id), with each agent's own one-line reason, " +
-      'a page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only ' +
-      'with the filters it was given under. Show the reason as plain text, attributed to the ' +
-      "agent: it is the agent's words, not DorkOS's.",
-    request: { query: ConnectorAccessChangeListQuerySchema },
-    responses: {
-      500: INTERNAL_ERROR_RESPONSE,
-      400: problemResponse(
-        'A filter or the page size is invalid, or the cursor is not this list’s'
-      ),
-      200: {
-        description: 'One page of the changes',
-        content: { 'application/json': { schema: ConnectorAccessChangeListSchema } },
-      },
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/access-changes/{changeId}',
-    tags: ['Connectors'],
-    summary: "One access change, with the agent's reason",
-    description:
-      'Owner only. What a Needs-you item shows. Show the reason as plain text, attributed to the agent.',
-    request: { params: z.object({ changeId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'The change',
-        content: { 'application/json': { schema: ConnectorAccessChangeSchema } },
-      },
-      404: problemResponse('`not_found`: no such change on your apps'),
-    },
-  });
   registry.registerPath({
     method: 'post',
     path: '/api/connectors/access-changes/{changeId}/reversal',
@@ -83,23 +38,6 @@ export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): v
       },
       404: problemResponse('`not_found`: nothing to undo under that id'),
       412: problemResponse('`precondition_failed`: access changed since'),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/connections/{connectionId}/writes-back',
-    tags: ['Connectors'],
-    summary: 'Whether agents may write back to an app they only read',
-    description:
-      'Owner only. On: an agent whose turn read only this app may make a change back in it ' +
-      'without asking. Deletions, sends and changes in any other app still ask.',
-    request: { params: z.object({ connectionId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'The switch, and when the person confirmed it',
-        content: { 'application/json': { schema: ConnectorWritesBackSchema } },
-      },
-      404: notFound,
     },
   });
   registry.registerPath({

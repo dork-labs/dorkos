@@ -35,6 +35,7 @@ import { SESSION_READ_TOOL_REFUSALS } from '../services/session/reads/session-re
 import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources/owner-refusals.js';
 import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
 import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
+import { CONNECTION_ACCESS_TOOL_REFUSALS } from '../services/connectors/owner-access/owner-access-capabilities.js';
 import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
 import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
@@ -346,6 +347,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...EXTENSION_DOOR_TOOL_REFUSALS,
   // The DorkOS account reads kept the hand routes' codes and sentences (DOR-4978).
   ...CLOUD_READ_TOOL_REFUSALS,
+  // The owner's access doors over connected apps kept theirs too (DOR-4978).
+  ...CONNECTION_ACCESS_TOOL_REFUSALS,
   // The Inbox's read state and the push devices kept the hand routes' code and sentences.
   ...NOTIFICATION_DOOR_TOOL_REFUSALS,
   // The port check kept its own too (DOR-4978).

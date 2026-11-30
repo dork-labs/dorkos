@@ -180,9 +180,20 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   };
   // The monthly spend limit on paid app actions (DOR-4204 PR 2): one meter for the routes, the gate and the broker.
   const connectorSpending = wireConnectorSpending(db, activityService);
-  // The person's access-change list and writes-back switch, bound here so their routes never hold db.
-  const ledger = accessChangeReads(db);
+  // The owner's access doors on the mount (DOR-4978) and the writes-back switch's hand route,
+  // bound here so neither holds db.
   const switchStore = writesBackStore(db);
+  const miniAppAccess = () => miniAppAccessFor(() => refs.extensionManager?.listRecords() ?? []);
+  const connectionAccessDeps = {
+    ledger: accessChangeReads(db),
+    writesBack: switchStore,
+    miniAppAccess,
+    sessionAccess: new ConnectorSessionAccessService({
+      db,
+      query: connectorOperatorQueries,
+      overrides: sessionConnectorAttachmentStore,
+    }),
+  };
   const connectorRoutes: ConnectorRoutesDeps = {
     providers: { bootstrapper: connectorBootstrapper, credentialStore },
     events: {
@@ -207,23 +218,15 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
       actions: connectorAppActions,
-      sessionAccess: new ConnectorSessionAccessService({
-        db,
-        query: connectorOperatorQueries,
-        overrides: sessionConnectorAttachmentStore,
-      }),
       ...connectorOwnerBoundary,
     },
     holds: { holds: connectorHolds },
     spending: { spending: connectorSpending, activity: activityService },
-    accessChanges: { ...connectorOwnerBoundary, narrowing: connectorAccessNarrowing, ledger },
+    accessChanges: { ...connectorOwnerBoundary, narrowing: connectorAccessNarrowing },
     // A person's per-app switch; never reachable by an agent (DOR-4794).
     writesBack: { ...connectorOwnerBoundary, store: switchStore, activity: activityService },
     // Read at request time: the extension manager starts after these routes.
-    miniAppAccess: {
-      access: () => miniAppAccessFor(() => refs.extensionManager?.listRecords() ?? []),
-      ...connectorOwnerBoundary,
-    },
+    miniAppAccess: { access: miniAppAccess, ...connectorOwnerBoundary },
   };
   deps.connectors = connectorRoutes;
   // The account-decision bar and the connector store's 503 for the capabilities
@@ -681,6 +684,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   return {
     connectorOwnerBoundary,
     connectorRoutes,
+    connectionAccessDeps,
     shapeScheduleService,
     permissionService,
     seedPersonSet,

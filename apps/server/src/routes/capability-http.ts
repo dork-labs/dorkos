@@ -152,6 +152,20 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/connections/:connectionId/pause skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
+  // The account bucket's connector doors (DOR-4978) fold the same gate in.
+  ...Object.fromEntries(
+    [
+      'GET /api/connectors/access-changes',
+      'GET /api/connectors/access-changes/:changeId',
+      'GET /api/connectors/connections/:connectionId/writes-back',
+      'GET /api/connectors/mini-app-access',
+      'DELETE /api/connectors/mini-app-access/:approvalId',
+      'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
+    ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
+  ),
+  // The providers group's own gate, and the one in front of every group, folded in the same way.
+  'GET /api/connectors/providers skips ALL /api/connectors/providers/*': CONNECTOR_GATE_FOLDED_IN,
+  'GET /api/connectors/providers skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',

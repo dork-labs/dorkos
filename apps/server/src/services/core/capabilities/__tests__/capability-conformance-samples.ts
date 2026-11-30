@@ -304,6 +304,15 @@ export function conformanceSampleInputs(
     'connectors.get_connection': { connectionId: 'conformance-connection' },
     'connectors.disconnect_connection': { connectionId: 'conformance-connection' },
     'connectors.pause_connection': { connectionId: 'conformance-connection' },
+    // The owner's access doors (DOR-4978): refused before any service runs.
+    'connectors.get_owner_access_change': { changeId: 'conformance-change' },
+    'connectors.get_writes_back': { connectionId: 'conformance-connection' },
+    'connectors.revoke_mini_app_access': { approvalId: 'conformance-approval' },
+    'connectors.set_chat_connection': {
+      sessionId: 'conformance-session',
+      connectionId: 'conformance-connection',
+      on: false,
+    },
     // Behind the person bar: refused before the handler without the mount's pass.
     'extensions.dismiss_approval': {
       id: 'conformance-ext',
