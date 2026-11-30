@@ -39,7 +39,7 @@ export const IDENTITY_PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'mints the caller’s room author, the rooms-store row a handler acts as (ADR 261125-114705, amendment 13)',
     call: 'mintRoomAuthorPass(',
     allowed: {
-      'routes/room-caller.ts':
+      'routes/room-author-pass.ts':
         'roomAuthorPassFor — the HTTP dispatcher’s one minting site, on the room routes’ own ladder, held to agree with context.caller',
       'services/core/capabilities/context/room-author.ts': 'the definition itself',
     },
@@ -50,7 +50,7 @@ export const IDENTITY_PROTECTED_EFFECTS: ProtectedEffect[] = [
     allowed: {
       'routes/capability-dispatch.ts':
         'the HTTP dispatcher, on a capability’s own REST path only, beside the caller it minted',
-      'routes/room-caller.ts': 'the definition itself',
+      'routes/room-author-pass.ts': 'the definition itself',
     },
   },
 ];

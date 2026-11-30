@@ -16,6 +16,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
+import { logger } from '../../lib/logger.js';
 import {
   composeRegistry,
   defineCapability,
@@ -32,7 +33,7 @@ import {
   roomAuthorInstall,
   type CallerKind,
 } from './room-author-harness.js';
-import { roomAuthorPassFor } from '../room-caller.js';
+import { roomAuthorPassFor } from '../room-author-pass.js';
 import { roomAuthorContext } from '../../services/core/capabilities/context/room-author.js';
 import { buildCaller } from '../../services/core/capabilities/context/caller.js';
 import type { RequestFacts } from '../../http/request-facts.js';
@@ -462,6 +463,28 @@ describe('worked out only when asked', () => {
       expect(ladder).toHaveBeenCalledOnce();
     } finally {
       ladder.mockRestore();
+    }
+  });
+});
+
+describe('a fault while working out the author', () => {
+  it('answers 500, logged, never in a room refusal’s words', async () => {
+    const ladder = vi.spyOn(memberDirectory(), 'resolveMember').mockImplementation(() => {
+      throw new Error('the member store is unreadable');
+    });
+    const logged = vi.spyOn(logger, 'error');
+    try {
+      const res = await install.as('person, login on', 'get', '/api/probe/swallow');
+      expect(res.status).toBe(500);
+      expect(res.body.code).toBe('internal_error');
+      expect(JSON.stringify(res.body)).not.toContain('unreadable');
+      expect(logged).toHaveBeenCalledWith(
+        '[capabilities] the room author could not be worked out',
+        expect.anything()
+      );
+    } finally {
+      ladder.mockRestore();
+      logged.mockRestore();
     }
   });
 });

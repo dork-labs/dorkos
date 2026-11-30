@@ -14,8 +14,8 @@
  * `context.caller`:
  *
  * - **One ladder.** Only the HTTP dispatcher mints it, by handing
- *   {@link mintRoomAuthorPass} the room routes' own `resolveCaller`
- *   (`routes/room-caller.ts`), so the member directory's `resolveMember`
+ *   {@link mintRoomAuthorPass} the room routes' own `resolveCaller` ladder
+ *   (`routes/room-author-pass.ts`), so the member directory's `resolveMember`
  *   decides, with no second copy of its rungs.
  * - **Read or write comes from the declaration** (`roomAuthorAccess` on the
  *   capability), never from the handler, the input or the HTTP method. A
@@ -35,6 +35,10 @@
  *
  * A look-alike value built by hand, read off an input or a tool argument is
  * dropped: the registry opens only a pass this module minted.
+ *
+ * It is a bridge, not the target: once the profile and read state key on the
+ * member rather than the rooms-store author (DOR-5536), this value is replaced
+ * by the member the gate already hands a handler.
  *
  * @module services/core/capabilities/context/room-author
  */

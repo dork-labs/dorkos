@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): your name, photo removal, claimed accounts and read positions move onto the capability mount, acting as you'
+  - "fix(api): the room author's pass lives beside the room ladder, and a fault while working it out answers 500"
 ---
 
 ### Changed

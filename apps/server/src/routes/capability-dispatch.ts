@@ -94,7 +94,7 @@ import {
 } from '../services/core/capabilities/context/owner-authority.js';
 import { assessPerson } from '../lib/http/person-bar.js';
 import { callerOfRequest } from './capability-caller.js';
-import { roomAuthorPassFor, roomAuthorRefusal } from './room-caller.js';
+import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';

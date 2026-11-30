@@ -6,7 +6,7 @@ import { DocumentFileSaveCloseBlockedError } from '../services/canvas/doc-channe
  * Its own module because several doors answer for room state and all must refuse
  * the same way: `routes/rooms.ts`, the read-state and profile routes, and the
  * capability mount when a handler's room author refuses (`roomAuthorRefusal` in
- * `routes/room-caller.ts`). A second copy of this table would drift the day a
+ * `routes/room-author-pass.ts`). A second copy of this table would drift the day a
  * code is added, and the drift would show up as one route answering 404 where
  * the other answers 500 for the same request.
  *

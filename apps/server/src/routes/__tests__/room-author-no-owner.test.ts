@@ -19,7 +19,7 @@ import { configManager, initConfigManager } from '../../services/core/config-man
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { roomAuthorContext } from '../../services/core/capabilities/context/room-author.js';
 import type { RequestFacts } from '../../http/request-facts.js';
-import { roomAuthorPassFor } from '../room-caller.js';
+import { roomAuthorPassFor } from '../room-author-pass.js';
 import { env } from '../../env.js';
 import '../../__tests__/wire-member-directory.js';
 
