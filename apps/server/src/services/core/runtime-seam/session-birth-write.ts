@@ -18,19 +18,11 @@ import {
   type SessionBirthAllocation,
 } from '@dorkos/db';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
+import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 
-/** The exact pending source for a newly inserted room seat. */
-export interface RoomSeatBirthWriteContext {
-  kind: 'room-seat';
-  allocationCreatedAt: string;
-  roomId: string;
-  authorId: string;
-  agentPath: string;
-  seatCreatedAt: string;
-  /** Set only after the ordinary HTTP route verifies a person, as a person-chat birth does. */
-  delivery?: 'person-http';
-}
+/** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
+export type RoomSeatBirthWriteContext = RoomSeatSource;
 
 /** Prepared server inputs. These values describe an admitted owner and never grant admission themselves. */
 export type SessionBirthWriteContext = {

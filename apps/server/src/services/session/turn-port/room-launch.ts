@@ -35,11 +35,7 @@ import type { PermissionModeId } from '@dorkos/shared/schemas';
 import type { TurnOrigin, TurnStartRequest } from '@dorkos/shared/turn-port';
 import { ROOMS } from '../../../config/constants.js';
 import { logger } from '../../../lib/logger.js';
-import {
-  SessionBirthWriteError,
-  type RoomSeatBirthWriteContext,
-  type SessionBirthWriteContext,
-} from '../../core/runtime-seam/session-birth-write.js';
+import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import {
   dispatchMessage,
   getOrCreateProjector,
@@ -49,6 +45,7 @@ import {
 } from '../index.js';
 import type { HandOverResult } from './computer-face.js';
 import { prepareTurnLaunch } from './preparers.js';
+import { RequiredLaunchWriteError } from '../launch/prepare-turn-launch.js';
 import { sessionStandsInRoomCopy } from '@dorkos/shared/room-session-copy';
 import { warnIfTurnCannotPost } from './room-launch-guards.js';
 import { forwardRunSessionEvents, holdRunStopper } from './run-events.js';
@@ -65,14 +62,14 @@ export interface RoomLaunchDeps {
       type: string,
       origin: TurnOrigin,
       agentPath: string,
-      birth?: SessionBirthWriteContext
+      birth?: RoomSeatSource
     ): Promise<boolean>;
     forgetUnstartedSession(sessionId: string): Promise<unknown>;
   };
   /** The chat's bound runtime, else its agent's manifest's (`resolveTurnRuntimeType`). */
   runtimeTypeOf(turn: { sessionId: string | null; agentPath: string }): Promise<string>;
   /** The pending birth of the room seat a chat is bound to, when the room minted it. */
-  pendingSeatBirth?(sessionId: string): RoomSeatBirthWriteContext | undefined;
+  pendingSeatBirth?(sessionId: string): RoomSeatSource | undefined;
 }
 
 /**
@@ -288,9 +285,7 @@ export function ownerRow(
           error: err instanceof Error ? err.message : String(err),
         });
         // A seat's pending birth has to reach its first write before the turn runs.
-        if (pending) {
-          throw err instanceof SessionBirthWriteError ? err : new SessionBirthWriteError('write');
-        }
+        if (pending) throw new RequiredLaunchWriteError(err);
       }
     },
     async forget() {
@@ -315,7 +310,7 @@ function seatBirthOf(
   deps: RoomLaunchDeps,
   room: NonNullable<TurnStartRequest['room']>,
   sessionId: string
-): RoomSeatBirthWriteContext | undefined {
+): RoomSeatSource | undefined {
   const seat = deps.pendingSeatBirth?.(sessionId);
   if (!seat || seat.roomId !== room.roomId || seat.authorId !== room.authorId) return undefined;
   // The room's own turn, never a person's HTTP send, and under the turn's own agent.

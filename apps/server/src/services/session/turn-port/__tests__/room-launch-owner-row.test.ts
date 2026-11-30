@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SessionBirthWriteError } from '../../../core/runtime-seam/session-birth-write.js';
+import { RequiredLaunchWriteError } from '../../launch/prepare-turn-launch.js';
 import { ownerRow, type RoomLaunchDeps } from '../room-launch.js';
 
 const origin = { kind: 'room', externalAuthor: false } as const;
@@ -57,7 +57,7 @@ describe("a room turn's owner row and its seat's birth", () => {
     const failing = () => vi.fn().mockRejectedValue(new Error('database is locked'));
 
     await expect(launch(() => seat, failing()).owner.record('seat-chat', true)).rejects.toThrow(
-      SessionBirthWriteError
+      RequiredLaunchWriteError
     );
     await expect(
       launch(() => undefined, failing()).owner.record('seat-chat', true)

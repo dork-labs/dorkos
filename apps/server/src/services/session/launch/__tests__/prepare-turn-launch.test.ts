@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SessionBirthWriteError } from '../../../core/runtime-seam/session-birth-write.js';
-import { runPrepareLaunch } from '../prepare-turn-launch.js';
+import { RequiredLaunchWriteError, runPrepareLaunch } from '../prepare-turn-launch.js';
 
 describe('launch-time room preparation', () => {
   it('rejects launch when the required first write is refused', async () => {
-    const refusal = new SessionBirthWriteError('write');
+    const refusal = new RequiredLaunchWriteError(new Error('database is locked'));
     await expect(
       runPrepareLaunch(async () => {
         throw refusal;
