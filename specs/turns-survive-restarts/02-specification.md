@@ -646,7 +646,7 @@ A room hand-off's source has none of the cancel, unknown or settle hooks, and ga
 
 **What the start carries.** The words, and:
 
-- `protectedWords: true`, saved on the run's start and sent on the request, so the space face, admission and the computer face all read one fact. Where the launch path read `privateReceiptId` it reads this: the words are not put on `turn_start`, no runtime hold is offered, an approval never waits on a person, neither pause cut applies (a pause stops such a turn as it stops any running turn), the start is never the owner's own send, and the line above holds. A protected start is never a composer's start, whatever its origin: `wordsWaitInComposer` answers false for it, so admission checks the chat and the computer face never writes it as a queue row. The space face's rule that refuses a mini app's message to a paused agent does not apply to it: it is saved and waits `paused`.
+- `protectedWords: true`, saved on the run's start and sent on the request, so the space face, admission and the computer face all read one fact. Where the launch path read `privateReceiptId` it reads this: the words are not put on `turn_start`, no runtime hold is offered, an approval never waits on a person, neither pause cut applies (a pause stops such a turn as it stops any running turn), the start is never the owner's own send, and the line above holds. A protected start is never a composer's start, whatever its origin: `wordsWaitInComposer` answers false for it, so admission checks the chat and the computer face never writes it as a queue row. The space face's rule that refuses a mini app's message to a paused agent does not apply to it: it is saved and waits `paused`. **Only the server sets this field**: the acceptance service's save and the upgrade, and nothing else. A start a caller builds (the chat box, `/invoke`, an MCP tool, `session_start`, a mini app, `dorkos call`) cannot carry it: the door it comes through refuses or drops the field, so no caller's start has its words kept off `turn_start` or stops being the owner's own send.
 - The carries the claim answers today: a hand-off's carry and a page's events, as typed fields in a new file, `packages/shared/src/turn-start-carries.ts`.
 - The marks its plan carried (`carriedMarks`), unchanged.
 
@@ -658,7 +658,7 @@ A room hand-off's source has none of the cancel, unknown or settle hooks, and ga
 
 **What a person or an agent can newly see.** Each is named in the build's changelog entry:
 
-- A paused agent holds a protected message as a waiting run (`paused`) and runs it when the pause lifts. Today its turn starts and is refused, and the message is used up.
+- A paused agent holds a protected message as a waiting run (`paused`) and runs it when the pause lifts. Today its turn starts and is refused, and the message is used up. Each held run shows as its own waiting line (DOR-5504), and a person can drop it before or after the pause lifts; a drop cancels the run and its receipt together (5), and its source is told. A held run keeps its `carriedMarks`. It has no `notAfter` of its own: it waits until it runs, a person drops it, or its source ends it (a page's close, a source's own expiry). When the pause lifts the claim makes every check again, so a source whose authority ended while it waited is refused and does not run.
 - A protected start counts toward the launch cap like every start that is not a person's own, and waits `machine_full` at a full machine.
 - A protected start into a busy chat waits `chat_busy`. It no longer holds a place in the chat's queue, so a person's own queued messages run first.
 - A source that cannot be reached is tried again at the time it names, not every second.
@@ -690,6 +690,8 @@ A room hand-off's source has none of the cancel, unknown or settle hooks, and ga
 - A page closed before its claim, after it, and after the line: the run is cancelled, the launch dropped at the line, the running turn left to the page's own rule.
 - A clean stop with a claimed launch short of the line: the receipt is `accepted` at the next boot.
 - The upgrade case, with a receipt that has no run, one whose row is gone and one whose run has ended.
+- A start built by a caller that carries `protectedWords`, through each caller's door: the field is refused or dropped, its words are on `turn_start`, and the owner's own send is still the owner's.
+- A protected run held by a pause shows as a waiting line with its marks; a person drops it before the pause lifts, and another after: each is cancelled with its receipt and never runs.
 - Trust parity for the four sources in F33's form.
 - A search test finds no import of `session/private-messages` under the dispatcher, the launch path or `trigger-turn.ts`.
 
