@@ -563,6 +563,7 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   refs.todoWiring?.stop();
   refs.workQueueWiring?.stop();
   refs.workClaimWiring?.stop();
+  refs.programClaimWiring?.stop();
   heartbeats.stopHeartbeats();
   if (refs.meshCore) {
     refs.meshCore.stopPeriodicReconciliation();

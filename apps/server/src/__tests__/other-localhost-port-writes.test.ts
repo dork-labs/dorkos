@@ -37,13 +37,10 @@ vi.mock('../lib/logger.js', () => ({
 // The write the route makes: stood in for so "nothing was written" is a fact
 // the test can read rather than infer from a status code.
 const captureClientError = vi.fn(async (_body: unknown) => {});
-vi.mock('../services/core/error-reporter.js', () => ({
-  captureClientError: (body: unknown) => captureClientError(body),
-}));
 
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../http/__tests__/composed-listener.js';
+import { composedListener, withCrashReports } from '../http/__tests__/composed-listener.js';
 import { env } from '../env.js';
 
 const fixtureTarget = swappableServer();
@@ -58,7 +55,9 @@ const HOST = `localhost:${PORT}`;
 const OTHER_PORT = PORT + 1357;
 
 beforeAll(() => {
-  fixtureTarget.mount(composedListener(new MainRequestAdmission()));
+  fixtureTarget.mount(
+    composedListener(new MainRequestAdmission(), withCrashReports(captureClientError))
+  );
 });
 
 beforeEach(() => {

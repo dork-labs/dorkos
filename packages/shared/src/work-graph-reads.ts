@@ -12,6 +12,7 @@
  * @module shared/work-graph-reads
  */
 import { z } from 'zod';
+import { parseEntityRef, type EntityRef } from './entity-ref.js';
 
 /** The most chats one page of an agent's chats holds. */
 export const AGENT_CHATS_PAGE_LIMIT = 200;
@@ -161,6 +162,34 @@ export const WorkKindSchema = z.enum(['pr', 'ticket']);
 /** A kind of work. */
 export type WorkKind = z.infer<typeof WorkKindSchema>;
 
+/**
+ * The longest note a claim keeps, a chat's (`work_claim`) and a program's alike:
+ * the one number both claim doors and both services read. The database's CHECKs
+ * on `work_claims.note` and `work_program_claims.note` hold the same number.
+ */
+export const CLAIM_NOTE_MAX_LENGTH = 200;
+
+/**
+ * A ticket or pull request as a person writes it, or `null`: as given, then
+ * upper-cased, so `dor-1234` and `pr #42` read as `DOR-1234` and `PR #42`.
+ * Every spelling `parseEntityRef` reads is taken (`owner/repo#42`, a GitHub or
+ * Linear URL); anything else is `null`. One reading for every door that takes
+ * a work item's `ref`: `work_item_chats` (DOR-4972) and a program's claim
+ * (DOR-5463).
+ *
+ * @param raw - The ref as sent.
+ */
+export function parseWorkItemRef(raw: string): EntityRef<WorkKind> | null {
+  const text = raw.trim();
+  for (const spelling of [text, text.toUpperCase()]) {
+    const parsed = parseEntityRef(spelling);
+    if (parsed.ok && (parsed.value.kind === 'ticket' || parsed.value.kind === 'pr')) {
+      return { kind: parsed.value.kind, id: parsed.value.id };
+    }
+  }
+  return null;
+}
+
 /** One link from a chat to an item of work. */
 export const WorkItemLinkSchema = z.union([
   z.object({
@@ -220,11 +249,18 @@ export const ClaimSpanEndSchema = z.enum(['released', 'lapsed', 'handed-over', '
 /** How a claim's span ended. */
 export type ClaimSpanEnd = z.infer<typeof ClaimSpanEndSchema>;
 
-/** One span of time a chat held a claim on a ticket or pull request (DOR-4972). */
+/**
+ * One span of time a chat or a program held a claim on a ticket or pull
+ * request (DOR-4972, DOR-5463). A chat's span a reader may read names the
+ * chat; a program's span only the owner reads, with the program's name and
+ * what it said it is doing. Every other span is the private one: its days.
+ */
 export const WorkItemSpanSchema = z.union([
   z.object({
     /** Always `claims`: the span of a claim. */
     relation: z.literal('claims'),
+    /** A chat held it. */
+    holder: z.literal('chat'),
     /** The chat, by the id it has now. */
     chatId: z.string(),
     /**
@@ -245,9 +281,32 @@ export const WorkItemSpanSchema = z.union([
     /** How it ended, or null while the chat holds it. Never names another chat. */
     endedBy: ClaimSpanEndSchema.nullable(),
   }),
+  z.object({
+    /** Always `claims`: the span of a claim. */
+    relation: z.literal('claims'),
+    /** A program held it. Only the owner reads such a span; anyone else gets the private one. */
+    holder: z.literal('program'),
+    /**
+     * The program, as its owner named it. `name` is null and `removed` true once
+     * its key is gone: the span stays, held by a removed program.
+     */
+    program: z.object({ name: z.string().nullable(), removed: z.boolean() }),
+    /** What the program said it is doing, while it still holds the claim; otherwise null. */
+    note: z.string().nullable(),
+    /** When the program claimed it (ISO 8601). */
+    claimedAt: z.string(),
+    /** The day it began (`YYYY-MM-DD`). */
+    startDay: z.string(),
+    /** When the claim ended (ISO 8601), or null while the program holds it. */
+    endedAt: z.string().nullable(),
+    /** The day it ended (`YYYY-MM-DD`), or null while the program holds it. */
+    endDay: z.string().nullable(),
+    /** How it ended, or null while the program holds it. */
+    endedBy: ClaimSpanEndSchema.nullable(),
+  }),
   z
     .object({
-      /** Always `claims`: a span of a chat the reader may not read. */
+      /** Always `claims`: a span of a chat or program the reader may not read. */
       relation: z.literal('claims'),
       /** The day it began (`YYYY-MM-DD`), never finer. */
       startDay: z.string(),
@@ -261,10 +320,10 @@ export const WorkItemSpanSchema = z.union([
 export type WorkItemSpan = z.infer<typeof WorkItemSpanSchema>;
 
 /**
- * One page of the chats that claimed a ticket or pull request, and when.
- * Spans list by the day they began, oldest first. Within a day: the spans of
- * chats the reader may read, by `claimedAt` then `chatId`; then the spans of
- * chats the reader may not read, by the day they ended, open last.
+ * One page of the chats and programs that claimed a ticket or pull request,
+ * and when. Spans list by the day they began, oldest first. Within a day: the
+ * spans the reader may read, by `claimedAt` then holder; then the spans the
+ * reader may not read, by the day they ended, open last.
  * Those private spans carry days only, and two with the same days read as
  * one, so their place says no finer time. Spans start and end between pages,
  * so a span can repeat or be missed while paging.

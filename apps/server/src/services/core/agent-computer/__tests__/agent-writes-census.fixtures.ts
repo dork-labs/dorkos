@@ -111,9 +111,19 @@ export const PROGRAMS_REFUSED: RefusedGroup = [
   ['POST /api/programs', 'PATCH /api/programs/:programId', 'DELETE /api/programs/:programId'],
 ];
 
+/**
+ * A program's claims on work (DOR-5463): only a program, by its own key, passes their bar, and an
+ * agent computer admits its agents alone. Agents claim through their chats (`work_claim`, /mcp).
+ */
+export const PROGRAM_CLAIMS_REFUSED: RefusedGroup = [
+  'a program’s claims on work, by its own key; an agent computer admits only its agents, which claim with work_claim',
+  ['POST /api/program-claims', 'DELETE /api/program-claims'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
   FILE_BROWSER_REFUSED,
   PROGRAMS_REFUSED,
+  PROGRAM_CLAIMS_REFUSED,
 ];

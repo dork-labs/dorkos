@@ -9,6 +9,8 @@ import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import { chatRefMarkdownLink } from '@dorkos/shared/session-link';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
+import { parseClaimKey } from '@dorkos/shared/entity-ref';
+import { otherLiveHolders } from './claim-others.js';
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
 import { chatTitleOf, maySeeChat } from '../chat-messages/chat-message-wiring.js';
 import { onProjectorStatusChange } from '../session-state-projector.js';
@@ -37,6 +39,8 @@ export function wireWorkClaims(deps: {
   maySeeChat?: typeof maySeeChat;
   chatTitleOf?: typeof chatTitleOf;
   onStatusChange?: typeof onProjectorStatusChange;
+  /** Which programs' keys still work, so a claim names the programs that hold it too (DOR-5463). */
+  liveKeys?: (keyIds: readonly string[]) => ReadonlySet<string>;
 }): WorkClaimWiring {
   const maySee = deps.maySeeChat ?? maySeeChat;
   const titleOf = deps.chatTitleOf ?? chatTitleOf;
@@ -58,6 +62,16 @@ export function wireWorkClaims(deps: {
         const raw = await titleOf(sessionId);
         const title = raw ? (sanitizeIdentity(raw) ?? null) : null;
         return { title, link: chatRefMarkdownLink(sessionId, title), private: false };
+      },
+      // Who else holds a ticket or PR, across claim spaces, as private spans (DOR-5463).
+      othersOf: (agentId, key) => {
+        const item = parseClaimKey(key);
+        if (!item.ok) return [];
+        return otherLiveHolders(
+          { db: deps.db, now: Date.now(), liveKeys: deps.liveKeys ?? (() => new Set()) },
+          item.value,
+          { agentId }
+        );
       },
     },
     stop: () => {

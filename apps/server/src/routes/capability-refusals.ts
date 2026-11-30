@@ -22,6 +22,7 @@ import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
+import { PROGRAM_CLAIM_TOOL_REFUSALS } from '../services/session/claims/program-claim-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
 import { SESSION_RELAY_TOOL_REFUSALS } from '../services/core/session-relay-doors/session-relay-refusals.js';
 import { MARKETPLACE_TOOL_REFUSALS } from '../services/marketplace/doors/marketplace-refusals.js';
@@ -34,6 +35,8 @@ import { SESSION_READ_TOOL_REFUSALS } from '../services/session/reads/session-re
 import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources/owner-refusals.js';
 import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
 import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
+import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
+import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
 import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
 import {
@@ -320,6 +323,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...MESH_TOOL_REFUSALS,
   // The owner's programs (DOR-5313).
   ...PROGRAM_TOOL_REFUSALS,
+  ...PROGRAM_CLAIM_TOOL_REFUSALS,
   // One agent's reads on `/api/agents/*` kept the hand routes' codes and sentences (DOR-4978).
   PERMISSIONS_UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
@@ -343,6 +347,10 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...EXTENSION_DOOR_TOOL_REFUSALS,
   // The DorkOS account reads kept the hand routes' codes and sentences (DOR-4978).
   ...CLOUD_READ_TOOL_REFUSALS,
+  // The Inbox's read state and the push devices kept the hand routes' code and sentences.
+  ...NOTIFICATION_DOOR_TOOL_REFUSALS,
+  // The port check kept its own too (DOR-4978).
+  ...PORT_CHECK_TOOL_REFUSALS,
   // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
   ...RELAY_SETUP_TOOL_REFUSALS,
   // The default agent kept its hand route's code and sentence (DOR-4978).

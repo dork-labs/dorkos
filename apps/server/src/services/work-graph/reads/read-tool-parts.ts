@@ -14,6 +14,9 @@ import {
 import type { CapabilityInvocationContext } from '../../core/capabilities/index.js';
 import type { AuditReader } from '../../audit/visibility.js';
 import type { Db } from '@dorkos/db';
+import type { EntityRef } from '@dorkos/shared/entity-ref';
+import type { WorkKind } from '@dorkos/shared/work-graph-reads';
+import type { ProgramFacts } from './work-item-chats.js';
 import { getWorkGraphDb, getWorkLinkStore, type WorkLinkStore } from '../index.js';
 
 /** The audit deps a read takes its reader and roster from. */
@@ -45,6 +48,16 @@ export interface WorkGraphReadPorts {
    * read as the owner for a caller nobody named asks this (DOR-4972).
    */
   namesPerson: (context?: CapabilityInvocationContext) => boolean;
+  /**
+   * What the owner reads of the programs that held spans on one item (DOR-5463):
+   * each program's name, from the key table, and its note while it holds the
+   * claim. A key that is gone is absent from the answer.
+   */
+  programFacts: (
+    db: Db,
+    ref: EntityRef<WorkKind>,
+    keyIds: readonly string[]
+  ) => ReadonlyMap<string, ProgramFacts>;
 }
 
 /**

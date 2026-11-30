@@ -68,6 +68,10 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'extensions.list',
   'extensions.list_approval_sets',
   'notifications.list',
+  'notifications.mark_all_read',
+  'notifications.mark_read',
+  'push.save_subscription',
+  'push.remove_subscription',
   'session-relay.status',
   'session-relay.presence',
   'session-relay.devices',
@@ -106,6 +110,10 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'mesh.deny_folder',
   'mesh.clear_denial',
   'mesh.set_access_rule',
+  // A program's claims on work, behind the program bar (DOR-5463).
+  'work-claims.create_program_claim',
+  'work-claims.delete_program_claim',
+  'work-claims.list_program_claims',
   'audit.verify',
   'audit.query',
   'audit.get',
@@ -178,4 +186,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'files.reveal',
   'config.set_default_agent',
   'templates.list',
+  'errors.report',
+  'workbench.check_port',
 ];

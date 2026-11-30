@@ -19,7 +19,11 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apikey, createDb, credentialMarks, eq, runMigrations, user, type Db } from '@dorkos/db';
 
-import { decideSessionGate, TEST_SERVICES_WITH_OWN_BEARERS } from '../session-gate.js';
+import {
+  decideSessionGate,
+  onProgramKeyVerified,
+  TEST_SERVICES_WITH_OWN_BEARERS,
+} from '../session-gate.js';
 import { initAuth, isBetterAuthKeyRefusal } from '../index.js';
 import { seedLegacyMcpApiKey } from '../seed-legacy-mcp-key.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
@@ -372,6 +376,24 @@ describe('two Authorization headers on the wire', () => {
   it('are refused, though one of them alone passes', async () => {
     expect(await send(`Bearer ${keys.good}`)).toBe(404);
     expect(await send([`Bearer ${keys.good}`, `Bearer ${keys.good}`])).toBe(401);
+  });
+});
+
+// A program's claims stay alive only on its own calls (DOR-5463): the `context.caller` rule.
+describe('a program call that keeps its claims alive', () => {
+  it('is heard only for the program’s own call, never an agent’s, a retry’s or a peer’s', async () => {
+    const heard: string[] = [];
+    const stop = onProgramKeyVerified((keyId) => heard.push(keyId));
+    try {
+      const key = { authorization: `Bearer ${keys.good}` };
+      expect((await gate(key)).allowed).toBe(true);
+      expect((await gate({ ...key, 'x-dorkos-agent': 'made-up-agent-token' })).allowed).toBe(true);
+      expect((await gate({ ...key, 'x-dorkos-approval': 'approval-1' })).allowed).toBe(true);
+      expect((await gate({ authorization: `Bearer ${LEGACY_KEY}` })).allowed).toBe(true);
+      expect(heard).toEqual([keyIds.good]);
+    } finally {
+      stop();
+    }
   });
 });
 
