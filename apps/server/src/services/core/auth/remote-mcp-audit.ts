@@ -76,6 +76,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * When a key last opened a remote MCP session, from the persistent audit rows
+ * (DOR-4206): the one source the key list and the programs list both read.
+ *
+ * @param keyId - The key's record id.
+ * @returns The newest remote session's time, or `null` for none (or no trail).
+ */
+export function lastRemoteMcpUseAt(keyId: string): string | null {
+  const last = auditTrail()?.log.query(
+    { targetId: credentialRef('api-key', keyId).idHash, action: REMOTE_SESSION_ACTION, limit: 1 },
+    OWNER_READER
+  ).events[0];
+  return last?.at ?? null;
+}
+
+/**
  * Add `lastUsedRemotelyAt` to Better Auth's already-authorized key list. Only
  * IDs returned by that handler are looked up; its auth, pagination and other
  * fields stay authoritative. Derive timestamps from the persistent audit rows
@@ -92,14 +107,6 @@ export async function annotateRemoteMcpKeyList(response: Response): Promise<Resp
   const trail = auditTrail();
   const apiKeys = body.apiKeys.map((key: unknown) => {
     if (!isRecord(key) || typeof key.id !== 'string') return key;
-    const last = trail?.log.query(
-      {
-        targetId: credentialRef('api-key', key.id).idHash,
-        action: REMOTE_SESSION_ACTION,
-        limit: 1,
-      },
-      OWNER_READER
-    ).events[0];
     const made = trail?.log.query(
       {
         targetId: credentialRef('api-key', key.id).idHash,
@@ -110,7 +117,7 @@ export async function annotateRemoteMcpKeyList(response: Response): Promise<Resp
     ).events[0];
     return {
       ...key,
-      lastUsedRemotelyAt: last?.at ?? null,
+      lastUsedRemotelyAt: lastRemoteMcpUseAt(key.id),
       createdFrom: made ? `${describeUserAgent(made.source?.userAgent)} over Remote Access` : null,
     };
   });

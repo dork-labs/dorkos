@@ -263,13 +263,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
-    // Stays hand-written: the generated body makes the defaulted fields (`label`,
-    // `enabled`, `roomId` and more) required, where the route lets them out (DOR-5473).
-    createBinding(input: CreateBindingRequest): Promise<AdapterBinding> {
-      return fetchJSON<{ binding: AdapterBinding }>(baseUrl, '/relay/bindings', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }).then((r) => r.binding);
+    async createBinding(input: CreateBindingRequest): Promise<AdapterBinding> {
+      const answer = await api.call('relay.createBindings', { body: input });
+      return (answer as { binding: AdapterBinding }).binding;
     },
 
     // Stays hand-written: `DELETE /api/relay/bindings/{id}` has no operationId (DOR-5473).

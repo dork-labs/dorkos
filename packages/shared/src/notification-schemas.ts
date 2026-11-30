@@ -220,6 +220,11 @@ export const NOTIFICATION_KINDS = [
    */
   'agent.folder_rules_too_long',
   /**
+   * Programs (API keys) from before programs existed still reach all chats at
+   * the lowest level (DOR-5313). One standing notice, closed once each is set.
+   */
+  'program.carried_over',
+  /**
    * A Claude account folder holds a sign-in DorkOS has not seen there before,
    * or a different one than it had (DOR-3245). Nothing pauses: DorkOS just
    * stops picking that folder on its own until the person confirms it.

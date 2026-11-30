@@ -43,7 +43,7 @@ import { test, expect } from '../../fixtures';
 
 const OWNER_EMAIL = 'owner@e2e.dorkos.local';
 const OWNER_PASSWORD = 'e2e-owner-pw-123';
-const API_KEY_NAME = 'e2e-laptop-cli';
+const PROGRAM_NAME = 'e2e-laptop-cli';
 
 // eslint-disable-next-line no-restricted-syntax -- e2e has no env.ts; opt-in gate for a state-mutating suite
 const RUN_AUTH_E2E = !!process.env.DORKOS_E2E_AUTH;
@@ -95,7 +95,7 @@ test.describe('Auth — local login lifecycle @auth', () => {
     await expect(authPage.loginHeading).toBeHidden();
   });
 
-  test('a created API key shows in the list and survives a reload', async ({
+  test('a program made in Settings shows in the list and survives a reload', async ({
     basePage,
     authPage,
   }) => {
@@ -104,17 +104,17 @@ test.describe('Auth — local login lifecycle @auth', () => {
     await basePage.waitForAppReady();
 
     await authPage.openLoginSecurityTab();
-    await expect(authPage.apiKeysHeading).toBeVisible();
-    await authPage.createApiKey(API_KEY_NAME);
+    await expect(authPage.programsHeading).toBeVisible();
+    await authPage.createProgram(PROGRAM_NAME, OWNER_PASSWORD);
 
-    // The row is the proof the key was persisted AND read back: the list is a
-    // fresh `GET /api/auth/api-key/list`, not the create response.
-    await expect(authPage.apiKeyRow(API_KEY_NAME)).toBeVisible();
+    // The row is the proof the program was persisted AND read back: the list is a
+    // fresh `GET /api/programs`, not the create response.
+    await expect(authPage.programRow(PROGRAM_NAME)).toBeVisible();
 
     await basePage.page.reload();
     await basePage.waitForAppReady();
     await authPage.openLoginSecurityTab();
-    await expect(authPage.apiKeyRow(API_KEY_NAME)).toBeVisible();
+    await expect(authPage.programRow(PROGRAM_NAME)).toBeVisible();
   });
 
   test('sign out returns to the login screen; sign in restores access', async ({
@@ -146,7 +146,7 @@ test.describe('Auth — local login lifecycle @auth', () => {
     // …and the keys stay reachable, because turning login off does not revoke
     // them: `/mcp` still accepts every one, so a list that vanished with the
     // flag left live credentials nobody could see or revoke (DOR-1885).
-    await expect(authPage.apiKeyRow(API_KEY_NAME)).toBeVisible();
+    await expect(authPage.programRow(PROGRAM_NAME)).toBeVisible();
     await expect(
       authPage.settingsDialog.getByText(/keys still work with login off/i)
     ).toBeVisible();

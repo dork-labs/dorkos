@@ -71,6 +71,10 @@ import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabi
 import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import {
+  agentsCreateAgentToolsDomain,
+  runtimesAccountToolsDomain,
+} from '../operator/agent-tools/account-agent-capabilities.js';
+import {
   CAPABILITY_SERVICES,
   type CapabilityService,
 } from '../capabilities/declarations/requires.js';
@@ -284,6 +288,8 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
   // service; with no registry (a failed start) each answers that the directory is off.
   domains.push(meshAgentToolsDomain);
+  // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired.
+  domains.push(runtimesAccountToolsDomain, agentsCreateAgentToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -356,6 +362,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySettingsAgentToolsDomain,
     relayTraceAgentToolsDomain,
     meshAgentToolsDomain,
+    runtimesAccountToolsDomain,
+    agentsCreateAgentToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
     connectorDomain,
