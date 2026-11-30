@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import type { ExtensionManifest, ExtensionRecord } from '@dorkos/extension-api';
 import { configManager, initConfigManager } from '../../core/config-manager.js';
-import { createListExtensionsHandler } from '../../runtimes/claude-code/mcp-tools/extension-tools.js';
+import { createListExtensionsHandler } from '../builder-tools/builder-tools.js';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { ExtensionManager } from '../extension-manager.js';
 

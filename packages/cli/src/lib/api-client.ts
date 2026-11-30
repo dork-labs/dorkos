@@ -253,7 +253,7 @@ const LOGIN_GATE_CODES = new Set(['AUTH_REQUIRED', 'unauthenticated']);
  */
 function buildUnauthorizedMessage(presentedKey: boolean): string {
   const where =
-    'Create one in DorkOS under Settings → Login & security → API keys, then either ' +
+    'Create one in DorkOS under Settings → Login & security → Programs, then either ' +
     `set ${API_KEY_ENV_VAR}=<your key> or save the key in ${apiKeyFilePath()} ` +
     '(and run `chmod 600` on it).';
   if (presentedKey) {

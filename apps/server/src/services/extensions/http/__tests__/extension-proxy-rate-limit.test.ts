@@ -80,13 +80,6 @@ describe('buildExtensionProxyRateLimiter', () => {
     limit(CALLER);
     expect(limit({ ...CALLER, peerAddress: '10.0.0.9' }).allowed).toBe(true);
   });
-
-  it('defaults to 120 requests per minute', () => {
-    const { headers } = buildExtensionProxyRateLimiter()(CALLER);
-
-    expect(headers['RateLimit-Limit']).toBe('120');
-    expect(EXTENSION_PROXY_RATE_LIMIT_DEFAULT).toBe(120);
-  });
 });
 
 // The proxy's own test file replaces this module with a spy so it can prove

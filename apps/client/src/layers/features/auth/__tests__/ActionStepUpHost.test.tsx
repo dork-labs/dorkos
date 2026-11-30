@@ -83,8 +83,8 @@ async function confirmWith(password: string): Promise<void> {
 
 describe('ActionStepUpHost', () => {
   it.each([
-    ['api-key.create', 'Create key'],
-    ['api-key.update', 'Save key'],
+    ['api-key.create', 'Make program'],
+    ['api-key.update', 'Save program'],
     ['devices.sign-out-one', 'Sign it out'],
     ['devices.sign-out-others', 'Sign out others'],
     ['devices.sign-out-all', 'Sign out everywhere'],

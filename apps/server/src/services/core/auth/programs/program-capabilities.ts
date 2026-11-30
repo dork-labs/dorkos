@@ -34,7 +34,9 @@ import {
   ProgramViewSchema,
   PROGRAM_LEVELS,
   PROGRAM_NAME_MAX,
+  programGains,
   programLevelName,
+  type ProgramGain,
   type ProgramLevel,
   type ProgramUpdateInput,
   type ProgramView,
@@ -94,13 +96,17 @@ export interface ProgramDeps {
   readonly removeKey: (keyId: string) => void;
   /** Records one audit event in the request's scope: the person who made the change. */
   readonly audit: (input: RecordAuditInput) => void;
+  /** Called after a program changes or goes, to raise or close the owner's carried-over notice. */
+  readonly onChange?: () => void;
+  /** When a remote tool last used a key over MCP, from the audit trail (DOR-4206). */
+  readonly lastRemoteUse?: (keyId: string) => string | null;
 }
 
 /** What the person bar's refusals say on these doors. */
 const PERSON_COPY = {
   code: 'person_only',
   subject: 'programs',
-  agent: 'Agents can’t manage programs. Only a person can.',
+  agent: 'Agents can’t manage programs. Programs are managed in the app, in Settings.',
 } as const;
 
 /** The person-only door every program capability takes. */
@@ -150,31 +156,6 @@ function effective(level: ProgramLevel | null): ProgramLevel {
   return level ?? LOWEST;
 }
 
-/** One thing a change gives a program that it doesn't have now. */
-type Gain = 'level' | 'wordsTrusted' | 'reach';
-
-/**
- * What a change gives a program that it doesn't have, decided from the stored
- * program alone: a looser level, Trust its words turned on, or a reach widened
- * from its own conversations to all chats. The one list both the hold and the
- * sheet read, so what is held and what the sheet names can't drift apart.
- *
- * @param stored - The program as stored now.
- * @param change - The change asked for.
- */
-function gainsOf(stored: StoredProgram, change: ProgramChange): Gain[] {
-  const gains: Gain[] = [];
-  if (
-    change.level !== undefined &&
-    !isNoLooserThan(effective(stored.level), effective(change.level))
-  ) {
-    gains.push('level');
-  }
-  if (change.wordsTrusted === true && !stored.wordsTrusted) gains.push('wordsTrusted');
-  if (change.reach === 'all' && stored.reach === 'own') gains.push('reach');
-  return gains;
-}
-
 /**
  * Whether a change gives a program more than it has: any one gain is enough,
  * so a change that lowers one thing and raises another gives more.
@@ -183,7 +164,7 @@ function gainsOf(stored: StoredProgram, change: ProgramChange): Gain[] {
  * @param change - The change asked for.
  */
 export function givesMore(stored: StoredProgram, change: ProgramChange): boolean {
-  return gainsOf(stored, change).length > 0;
+  return programGains(stored, change).length > 0;
 }
 
 /** Whether a change would raise the command line's saved key or trust its words. */
@@ -258,7 +239,7 @@ function sheetNotes(change: ProgramChange): string[] {
 }
 
 /** What each gain lets a program do, as the sheet's line says it. */
-function gainText(gain: Gain, change: ProgramChange): string {
+function gainText(gain: ProgramGain, change: ProgramChange): string {
   if (gain === 'level')
     return `work at the ${programLevelName(effective(change.level ?? null))} level`;
   return gain === 'wordsTrusted' ? 'count its messages as yours' : 'read every chat';
@@ -272,7 +253,7 @@ function gainText(gain: Gain, change: ProgramChange): string {
  * @param change - The change asked for.
  */
 function updateReason(stored: StoredProgram, change: ProgramChange): string {
-  const gains = gainsOf(stored, change);
+  const gains = programGains(stored, change);
   const name = shownName(stored.name);
   return gains.length === 1
     ? `Let ${name} ${gainText(gains[0]!, change)}.`
@@ -384,7 +365,10 @@ export const listProgramsCapability = defineCapability({
     );
     const savedKeyId = await programs.savedKey.id();
     return {
-      programs: page.items.map((program) => viewOf(program, savedKeyId)),
+      programs: page.items.map((program) => ({
+        ...viewOf(program, savedKeyId),
+        lastUsedRemotelyAt: programs.lastRemoteUse?.(program.programId) ?? null,
+      })),
       nextCursor: page.nextCursor,
     };
   },
@@ -465,6 +449,7 @@ export const updateProgramCapability = defineCapability({
       change: auditChange(stored, change),
       summary: `Changed the program ${shownName(updated.name)}`,
     });
+    if (change.reach !== undefined) programs.onChange?.();
     return viewOf(updated, savedKeyId);
   },
 });
@@ -497,6 +482,7 @@ export const revokeProgramCapability = defineCapability({
       outcome: 'ok',
       summary: `Revoked the program ${shownName(stored.name)}`,
     });
+    programs.onChange?.();
   },
 });
 

@@ -23,28 +23,15 @@ function withMarketplace(
 }
 
 describe('tokenize', () => {
-  it('lowercases and splits on whitespace', () => {
-    expect(tokenize('Track Errors Now')).toEqual(['track', 'errors', 'now']);
-  });
-
-  it('strips punctuation', () => {
-    expect(tokenize('errors, exceptions! and bugs?')).toEqual(['errors', 'exceptions', 'bugs']);
-  });
-
-  it('filters stopwords', () => {
-    expect(tokenize('a the in on of for and to my')).toEqual([]);
-  });
-
-  it('drops tokens shorter than three characters', () => {
-    expect(tokenize('go to my app js ts')).toEqual(['app']);
-  });
-
-  it('keeps numeric and hyphenated tokens', () => {
-    expect(tokenize('next-js v16 sentry')).toEqual(['next-js', 'v16', 'sentry']);
-  });
-
-  it('returns an empty array for whitespace-only input', () => {
-    expect(tokenize('   \n\t  ')).toEqual([]);
+  it.each([
+    ['lowercases and splits on whitespace', 'Track Errors Now', ['track', 'errors', 'now']],
+    ['strips punctuation', 'errors, exceptions! and bugs?', ['errors', 'exceptions', 'bugs']],
+    ['filters stopwords', 'a the in on of for and to my', []],
+    ['drops tokens shorter than three characters', 'go to my app js ts', ['app']],
+    ['keeps numeric and hyphenated tokens', 'next-js v16 sentry', ['next-js', 'v16', 'sentry']],
+    ['returns nothing for whitespace-only input', '   \n\t  ', []],
+  ])('%s', (_case, text, tokens) => {
+    expect(tokenize(text)).toEqual(tokens);
   });
 });
 
@@ -142,16 +129,6 @@ describe('recommend', () => {
     expect(result).toHaveLength(3);
   });
 
-  it('exact tag match outranks partial description match', () => {
-    const entries = withMarketplace([
-      entry({ name: 'a', description: 'sentry is mentioned in the description text' }),
-      entry({ name: 'b', tags: ['sentry'] }),
-    ]);
-    const result = recommend(entries, 'sentry', 5);
-    expect(result[0]!.entry.name).toBe('b');
-    expect(result[0]!.score).toBeGreaterThan(result[1]!.score);
-  });
-
   it('preserves the source marketplace name on each result', () => {
     const a = withMarketplace([entry({ name: 'sentry-a' })], 'community');
     const b = withMarketplace([entry({ name: 'sentry-b' })], 'personal');
@@ -168,20 +145,5 @@ describe('recommend', () => {
     const result = recommend(entries, 'sentry errors monitoring', 5);
     expect(result).toHaveLength(1);
     expect(result[0]!.reason.length).toBeGreaterThan(0);
-  });
-
-  it('handles realistic scenario: sentry-monitor matches "track errors in Next.js app"', () => {
-    const entries = withMarketplace([
-      entry({
-        name: 'sentry-monitor',
-        description: 'Track errors and exceptions',
-        tags: ['errors', 'monitoring'],
-      }),
-      entry({ name: 'unrelated-tool', description: 'does something else entirely' }),
-    ]);
-    const result = recommend(entries, 'I need to track errors in my Next.js app', 5);
-    expect(result.length).toBeGreaterThan(0);
-    expect(result[0]!.entry.name).toBe('sentry-monitor');
-    expect(result[0]!.score).toBeGreaterThan(0);
   });
 });

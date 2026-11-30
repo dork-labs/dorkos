@@ -12,7 +12,6 @@ import { toolExposure, alwaysLoadedToolsFor, loadsAgentToAgentTools } from './to
 import { DORKOS_MCP_SERVER_NAME } from '../../../core/tool-names/tool-names.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
 import { recordToolSurface } from './tool-surface.js';
-import { getAccountTools } from './account-tools.js';
 import { getSessionTools } from './session-tools.js';
 import { runningPermissionMode } from './session-start-permission.js';
 import {
@@ -26,8 +25,6 @@ import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 import { getRelayTools } from './relay-tools.js';
 import { resolveSenderIdentity } from './relay-helpers.js';
 import { getBindingTools } from './binding-tools.js';
-import { getAgentTools } from './agent-tools.js';
-import { getExtensionTools } from './extension-tools.js';
 import {
   registerClaudeCapabilityTools,
   registerClaudeConnectorCapabilityTools,
@@ -74,15 +71,6 @@ export {
   createBindingDeleteHandler,
   createBindingListSessionsHandler,
 } from './binding-tools.js';
-export { createCreateAgentHandler } from './agent-tools.js';
-export {
-  createListExtensionsHandler,
-  createGetExtensionErrorsHandler,
-  createGetExtensionApiHandler,
-  createCreateExtensionHandler,
-  createReloadExtensionsHandler,
-  createTestExtensionHandler,
-} from './extension-tools.js';
 
 /**
  * Whether the session's reads answer narrowed right now, read at call time: its turn runs where the
@@ -170,33 +158,9 @@ export function handRegisteredInSessionToolSet(
   // `from`/namespace access rules key on.
   const relayIdentity = resolveSenderIdentity(deps, session?.cwd, identity);
   const identityPath = homeOf(identity);
-  // Who is proposing a schedule, for `tasks_create` (DOR-1394). Resolved at CALL
-  // time for the same first-turn rekey reason as the DevTools id above, and it
-  // reads the SAME two sources — an approval card that named a session the
-  // person cannot open would be worse than one that names none. The identity
-  // anchor is the agent-identity key, so it is what later resolves the
-  // proposer's name — the agent's own directory even when the session stands
-  // in its room worktree (DOR-2091).
-  const resolveTaskProvenance =
-    session || sessionId
-      ? () => ({
-          ...(session?.sdkSessionId || sessionId
-            ? { sessionId: session?.sdkSessionId || sessionId }
-            : {}),
-          ...(identityPath ? { agentPath: identityPath } : {}),
-          // Where the chat really stands, and every id its turn levels may be
-          // kept under, so a task tool can tell a home from a linked worktree
-          // and read the turn's real level (DOR-3703).
-          ...(session?.cwd ? { cwd: session.cwd } : {}),
-          turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
-          // Read live, so run history leaves out what an unasked read must not (DOR-3971, DOR-4601).
-          ...(turnNarrowsReads(session) ? { narrowedReads: true } : {}),
-        })
-      : undefined;
-
   // Where a verdict lands if a person answers an approval after the in-session
   // hold has already given up (spec `approval-verdict-delivery`). Read at CALL
-  // time and from the SAME two sources as the task provenance above, for the same
+  // time and from the SAME two sources the capability context reads, for the
   // first-turn rekey reason — an id captured at build time would address a
   // session that no longer answers. The directory rides along because a cold
   // start needs somewhere to resume, and the projector that would otherwise know
@@ -220,7 +184,6 @@ export function handRegisteredInSessionToolSet(
   );
 
   const raw: SdkMcpTool[] = [
-    ...getAccountTools(deps, resolveTaskProvenance),
     // The caller is the session's identity anchor, so the Activity entry names
     // the agent that started the session, even from its room worktree. The
     // calling chat is what the new one says started it (spec
@@ -256,19 +219,6 @@ export function handRegisteredInSessionToolSet(
       sessionId: () => session?.sdkSessionId || sessionId,
     }),
     ...getBindingTools(deps),
-    ...getAgentTools(deps),
-    // The same provenance the task tools read: present in a session, so a
-    // Trusted install approves an extension an agent at Full creates (ADR 261006-225605,
-    // DOR-3440). A turn below Full, or under a ceiling, records no author (DOR-3068).
-    ...getExtensionTools(
-      deps,
-      resolveTaskProvenance &&
-        (() => ({
-          ...resolveTaskProvenance(),
-          ...(session && heldToACeiling(session) ? { ceilinged: true } : {}),
-          ...(session && chosenFullAutonomy(session) ? { chosenFull: true } : {}),
-        }))
-    ),
   ];
 
   // Exposure is applied AFTER the gate, never before: the gate rebuilds each
@@ -411,6 +361,16 @@ export function createDorkOsToolServer(
       turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
       // Read live: an unasked read leaves out words a stranger may have chosen (DOR-4601).
       ...(turnNarrowsReads(session) ? { narrowedReads: true as const } : {}),
+      // Read live and frozen for this call: whether the chat is at Full and whether a ceiling
+      // holds the turn, so create_extension approves only what an agent at Full may (S2, C9b).
+      ...(session
+        ? {
+            sessionTurnFacts: Object.freeze({
+              chosenFull: chosenFullAutonomy(session),
+              ceilinged: heldToACeiling(session),
+            }),
+          }
+        : {}),
       ...(signal ? { signal } : {}),
       // Forwarded by the registry only to the request tool. Read at call time,
       // so the set built below (after the hold) is the one handed on.

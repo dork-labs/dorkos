@@ -30,7 +30,8 @@ import type { ExtensionCompiler } from '../../extension-compiler.js';
 import type { ExtensionManager } from '../../extension-manager.js';
 import { knownProjectRootsForExtensions } from '../../../projects/extension-scan-roots.js';
 import { findOperatorOnlyPaths } from '../../../core/operator/config-write-policy.js';
-import { createCreateExtensionHandler } from '../../../runtimes/claude-code/mcp-tools/extension-tools.js';
+import { createCreateExtensionHandler } from '../../builder-tools/create-extension-tool.js';
+import { createBuilderToolReach } from '../../../../startup/agent-tool-reach/builder-tool-reach.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 
 describe('the screen half is always pinned (client digest)', () => {
@@ -135,6 +136,7 @@ describe('create_extension from an agent', () => {
       transcriptReader: {},
       defaultCwd: '/test',
       extensionManager: { createExtension } as unknown as ExtensionManager,
+      extensionsReach: createBuilderToolReach(),
     } as unknown as AgentToolDeps;
     return { createExtension, handler: createCreateExtensionHandler(deps, () => creator) };
   }

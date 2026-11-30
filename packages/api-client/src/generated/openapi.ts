@@ -1854,6 +1854,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mesh/agents/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List agent folders
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.
+         */
+        get: operations["mesh.getAgentsPaths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mesh/agents/{id}": {
         parameters: {
             query?: never;
@@ -5604,7 +5626,7 @@ export interface paths {
          * List capabilities
          * @description **Preview.** This operation may change in any release.
          *
-         *     List the DorkOS capabilities you can invoke by id: the live, versioned catalog of every entry on the capability registry, each with its id, title, description, permission tier (observe/act/destructive), input/output JSON Schema, and the surfaces (MCP tool, CLI verb, HTTP route) it projects onto. Run any of them with `dorkos call <id> [--input '<json>']`. This is NOT the full list of DorkOS tools: the binding, extension tools are registered directly on the MCP server, so they appear in your own tool list rather than in this catalog and cannot be reached by `dorkos call`. They carry a permission tier all the same and answer to the same approval gate, so a tool being absent here is not a tool that runs unasked. A destructive tool advertises an `approvalToken` argument, which is how you can tell one from its own schema. Call this to find out what is invocable by capability id and at what tier; look at your tool list for the rest. By default a call returns a compact entry per capability (id, title, tier, and a one line summary), bounded to a page, so discovery does not flood your context. Pass `detail:'full'` for the input and output JSON Schema, `domain` to keep one id prefix (for example `domain:'mcp'`), `query` for a case insensitive substring over id, title, and description, and `limit` with `cursor` to page. When a page is capped it says how many were left out and how to narrow.
+         *     List the DorkOS capabilities you can invoke by id: the live, versioned catalog of every entry on the capability registry, each with its id, title, description, permission tier (observe/act/destructive), input/output JSON Schema, and the surfaces (MCP tool, CLI verb, HTTP route) it projects onto. Run any of them with `dorkos call <id> [--input '<json>']`. This is NOT the full list of DorkOS tools: the binding tools are registered directly on the MCP server, so they appear in your own tool list rather than in this catalog and cannot be reached by `dorkos call`. They carry a permission tier all the same and answer to the same approval gate, so a tool being absent here is not a tool that runs unasked. A destructive tool advertises an `approvalToken` argument, which is how you can tell one from its own schema. Call this to find out what is invocable by capability id and at what tier; look at your tool list for the rest. By default a call returns a compact entry per capability (id, title, tier, and a one line summary), bounded to a page, so discovery does not flood your context. Pass `detail:'full'` for the input and output JSON Schema, `domain` to keep one id prefix (for example `domain:'mcp'`), `query` for a case insensitive substring over id, title, and description, and `limit` with `cursor` to page. When a page is capped it says how many were left out and how to narrow.
          */
         get: operations["capabilities.list"];
         put?: never;
@@ -8147,7 +8169,7 @@ export interface paths {
         put?: never;
         /**
          * Dispatch a generative-UI widget agent action
-         * @description A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). Unlike the message trigger (which queues instead), this route answers 409 `session_locked` while the agent is still PRODUCING a turn: a widget click is not a person's words waiting to be said, so it is refused rather than queued. A click that lands after the turn ended is accepted, even if the runtime is still closing that turn's stream behind it.
+         * @description A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). The click is saved once per `eventId` (minted by the app per click, else by the server per request), so a retried request starts one turn. While the agent is still working, the click waits for its turn to end, for a few minutes at most; past that it is dropped rather than run against a later turn. It never waits in the composer as a queued message.
          */
         post: operations["sessions.createUiAction"];
         delete?: never;
@@ -13166,8 +13188,8 @@ export interface components {
             cron?: string | null;
             timezone?: string | null;
             target: string;
-            /** @default true */
-            enabled: boolean;
+            /** @description Defaults to `true`. */
+            enabled?: boolean;
             maxRuntime?: string | null;
             sticky?: boolean;
             readsOutsideText?: boolean;
@@ -13494,11 +13516,11 @@ export interface components {
              * @example My Cool Agent
              */
             displayName?: string;
-            /** @default  */
-            description: string;
+            /** @description Defaults to `""`. */
+            description?: string;
             runtime?: components["schemas"]["AgentRuntime"];
-            /** @default [] */
-            capabilities: string[];
+            /** @description Defaults to `[]`. */
+            capabilities?: string[];
             behavior?: components["schemas"]["AgentBehavior"];
             namespace?: string;
             /**
@@ -13506,11 +13528,8 @@ export interface components {
              * @example You are backend-bot, an expert in REST API design...
              */
             persona?: string;
-            /**
-             * @description Whether persona text is injected into system prompt
-             * @default true
-             */
-            personaEnabled: boolean;
+            /** @description Whether persona text is injected into system prompt. Defaults to `true`. */
+            personaEnabled?: boolean;
             traits?: components["schemas"]["Traits"];
             conventions?: components["schemas"]["Conventions"];
             color?: string | null;
@@ -13982,16 +14001,10 @@ export interface components {
             title?: string;
             slug?: string;
             topic?: string;
-            /**
-             * @description Author ids to seed the roster with, besides the creator.
-             * @default []
-             */
-            members: string[];
-            /**
-             * @description Agent directories to seed the roster with, minting an author row for any agent that has never been in a room. The DorkOS app knows agents by path and not by author id, so without this a DM takes two calls and a failed second one leaves a room with nobody in it. A DM may name any number of agents: one gives a one-to-one conversation, several give a group.
-             * @default []
-             */
-            agentPaths: string[];
+            /** @description Author ids to seed the roster with, besides the creator. Defaults to `[]`. */
+            members?: string[];
+            /** @description Agent directories to seed the roster with, minting an author row for any agent that has never been in a room. The DorkOS app knows agents by path and not by author id, so without this a DM takes two calls and a failed second one leaves a room with nobody in it. A DM may name any number of agents: one gives a one-to-one conversation, several give a group. Defaults to `[]`. */
+            agentPaths?: string[];
             /** @description A channel's lead, as one of `agentPaths` (DOR-2823). Omitted, a channel's lead is the first agent in `agentPaths`. Refused with INVALID_LEAD on a direct message, or when it is not in `agentPaths`. */
             leadAgentPath?: string;
         };
@@ -14747,7 +14760,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -14972,11 +14985,11 @@ export interface components {
                  * @example My Cool Agent
                  */
                 displayName?: string;
-                /** @default  */
-                description: string;
+                /** @description Defaults to `""`. */
+                description?: string;
                 runtime?: components["schemas"]["AgentRuntime"];
-                /** @default [] */
-                capabilities: string[];
+                /** @description Defaults to `[]`. */
+                capabilities?: string[];
                 behavior?: components["schemas"]["AgentBehavior"];
                 namespace?: string;
                 /** Format: date-time */
@@ -14987,11 +15000,8 @@ export interface components {
                  * @example You are backend-bot, an expert in REST API design...
                  */
                 persona?: string;
-                /**
-                 * @description Whether persona text is injected into system prompt
-                 * @default true
-                 */
-                personaEnabled: boolean;
+                /** @description Whether persona text is injected into system prompt. Defaults to `true`. */
+                personaEnabled?: boolean;
                 traits?: components["schemas"]["Traits"];
                 conventions?: components["schemas"]["Conventions"];
                 /**
@@ -15004,11 +15014,8 @@ export interface components {
                  * @example 🤖
                  */
                 icon?: string;
-                /**
-                 * @description System agents are auto-managed and cannot be deleted
-                 * @default false
-                 */
-                isSystem: boolean;
+                /** @description System agents are auto-managed and cannot be deleted. Defaults to `false`. */
+                isSystem?: boolean;
                 /**
                  * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
                  * @example opus
@@ -15026,8 +15033,8 @@ export interface components {
                  */
                 account?: string;
                 permissions?: components["schemas"]["AgentPermissions"];
-                /** @default [] */
-                mcpServers: components["schemas"]["ManagedMcpServer"][];
+                /** @description Defaults to `[]`. */
+                mcpServers?: components["schemas"]["ManagedMcpServer"][];
                 /**
                  * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
                  * @example {
@@ -15594,26 +15601,26 @@ export interface components {
             channelType?: components["schemas"]["ChannelType"];
             platformChatType?: components["schemas"]["PlatformChatType"];
             sessionStrategy?: components["schemas"]["SessionStrategy"];
-            /** @default  */
-            label: string;
+            /** @description Defaults to `""`. */
+            label?: string;
             permissionMode?: components["schemas"]["PermissionMode"];
-            /** @default true */
-            enabled: boolean;
-            /** @default false */
-            canInitiate: boolean;
-            /** @default true */
-            canReply: boolean;
-            /** @default true */
-            canReceive: boolean;
-            /** @default true */
-            notifyOnTaskComplete: boolean;
+            /** @description Defaults to `true`. */
+            enabled?: boolean;
+            /** @description Defaults to `false`. */
+            canInitiate?: boolean;
+            /** @description Defaults to `true`. */
+            canReply?: boolean;
+            /** @description Defaults to `true`. */
+            canReceive?: boolean;
+            /** @description Defaults to `true`. */
+            notifyOnTaskComplete?: boolean;
             /**
-             * @default off
+             * @description Defaults to `"off"`.
              * @enum {string}
              */
-            bridge: "off" | "room";
-            /** @default null */
-            roomId: string | null;
+            bridge?: "off" | "room";
+            /** @description Defaults to `null`. */
+            roomId?: string | null;
         };
         AdapterTestRequest: {
             type: string;
@@ -15836,6 +15843,7 @@ export interface components {
             };
             widgetTitle?: string;
             cwd?: string;
+            eventId?: string;
         };
         McpAppResourceResponse: {
             mimeType: string;
@@ -23886,6 +23894,46 @@ export interface operations {
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "mesh.getAgentsPaths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every agent, with its folder */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agents: {
+                            id: string;
+                            name: string;
+                            displayName?: string;
+                            projectPath?: string;
+                            icon?: string;
+                            color?: string;
+                            /** @description The runtime its turns run on, when its folder is bound to one. */
+                            effectiveRuntimeId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description `internal_error`: the registry could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     "mesh.getAgents": {
@@ -33350,7 +33398,17 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AgentManifest"] & {
+                        /** @description The folder the agent lives in. */
+                        _path: string;
+                        /** @description How the template landed, when one was used. */
+                        _meta?: {
+                            hasPostInstall: boolean;
+                            templateMethod: string;
+                        };
+                    };
+                };
             };
             /** @description A template waits on a person’s approval card */
             202: {
@@ -40350,6 +40408,8 @@ export interface operations {
                             createdAt: string;
                             /** @description When the key stops working, or null for never. */
                             expiresAt: string | null;
+                            /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                            lastUsedRemotelyAt?: string | null;
                         }[];
                         /** @description Pass as `cursor` for the next page; null on the last one. */
                         nextCursor: string | null;
@@ -40543,6 +40603,8 @@ export interface operations {
                         createdAt: string;
                         /** @description When the key stops working, or null for never. */
                         expiresAt: string | null;
+                        /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                        lastUsedRemotelyAt?: string | null;
                         /**
                          * @description The key, shown this once and never again. Send it as `Authorization: Bearer <key>`.
                          * @example <shown once>
@@ -40863,6 +40925,8 @@ export interface operations {
                         createdAt: string;
                         /** @description When the key stops working, or null for never. */
                         expiresAt: string | null;
+                        /** @description When a remote tool last used the key over MCP from another device, ISO 8601, or null for never. On the list only. */
+                        lastUsedRemotelyAt?: string | null;
                     };
                 };
             };
@@ -62281,15 +62345,6 @@ export interface operations {
             };
             /** @description Session not found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Session is running a turn (locked) */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

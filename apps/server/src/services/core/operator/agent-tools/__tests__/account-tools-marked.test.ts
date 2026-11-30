@@ -7,44 +7,47 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { marksForTurn } from '../../../../core/turn-power/turn-marks.js';
-import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
+import { marksForTurn } from '../../../turn-power/turn-marks.js';
+import { noteRoomTurnWords } from '../../../turn-power/outside-words.js';
 import {
   noteChosenTurn,
   resetChosenTurns,
   setMarkedFullActivity,
-} from '../../../../core/turn-power/full-autonomy.js';
+} from '../../../turn-power/full-autonomy.js';
 
-vi.mock('../../../../core/turn-power/turn-levels.js', () => ({
+vi.mock('../../../turn-power/turn-levels.js', () => ({
   // A turn a Wi-Fi sign-in's hold bound.
   marksOf: (sessionId: string | undefined) =>
     sessionId?.startsWith('marked-turn')
       ? marksForTurn({ permissionCeiling: 'runtime-default' })
       : {},
 }));
-vi.mock('../../../../core/usage/current-usage-store.js', () => ({
+vi.mock('../../../usage/current-usage-store.js', () => ({
   getAccountUsageStore: () => ({ list: () => [{ id: 'acct', plan: 'max' }] }),
 }));
-vi.mock('../../accounts/account-probe.js', () => ({
+vi.mock('../../../../runtimes/claude-code/accounts/account-probe.js', () => ({
   probeAccount: vi.fn(async () => ({ probe: 'ok' })),
   UnknownAccountError: class extends Error {},
   AccountUsageUnavailableError: class extends Error {},
 }));
 
-import { getAccountTools } from '../account-tools.js';
+import { runAccountsProbe, runAccountsUsage } from '../account-tools.js';
+import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
 
-type Handler = (
-  args: Record<string, unknown>,
-  extra: unknown
-) => Promise<{ isError?: boolean; content: { text: string }[] }>;
+type Result = { isError?: boolean; content: { text: string }[] };
+type Handler = (args: Record<string, unknown>, extra: unknown) => Promise<Result>;
 
-/** The two tools' handlers, as a session with this calling turn builds them. */
-function handlersFor(sessionId: string) {
-  const tools = getAccountTools({} as never, () => ({ sessionId, agentPath: '/agents/ana' }));
-  const byName = Object.fromEntries(
-    tools.map((t) => [(t as { name: string }).name, (t as { handler: Handler }).handler])
-  );
-  return { usage: byName.accounts_usage!, probe: byName.accounts_probe! };
+/** The tool deps boot hands the account tools: the live reach. */
+const deps = { coreReach: createCoreToolReach() } as never;
+
+/** The two tools, as a session with this calling turn runs them (none: the external server). */
+function handlersFor(sessionId?: string): { usage: Handler; probe: Handler } {
+  const provenance = sessionId ? () => ({ sessionId, agentPath: '/agents/ana' }) : undefined;
+  return {
+    usage: async () => (await runAccountsUsage(deps, provenance)) as Result,
+    probe: async (args) =>
+      (await runAccountsProbe(deps, args as { account: string }, provenance)) as Result,
+  };
 }
 
 const FULL = { asks: 'never', reach: 'everything' } as const;
@@ -118,8 +121,7 @@ describe('the account tools in a marked turn', () => {
   });
 
   it('answers on the external server, which has no turn', async () => {
-    const tools = getAccountTools({} as never);
-    const usage = (tools[0] as unknown as { handler: Handler }).handler;
+    const { usage } = handlersFor();
     expect((await usage({}, {})).isError).toBeFalsy();
   });
 });
