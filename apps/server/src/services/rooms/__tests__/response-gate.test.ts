@@ -152,20 +152,24 @@ describe('a message that named somebody else', () => {
   });
 
   it('A-02 for a sibling: a run due in the same moment that another run picked for is still gated', async () => {
-    // Max sits before Ana in the roster, so his run for Nova's hand-off is saved,
-    // and let go, first, and picks for every run due with it.
-    const w = open({
-      roster: ['/agents/nova', '/agents/max', '/agents/ana'],
-      reply: (request) => (request.prompt.includes('ship') ? '@max over to you' : null),
-    });
-    await engageAna(w);
-    await say(w, '@nova can you ship the release?');
-    const maxTurns = w.runner.turns.filter((t) => t.authorId !== w.ana && t.authorId !== w.nova);
-    expect(turnsFor(w, w.nova)).toBe(1);
-    expect(maxTurns).toHaveLength(1);
-    // Nova's post named Max, not Ana: she only overheard it.
-    expect(turnsFor(w, w.ana)).toBe(0);
-    expect(maxTurns[0]!.roomContext.working.map((each) => each.handle)).not.toContain('ana');
+    // Max's run for Nova's hand-off and Ana's are saved together, and the worker
+    // takes either first (their start effects' ids are random within the same
+    // millisecond). Taken first, Max picks for Ana; eight rooms make that near
+    // certain to happen at least once.
+    for (let round = 0; round < 8; round += 1) {
+      const w = open({
+        roster: ['/agents/nova', '/agents/max', '/agents/ana'],
+        reply: (request) => (request.prompt.includes('ship') ? '@max over to you' : null),
+      });
+      await engageAna(w);
+      await say(w, '@nova can you ship the release?');
+      const maxTurns = w.runner.turns.filter((t) => t.authorId !== w.ana && t.authorId !== w.nova);
+      expect(turnsFor(w, w.nova)).toBe(1);
+      expect(maxTurns).toHaveLength(1);
+      // Nova's post named Max, not Ana: she only overheard it.
+      expect(turnsFor(w, w.ana)).toBe(0);
+      expect(maxTurns[0]!.roomContext.working.map((each) => each.handle)).not.toContain('ana');
+    }
   });
 
   it('T2 — writes nothing into the room', async () => {
