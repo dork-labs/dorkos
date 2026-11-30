@@ -52,7 +52,7 @@ export function rebindAcceptedReceipt(
  * @param receiptId - The receipt.
  * @returns Whether a claim was given back.
  */
-export function giveBackClaim(db: Db, receiptId: string): boolean {
+export function giveBackClaim(db: Db | DbTransaction, receiptId: string): boolean {
   return (
     db
       .update(sessionMessageAcceptanceReceipts)

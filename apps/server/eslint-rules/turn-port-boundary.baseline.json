@@ -12,7 +12,6 @@
     "src/services/canvas/doc-channel/delivery/private-gates.ts": 2,
     "src/services/canvas/doc-channel/delivery/pump.ts": 1,
     "src/services/canvas/doc-channel/http-composition.ts": 1,
-    "src/services/canvas/doc-channel/lifecycle.ts": 1,
     "src/services/canvas/index.ts": 2,
     "src/services/canvas/session-channel.ts": 1,
     "src/services/connectors/agent-request-service.ts": 1,

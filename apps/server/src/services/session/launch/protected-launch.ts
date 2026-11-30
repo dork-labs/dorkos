@@ -6,7 +6,10 @@
  *
  * @module services/session/launch/protected-launch
  */
+import type { CanvasChannelDocEventsContext } from '@dorkos/shared/canvas-channel-schemas';
 import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
+import type { AdditionalContext } from '@dorkos/shared/additional-context';
+import { appendDocEventsContext } from '../context-assembler.js';
 import type { TriggerTurnDeps, TriggerTurnOpts } from '../trigger-turn.js';
 import { joinProtectedHandoffCarry } from './dispatch-options.js';
 
@@ -18,6 +21,8 @@ import { joinProtectedHandoffCarry } from './dispatch-options.js';
 export interface ProtectedTurnOpts {
   /** A room hand-off's carry, as its claim answered it. */
   handoffCarry?: ProtectedHandoffCarry;
+  /** A page's events, as its claim rebuilt them, for the turn's context. */
+  docEvents?: CanvasChannelDocEventsContext;
   /**
    * The line: true while this launch may still give the runtime the words (its
    * run is still `starting` for this launch). Read once, synchronously, with
@@ -72,14 +77,18 @@ export function cleanUp(
 }
 
 /**
- * A protected start's carry, joined with the turn's current limits as a claim's
+ * What a protected start brings into its turn: a page's events join the turn's
+ * context, and its carry is joined with the turn's current limits as a claim's
  * carry always is (`joinProtectedHandoffCarry`).
  *
  * @param opts - The turn's options, with its protected start.
+ * @param context - The turn's context, which a page's events join.
  */
 export function carryOf(
-  opts: Pick<TriggerTurnOpts, 'permissionCeiling' | 'carriedMarks' | 'protectedTurn'>
+  opts: Pick<TriggerTurnOpts, 'permissionCeiling' | 'carriedMarks' | 'protectedTurn'>,
+  context: AdditionalContext
 ): ReturnType<typeof joinProtectedHandoffCarry> {
+  if (opts.protectedTurn?.docEvents) appendDocEventsContext(context, opts.protectedTurn.docEvents);
   return joinProtectedHandoffCarry(opts, opts.protectedTurn?.handoffCarry);
 }
 

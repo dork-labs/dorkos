@@ -991,7 +991,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       if (claimed.docEvents) appendDocEventsContext(additionalContext, claimed.docEvents);
     }
     // The space side claimed a protected start's words before the hand-over (T11b).
-    if (opts.protectedTurn) handoffCarry = protectedLaunch.carryOf(opts);
+    if (opts.protectedTurn) handoffCarry = protectedLaunch.carryOf(opts, additionalContext);
     // Synchronous: nothing may run between the claim above and the send below.
     dispatchContext.takeStaged(additionalContext, stagedAt);
     if (handoffCarry?.outsideWords) noteRoomTurnWords(sessionId, true);

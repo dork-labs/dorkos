@@ -105,14 +105,18 @@ export async function handOverBuilt(
   try {
     const computer = deps.computer();
     if (!computer) throw new Error('The computer face is not wired yet');
-    const request = requestOf(
-      now,
-      built.input.origin,
-      built.input.content,
-      startPayloadOf(built.input),
-      verdict,
-      built.input.room?.context
-    );
+    const { docEvents } = built.input;
+    const request = {
+      ...requestOf(
+        now,
+        built.input.origin,
+        built.input.content,
+        startPayloadOf(built.input),
+        verdict,
+        built.input.room?.context
+      ),
+      ...(docEvents ? { docEvents } : {}),
+    };
     const handOver = (): Promise<HandOverResult> =>
       computer.handOver
         ? computer.handOver(request)

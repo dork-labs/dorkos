@@ -5,6 +5,7 @@ covers:
   - 'fix(runs): a protected turn a restart cut is never carried on; a stop or limit settles ok, as before (DOR-5500)'
   - 'feat(runs): source_deferred and account_out as wait reasons (DOR-5500)'
   - "feat(runs): a protected receipt starts with its run's own turn reference (DOR-5500)"
+  - "feat(runs): a page's events start through the turn port (DOR-5500)"
 ---
 
 ### Changed

@@ -202,6 +202,22 @@ export interface DispatcherRunFeed {
    */
   outcomeUnknownAfterDeadBoot(runId: string): boolean;
   /**
+   * A protected run whose receipt nobody can know the outcome of (T11b): a
+   * `queued` or `starting` run is cancelled `outcome_unknown`; one a gone boot
+   * left `started` or `running` ends in doubt. This boot's own live turn runs on.
+   *
+   * @param runId - The run.
+   */
+  outcomeUnknown(runId: string): void;
+  /**
+   * A protected run's page moved to another chat (T11b): a `queued` run moves
+   * with it. A run already handed over stays where its turn is.
+   *
+   * @param runId - The run.
+   * @param toChatKey - The chat it waits in now.
+   */
+  moveQueued(runId: string, toChatKey: string): void;
+  /**
    * A waiting row's words joined another run's turn (transition 6). Called
    * inside the transaction that removes the row.
    *

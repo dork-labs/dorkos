@@ -382,6 +382,20 @@ function dispatcherFeed(
       return true;
     },
 
+    outcomeUnknown: (runId) =>
+      store.transaction(() => {
+        const run = store.get(runId);
+        if (run?.status === 'queued' || run?.status === 'starting') {
+          cancelRun(store, run, 'outcome_unknown', { outcomeUnknown: true });
+        } else if (run && run.ownerEpoch !== store.epoch) outcomeUnknownAfterStart(store, run);
+      }),
+
+    moveQueued: (runId, toChatKey) =>
+      store.transaction(() => {
+        const run = store.get(runId);
+        if (run?.status === 'queued') store.moveToChat(run, toChatKey);
+      }),
+
     supersedeRow: (queueMessageId) =>
       store.transaction(() => {
         const run = store.findByQueueMessage(queueMessageId);

@@ -107,6 +107,8 @@ export interface PrivateSessionMessageSourceAdapter<
     reason: string,
     now: string
   ): void;
+  /** Undo what the claim moved, when it is given back unused (T11b), in the same write. */
+  onClaimGivenBack?(tx: DbTransaction, receipt: SessionMessageAcceptanceReceipt, now: string): void;
 }
 
 /** Result of accepting a private source into the durable session queue. */

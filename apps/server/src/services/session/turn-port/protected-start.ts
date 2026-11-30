@@ -37,15 +37,17 @@ export function protectedRuntimeMoved(
 }
 
 /**
- * What a protected start's launch carries: its claim's carry, and the line.
+ * What a protected start's launch carries: its claim's carry and a page's
+ * events, and the line.
  *
  * @param request - The start, `protectedWords: true`.
  */
 export function protectedTurnOf(
-  request: Pick<TurnStartRequest, 'handoffCarry' | 'runId'>
+  request: Pick<TurnStartRequest, 'handoffCarry' | 'docEvents' | 'runId'>
 ): ProtectedTurnOpts {
   return {
     ...(request.handoffCarry ? { handoffCarry: request.handoffCarry } : {}),
+    ...(request.docEvents ? { docEvents: request.docEvents } : {}),
     ...protectedLine(request.runId),
   };
 }

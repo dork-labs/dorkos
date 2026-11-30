@@ -16,7 +16,8 @@ import { batchFixture, FROM, TO, NOW } from './batch-fixtures.js';
 import { DocRouteGrantError } from '../grant-policy.js';
 import type { PrivateSessionMessageSourceAdapter } from '../../../session/private-messages/acceptance.js';
 import { renderDocEvents, docEventsPromptBytes } from '../prompt.js';
-import { installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
+import { wireProtectedStarts } from '../../../../startup/protected-starts.js';
 // The new final hooks cannot type-check an async function as a void callback.
 const synchronousHooks: Pick<PrivateSessionMessageSourceAdapter, 'onAccepted' | 'revalidate'> = {
   // @ts-expect-error Async acceptance must be rejected by the public typed contract.
@@ -114,19 +115,26 @@ describe('fixed owning-session document source', () => {
     expect(f.store.getBatch(batch)?.status).toBe('pending');
     expect(f.store.getBatch(batch)?.admissionReceiptId).toBeNull();
   });
-  it('a batch’s run moves with its queue row when the document’s session is rekeyed (DOR-5230)', () => {
+  it('a page’s waiting run moves with its document when the session is rekeyed (F74)', () => {
+    // Purpose: fails if a page moved to another chat leaves its run waiting in the old one.
     const f = fixture();
     const runs = installRunRecord(f.db, {
       epoch: '01DOCBOOT00000000000000000',
       ownerHolds: () => true,
     });
     try {
+      wireProtectedStarts({
+        db: f.db,
+        acceptance: f.admission.acceptance,
+        port: getRunRecord()!.port,
+        queue: f.queue,
+      });
       const accepted = f.admission.admit(f.batchId());
-      const run = runs.findByQueueMessage(accepted.receipt.queueMessageId)!;
+      const run = runs.get(accepted.receipt.queueMessageId)!;
       expect(run).toMatchObject({ status: 'queued', origin: { kind: 'extension-message' } });
       expect(f.documents.rekeyScope(FROM, TO)).toBe(1);
-      expect(queueSession(f.db, accepted.receipt.queueMessageId)).toBe('canonical');
       expect(runs.get(run.id)?.sessionId).toBe('canonical');
+      expect(receipts(f.db)[0]).toMatchObject({ sessionId: 'canonical', state: 'accepted' });
     } finally {
       uninstallRunRecord();
     }
@@ -148,8 +156,7 @@ describe('fixed owning-session document source', () => {
     expect(moved.sessionId).toBe('canonical');
     expect(moved.originAgentPath).toBe('/agents/one');
     expect(moved.originAuthorityDigest).not.toBe(accepted.receipt.originAuthorityDigest);
-    expect(queueSession(f.db, moved.queueMessageId)).toBe('canonical');
-    expect(f.admission.acceptance.listAccepted('session-1')).toEqual([]);
+    expect(receipts(f.db).filter((r) => r.sessionId === 'session-1')).toEqual([]);
     // A prepared snapshot from before rekey is replaced by fresh canonical context.
     expect(before.docEvents?.scope).toBe(FROM);
     f.db.$client.close();
@@ -294,7 +301,8 @@ describe('fixed owning-session document source', () => {
     const accepted = f.admission.admit(f.batchId());
     const prepared = await f.admission.acceptance.prepare(accepted.receipt.id);
     f.admission.acceptance.claim(accepted.receipt.id, prepared);
-    const reboot = batchFixture(
+    // The next boot's admission runs the receipts' boot pass.
+    batchFixture(
       ':memory:',
       null,
       { db: f.db, documentId: f.documentId, grantId: f.grantId },
@@ -302,7 +310,7 @@ describe('fixed owning-session document source', () => {
     );
     expect(receipts(f.db)[0]?.state).toBe('outcome_unknown');
     expect(f.store.getBatch(accepted.receipt.sourceId)?.status).toBe('in_doubt');
-    expect(reboot.admission.acceptance.listAccepted('session-1')).toEqual([]);
+    expect(receipts(f.db).filter((r) => r.state === 'accepted')).toEqual([]);
   });
   it.each(['onAccepted', 'revalidate'] as const)(
     'rejects an async %s and retires late transaction mutation',
