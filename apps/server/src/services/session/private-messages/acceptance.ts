@@ -16,7 +16,6 @@ import {
   eq,
   gt,
   inArray,
-  ne,
   sessionMessageAcceptanceReceipts,
   type Db,
   type DbTransaction,
@@ -49,6 +48,7 @@ export { PrivateSessionMessageRefusalError } from './refusal.js';
 import { PrivateSessionMessageRefusalError } from './refusal.js';
 import { privateSourceIdOf } from './source-types.js';
 import { privateQueueRowOf, quarantinePrivateRow } from './private-runs.js';
+import { protectedRunOf, type saveProtectedRun } from './protected-starts.js';
 
 /** Durable private-source acceptance and exactly-once dispatch coordinator. */
 export class PrivateSessionMessageAcceptanceService {
@@ -56,6 +56,13 @@ export class PrivateSessionMessageAcceptanceService {
     PrivateSessionMessageSourceRef['kind'],
     PrivateSessionMessageSourceAdapter
   >();
+
+  /**
+   * Saves a protected receipt's wordless run and its `start_turn` through the
+   * turn port, inside the acceptance's transaction (T11b, `protected-starts.ts`).
+   * Unset (a bare test host), a receipt keeps its queue placeholder row. Startup sets it.
+   */
+  protectedSave?: (receipt: Parameters<typeof saveProtectedRun>[1]) => string;
 
   /** Bind fixed sources to the existing local queue and process recovery epoch. */
   constructor(
@@ -107,17 +114,21 @@ export class PrivateSessionMessageAcceptanceService {
         );
       }
       const receiptId = randomUUID();
-      const queueMessageId = randomUUID();
-      const queueRecord = this.queue.enqueue(
-        {
-          id: queueMessageId,
-          sessionId: draft.sessionId,
-          content: draft.queuePlaceholder,
-          ...privateQueueRowOf({ ...draft, receiptId }),
-          disposition: 'queue',
-        },
-        tx
-      );
+      const runId = protectedRunOf(this.protectedSave, draft, receiptId);
+      const queueMessageId = runId ?? randomUUID();
+      const queueRecord =
+        runId === undefined
+          ? this.queue.enqueue(
+              {
+                id: queueMessageId,
+                sessionId: draft.sessionId,
+                content: draft.queuePlaceholder,
+                ...privateQueueRowOf({ ...draft, receiptId }),
+                disposition: 'queue',
+              },
+              tx
+            )
+          : undefined;
       const receipt = {
         id: receiptId,
         sourceKind: draft.sourceKind,
@@ -142,7 +153,7 @@ export class PrivateSessionMessageAcceptanceService {
       } satisfies SessionMessageAcceptanceReceipt;
       tx.insert(sessionMessageAcceptanceReceipts).values(receipt).run();
       requireSynchronous(adapter.onAccepted?.(tx, receipt, now));
-      return { receipt, queueRecord, created: true };
+      return { receipt, ...(queueRecord ? { queueRecord } : {}), created: true };
     });
   }
 
@@ -534,8 +545,7 @@ export class PrivateSessionMessageAcceptanceService {
     selection?: {
       sourceKind: PrivateSessionMessageSourceRef['kind'];
       receiptIds: readonly string[];
-    },
-    excludeDocuments = false
+    }
   ): SessionMessageAcceptanceReceipt[] {
     if (
       selection &&
@@ -556,9 +566,6 @@ export class PrivateSessionMessageAcceptanceService {
             : undefined,
           selection
             ? inArray(sessionMessageAcceptanceReceipts.id, [...selection.receiptIds])
-            : undefined,
-          excludeDocuments
-            ? ne(sessionMessageAcceptanceReceipts.sourceKind, 'document_event_batch')
             : undefined
         )
       )
@@ -571,7 +578,7 @@ export class PrivateSessionMessageAcceptanceService {
   }
 
   /** List one stable keyset page of sessions with accepted messages awaiting dispatch. */
-  listAcceptedSessionIds(limit = 100, afterSessionId?: string, excludeDocuments = false): string[] {
+  listAcceptedSessionIds(limit = 100, afterSessionId?: string): string[] {
     const boundedLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
     return this.db
       .selectDistinct({ sessionId: sessionMessageAcceptanceReceipts.sessionId })
@@ -579,9 +586,6 @@ export class PrivateSessionMessageAcceptanceService {
       .where(
         and(
           eq(sessionMessageAcceptanceReceipts.state, 'accepted'),
-          excludeDocuments
-            ? ne(sessionMessageAcceptanceReceipts.sourceKind, 'document_event_batch')
-            : undefined,
           afterSessionId
             ? gt(sessionMessageAcceptanceReceipts.sessionId, afterSessionId)
             : undefined

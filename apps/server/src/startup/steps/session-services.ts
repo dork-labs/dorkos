@@ -148,6 +148,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       roomSessionPlace: () => refs.roomSessionPlacePort,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
+      boundRuntimeOf: (sessionId) =>
+        runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,
     })
   );
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).

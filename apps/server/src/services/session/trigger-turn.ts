@@ -118,6 +118,7 @@ import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import { withStallGuard } from './stall-guard.js';
 import { awaitDispatchDecision } from './launch/dispatch-decision.js';
 import { dispatchOptions, joinProtectedHandoffCarry } from './launch/dispatch-options.js';
+import * as protectedLaunch from './launch/protected-launch.js';
 import { DispatchContextCleanup } from './launch/dispatch-context-cleanup.js';
 import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
 import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
@@ -614,6 +615,13 @@ export interface TriggerTurnOpts {
   messageId?: string;
   /** Server-owned receipt for a protected automatic follow-up. */
   privateReceiptId?: string;
+  /**
+   * A protected source's start, already claimed on the space side and handed
+   * over through the turn port (T11b, §4.7): its words are the claim's, its
+   * carry is the claim's, and it passes the line only while its launch may
+   * still give the runtime the words. See `ProtectedTurnOpts`.
+   */
+  protectedTurn?: protectedLaunch.ProtectedTurnOpts;
   /** Host shutdown suspends protected work before claim, preserving its durable receipt. */
   privateDispatchSignal?: AbortSignal;
   /**
@@ -982,13 +990,19 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       handoffCarry = joinProtectedHandoffCarry(opts, claimed.roomHandoffCarry);
       if (claimed.docEvents) appendDocEventsContext(additionalContext, claimed.docEvents);
     }
+    // The space side claimed a protected start's words before the hand-over (T11b).
+    if (opts.protectedTurn) handoffCarry = protectedLaunch.carryOf(opts);
     // Synchronous: nothing may run between the claim above and the send below.
     dispatchContext.takeStaged(additionalContext, stagedAt);
     if (handoffCarry?.outsideWords) noteRoomTurnWords(sessionId, true);
-    const offerHold = deps.answersDispatchHold === true && opts.privateReceiptId === undefined;
+    const offerHold = deps.answersDispatchHold === true && !protectedLaunch.isProtectedTurn(opts);
+    // The line (T11b, §4.7): a protected launch whose run was handed back, taken back or put
+    // back is dropped here, and its words with it. Nothing is awaited after this check.
+    if (protectedLaunch.droppedAtLine(opts, dispatchContext)) return { accepted: false };
     const send = (dispatchHold?: DispatchHoldHandshake): AsyncGenerator<StreamEvent> => {
       // A thrown or partially consumed invocation is ambiguous: never requeue staged notes after this boundary.
       dispatchContext.runtimeAttempted = true;
+      opts.protectedTurn?.crossed?.();
       return deps.sendMessage(
         sessionId,
         dispatchContent,
@@ -1065,7 +1079,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       ...(deps.liveHelperIds !== undefined
         ? { stillLive: () => deps.liveHelperIds!(sessionId) }
         : {}),
-      ...(opts.privateReceiptId === undefined ? { userMessage: content } : {}),
+      ...(!protectedLaunch.isProtectedTurn(opts) ? { userMessage: content } : {}),
       // Which room post opened this turn (DOR-2113), so a history rebuilt from
       // this record shows the post as its author's, never the person's own.
       // The server fills in who at the wire boundary.
@@ -1119,15 +1133,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
         ...logError(cleanupError),
       });
     }
-    if (privateDispatchClaimed && opts.privateReceiptId !== undefined) {
-      deps.markPrivateOutcomeUnknown?.(opts.privateReceiptId, 'runtime_effect_not_observed');
-    } else if (
-      privatePreflightStarted &&
-      opts.privateReceiptId !== undefined &&
-      deps.isPrivatePreclaimRefusal?.(opts.privateReceiptId, err) === true
-    ) {
-      deps.cancelPrivateMessage?.(opts.privateReceiptId, 'authority_changed_before_dispatch');
-    }
+    protectedLaunch.cleanUp(deps, opts, privateDispatchClaimed, privatePreflightStarted, err);
     throw err;
   }
 

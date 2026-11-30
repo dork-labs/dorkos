@@ -62,7 +62,9 @@ import { joinWaitingChatRows } from './join-chat-rows.js';
 import { withRunTurn } from './turn-deps.js';
 import { isOwnersCleanSend } from './owner-send.js';
 import { withKeptCeiling } from './carried-limits.js';
-import { feedRun, launchVerdictOf, runStopAsked } from './run-feed.js';
+import { feedRun, handBackRun, launchVerdictOf, runStopAsked } from './run-feed.js';
+import { forgetLine, lineCrossed, markLaunchDead } from '../turn-port/protected-line.js';
+import type { DispatcherRunFeed } from '../turn-port/facts.js';
 import { forgetHeldRuns, holdRun, releaseRun } from '../turn-port/facts.js';
 import {
   putBackForPause,
@@ -214,6 +216,12 @@ export function launchDispatchInner(
     schedulePump(plan.sessionKey);
     return Promise.resolve({ accepted: false });
   }
+  // A protected start never re-parks (T11b, §4.7): where it would wait, it hands
+  // its run back, and the space side gives its claim back.
+  if (plan.turn.protectedTurn && verdict.kind !== 'starting') {
+    handBackProtected(plan);
+    return Promise.resolve({ accepted: false });
+  }
   if (verdict.kind === 'busy') {
     // A known gap, accepted (spec §4.7, beside DOR-2346): between a Claude Code
     // SDK rebind and the running turn's next event, the in-memory slot can be
@@ -246,7 +254,9 @@ export function launchDispatchInner(
   const clearIfOurs = (opts?: { keepHold?: true }): void => {
     // A launch that started no turn: its words go back in line (transition 8),
     // unless something on the way out already cancelled its run.
-    if (!turnStarted) feedRun(plan, 'back in line', (feed, runId) => feed.backInLine(runId));
+    if (!turnStarted)
+      feedRun(plan, 'back in line', (feed, runId) => endUnstarted(plan, feed, runId));
+    if (plan.runId !== undefined && plan.turn.protectedTurn) forgetLine(plan.runId);
     if (plan.runId !== undefined && opts?.keepHold !== true) releaseRun(plan.runId);
     launching.delete(messageId);
     if (inFlight.get(sessionKey)?.token === token) inFlight.delete(sessionKey);
@@ -337,6 +347,7 @@ export function launchDispatchInner(
         : {}),
       ...(turn.stallTimeoutMs !== undefined ? { stallTimeoutMs: turn.stallTimeoutMs } : {}),
       ...(turn.privateReceiptId !== undefined ? { privateReceiptId: turn.privateReceiptId } : {}),
+      ...(turn.protectedTurn ? { protectedTurn: turn.protectedTurn } : {}),
       ...(turn.privateDispatchSignal ? { privateDispatchSignal: turn.privateDispatchSignal } : {}),
       ...(turn.unattended || kept?.unattended === true ? { unattended: true } : {}),
       // The turn is running: THIS is the instant the message stops waiting, and
@@ -548,4 +559,35 @@ function endFailedStart(plan: DispatchPlan, err: unknown): void {
   }
   countRecoveredFailure(plan);
   if (!giveUpIfSpent(plan)) returnToQueue(plan);
+}
+
+/**
+ * A launch that started no turn, on its way out: a protected start's run is
+ * handed back before the line (the space side gives its claim back), or
+ * cancelled `outcome_unknown` once the runtime was given its words (T11b,
+ * §4.7). Any other run's words go back in line (transition 8).
+ *
+ * @param plan - The launching message.
+ * @param feed - The run record's feed.
+ * @param runId - Its run.
+ */
+function endUnstarted(plan: DispatchPlan, feed: DispatcherRunFeed, runId: string): void {
+  if (!plan.turn.protectedTurn) return feed.backInLine(runId);
+  markLaunchDead(runId);
+  if (lineCrossed(runId)) feed.cancel(runId, 'outcome_unknown');
+  else feed.handBack(runId);
+}
+
+/**
+ * A protected start that cannot launch now hands its run back at once rather
+ * than wait in this process (T11b, §4.7 "Never parked").
+ *
+ * @param plan - The protected message.
+ */
+export function handBackProtected(plan: DispatchPlan): void {
+  pending.delete(plan.messageId);
+  if (plan.runId !== undefined) markLaunchDead(plan.runId);
+  handBackRun(plan);
+  plan.turn.onSettled?.('failed');
+  schedulePump(plan.sessionKey);
 }

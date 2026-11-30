@@ -181,6 +181,31 @@ export class StartTurns implements HandedStarts {
   }
 
   /**
+   * A `queued` run the computer handed back before the line: its protected
+   * source gives its claim back (T11b), inside the hand-back's transaction.
+   *
+   * @param run - The run, `queued`.
+   */
+  handedBack(run: TurnRun): void {
+    this.port()?.backInLine(run, 'hand_back');
+  }
+
+  /**
+   * A chat's busy state may have ended: each protected run of it waiting
+   * `chat_busy` is handed over again now, not at its backoff (T11b).
+   *
+   * @param chatKey - The chat.
+   */
+  chatMayBeFree(chatKey: string): void {
+    const port = this.port();
+    if (!port) return;
+    for (const run of this.runs.listForChat(chatKey)) {
+      if (run.status !== 'queued' || run.waitReason !== 'chat_busy') continue;
+      if (port.isProtected(run)) this.reopen(run, 0);
+    }
+  }
+
+  /**
    * A run without a queue row that had started is back in line (a pause cut
    * its turn, transitions 14 and 15): its `start_turn` settled at `started`, so
    * a fresh one is saved beside it, with the same options, or nothing would

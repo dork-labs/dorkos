@@ -59,6 +59,21 @@ export interface HandedStarts {
    * @param run - The run, as stored with its row.
    */
   rowTaken(run: TurnRun): void;
+  /**
+   * A `queued` run was handed back by the computer before the line (T5's
+   * hand-back of a run still `queued`): its protected source gives its claim
+   * back, as for a written 8 (T11b). Inside the hand-back's transaction.
+   *
+   * @param run - The run, `queued`.
+   */
+  handedBack?(run: TurnRun): void;
+  /**
+   * The computer side says a chat's busy state may have ended (its pump was
+   * woken): a protected run waiting `chat_busy` there is tried again now (T11b).
+   *
+   * @param chatKey - The chat.
+   */
+  chatMayBeFree?(chatKey: string): void;
 }
 
 /**
@@ -84,7 +99,7 @@ function requeueOtherStarting(store: RunStore, chatKey: string, keepId?: string)
   const live = store.liveRunOf(chatKey);
   if (live && live.status === 'starting' && live.id !== keepId) {
     const ours = live.ownerEpoch === store.epoch;
-    store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null });
+    store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null }, 'runtime_opened');
     // A launch of this boot is still under way and holds its words; another
     // boot's would have been retired already, and its words are not here.
     if (ours) store.holdWords(live.id);
@@ -269,11 +284,16 @@ function dispatcherFeed(
         const run = store.get(runId);
         // From `starting`, the move itself sends its `start_turn` back (§6.2).
         if (run?.status === 'starting') {
-          store.move(run, 'queued', { ownerEpoch: null, leaseUntil: null });
+          store.move(run, 'queued', { ownerEpoch: null, leaseUntil: null }, 'hand_back');
         } else if (run?.status === 'queued') {
+          starts?.handedBack?.(run);
           starts?.reopen(run);
         }
       }),
+
+    chatMayBeFree: (chatKey) => starts?.chatMayBeFree?.(chatKey),
+
+    runStarting: (runId) => store.get(runId)?.status === 'starting',
 
     liveRunOf: (chatKey) => store.liveRunOf(chatKey)?.id,
 

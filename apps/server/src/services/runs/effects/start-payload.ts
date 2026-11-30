@@ -47,6 +47,9 @@ export const StartPayloadSchema = z
     roomTrigger: RoomHoldSchema.optional(),
     endIfBusy: StartTurnInputSchema.shape.endIfBusy,
     chatBox: fields.chatBox,
+    // A protected source's start (T11b): marked, and its claim's carry when handed over.
+    protectedWords: fields.protectedWords,
+    handoffCarry: fields.handoffCarry,
     content: fields.content.optional(),
   })
   .transform(({ content: _content, ...payload }) => payload);

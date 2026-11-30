@@ -225,7 +225,11 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     // A run with nothing to follow it settles on the worker's next pass.
     onEnded: () => effects.announceWork(),
     // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
-    onMoved: (run, from) => {
+    onMoved: (run, from, cause) => {
+      // A protected source hears every move back in line with its cause, and
+      // every ending after `started`, inside the move's transaction (T11b).
+      if (from === 'starting' && run.status === 'queued') port.backInLine(run, cause);
+      if (run.status === 'ended' && run.startedAt !== null) port.endedAfterStart(run);
       scheduleCap.onRunMoved(run, from);
       webChatCap.onRunMoved(run, from);
       starts.onRunMoved(run, from);

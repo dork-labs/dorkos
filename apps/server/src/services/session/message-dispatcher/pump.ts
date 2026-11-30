@@ -130,6 +130,9 @@ export function pumpLocked(sessionKey: string): void {
   // has ended (DOR-2732; the module doc says why it goes ahead of the queue).
   if (launchDueCompaction(sessionKey)) return;
   const next = nextToLaunch(sessionKey);
+  // Nothing here to launch and the chat is free: a protected start waiting `chat_busy` on the
+  // space side is handed over again now, at this state's own wake (T11b, §4.7).
+  if (!next) toRuns('chat free', (feed) => feed.chatMayBeFree?.(sessionKey), undefined);
   // A delivery the runtime already owes is on its way, and it opens a segment of
   // its own (spec `warm-process-lifecycle` D6). Launching now would put the
   // person's words and a background helper's report into one turn. The runtime
