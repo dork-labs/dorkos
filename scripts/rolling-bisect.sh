@@ -121,6 +121,10 @@ decide() {
             (if .kind == "bisect" then "rerun" else "ignore" end)
           elif $mine then "bad"
           else "other" end
+      # A rolling push run is cancelled whenever a newer merge lands before it
+      # finishes (one run in flight on main), so a cancelled push run says
+      # nothing about its commit. Only a cancelled bisect run voids the search.
+      elif .kind == "push" then "ignore"
       else "void" end;
     . as $f
     | if .event != "push" or .branch != "main" then skip("not-a-push-to-main")

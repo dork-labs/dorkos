@@ -42,3 +42,8 @@ them.
 Evaluate Dec 14: no `no-green-run-before` answer while an earlier push run in the window passed a
 failing family. Revert if a family-base bisect names a merge that a re-run of its parent shows was not
 the break.
+
+Also (Nov 30, run 46531454487): a rolling push run inside the range that was cancelled by the next
+merge made the bisect stop with `bisect-run-cancelled` before its first dispatch. Rolling runs are
+routinely cancelled that way, so a cancelled push run now counts as no information about its commit
+(ignored). Only a cancelled bisect run still stops the search.
