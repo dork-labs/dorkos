@@ -181,8 +181,11 @@ were the only thing bounding such a turn. Decide it by who started the turn, nev
   A row standing for a room's trigger would show up in a person's composer as a
   prompt they never wrote. So a held trigger is a waiting RUN with no words
   (T10b): it names the entries that asked, its turn is built from the room when
-  it is let go, and its wait is bounded by `notAfter` (the first entry plus
-  `rooms.lateReplyCeilingMinutes`). A restart keeps it; nothing fires into a
+  it is let go, and its wait is bounded by `notAfter` while it waits on
+  anything but its member's own turn here (`rooms.lateReplyCeilingMinutes`,
+  from the first entry when it was saved behind another room's turn, else from
+  when that wait began). Behind its member's own turn here it has no bound: it
+  waits as long as that turn runs. A restart keeps it; nothing fires into a
   composer. And when such a trigger IS
   accepted — a `refuse-foreign` waiting out its own tail — and a stranger then
   takes the session anyway, it goes back in line for what is LEFT of its original
