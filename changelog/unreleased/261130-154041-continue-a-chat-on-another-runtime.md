@@ -4,6 +4,7 @@ covers:
   - 'feat(sessions): a started chat continues on another runtime as a new chat with a saved link and summary (DOR-5552)'
   - "feat(client): a started chat's runtime chip offers to continue on another runtime, and both chats show the link (DOR-5552)"
   - "fix(runs): a moved chat's seed goes back when its first message is cancelled before any turn (DOR-5552)"
+  - 'feat(client): a started chat shows its runtime chip whenever another ready runtime could continue it (DOR-5552)'
 ---
 
 ### Added

@@ -17,9 +17,8 @@ test.describe('Continue a chat on another runtime', () => {
     request,
   }) => {
     const chat = new ChatPage(page);
-    // Started on the second runtime: the status line shows the runtime chip for
-    // a chat that is not on the default one (a pin shows it for any chat).
-    await chat.goto(undefined, { dir: agentDir(), runtime: 'test-mode-b' });
+    // Started on the default runtime: the chip shows because another is ready.
+    await chat.goto(undefined, { dir: agentDir() });
     await chat.sendMessage('Plan the launch checklist');
     const feed = page.getByTestId('transcript-feed');
     await expect(feed.getByText('Echo: Plan the launch checklist')).toBeVisible({
@@ -30,19 +29,17 @@ test.describe('Continue a chat on another runtime', () => {
 
     // The started chat's runtime chip is a menu now, not a read-only mark.
     await page.getByTestId('runtime-move-trigger').click();
-    await page.getByRole('menuitem', { name: /Test Mode/ }).click();
+    await page.getByRole('menuitem', { name: /test-mode-b/ }).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toContainText(
-      'Starts a new chat on Test Mode. It gets a summary of this one, not its full history.'
+      'Starts a new chat on test-mode-b. It gets a summary of this one, not its full history.'
     );
     await dialog.getByRole('button', { name: 'Start new chat' }).click();
 
     // A new chat opens, says where it came from, and nothing has run in it.
     await expect.poll(() => chat.getSessionId(), { timeout: 10_000 }).not.toBe(oldId);
     const newId = await chat.getSessionId();
-    await expect(page.getByTestId('continued-from-line')).toContainText(
-      'Continued from test-mode-b'
-    );
+    await expect(page.getByTestId('continued-from-line')).toContainText('Continued from Test Mode');
     await expect(feed.getByText('Echo: Plan the launch checklist')).toHaveCount(0);
 
     // The first message binds it to the runtime picked.
@@ -51,11 +48,11 @@ test.describe('Continue a chat on another runtime', () => {
       timeout: 10_000,
     });
     const bound = await request.get(`${MOCK_API_URL}/api/sessions/${newId}/runtime-type`);
-    expect(await bound.json()).toEqual({ runtime: 'test-mode' });
+    expect(await bound.json()).toEqual({ runtime: 'test-mode-b' });
 
     // The old chat still opens, and says where it went.
     await page.getByTestId('continued-from-line').getByRole('button').click();
     await expect.poll(() => chat.getSessionId(), { timeout: 10_000 }).toBe(oldId);
-    await expect(page.getByTestId('continued-on-line')).toContainText('Continued on Test Mode');
+    await expect(page.getByTestId('continued-on-line')).toContainText('Continued on test-mode-b');
   });
 });
