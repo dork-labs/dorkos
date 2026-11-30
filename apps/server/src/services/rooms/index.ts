@@ -336,8 +336,8 @@ function readMaxAttachmentsPerEntry(): number {
  * answers ONE rather than three, because one is the direction that cannot hurt:
  * it may make an agent wait for its other turn to finish, but never lets more
  * turns loose in one folder than a person asked for (the contention ADR
- * `260726-170125` measured). `claimBusyWith` reads anything below one as one
- * too, so no path ends with an unbounded ceiling.
+ * `260726-170125` measured). The slots (`limits/room-slots.ts`) read anything
+ * below one as one too, so no path ends with an unbounded ceiling.
  */
 function readMaxConcurrentTurnsPerAgent(): number {
   try {

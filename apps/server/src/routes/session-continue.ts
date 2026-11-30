@@ -54,6 +54,7 @@ import type { RoomSessionPlacePort } from '../services/workspace/room-session-pl
 import { resolveCaller } from './room-caller.js';
 import { sendRoomError } from './room-error-response.js';
 import { rejectUnknownModel } from './session-model-gate.js';
+import type { SessionTurns } from './session-chat-box.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   accountNotAllowedReply,
@@ -68,6 +69,8 @@ export interface SessionContinueDeps {
   meshCore?: MeshCore;
   /** Where a room conversation runs, for a handoff in one. */
   roomSessionPlace?: RoomSessionPlacePort;
+  /** The turn port a model switch's message is handed over through (T6c). */
+  turns?: Pick<SessionTurns, 'handOver'>;
 }
 
 /**
@@ -156,6 +159,7 @@ export function continueSessionHandler(
       const result = await continueSession(sessionId, parsed.data, {
         meshCore: deps.meshCore,
         roomSessionPlace: deps.roomSessionPlace,
+        ...(deps.turns ? { turns: deps.turns } : {}),
         clientId: c.req.header('x-client-id') || crypto.randomUUID(),
         checkModel: rejectUnknownModel,
         // From Wi-Fi, the continuing turn runs at the runtime's default at most (DOR-3037).

@@ -359,16 +359,16 @@ export const DORKOS_AGENT_TOOLS = new Set(
  * the rooms verbs that is also the same STORE, so this gate and the caller they
  * run as cannot disagree.
  *
- * **`relay_notify_user` is the exception, and not one to paper over.** The gate's
- * answer comes from an unrevoked `agent_identity_tokens` row
- * (`AgentIdentityService.describeAgent`); the tool's sender comes from the MESH
- * registry (`resolveSenderIdentity` → `meshCore.getSubjectByPath`), which it has
- * to, because the relay `from` is an authorization principal that ACL rules match
- * on and only the mesh knows an agent's canonical subject. Two stores, one key.
- * Where they disagree the GATE is the permissive one, so the outcome is a turn
- * that proceeds and gets a structured `NOT_AN_AGENT` back — no card, no note, and
- * a different failure from the one this fix was about. Both directions are pinned
- * in `core/__tests__/mcp-relay-notify-tools.test.ts`.
+ * **`relay_notify_user` reads a second store, and not one to paper over.** The
+ * gate's answer comes from an unrevoked `agent_identity_tokens` row
+ * (`AgentIdentityService.describeAgent`); so does the home the tool sends from
+ * (the identity the registry verified, C9b), but the subject it sends as comes
+ * from the MESH registry (`senderIdentityOf` → `meshCore.getSubjectByPath`), which
+ * it has to, because the relay `from` is an authorization principal that ACL rules
+ * match on and only the mesh knows an agent's canonical subject. Where the mesh
+ * places no agent at that home, the turn proceeds and gets a structured
+ * `NOT_AN_AGENT` back — no card, no note. Pinned in
+ * `relay/agent-tools/__tests__/relay-message-d4.test.ts`.
  *
  * A room turn is handed the addressed agent's own directory, or — in a room
  * with files — its worktree, which anchors back to that agent (DOR-2091). An

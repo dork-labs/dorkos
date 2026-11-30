@@ -9,14 +9,12 @@ import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
 import type { BindingConflictError } from '../services/relay/binding-store.js';
 
-/** A connection id that names no connection. */
-export const CONNECTION_NOT_FOUND = 'That connection doesn’t exist.';
-
-/** A chat route id that names no chat route. */
-export const BINDING_NOT_FOUND = 'That chat route doesn’t exist.';
-
-/** The chat routes' store or router isn't up yet. */
-export const BINDINGS_STARTING = 'Chat routes aren’t ready yet. Try again soon.';
+// The three sentences the setup reads on the mount answer too, kept in one place.
+export {
+  BINDING_NOT_FOUND,
+  BINDINGS_STARTING,
+  CONNECTION_NOT_FOUND,
+} from '../services/relay/setup-reads/relay-setup-words.js';
 
 /** An agent id the agent registry doesn't know. */
 export const UNKNOWN_AGENT = 'That agent isn’t registered here.';

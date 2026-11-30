@@ -166,7 +166,8 @@ export function approvalTokenArgument(): z.ZodRawShape {
  * (`observe` → read-only; `destructive` → destructive). `destructiveHint` is
  * emitted EXPLICITLY as `false` for every non-`destructive` tool because the
  * MCP SDK defaults it to `true`. `idempotentHint` and `openWorldHint` vary
- * within a tier and come from `surfaces.mcp.annotations` (both default `false`).
+ * within a tier and come from `surfaces.mcp.annotations` (both default `false`);
+ * a declared `destructiveHint: true` raises a lower tier's hint, never lowers one.
  *
  * @param capability - The capability whose annotations to derive.
  * @returns The four-hint MCP tool annotations.
@@ -175,7 +176,8 @@ export function deriveMcpAnnotations(capability: CapabilityDefinition): ToolAnno
   const hints = capability.surfaces.mcp?.annotations;
   return {
     readOnlyHint: capability.tier === 'observe',
-    destructiveHint: capability.tier === 'destructive',
+    // Raised by a declared hint, never lowered (Security S1).
+    destructiveHint: capability.tier === 'destructive' || hints?.destructiveHint === true,
     idempotentHint: hints?.idempotentHint ?? false,
     openWorldHint: hints?.openWorldHint ?? false,
   };

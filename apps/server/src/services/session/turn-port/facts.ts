@@ -177,6 +177,16 @@ export interface DispatcherRunFeed {
    */
   supersedeRow(queueMessageId: string): void;
   /**
+   * A run the turn port handed over landed without a turn of its own: a
+   * native steer joined the running turn, or a stage was appended or folded
+   * into the next one (spec §3.8). A `queued` run is `superseded` in this
+   * same step (transition 6), and its `start_turn` ends `done`, so none is
+   * left waiting to run its words a second time.
+   *
+   * @param runId - The run the port saved.
+   */
+  landedWithoutTurn(runId: string): void;
+  /**
    * Queue rows are leaving the table: each still-waiting run is ended as
    * {@link QueueRowExit} says. Called inside the transaction that deletes them.
    *

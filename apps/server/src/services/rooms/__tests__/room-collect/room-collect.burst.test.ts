@@ -197,8 +197,10 @@ describe('a room gathers a burst into one turn', () => {
 
     it('answers at the cap instead of waiting out the window', async () => {
       // A room that never goes quiet still gets replies: the cap is what stops
-      // the gathering window from being a way to never answer. Messages past it
-      // start the next turn rather than being dropped.
+      // the gathering window from being a way to never answer. From T10b the
+      // burst is one waiting run for the room and member, which keeps the newest
+      // `collectMaxEntries`; an older one drops off its list and still reaches
+      // the agent, unread, as background.
       open(scriptedRunner(), { debounceMs: 60_000, maxEntries: 3 });
 
       for (const text of ['one', 'two', 'three', 'four']) {
@@ -206,15 +208,14 @@ describe('a room gathers a burst into one turn', () => {
       }
       // A minute-long window, so nothing here can be the timer expiring — the
       // cap is the only thing that can produce a turn.
-      await settleUntil(() => runner.turns.length === 1, 'the cap to close the first window');
+      await settleUntil(() => runner.turns.length === 1, 'the cap to close the window');
 
-      expect(runner.turns[0].prompt).toBe('@ana three');
+      expect(runner.turns[0].prompt).toBe('@ana four');
       expect(runner.turns[0].roomContext.gathered?.map((entry) => entry.text)).toEqual([
-        '@ana one',
         '@ana two',
+        '@ana three',
       ]);
-      // And the fourth is not lost: it is sitting in the next window, which this
-      // test deliberately never waits out.
+      expect(runner.turns[0].roomContext.pending.map((entry) => entry.text)).toEqual(['@ana one']);
       expect(runner.turns).toHaveLength(1);
     });
 
@@ -231,6 +232,7 @@ describe('a room gathers a burst into one turn', () => {
       open(scriptedRunner(), { debounceMs: 60_000, maxEntries: 1 });
 
       service.post(room.id, { authorId: human, text: '@ana one' });
+      await settleUntil(() => runner.turns.length === 1, 'the first message, at the cap');
       service.post(room.id, { authorId: human, text: '@ana two' });
       await settleUntil(() => runner.turns.length === 2, 'one turn per message');
 
@@ -257,12 +259,15 @@ describe('a room gathers a burst into one turn', () => {
       }
       await service.triggersIdle();
 
-      // Two turns: the cap says an answer covers one message, and a parked batch
-      // that outgrows it keeps the newest.
-      expect(runner.turns.map((turn) => turn.prompt)).toEqual(['@ana one', '@ana three']);
-      // And the message the cap dropped from the batch is not lost — it is
-      // still unread, so it rides the very next turn's window.
-      expect(runner.turns[1].roomContext.pending.map((entry) => entry.text)).toEqual(['@ana two']);
+      // One waiting run for the room and member (T10b), which keeps the newest:
+      // the cap says an answer covers one message.
+      expect(runner.turns.map((turn) => turn.prompt)).toEqual(['@ana three']);
+      // And the messages the cap dropped from its list are not lost — they are
+      // still unread, so they ride the turn's window.
+      expect(runner.turns[0].roomContext.pending.map((entry) => entry.text)).toEqual([
+        '@ana one',
+        '@ana two',
+      ]);
     });
 
     it('gathers per agent, so one burst is one turn each and neither waits for the other', async () => {

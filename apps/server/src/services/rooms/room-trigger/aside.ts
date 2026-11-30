@@ -147,14 +147,17 @@ export async function askAside(
   if (!self.deps.store.getMember(room.id, authorId)) return refusedAside('gone');
   const agentPath = record.naturalKey;
 
-  const busyWith = self.busyWith(room.id, authorId, agentPath);
-  if (busyWith !== null) {
+  // A claim with no slot is a frame still finishing a turn here, or a re-seat
+  // after a usage limit moving the seat: either way the member is working here.
+  const claimHeld = self.claimed.has(agentKey(room.id, authorId));
+  const busyWith = claimHeld ? null : self.busyWith(room.id, authorId, agentPath);
+  if (claimHeld || busyWith !== null) {
     logger.debug('[rooms] skipped a welcome-back offer: the agent is already working', {
       roomId: room.id,
       authorId,
       // The ceiling only — never the blocking claim, which carries an
       // `agentPath`, and a filesystem path does not belong in a log context.
-      busyWith: busyWith.where,
+      busyWith: busyWith?.where ?? 'here',
     });
     return { outcome: 'busy', text: null };
   }

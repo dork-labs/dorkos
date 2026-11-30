@@ -25,9 +25,10 @@
  * - **`content` is the message, and nothing else.** Where the turn is happening
  *   rides the room block's `context` (`room_context`, ADR-0273).
  *
- * - **A busy chat ends the run at once** (`endIfBusy`): it comes back `busy`, and
- *   the room frees its claim, rewinds its cursor and tries again on its own
- *   backoff, as it always has. Its own last turn's tail is waited out (DOR-1230).
+ * - **A busy chat ends an aside's or a hand-off seat turn's run at once**
+ *   (`endIfBusy`): it comes back `busy`. A room trigger's waiting run, handed
+ *   over by the turn port that let it go, waits in line instead (T10b). Its own
+ *   last turn's tail is waited out (DOR-1230).
  *
  * - **Every way a turn can produce no answer is reported, not logged** (DOR-621,
  *   ADR 260726-170127): a busy chat, a failed turn and a turn that outruns the
@@ -218,7 +219,7 @@ export function createSessionRoomTurnRunner(
     boundSessionId: string | null
   ): Promise<RoomTurnResult> => {
     const sessionId = boundSessionId ?? randomUUID();
-    const runId = ulid();
+    const runId = request.runId ?? ulid();
     const turn: InFlightTurn = { runId, stopOwed: false, handed: false };
     const turnIds = new Set<string>([sessionId]);
     turns.set(sessionId, turn);
@@ -310,8 +311,11 @@ export function createSessionRoomTurnRunner(
     let answer: HandOverNowAnswer;
     // The run exists from here: a stop is asked of it, and owed when nothing was there yet.
     turn.handed = true;
+    // A trigger's waiting run is handed back to the turn port that let it go
+    // (T10b); any other turn hands itself over through the door.
+    const handTurnOver = request.handOver ?? port.handOver.bind(port);
     try {
-      answer = await port.handOver(
+      answer = await handTurnOver(
         {
           // A room turn, carrying the one fact that decides its power (DOR-2105).
           origin: { kind: 'room', externalAuthor: request.externalAuthor },
@@ -335,8 +339,10 @@ export function createSessionRoomTurnRunner(
       collecting.cancel();
       forgetTurn();
       releaseFiles();
+      // A fresh chat at home is a turn of its own: it hands itself over.
+      const { runId: _letGoRun, handOver: _letGo, ...fresh } = request;
       return endedBeforeTurn(port, answer, request, sessionId, boundSessionId, () =>
-        runOn(port, request, null)
+        runOn(port, fresh, null)
       );
     }
     const canonicalId = answer.receipt?.canonicalId ?? sessionId;
@@ -392,8 +398,16 @@ export function createSessionRoomTurnRunner(
   };
 }
 
-/** The port's start for one room turn, but its origin: plain data, with the room's own block. */
-function turnInputOf(
+/**
+ * The port's start for one room turn, but its origin: plain data, with the room's own block.
+ *
+ * @param request - The room's turn.
+ * @param sessionId - The chat it runs on.
+ * @param bound - Whether that chat is already bound to a runtime.
+ * @param turnId - The canvas turn id the computer side marks the turn's edits with.
+ * @param conventions - The room's conventions block, or `null`.
+ */
+export function turnInputOf(
   request: RoomTurnRequest,
   sessionId: string,
   bound: boolean,

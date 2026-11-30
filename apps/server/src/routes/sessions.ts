@@ -17,6 +17,7 @@
 import { Hono } from 'hono';
 import { mountSessionSettingsPatch } from './session-settings-patch.js';
 import { mountSessionSendMessage } from './session-send-message.js';
+import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { openedChatToolWarnings } from '../services/session/launch/session-tool-warnings.js';
@@ -121,6 +122,11 @@ export interface SessionRouteDeps extends SessionOriginResolvers, SessionCanvasD
   roomSessionBindings?: RoomBindingsPort;
   /** Where a room conversation runs, for a message that starts a turn in one (DOR-1624). */
   roomSessionPlace?: RoomSessionPlacePort;
+  /**
+   * The turn port a message is handed over through (T6c). Absent on a bare
+   * test server, whose messages take the launch path directly.
+   */
+  turns?: SessionTurns;
 }
 
 /** What Switch now says to a caller that is not the owner. */
