@@ -56,4 +56,15 @@ describe('which words wait in a composer', () => {
     expect(wordsWaitInComposer({ origin: { kind: 'interactive' } })).toBe(true);
     expect(wordsWaitInComposer({ origin: { kind: 'heartbeat' } })).toBe(false);
   });
+
+  it('a run with a deadline never waits there, whatever came with it (T7)', () => {
+    // Purpose: fails if merging T6c's chat box let a wake with `notAfter` wait as a row,
+    // which never expires by the clock.
+    const notAfter = Date.parse('2026-11-30T12:00:00Z');
+    expect(wordsWaitInComposer({ origin: { kind: 'interactive' }, notAfter })).toBe(false);
+    expect(
+      wordsWaitInComposer({ origin: { kind: 'agent-launch' }, chatBox: { window: 'w' }, notAfter })
+    ).toBe(false);
+    expect(wordsWaitInComposer({ origin: { kind: 'interactive' }, notAfter: null })).toBe(true);
+  });
 });

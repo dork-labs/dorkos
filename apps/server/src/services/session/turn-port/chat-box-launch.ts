@@ -108,5 +108,7 @@ export function chatBoxLaunchOf(request: TurnStartRequest): ChatBoxLaunch | unde
 export function landedWithoutTurn(
   result: Pick<MessageDispatchResult, 'accepted' | 'queued' | 'outcome'>
 ): boolean {
-  return result.accepted && !result.queued && result.outcome.applied !== 'queue';
+  // Named, never inferred: an answer that does not say `steer` or `stage` started a turn.
+  const applied = result.outcome?.applied;
+  return result.accepted && !result.queued && (applied === 'steer' || applied === 'stage');
 }

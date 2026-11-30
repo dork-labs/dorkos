@@ -2,6 +2,7 @@
 covers:
   - 'feat(chat): the chat box starts its turn through the turn port (DOR-5510)'
   - 'fix(chat): a refused message keeps its words in the box (DOR-5510)'
+  - 'fix(chat): only a named steer or stage ends its run as landed; tests meet main (DOR-5510)'
 ---
 
 ### Changed

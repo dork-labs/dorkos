@@ -20,7 +20,6 @@ import { EXTENSION_CLIENT_PREFIX } from '@dorkos/shared/extension-id';
 import { lexWithoutComments } from '../../../../../../../scripts/lib/code-only.mjs';
 import { ROOMS } from '../../../../config/constants.js';
 import { HEARTBEAT_CLIENT_PREFIX } from '../../launch/dispatch-options.js';
-import { HAND_BACK_CLIENT_ID } from '../../local-browser/hand-back-wake/client-id.js';
 import { AGENT_COMPACTION_CLIENT_ID } from '../../agent-compaction/agent-compaction-service.js';
 import { runtimeLockHolder } from '../../session-lock.js';
 
@@ -79,7 +78,8 @@ describe('the ids DorkOS writes for its own callers', () => {
       `${HEARTBEAT_CLIENT_PREFIX}01KRUN0000000000000000000A`,
       'turn-port:01KRUN0000000000000000000A',
       runtimeLockHolder('a-chat'),
-      HAND_BACK_CLIENT_ID,
+      // A browser hand-back is a wake since T7; a run saved before it still holds this id.
+      'local-browser-hand-back',
       AGENT_COMPACTION_CLIENT_ID,
       ROOMS.CLIENT_ID,
     ]) {
