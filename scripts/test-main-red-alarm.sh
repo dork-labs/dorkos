@@ -253,9 +253,9 @@ rm "$FX/label"
 runs_fx browser-test.yml '1 success 2026-11-26T09:00:00Z' '2 failure 2026-11-26T10:31:00Z' '3 failure 2026-11-26T11:31:00Z'
 run_act
 check 'RED: act exits 0' 0 "$rc"
-check 'RED: the label, then one issue, assigned to doriancollier' \
+check 'RED: the label, then one issue, with no assignee yet' \
   "api --method POST repos/made-up/repo/labels -f name=main-red -f color=b60205 -f description=A push-to-main workflow is red (main-red-alarm, DOR-5579)
-api --method POST repos/made-up/repo/issues -f title=main is red: browser-test -f body=@1 -f labels[]=main-red -f assignees[]=doriancollier" "$(writes)"
+api --method POST repos/made-up/repo/issues -f title=main is red: browser-test -f body=@1 -f labels[]=main-red" "$(writes)"
 check 'RED body: the marker first' "<!-- main-red-alarm since=2026-11-26T10:31:00Z sha=$(s 2) notified=none -->" "$(body 1 | head -n 1)"
 check 'RED body: the first red commit, linked' yes "$(has 1 "[\`$(s 2 | cut -c1-7)\`](https://github.com/made-up/repo/commit/$(s 2))")"
 check 'RED body: the first red run' yes "$(line 1 '- First red run: https://github.com/made-up/repo/actions/runs/2')"
@@ -267,14 +267,10 @@ check 'RED body: no window note when a green run was found' no "$(has 1 'or earl
 reset_act
 runs_fx test.yml '5 failure 2026-11-26T11:00:00Z'
 echo '[]' >"$FX/pulls"
-touch "$FX/refuse-assignee"
 run_act
-check 'an assignee GitHub refuses: the issue opens without one' \
-  "api --method POST repos/made-up/repo/issues -f title=main is red: test -f body=@1 -f labels[]=main-red -f assignees[]=doriancollier
-api --method POST repos/made-up/repo/issues -f title=main is red: test -f body=@2 -f labels[]=main-red" "$(writes)"
 check 'no merged PR found, and no green in the window' 'yes yes' \
-  "$(line 2 '- Merged PR at that commit: none found') $(has 2 'or earlier: no green push run is in the 100 newest')"
-check 'no newest-run line when the first red run is the newest' no "$(has 2 'Newest red run')"
+  "$(line 1 '- Merged PR at that commit: none found') $(has 1 'or earlier: no green push run is in the 100 newest')"
+check 'no newest-run line when the first red run is the newest' no "$(has 1 'Newest red run')"
 
 reset_act
 runs_fx browser-test.yml '1 success 2026-11-26T09:00:00Z' '2 failure 2026-11-26T10:31:00Z'
@@ -283,7 +279,8 @@ body text"
 run_act
 check 'STILL-RED: the marker records the comment, then the comment' \
   'api --method PATCH repos/made-up/repo/issues/50 -f body=@1
-api --method POST repos/made-up/repo/issues/50/comments -f body=@2' "$(writes)"
+api --method POST repos/made-up/repo/issues/50/comments -f body=@2
+api --method POST repos/made-up/repo/issues/50/assignees -f assignees[]=doriancollier' "$(writes)"
 check 'STILL-RED: the new marker' "<!-- main-red-alarm since=2026-11-26T10:31:00Z sha=$(s 2) notified=$NOW -->
 body text" "$(body 1)"
 check 'STILL-RED: the comment' "\`browser-test\` is still red on main after 89 min. Newest red run: https://github.com/made-up/repo/actions/runs/2" "$(body 2)"
@@ -292,6 +289,14 @@ jq --rawfile b "$tmp/newbody" '.[0].body = $b' "$FX/issues" >"$FX/.i" && mv "$FX
 : >"$tmp/writes"
 run_act 2026-11-26T13:00:00Z
 check 'the next poll reads the marker: one hour later, nothing' '' "$(writes)"
+
+reset_act
+runs_fx browser-test.yml '1 success 2026-11-26T09:00:00Z' '2 failure 2026-11-26T10:31:00Z'
+issue_fx 50 'main is red: browser-test' "<!-- main-red-alarm since=2026-11-26T10:31:00Z sha=$(s 2) notified=none -->"
+touch "$FX/refuse-assignee"
+run_act
+check 'an assignee GitHub refuses: the still-red comment stands, act exits 0' \
+  "0 api --method POST repos/made-up/repo/issues/50/comments -f body=@2" "$rc $(writes | sed -n 2p)"
 
 reset_act
 runs_fx browser-test.yml '1 success 2026-11-26T09:00:00Z' '2 failure 2026-11-26T10:31:00Z'
@@ -319,7 +324,7 @@ run_act
 check 'green then red again between polls: close the old stretch, open a new one' \
   'api --method POST repos/made-up/repo/issues/50/comments -f body=@1
 api --method PATCH repos/made-up/repo/issues/50 -f state=closed -f state_reason=completed
-api --method POST repos/made-up/repo/issues -f title=main is red: browser-test -f body=@2 -f labels[]=main-red -f assignees[]=doriancollier' "$(writes)"
+api --method POST repos/made-up/repo/issues -f title=main is red: browser-test -f body=@2 -f labels[]=main-red' "$(writes)"
 check '... the new stretch starts at its own first red' yes "$(has 2 "since=2026-11-26T11:45:00Z sha=$(s 3)")"
 
 reset_act
@@ -328,7 +333,7 @@ issue_fx 60 'main is red: browser-test' 'not ours' someone
 issue_fx 61 'main is red: browser-test (copy)' 'not ours either'
 run_act
 check 'issues not opened by the alarm, or with another title, are not its issue' \
-  'api --method POST repos/made-up/repo/issues -f title=main is red: browser-test -f body=@1 -f labels[]=main-red -f assignees[]=doriancollier' "$(writes)"
+  'api --method POST repos/made-up/repo/issues -f title=main is red: browser-test -f body=@1 -f labels[]=main-red' "$(writes)"
 
 reset_act
 runs_fx lint.yml '2 failure 2026-11-26T11:30:00Z'
@@ -344,7 +349,7 @@ runs_fx test.yml '5 failure 2026-11-26T11:00:00Z'
 run_act
 check 'an unreadable workflow fails the poll' 2 "$rc"
 check '... after the others were still handled' \
-  'api --method POST repos/made-up/repo/issues -f title=main is red: test -f body=@1 -f labels[]=main-red -f assignees[]=doriancollier' "$(writes)"
+  'api --method POST repos/made-up/repo/issues -f title=main is red: test -f body=@1 -f labels[]=main-red' "$(writes)"
 
 reset_act
 run_act yesterday

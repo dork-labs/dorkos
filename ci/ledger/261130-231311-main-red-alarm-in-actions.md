@@ -21,9 +21,10 @@ typecheck and build. The alarm now runs in GitHub Actions, from main's copy:
 `.github/workflows/main-red-alarm.yml` on every completed push run on main of the eight workflows
 behind main's required checks (browser-test, test, lint, credential-free-build, db-check,
 docs-openapi-check, scripts-test, Codex binary (macOS)), and every 30 minutes for escalation.
-`scripts/main-red-alarm.sh` keeps one issue per workflow per red stretch, labelled `main-red` and
-assigned to doriancollier: RED opens it at once, STILL-RED comments at 60 minutes and then at most
-every 2 hours, RESTORED comments with the minutes red and closes it once the newest completed push run
+`scripts/main-red-alarm.sh` keeps one issue per workflow per red stretch, labelled `main-red`:
+RED opens it at once with no assignee (most red runs are flakes cleared in minutes, and
+after-merge-alert has told the author); STILL-RED comments at 60 minutes, assigning doriancollier, and
+then at most every 2 hours; RESTORED comments with the minutes red and closes it once the newest completed push run
 is green. State lives in an HTML-comment marker in the issue body, so there is no other store. A
 cancelled or skipped run is never red; a run counts by its latest attempt.
 

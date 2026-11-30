@@ -4,9 +4,9 @@ name: main-red-alarm
 # main's required checks finishes a push run on main, and every 30 minutes,
 # scripts/main-red-alarm.sh reads the newest push runs of every workflow in its
 # WORKFLOWS list and keeps one issue per workflow per red stretch, labelled
-# main-red and assigned to doriancollier: it opens the issue when the newest
-# completed push run is red, comments after 60 minutes red and then at most
-# every 2 hours, and comments with the minutes red and closes it once the
+# main-red: it opens the issue when the newest completed push run is red,
+# comments after 60 minutes red (and assigns doriancollier then) and at most
+# every 2 hours after, and comments with the minutes red and closes it once the
 # newest completed push run is green. The script's header has the rules; the
 # closed issues are the record of main's red time.
 #

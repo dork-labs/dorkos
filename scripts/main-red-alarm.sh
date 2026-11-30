@@ -10,8 +10,9 @@
 # alarm, whose DorkOS schedule never ran (main's full browser run was red from
 # Nov 26 to Nov 29 while 94 PRs merged, and nobody was told).
 #
-# One open issue per workflow per red stretch, labelled main-red, assigned to
-# ASSIGNEE, titled "main is red: <workflow>". Its state lives in the issue
+# One open issue per workflow per red stretch, labelled main-red, titled
+# "main is red: <workflow>", and assigned to ASSIGNEE at its first still-red
+# comment (60 minutes), so a flake that clears in minutes notifies nobody. Its state lives in the issue
 # itself: an HTML-comment marker in the body holds when the stretch began, its
 # first red commit, and when the last still-red comment went out. No other
 # state. The closed issues are the record of red time (the red-budget check
@@ -185,12 +186,11 @@ one() {
         body+="
 
 The red-main alarm (main-red-alarm.yml, DOR-5579) opened this. It comments after 60 minutes red, then at most every 2 hours, and closes this once the newest completed push run of \`$wf\` on main is green. The failing jobs, and the bisect's answer for a rolling run, are on the after-merge-failure issues."
-        if ! n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
-          -f "labels[]=$LABEL" -f "assignees[]=$ASSIGNEE" --jq .number 2>/dev/null); then
-          # An assignee GitHub refuses must not lose the alarm.
-          n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
-            -f "labels[]=$LABEL" --jq .number) || { echo "$wf: could not open an issue" >&2; return 1; }
-        fi
+        # No assignee yet: after-merge-alert has told the author, and most red
+        # runs on main are flakes that auto-revert's re-run clears in minutes.
+        # ASSIGNEE is added at the first still-red comment.
+        n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
+          -f "labels[]=$LABEL" --jq .number) || { echo "$wf: could not open an issue" >&2; return 1; }
         echo "$wf: opened #$n"
         ;;
       STILL-RED)
@@ -203,6 +203,10 @@ The red-main alarm (main-red-alarm.yml, DOR-5579) opened this. It comments after
         "$GH" api --method POST "repos/$REPO/issues/$a/comments" \
           -f body="\`$wf\` is still red on main after $b min. Newest red run: $(run_url "$c")" >/dev/null ||
           { echo "$wf: could not comment on #$a" >&2; return 1; }
+        # Red this long is a person's problem. An assignee GitHub refuses must
+        # not lose the comment above, so this is best effort.
+        "$GH" api --method POST "repos/$REPO/issues/$a/assignees" -f "assignees[]=$ASSIGNEE" >/dev/null ||
+          echo "$wf: could not assign #$a" >&2
         ;;
       RESTORED)
         "$GH" api --method POST "repos/$REPO/issues/$a/comments" \
