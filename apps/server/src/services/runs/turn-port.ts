@@ -160,6 +160,17 @@ export interface WordSource {
    * @param run - The run, as moved.
    */
   started?(id: string, run: TurnRun): void;
+  /**
+   * The run was cancelled before any turn of its own (a refusal at the door,
+   * a throw, a `withdraw`, a lost start): a source that marked the run as sent
+   * when it was saved rolls that mark back here (§3.9, an account's resume).
+   * Called inside the transaction that cancels the run, for every `cancelled`
+   * run that names the source; {@link ended} is unchanged.
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `cancelled`.
+   */
+  endedWithoutTurn?(id: string, run: TurnRun): void;
 }
 
 /**
@@ -732,6 +743,12 @@ export class SpaceTurnPort {
    * @param run - The run, as stored after the move.
    */
   moved(run: TurnRun): void {
+    if (run.status === 'cancelled' && run.sourceRef !== null) {
+      const colon = run.sourceRef.indexOf(':');
+      this.sources
+        .get(run.sourceRef.slice(0, colon))
+        ?.endedWithoutTurn?.(run.sourceRef.slice(colon + 1), run);
+    }
     // Kept until the run can no longer come back to `queued`: a pause can cut
     // its turn even after the runtime's first event (transition 15).
     if (RUN_ENDS.has(run.status)) {

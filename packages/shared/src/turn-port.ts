@@ -381,6 +381,28 @@ export function personTyped(origin: TurnOrigin): boolean {
   return origin.kind === 'interactive' || origin.kind === 'session-relay';
 }
 
+/**
+ * Whether a start is a person's own (spec §3.9, T6e): words a person typed
+ * ({@link personTyped}), or a move to another account a person asked for (an
+ * `account-handoff` that is not `unattended`). Such a start never counts
+ * toward the launch cap, and a paused agent refuses it rather than holding
+ * it. Only a move's own launch (`startCarriedTurn`, `fleet/carry-over-launch.ts`)
+ * writes `account-handoff`, and it sets `unattended` whenever the move is not
+ * a person's. Read by admission and by
+ * the computer face, and by nothing else.
+ *
+ * @param start - What is starting the turn, and whether nobody is watching it.
+ */
+export function personsOwnStart(start: {
+  origin: TurnOrigin;
+  unattended?: boolean | undefined;
+}): boolean {
+  return (
+    personTyped(start.origin) ||
+    (start.origin.kind === 'account-handoff' && start.unattended !== true)
+  );
+}
+
 // === Ids and references ===
 
 /**
