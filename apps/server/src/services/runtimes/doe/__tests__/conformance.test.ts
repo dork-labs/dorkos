@@ -29,6 +29,7 @@ import {
 } from './runtime-fixture.js';
 import { DoeRuntime } from '../doe-runtime.js';
 import { assembleDoeHost } from '../tools.js';
+import { doeRestartDriver } from './restart-continue-driver.js';
 
 const vendorText = '401 Unauthorized: invalid API key';
 const failed = (message: string) =>
@@ -44,9 +45,8 @@ runtimeGuardConformance(() => makeRuntime());
 
 runtimeConformance(() => makeRuntime(), {
   name: 'DoeRuntime — AgentRuntime conformance',
-  // Spec `turns-survive-restarts` §7.2: declared `false` until T19c.
-  restartContinueUnprovenReason:
-    'a tool call cut before its result is restored with no result; T19c repairs that and flips this with a measured run',
+  // `turns-survive-restarts` §7.2; the real engine's side is measured in §7.6 (T19c).
+  restartContinueTurn: doeRestartDriver(),
   hangingInterrupt: async (runtime, id) => {
     let entered = false;
     let release!: () => void;
