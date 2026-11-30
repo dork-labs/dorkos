@@ -47,7 +47,7 @@ If the switch is off, or the agent names no runtime, nothing moves. The turn wai
 
 ### C. Reading the old chat
 
-The new chat may read the chat it continues. It reads in pages. If the old transcript is gone, or its runtime is signed out, the read says so in plain words instead of failing quietly.
+The new chat may read the chats it continues, all the way back along the links, for the same agent only. It reads in pages. If the old transcript is gone, or its runtime is signed out, the read says so in plain words instead of failing quietly.
 
 ## 2. The rule
 
@@ -63,15 +63,19 @@ Both B and A start the new chat through `carryOverSession` (`services/session/fl
 - It writes the new chat's settings row before anything runs (`:420`).
 - It builds the seed with no model call: the advisor's seed, else the default summary (`gatherCarryOverSummary`, `carry-over-summary.ts:257`).
 - It carries the old chat's marks onto the new one (`:441`).
-- It starts the turn through `dispatchSessionMessage` (`:442`), the one way a turn starts.
+- It starts the turn. At `ca7ff8f105` that is `dispatchSessionMessage` (`:442`). #4760 (DOR-5511, step T6e of `turns-survive-restarts`, open when this was written) moves it onto the turn port: `startCarriedTurn` in `services/session/fleet/carry-over-launch.ts`. **That is the one start path for B and A.** Nothing for this spec is built beside the turn port.
 
 What changes:
 
 - **A source with no limit.** Today the source is a `StoredSessionLimit` (`carry-over.ts:87`). B has no limit. The source becomes the chat itself, with the limit as an optional part. The summary leaves out the limit lines when there is none.
-- **A start with no turn (B only).** B prepares the new chat (settings row, seed, marks, link) but sends nothing. The saved seed goes with the person's first message, through the same `dispatchSessionMessage`. A keeps today's send.
+- **A start with no turn (B only).** B prepares the new chat (settings row, seed, marks, link) but sends nothing. The saved seed goes with the person's first message, through the same turn port. A keeps today's send.
 - **A source on any runtime.** Today a carry-over starts only from Claude Code (`SOURCE_RUNTIME`, `carry-over.ts:61`), and the summary's transcript pointer uses Claude Code's path rule (`:157`). A Codex or OpenCode source needs its own history read (§8) and its own pointer, or none.
 
 No new route, tool or launcher starts a turn for a move.
+
+**B's saved seed.** The seed is saved with the new chat, in the same transaction as the link, so a restart keeps it. It is used exactly once: it is taken in the same transaction that accepts the person's first message there. A second message never carries it again, and two first messages sent at once carry it once.
+
+**B leaves two live chats.** The old chat still takes messages; nothing locks it. A person may fork the same chat again. The old chat's "Continued on" line then shows the newest new chat and counts the rest ("Continued on Claude Code, and 1 more").
 
 ## 4. The mode crosses by trust stop, and never rises
 
@@ -120,6 +124,14 @@ B needs neither: the person's own pick is the approval.
 
 After a move, the seat stays on the new chat. It goes back to its home runtime only when a new chat starts anyway (a new conversation, a schedule's next run). DorkOS never moves a chat back when the first runtime's usage returns.
 
+**A room seat follows the move.** After A, the room's session row (`room_sessions`, `packages/db/src/schema/rooms.ts:1025`) points the seat at the new chat, so the room's next turn lands there.
+
+## 7a. A's launch: once, unattended, under the cap
+
+- **One move per decision.** The move has its own key: the run admission decided it for, or the limit episode (today's in-flight marker keys a carry-over by session and `limit.since`, `services/session/fleet/continue-in-flight.ts:42`, but only in memory). The key is saved before the new chat starts, so a restart after the decision finishes the same move and never makes a second new chat. The room line's key (§5) does not cover this; it only stops a second line.
+- **Unattended.** A's first turn has nobody watching, so it runs unattended, as today's automatic carry-over does. Only Claude Code honours the unattended flag today (`claude-account-fleet` D9, second slice). **A runtime that does not honour it cannot be named in an agent's setting until it does** (architect's decision).
+- **Under the launch cap.** A counts against the same launch cap as today's automatic carry-over. When the cap is full, there is no move: the turn waits and the choice goes to the person, as today.
+
 ## 8. The risk: reading the old runtime's history
 
 The summary never asks the old runtime for a turn. In A the old runtime may be the one that is out. The summary is built on the new side, with no model call on the old side, from:
@@ -149,6 +161,9 @@ Both moves start on the computer the old chat ran on. Moving to another computer
 - A runtime with no mode at or below the old chat's stop shows as unavailable and cannot be confirmed.
 - A chat on Codex or OpenCode can move only once §8's proof passes for that runtime.
 - A test shows the link and the new chat are written together or not at all, and that the link follows a rekeyed id.
+- Proof: a restart between the fork and the first message keeps the seed, and the first message carries it.
+- Proof: two first messages sent at once carry the seed once.
+- After a second fork from the same chat, the old chat's line shows the newest new chat and counts the rest.
 
 ### A (DOR-5553)
 
@@ -159,11 +174,16 @@ Both moves start on the computer the old chat ran on. Moving to another computer
 - Admission tries the same runtime's accounts first, then the named runtimes, in order.
 - No mode at or below the stop: no move, and the turn waits.
 - The room line is written once per move, keyed by the link row.
+- Proof: a restart after admission decides a move, and before the new chat starts, ends with one new chat, not two.
+- A runtime that does not honour the unattended flag cannot be saved in the agent's setting.
+- With the launch cap full, there is no move and the turn waits.
+- After the move, the room's next turn for that seat lands in the new chat.
 - After a move, nothing moves the chat back.
 
 ### C (DOR-5554)
 
-- `chat.read` lets the next chat in a link read the chat before it, and no other chat it could not read before.
+- `chat.read` lets a chat read every chat behind it in its line of links, back to the first, and only for the same agent. It opens no other chat it could not read before.
+- The reader mark applies as it does to any other chat's words: when a chat in the line ever held outside text, the reading turn is marked (`markCallerTurnOutsider`, `services/session/chat-messages/chat-capabilities.ts:346`).
 - It pages in a total order with an opaque cursor.
 - Its output is marked as words from outside.
 - It says plainly when the old transcript is gone or its runtime is signed out.
