@@ -1,0 +1,16 @@
+{
+  "uploadId": "upl_000001",
+  "missing": ["7c98040a541657584690ae2a1cc3b42a8b53b159cc60c5d3abbfecbaeac6c94a"],
+  "expiresAt": "2026-01-02T12:00:00Z",
+  "limits": {
+    "versionBytes": 1000000,
+    "versionFiles": 100,
+    "pages": 10,
+    "totalBytes": 5000000,
+    "openUploads": 5,
+    "versionsKept": 3,
+    "listEntries": 50,
+    "listDomains": 10,
+    "callsPerMinute": 600
+  }
+}
