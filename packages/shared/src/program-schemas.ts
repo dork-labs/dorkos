@@ -14,7 +14,7 @@
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from './paging.js';
 import { isNoLooserThan } from './permission-semantics.js';
-import { parseWorkItemRef } from './work-graph-reads.js';
+import { CLAIM_NOTE_MAX_LENGTH, parseWorkItemRef } from './work-graph-reads.js';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
@@ -259,13 +259,6 @@ export function programGains(
 
 // === A program's claims on work (DOR-5463) ===
 
-/**
- * The longest note a claim keeps, a chat's (`work_claim`) and a program's alike:
- * the one number both claim doors and both services read. The database's CHECKs
- * on `work_claims.note` and `work_program_claims.note` hold the same number.
- */
-export const CLAIM_NOTE_MAX_LENGTH = 200;
-
 /** The ticket or pull request a program claims, as a person writes it. */
 export const ProgramClaimRefSchema = z
   .string()
@@ -322,7 +315,7 @@ export const ProgramClaimCreateInputSchema = z.strictObject({
     .max(CLAIM_NOTE_MAX_LENGTH)
     .optional()
     .describe(
-      'What you are doing, shown only to the owner. Kept when you claim again without one.'
+      'What you are doing, shown only to the owner. Claiming again without one keeps it; an empty one clears it.'
     ),
 });
 

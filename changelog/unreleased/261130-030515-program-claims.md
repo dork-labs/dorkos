@@ -4,6 +4,7 @@ covers:
   - "fix(server): a call with an agent's token beside a program's key keeps none of its claims alive (DOR-5463)"
   - 'feat(db): the program claim lock, work_program_claims (migration 229, DOR-5463)'
   - 'fix(server): a program releases a claim by ?ref=, and refusals answer claim_held and not_yours (DOR-5463)'
+  - "fix(server): releasing someone else's claim answers the shared 403 forbidden, and an empty note clears it (DOR-5463)"
 ---
 
 ### Added

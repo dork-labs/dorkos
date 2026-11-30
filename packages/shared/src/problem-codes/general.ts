@@ -133,6 +133,4 @@ export const GENERAL_PROBLEM_CODES = [
    * wait for the claim to end.
    */
   { code: 'claim_held', status: 409, title: 'Held by someone else.' },
-  /** Someone else's claim: only its holder can release it (DOR-5463). Never says who. */
-  { code: 'not_yours', status: 403, title: 'That belongs to someone else.' },
 ] as const satisfies readonly ProblemCodeDefinition[];

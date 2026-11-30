@@ -98,6 +98,8 @@ describe('one owner’s claim space', () => {
       renewed: true,
       claim: { note: 'fixing the login loop' },
     });
+    // Without a note a re-claim keeps it; an empty one clears it.
+    expect(service.claim(NIGHTLY, TICKET, '')).toMatchObject({ claim: { note: null } });
     expect(edges()).toEqual([
       ['dork:program:key-nightly', 'claims', '2026-11-29T12:00:00.000Z', 'claim-tool'],
     ]);

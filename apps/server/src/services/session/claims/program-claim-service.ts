@@ -148,7 +148,8 @@ export class ProgramClaimService {
    *
    * @param holder - The program, from `context.caller`.
    * @param item - The ticket or pull request.
-   * @param note - What the program is doing; kept when absent on a renewal.
+   * @param note - What the program is doing. On a renewal, absent keeps the old
+   *   note and an empty one clears it.
    */
   claim(holder: ProgramClaimHolder, item: EntityRef<WorkKind>, note?: string): ProgramClaimResult {
     const ref = formatEntityRef({ kind: item.kind, id: item.id });

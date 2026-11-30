@@ -163,6 +163,13 @@ export const WorkKindSchema = z.enum(['pr', 'ticket']);
 export type WorkKind = z.infer<typeof WorkKindSchema>;
 
 /**
+ * The longest note a claim keeps, a chat's (`work_claim`) and a program's alike:
+ * the one number both claim doors and both services read. The database's CHECKs
+ * on `work_claims.note` and `work_program_claims.note` hold the same number.
+ */
+export const CLAIM_NOTE_MAX_LENGTH = 200;
+
+/**
  * A ticket or pull request as a person writes it, or `null`: as given, then
  * upper-cased, so `dor-1234` and `pr #42` read as `DOR-1234` and `PR #42`.
  * Every spelling `parseEntityRef` reads is taken (`owner/repo#42`, a GitHub or

@@ -96,12 +96,13 @@ const createProgramClaim = defineCapability({
   description:
     'Claim a ticket or pull request for this program before you start it, so the owner’s other ' +
     'programs see it is taken. Only a program, by its own API key, may call. Another of the ' +
-    'owner’s programs holding it is refused (CLAIM_HELD), naming no one. A chat holding it ' +
+    'owner’s programs holding it is refused (409 claim_held), naming no one. A chat holding it ' +
     'never blocks you: `others` lists who else holds it, as a chat or a program key and the ' +
     'day it began. A chat matches only a ticket or a pull request written `PR #42`: a chat’s ' +
     '`owner/repo#42` key is a free key and never matches. A claim lapses two hours after this program’s last call (any call DorkOS ' +
     'verifies renews it); `lapsesAt` says when. Claim again to renew, or to change the note. ' +
-    'The note is shown only to the owner.',
+    'The note is shown only to the owner. Claiming again without a note keeps it; an empty ' +
+    'note clears it.',
   input: ProgramClaimCreateInputSchema,
   output: ProgramClaimCreatedSchema,
   surfaces: { http: door('post', '/api/program-claims') },
@@ -125,7 +126,7 @@ const deleteProgramClaim = defineCapability({
   description:
     'Release a ticket or pull request this program claimed, when the work is done. Only the ' +
     'program that holds a claim can release it; a chat’s claim or another program’s is ' +
-    'refused (NOT_YOURS). The ref rides in the query (`?ref=owner%2Frepo%2342`), never the ' +
+    'refused (403 forbidden, “That belongs to someone else.”). The ref rides in the query (`?ref=owner%2Frepo%2342`), never the ' +
     'path: Remote Access refuses an encoded `/` in a URL path.',
   input: ProgramClaimDeleteInputSchema,
   // Nothing: the route answers 204 with no body.

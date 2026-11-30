@@ -26,7 +26,7 @@
  */
 import { and, eq, workClaims, type Db, type DbTransaction, type WorkClaimRow } from '@dorkos/db';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
-import { CLAIM_NOTE_MAX_LENGTH } from '@dorkos/shared/program-schemas';
+import { CLAIM_NOTE_MAX_LENGTH } from '@dorkos/shared/work-graph-reads';
 import { logger } from '../../../lib/logger.js';
 import { recordAudit } from '../../audit/audit-trail.js';
 import {

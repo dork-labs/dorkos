@@ -156,8 +156,9 @@ describe('a program claims, lists and releases', () => {
     const path = `/api/program-claims?ref=${encodeURIComponent('dork-labs/dorkos#42')}`;
     const theirs = await request(target.server).delete(path).set(bearer(keys.backfill));
     expect(theirs.status).toBe(403);
+    // The shared refusal every door gives for someone else's thing: one meaning, one code.
     expect(theirs.body).toMatchObject({
-      code: 'not_yours',
+      code: 'forbidden',
       detail: 'That belongs to someone else.',
     });
     const mine = await request(target.server).delete(path).set(bearer(keys.nightly));
