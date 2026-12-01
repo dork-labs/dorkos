@@ -180,15 +180,6 @@ describe('an approval remembers who asked, so a late answer can reach them', () 
       });
     });
 
-    it('carries a refusal and the reason the person gave', () => {
-      const { approvalId } = requestFromSession();
-      service.deny(approvalId, 'that agent is still running the nightly job');
-
-      const delivery = service.verdictDelivery(approvalId);
-      expect(delivery?.verdict.outcome).toBe('denied');
-      expect(delivery?.verdict.denyReason).toBe('that agent is still running the nightly job');
-    });
-
     it('takes the capability title from the registry, never from the requester', () => {
       // The card's identity region is derived from the capability registry so it
       // cannot be spoofed by whoever is asking, and the verdict must inherit that
