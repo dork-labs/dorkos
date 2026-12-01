@@ -276,8 +276,11 @@ describe('who learns a page exists', () => {
       ['DELETE', api.v1Path.publishPage, 'key-agent', { expect: seen }],
     ];
     for (const [method, path, lacking, body] of calls) {
-      const answer = async (key: string, id: string) =>
-        (await client.call(key, method, path(id), body)).text;
+      const answer = async (key: string, id: string) => {
+        const { status, text, headers } = await client.call(key, method, path(id), body);
+        const kept = ['content-type', 'cache-control'].map((h) => headers.get(h));
+        return JSON.stringify([status, text, kept]);
+      };
       const refused = await answer(lacking, own.id);
       expect(await answer(lacking, theirs.page.id)).toBe(refused);
       expect(await answer(lacking, 'pg_9')).toBe(refused);

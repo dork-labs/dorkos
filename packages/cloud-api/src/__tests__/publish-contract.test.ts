@@ -53,6 +53,7 @@ describe('values', () => {
       ['a//b.html', 'path_invalid'],
       ['x\ty.html', 'path_invalid'],
       ['x\uD800y.html', 'path_invalid'],
+      ['x\uDC00y.html', 'path_invalid'],
       ['x\u007fy.html', 'path_invalid'],
       ['what?.html', 'path_invalid'],
       ['a#b.html', 'path_invalid'],
