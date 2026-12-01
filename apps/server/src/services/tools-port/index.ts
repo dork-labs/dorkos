@@ -14,7 +14,8 @@
  * binding, the tool and why. Unwired ({@link unwiredToolsPort}), every list is
  * empty and every call is `tools_unavailable`; nothing falls back to a direct
  * call. The port never throws for a call: a tool that throws is a failed
- * outcome.
+ * outcome, and a read that fails before the call is decided is
+ * `tools_unavailable`, with nothing run.
  *
  * @module services/tools-port
  */
@@ -26,7 +27,7 @@ import {
 import { logger } from '../../lib/logger.js';
 import { createToolLister, type LeftOutTools } from './list.js';
 import { boundMessage, outcomeOf } from './outcome.js';
-import { runOfCall } from './run-of-call.js';
+import { runOfCall, type RunOfCall } from './run-of-call.js';
 import type { LoopbackCaller, RunReads, ToolSource } from './types.js';
 
 export type { LeftOutTools } from './list.js';
@@ -55,13 +56,23 @@ export function createToolsPort(deps: ToolsPortDeps): ToolsPort<LoopbackCaller> 
       return list(caller);
     },
     async call(ctx, caller, tool, input, signal) {
-      if (!list(caller).some((listed) => listed.name === tool)) {
-        return toolsPortRefusal('tool_not_found');
+      let decided: RunOfCall;
+      try {
+        if (!list(caller).some((listed) => listed.name === tool)) {
+          return toolsPortRefusal('tool_not_found');
+        }
+        const parsed = ToolsPortContextSchema.safeParse(ctx);
+        decided = parsed.success
+          ? runOfCall(deps.runs, parsed.data, caller)
+          : { refused: 'a malformed context' };
+      } catch (error) {
+        // A read that failed before anything was decided runs nothing.
+        logger.error('[tools-port] a call could not be decided', {
+          tool,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return toolsPortRefusal('tools_unavailable');
       }
-      const parsed = ToolsPortContextSchema.safeParse(ctx);
-      const decided = parsed.success
-        ? runOfCall(deps.runs, parsed.data, caller)
-        : { refused: 'a malformed context' };
       if ('refused' in decided) {
         const claims = caller.principal.claims;
         logger.warn('[tools-port] a call was refused', {

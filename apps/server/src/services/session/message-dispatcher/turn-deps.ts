@@ -3,6 +3,7 @@ import type { AgentRuntime, TurnStarter } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import { tapEachEvent } from '../turn-stream/tap-each-event.js';
 import { holdRunStopper, runEventTeller } from '../turn-port/run-events.js';
+import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
 import {
@@ -122,10 +123,17 @@ export function withRunTurn(
     sendMessage(sid, text, opts) {
       const events = deps.sendMessage(sid, text, sendOptionsOf(opts, task, relay));
       if (!tell || runId === undefined) return events;
-      const letGo = holdRunStopper(runId, () => deps.interruptQuery(sid));
+      const run = runId;
+      const runtime = deps.type;
+      const letGo = holdRunStopper(run, () => deps.interruptQuery(sid));
       return (async function* () {
         try {
-          yield* tapEachEvent(events, (event) => event && tell(event));
+          yield* tapEachEvent(events, (event) => {
+            if (!event) return;
+            tell(event);
+            // A turn whose runtime has no name has no actor to check, so it registers nothing.
+            if (runtime !== undefined) reportBackgroundWork(run, runtime, event);
+          });
         } finally {
           letGo();
         }

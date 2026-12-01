@@ -17,7 +17,9 @@
  * - somebody asked that run to stop or pause.
  *
  * Every refusal is the one `not_your_run` code, so a refusal says nothing
- * about another run (M4).
+ * about another run (M4). The plain-words reason beside it is for the log
+ * line only and never reaches the caller: answering it would tell the caller
+ * which case it was, and the single code would stop hiding that.
  *
  * @module services/tools-port/run-of-call
  */
