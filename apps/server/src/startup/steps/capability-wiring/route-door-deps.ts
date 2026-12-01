@@ -3,7 +3,8 @@
  * {@link module:startup/steps/capabilities} from the route deps the hand routes
  * held, each only where its hand routes were mounted: closing a terminal, a
  * project's agent-file status, the installed Shapes, the claim feed (Relay on
- * and the claim feed's store up), and the person's profile writes.
+ * and the claim feed's store up), the person's profile writes, and the Activity
+ * row a removed chat connection leaves.
  *
  * @module startup/steps/capability-wiring/route-door-deps
  */
@@ -13,6 +14,7 @@ import { harnessStatusReader } from '../../../services/harness/status-read.js';
 import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capability.js';
 import type { HonoApiDeps } from '../../../http/hono-api.js';
 import { profileDoorDeps } from '../../../routes/profile.js';
+import { connectionRemovedRecorder } from '../../../routes/relay-adapters.js';
 
 /**
  * The route-backed doors' deps, from the route deps the hand routes held.
@@ -26,7 +28,12 @@ export function routeDoorDeps(
   >
 ): Pick<
   CapabilityDeps,
-  'terminalCloseDeps' | 'harnessStatusDeps' | 'shapeListDeps' | 'claimFeedDeps' | 'profileDoorDeps'
+  | 'terminalCloseDeps'
+  | 'harnessStatusDeps'
+  | 'shapeListDeps'
+  | 'claimFeedDeps'
+  | 'profileDoorDeps'
+  | 'recordConnectionRemoved'
 > {
   return {
     // Closing a terminal, wherever one runs.
@@ -42,5 +49,9 @@ export function routeDoorDeps(
     ...claimFeedDepsFrom(deps.relay !== undefined, deps.unclaimedChats),
     // The person's profile writes, on `/api/profile` beside its photo routes.
     ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
+    // A removed chat connection in the Activity feed, as the person (DOR-4978).
+    ...(deps.relay?.activity && {
+      recordConnectionRemoved: connectionRemovedRecorder(deps.relay.activity),
+    }),
   };
 }

@@ -300,6 +300,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
       'frontDoorOwner',
       'heldWifiOwner',
       'managesNotifications',
+      'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',

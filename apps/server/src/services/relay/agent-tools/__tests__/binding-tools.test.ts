@@ -41,6 +41,7 @@ function makeMockBindingStore(overrides?: Record<string, unknown>) {
       updatedAt: '2026-02-01T00:00:00.000Z',
     }),
     delete: vi.fn().mockResolvedValue(true),
+    getById: vi.fn().mockReturnValue(undefined),
     ...overrides,
   };
 }
@@ -140,16 +141,15 @@ describe('Binding MCP Tools', () => {
       expect(store.delete).toHaveBeenCalledWith('b-1');
     });
 
-    it('returns Not found when id does not exist', async () => {
+    it('refuses an id that names no chat route, as its HTTP door answers 404 (DOR-4978)', async () => {
       const store = makeMockBindingStore({
         delete: vi.fn().mockResolvedValue(false),
       });
       const handler = createBindingDeleteHandler(makeMockDeps(store));
       const result = await handler({ id: 'nonexistent' });
-      expect(result.isError).toBeUndefined();
+      expect(result.isError).toBe(true);
       const data = JSON.parse(result.content[0].text);
-      expect(data.result).toBe('Not found');
-      expect(data.id).toBe('nonexistent');
+      expect(data.code).toBe('RELAY_CHAT_ROUTE_NOT_FOUND');
     });
   });
 

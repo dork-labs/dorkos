@@ -85,6 +85,7 @@ describe('context.request', () => {
       'frontDoorOwner',
       'heldWifiOwner',
       'managesNotifications',
+      'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
@@ -196,5 +197,27 @@ describe('context.request', () => {
       .send({ fromWifi: true, wifiTurnHeld: true })
       .expect(200);
     expect(facts()).toEqual({ fromWifi: false, wifiTurnHeld: false });
+  });
+
+  it('works out notAnAgentCaller from the caller principal: the person and a key yes, an agent no (amendment 14)', async () => {
+    const asks = async (headers: Record<string, string>) => {
+      seen = undefined;
+      const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(probeDomain)));
+      await request(server).get('/api/probe-echo').set(headers).expect(200);
+      return seen!.request!.notAnAgentCaller;
+    };
+    // The person at this computer, login off.
+    expect(await asks({})).toBe(true);
+    // A program: a live key passes, where clearsAgentBar refuses it.
+    expect(await asks({ Authorization: 'Bearer authorization-secret-value' })).toBe(true);
+    // An agent token, verified or not, reads as an agent, even beside a key.
+    expect(await asks({ 'X-DorkOS-Agent': 'not-a-real-agent-token' })).toBe(false);
+    expect(
+      await asks({
+        'X-DorkOS-Agent': 'not-a-real-agent-token',
+        Authorization: 'Bearer authorization-secret-value',
+      })
+    ).toBe(false);
+    expect(() => Object.assign(seen!.request!, { notAnAgentCaller: true })).toThrow(TypeError);
   });
 });

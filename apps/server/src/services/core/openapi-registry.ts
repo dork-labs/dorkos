@@ -45,7 +45,6 @@ import {
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
 import { registerExtensionApprovalSetOpenApi } from '../extensions/groups/extension-approval-set-openapi.js';
-import { registerExtensionListOpenApi } from '../extensions/listing/extension-list-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups-openapi.js';
 import {
@@ -5497,7 +5496,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
 // Extension decisions and per-project settings (spec `flow-multiproject` §7).
 registerExtensionDecisionsOpenApi(registry);
 registerExtensionApprovalSetOpenApi(registry);
-registerExtensionListOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
 registerStreamOpenApi(registry);

@@ -12,6 +12,9 @@ import { z } from 'zod';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { AuditReader } from '../../audit/visibility.js';
+import type { AgentIdentity } from '../../core/agent-identity/index.js';
+import { broadcastBindingsChanged } from '../relay-sse-events.js';
+import { BINDING_NOT_FOUND, BINDINGS_STARTING } from '../setup-reads/relay-setup-words.js';
 
 /**
  * Who reads a binding session's id: an agent this server cannot name, since
@@ -91,13 +94,50 @@ export function createBindingCreateHandler(deps: AgentToolDeps) {
   };
 }
 
-/** Delete an adapter-to-agent binding by ID. */
-export function createBindingDeleteHandler(deps: AgentToolDeps) {
+/**
+ * Who removed a chat route, for the Activity feed: the verified agent, a
+ * token that did not verify, or the person (`readActivityActor`'s three answers).
+ */
+export interface BindingDeleteCaller {
+  /** The agent the registry verified, if any. */
+  readonly identity?: AgentIdentity;
+  /** Whether the call presented an agent token at all, verified or not. */
+  readonly agentIdentityPresented?: boolean;
+}
+
+/**
+ * Delete a chat route by id, as `DELETE /api/relay/bindings/{id}` and the
+ * `binding_delete` tool both do (DOR-4978): its chats with no route left are
+ * cleaned up, every open window is told, and the Activity feed names who did
+ * it. An id that names no route is refused, never answered as done.
+ */
+export function createBindingDeleteHandler(deps: AgentToolDeps, caller: BindingDeleteCaller = {}) {
   return async (args: { id: string }) => {
-    const err = requireBindingStore(deps);
-    if (err) return err;
-    const deleted = await deps.bindingStore!.delete(args.id);
-    return jsonContent({ result: deleted ? 'Deleted' : 'Not found', id: args.id });
+    const store = deps.bindingStore;
+    if (!store) {
+      return jsonContent({ error: BINDINGS_STARTING, code: 'RELAY_CHAT_ROUTES_STARTING' }, true);
+    }
+    const binding = store.getById(args.id);
+    if (!(await store.delete(args.id))) {
+      return jsonContent({ error: BINDING_NOT_FOUND, code: 'RELAY_CHAT_ROUTE_NOT_FOUND' }, true);
+    }
+    await deps.bindingRouter?.cleanupOrphanedSessions(new Set(store.getAll().map((b) => b.id)));
+    // A freshness signal, so other windows re-read their chat routes.
+    broadcastBindingsChanged();
+    const actor = deps.relayReach?.activityActorOf(caller);
+    if (deps.activityService && binding && actor) {
+      const adapter = deps.adapterManager?.getAdapter(binding.adapterId);
+      const adapterName = adapter?.config.label || adapter?.config.id || binding.adapterId;
+      await deps.activityService.emit({
+        ...actor,
+        category: 'config',
+        eventType: 'config.binding_deleted',
+        resourceType: 'binding',
+        resourceId: args.id,
+        summary: `Deleted binding: ${binding.agentId} \u2192 ${adapterName}`,
+      });
+    }
+    return jsonContent({ ok: true, result: 'Deleted', id: args.id });
   };
 }
 
@@ -172,7 +212,8 @@ export const BINDING_CREATE_DESCRIPTION =
   'Create a new adapter-to-agent binding. Maps an external adapter to a specific agent directory.';
 
 /** `binding_delete`'s description, which the model reads. */
-export const BINDING_DELETE_DESCRIPTION = 'Delete an adapter-to-agent binding by ID.';
+export const BINDING_DELETE_DESCRIPTION =
+  'Delete an adapter-to-agent binding by ID. An ID that names no binding is refused.';
 
 /** `binding_list_sessions`' description, which the model reads. */
 export const BINDING_LIST_SESSIONS_DESCRIPTION =

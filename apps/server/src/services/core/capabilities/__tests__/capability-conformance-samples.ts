@@ -65,6 +65,10 @@ export function conformanceRestDeps(): Pick<
         getAdapter: () => undefined,
         getCatalog: () => [],
         getBindingStore: () => undefined,
+        // Nothing to remove (`relay.remove_connection`): every id is refused before a hold.
+        listUnparsedEntryIds: () => [],
+        removeAdapter: async () => undefined,
+        resolveAdapterName: (id: string) => id,
       },
     },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.

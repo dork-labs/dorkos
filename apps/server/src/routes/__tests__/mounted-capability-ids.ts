@@ -70,6 +70,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'extensions.list',
   'extensions.list_approval_sets',
   'extensions.list_trusted_sources',
+  'extensions.list_pending_approvals',
+  'extensions.list_stale_approvals',
+  'extensions.list_step_up_risks',
   'extensions.rescan',
   'extensions.follow_folder',
   'notifications.list',
@@ -92,6 +95,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.list_connections',
   'relay.list_connection_kinds',
   'relay.get_connection',
+  'relay.remove_connection',
+  'relay.delete_binding',
   'relay.list_chat_routes',
   'relay.get_chat_route',
   // The claim feed, right after the setup reads (DOR-4978).

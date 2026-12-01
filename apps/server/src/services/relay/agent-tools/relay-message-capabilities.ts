@@ -114,8 +114,14 @@ async function runTool(
       return unwrapMcpEnvelope(await createBindingListHandler(tools)());
     case 'binding_create':
       return unwrapMcpEnvelope(await createBindingCreateHandler(tools)(args));
-    case 'binding_delete':
-      return unwrapMcpEnvelope(await createBindingDeleteHandler(tools)(args));
+    case 'binding_delete': {
+      // Who removed it, for the Activity feed: as the registry verified the call.
+      const caller = {
+        ...(context.identity ? { identity: context.identity } : {}),
+        ...(context.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
+      };
+      return unwrapMcpEnvelope(await createBindingDeleteHandler(tools, caller)(args));
+    }
     case 'binding_list_sessions':
       return unwrapMcpEnvelope(await createBindingListSessionsHandler(tools)(args));
   }
@@ -239,6 +245,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       output: z.unknown(),
       surfaces: {
         mcp: surfaceOf('binding_delete', BOTH, { idempotentHint: true, destructiveHint: true }),
+        // The app's own door onto the same act, under the same gate (A1 ruling R6): no twin.
+        http: { method: 'delete', path: '/api/relay/bindings/{id}' },
       },
       invoke: (deps, input, context) => runTool(deps, 'binding_delete', input, context),
     }),

@@ -68,8 +68,31 @@ import {
 } from './relay-problems.js';
 import { registerSettingRoutes } from './relay-adapter-setting-routes.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { personActivityActor, readActivityActor } from '../services/activity/activity-actor.js';
 import { bindingChanged, registerBindingWrites } from './relay-binding-step-up.js';
+
+/**
+ * The Activity row a removed chat connection leaves (`relay.remove_connection`):
+ * a person-only door, so the person removed it.
+ *
+ * @param activity - The Activity feed.
+ * @returns What the removal calls once the connection is gone.
+ */
+export function connectionRemovedRecorder(
+  activity: Pick<ActivityService, 'emit'>
+): (id: string, name: string) => Promise<void> {
+  return async (id, name) => {
+    await activity.emit({
+      ...personActivityActor(),
+      category: 'relay',
+      eventType: 'relay.adapter_removed',
+      resourceType: 'adapter',
+      resourceId: id,
+      resourceLabel: name,
+      summary: `Removed ${name} adapter`,
+    });
+  };
+}
 
 /** Resolve a human-readable name for an adapter, falling back to its ID. */
 function resolveAdapterName(adapterManager: AdapterManager, adapterId: string): string {
@@ -206,33 +229,8 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   // connection a person's setting (DOR-3234).
   registerSettingRoutes(router, { adapterManager, activity });
 
-  router.delete('/adapters/:id', async (c) => {
-    try {
-      // Capture name before removal since the config will be deleted
-      const adapterName = adapterManager.resolveAdapterName(c.req.param('id'));
-      // A person removed it, so its delivery records and chat names go too
-      // (DOR-2604), and so do the chats it recorded for the claim feed
-      // (DOR-2608). Internal removals (package update, install rollback) keep them.
-      await adapterManager.removeAdapter(c.req.param('id'), { forgetHistory: true });
-
-      if (activity) {
-        await activity.emit({
-          ...readActivityActor(honoRequestFacts(c)),
-          category: 'relay',
-          eventType: 'relay.adapter_removed',
-          resourceType: 'adapter',
-          resourceId: c.req.param('id'),
-          resourceLabel: adapterName,
-          summary: `Removed ${adapterName} adapter`,
-        });
-      }
-
-      return c.json({ ok: true });
-    } catch (err) {
-      if (err instanceof AdapterError) return sendAdapterError(c, err);
-      return sendProblem(c, failedProblem(err, 'Couldn’t remove that connection. Try again.'));
-    }
-  });
+  // DELETE /adapters/:id is `relay.remove_connection` on the capability mount: the
+  // person's door, behind "Confirm it's you" (`services/relay/setup-reads/`, DOR-4978).
 
   registerConfirmReferencesRoute(router, adapterManager);
 
@@ -550,39 +548,8 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   };
   registerBindingWrites(router, adapterManager, { createBinding, moveBinding, updateBinding });
 
-  router.delete('/bindings/:id', async (c) => {
-    const bindingStore = adapterManager.getBindingStore();
-    if (!bindingStore) return problem(c, 'temporarily_unavailable', { detail: BINDINGS_STARTING });
-
-    // Capture binding metadata before deletion for the activity event
-    const binding = bindingStore.getById(c.req.param('id'));
-
-    const deleted = await bindingStore.delete(c.req.param('id'));
-    if (!deleted) return problem(c, 'not_found', { detail: BINDING_NOT_FOUND });
-    const bindingRouter = adapterManager.getBindingRouter();
-    if (bindingRouter) {
-      const activeBindingIds = new Set(bindingStore.getAll().map((b) => b.id));
-      await bindingRouter.cleanupOrphanedSessions(activeBindingIds);
-    }
-
-    // Push a freshness signal so other clients/tabs re-fetch their binding list.
-    broadcastBindingsChanged();
-
-    // Fire-and-forget activity event for binding deletion
-    if (activity && binding) {
-      const adapterName = resolveAdapterName(adapterManager, binding.adapterId);
-      await activity.emit({
-        ...readActivityActor(honoRequestFacts(c)),
-        category: 'config',
-        eventType: 'config.binding_deleted',
-        resourceType: 'binding',
-        resourceId: c.req.param('id'),
-        summary: `Deleted binding: ${binding.agentId} \u2192 ${adapterName}`,
-      });
-    }
-
-    return c.json({ ok: true });
-  });
+  // DELETE /bindings/:id is the `relay.delete_binding` capability's HTTP door: one act with
+  // the `binding_delete` tool, under the same gate (`services/relay/agent-tools/`, DOR-4978).
 
   // Rate limiter for binding test endpoint — 10 tests per minute per caller.
   // Keys through the shared `rateLimitKey`, like every other limiter here: the

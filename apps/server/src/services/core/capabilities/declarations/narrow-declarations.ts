@@ -105,6 +105,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   // Making a program, and giving one more (DOR-5313, Security t1j round 2).
   ['program.create', 'front-door'],
   ['program.update', 'front-door'],
+  // Removing a chat connection (A1 ruling R6, DOR-4978).
+  ['relay.remove_connection', 'front-door'],
 ]);
 
 /**

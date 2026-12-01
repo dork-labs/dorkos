@@ -66,6 +66,12 @@ export interface ExtensionPersonDeps {
    * settings, nothing is trusted.
    */
   readonly trustedSources?: () => readonly TrustedSource[];
+  /**
+   * The request code a waiting mini app's approval card shows the person,
+   * from the copy on disk now (`extensions.list_pending_approvals`). Absent,
+   * the list carries none.
+   */
+  readonly approvalRequestCode?: (id: string) => string;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {

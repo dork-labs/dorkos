@@ -176,6 +176,15 @@ export interface CapabilityRequestFacts {
    */
   readonly managesNotifications: boolean;
   /**
+   * Whether the caller is a person or a program, never an agent: the caller
+   * principal (`readCallerPrincipal`) is anything but `agent`. Unlike
+   * {@link clearsAgentBar}, a program (a person's API key) passes it. A token
+   * that does not verify, and a key with no record, read as an agent. The mini
+   * app lists that leave out folders for an agent asked exactly this (ADR
+   * 261125-114705, amendment 14).
+   */
+  readonly notAnAgentCaller: boolean;
+  /**
    * Whether this call is a person's read on the capability's own REST path:
    * that path minted its person proof for an `observe` call (`personCaller`)
    * and the request carried no program credential at all, no `x-api-key` and

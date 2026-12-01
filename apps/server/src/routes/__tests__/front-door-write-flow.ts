@@ -7,6 +7,7 @@ import ts from 'typescript';
  */
 export const CONFIRM_FIRST_ROUTES = [
   'delete /api/connectors/connections/{connectionId}/exclusions/{agentId}',
+  'delete /api/relay/adapters/{id}',
   'patch /api/programs/{programId}',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
   'post /api/connectors/agent-requests/{requestId}/decision',

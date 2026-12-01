@@ -32,6 +32,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
 import { setStepUpExtensionRiskInputs } from '../../services/extensions/step-up/step-up-extension-risk.js';
 import { registerExtensionStepUpRoutes } from '../extensions-step-up.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const target = swappableServer();
 const OWN_ORIGIN = 'http://localhost:4242';
@@ -64,7 +65,13 @@ function app() {
     dorkHome,
     safeId: /^[a-z0-9][a-z0-9-]*$/,
   });
-  return target.mount(honoGroupListener([{ path: '/api/extensions', routes: router }]));
+  return target.mount(
+    honoGroupListener([
+      { path: '/api/extensions', routes: router },
+      // The risk list is `extensions.list_step_up_risks` on the capability mount (DOR-4978).
+      { path: '/', routes: extensionDoorRoutes({}) },
+    ])
+  );
 }
 
 beforeEach(() => {
