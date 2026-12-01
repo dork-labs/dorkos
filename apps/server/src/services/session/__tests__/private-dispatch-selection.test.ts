@@ -185,20 +185,6 @@ function setup() {
   return { ...f, service, runtime, options, connection, document, revalidated, receipt };
 }
 
-it('bounds a session with more than 100 actual accepted receipts to one 100-row adoption page', async () => {
-  const h = setup();
-  for (let i = 0; i < 105; i++) h.connection(`connection-${i.toString().padStart(3, '0')}`);
-  const selected = h.service.listAcceptedForDispatch('session-1');
-  expect(selected).toHaveLength(100);
-  expect(h.service.listAccepted('session-1')).toHaveLength(105);
-  noteRuntimeTurnOpen('session-1');
-  expect(adoptAcceptedPrivateMessages(h.options)).toBe(100);
-  expect(adoptAcceptedPrivateMessages(h.options)).toBe(0);
-  await settle();
-  expect(h.runtime.sendMessage).not.toHaveBeenCalled();
-  expect(h.queue.list('session-1')).toHaveLength(105);
-});
-
 it('dispatches only the exact selected document receipt and leaves wrong source/session/state untouched', async () => {
   const h = setup();
   const document = h.document();
@@ -271,28 +257,6 @@ it('rejects duplicate and oversized selections before adoption, and empty select
   expect(h.queue.get(document.queueMessageId)).toBeDefined();
 });
 
-it('generic Connections recovery excludes document work while revalidating and dispatching its own source', async () => {
-  const h = setup();
-  const document = h.document();
-  const connection = h.connection('generic');
-  const before = h.receipt(document.id);
-  expect(
-    h.service.listAcceptedForDispatch('session-1', undefined, true).map((row) => row.id)
-  ).toEqual([connection.id]);
-  expect(adoptAcceptedPrivateMessages({ ...h.options, excludeDocumentMessages: true })).toBe(1);
-  await settle();
-  expect(h.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith(
-    'session-1',
-    'Connection ready: generic',
-    expect.any(Object)
-  );
-  expect(h.revalidated).toContain('generic');
-  expect(h.receipt(connection.id)?.state).toBe('settled');
-  expect(h.receipt(document.id)).toEqual(before);
-  expect(h.queue.get(document.queueMessageId)).toBeDefined();
-  expect(h.queue.get(connection.queueMessageId)).toBeUndefined();
-});
-
 it('selected document admission still revalidates actual grant revocation before any runtime effect', async () => {
   const h = setup();
   const document = h.document();
@@ -306,72 +270,4 @@ it('selected document admission still revalidates actual grant revocation before
   expect(h.runtime.sendMessage).not.toHaveBeenCalled();
   expect(h.receipt(document.id)?.state).toBe('cancelled');
   expect(h.queue.get(document.queueMessageId)).toBeUndefined();
-});
-
-it('ordinary message recovery runs Connections and leaves Docs for the later selected runner', async () => {
-  const h = setup();
-  const document = h.document();
-  const connection = h.connection('ordinary-recovery');
-  const documentBefore = h.receipt(document.id);
-  const batchBefore = h.store.getBatch(document.sourceId);
-  const queueBefore = h.queue.get(document.queueMessageId);
-  const done = async function* (): AsyncGenerator<StreamEvent> {
-    yield { type: 'done', data: {} };
-  };
-  h.runtime.withScenarios([done, done, done]);
-  noteRuntimeTurnOpen('session-1');
-  const ordinary = await dispatchMessage({
-    origin: { kind: 'interactive' },
-    ...h.options,
-    clientId: 'person',
-    content: 'Ordinary message',
-    whenBusy: 'queue',
-  });
-  expect(ordinary.accepted).toBe(true);
-  expect(ordinary.queued).toBe(true);
-  await settle();
-  expect(h.runtime.sendMessage).not.toHaveBeenCalled();
-  expect(h.receipt(document.id)).toEqual(documentBefore);
-  expect(h.store.getBatch(document.sourceId)).toEqual(batchBefore);
-  noteRuntimeTurnClosed('session-1');
-  await settle();
-  expect(h.runtime.sendMessage.mock.calls.map((call) => call[1])).toEqual([
-    'Connection ready: ordinary-recovery',
-    'Ordinary message',
-  ]);
-  expect(h.revalidated).toContain('ordinary-recovery');
-  expect(h.receipt(connection.id)?.state).toBe('settled');
-  expect(h.receipt(document.id)).toEqual(documentBefore);
-  expect(h.store.getBatch(document.sourceId)).toEqual(batchBefore);
-  expect(h.queue.get(document.queueMessageId)).toEqual(queueBefore);
-  expect(
-    h.runtime.sendMessage.mock.calls.every(
-      (call) => !call[2]?.additionalContext?.some((context) => context.kind === 'doc_events')
-    )
-  ).toBe(true);
-  expect(
-    adoptAcceptedPrivateMessages({
-      ...h.options,
-      privateReceiptSelection: { sourceKind: 'document_event_batch', receiptIds: [document.id] },
-    })
-  ).toBe(1);
-  await settle();
-  expect(h.runtime.sendMessage).toHaveBeenCalledTimes(3);
-  expect(h.runtime.sendMessage.mock.calls[2]?.[2]?.additionalContext).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        kind: 'doc_events',
-        data: expect.objectContaining({ batchId: document.sourceId }),
-      }),
-    ])
-  );
-  expect(h.receipt(document.id)?.state).toBe('settled');
-  expect(
-    adoptAcceptedPrivateMessages({
-      ...h.options,
-      privateReceiptSelection: { sourceKind: 'document_event_batch', receiptIds: [document.id] },
-    })
-  ).toBe(0);
-  await settle();
-  expect(h.runtime.sendMessage).toHaveBeenCalledTimes(3);
 });

@@ -41,6 +41,10 @@ import type { WireConnectorEventsAndApprovalsResult } from './connector-events-a
 import type { WireRoomsResult } from './rooms.js';
 import type { WireCoreStoresResult } from './core-stores.js';
 import type { ServerRefs } from '../server-refs.js';
+import { turnPort } from '../../services/runs/index.js';
+import { getMessageQueueStore } from '../../services/session/message-queue-store.js';
+import { wireProtectedStarts } from '../protected-starts.js';
+import { handBackProtectedLaunches } from '../../services/session/turn-port/protected-line.js';
 
 /** What {@link wireDocDelivery} reads from the startup steps before it. */
 export interface WireDocDeliveryInput {
@@ -113,8 +117,20 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     activityService,
     sessionConnectorAttachmentStore,
   } = built;
+  // A connection's event, a decided request and a hand-off's ending start through the turn
+  // port (T11b): the worker hands their runs over. Only a page's events are still nudged.
+  const port = turnPort();
+  if (port) {
+    wireProtectedStarts({
+      db,
+      acceptance: privateAcceptance,
+      port,
+      queue: getMessageQueueStore(),
+    });
+  }
   const nudgePrivateSession = (sessionId: string, documentReceiptIds?: readonly string[]): void => {
-    if (documentReceiptIds && !docDeliveryRunner?.active) return;
+    if (!documentReceiptIds) return;
+    if (!docDeliveryRunner?.active) return;
     void Promise.all([
       runtimeRegistry.resolveForSession(sessionId),
       // A chat bound without an agent is its folder's agent's (DOR-5035), by
@@ -122,7 +138,7 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
       sessionAgentById(sessionId),
     ])
       .then(([runtime, agentPath]) => {
-        if (documentReceiptIds && !docDeliveryRunner?.active) return;
+        if (!docDeliveryRunner?.active) return;
         if (!agentPath) return;
         const projector = getOrCreateProjector(sessionId, agentPath);
         adoptAcceptedPrivateMessages({
@@ -130,15 +146,11 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
           cwd: agentPath,
           projector,
           runtime,
-          ...(documentReceiptIds
-            ? {
-                privateDispatchSignal: docDispatchLifetime.signal,
-                privateReceiptSelection: {
-                  sourceKind: 'document_event_batch' as const,
-                  receiptIds: documentReceiptIds,
-                },
-              }
-            : { excludeDocumentMessages: true }),
+          privateDispatchSignal: docDispatchLifetime.signal,
+          privateReceiptSelection: {
+            sourceKind: 'document_event_batch' as const,
+            receiptIds: documentReceiptIds,
+          },
         });
       })
       .catch((error: unknown) => {
@@ -163,13 +175,6 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     } catch (error) {
       logger.warn('[handoffs] terminal source recovery will retry', logError(error));
     }
-    const sessionIds = privateAcceptance.listAcceptedSessionIds(
-      100,
-      refs.acceptedPrivateSessionCursor,
-      true
-    );
-    refs.acceptedPrivateSessionCursor = sessionIds.length === 100 ? sessionIds.at(-1) : undefined;
-    for (const sessionId of sessionIds) nudgePrivateSession(sessionId);
   };
   const recoverAcceptedPrivateSessions = (): void => {
     void recoverChatReports().catch((error: unknown) => {
@@ -221,6 +226,8 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     if (change.type === 'resolved') docDeliveryRunner?.wake();
   });
   refs.stopDocDelivery = async () => {
+    // A protected launch short of the line goes back to the space side before the exit (T11b).
+    handBackProtectedLaunches();
     stopDocInputHints();
     stopDocTurnHints();
     stopDocInteractionHints();

@@ -153,7 +153,10 @@ export function countsTowardCap(origin: TurnOrigin, unattended?: boolean): boole
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox'>,
+  start: Pick<
+    StartPayload,
+    'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox' | 'protectedWords'
+  >,
   deps: AdmissionDeps
 ): AdmissionVerdict {
   const ownStart = personsOwnStart({ origin: run.origin, unattended: start.unattended });
@@ -167,6 +170,7 @@ export function admit(
     origin: run.origin,
     chatBox: start.chatBox,
     notAfter: run.notAfter,
+    protectedWords: start.protectedWords,
   });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;

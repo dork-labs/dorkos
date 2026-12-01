@@ -4,6 +4,7 @@ import {
   and,
   eq,
   sessionMessageAcceptanceReceipts,
+  type Db,
   type DbTransaction,
   type SessionMessageAcceptanceReceipt,
 } from '@dorkos/db';
@@ -34,6 +35,37 @@ export function rebindAcceptedReceipt(
           eq(sessionMessageAcceptanceReceipts.state, 'accepted'),
           eq(sessionMessageAcceptanceReceipts.sessionId, fromSessionId),
           eq(sessionMessageAcceptanceReceipts.originAuthorityDigest, receipt.originAuthorityDigest)
+        )
+      )
+      .run().changes === 1
+  );
+}
+
+/**
+ * Give a claim back (T11b, spec `turns-survive-restarts` §4.7): `dispatching`
+ * back to `accepted`, its attempt cleared, so the next hand-over makes a new
+ * claim with every check made again. Made only on the computer's own answer
+ * that the runtime was not given the words; a missing answer never gives a
+ * claim back. Runs inside the caller's transaction when there is one.
+ *
+ * @param db - The machine store.
+ * @param receiptId - The receipt.
+ * @returns Whether a claim was given back.
+ */
+export function giveBackClaim(db: Db, receiptId: string): boolean {
+  return (
+    db
+      .update(sessionMessageAcceptanceReceipts)
+      .set({
+        state: 'accepted',
+        dispatchAttemptId: null,
+        dispatchBootEpoch: null,
+        dispatchClaimedAt: null,
+      })
+      .where(
+        and(
+          eq(sessionMessageAcceptanceReceipts.id, receiptId),
+          eq(sessionMessageAcceptanceReceipts.state, 'dispatching')
         )
       )
       .run().changes === 1

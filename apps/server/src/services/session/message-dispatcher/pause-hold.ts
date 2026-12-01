@@ -146,7 +146,12 @@ export function pausedAgentOfPlan(plan: DispatchPlan): PausedAgentRef | undefine
 
 /** Whether a message is the kind a pause holds: one with a real queue row. */
 function holdable(plan: DispatchPlan): boolean {
-  return plan.whenBusy === 'queue' && !plan.transient && plan.turn.privateReceiptId === undefined;
+  return (
+    plan.whenBusy === 'queue' &&
+    !plan.transient &&
+    plan.turn.privateReceiptId === undefined &&
+    !plan.turn.protectedTurn
+  );
 }
 
 /** The paused agent a message is for, or `undefined`. */

@@ -28,6 +28,7 @@ export function isOwnersCleanSend(plan: DispatchPlan): boolean {
   if (turn.turnStarter !== 'person') return false;
   if (turn.roomTurn || turn.continuationHold || turn.unattended) return false;
   if (turn.carriedMarks?.outsider === true || turn.privateReceiptId !== undefined) return false;
+  if (turn.protectedTurn) return false;
   // The web relay and a wake both start their turns as a person's: a wake (the
   // browser's hand-back, a widget click) reaches the dispatcher through the turn port.
   if (
