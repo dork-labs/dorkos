@@ -176,7 +176,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, the six Wi-Fi batch 1 doors and the five Wi-Fi batch 2 doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, the six Wi-Fi batch 1 doors, the five Wi-Fi batch 2 doors, and a person’s four profile writes and read cursor', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -229,6 +229,22 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
       ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
       [
+        'profile.link_identity',
+        'handler-rules',
+        'post',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.remove_photo', 'handler-rules', 'delete', '/api/profile/avatar', undefined],
+      [
+        'profile.unlink_identity',
+        'handler-rules',
+        'delete',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.update', 'handler-rules', 'patch', '/api/profile', undefined],
+      [
         'push.remove_subscription',
         'handler-rules',
         'delete',
@@ -236,6 +252,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         undefined,
       ],
       ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
+      ['read-cursors.advance', 'handler-rules', 'put', '/api/read-cursors/{kind}/{id}', undefined],
       [
         'sessions.interrupt',
         'lowers-power',

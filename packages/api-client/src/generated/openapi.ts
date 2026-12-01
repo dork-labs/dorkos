@@ -3738,12 +3738,12 @@ export interface paths {
          */
         get: operations["readCursors.get"];
         /**
-         * Advance the caller's read cursor in one thread
+         * Mark a thread read
          * @description **Preview.** This operation may change in any release.
          *
-         *     The one write path onto read state, for every kind of thread there is: a room, an agent session, or the inbox. Monotonic — a value at or below the stored one is ignored, so a stale client on a second device cannot un-read a thread for the first one. The response is always the cursor as it now stands, which is the higher of the stored value and the requested one, so a refused write answers with what still holds rather than with an error. **Every write that actually moves the cursor broadcasts `read_cursor` on `GET /api/events`**, carrying the user, the kind, the thread and the new position, to the caller's own streams only and never to an agent; a write that changes nothing broadcasts nothing. The cursor written is always the caller's own — there is no way to name a user in this request, and therefore no way to read or move anybody else's read state. **Only people have read state here** — a caller the server resolves as an agent (one presenting a valid `X-DorkOS-Agent`) is refused with 403 `person_only`, and one whose token does not verify is refused with 401, because what an agent has been shown is the room-MEMBERSHIP cursor and not this one — advanced by the ambient participation loop as entries are delivered to it, and reachable through no route at all. **A `room` cursor is written through the rooms domain**, so the caller must be able to see the room (404 `room_not_found` / `not_found` otherwise), and the broadcast carries the unread count the room list redraws from. A `session` or `inbox` cursor names a thread this server cannot check and is stored as given.
+         *     Move the person’s read position in one thread (a room, a chat or an Inbox item) to `lastReadSeq`. It only moves forward: a lower value changes nothing, so a stale second device cannot un-read a thread. Answers the cursor as it now stands. A write that moves it broadcasts `read_cursor` on `GET /api/events` to the person’s own streams. A `room` cursor goes through the room, so the person must be able to see it and be a member. The cursor is always the caller’s own. Only people have read state: an agent is refused.
          */
-        put: operations["readCursors.update"];
+        put: operations["read-cursors.advance"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8675,26 +8675,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Set what the operator wants to be called
-         * @description Writes the name to the two sources the roster actually reads above the author record: the account record (`user.name`), when this install has an account at all, and the stored profile (`config.profile.displayName`), always. It deliberately does NOT write `authors.display_name`: on an install with login off that column is refreshed back to the literal "You" on the next request, and on an install with an account writing it would relabel every message the person has ever posted rather than label them going forward. Only a person may call this; an agent presenting a valid identity token is refused (403), and one whose token this machine cannot verify is refused (401). Because it is the only door that refuses agents, it is also the only one that may record a name as the person’s own: every save stamps `config.profile.displayNameSource` to `{"kind":"operator"}`, INCLUDING a save that does not change the value. That is how somebody dismisses the "Suggested by <agent>" note the roster and the account menu draw over a name an agent set through `config_patch` (DOR-1022).
-         */
-        patch: operations["profile.update"];
-        trace?: never;
-    };
     "/api/profile/avatar": {
         parameters: {
             query?: never;
@@ -8710,34 +8690,10 @@ export interface paths {
          */
         post: operations["profile.createAvatar"];
         /**
-         * Remove the operator's profile photo
-         * @description Clears the stored file and both identity records. Idempotent: deleting a photo that is already gone succeeds, because the caller wanted it gone either way.
+         * Remove your photo
+         * @description Remove the person’s profile photo from the store, the roster and their account. Answers with no body. Only a person: an agent is refused.
          */
-        delete: operations["profile.deleteAvatar"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/profile/identities/{authorId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Say that an account on another platform is you
-         * @description Records that one external identity — a Telegram or Slack account, stored as `platform:<platform>:<adapter>:<user id>` — is the operator themselves. What it buys is silence about your own words: a message you send your own agent from your own phone arrives as an ordinary person on that platform, so without this DorkOS raises a `dm.received` about it, and a `mention.received` for any `@` you type that spells one of your own handles. It is a claim about WHOSE WORDS those are and grants that account nothing on this install: every check that decides what a caller may do still keys on the local account you sign in as, so a linked identity gets no whole-room export, no roster writes and no wider search. Only the person who owns this install may call it — an agent is refused (403), and so is any second person — and only a `platform:` row may be claimed (400 otherwise), because claiming an agent would silence every message that agent sends. Idempotent.
-         */
-        post: operations["profile.createIdentities"];
-        /**
-         * Take that claim back
-         * @description The revocation half, gated identically. Idempotent: releasing an identity that was never claimed succeeds, because the caller wanted it unclaimed either way. Its messages notify the operator again from the very next one.
-         */
-        delete: operations["profile.deleteIdentities"];
+        delete: operations["profile.remove_photo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8938,6 +8894,50 @@ export interface paths {
          * @description Remove one device from the push list, by its id. Answers how many rows went away: 0 for one already gone, which is not an error. Only the person: an agent or a program holding a key is refused.
          */
         delete: operations["push.remove_subscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change your name
+         * @description Set what every surface calls the person: the account name and the stored profile name, marked as written by the person. The body is `{ "displayName": "…" }`. Only the person who owns this install: an agent is refused.
+         */
+        patch: operations["profile.update"];
+        trace?: never;
+    };
+    "/api/profile/identities/{authorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim an identity as yours
+         * @description Mark an account on another platform (a Telegram user, say) as the person’s own, so DorkOS treats its messages as theirs. Answers with no body. Only the person who owns this install: an agent is refused.
+         */
+        post: operations["profile.link_identity"];
+        /**
+         * Release a claimed identity
+         * @description Take back a claim that an account on another platform is the person’s own. Answers with no body, also for one never claimed. Only the person who owns this install: an agent is refused.
+         */
+        delete: operations["profile.unlink_identity"];
         options?: never;
         head?: never;
         patch?: never;
@@ -14534,21 +14534,18 @@ export interface components {
             type: "revision";
             entry: components["schemas"]["RoomEntry"] & unknown;
         };
+        ReadCursorResponse: {
+            cursor: components["schemas"]["ReadCursor"];
+        };
         ReadCursor: {
             userId: string;
             threadKind: components["schemas"]["ReadCursorThreadKind"];
             threadId: string;
             lastReadSeq: number;
             updatedAt: string;
-        };
+        } | null;
         /** @enum {string} */
         ReadCursorThreadKind: "room" | "session" | "inbox" | "room-thread";
-        SetReadCursorPositionRequest: {
-            lastReadSeq: number;
-        };
-        ReadCursorResponse: {
-            cursor: components["schemas"]["ReadCursor"] | null;
-        };
         /** @enum {string} */
         AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
         SearchResponse: {
@@ -16299,12 +16296,6 @@ export interface components {
             kind: components["schemas"]["RoomKind"];
             memberCount: number;
         };
-        ProfileUpdateResponse: {
-            displayName: string;
-        };
-        ProfileUpdateRequest: {
-            displayName: string;
-        };
         ProfileAvatarResponse: {
             imageUrl: string;
         };
@@ -16388,6 +16379,9 @@ export interface components {
             /** @enum {boolean} */
             ok: true;
             removed: number;
+        };
+        ProfileUpdateResponse: {
+            displayName: string;
         };
         PermissionHistoryResponse: {
             entries: components["schemas"]["PermissionHistoryEntry"][];
@@ -37177,23 +37171,28 @@ export interface operations {
             };
         };
     };
-    "readCursors.update": {
+    "read-cursors.advance": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                kind: components["schemas"]["ReadCursorThreadKind"];
+                /** @description What kind of thread `id` is. */
+                kind: components["schemas"]["ReadCursorThreadKind"] & unknown;
+                /** @description The thread’s id within its kind. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["SetReadCursorPositionRequest"];
+                "application/json": {
+                    /** @description The position read up to: a whole number, 0 or more. */
+                    lastReadSeq?: unknown;
+                };
             };
         };
         responses: {
-            /** @description The cursor as it now stands */
+            /** @description Mark a thread read result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37202,7 +37201,16 @@ export interface operations {
                     "application/json": components["schemas"]["ReadCursor"];
                 };
             };
-            /** @description Unknown `kind`, empty `id`, missing body, or a `lastReadSeq` that is not a non-negative integer */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the path or `lastReadSeq` is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -37211,7 +37219,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37220,7 +37228,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller resolved to an agent, which has no read state here (`person_only`) */
+            /** @description `person_only`: only people have read state. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -37229,8 +37237,53 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Only for `kind: room` — no such room, or the caller is not a member of it. A `session` or `inbox` thread is never checked for existence, so those kinds cannot answer 404 */
+            /** @description `room_not_found` or `not_found`: no such room, or not a member. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65235,57 +65288,6 @@ export interface operations {
             };
         };
     };
-    "profile.update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ProfileUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description Saved. The name the roster will now show. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileUpdateResponse"];
-                };
-            };
-            /** @description The name is empty or longer than 80 characters */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is an agent — a person’s name is theirs to set */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "profile.createAvatar": {
         parameters: {
             query?: never;
@@ -65358,7 +65360,7 @@ export interface operations {
             };
         };
     };
-    "profile.deleteAvatar": {
+    "profile.remove_photo": {
         parameters: {
             query?: never;
             header?: never;
@@ -65367,53 +65369,23 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Gone */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Remove your photo result */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is an agent */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "profile.createIdentities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The roster id of the identity to claim */
-                authorId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recorded */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description That identity is not somebody on another platform, so it cannot be claimed — an agent’s row, the system author, or a person on this machine */
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -65422,7 +65394,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -65431,7 +65403,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller is an agent, or a person who does not own this install */
+            /** @description `operator_only`: only a person may. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -65440,7 +65412,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No identity by that id */
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -65449,29 +65421,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    "profile.deleteIdentities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The roster id of the identity to claim */
-                authorId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Released */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description That identity is not somebody on another platform, so it cannot be claimed — an agent’s row, the system author, or a person on this machine */
-            400: {
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65479,8 +65430,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65488,8 +65439,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller is an agent, or a person who does not own this install */
-            403: {
+            /** @description `internal_error`: something went wrong running it */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65497,8 +65448,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No identity by that id */
-            404: {
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66669,6 +66629,347 @@ export interface operations {
                 };
             };
             /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "profile.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description What every surface should call the person. Trimmed, 1 to 80 characters. */
+                    displayName?: unknown;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Change your name result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileUpdateResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the name is missing, empty or too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: only the person who owns this install may. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "profile.link_identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The author id of the account on another platform. */
+                authorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Claim an identity as yours result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `identity_not_external`: only an outside account can be claimed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: only the person who owns this install may. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no author has that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "profile.unlink_identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The author id of the account on another platform. */
+                authorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Release a claimed identity result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: only the person who owns this install may. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no author has that id. */
             404: {
                 headers: {
                     [name: string]: unknown;

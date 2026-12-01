@@ -1,5 +1,5 @@
 /**
- * Every named action (spec `member-checks` §8.5): for each of the 54 class (a)
+ * Every named action (spec `member-checks` §8.5): for each of the 51 class (a)
  * sites, the action it asks once its step moves it, the area and tier it is asked
  * at, whether it needs a person member, the caller rule the site keeps beside the
  * member check, and today's refusal code and words.
@@ -258,10 +258,9 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
   },
   {
     name: 'rooms.see_error_detail',
+    // The profile writes and the read-cursor PUT left this row with DOR-4978: on the mount
+    // their room refusals come from a fixed table, with no owner-dependent words.
     sites: [
-      check('routes/profile.ts:229'),
-      check('routes/profile.ts:248'),
-      check('routes/read-cursors.ts:117'),
       check('routes/room-route.ts:44'),
       check('routes/session-canvas.ts:96'),
       check('services/rooms/handoff/seat-capabilities.ts:46'),

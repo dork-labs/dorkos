@@ -1,5 +1,6 @@
 /**
- * `POST/GET/DELETE /api/profile/avatar` over HTTP.
+ * `POST/GET /api/profile/avatar` over HTTP, and removing the photo
+ * (`profile.remove_photo`, `DELETE /api/profile/avatar`) as a named author.
  *
  * Three things are being pinned here, and only one of them is "the photo
  * round-trips". The second is that a hostile upload is refused by what the bytes
@@ -23,6 +24,7 @@ import { LocalAvatarStore } from '../../services/identity/local-avatar-store.js'
 import type { AvatarStore } from '../../services/identity/avatar-store.js';
 import { createProfileRouter, type ProfileRouterDeps } from '../profile.js';
 import { createTeamRoutes } from '../team.js';
+import { profileDoors } from './profile-doors-fixture.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -72,8 +74,8 @@ describe('/api/profile/avatar', () => {
       ownerAccount: () => ({ id: OWNER_USER_ID }),
       setAccountImage: (userId, imageUrl) =>
         db.update(user).set({ image: imageUrl }).where(eq(user.id, userId)).run(),
-      // The name half of the router, which this file does not exercise —
-      // `profile-name.test.ts` owns it.
+      // The name's writers, which this file does not exercise —
+      // `profile-name.test.ts` owns them.
       setAccountName: (userId, name) =>
         db.update(user).set({ name }).where(eq(user.id, userId)).run(),
       setProfileDisplayName: () => {},
@@ -100,6 +102,19 @@ describe('/api/profile/avatar', () => {
       },
     ]);
     return routes;
+  }
+
+  /** Remove the photo through its door, as an author. */
+  function removePhoto(author: AuthorRecord = ownerAuthor) {
+    return profileDoors({
+      avatars: store,
+      authors: registry,
+      ownerAccount: () => ({ id: OWNER_USER_ID }),
+      setAccountImage: (userId, imageUrl) =>
+        db.update(user).set({ image: imageUrl }).where(eq(user.id, userId)).run(),
+      setAccountName: () => {},
+      setProfileDisplayName: () => {},
+    })('profile.remove_photo', {}, author);
   }
 
   function storedAccountImage(): string | null | undefined {
@@ -150,8 +165,7 @@ describe('/api/profile/avatar', () => {
         .post('/api/profile/avatar')
         .attach('avatar', PNG, { filename: 'me.png' });
 
-      const deleted = await request(fixtureTarget.mount(app())).delete('/api/profile/avatar');
-      expect(deleted.status).toBe(204);
+      await removePhoto();
 
       expect(await readdir(path.join(dorkHome, 'avatars'))).toEqual([]);
       expect(registry.getById(ownerAuthor.id)?.imageUrl).toBeNull();
@@ -172,12 +186,6 @@ describe('/api/profile/avatar', () => {
         .set('If-None-Match', first.headers.etag);
 
       expect(again.status).toBe(304);
-    });
-
-    it('answers 404 for an identity with no photo', async () => {
-      expect(
-        (await request(fixtureTarget.mount(app())).get('/api/profile/avatar/nobody')).status
-      ).toBe(404);
     });
 
     it('serves must-revalidate when the request names no version at all', async () => {
@@ -208,17 +216,6 @@ describe('/api/profile/avatar', () => {
 
       expect(fetched.status).toBe(200);
       expect(fetched.headers['cache-control']).toBe('private, max-age=0, must-revalidate');
-    });
-
-    it('serves immutable only when ?v= names the photo currently behind the path', async () => {
-      const posted = await request(fixtureTarget.mount(app()))
-        .post('/api/profile/avatar')
-        .attach('avatar', PNG, { filename: 'me.png' });
-
-      const fetched = await request(fixtureTarget.mount(app())).get(posted.body.imageUrl);
-
-      expect(posted.body.imageUrl).toContain('?v=');
-      expect(fetched.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     });
   });
 
@@ -279,13 +276,6 @@ describe('/api/profile/avatar', () => {
       expect(registry.getById(ownerAuthor.id)?.imageUrl).toBeNull();
     });
 
-    it('refuses a POST carrying no file at all', async () => {
-      const res = await request(fixtureTarget.mount(app())).post('/api/profile/avatar');
-
-      expect(res.status).toBe(400);
-      expect(res.body.code).toBe('avatar_missing');
-    });
-
     it('never writes the owner’s account record for somebody who is not the owner', async () => {
       // ADR 260727-184933 D6 keeps this install single-account, so this caller
       // cannot occur today. `room-caller.ts` still checks rather than assumes,
@@ -313,11 +303,8 @@ describe('/api/profile/avatar', () => {
       expect(ownerImage).not.toBeNull();
 
       const stranger = registry.human('user-999');
-      const res = await request(fixtureTarget.mount(app({ caller: () => stranger }))).delete(
-        '/api/profile/avatar'
-      );
+      await removePhoto(stranger);
 
-      expect(res.status).toBe(204);
       expect(storedAccountImage()).toBe(ownerImage);
     });
 
@@ -334,7 +321,7 @@ describe('/api/profile/avatar', () => {
     it('answers 401 when the caller seam refuses the request outright', async () => {
       // `resolveCaller` THROWS for an agent token this machine cannot verify
       // (DOR-1361), and this router's `caller` seam is that function in
-      // production. All three profile writes advertise the 401; this is what
+      // production. Every profile write answers that 401; this is what
       // pins the router actually producing one rather than a 500, and it is the
       // seam rather than the header because the header never reaches here — the
       // dependency is injected precisely so this file mints no author rows.

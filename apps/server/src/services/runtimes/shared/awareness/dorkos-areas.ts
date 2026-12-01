@@ -298,6 +298,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'operator.feedback_draft',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
+      // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
+      // own: each refuses every agent.
+      'profile.',
+      'read-cursors.',
       // The app's runtime setup reads (DOR-4978) ride here with no words of their own: each is
       // person-only, so no agent can call one.
       'runtimes.account_usage',

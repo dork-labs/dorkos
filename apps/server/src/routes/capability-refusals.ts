@@ -37,6 +37,7 @@ import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabi
 import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
 import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
 import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
+import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
 import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
 import {
@@ -351,6 +352,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...NOTIFICATION_DOOR_TOOL_REFUSALS,
   // The port check kept its own too (DOR-4978).
   ...PORT_CHECK_TOOL_REFUSALS,
+  ...PERSON_DOOR_TOOL_REFUSALS,
   // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
   ...RELAY_SETUP_TOOL_REFUSALS,
   // The default agent kept its hand route's code and sentence (DOR-4978).

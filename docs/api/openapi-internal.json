@@ -12585,68 +12585,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/profile": {
-      "patch": {
-        "tags": [
-          "Profile"
-        ],
-        "summary": "Set what the operator wants to be called",
-        "description": "Writes the name to the two sources the roster actually reads above the author record: the account record (`user.name`), when this install has an account at all, and the stored profile (`config.profile.displayName`), always. It deliberately does NOT write `authors.display_name`: on an install with login off that column is refreshed back to the literal \"You\" on the next request, and on an install with an account writing it would relabel every message the person has ever posted rather than label them going forward. Only a person may call this; an agent presenting a valid identity token is refused (403), and one whose token this machine cannot verify is refused (401). Because it is the only door that refuses agents, it is also the only one that may record a name as the person’s own: every save stamps `config.profile.displayNameSource` to `{\"kind\":\"operator\"}`, INCLUDING a save that does not change the value. That is how somebody dismisses the \"Suggested by <agent>\" note the roster and the account menu draw over a name an agent set through `config_patch` (DOR-1022).",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfileUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Saved. The name the roster will now show.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProfileUpdateResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The name is empty or longer than 80 characters",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is an agent — a person’s name is theirs to set",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "profile.update",
-        "x-stability": "internal"
-      }
-    },
     "/api/profile/avatar": {
       "post": {
         "tags": [
@@ -12738,65 +12676,28 @@
         "x-stability": "internal"
       },
       "delete": {
+        "operationId": "profile.remove_photo",
         "tags": [
           "Profile"
         ],
-        "summary": "Remove the operator's profile photo",
-        "description": "Clears the stored file and both identity records. Idempotent: deleting a photo that is already gone succeeds, because the caller wanted it gone either way.",
+        "summary": "Remove your photo",
+        "description": "Remove the person’s profile photo from the store, the roster and their account. Answers with no body. Only a person: an agent is refused.",
         "responses": {
-          "204": {
-            "description": "Gone"
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
                 }
               }
             }
           },
-          "403": {
-            "description": "The caller is an agent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "profile.deleteAvatar",
-        "x-stability": "internal"
-      }
-    },
-    "/api/profile/identities/{authorId}": {
-      "post": {
-        "tags": [
-          "Profile"
-        ],
-        "summary": "Say that an account on another platform is you",
-        "description": "Records that one external identity — a Telegram or Slack account, stored as `platform:<platform>:<adapter>:<user id>` — is the operator themselves. What it buys is silence about your own words: a message you send your own agent from your own phone arrives as an ordinary person on that platform, so without this DorkOS raises a `dm.received` about it, and a `mention.received` for any `@` you type that spells one of your own handles. It is a claim about WHOSE WORDS those are and grants that account nothing on this install: every check that decides what a caller may do still keys on the local account you sign in as, so a linked identity gets no whole-room export, no roster writes and no wider search. Only the person who owns this install may call it — an agent is refused (403), and so is any second person — and only a `platform:` row may be claimed (400 otherwise), because claiming an agent would silence every message that agent sends. Idempotent.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The roster id of the identity to claim"
-            },
-            "required": true,
-            "description": "The roster id of the identity to claim",
-            "name": "authorId",
-            "in": "path"
-          }
-        ],
-        "responses": {
           "204": {
-            "description": "Recorded"
+            "description": "Remove your photo result"
           },
           "400": {
-            "description": "That identity is not somebody on another platform, so it cannot be claimed — an agent’s row, the system author, or a person on this machine",
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12806,7 +12707,7 @@
             }
           },
           "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12816,7 +12717,7 @@
             }
           },
           "403": {
-            "description": "The caller is an agent, or a person who does not own this install",
+            "description": "`operator_only`: only a person may.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12826,7 +12727,57 @@
             }
           },
           "404": {
-            "description": "No identity by that id",
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12836,73 +12787,6 @@
             }
           }
         },
-        "operationId": "profile.createIdentities",
-        "x-stability": "internal"
-      },
-      "delete": {
-        "tags": [
-          "Profile"
-        ],
-        "summary": "Take that claim back",
-        "description": "The revocation half, gated identically. Idempotent: releasing an identity that was never claimed succeeds, because the caller wanted it unclaimed either way. Its messages notify the operator again from the very next one.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The roster id of the identity to claim"
-            },
-            "required": true,
-            "description": "The roster id of the identity to claim",
-            "name": "authorId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Released"
-          },
-          "400": {
-            "description": "That identity is not somebody on another platform, so it cannot be claimed — an agent’s row, the system author, or a person on this machine",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is an agent, or a person who does not own this install",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No identity by that id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "profile.deleteIdentities",
         "x-stability": "internal"
       }
     },
@@ -15342,6 +15226,398 @@
           },
           "404": {
             "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/profile": {
+      "patch": {
+        "operationId": "profile.update",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Change your name",
+        "description": "Set what every surface calls the person: the account name and the stored profile name, marked as written by the person. The body is `{ \"displayName\": \"…\" }`. Only the person who owns this install: an agent is refused.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": {
+                    "description": "What every surface should call the person. Trimmed, 1 to 80 characters."
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change your name result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileUpdateResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the name is missing, empty or too long.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: only the person who owns this install may.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/profile/identities/{authorId}": {
+      "post": {
+        "operationId": "profile.link_identity",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Claim an identity as yours",
+        "description": "Mark an account on another platform (a Telegram user, say) as the person’s own, so DorkOS treats its messages as theirs. Answers with no body. Only the person who owns this install: an agent is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The author id of the account on another platform."
+            },
+            "required": true,
+            "description": "The author id of the account on another platform.",
+            "name": "authorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Claim an identity as yours result"
+          },
+          "400": {
+            "description": "`identity_not_external`: only an outside account can be claimed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: only the person who owns this install may.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no author has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "delete": {
+        "operationId": "profile.unlink_identity",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Release a claimed identity",
+        "description": "Take back a claim that an account on another platform is the person’s own. Answers with no body, also for one never claimed. Only the person who owns this install: an agent is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The author id of the account on another platform."
+            },
+            "required": true,
+            "description": "The author id of the account on another platform.",
+            "name": "authorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Release a claimed identity result"
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: only the person who owns this install may.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no author has that id.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26231,31 +26507,6 @@
           "memberCount"
         ]
       },
-      "ProfileUpdateResponse": {
-        "type": "object",
-        "properties": {
-          "displayName": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "displayName"
-        ]
-      },
-      "ProfileUpdateRequest": {
-        "type": "object",
-        "properties": {
-          "displayName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          }
-        },
-        "required": [
-          "displayName"
-        ]
-      },
       "ProfileAvatarResponse": {
         "type": "object",
         "properties": {
@@ -26654,6 +26905,18 @@
         "required": [
           "ok",
           "removed"
+        ]
+      },
+      "ProfileUpdateResponse": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "displayName"
         ]
       },
       "PermissionHistoryResponse": {
