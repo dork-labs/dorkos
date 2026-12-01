@@ -45,7 +45,7 @@ vi.mock('@dorkos/shared/manifest', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import type { SessionRouteDeps } from '../../routes/sessions.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -54,7 +54,8 @@ const admission = new MainRequestAdmission();
 /** What the session routes read; the tests change it between requests. */
 const sessionLocals: Record<string, unknown> = {};
 const testServer = listeningServer(
-  composedListener(admission, { sessions: sessionLocals as SessionRouteDeps })
+  // The day counts are `sessions.list_daily_counts` on the capability mount (DOR-4978).
+  composedListener(admission, withTurnControls({ sessions: sessionLocals as SessionRouteDeps }))
 );
 
 /** Local-midnight-ish ISO timestamp `daysAgo` days before now. */

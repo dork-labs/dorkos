@@ -13,6 +13,11 @@ import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { createPermissionsRoutes } from '../permissions.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  permissionViewsDomain,
+  setAgentPermissionViews,
+} from '../../services/core/permissions/agent-permission-views.js';
 import {
   TWO_AGENTS,
   createPermissionWorld,
@@ -281,10 +286,18 @@ describe('permission routes', () => {
     });
   });
 
+  // `GET /api/permissions` is `permissions.get` on the capability mount (DOR-4978).
   describe('reads', () => {
     it('lists the default layer and the agents that differ', async () => {
-      const { app } = build();
+      const { world } = build();
+      setAgentPermissionViews({
+        permissions: world.service,
+        readLevel: async () => null,
+        activity: { list: async () => ({ events: [], more: false }) } as never,
+      });
+      const app = target.mount(honoGroupListener(capabilityGroup(permissionViewsDomain)));
       const res = await request(app).get('/api/permissions');
+      setAgentPermissionViews(undefined);
       expect(res.status).toBe(200);
       expect(res.body.preset).toBe('full');
       expect(res.body.exceptions).toEqual([

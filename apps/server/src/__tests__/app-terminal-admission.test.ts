@@ -347,8 +347,10 @@ describe('main HTTP admission through the real app', () => {
     // and git status moved there too (DOR-4978). 80 -> 79: making a folder moved there
     // too, so `/api/directory` is asked for by hand. 79 -> 77: the crash reports and the
     // Inbox's read state moved there too, so `/api/errors` and `/api/notifications` are
-    // asked for by hand.
-    expect(mounts).toHaveLength(77);
+    // asked for by hand. 77 -> 74: the runtime menus moved there too (DOR-4978), so
+    // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
+    // for by hand.
+    expect(mounts).toHaveLength(74);
     const byHand = [
       '/',
       '/x/fixture',
@@ -375,6 +377,10 @@ describe('main HTTP admission through the real app', () => {
       '/api/directory',
       '/api/errors',
       '/api/notifications',
+      '/api/models',
+      '/api/commands',
+      '/api/subagents',
+      '/api/capabilities',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

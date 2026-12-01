@@ -16,7 +16,8 @@ _openapi:
 
           Every installed Shape with its display name, active flag
           (`ui.shapes.active`), and fork lineage, A to Z by name, a page at a
-          time: pass `nextCursor` back as `cursor` for the next page. A Shape
+          time: pass `nextCursor` back as `cursor` for the next page; a cursor
+          this list did not give is refused with `400 invalid_request`. A Shape
           installed or removed while paging can repeat or be missed.
 ---
 

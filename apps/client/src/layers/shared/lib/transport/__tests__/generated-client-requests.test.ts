@@ -414,6 +414,9 @@ const plain: Record<string, () => Promise<unknown>> = {
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: 'k' }),
   'POST /api/mcp-servers/s%2F1/tools': () =>
     createGlobalMcpMethods(base).checkGlobalMcpServerTools('s/1'),
+  'GET /api/mcp-servers': () => createGlobalMcpMethods(base).listGlobalMcpServers(),
+  'GET /api/mcp-servers/s%2F1/allows': () =>
+    createGlobalMcpMethods(base).listGlobalMcpStandingAllows('s/1'),
   // Marketplace. A package name with a slash in it goes out escaped; a space in a query goes out as `+`.
   'GET /api/marketplace/packages/%40org%2Fname?marketplace=mk': () =>
     market.getMarketplacePackage('@org/name', 'mk'),

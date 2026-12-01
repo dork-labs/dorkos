@@ -20,9 +20,14 @@ export function createShapeMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
     // The list comes in pages, A to Z (DOR-4982); the switcher shows it whole.
+    // The document also lists the capability mount's 202 approval answer, which the
+    // window's `fetch` waits through; the cast keeps the page's type (DOR-4978).
     async listShapes(): Promise<InstalledShapeSummary[]> {
-      const read = (cursor?: string) =>
-        api.call('shapes.list', { query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) } });
+      type Page = { shapes: InstalledShapeSummary[]; nextCursor: string | null };
+      const read = async (cursor?: string) =>
+        (await api.call('shapes.list', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        })) as Page;
       return (await readAllPages(read, (page) => page.shapes, '/shapes')).rows;
     },
 

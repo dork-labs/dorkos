@@ -87,8 +87,11 @@ describe('GET /api/capabilities/catalog', () => {
       '/api/capabilities/catalog?domain=capabilities'
     );
     expect(res.status).toBe(200);
-    expect(res.body.total).toBe(1);
-    expect((res.body.capabilities as { id: string }[]).map((c) => c.id)).toEqual([
+    // The `capabilities` domain holds the catalog read and the runtime matrix
+    // (`GET /api/capabilities`), and nothing from any other domain.
+    expect(res.body.total).toBe(2);
+    expect((res.body.capabilities as { id: string }[]).map((c) => c.id).sort()).toEqual([
+      'capabilities.get',
       'capabilities.list',
     ]);
     expect(res.body.detail).toBe('full');

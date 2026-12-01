@@ -3,16 +3,19 @@
  * served by the capability mount on `/api/workspaces/*` and reachable by
  * agents through `dorkos call`.
  *
+ * The port block of the workspace a folder is in is one too (`workspaces.read_ports`).
+ *
  * Making and removing a workspace stay hand routes (`routes/workspaces.ts`):
  * they show a person what a new workspace brings and wait for their password,
- * which a capability does not express yet. Reading one by id stays there too
- * until the mount orders its own routes against each other, and resolving a
- * path until its verb path is renamed.
+ * which a capability does not express yet. Resolving a path stays there until
+ * its verb path is renamed, and reading one by id with it: the mount runs
+ * before the hand routes, so its `GET /api/workspaces/{id}` would answer
+ * `/resolve`.
  *
  * @module services/workspace/workspace-capabilities
  */
 import { z } from 'zod';
-import { WorkspaceSchema, WorktreeScanResultSchema } from '@dorkos/shared/workspace';
+import { WorkspaceSchema, WorktreeScanResultSchema, derivePorts } from '@dorkos/shared/workspace';
 import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 
 import { logger } from '../../lib/logger.js';
@@ -120,8 +123,55 @@ export const workspacesPinCapability = defineCapability({
   },
 });
 
+/** `workspaces.read_ports`: the dev ports of the managed workspace a folder is in. */
+export const workspacesReadPortsCapability = defineCapability({
+  id: 'workspaces.read_ports',
+  title: 'Read a workspace’s dev ports',
+  description:
+    'The three dev ports (`DORKOS_PORT`, `VITE_PORT`, `SITE_PORT`) of the managed workspace ' +
+    'that holds `path`. Changes nothing. `404` when the folder is in no managed workspace.',
+  // A POST that changes nothing, as its hand route was: `act` so a Wi-Fi sign-in keeps the
+  // hand route's reach through its declared mode (`wifi-reach.baseline.json`).
+  tier: 'act',
+  area: null,
+  areaNote: 'a read of the ports a workspace was given, which opens nothing',
+  input: z.object({ path: z.string().min(1).describe('A folder inside the workspace.') }),
+  output: z.object({
+    DORKOS_PORT: z.number().int(),
+    VITE_PORT: z.number().int(),
+    SITE_PORT: z.number().int(),
+  }),
+  httpErrors: {
+    404: { description: '`not_found`: the folder is in no managed workspace.' },
+  },
+  surfaces: { http: { method: 'post', path: '/api/workspaces/ports' } },
+  wifi: 'handler-rules',
+  invoke: async (_deps, { path }) => {
+    let workspace;
+    try {
+      workspace = await getWorkspaceManager().resolveByPath(path);
+    } catch (err) {
+      // The hand route's answer for any failure: `500 internal_error`.
+      logger.error('[workspaces] POST /ports failed', { err });
+      throw new CapabilityToolError({ error: 'failed', code: 'WORKSPACE_PORTS_FAILED' });
+    }
+    if (!workspace) {
+      throw new CapabilityToolError({
+        error: 'That path isn’t inside a managed workspace.',
+        code: 'WORKSPACE_NOT_MANAGED',
+      });
+    }
+    return derivePorts(workspace.portBase);
+  },
+});
+
 /** The workspace reads and the pin; on every server, as the workspace routes are. */
 export const workspacesDomain: CapabilityDomain = {
   name: 'workspaces',
-  capabilities: [workspacesListCapability, workspacesScanCapability, workspacesPinCapability],
+  capabilities: [
+    workspacesListCapability,
+    workspacesScanCapability,
+    workspacesPinCapability,
+    workspacesReadPortsCapability,
+  ],
 };

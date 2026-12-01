@@ -175,7 +175,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, the six Wi-Fi batch 1 doors, the five Wi-Fi batch 2 doors, and a person’s four profile writes and read cursor', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -195,7 +195,28 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         '/api/config/agents/defaultAgent',
         undefined,
       ],
+      [
+        'connectors.revoke_mini_app_access',
+        'handler-rules',
+        'delete',
+        '/api/connectors/mini-app-access/{approvalId}',
+        'person',
+      ],
+      [
+        'connectors.set_chat_connection',
+        'handler-rules',
+        'put',
+        '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
+        'person',
+      ],
       ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
+      [
+        'extensions.follow_folder',
+        'handler-rules',
+        'post',
+        '/api/extensions/cwd-changed',
+        undefined,
+      ],
       [
         'heartbeat.choose_triage_credits',
         'person-held',
@@ -253,11 +274,39 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
       ['read-cursors.advance', 'handler-rules', 'put', '/api/read-cursors/{kind}/{id}', undefined],
       [
+        'relay.block_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/block',
+        undefined,
+      ],
+      [
+        'relay.ignore_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/ignore',
+        undefined,
+      ],
+      [
+        'relay.leave_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/leave',
+        undefined,
+      ],
+      [
         'sessions.interrupt',
         'lowers-power',
         'post',
         '/api/sessions/{sessionId}/interrupt',
         'person',
+      ],
+      [
+        'sessions.report_stream_health',
+        'handler-rules',
+        'post',
+        '/api/sessions/{sessionId}/stream-health',
+        undefined,
       ],
       [
         'sessions.stop_task',
@@ -277,6 +326,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         'person',
       ],
       ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
+      ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);
   });
 });

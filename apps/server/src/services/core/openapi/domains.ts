@@ -20,7 +20,6 @@ import { registerLocalBrowserOpenApi } from '../../session/local-browser/openapi
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
 import { registerRelayAdapterOpenApi } from './relay-adapters.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
-import { registerMiniAppAccessOpenApi } from '../../connectors/extensions/mini-app-access-openapi.js';
 import {
   registerHubComputerStreamOpenApi,
   registerHubComputersOpenApi,
@@ -58,7 +57,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerConnectorHoldsOpenApi(registry);
   registerRelayAdapterOpenApi(registry);
   registerConnectorExclusionsOpenApi(registry);
-  registerMiniAppAccessOpenApi(registry);
   registerLocalBrowserOpenApi(registry);
   registerBrowserScanOpenApi(registry);
   registerDiscoveryScanOpenApi(registry);

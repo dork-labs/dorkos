@@ -14,6 +14,8 @@ import os from 'os';
 import path from 'path';
 import { createTerminalRoutes } from '../terminal.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
 import {
   TerminalManager,
   type PtyLike,
@@ -52,8 +54,14 @@ describe('terminal routes', () => {
       idleTimeoutMs: 60_000,
       maxTerminals: 1,
     });
+    // Teardown is `terminal.close` on the capability mount (DOR-4978).
     fixtureTarget.mount(
-      honoGroupListener({ path: '/api/terminal', routes: createTerminalRoutes(manager) })
+      honoGroupListener([
+        { path: '/api/terminal', routes: createTerminalRoutes(manager) },
+        capabilityGroup(terminalCloseDomain, {
+          terminalCloseDeps: { destroy: (id) => manager.destroy(id) },
+        }),
+      ])
     );
   });
 
@@ -86,6 +94,8 @@ describe('terminal routes', () => {
     const created = await request(fixtureServer).post('/api/terminal').send({ cwd: boundary });
     const id = created.body.id as string;
     await request(fixtureServer).delete(`/api/terminal/${id}`).expect(204);
+    // It is gone: a new one fits under the cap of one again.
+    await request(fixtureServer).post('/api/terminal').send({ cwd: boundary }).expect(201);
     // Deleting an unknown id is still a clean 204 (idempotent).
     await request(fixtureServer).delete('/api/terminal/nonexistent').expect(204);
   });

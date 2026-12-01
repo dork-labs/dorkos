@@ -398,14 +398,16 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     },
   },
   {
+    // On the capability mount (DOR-4978): an empty body reads as `{}`, so the refusal names
+    // the missing `path`, as every capability's does.
     name: 'POST /api/workspaces/ports refuses a request with no body',
     method: 'POST',
     path: '/api/workspaces/ports',
     expect: {
       status: 400,
       body: validationProblemBody({
-        formErrors: ['Invalid input: expected object, received undefined'],
-        fieldErrors: {},
+        formErrors: [],
+        fieldErrors: { path: ['Invalid input: expected string, received undefined'] },
       }),
     },
   },

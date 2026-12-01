@@ -49,6 +49,8 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -111,14 +113,26 @@ describe('trusted sources', () => {
     };
     fixtureTarget.mount(
       honoGroupListener(
-        {
-          path: '/api/extensions',
-          routes: createExtensionsRoutes({
-            manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-            dorkHome: '/tmp/dork-test',
-            getCwd: () => null,
+        [
+          // The list is `extensions.list_trusted_sources` on the capability mount (DOR-4978).
+          capabilityGroup(extensionListDomain, {
+            extensionPersonDeps: {
+              manager: manager as never,
+              broadcastReloaded: () => undefined,
+              trustedSources: () => state.extensions.trustedSources,
+            },
           }),
-        },
+          {
+            path: '/api/extensions',
+            routes: createExtensionsRoutes({
+              manager: manager as unknown as Parameters<
+                typeof createExtensionsRoutes
+              >[0]['manager'],
+              dorkHome: '/tmp/dork-test',
+              getCwd: () => null,
+            }),
+          },
+        ],
         {
           before: async (c, next) => {
             if (signedInUser) c.set('user', signedInUser as never);

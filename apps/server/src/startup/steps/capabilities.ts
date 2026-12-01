@@ -10,6 +10,7 @@
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
+import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
@@ -88,7 +89,6 @@ import { captureClientError } from '../../services/core/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
-import { profileDoorDeps } from '../../routes/profile.js';
 import { writeDefaultAgent } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
@@ -130,6 +130,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   connectorOwner: WireCoreStoresResult['connectorOwner'];
   deps: WireMcpTasksAndSkillsResult['deps'];
   connectorRoutes: MountCoreRoutesResult['connectorRoutes'];
+  connectionAccessDeps: MountCoreRoutesResult['connectionAccessDeps'];
   connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   connectorEventSubscriptions: WireConnectorEventsAndApprovalsResult['connectorEventSubscriptions'];
   connectorOwnsAgent: WireConnectorServicesResult['connectorOwnsAgent'];
@@ -221,8 +222,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
-      // The person's profile writes, on `/api/profile` beside its photo routes (DOR-4978).
-      ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
       // route reached, read at call time.
       readStateDoorDeps,
@@ -276,9 +275,14 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         refs.connectorAgentRequests,
         managedCloudRefusalCode
       ),
+      // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
+      connectionAccessDeps: built.connectionAccessDeps,
+      providerKeyDeps: connectorRoutes.providers,
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
+      // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
+      ...routeDoorDeps(deps),
       // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
       // agent has in the rooms it belongs to. The SAME service instances the
       // REST routes and the trigger dispatcher hold — one set of membership

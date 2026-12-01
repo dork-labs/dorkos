@@ -2,9 +2,9 @@
  * `/api/mcp-servers` is person-only (DOR-3213): an agent can neither read nor
  * change the servers every agent gets, and no answer carries a secret value.
  *
- * The arguments check, removing a server, the tool check and an Undo are served
- * by the capability mount (DOR-4978); the two lists, adding, replacing and
- * widening stay hand routes. Both are mounted here, as the app mounts them.
+ * The two lists, the arguments check, adding, replacing and removing a server,
+ * the tool check and an Undo are served by the capability mount (DOR-4978);
+ * widening stays a hand route. Both are mounted here, as the app mounts them.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -95,10 +95,7 @@ function groups(sheet: Partial<GlobalMcpPersonDeps> = {}) {
   };
   return [
     capabilityGroup(globalMcpPersonDomain, { globalMcpPersonDeps: deps }),
-    {
-      path: '/api/mcp-servers',
-      routes: createMcpServerRoutes(store, undefined, undefined, deps.agents),
-    },
+    { path: '/api/mcp-servers', routes: createMcpServerRoutes(store) },
   ];
 }
 
