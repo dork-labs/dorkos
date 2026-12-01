@@ -334,6 +334,11 @@ gates:
     source: .github/workflows/main-red-alarm.yml
     purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
 
+  # --- red-budget.yml ---
+  - id: wf.red-budget.measure
+    source: .github/workflows/red-budget.yml
+    purpose: Never gates a merge. Owned by ci-steward. Every 30 minutes, measures main's red share, red stretches and longest stretch over the trailing 24 hours from the main-red issues, and keeps one red-budget issue saying until when the queue should run the affected test and browser suites again after a breach (DOR-5579).
+
   # --- daily-sweep.yml ---
   - id: wf.daily-sweep.due
     source: .github/workflows/daily-sweep.yml
