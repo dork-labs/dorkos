@@ -819,7 +819,7 @@ check 'unreadable state: exit 2' 2 "$?"
 # Every job that can write (the app token, issues: write, actions: write) runs
 # only when the plan says live, and the rollback's cut only after its hold.
 wf=$repo_root/.github/workflows/daily-release.yml
-job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [a-z-]+:$/ {exit} on' "$wf"; }
+job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "$wf"; }
 # Each job is there before any row that looks for what it lacks.
 for j in plan hold cut advance; do
   check "the $j job is there" yes "$([ "$(job "$j" | wc -l)" -gt 8 ] && echo yes || echo no)"

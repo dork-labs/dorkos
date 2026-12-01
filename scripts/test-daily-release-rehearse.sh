@@ -245,7 +245,8 @@ contains 'the back-merge runs with --dry-run and no token (pinned)' \
 check 'backmerge.ts is called once, in that line' 1 "$(count 'backmerge\.ts' "$(grep -v '"backmerge.ts' <<<"$code")")"
 
 # --- the workflow ---
-job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [a-z-]+:$/ {exit} on' "$wf"; }
+# job <id> [workflow]: that job's lines. Ids of letters, digits, _ and -.
+job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "${2:-$wf}"; }
 # key <job text> <key>: that job-level key and the lines indented under it.
 key() { awk -v k="    $2:" 'index($0, k) == 1 {on = 1; print; next} on && /^    [^ ]/ {exit} on' <<<"$1"; }
 rh=$(job rehearse)
@@ -289,30 +290,46 @@ check 'inputs.rehearse is never compared with a string' 0 "$(count "inputs\.rehe
 check 'hold, cut and advance run past a skipped due' 3 \
   "$(for j in hold cut advance; do key "$(job $j)" if | tr -d '\n' | grep -c "!cancelled() && needs.plan.result == 'success'"; done | paste -sd+ - | bc)"
 # slot-done never runs on a rehearsal (t1g), whatever due says.
-check 'slot-done skips on a rehearsal' 1 "$(key "$(job slot-done)" if | tr -d '\n' | grep -c '!cancelled() && !inputs.rehearse && needs.due.outputs.due')"
+check 'slot-done skips on a rehearsal' "    if: >-
+      !cancelled() && !inputs.rehearse && needs.due.outputs.due == 'true' &&
+      needs.plan.result == 'success' && needs.cut.result != 'failure' && needs.advance.result != 'failure'" "$(key "$(job slot-done)" if)"
 check 'inputs.rehearse: the four skips, the rehearse job, the run group and two env lines' 8 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
 check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-release${{ inputs.rehearse && \'-rehearsal\' || \'\' }}\n  cancel-in-progress: false' \
   "$(awk '/^concurrency:$/ {on = 1} on && /^$/ {exit} on' "$wf")"
 
-# Condition 2: every secrets. line sits in a job that names `automation`.
+# Condition 2: every job that names a secret names `automation`. A secret is a
+# secrets. line, `secrets: inherit` or a job-level secrets: map.
 pre=$(awk '/^jobs:$/ {exit} {print}' "$wf")
 check 'no secret before the jobs (workflow env, defaults)' '1 0' "$(count '^env:$' "$pre") $(count 'secrets\.' "$pre")"
-with=''
-for j in $(awk '/^jobs:$/ {on = 1; next} on && /^  [a-z-]+:$/ {sub(/:$/, ""); sub(/^  /, ""); print}' "$wf"); do
-  [ "$(count 'secrets\.' "$(job "$j")")" -gt 0 ] || continue
-  with+="$j "
-  check "$j: its secrets sit in the automation environment" '    environment: automation' "$(key "$(job "$j")" environment)"
-done
-check 'the jobs that name a secret: cut and advance only' 'cut advance ' "$with"
-check 'every secrets. line is in those jobs' "$(count 'secrets\.' "$(cat "$wf")")" \
-  "$(($(count 'secrets\.' "$(job cut)") + $(count 'secrets\.' "$(job advance)")))"
+SECRET='secrets\.|^ +secrets:'
+jobs_of() { awk '/^jobs:$/ {on = 1; next} on && /^  [A-Za-z0-9_-]+:$/ {sub(/:$/, ""); sub(/^  /, ""); print}' "$1"; }
+census() { # <workflow>: one row per job that names a secret; prints those jobs
+  local j
+  for j in $(jobs_of "$1"); do
+    [ "$(count "$SECRET" "$(job "$j" "$1")")" -gt 0 ] || continue
+    printf '%s ' "$j"
+    check "$j: names environment: automation" '    environment: automation' "$(key "$(job "$j" "$1")" environment)"
+  done
+}
+printf '%s\n' 'jobs:' '  a-ok:' '    environment: automation' '    steps:' '      - run: echo "$T"' '        env:' \
+  '          T: ${{ secrets.T }}' '  x_1:' '    steps:' '      - run: echo "$T"' '        env:' '          T: ${{ secrets.T }}' \
+  '  y_2:' '    uses: ./.github/workflows/w.yml' '    secrets: inherit' '  z3:' '    uses: ./.github/workflows/w.yml' \
+  '    secrets:' '      T: ${{ vars.T }}' >"$tmp/census.yml"
+check 'the census fails x_1, y_2 and z3: a secret, an inherit and a map, no environment:' 'a-ok x_1 y_2 z3 |3' \
+  "$(fail=0; census "$tmp/census.yml" 2>/dev/null; echo "|$fail")"
+census "$wf" >"$tmp/with" # in this shell, so its rows count
+check 'the jobs that name a secret: cut and advance only' 'cut advance ' "$(cat "$tmp/with")"
+check 'every secret line is in those jobs' "$(count "$SECRET" "$(cat "$wf")")" \
+  "$(($(count "$SECRET" "$(job cut)") + $(count "$SECRET" "$(job advance)")))"
 
 # No ${{ }} inside any run: a block (`run: |`) or a one-line `run:`.
-exprs() { awk '/^ *run: [|>]/ {match($0, /^ */); ind = RLENGTH; on = 1; next}
+exprs() { awk '/^ *(- )?run: [|>]/ {match($0, /^ */); ind = RLENGTH; on = 1; next}
   on { match($0, /^ */); if ($0 != "" && RLENGTH <= ind) on = 0 }
   on && /\$\{\{/ {n++} !on && /^ *(- )?run: / && /\$\{\{/ {n++} END {print n + 0}'; }
 check 'the ban sees a one-line run' 1 "$(printf '      - run: echo ${{ inputs.x }}\n' | exprs)"
 check 'the ban sees a run block' 1 "$(printf '        run: |\n          echo ${{ inputs.x }}\n' | exprs)"
+check 'the ban sees a - run: | and a - run: > block' 2 \
+  "$(printf '      - run: |\n          echo ${{ inputs.x }}\n      - run: >\n          echo ${{ inputs.y }}\n' | exprs)"
 check 'no expression inside any run in the workflow' 0 "$(exprs <"$wf")"
 
 # The plan job's shell, run as it is written: steps by name, de-indented.
