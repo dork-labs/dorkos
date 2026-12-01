@@ -112,7 +112,7 @@ const additions = [
   ],
   [
     'apps/server/src/services/rooms/service/room-awaiting.ts',
-    'apps/server/src/services/rooms/service/room-awaiting.tsx',
+    'apps/server/src/services/rooms/awaiting/room-awaiting.tsx',
   ],
   [
     'apps/server/src/services/rooms/awaiting/room-awaiting.ts',
@@ -526,7 +526,7 @@ for (const [match, miss] of [
   // Which chat a report reaches, and the turn windows, frames and ceiling around helper turns (DOR-3753, DOR-2698, DOR-2829).
   [
     'apps/server/src/services/rooms/handoff/outbox/report-outbox-store.ts',
-    'apps/server/src/services/rooms/handoff/outboxes/report-outbox-store.ts',
+    'apps/server/src/services/rooms/handoffs/outbox/report-outbox-store.ts',
   ],
   [
     'apps/server/src/services/runtimes/claude-code/warm-ceiling.ts',
@@ -579,7 +579,7 @@ for (const [match, miss] of [
   // The room caller functions, which map the member directory's answer back (G4, DOR-5334).
   [
     'apps/server/src/services/rooms/service/room-caller-author.ts',
-    'apps/server/src/services/rooms/service/room-caller-authors.ts',
+    'apps/server/src/services/rooms/service-notes/room-caller-authors.ts',
   ],
   // What agents may write on an agent computer, and the wiring of the caller bars' ports (#4656, #4649).
   [
