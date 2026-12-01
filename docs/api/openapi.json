@@ -21390,7 +21390,8 @@
                     "linked",
                     "relinked",
                     "unlinked",
-                    "renamed"
+                    "renamed",
+                    "repaired"
                   ]
                 },
                 "at": {

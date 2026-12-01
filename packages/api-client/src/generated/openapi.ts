@@ -15599,7 +15599,7 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired";
                 /** Format: date-time */
                 at: string;
             }[];
