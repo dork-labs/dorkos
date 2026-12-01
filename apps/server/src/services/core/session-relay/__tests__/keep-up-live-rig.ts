@@ -39,7 +39,9 @@ export type GateFact =
  *
  * @param fact - The one fact to turn off.
  */
-export async function dialsWith(fact: GateFact): Promise<{ keepUp: number; viewerOpen: number }> {
+export async function dialsWith(
+  fact: GateFact | readonly GateFact[]
+): Promise<{ keepUp: number; viewerOpen: number }> {
   return inWorld(fact, () => {
     const count = (door: (dialer: ReturnType<typeof createSessionRelayDialer>) => void) => {
       let dials = 0;
@@ -90,18 +92,23 @@ export async function auditAfterRefusal(): Promise<(typeof auditEvents.$inferSel
 }
 
 /** Run `body` over a throwaway data folder set up as {@link dialsWith} says. */
-async function inWorld<T>(fact: GateFact, body: (db: Db) => T | Promise<T>): Promise<T> {
+async function inWorld<T>(
+  facts: GateFact | readonly GateFact[],
+  body: (db: Db) => T | Promise<T>
+): Promise<T> {
+  const off = new Set<GateFact>(typeof facts === 'string' ? [facts] : facts);
+  const fact = (name: GateFact): boolean => off.has(name);
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-keep-up-'));
   vi.stubEnv('DORK_HOME', home);
   try {
     initConfigManager(home);
-    if (fact !== 'experiment absent') configManager.set('sessionRelay', { enabled: true });
-    if (fact === 'Remote Access off') {
+    if (!fact('experiment absent')) configManager.set('sessionRelay', { enabled: true });
+    if (fact('Remote Access off')) {
       configManager.set('remoteAccess', { ...configManager.get('remoteAccess'), enabled: false });
     }
     const db = createTestDb();
     initAuth(db, home);
-    if (fact !== 'no owner') {
+    if (!fact('no owner')) {
       db.insert(user)
         .values({
           id: 'owner-1',
@@ -120,8 +127,8 @@ async function inWorld<T>(fact: GateFact, body: (db: Db) => T | Promise<T>): Pro
       remoteAccessOn,
     });
     const pin: RelayPin = pinAs(
-      fact === 'computer pin' ? 'computer' : 'agent-computer',
-      fact === 'paused pin'
+      fact('computer pin') ? 'computer' : 'agent-computer',
+      fact('paused pin')
     );
     await writeRelayPin(pin, home);
     return await body(db);

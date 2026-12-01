@@ -104,12 +104,8 @@ function recordOf(row: Row): SpaceComputerRecord {
 }
 
 /** The events with one more first, the oldest dropped past the cap. */
-function withEvent(
-  events: readonly SpaceComputerEvent[],
-  code: SpaceComputerEvent['code'],
-  at: string
-): string {
-  return JSON.stringify([{ code, at }, ...events].slice(0, SPACE_COMPUTER_MAX_EVENTS));
+function withEvent(events: readonly SpaceComputerEvent[], event: SpaceComputerEvent): string {
+  return JSON.stringify([event, ...events].slice(0, SPACE_COMPUTER_MAX_EVENTS));
 }
 
 /** The machine store's computer records, over one database. */
@@ -219,7 +215,10 @@ export class SpaceComputerStore {
         .all();
       for (const old of stale) {
         tx.update(spaceComputers)
-          .set({ unlinkedAt: at, eventsJson: withEvent(recordOf(old).events, 'unlinked', at) })
+          .set({
+            unlinkedAt: at,
+            eventsJson: withEvent(recordOf(old).events, { code: 'unlinked', at }),
+          })
           .where(eq(spaceComputers.id, old.id))
           .run();
       }
@@ -234,7 +233,7 @@ export class SpaceComputerStore {
           installHostHash: null,
           linkedBy: record.linkedBy,
           linkedAt: at,
-          eventsJson: withEvent([], record.made, at),
+          eventsJson: withEvent([], { code: record.made, at }),
         })
         .returning()
         .get();
@@ -269,7 +268,7 @@ export class SpaceComputerStore {
    * @param id - The record's ULID.
    */
   relinked(id: string): void {
-    this.appendEvent(id, 'relinked');
+    this.appendEvent(id, { code: 'relinked', at: this.now().toISOString() });
   }
 
   /**
@@ -284,7 +283,10 @@ export class SpaceComputerStore {
       const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
       if (!row || row.kind === 'own' || row.unlinkedAt !== null) return false;
       tx.update(spaceComputers)
-        .set({ unlinkedAt: at, eventsJson: withEvent(recordOf(row).events, 'unlinked', at) })
+        .set({
+          unlinkedAt: at,
+          eventsJson: withEvent(recordOf(row).events, { code: 'unlinked', at }),
+        })
         .where(eq(spaceComputers.id, id))
         .run();
       return true;
@@ -304,7 +306,7 @@ export class SpaceComputerStore {
       const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
       if (!row) return undefined;
       if (row.name === name) return recordOf(row);
-      const eventsJson = withEvent(recordOf(row).events, 'renamed', at);
+      const eventsJson = withEvent(recordOf(row).events, { code: 'renamed', at });
       tx.update(spaceComputers).set({ name, eventsJson }).where(eq(spaceComputers.id, id)).run();
       return recordOf({ ...row, name, eventsJson });
     });
@@ -357,16 +359,37 @@ export class SpaceComputerStore {
    * @param id - The record's ULID.
    */
   duplicateRefused(id: string): void {
-    this.appendEvent(id, 'duplicate');
+    this.appendEvent(id, { code: 'duplicate', at: this.now().toISOString() });
   }
 
-  private appendEvent(id: string, code: SpaceComputerEvent['code']): void {
-    const at = this.now().toISOString();
+  /**
+   * Record that this Mac's home key is gone while the computer is linked to
+   * it: it must be linked again (spec `space-computer-contract` §4.6, W6).
+   *
+   * @param id - The record's ULID.
+   */
+  homeKeyLost(id: string): void {
+    this.appendEvent(id, { code: 'home-key-lost', at: this.now().toISOString() });
+  }
+
+  /**
+   * Record a run of refusals the computer met at an address it took for its
+   * home, as it reported once it reached its home: how many, and since when.
+   * One event per report; a count and a time, never the computer's words.
+   *
+   * @param id - The record's ULID.
+   * @param run - How many refusals, and when the first was (ISO 8601).
+   */
+  homeRefused(id: string, run: { count: number; since: string }): void {
+    this.appendEvent(id, { code: 'home-refused', at: run.since, count: run.count });
+  }
+
+  private appendEvent(id: string, event: SpaceComputerEvent): void {
     this.db.transaction((tx) => {
       const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
       if (!row) return;
       tx.update(spaceComputers)
-        .set({ eventsJson: withEvent(recordOf(row).events, code, at) })
+        .set({ eventsJson: withEvent(recordOf(row).events, event) })
         .where(eq(spaceComputers.id, id))
         .run();
     });

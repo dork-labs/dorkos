@@ -15676,9 +15676,10 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused";
                 /** Format: date-time */
                 at: string;
+                count?: number;
             }[];
         };
         TaskRunPage: {

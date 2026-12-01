@@ -318,7 +318,7 @@ export const SessionRelayStatusSchema = z.object({
   connected: z.boolean(),
   /**
    * Why the last dial failed (agent-computer pins only): `unreachable`, `unrecognised` (secret
-   * unknown), `unproved` (not the pinned home), `outdated` (needs a newer relay version) or
+   * unknown), `unproved` (not the pinned home), `outdated` (the home and this computer, proved by the pinned key, share no relay version) or
    * `duplicate` (another copy of this computer is connected). Absent once one proved itself.
    */
   homeProblem: z

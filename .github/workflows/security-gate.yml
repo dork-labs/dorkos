@@ -148,6 +148,9 @@ env:
     ^apps/server/src/startup/person-gate\.ts$
     ^apps/server/src/startup/programs\.ts$
     ^apps/server/src/startup/space-computers\.ts$
+    ^apps/server/src/services/core/mac-home/
+    ^apps/server/src/startup/mac-home/
+    ^apps/server/src/lib/(request-classifier|server-role)\.ts$
     ^apps/server/src/startup/test-composition/
     ^apps/server/src/lib/git-safety\.ts$
     ^packages/shared/src/safe-git\.ts$

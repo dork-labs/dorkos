@@ -20941,12 +20941,19 @@
                     "unlinked",
                     "renamed",
                     "repaired",
-                    "duplicate"
+                    "duplicate",
+                    "home-key-lost",
+                    "home-refused"
                   ]
                 },
                 "at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
                 }
               },
               "required": [

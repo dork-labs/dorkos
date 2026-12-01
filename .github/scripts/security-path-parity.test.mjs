@@ -205,6 +205,15 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
+  // this computer, and this server's role, which the agent computer's dial gate reads.
+  [
+    'apps/server/src/services/core/mac-home/pipe-listener.ts',
+    'apps/server/src/services/core/mac-homes/pipe-listener.ts',
+  ],
+  ['apps/server/src/startup/mac-home/mac-home.ts', 'apps/server/src/startup/mac-homes/mac-home.ts'],
+  ['apps/server/src/lib/request-classifier.ts', 'apps/server/src/lib/request-classifiers.ts'],
+  ['apps/server/src/lib/server-role.ts', 'apps/server/src/lib/server-roles.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

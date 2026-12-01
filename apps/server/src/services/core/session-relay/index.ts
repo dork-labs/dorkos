@@ -14,7 +14,9 @@
  *
  * @module services/core/session-relay
  */
+import path from 'node:path';
 import { logger } from '../../../lib/logger.js';
+import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
 import { notify } from '../../notifications/notification-service.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
@@ -37,6 +39,11 @@ import type { RelayHomeProblem, RelayHomeRefusal } from './dialer/relay-backoff.
 import { RelayDialer } from './relay-dialer.js';
 import type { RelayDialerDeps } from './dialer/relay-dialer-types.js';
 import { connectRelaySocket } from './dialer/relay-socket.js';
+import { HomeRefusalRun } from './dialer/home-refusals.js';
+import { attachedToHome, relayDialGate, type RelayDialFacts } from './dialer/relay-dial-gate.js';
+import { linkOverPipe, type PipeLinkTicket } from './link/link-over-pipe.js';
+import type { LinkToHubResult } from './relay-link.js';
+import { currentServerRole } from '../../../lib/server-role.js';
 import { SessionRelayRequestServer } from './relay-request-server.js';
 
 export type { SessionRelayWiring } from './live-deps.js';
@@ -71,17 +78,41 @@ export function sessionRelayEnabled(): boolean {
 }
 
 /**
- * The pin the dialer may use: none while the experiment is off, Remote Access
- * is off, or the owner has paused the link, so the dialer's every check (at the dial and on each
- * viewer report) treats either as no pin.
+ * The live facts of the one dial gate (`dialer/relay-dial-gate.ts`): the pin,
+ * this server's role, the two switches and the owner check, each read only
+ * when the gate needs it.
+ *
+ * @param read - Reads the stored pin; the live file by default.
+ */
+function liveDialFacts(read: () => RelayPin | null = () => readRelayPin()): RelayDialFacts {
+  return {
+    readPin: read,
+    serverRole: currentServerRole,
+    experimentOn: sessionRelayEnabled,
+    remoteAccessOn,
+    // One source for "an owner exists for other devices to sign in as" (ADR rule 5).
+    exposureAllowed: () => personGate().canExpose(),
+  };
+}
+
+/**
+ * The pin the dialer may use: none while the owner has paused the link, or,
+ * for any pin but an agent computer's own link to its home, while the
+ * experiment or Remote Access is off. So the dialer's every check (at the dial
+ * and on each frame) treats either as no pin.
  *
  * @param read - Reads the stored pin; the live file by default.
  */
 export function dialablePin(read: () => RelayPin | null = () => readRelayPin()): RelayPin | null {
-  // Remote Access off closes every way in from another device, this one too (DOR-3650).
-  if (!sessionRelayEnabled() || !remoteAccessOn()) return null;
-  const pin = read();
-  return pin && !pin.paused ? pin : null;
+  return relayDialGate(liveDialFacts(read)).pin;
+}
+
+/**
+ * Whether the dial may go on past the pin: an owner account exists, or this
+ * is an agent computer's own link to its home, which has no owner of its own.
+ */
+export function dialOwnerFact(): boolean {
+  return relayDialGate(liveDialFacts()).ownerOk;
 }
 
 let devices: RelayDeviceStore | null = null;
@@ -135,14 +166,31 @@ const REFUSAL_SUMMARY: Record<RelayHomeRefusal, string> = {
   duplicate: 'Another copy of this computer is connected to the home',
 };
 
+let refusalRun: HomeRefusalRun | null = null;
+
+/**
+ * The run of refusals from the home's address that the home has not heard of
+ * yet, counted on disk and reported in the next status (W6). Made on first use.
+ */
+export function homeRefusalRun(): HomeRefusalRun {
+  refusalRun ??= new HomeRefusalRun(() => path.join(resolveDorkHome(), 'session-relay'));
+  return refusalRun;
+}
+
 /**
  * Record a run of refusals from the home as DorkOS's own event, not the
  * owner's: the home caused it, and nobody here acted. Readable by the owner.
+ * An agent computer with no owner of its own writes it for whoever runs the
+ * machine, and its home hears of it in its next status instead
+ * ({@link homeRefusalRun}).
  *
  * @param refusal - Which refusal.
  */
 function recordHomeRefusal(refusal: RelayHomeRefusal): void {
   const system = auditTrail()?.accounts.system();
+  const reader = attachedNow()
+    ? { visibility: 'admins' as const }
+    : { visibility: 'participants' as const, participants: [relayOwnerActor().accountId] };
   recordAudit({
     ...(system ? { actor: system } : {}),
     source: { surface: 'relay' },
@@ -152,8 +200,7 @@ function recordHomeRefusal(refusal: RelayHomeRefusal): void {
     summary: REFUSAL_SUMMARY[refusal],
     error: refusal,
     target: null,
-    visibility: 'participants',
-    participants: [relayOwnerActor().accountId],
+    ...reader,
   });
 }
 
@@ -168,9 +215,9 @@ export function createSessionRelayDialer(
   connect: RelayDialerDeps['connect'] = connectRelaySocket
 ): RelayDialer {
   return new RelayDialer({
+    // Every way in reads the one gate (`dialer/relay-dial-gate.ts`).
     readPin: () => dialablePin(),
-    // One source for "an owner exists for other devices to sign in as" (ADR rule 5).
-    ownerExists: () => personGate().canExpose(),
+    ownerExists: () => dialOwnerFact(),
     computerKey: () => computerSigningKey(),
     appVersion: SERVER_VERSION,
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),
@@ -180,6 +227,7 @@ export function createSessionRelayDialer(
       sessionRelayPresence().deviceSeen(device.id);
     },
     onHomeProblem: (refusal) => recordHomeRefusal(refusal),
+    onRefusedDial: () => homeRefusalRun().note(),
     report: () => wiring?.report ?? null,
     connect,
   });
@@ -234,6 +282,9 @@ export function watchSessionRelaySwitch(
 ): void {
   stopWatching?.();
   stopWatching = onChange((change) => {
+    // Neither switch reaches an agent computer's own link to its home: its
+    // dial does not read them (spec `space-computer-contract` W6).
+    if (attachedNow(dorkHome)) return;
     // Remote Access off ends the live relay too; the pin stays as it is, and no
     // dial happens until it is back on (DOR-3650).
     const remotePaths = change.paths.some(
@@ -256,6 +307,31 @@ export function watchSessionRelaySwitch(
       });
     });
   });
+}
+
+/** Whether the stored pin is an agent computer's own link to its home, on an agent computer. */
+function attachedNow(dorkHome?: string): boolean {
+  const pin = readRelayPin(dorkHome);
+  return pin !== null && attachedToHome(pin, currentServerRole());
+}
+
+/**
+ * Link this computer, as an agent computer, to a Mac home through a pipe, and
+ * dial it at once, with no restart (spec `space-computer-contract` W6). The
+ * ticket comes from the Mac on the exec channel's standard input.
+ *
+ * @param ticket - The code, the Mac's origin and key, and the pipe.
+ * @param computerName - The name to link with.
+ * @param deps - Seams for tests.
+ */
+export async function linkAgentComputer(
+  ticket: PipeLinkTicket,
+  computerName: string,
+  deps: Parameters<typeof linkOverPipe>[2] = {}
+): Promise<LinkToHubResult> {
+  const result = await withRelayPinLock(() => linkOverPipe(ticket, computerName, deps));
+  if (result.ok) keepSessionRelayUp();
+  return result;
 }
 
 /** Whether the relay connection is open right now; `false` when it never started. */

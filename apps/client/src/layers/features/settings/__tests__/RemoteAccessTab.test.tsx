@@ -142,7 +142,9 @@ describe('RemoteAccessTab, the Remote access switch (DOR-3650)', () => {
     ).toBeInTheDocument();
     // What Off does not touch shows before the switch is flipped (DOR-3650).
     expect(
-      screen.getByText('Telegram, Slack and preview links aren’t affected.')
+      screen.getByText(
+        'Telegram, Slack, preview links and computers linked over SSH or a VM aren’t affected.'
+      )
     ).toBeInTheDocument();
     expect(await screen.findByText('Enable remote access')).toBeInTheDocument();
   });
@@ -158,7 +160,9 @@ describe('RemoteAccessTab, the Remote access switch (DOR-3650)', () => {
     expect(await masterSwitch()).not.toBeChecked();
     expect(screen.getByText('Off. Only this computer can reach DorkOS.')).toBeInTheDocument();
     expect(
-      screen.getByText('Telegram, Slack and preview links aren’t affected.')
+      screen.getByText(
+        'Telegram, Slack, preview links and computers linked over SSH or a VM aren’t affected.'
+      )
     ).toBeInTheDocument();
     expect(screen.queryByText('Enable remote access')).not.toBeInTheDocument();
   });
@@ -174,7 +178,9 @@ describe('RemoteAccessTab, the Remote access switch (DOR-3650)', () => {
     );
     expect(await screen.findByText('Off. Other devices are disconnected now.')).toBeInTheDocument();
     expect(
-      screen.getByText('Telegram, Slack and preview links aren’t affected.')
+      screen.getByText(
+        'Telegram, Slack, preview links and computers linked over SSH or a VM aren’t affected.'
+      )
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Enable remote access')).not.toBeInTheDocument());
   });

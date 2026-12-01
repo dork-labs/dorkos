@@ -118,6 +118,7 @@ const mintCallId = monotonicFactory();
 export const COMPUTER_REPORT_FEATURES = [
   'computer.status',
   'computer.status.runs',
+  'computer.status.refusals',
   'call.cancel',
 ] as const satisfies readonly AgentComputerFeature[];
 
@@ -347,17 +348,22 @@ export class HubFeatureLink {
         resolve();
       };
     });
-    this.reporter = new StatusReporter(source, (status) => this.sendStatus(status));
+    this.reporter = new StatusReporter(
+      source,
+      (status) => this.sendStatus(status),
+      this.agreedSet.includes('computer.status.refusals')
+    );
     this.reporter.start();
     return true;
   }
 
-  private async sendStatus(status: ComputerStatusCall): Promise<void> {
+  private async sendStatus(status: ComputerStatusCall): Promise<boolean> {
     const outcome = await this.call(status);
     if (outcome.ok) {
       this.readyNow?.();
       this.options.onAccepted?.();
     }
+    return outcome.ok;
   }
 
   private replyError(id: string, error: RelayError): HubFrameRead {

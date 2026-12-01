@@ -11,7 +11,10 @@
  * **A field lives under the feature that brings it in.** The bare call names
  * nothing (feature `computer.status`). Under `computer.status.runs` it carries
  * {@link ComputerStatusRunsSchema}, and the home's answer carries
- * `earlierCalls`. Later fields come with their own features: the copies'
+ * `earlierCalls`. Under `computer.status.refusals` (W6) it carries
+ * {@link ComputerStatusRefusalsSchema}: how many times, since when, an address
+ * the computer took for its home refused it, as a count and a time only. Later
+ * fields come with their own features: the copies'
  * `renewals` with `rules.copy` (W10), the runner `leases` with W18's. So a
  * feature, once agreed, never gains a field an older peer would refuse.
  *
@@ -129,10 +132,35 @@ export const ComputerStatusRunsSchema = z
 /** See {@link ComputerStatusRunsSchema}. */
 export type ComputerStatusRuns = z.infer<typeof ComputerStatusRunsSchema>;
 
-/** The `computer.status` call: bare, or with its runs under `computer.status.runs`. */
+/** Most refusals one report counts; a longer run reads as this many. */
+export const COMPUTER_STATUS_MAX_REFUSALS = 1_000_000;
+
+/**
+ * What a computer reports under `computer.status.refusals` (step W6): a run of
+ * refusals from an address it took for its home (the home did not know it, or
+ * could not prove it was the home), counted since the first. A count and a
+ * time, never words from anywhere: the home keeps it as one event on the
+ * computer's record, which the person who linked it reads.
+ */
+export const ComputerStatusRefusalsSchema = z.strictObject({
+  /** How many dials were refused. */
+  count: z.number().int().min(1).max(COMPUTER_STATUS_MAX_REFUSALS),
+  /** When the first of them was, on the computer's clock (ISO 8601). */
+  since: z.string().datetime(),
+});
+
+/** See {@link ComputerStatusRefusalsSchema}. */
+export type ComputerStatusRefusals = z.infer<typeof ComputerStatusRefusalsSchema>;
+
+/**
+ * The `computer.status` call: bare, with its runs under
+ * `computer.status.runs`, and with a run of refusals under
+ * `computer.status.refusals`.
+ */
 export const ComputerStatusCallSchema = z.strictObject({
   op: z.literal('computer.status'),
   runs: ComputerStatusRunsSchema.optional(),
+  refusals: ComputerStatusRefusalsSchema.optional(),
 });
 
 /** See {@link ComputerStatusCallSchema}. */

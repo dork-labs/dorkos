@@ -22,7 +22,11 @@
 import { createHash } from 'node:crypto';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import { wireFeatureRefusal } from '@dorkos/shared/wire/features';
-import type { ComputerStatusAnswer, ComputerStatusCall } from '@dorkos/shared/wire/status';
+import type {
+  ComputerStatusAnswer,
+  ComputerStatusCall,
+  ComputerStatusRefusals,
+} from '@dorkos/shared/wire/status';
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import { logger } from '../../../../lib/logger.js';
 import type { HubComputerConnection } from '../computer-connection.js';
@@ -39,6 +43,11 @@ export interface ComputerRecordPort {
   hello(computerId: string, hello: ComputerHello): void;
   /** A second copy of it was refused: the first of a run of refusals. */
   duplicate(computerId: string): void;
+  /**
+   * It reported a run of refusals from an address it took for its home (W6):
+   * a count and a time, kept as one event.
+   */
+  refused(computerId: string, run: ComputerStatusRefusals): void;
 }
 
 /** What a computer's signed `hello` said about it. */
@@ -51,6 +60,8 @@ export interface ComputerHello {
 export interface StatusLink {
   /** Whether both sides agreed `computer.status.runs`. */
   readonly reportsRuns: boolean;
+  /** Whether both sides agreed `computer.status.refusals` (W6). */
+  readonly reportsRefusals: boolean;
   /** The boot its first status named; `null` before one. */
   bootId: string | null;
   /** The digest of the boot key its first status named; `null` before one. */
@@ -145,6 +156,10 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
         ? { kind: 'protocol', error: wireFeatureRefusal('computer.status.runs') }
         : { kind: 'answer', body: { ok: true } };
     }
+    // A field under a feature the two did not agree is outside the agreement.
+    if (call.refusals && !link.reportsRefusals) {
+      return { kind: 'protocol', error: wireFeatureRefusal('computer.status.refusals') };
+    }
     const runs = call.runs;
     if (!runs || !AGENT_ID_PATTERN.test(statusId)) return { kind: 'refused' };
     const { bootKey, ...report } = runs;
@@ -161,7 +176,10 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     if (!this.registry.isLive(end)) return { kind: 'refused' };
     link.statusAt = this.clock.steady();
     this.presence.renew(computerId);
-    this.reports.apply(computerId, statusId, report);
+    const applied = this.reports.apply(computerId, statusId, report);
+    // Once per status: a repeat after a drop writes no second event.
+    const refusals = call.refusals;
+    if (applied && refusals) this.toRecord((port) => port.refused(computerId, refusals));
     return {
       kind: 'answer',
       body: { ok: true, earlierCalls: this.calls.earlier(computerId, end) },
