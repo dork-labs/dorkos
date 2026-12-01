@@ -68,6 +68,9 @@ type PatternContext =
 /** What a write to the protected list does today in Claude Code, which doesn't check the list. */
 type ListToday = 'refused-by-guard' | 'left-to-claude-code-deny-rules';
 
+/** Where a protected-list write lands: inside the data folder the check was given, or elsewhere. */
+type ListPlace = 'inside-data-folder' | 'elsewhere';
+
 /** What kind of work a command that writes the list looks like, by the program that writes. */
 type WorkCategory =
   | 'redirect'
@@ -77,8 +80,11 @@ type WorkCategory =
   | 'file-op'
   | 'git'
   | 'package-manager'
-  | 'sqlite'
+  | 'sqlite-read'
+  | 'sqlite-write'
+  | 'sqlite-other'
   | 'script-python'
+  | 'script-python-sqlite'
   | 'script-node'
   | 'script-shell'
   | 'script-other'
@@ -116,6 +122,8 @@ export interface DayTally {
   listByWork: Partial<Record<WorkCategory, number>>;
   /** Those, by protected entry and kind of work. */
   listByEntryWork: Record<string, Partial<Record<WorkCategory, number>>>;
+  /** Those, by protected entry and whether the path is inside the data folder the check was given. */
+  listByEntryPlace: Record<string, Partial<Record<ListPlace, number>>>;
   /** Of the list writes, those nothing refuses today when Claude Code runs them. */
   listNewlyRefused: number;
   /** Checks that threw, by `stage/kind`. */
@@ -160,6 +168,7 @@ function emptyDay(): DayTally {
     listByEntry: {},
     listByWork: {},
     listByEntryWork: {},
+    listByEntryPlace: {},
     listNewlyRefused: 0,
     checkFailed: {},
     slowerThanAnswerTimer: 0,
@@ -229,7 +238,7 @@ function within(parent: string, child: string): boolean {
 function listHits(
   command: string,
   roots: ShellGuardRoots
-): { entries: string[]; work: WorkCategory } {
+): { entries: string[]; work: WorkCategory; places: Map<string, Set<ListPlace>> } {
   const entries = [
     ...new Map(
       [...protectedPathsAt(false), ...protectedPathsAt(true)]
@@ -239,6 +248,7 @@ function listHits(
   ];
   const read = readCommand(command, roots);
   const hit = new Set<string>();
+  const places = new Map<string, Set<ListPlace>>();
   let work: WorkCategory | undefined;
   for (const [index, { segment, cwd }] of read.segments.entries()) {
     const written = writtenWords(segment, read.segments[index - 1]?.segment);
@@ -257,14 +267,40 @@ function listHits(
                     within(target, base)
                 );
           if (matches) {
-            hit.add(`${entry.root}:${entry.path}`);
+            const id = `${entry.root}:${entry.path}`;
+            hit.add(id);
+            const place = within(roots.dorkHome, target) ? 'inside-data-folder' : 'elsewhere';
+            (places.get(id) ?? places.set(id, new Set()).get(id)!).add(place);
             work ??= workOf(segment, written.length > 0 && segment.redirects.length > 0);
           }
         }
       }
     }
   }
-  return { entries: hit.size ? [...hit].sort() : ['unattributed'], work: work ?? 'other' };
+  return {
+    entries: hit.size ? [...hit].sort() : ['unattributed'],
+    work: work ?? 'other',
+    places,
+  };
+}
+
+/** SQL that changes a database, as opposed to reading it. */
+const SQL_WRITES =
+  /\b(insert|update|delete|replace|create|drop|alter|vacuum|reindex|attach|detach)\b|\bpragma\s+\w+\s*=/i;
+/** SQL, or a sqlite3 dot command, that only reads. */
+const SQL_READS = /^\s*(select|with|explain|pragma|\.(schema|tables|indexes|dump|headers|mode))\b/i;
+
+/** Whether a `sqlite3` call reads, writes, or can't be told from its text: counts only. */
+function sqliteWork(
+  segment: Parameters<typeof commandOf>[0],
+  args: readonly string[]
+): WorkCategory {
+  const sql = [...args.filter((arg) => !arg.startsWith('-')).slice(1), ...segment.scripts].join(
+    '\n'
+  );
+  if (SQL_WRITES.test(sql)) return 'sqlite-write';
+  if (args.includes('-readonly') || (sql && SQL_READS.test(sql))) return 'sqlite-read';
+  return 'sqlite-other';
 }
 
 /** The kind of work a writing command is, by its program. */
@@ -278,8 +314,11 @@ function workOf(segment: Parameters<typeof commandOf>[0], redirects: boolean): W
   if (['cp', 'mv', 'rsync', 'install', 'scp'].includes(verb)) return 'copy-move';
   if (['rm', 'rmdir', 'unlink', 'shred'].includes(verb)) return 'remove';
   if (['mkdir', 'touch', 'chmod', 'chown', 'ln', 'truncate'].includes(verb)) return 'file-op';
-  if (verb === 'sqlite3') return 'sqlite';
-  if (verb === 'python' || verb === 'python3') return 'script-python';
+  if (verb === 'sqlite3') return sqliteWork(segment, args);
+  if (verb === 'python' || verb === 'python3') {
+    const text = [...segment.scripts, ...args].join('\n');
+    return /\bsqlite3\b|\.db\b/.test(text) ? 'script-python-sqlite' : 'script-python';
+  }
   if (['node', 'bun', 'deno', 'tsx'].includes(verb)) return 'script-node';
   if (['sh', 'bash', 'zsh', 'dash'].includes(verb)) return 'script-shell';
   if (['ruby', 'perl', 'php', 'awk'].includes(verb)) return 'script-other';
@@ -345,7 +384,10 @@ export function tallyCall(
     const handled: ListToday =
       today === 'none' ? 'left-to-claude-code-deny-rules' : 'refused-by-guard';
     stage('counting', () => {
-      const { entries, work } = listHits(call.command, launched);
+      const { entries, work, places } = listHits(call.command, launched);
+      for (const [entry, where] of places) {
+        for (const place of where) bump((day.listByEntryPlace[entry] ??= {}), place);
+      }
       for (const entry of entries) {
         bump((day.listByEntry[entry] ??= {}), handled);
         bump((day.listByEntryWork[entry] ??= {}), work);
@@ -482,6 +524,12 @@ export function summarise(tally: DryRunTally) {
     oldQualifierPattern: sumBy(days.map((day) => day.oldQualifierPattern)),
     measuredFromCallFolder: sum((day) => day.measuredFromCallFolder),
     listNewlyRefused: sum((day) => day.listNewlyRefused),
+    listWritesByEntryPlace: Object.fromEntries(
+      [...new Set(days.flatMap((day) => Object.keys(day.listByEntryPlace)))].map((entry) => [
+        entry,
+        sumBy(days.map((day) => day.listByEntryPlace[entry] ?? {})),
+      ])
+    ),
     listWritesByEntryWork: Object.fromEntries(
       [...new Set(days.flatMap((day) => Object.keys(day.listByEntryWork)))].map((entry) => [
         entry,

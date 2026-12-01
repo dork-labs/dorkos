@@ -4,6 +4,7 @@ covers:
   - "refactor(shell-guard): keep the call-folder helper and a test's tool-call events in their own files"
   - 'fix(shell-guard): read zsh qualifiers and `<>` from the parse, for the shell that runs the command'
   - 'fix(shell-guard): the dry run names the stage and error kind when it stops, and skips a bad line'
+  - 'refactor(shell-guard): the dry run splits protected-list writes by place, and database reads from writes'
 ---
 
 ### Fixed
