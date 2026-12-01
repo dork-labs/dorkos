@@ -13,11 +13,18 @@
  * experiment turned off ends the live connection).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
 import { RELAY_MAC_DIAL_PATH } from '@dorkos/shared/wire/link';
 import { env } from '../../../../env.js';
 import { watchRemoteComputersSwitch } from '../../../../startup/mac-home/mac-home.js';
 import type { ConfigChangeListener } from '../../config-manager.js';
 import { checkBindAllowed, canExpose } from '../../auth/exposure-guard.js';
+import { configManager, initConfigManager } from '../../config-manager.js';
+import { LanAccess } from '../../lan-access/lan-access.js';
+import type { ManagedIngress } from '../../remote/managed-ingress.js';
+import { TunnelManager } from '../../tunnel-manager.js';
 import {
   closeAllComputerConnections,
   computerConnection,
@@ -33,10 +40,29 @@ import { setMacHome } from '../index.js';
 import {
   cleanUp,
   farComputer,
+  freePort,
   macHomeRig,
   upgradeStatus,
   type MacHomeRig,
 } from './mac-home-rig.js';
+
+/** A managed ingress that records an open and otherwise does nothing. */
+function stubIngress(opened: string[]): ManagedIngress {
+  return {
+    open: async () => {
+      opened.push('open');
+      return 'http://127.0.0.1:1';
+    },
+    setHosts: () => undefined,
+    setEdgeProof: () => undefined,
+    dropPreviousEdgeProof: () => undefined,
+    beginDrain: () => undefined,
+    draining: false,
+    inFlight: 0,
+    close: async () => ({ deadlineHit: false, usedLocalDeadline: false }),
+    dropConnections: () => undefined,
+  } as unknown as ManagedIngress;
+}
 
 let rig: MacHomeRig;
 let dialer: RelayDialer | null = null;
@@ -95,12 +121,11 @@ async function until(check: () => boolean, ms = 5_000): Promise<void> {
 }
 
 /** Link a far computer through an SSH pipe and dial its home. */
-async function linkedAndDialling() {
+async function linkedAndDialling(far = farComputer()) {
   rig = await macHomeRig();
   setMacHome(rig.home);
   setRemoteComputersExperiment(() => rig.switches.experiment);
   const pipe = await rig.sshPipe('forward-a');
-  const far = farComputer();
   const code = rig.mint('forward-a', far.key);
   const fetchSpy = vi.spyOn(globalThis, 'fetch');
   const linked = await linkAgentComputer(
@@ -135,14 +160,57 @@ describe('an SSH-forward computer and its Mac home, with no hosted service', () 
   });
 
   it('dials with no owner of its own, and its own ways in still refuse (C1)', async () => {
-    await linkedAndDialling();
-    // On the agent computer itself: the exposure guard every tunnel, bind and Wi-Fi reads.
+    // The agent computer's own settings: Remote Access off, the experiment absent.
+    const far = farComputer();
+    initConfigManager(far.dorkHome);
+    configManager.set('remoteAccess', { enabled: false });
+    const configFile = path.join(far.dorkHome, 'config.json');
+    const before = fs.readFileSync(configFile);
+    await linkedAndDialling(far);
+    expect(dialer!.connected).toBe(true);
+
+    // On the agent computer itself, with the dial open.
     env.DORKOS_SERVER_ROLE = 'agent-computer';
     expect(canExpose()).toBe(false);
     expect(
       checkBindAllowed({ host: '0.0.0.0', exposureAllowed: canExpose(), allowInsecureBind: false })
         .allowed
     ).toBe(false);
+    // Its tunnel: managed remote access refuses on the real exposure check.
+    const ingressOpened: string[] = [];
+    const tunnel = new TunnelManager();
+    tunnel.attachManagedIngress(stubIngress(ingressOpened));
+    await expect(
+      tunnel.startManaged({
+        value: 'made-up-credential',
+        hosts: ['box.example.test'],
+        edgeProof: { header: 'x-dorkos-edge', secret: 's'.repeat(48) },
+        generation: 1,
+      })
+    ).resolves.toMatchObject({ ok: false, reason: 'exposure_not_allowed' });
+    expect(ingressOpened).toEqual([]);
+    // Its Wi-Fi: the switch, even set on, is turned off and nothing listens.
+    const wifiWrites: boolean[] = [];
+    const wifi = new LanAccess({
+      readSetting: () => wifiWrites.at(-1) ?? true,
+      writeSetting: (enabled) => wifiWrites.push(enabled),
+      canExpose,
+      setByEnvironment: () => null,
+      readLocalName: async () => null,
+      readAddresses: () => [],
+      onSettingsChange: () => () => undefined,
+      secureCookies: false,
+      bindHost: '127.0.0.1',
+      isLocalPeer: () => true,
+      platform: 'darwin',
+    });
+    const port = await freePort();
+    const status = await wifi.attach({ port, createServer: () => http.createServer() });
+    expect(wifiWrites).toEqual([false]);
+    expect(status.listening).toBe(false);
+    await wifi.close();
+    // Nothing the link or the dial did wrote the agent computer's settings.
+    expect(fs.readFileSync(configFile).equals(before)).toBe(true);
     expect(dialer!.connected).toBe(true);
   });
 

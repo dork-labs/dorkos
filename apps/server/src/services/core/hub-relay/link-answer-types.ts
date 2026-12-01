@@ -35,6 +35,17 @@ export interface LinkAnswerDeps {
   pipe?: () => { linkedVia: LinkedVia; dialPath: RelayDialPath };
 }
 
+/**
+ * Thrown when a link through a Mac home's pipe would take a pipe another
+ * linked computer is bound to: refused 409, the first computer kept (step W6).
+ */
+export class PipeTakenError extends Error {
+  constructor() {
+    super('That pipe already links another computer');
+    this.name = 'PipeTakenError';
+  }
+}
+
 /** What answering one link request came to. */
 export type LinkAnswer =
   | { kind: 'not-found' }

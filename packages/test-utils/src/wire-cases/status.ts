@@ -469,6 +469,15 @@ export const STATUS_CASES: readonly WireCase[] = [
       await expect(older.send(withRefusals, STATUS_1)).resolves.toMatchObject({ ok: false });
       expect(older.home.records.refused).toEqual([]);
       expect(older.home.connected()).toBe(true);
+
+      // Nor beside a bare status, where the runs were not agreed either.
+      const bare = await runner.startUnchecked({
+        computer: [...SESSION_RELAY_FEATURES, 'computer.status'],
+        home: ['computer.status'],
+      });
+      const bareRefusals: RelayCall = { op: 'computer.status', refusals };
+      await expect(bare.send(bareRefusals, STATUS_2)).resolves.toMatchObject({ ok: false });
+      expect(bare.home.records.refused).toEqual([]);
     },
   },
   {

@@ -135,6 +135,18 @@ describe('a Mac home’s key (G2, G3)', () => {
     expect(record?.events.map((event) => event.code)).toContain('home-key-lost');
     expect(restarted.key).toBe('lost');
     await restarted.close();
+    // Another restart while the key stays lost writes no second event.
+    resetHubSigningKeyForTests();
+    const again = composeMacHome(rig.dorkHome, {
+      experimentOn: () => true,
+      ownsThisComputer: () => true,
+      records: () => rig.store,
+    });
+    await again.start();
+    await inRecordQueue(async () => undefined);
+    const after = rig.store.get(record!.id)!;
+    expect(after.events.filter((event) => event.code === 'home-key-lost')).toHaveLength(1);
+    await again.close();
   });
 
   it('serves nothing while the key file is there and cannot be read', async () => {

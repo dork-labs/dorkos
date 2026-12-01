@@ -167,6 +167,24 @@ describe("a pipe's link route (G14)", () => {
   });
 });
 
+describe('a pipe serves one computer', () => {
+  it('refuses a second computer’s link through a pipe another is bound to, and keeps the first', async () => {
+    rig = await macHomeRig();
+    const pipe = await rig.sshPipe('forward-a');
+    const first = farComputer();
+    const linked = await linkThrough(pipe, first, rig.mint('forward-a', first.key));
+    expect(linked.ok).toBe(true);
+    const second = farComputer();
+    const taken = await linkThrough(pipe, second, rig.mint('forward-a', second.key));
+    expect(taken).toEqual({ ok: false, reason: 'already-linked' });
+    expect(readRelayPin(second.dorkHome)).toBeNull();
+    expect(readLinkedComputers(rig.dorkHome).map((row) => row.computerId)).toEqual([
+      linked.ok ? linked.pin.computerId : '',
+    ]);
+    expect(readPipes(rig.dorkHome)[0]?.computerId).toBe(linked.ok ? linked.pin.computerId : '');
+  });
+});
+
 describe('a code is redeemed only through its own pipe (H11)', () => {
   it('refuses it through another forward and the VM pipe, unspent, then links through its own', async () => {
     rig = await macHomeRig();
@@ -276,6 +294,28 @@ describe('the front door stays the owner’s (M3)', () => {
     expect(rig.home.mintCode(request, OWNER)).toEqual({ ok: false, reason: 'switched-off' });
     rig.switches.experiment = true;
     expect(rig.home.mintCode(request, OWNER).ok).toBe(true);
+  });
+
+  it('keeps a pipe’s port across a restart, so its forward still reaches it', async () => {
+    rig = await macHomeRig();
+    const first = await rig.home.openPipe({
+      pipeId: 'forward-p',
+      via: 'ssh-forward',
+      farOrigin: 'http://127.0.0.1:41999',
+      port: 0,
+    });
+    expect(readPipes(rig.dorkHome)[0]?.port).toBe(first.port);
+    await rig.close();
+    rig = await macHomeRig(rig.dorkHome);
+    expect(rig.home.listener('forward-p')?.port).toBe(first.port);
+    // Opening it again on any port keeps the kept one.
+    const again = await rig.home.openPipe({
+      pipeId: 'forward-p',
+      via: 'ssh-forward',
+      farOrigin: 'http://127.0.0.1:41999',
+      port: 0,
+    });
+    expect(again.port).toBe(first.port);
   });
 
   it('closes every pipe and its port at a clean stop', async () => {

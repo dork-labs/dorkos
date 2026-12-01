@@ -24,7 +24,6 @@ export {
   MacHomePipeSchema,
   PipeIdSchema,
   bindPipeComputer,
-  dropPipe,
   readPipes,
   savePipe,
   type MacHomePipe,

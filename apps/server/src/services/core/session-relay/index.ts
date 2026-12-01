@@ -227,7 +227,10 @@ export function createSessionRelayDialer(
       sessionRelayPresence().deviceSeen(device.id);
     },
     onHomeProblem: (refusal) => recordHomeRefusal(refusal),
-    onRefusedDial: () => homeRefusalRun().note(),
+    // Only an agent computer's own link reports the run to its home.
+    onRefusedDial: () => {
+      if (attachedNow()) homeRefusalRun().note();
+    },
     report: () => wiring?.report ?? null,
     connect,
   });

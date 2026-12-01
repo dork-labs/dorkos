@@ -54,6 +54,7 @@ import {
   MacHomePipeSchema,
   bindPipeComputer,
   readPipes,
+  setPipePort,
   savePipe,
   type MacHomePipe,
 } from './pipe-store.js';
@@ -121,6 +122,8 @@ export interface MacHomeDeps {
   socketServer(): WebSocketServer;
   /** Take a proved computer's socket into the registry. */
   accept: HubRelayEndpointDeps['accept'];
+  /** The error a link through a pipe another linked computer holds throws: answered 409. */
+  pipeTaken(): Error;
   /** Write the "home key lost" event on these computers' records. */
   noteKeyLost(computerIds: readonly string[]): void;
 }
@@ -222,9 +225,11 @@ export class MacHome {
 
   /**
    * Keep a pipe and open its listener. A pipe kept already with the same kind
-   * and far origin keeps the computer linked through it.
+   * and far origin keeps the computer linked through it, and its port: `port`
+   * 0 picks a free loopback port the first time only, and that port is kept,
+   * so a forward set up against it still reaches it after a restart.
    *
-   * @param pipe - The pipe; `port` 0 picks a free loopback port.
+   * @param pipe - The pipe; `port` 0 keeps the kept port, or picks one the first time.
    * @returns Its listener.
    */
   async openPipe(pipe: Omit<MacHomePipe, 'v' | 'computerId'>): Promise<PipeListener> {
@@ -234,10 +239,19 @@ export class MacHome {
       kept &&
       kept.via === checked.via &&
       kept.farOrigin === checked.farOrigin &&
-      kept.port === checked.port;
+      (checked.port === 0 || kept.port === checked.port);
     const stored = same ? kept : await savePipe(pipe, this.deps.dorkHome);
     await this.listeners.get(stored.pipeId)?.close();
     return this.listen(stored);
+  }
+
+  /**
+   * Whether a code minted for this pipe is still outstanding.
+   *
+   * @param pipeId - The pipe.
+   */
+  hasOutstandingCode(pipeId: string): boolean {
+    return this.deps.codes.outstandingFor(pipeId);
   }
 
   /** The listener of a pipe, when it is open. */
@@ -255,6 +269,8 @@ export class MacHome {
       dial: (req, socket, head, through) => this.dial(req, socket, head, through),
     });
     this.listeners.set(pipe.pipeId, listener);
+    // The first open of a pipe on any free port keeps that port from now on.
+    if (pipe.port === 0) await setPipePort(pipe.pipeId, listener.port, this.deps.dorkHome);
     return listener;
   }
 
@@ -355,6 +371,16 @@ export class MacHome {
         owner: () => null,
         consume: (code) => this.deps.codes.consume(code, pipe.pipeId),
         link: async (input, redeemed) => {
+          // A pipe serves one computer: another linked computer keeps it.
+          const bound = readPipes(this.deps.dorkHome).find((p) => p.pipeId === pipe.pipeId);
+          const rows = this.deps.rows();
+          if (
+            bound?.computerId &&
+            bound.computerId !== input.computerId &&
+            (!rows.ok || rows.rows.some((row) => row.computerId === bound.computerId))
+          ) {
+            throw this.deps.pipeTaken();
+          }
           await this.deps.link(input, redeemed);
           await bindPipeComputer(pipe.pipeId, input.computerId, this.deps.dorkHome);
         },

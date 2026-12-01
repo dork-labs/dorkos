@@ -166,14 +166,19 @@ export async function bindPipeComputer(
 }
 
 /**
- * Forget a pipe.
+ * Keep the port a pipe's listener bound when it was opened on any free one.
  *
  * @param pipeId - The pipe.
+ * @param port - The bound loopback port.
  * @param dorkHome - The data folder; defaults to the live one.
  */
-export async function dropPipe(
+export async function setPipePort(
   pipeId: string,
+  port: number,
   dorkHome: string = resolveDorkHome()
 ): Promise<void> {
-  await changePipes((pipes) => pipes.filter((p) => p.pipeId !== pipeId), dorkHome);
+  await changePipes(
+    (pipes) => pipes.map((p) => (p.pipeId === pipeId && p.port === 0 ? { ...p, port } : p)),
+    dorkHome
+  );
 }

@@ -47,6 +47,7 @@ import {
   LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
   LinkedComputersUnreadableError,
+  PipeTakenError,
   type RedeemedLinkCode,
 } from '../services/core/hub-relay/index.js';
 import {
@@ -73,6 +74,9 @@ export interface LinkRefusalLike {
 
 /** The one answer for a wrong, expired or used code and a bad signature. */
 export const LINK_REFUSED = 'That link code didn’t work. Make a new one.';
+
+/** A link through a pipe another linked computer is bound to. */
+const PIPE_TAKEN = 'That pipe already links another computer. Remove it first.';
 
 /** A relink that would change what the computer is, or under another key. */
 const ALREADY_LINKED = 'That computer is already linked. Remove it first.';
@@ -164,7 +168,8 @@ export async function answerLinkRequest(
     auditLink(redeemed.mintedBy, request, 'refused', 'bad_signature');
     return refused('link_code_refused', LINK_REFUSED);
   }
-  if (redeemed.pipe && redeemed.pipe.farKey !== request.computerKey) {
+  // Every Mac pipe link checks the far key: a code with no key never links through a pipe.
+  if ((deps.pipe || redeemed.pipe) && redeemed.pipe?.farKey !== request.computerKey) {
     // Whoever answered on the pipe is not the computer the code was handed to.
     auditLink(redeemed.mintedBy, request, 'refused', 'unexpected_key');
     return refused('link_code_refused', LINK_REFUSED);
@@ -232,6 +237,11 @@ async function storeLink(
   } catch (error) {
     logger.warn('[HubRelay] A computer could not be linked', { error: (error as Error).name });
     const record = isRecordRefusal(error);
+    if (error instanceof PipeTakenError) {
+      // The pipe stays the first computer's: the owner removes it to link another.
+      auditLink(redeemed.mintedBy, request, 'refused', 'pipe_taken');
+      return refused('already_linked', PIPE_TAKEN);
+    }
     if (error instanceof LinkedComputerKeyMismatchError) {
       // The code is spent; the computer already linked keeps its link.
       auditLink(redeemed.mintedBy, request, 'refused', 'already_linked');

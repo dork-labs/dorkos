@@ -20,6 +20,7 @@ import { monotonicFactory } from 'ulidx';
 import { and, eq, inArray, isNull, spaceComputerAgents, spaceComputers, type Db } from '@dorkos/db';
 import {
   SPACE_COMPUTER_MAX_EVENTS,
+  SPACE_COMPUTER_MAX_REFUSAL_COUNT,
   SpaceComputerEventSchema,
   SpaceComputerAppVersionSchema,
   SpaceComputerFeaturesSchema,
@@ -428,21 +429,46 @@ export class SpaceComputerStore {
   /**
    * Record a run of refusals the computer met at an address it took for its
    * home, as it reported once it reached its home: how many, and since when.
-   * One event per report; a count and a time, never the computer's words.
+   * One event per record, folded with the last; a count and a time, never the
+   * computer's words.
    *
    * @param id - The record's ULID.
    * @param run - How many refusals, and when the first was (ISO 8601).
    */
   homeRefused(id: string, run: { count: number; since: string }): void {
-    this.appendEvent(id, { code: 'home-refused', at: run.since, count: run.count });
+    // At most one such event per record: a computer that reports often must
+    // never push its record's other events out. The counts add up, capped,
+    // and the earliest time stays.
+    this.appendEvent(id, { code: 'home-refused', at: run.since, count: run.count }, (events) => {
+      const kept = events.find((event) => event.code === 'home-refused');
+      if (!kept) return { events, event: null };
+      return {
+        events: events.filter((event) => event !== kept),
+        event: {
+          code: 'home-refused',
+          at: kept.at < run.since ? kept.at : run.since,
+          count: Math.min((kept.count ?? 0) + run.count, SPACE_COMPUTER_MAX_REFUSAL_COUNT),
+        },
+      };
+    });
   }
 
-  private appendEvent(id: string, event: SpaceComputerEvent): void {
+  private appendEvent(
+    id: string,
+    event: SpaceComputerEvent,
+    fold?: (events: readonly SpaceComputerEvent[]) => {
+      events: readonly SpaceComputerEvent[];
+      event: SpaceComputerEvent | null;
+    }
+  ): void {
     this.db.transaction((tx) => {
       const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
       if (!row) return;
+      const folded = fold?.(recordOf(row).events);
       tx.update(spaceComputers)
-        .set({ eventsJson: withEvent(recordOf(row).events, event) })
+        .set({
+          eventsJson: withEvent(folded?.events ?? recordOf(row).events, folded?.event ?? event),
+        })
         .where(eq(spaceComputers.id, id))
         .run();
     });

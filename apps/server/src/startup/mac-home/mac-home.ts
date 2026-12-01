@@ -16,6 +16,7 @@ import {
   acceptLive,
   authorizeComputerDial,
   computerRelaySocketServer,
+  PipeTakenError,
   readLinkedComputersChecked,
   readLinkedComputers,
 } from '../../services/core/hub-relay/index.js';
@@ -61,7 +62,11 @@ function noteKeyLost(
     const rows = readLinkedComputers(dorkHome);
     for (const computerId of computerIds) {
       const record = recordForChannel(store, rows, computerId);
-      if (record) store.homeKeyLost(record.id);
+      // Once per loss: not again on each restart while the key stays lost.
+      const last = record?.events.find((event) =>
+        ['linked', 'relinked', 'home-key-lost'].includes(event.code)
+      );
+      if (record && last?.code !== 'home-key-lost') store.homeKeyLost(record.id);
     }
   }).catch((error: unknown) => {
     logger.warn('[MacHome] could not record the lost key', { error: (error as Error).name });
@@ -102,6 +107,7 @@ export function composeMacHome(
     authorizeDial: authorizeComputerDial,
     socketServer: computerRelaySocketServer,
     accept: acceptLive,
+    pipeTaken: () => new PipeTakenError(),
     noteKeyLost: (computerIds) => noteKeyLost(dorkHome, computerIds, records),
   });
 }

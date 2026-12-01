@@ -14,9 +14,10 @@
  * main listener, the front door, the `/api` chain or the shared upgrade
  * router: this server has no route but the two, and every other method, path
  * (a trailing slash, another case), upgrade or `Host` is refused before
- * anything is read. Every request is marked with this pipe, from this listener
- * and never from the request, and the far computer's `Host` must be exactly the
- * pipe's far origin's host, as it dials it.
+ * anything is read. Each request is this pipe's by construction: the handlers
+ * are handed the pipe from this listener's own closure, never anything the
+ * request names ({@link pipeOf} reads the same mark for a test). The far
+ * computer's `Host` must be exactly the pipe's far origin's host, as it dials it.
  *
  * @module services/core/mac-home/pipe-listener
  */

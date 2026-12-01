@@ -326,7 +326,7 @@ export class RelayDialer {
       this.keep.proved();
       this.startIdleTimer();
       this.heardFromHub(socket);
-      logger.info('[SessionRelay] Connected to this computer’s own DorkOS in the cloud');
+      logger.info('[SessionRelay] Connected to this computer’s home');
       this.reportLinkState();
       return;
     }

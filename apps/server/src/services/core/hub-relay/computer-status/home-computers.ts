@@ -151,14 +151,14 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
    */
   takeStatus(end: C, link: StatusLink, statusId: string, call: ComputerStatusCall): StatusOutcome {
     const { computerId } = end;
+    // A field under a feature the two did not agree is outside the agreement.
+    if (call.refusals && !link.reportsRefusals) {
+      return { kind: 'protocol', error: wireFeatureRefusal('computer.status.refusals') };
+    }
     if (!link.reportsRuns) {
       return call.runs
         ? { kind: 'protocol', error: wireFeatureRefusal('computer.status.runs') }
         : { kind: 'answer', body: { ok: true } };
-    }
-    // A field under a feature the two did not agree is outside the agreement.
-    if (call.refusals && !link.reportsRefusals) {
-      return { kind: 'protocol', error: wireFeatureRefusal('computer.status.refusals') };
     }
     const runs = call.runs;
     if (!runs || !AGENT_ID_PATTERN.test(statusId)) return { kind: 'refused' };
