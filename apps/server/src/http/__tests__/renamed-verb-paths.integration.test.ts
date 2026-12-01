@@ -133,11 +133,12 @@ const STATUS = {
 /** The real chain and Better Auth, with the renamed routes' real doors behind it. */
 function buildApp(): RequestListener {
   const deps = {
+    logger: noopLogger,
     mcpDeps: { service: mcpService, agents: {} },
     connectionOwnerDeps: { lifecycle: { remove: vi.fn() } },
   } as unknown as CapabilityDeps;
   const domains = [mcpDomain, connectionOwnerDomain, turnControlDomain];
-  const registry = composeRegistry(domains, { logger: noopLogger, ...deps });
+  const registry = composeRegistry(domains, deps);
   const app = createApiApp({
     admission: new MainRequestAdmission(),
     beforeBodyParsing: (early) => mountBetterAuth(early, { auth: getAuth()!, maxAttempts: 1000 }),
