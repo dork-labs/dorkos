@@ -234,6 +234,7 @@
           "connection_not_ready",
           "room_session_moved",
           "desk_not_own",
+          "package_command_unavailable",
           "protected_folder",
           "queued_message_not_found",
           "queued_message_launching",
@@ -437,44 +438,40 @@
           "expiresAt"
         ]
       },
-      "ContinueOptionsResponse": {
+      "ContinueSessionResponse": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        }
+      },
+      "ContinueSessionRequest": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1
+          },
+          "runtime": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "LimitPlanResponse": {
         "type": "object",
         "properties": {
           "plan": {
             "$ref": "#/components/schemas/LimitPlan"
-          },
-          "ranking": {
-            "type": "object",
-            "properties": {
-              "accounts": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/ContinueAccountOption"
-                }
-              },
-              "recommendedId": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "accounts",
-              "recommendedId"
-            ]
-          },
-          "advised": {
-            "type": "boolean"
-          },
-          "credits": {
-            "type": "boolean"
           }
         },
         "required": [
-          "plan",
-          "ranking",
-          "advised"
+          "plan"
         ]
       },
       "LimitPlan": {
@@ -584,416 +581,6 @@
               "accountId"
             ]
           }
-        ]
-      },
-      "ContinueAccountOption": {
-        "type": "object",
-        "properties": {
-          "runtime": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "color": {
-            "type": "string"
-          },
-          "usage": {
-            "$ref": "#/components/schemas/AccountUsage"
-          },
-          "eligible": {
-            "type": "boolean"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "badge": {
-            "type": "string",
-            "enum": [
-              "recommended",
-              "reserved"
-            ]
-          },
-          "notAllowed": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "required": [
-          "runtime",
-          "id",
-          "label",
-          "color",
-          "usage",
-          "eligible",
-          "reason"
-        ]
-      },
-      "AccountUsage": {
-        "type": "object",
-        "properties": {
-          "signInState": {
-            "type": "string",
-            "enum": [
-              "signed-in",
-              "signed-out",
-              "unknown"
-            ]
-          },
-          "runtime": {
-            "type": "string",
-            "enum": [
-              "claude-code",
-              "codex",
-              "opencode",
-              "doe"
-            ]
-          },
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "color": {
-            "type": "string"
-          },
-          "subscriptionType": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "plan": {
-            "$ref": "#/components/schemas/LedgerPlan"
-          },
-          "credits": {
-            "$ref": "#/components/schemas/LedgerCredits"
-          },
-          "spend": {
-            "$ref": "#/components/schemas/LedgerSpend"
-          },
-          "windows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "usedPct": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "resetsAt": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "status": {
-                  "$ref": "#/components/schemas/RateLimitStatus"
-                },
-                "expired": {
-                  "type": "boolean"
-                },
-                "observedAt": {
-                  "type": "string"
-                },
-                "source": {
-                  "type": "string",
-                  "enum": [
-                    "statusline",
-                    "sdk_event",
-                    "sdk_usage",
-                    "transcript",
-                    "rollout",
-                    "sidecar",
-                    "provider_api",
-                    "error"
-                  ]
-                }
-              },
-              "required": [
-                "key",
-                "label",
-                "usedPct",
-                "resetsAt",
-                "status",
-                "expired",
-                "observedAt",
-                "source"
-              ]
-            }
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "warning",
-              "limited",
-              "unknown"
-            ]
-          },
-          "limit": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "window": {
-                "type": "string"
-              },
-              "resetsAt": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "window",
-              "resetsAt"
-            ]
-          },
-          "updatedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "unknown": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "since": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "key",
-                "label",
-                "since"
-              ]
-            }
-          }
-        },
-        "required": [
-          "runtime",
-          "accountId",
-          "path",
-          "label",
-          "color",
-          "subscriptionType",
-          "plan",
-          "credits",
-          "spend",
-          "windows",
-          "state",
-          "limit",
-          "updatedAt"
-        ]
-      },
-      "LedgerPlan": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "observedAt",
-          "source"
-        ]
-      },
-      "LedgerCredits": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "hasCredits": {
-            "type": "boolean"
-          },
-          "unlimited": {
-            "type": "boolean"
-          },
-          "balance": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "hasCredits",
-          "unlimited",
-          "observedAt",
-          "source"
-        ]
-      },
-      "LedgerSpend": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "periodStart": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "costUsd": {
-            "type": "number",
-            "minimum": 0
-          },
-          "limitUsd": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "default": null
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "periodStart",
-          "costUsd",
-          "observedAt",
-          "source"
-        ]
-      },
-      "RateLimitStatus": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "allowed",
-          "allowed_warning",
-          "rejected",
-          null
-        ]
-      },
-      "ContinueSessionResponse": {
-        "type": "object",
-        "properties": {
-          "sessionId": {
-            "type": "string"
-          }
-        }
-      },
-      "ContinueSessionRequest": {
-        "type": "object",
-        "properties": {
-          "account": {
-            "type": "string",
-            "minLength": 1
-          },
-          "runtime": {
-            "type": "string",
-            "minLength": 1
-          },
-          "model": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
-      "LimitPlanResponse": {
-        "type": "object",
-        "properties": {
-          "plan": {
-            "$ref": "#/components/schemas/LimitPlan"
-          }
-        },
-        "required": [
-          "plan"
         ]
       },
       "WaitForResetRequest": {
@@ -3544,14 +3131,7 @@
                 "$ref": "#/components/schemas/SessionLimit"
               },
               "accountUsage": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/AccountUsage"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "$ref": "#/components/schemas/AccountUsage"
               }
             },
             "required": [
@@ -3757,6 +3337,332 @@
         ],
         "default": "limited"
       },
+      "AccountUsage": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "signInState": {
+            "type": "string",
+            "enum": [
+              "signed-in",
+              "signed-out",
+              "unknown"
+            ]
+          },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "claude-code",
+              "codex",
+              "opencode",
+              "doe"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "subscriptionType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LedgerPlan"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/LedgerCredits"
+          },
+          "spend": {
+            "$ref": "#/components/schemas/LedgerSpend"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "usedPct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "resetsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/RateLimitStatus"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "observedAt": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "statusline",
+                    "sdk_event",
+                    "sdk_usage",
+                    "transcript",
+                    "rollout",
+                    "sidecar",
+                    "provider_api",
+                    "error"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "usedPct",
+                "resetsAt",
+                "status",
+                "expired",
+                "observedAt",
+                "source"
+              ]
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warning",
+              "limited",
+              "unknown"
+            ]
+          },
+          "limit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "window": {
+                "type": "string"
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "window",
+              "resetsAt"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "since"
+              ]
+            }
+          }
+        },
+        "required": [
+          "runtime",
+          "accountId",
+          "path",
+          "label",
+          "color",
+          "subscriptionType",
+          "plan",
+          "credits",
+          "spend",
+          "windows",
+          "state",
+          "limit",
+          "updatedAt"
+        ]
+      },
+      "LedgerPlan": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "observedAt",
+          "source"
+        ]
+      },
+      "LedgerCredits": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "hasCredits": {
+            "type": "boolean"
+          },
+          "unlimited": {
+            "type": "boolean"
+          },
+          "balance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "hasCredits",
+          "unlimited",
+          "observedAt",
+          "source"
+        ]
+      },
+      "LedgerSpend": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "periodStart": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "costUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "limitUsd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "default": null
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "periodStart",
+          "costUsd",
+          "observedAt",
+          "source"
+        ]
+      },
+      "RateLimitStatus": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "allowed",
+          "allowed_warning",
+          "rejected",
+          null
+        ]
+      },
       "TrackerItemRef": {
         "type": "object",
         "properties": {
@@ -3898,14 +3804,7 @@
             "$ref": "#/components/schemas/UsageStatus"
           },
           "accountUsage": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AccountUsage"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/AccountUsage"
           },
           "cacheStats": {
             "$ref": "#/components/schemas/SessionCacheStats"
@@ -10453,6 +10352,45 @@
           },
           "cwd": {
             "type": "string"
+          },
+          "packageCommand": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "typed"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "selected"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$/u"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reference"
+                ],
+                "additionalProperties": false
+              }
+            ]
           },
           "create": {
             "type": "boolean"
@@ -17525,6 +17463,7 @@
           "mcp-server.tool_added",
           "mcp-server.reserved_name",
           "web.new_device",
+          "computer.duplicate",
           "signin.check_added",
           "signin.check_removed",
           "agent.secret_files",
@@ -20874,6 +20813,10 @@
             ],
             "description": "When it was last present; null before then."
           },
+          "present": {
+            "type": "boolean",
+            "description": "Whether the computer has reported in the last 90 seconds. The home itself always is; a computer too old to report is present while it is connected."
+          },
           "features": {
             "type": [
               "array",
@@ -20935,7 +20878,8 @@
                     "relinked",
                     "unlinked",
                     "renamed",
-                    "repaired"
+                    "repaired",
+                    "duplicate"
                   ]
                 },
                 "at": {
@@ -20960,6 +20904,7 @@
           "linkedAt",
           "unlinkedAt",
           "lastSeenAt",
+          "present",
           "features",
           "appVersion",
           "agents"
@@ -21404,6 +21349,10 @@
       "CommandEntry": {
         "type": "object",
         "properties": {
+          "packageCommandReference": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$/u"
+          },
           "namespace": {
             "type": "string"
           },
@@ -21458,6 +21407,97 @@
         },
         "required": [
           "interactions"
+        ]
+      },
+      "ContinueOptionsResponse": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/LimitPlan"
+          },
+          "ranking": {
+            "type": "object",
+            "properties": {
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ContinueAccountOption"
+                }
+              },
+              "recommendedId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "accounts",
+              "recommendedId"
+            ]
+          },
+          "advised": {
+            "type": "boolean"
+          },
+          "credits": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "ranking",
+          "advised"
+        ]
+      },
+      "ContinueAccountOption": {
+        "type": "object",
+        "properties": {
+          "runtime": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/AccountUsage"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "badge": {
+            "type": "string",
+            "enum": [
+              "recommended",
+              "reserved"
+            ]
+          },
+          "notAllowed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "runtime",
+          "id",
+          "label",
+          "color",
+          "usage",
+          "eligible",
+          "reason"
         ]
       },
       "ConnectorAccessChangeList": {
@@ -24777,70 +24817,6 @@
           }
         },
         "operationId": "connectors.updateSpendingPrices",
-        "x-stability": "stable"
-      }
-    },
-    "/api/sessions/{sessionId}/continue-options": {
-      "get": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "List the accounts a session that ran out of usage could continue on",
-        "description": "The session's current plan, and the accounts to offer in order, each with its usage and a plain-words reason. The account that ran out is left out. `advised` says whether the account advisor's ranking was used. A person may pick any listed account, including one marked not eligible.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The plan and the ranked accounts.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContinueOptionsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The session id is not valid.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only a person can move or hold a session; an agent identity is refused.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The session has not run out of usage, so there is nothing to change.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.getContinueOptions",
         "x-stability": "stable"
       }
     },
@@ -32538,7 +32514,7 @@
             }
           },
           "409": {
-            "description": "Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`); the body says what to do instead",
+            "description": "Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`), or because the installed command the message runs is gone or changed (`package_command_unavailable`); the body says what to do instead",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -108645,7 +108621,7 @@
           "Commands"
         ],
         "summary": "List the slash commands",
-        "description": "**Preview.** This operation may change in any release.\n\nThe slash commands and skills the resolved runtime offers, in its own order, a page at a time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. Send `refresh` on the first page only. A command added or removed while paging can repeat or be missed.",
+        "description": "**Preview.** This operation may change in any release.\n\nThe slash commands and skills the resolved runtime offers, in its own order, a page at a time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. Send `refresh` on the first page only. A command added or removed while paging can repeat or be missed. A runtime that runs installed package commands lists them only for a person’s own chat, in the folder DorkOS knows for it, never for a folder the request names.",
         "parameters": [
           {
             "schema": {
@@ -108774,7 +108750,7 @@
             }
           },
           "403": {
-            "description": "`outside_boundary`: `cwd` is outside the folders DorkOS may use",
+            "description": "`outside_boundary`: `cwd` is outside the folders DorkOS may use; `person_only`: a person’s chat with no runtime yet, asked from another site’s page or another origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -108784,7 +108760,7 @@
             }
           },
           "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "description": "`session_not_found`: a person’s chat with no runtime yet that is not theirs, or whose `cwd` is not its folder",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -109411,6 +109387,141 @@
             }
           }
         }
+      }
+    },
+    "/api/sessions/{sessionId}/continue-options": {
+      "get": {
+        "operationId": "sessions.get_continue_options",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "List the accounts a chat that ran out of usage could continue on",
+        "description": "**Preview.** This operation may change in any release.\n\nThe chat’s current plan, and the accounts to offer in order, each with its usage and a plain-words reason. The account that ran out is left out. `advised` says whether the account advisor’s ranking was used. A person may pick any listed account, including one marked not eligible. Only a person: an agent or a program holding a key is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat that ran out of usage."
+            },
+            "required": true,
+            "description": "The chat that ran out of usage.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the accounts a chat that ran out of usage could continue on result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinueOptionsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat has not run out of usage.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
       }
     },
     "/api/cloud/status": {

@@ -154,19 +154,33 @@ FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run open
 check 'closed while a release is being cut' 1 "$rc"
 
 # --- rerun-list ---
-cat >"$tmp/runs.json" <<'EOF'
-[
-  {"databaseId": 1, "headSha": "aaa", "conclusion": "failure", "createdAt": "2026-11-23T10:00:00Z"},
-  {"databaseId": 2, "headSha": "aaa", "conclusion": "success", "createdAt": "2026-11-23T11:00:00Z"},
-  {"databaseId": 3, "headSha": "bbb", "conclusion": "success", "createdAt": "2026-11-23T10:00:00Z"},
-  {"databaseId": 4, "headSha": "bbb", "conclusion": "failure", "createdAt": "2026-11-23T11:00:00Z"},
-  {"databaseId": 5, "headSha": "ccc", "conclusion": "failure", "createdAt": "2026-11-23T11:00:00Z"},
-  {"databaseId": 6, "headSha": "ddd", "conclusion": "cancelled", "createdAt": "2026-11-23T11:00:00Z"}
-]
-EOF
-printf 'aaa\nbbb\nddd\n' >"$tmp/heads.txt"
+# Runs by workflow id, as release-window-refresh.yml lists them: the
+# repository's own release-window (R), the copy organization ruleset 28474099
+# runs in its place (S), and another workflow (O) whose run is also named
+# release-window.
+R=$(jq -n -L "$repo_root/.github/scripts" 'include "required-workflow-runs"; required_workflows["release-window"].repo')
+S=$(jq -n -L "$repo_root/.github/scripts" 'include "required-workflow-runs"; required_workflows["release-window"].ruleset')
+r() { printf '{"id":%s,"workflow_id":%s,"head_sha":"%s","conclusion":"%s","created_at":"2026-11-23T%s:00:00Z"}\n' "$@"; }
+{
+  r 1 "$R" aaa failure 10
+  r 2 "$R" aaa success 11
+  r 3 "$R" bbb success 10
+  r 4 "$R" bbb failure 11
+  r 5 "$R" ccc failure 11
+  r 6 "$R" ddd cancelled 11
+} >"$tmp/runs.json"
+printf 'aaa\nbbb\nddd\neee\nfff\n' >"$tmp/heads.txt"
 run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
 check 'rerun-list picks the latest failed run of an open head only' 4 "$out"
+{ r 7 "$S" eee failure 10; r 8 999 eee failure 11; } >"$tmp/runs.json"
+run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
+check 'rerun-list finds the ruleset copy, and never a run of another workflow' 7 "$out"
+{ r 9 "$R" fff failure 10; r 10 999 fff failure 11; } >"$tmp/runs.json"
+run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
+check 'rerun-list finds the repository copy when the ruleset copy is absent' 9 "$out"
+{ r 11 "$S" eee failure 10; r 12 "$R" eee failure 11; r 13 "$S" fff success 11; r 14 "$R" fff failure 10; } >"$tmp/runs.json"
+run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
+check "rerun-list takes each copy's latest run on its own" '11 12 14' "$(sort -n <<<"$out" | tr '\n' ' ' | sed 's/ $//')"
 
 # --- usage ---
 run

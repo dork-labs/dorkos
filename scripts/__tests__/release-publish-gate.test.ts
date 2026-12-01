@@ -3,7 +3,8 @@
  * right before npm, main's `scripts/release-gate.sh` must answer exactly `SHIP`
  * for P. This pins the job graph that makes that true, so an edit that drops
  * the gate from `publish`'s needs, or points the gate at anything but main's
- * copy of the script, fails here instead of shipping.
+ * copy of the script, fails here instead of shipping. No person approves a
+ * publish (DOR-5574): `publish` keeps npm-release and the tip check only.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ const publish = jobs.publish ?? '';
 
 describe('release-publish.yml gates npm on release-gate.sh', () => {
   it('reads the job graph (a silent no-op would pass everything)', () => {
-    expect(Object.keys(jobs)).toEqual(['prove', 'prepare', 'gate', 'smoke', 'publish']);
+    expect(Object.keys(jobs)).toEqual(['prove', 'prepare', 'gate', 'smoke', 'publish', 'record']);
   });
 
   it('runs gate after prove and prepare, on main only, and publish only after gate', () => {
@@ -52,6 +53,23 @@ describe('release-publish.yml gates npm on release-gate.sh', () => {
       '    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n    env:'
     );
     expect(gate).not.toMatch(/secrets\.|environment:|id-token/);
+  });
+
+  it('publishes with no approval check, in npm-release, after the tip check (DOR-5574)', () => {
+    expect(publish).toMatch(/^ {4}environment: npm-release$/m);
+    expect(publish).not.toMatch(/approv|RELEASE_APPROVER/i);
+    const tip = publish.indexOf(
+      '"$gate" tip "$GITHUB_REPOSITORY" "$RELEASE_VERSION" "$RELEASE_EXPECTED_SHA"'
+    );
+    expect(tip).toBeGreaterThan(0);
+    expect(tip).toBeLessThan(publish.indexOf('npm publish "$tarball"'));
+  });
+
+  it('refuses hotfix mode in prove and again in gate', () => {
+    expect(jobs.prove).toContain(
+      'hotfix) echo "::error::Hotfix publishing is off: its base is a movable tag."; exit 1 ;;'
+    );
+    expect(gate).toMatch(/if \[\[ "\$RELEASE_MODE" != routine \]\]; then\n.*\n\s+exit 1\n/);
   });
 
   it("takes P from prove's proven output and ships only on the exact line SHIP", () => {

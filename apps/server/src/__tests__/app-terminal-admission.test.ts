@@ -349,8 +349,9 @@ describe('main HTTP admission through the real app', () => {
     // Inbox's read state moved there too, so `/api/errors` and `/api/notifications` are
     // asked for by hand. 77 -> 74: the runtime menus moved there too (DOR-4978), so
     // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
-    // for by hand.
-    expect(mounts).toHaveLength(74);
+    // for by hand. 74 -> 73: the push reads moved there too (DOR-4978), so `/api/push`
+    // is asked for by hand.
+    expect(mounts).toHaveLength(73);
     const byHand = [
       '/',
       '/x/fixture',
@@ -381,6 +382,7 @@ describe('main HTTP admission through the real app', () => {
       '/api/commands',
       '/api/subagents',
       '/api/capabilities',
+      '/api/push/subscriptions',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

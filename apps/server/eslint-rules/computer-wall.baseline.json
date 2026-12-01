@@ -412,7 +412,7 @@
       "tables": 0
     },
     "src/services/runtimes/connector-mcp/agent-runtime-server.ts": {
-      "space": 4,
+      "space": 3,
       "frontDoor": 0,
       "tables": 0
     },

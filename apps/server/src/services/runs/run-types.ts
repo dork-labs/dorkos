@@ -108,7 +108,6 @@ export interface TurnRun {
   /** The account admission let the run go on (DOR-5190), written once; `null` until then. */
   accountRef: string | null;
   runtimeTurnRef: number | null;
-  turnBindingId: string | null;
   ownerEpoch: string | null;
   leaseUntil: number | null;
   waitingOnPerson: boolean;
@@ -194,7 +193,6 @@ export type RunPatch = Partial<
     | 'runtime'
     | 'accountRef'
     | 'runtimeTurnRef'
-    | 'turnBindingId'
     | 'ownerEpoch'
     | 'leaseUntil'
     | 'waitingOnPerson'

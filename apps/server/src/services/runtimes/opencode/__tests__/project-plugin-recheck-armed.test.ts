@@ -15,7 +15,8 @@ import {
   ProjectPluginRecheck,
   setPluginRestartActivity,
 } from '../messaging/project-plugin-recheck.js';
-import { summarizeOpenCodeSession } from '../messaging/compaction-model.js';
+import { dispatchOpenCodeCompaction } from '../messaging/compaction-model.js';
+import type { PromptDispatch } from '../tool-turn/prompt.js';
 
 const roots: string[] = [];
 
@@ -97,8 +98,13 @@ describe('once a turn is armed, its folders are checked without waiting on an ev
     const client = {
       session: { summarize: vi.fn(async () => (order.push('summarize'), { data: true })) },
     } as unknown as OpencodeClient;
-    const model = { providerID: 'anthropic', modelID: 'claude-sonnet-4-5' };
-    await summarizeOpenCodeSession(client, 'ses_1', model, () => order.push('arm'));
+    const dispatch = {
+      client,
+      ocSessionId: 'ses_1',
+      plan: { mode: 'own' },
+      publishToolTurn: () => order.push('arm'),
+    } as unknown as PromptDispatch;
+    await dispatchOpenCodeCompaction(dispatch, '/repo/northwind', 'anthropic/claude-sonnet-4-5');
     expect(order).toEqual(['arm', 'summarize']);
   });
 });

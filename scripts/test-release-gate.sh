@@ -19,6 +19,9 @@ X=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 H=cccccccccccccccccccccccccccccccccccccccc
 Q=dddddddddddddddddddddddddddddddddddddddd
 export RELEASE_GATE_RETRY_SLEEP=0
+# main's ids of pr-gates, not-held and release-window: the repository's own
+# copy and organization ruleset 28474099's (required-workflow-runs.jq).
+RW=$(jq -nc -L "$repo_root/.github/scripts" 'include "required-workflow-runs"; required_workflows')
 
 out=""
 rc=0
@@ -33,7 +36,7 @@ check() {
 # Base facts: P (#42) then X then H on main, a green push run of browser-test
 # on P, and both required contexts green in P's merge-queue build (suite 7).
 d() {
-  jq -n --arg p "$P" --arg x "$X" --arg h "$H" '{
+  jq -n --arg p "$P" --arg x "$X" --arg h "$H" --argjson rw "$RW" '{
     version: "0.150.0", p: $p, mainHead: $h, unreadable: [],
     compare: {status: "ahead", ahead_by: 2, behind_by: 0, commits: [
       {sha: $x, parents: [$p], message: "fix(y): another thing (#43)"},
@@ -47,8 +50,11 @@ d() {
       {id: 100, name: "typecheck", status: "completed", conclusion: "success", app_id: 15368, suite: 7},
       {id: 101, name: "browser-test", status: "completed", conclusion: "success", app_id: 15368, suite: 7}],
     suites: [{id: 7, head_branch: "gh-readonly-queue/main/pr-42-1234", app_id: 15368},
-             {id: 8, head_branch: "main", app_id: 15368}]}' |
-    jq --arg p "$P" --arg x "$X" --arg h "$H" --arg q "$Q" "${1:-.}" >"$tmp/f.json"
+             {id: 8, head_branch: "main", app_id: 15368},
+             {id: 9, head_branch: "gh-readonly-queue/main/pr-42-1234", app_id: 15368},
+             {id: 10, head_branch: "gh-readonly-queue/main/pr-42-1234", app_id: 15368}],
+    requiredWorkflows: $rw, queueRuns: [{id: 50, suite: 7, workflow_id: 321}]}' |
+    jq --arg p "$P" --arg x "$X" --arg h "$H" --arg q "$Q" --argjson rw "$RW" "${1:-.}" >"$tmp/f.json"
   out=$("$SCRIPT" decide "$tmp/f.json" 2>&1)
   rc=$?
 }
@@ -153,6 +159,47 @@ check 'an empty required list refuses' 'REFUSE main required-checks list is empt
 d '.suites = null'
 check 'no suites read refuses' "REFUSE required check typecheck has no merge-queue run on P $p12" "$out"
 
+# --- 3. a workflow an organization ruleset can require counts by workflow id ---
+# pr-gates in queue suites 9 and 10; queueRuns says which workflow made each.
+pg() { # <suite 9 workflow: repo|ruleset|other> <conclusion> [<suite 10 workflow> <conclusion>]
+  local f='.required += ["pr-gates"] | .checkRuns += [{id: 400, name: "pr-gates", status: "completed", conclusion: "'$2'", app_id: 15368, suite: 9}]
+    | .queueRuns += [{id: 60, suite: 9, workflow_id: ($rw["pr-gates"]["'$1'"] // 999)}]'
+  [ -n "${3:-}" ] && f+=' | .checkRuns += [{id: 401, name: "pr-gates", status: "completed", conclusion: "'$4'", app_id: 15368, suite: 10}]
+    | .queueRuns += [{id: 61, suite: 10, workflow_id: ($rw["pr-gates"]["'$3'"] // 999)}]'
+  d "$f"
+}
+pg ruleset success
+check "pr-gates: the ruleset's copy counts" SHIP "$out"
+pg repo success
+check "pr-gates: the repository's copy counts when the ruleset's is absent" SHIP "$out"
+pg other success
+check 'pr-gates: a run of that name from another workflow does not count' "REFUSE required check pr-gates has no merge-queue run on P $p12" "$out"
+pg ruleset failure other success
+check 'pr-gates: another workflow cannot stand in for a red one' 'REFUSE required check pr-gates on P merge-queue build is failure' "$out"
+pg ruleset success repo success
+check 'pr-gates: both copies ran and passed' SHIP "$out"
+pg ruleset success repo failure
+check "pr-gates: the ruleset's copy passed, the repository's failed" 'REFUSE required check pr-gates: its other copy on P merge-queue build is failure' "$out"
+pg ruleset failure repo success
+check "pr-gates: the repository's copy passed, the ruleset's failed" 'REFUSE required check pr-gates on P merge-queue build is failure' "$out"
+d '.required += ["pr-gates"] | .checkRuns += [{id: 400, name: "pr-gates", status: "completed", conclusion: "success", app_id: 15368, suite: 9}] | .queueRuns = null'
+check 'pr-gates: no queue runs read, no workflow known' "REFUSE required check pr-gates has no merge-queue run on P $p12" "$out"
+d 'del(.requiredWorkflows)'
+check 'no required workflow ids refuses' 'REFUSE unreadable: required workflow ids' "$out"
+d '.requiredWorkflows = {}'
+check 'an empty id list refuses' 'REFUSE unreadable: required workflow ids' "$out"
+# Every id must be a positive integer.
+for bad in '"43694804x"' '""' 0 -5 1.5 null; do
+  d '.requiredWorkflows["not-held"].ruleset = '"$bad"
+  check "an id of $bad refuses" 'REFUSE unreadable: required workflow ids' "$out"
+done
+d '.requiredWorkflows["not-held"] = "428192937"'
+check 'an entry that is not a pair of ids refuses' 'REFUSE unreadable: required workflow ids' "$out"
+# The six ids, pinned here as well as in the module: changing one is a two-file edit.
+check 'the module names exactly these six workflow ids' \
+  '{"not-held":{"repo":428192937,"ruleset":436948046},"pr-gates":{"repo":428209666,"ruleset":436948047},"release-window":{"repo":428197485,"ruleset":436948048}}' \
+  "$(jq -cS . <<<"$RW")"
+
 # --- facts, through a stubbed gh ---
 cat >"$tmp/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -170,6 +217,8 @@ case "$*" in
   *"/commits/main"*) f=main ;;
   *"/compare/"*) f=compare ;;
   *"/contents/ci/required-checks.json"*) f=contents ;;
+  *"/contents/.github/scripts/required-workflow-runs.jq"*) f=module ;;
+  *"/actions/runs?"*) f=qruns ;;
   *"/check-runs"*) f=checkruns ;;
   *"/check-suites"*) f=suites ;;
   *"/commits/"*"/pulls"*) f=pulls ;;
@@ -211,6 +260,9 @@ jq -nc '{total_count: 3, check_runs: [
   {id: 102, name: "db-check", status: "completed", conclusion: "success", app: {id: 15368}, check_suite: {id: 8}}]}' >>"$fx/checkruns"
 jq -nc '{total_count: 2, check_suites: [{id: 7, head_branch: "gh-readonly-queue/main/pr-42-1", app: {id: 15368}},
   {id: 8, head_branch: "main", app: {id: 15368}}]}' >"$fx/suites"
+jq -nc --arg c "$(base64 <"$repo_root/.github/scripts/required-workflow-runs.jq" | tr -d '\n')" \
+  '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/module"
+jq -nc '{total_count: 1, workflow_runs: [{id: 5, check_suite_id: 7, workflow_id: 321}]}' >"$fx/qruns"
 
 : >"$GH_LOG"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>"$tmp/err"
@@ -224,7 +276,11 @@ check 'both history pages are read' "$X $H" "$(jq -r '[.compare.commits[].sha] |
 check 'required contexts come from main copy' 'typecheck,browser-test' "$(jq -r '.required | join(",")' "$tmp/facts.json")"
 check 'it reads main required checks at the head it compared' yes "$(grep -qF "contents/ci/required-checks.json?ref=$H" "$GH_LOG" && echo yes || echo no)"
 check 'it compares P to that same head' yes "$(grep -qF "compare/$P...$H" "$GH_LOG" && echo yes || echo no)"
+check "main's required workflow ids, resolved from its module" "$RW" "$(jq -c .requiredWorkflows "$tmp/facts.json")"
+check 'it reads that module at the head it compared' yes "$(grep -qF "contents/.github/scripts/required-workflow-runs.jq?ref=$H" "$GH_LOG" && echo yes || echo no)"
+check "which workflow made each of P's merge-queue suites" '[{"id":5,"suite":7,"workflow_id":321}]' "$(jq -c .queueRuns "$tmp/facts.json")"
 check 'it reads only GitHub Actions check runs' yes "$(grep -qF "check-runs?app_id=15368" "$GH_LOG" && echo yes || echo no)"
+check 'it reads every attempt of each check run' yes "$(grep -qF "check-runs?app_id=15368&filter=all&" "$GH_LOG" && echo yes || echo no)"
 check 'it looks for P own auto-revert branch' yes "$(grep -qF "head=made-up:auto-revert/${P:0:12}" "$GH_LOG" && echo yes || echo no)"
 check 'every read names github.com, never a GH_HOST from the shell' 0 "$(grep -cv -- '--hostname github.com ' "$GH_LOG" | tr -d ' ')"
 check 'facts makes no write call' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
@@ -254,6 +310,22 @@ mv "$fx/contents" "$fx/contents.ok" && mv "$fx/contents.bad" "$fx/contents"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
 check 'an unparseable required-checks file refuses' 'REFUSE unreadable: required checks' "$("$SCRIPT" decide "$tmp/facts.json")"
 mv "$fx/contents.ok" "$fx/contents"
+
+mv "$fx/module" "$fx/module.ok"
+echo '{"content":"bm90IGpxCg=="}' >"$fx/module"
+"$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+check 'a module that does not load refuses' 'REFUSE unreadable: required workflow ids' "$("$SCRIPT" decide "$tmp/facts.json")"
+jq -nc --arg c "$(sed '/"not-held":/s/ruleset: [0-9]*/ruleset: ""/' "$repo_root/.github/scripts/required-workflow-runs.jq" | base64 | tr -d '\n')" '{content: $c}' >"$fx/module"
+"$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+check "a module with an empty-string id refuses, through facts" 'REFUSE unreadable: required workflow ids' "$("$SCRIPT" decide "$tmp/facts.json")"
+rm "$fx/module"
+"$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+check 'an unreadable module refuses' 'REFUSE unreadable: required workflow ids' "$("$SCRIPT" decide "$tmp/facts.json")"
+mv "$fx/module.ok" "$fx/module"
+mv "$fx/qruns" "$fx/qruns.ok"
+"$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+check 'unreadable queue runs refuse' 'REFUSE unreadable: queue runs' "$("$SCRIPT" decide "$tmp/facts.json")"
+mv "$fx/qruns.ok" "$fx/qruns"
 
 mv "$fx/main" "$fx/main.ok"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null

@@ -54,6 +54,7 @@ import {
   notePendingConnection,
   promoteConnection,
 } from './hub-relay-registry.js';
+import type { HomeCallServer } from './agent-computer-hello.js';
 
 /** A relay secret as computers present it: 32 random bytes, base64url. */
 const SECRET_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/;
@@ -153,6 +154,16 @@ export function recordedConnection(
   return { computer, role: computer.role, agentComputers };
 }
 
+/**
+ * What this home serves an agent computer (spec `space-computer-contract`
+ * §5): its status, which the connection takes itself, and giving up a call.
+ * No other call is served yet; each later step adds its own here.
+ */
+export const HOME_CALLS: HomeCallServer = {
+  features: ['computer.status', 'computer.status.runs', 'call.cancel'],
+  serve: () => Promise.reject(new Error('No call is served yet')),
+};
+
 /** Start a connection and register it, live. */
 function acceptLive(
   socket: HubRelaySocket,
@@ -165,6 +176,7 @@ function acceptLive(
       signer,
       onOpen: promoteConnection,
       onClose: forgetConnection,
+      calls: HOME_CALLS,
       ...recordedConnection(computer),
     })
   );

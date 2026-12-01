@@ -173,10 +173,10 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 200, headers: JSON_TYPE, schema: z.object({ key: z.string().min(1) }) },
   },
   {
-    name: 'GET /api/push/vapid-public-key refuses an agent',
+    name: 'GET /api/push/vapid-public-key refuses an agent before the handler (Security R2)',
     path: '/api/push/vapid-public-key',
     headers: AGENT,
-    expect: { status: 403, body: PUSH_OPERATOR_ONLY },
+    expect: { status: 403, schema: PROBLEM_CODE('person_only') },
   },
   {
     name: 'GET /api/push/subscriptions lists no devices',
@@ -190,10 +190,10 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 200, headers: JSON_TYPE, body: '' },
   },
   {
-    name: 'GET /api/push/subscriptions refuses an agent',
+    name: 'GET /api/push/subscriptions refuses an agent before the handler (Security R2)',
     path: '/api/push/subscriptions',
     headers: AGENT,
-    expect: { status: 403, body: PUSH_OPERATOR_ONLY },
+    expect: { status: 403, schema: PROBLEM_CODE('person_only') },
   },
   {
     name: 'POST /api/push/subscriptions refuses an agent before reading the body',
@@ -1014,7 +1014,7 @@ describe('contract: the same groups with login on', () => {
     await check(server, {
       path: '/api/push/subscriptions',
       headers: apiKey,
-      expect: { status: 403, body: PUSH_OPERATOR_ONLY },
+      expect: { status: 403, schema: PROBLEM_CODE('person_only') },
     });
     await check(server, {
       method: 'PATCH',

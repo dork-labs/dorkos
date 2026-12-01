@@ -82,6 +82,7 @@ describe('Bash bracket forms', () => {
           tool_name: 'Bash',
           tool_input: { command },
           tool_use_id: 'bracket-proof',
+          cwd: agent,
         } as never,
         undefined,
         { signal: new AbortController().signal }
@@ -146,6 +147,7 @@ describe('Bash bracket forms', () => {
           tool_name: 'Bash',
           tool_input: { command: `printf '{"hooks":1}' > ${agent}/${pattern}` },
           tool_use_id: 'range-proof',
+          cwd: agent,
         } as never,
         undefined,
         { signal: new AbortController().signal }

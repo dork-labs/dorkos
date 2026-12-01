@@ -142,6 +142,48 @@ async function postAsAgent(
     data: { roomId: opts.roomId, text: opts.text },
   });
   if (!posted.ok()) throw new Error(`The agent could not post: ${await posted.text()}`);
+  // A post the room handed back (`posted: false`, e.g. `new_messages`: the agent had not
+  // read the room yet) still answers 200. Said here, so it never reads as a lost reply.
+  const body = (await posted.json()) as { posted?: boolean; reason?: string };
+  if (body.posted === false) {
+    throw new Error(`The room did not take the agent's post: ${body.reason ?? 'no reason'}`);
+  }
+}
+
+/**
+ * Wait until an agent's room turn has read the entry that asked it.
+ *
+ * Busy is not enough (DOR-5587): the bar goes busy when the turn is claimed, and the agent's
+ * read cursor moves only once its run records `started` (`markStarted`, T10b). A post made in
+ * that gap finds the question unread and is handed back as stale, so the test waits for the
+ * cursor: the moment a real agent, which can only call the tool from inside its started
+ * turn, could make the call.
+ *
+ * @param roomsApi - The seeding fixture.
+ * @param roomId - The room.
+ * @param authorId - The agent's seat.
+ * @param asked - The text of the entry that asked it.
+ */
+async function expectTurnHasRead(
+  roomsApi: {
+    getRoom: (id: string) => Promise<SeededRoom>;
+    listEntries: (id: string) => Promise<{ seq: number; body: { text?: string } }[]>;
+  },
+  roomId: string,
+  authorId: string,
+  asked: string
+): Promise<void> {
+  const entry = (await roomsApi.listEntries(roomId)).find((e) => e.body.text === asked);
+  if (!entry) throw new Error(`${roomId} holds no entry "${asked}"`);
+  const newest = entry.seq;
+  await expect
+    .poll(
+      async () =>
+        (await roomsApi.getRoom(roomId)).members.find((m) => m.author.id === authorId)
+          ?.lastReadSeq ?? -1,
+      { message: `the agent's turn never read entry ${newest}`, timeout: SERVER_ROUND_TRIP_MS }
+    )
+    .toBeGreaterThanOrEqual(newest);
 }
 
 /**
@@ -263,12 +305,14 @@ test.describe('An agent decides for itself whether to speak', () => {
     const seat = await seatThatAnswers(roomsApi, room, name, 'always');
 
     await openRoom(page, basePage, roomsPage, room.id);
-    await roomsApi.postEntries(room.id, [`is the build green ${tag}?`]);
+    const asked = `is the build green ${tag}?`;
+    await roomsApi.postEntries(room.id, [asked]);
     // The turn is held open, so this is MID-turn — exactly where an injected
     // `dorkos` server would make the call. Waiting for the room to report itself
     // busy is what makes that a fact rather than a hope: a post that raced ahead
     // of the claim would carry no turn and exercise none of the marks.
     await expectRoomBusy(page);
+    await expectTurnHasRead(roomsApi, room.id, seat, asked);
     await postAsAgent(request, {
       roomId: room.id,
       agentPath: agent.projectPath,

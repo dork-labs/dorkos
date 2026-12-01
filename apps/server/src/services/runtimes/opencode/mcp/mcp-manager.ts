@@ -273,6 +273,13 @@ export class OpenCodeMcpManager {
     }
   }
 
+  /** The directory's instance disposed its in-memory MCP registrations. */
+  forgetDirectory(cwd: string): void {
+    this.injectedByCwd.delete(cwd);
+    this.conflictsByCwd.delete(cwd);
+    this.statusCache.delete(cwd);
+  }
+
   /**
    * Reconcile the sidecar's live managed MCP servers for a directory to match
    * the agent's ENABLED set (spec `mcp-server-management` §6). Registers each

@@ -349,10 +349,10 @@ echo '{"workflow_runs":[{"id":9}]}' >"$tmp/fx/homebrewruns"
 NPM_ANSWER=0.142.0 facts
 check 'released, Homebrew ran, no back-merge: back-merge' 'BACKMERGE 0.142.0' "$("$SCRIPT" decide "$tmp/facts.json")"
 check 'the back-merge PR lookup is namespaced to this owner' yes "$(grep -qF 'pulls?state=all&head=made-up:release-backmerge/v0.142.0' "$GH_LOG" && echo yes || echo no)"
-echo '[{"state":"open","merged_at":null,"head":{"repo":{"full_name":"stranger/repo"}}}]' >"$tmp/fx/backmerge"
+echo '[{"number":5,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":2}}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'a back-merge PR from another repository is not the back-merge' none "$(jq -r .inflight.backmerge "$tmp/facts.json")"
-echo '[{"state":"closed","merged_at":null,"head":{"repo":{"full_name":"made-up/repo"}}},{"state":"open","merged_at":null,"head":{"repo":{"full_name":"made-up/repo"}}}]' >"$tmp/fx/backmerge"
+echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"dorian","type":"User"}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'an open back-merge is seen' open "$(jq -r .inflight.backmerge "$tmp/facts.json")"
 rm "$tmp/fx/desktopruns"
@@ -847,7 +847,7 @@ mint() { awk -v id="id: $1" '$0 ~ id {on = 1} on && /^      - / && !($0 ~ id) &&
 check 'surfaces token: contents write only' '          permission-contents: write' "$(mint surfaces-token | grep 'permission-')"
 check 'back-merge token: contents and pull requests write only' $'          permission-contents: write\n          permission-pull-requests: write' "$(mint backmerge-token | grep 'permission-')"
 check 'tag token: contents write only' '          permission-contents: write' "$(mint tag-token | grep 'permission-')"
-check 'every app token is for this repository only' 3 "$(grep -c 'repositories: ${{ github.event.repository.name }}' <<<"$adv")"
+check 'every app token is for this repository only' 4 "$(grep -c 'repositories: ${{ github.event.repository.name }}' <<<"$adv")"
 contains 'advance: dispatches and the refusal issue, read otherwise' $'    permissions:\n      contents: read\n      # Dispatches only: the native artifact build, Release Publish, the\n      # desktop release, the Docker images and the Homebrew tap.\n      actions: write\n      # The one issue a refused surfaces or back-merge step opens.\n      issues: write\n    env:' "$adv"
 contains "advance: main's tools at github.sha" $'          ref: ${{ github.sha }}\n          path: tools' "$adv"
 contains 'advance: the mentions check comes from main' '            .claude/scripts/release_mentions.py' "$adv"
@@ -858,7 +858,7 @@ check 'advance: no expression inside a run block' no \
 contains 'advance: surfaces with its own token' 'APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION"' "$adv"
 contains 'advance: back-merge with its own token, on the checkout of B' 'APP_TOKEN=$BACKMERGE_TOKEN bash tools/scripts/daily-release.sh backmerge "$VERSION" main "$B"' "$adv"
 contains 'advance: Homebrew with the workflow token only' 'bash tools/scripts/daily-release.sh homebrew "$VERSION"' "$adv"
-contains 'the plan job passes homebrew on' 'cut | rollback | tag | publish | surfaces | homebrew | backmerge)' "$(job plan)"
+contains 'the plan job passes homebrew on' 'cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge)' "$(job plan)"
 # The run titles the facts look for are the ones the surface workflows set.
 dr=$(sed -n "s/^DESKTOP_RUN='\(.*\)'$/\1/p" "$SCRIPT")
 dk=$(sed -n "s/^DOCKER_RUN='\(.*\)'$/\1/p" "$SCRIPT")

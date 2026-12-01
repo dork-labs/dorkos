@@ -15,6 +15,7 @@ import type {
 import type { RelayPin } from '../pin-store.js';
 import type { RelayHomeRefusal } from './relay-backoff.js';
 import type { RelayLinkState } from '../relay-presence.js';
+import type { ComputerReportSource } from '../wire-clients/status-reporter.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
 export interface RelaySocket {
@@ -77,4 +78,6 @@ export interface RelayDialerDeps {
   onDevice?: (device: RelayDevice) => void;
   /** Told once when dials start failing with a refusal from the home, and again only after a new kind. */
   onHomeProblem?: (problem: RelayHomeRefusal) => void;
+  /** What this computer reports in `computer.status`, read per connection; none, no status. */
+  report?: () => ComputerReportSource | null;
 }

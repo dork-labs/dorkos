@@ -40,7 +40,7 @@ import type { ApiEnv } from '../../../http/api-chain.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { createCapabilityHttpRoutes } from '../../../routes/capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../../../routes/capabilities-invoke.js';
-import { installSpaceComputerStore } from '../index.js';
+import { installSpaceComputerStore, readComputerPresenceFrom } from '../index.js';
 import { SpaceComputerStore } from '../record-store.js';
 import { spaceComputersDomain } from '../space-computer-capabilities.js';
 import {
@@ -80,6 +80,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  readComputerPresenceFrom(null);
   resetAgentPathLookup();
   clearTestHomes();
   resetPermissionGate();
@@ -386,4 +387,33 @@ describe('the rename', () => {
     expect(res.body.code).toBe('person_only');
     expect(store.get(box.id)?.name).toBe('Box');
   });
+});
+
+describe('presence', () => {
+  it.each([
+    ['a person', undefined],
+    ['an agent', asAgent],
+  ] as const)(
+    'tells %s whether each computer is present, and when it was last heard',
+    async (_label, before) => {
+      const { own, box } = seed();
+      const listener = serve(before);
+      // Before the channel's presence is handed over: the home is present, nothing else is.
+      let res = await request(listener).get('/api/space-computers').expect(200);
+      const present = (hostId: string) =>
+        res.body.computers.find((c: { hostId: string }) => c.hostId === hostId);
+      expect(present(own.id)).toMatchObject({ present: true });
+      expect(present(box.id)).toMatchObject({ present: false, lastSeenAt: null });
+
+      readComputerPresenceFrom({
+        present: (channel) => channel === 'box-1',
+        lastHeardAt: (channel) => (channel === 'box-1' ? '2026-12-01T10:00:00.000Z' : null),
+      });
+      res = await request(listener).get('/api/space-computers').expect(200);
+      expect(present(box.id)).toMatchObject({
+        present: true,
+        lastSeenAt: '2026-12-01T10:00:00.000Z',
+      });
+    }
+  );
 });

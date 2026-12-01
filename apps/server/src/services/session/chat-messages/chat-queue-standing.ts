@@ -104,6 +104,7 @@ const NOT_DELIVERED: Record<TurnRefusal | typeof TURN_NO_ANSWER, string> = {
   'crash-loop': 'Not delivered: that chat’s agent keeps stopping. Its person needs to look.',
   'account-pin':
     'Not delivered: that chat runs on another account. Its person needs to restart it.',
+  'package-command-unavailable': 'Not delivered: the installed command is unavailable.',
 };
 
 /**
