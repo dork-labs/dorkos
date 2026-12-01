@@ -19,7 +19,6 @@ import {
   invokeCapabilityAsMcpResult,
 } from '../../services/core/capabilities/mcp-projection.js';
 import { agentRuntimeCallerFacts } from '../../services/runtimes/connector-mcp/index.js';
-import type { ToolShapes } from '../../services/runtimes/connector-mcp/index.js';
 import type { SourceTool, ToolSource } from '../../services/tools-port/index.js';
 
 /**
@@ -44,13 +43,10 @@ export function registryToolSource(registry: CapabilityRegistry): ToolSource {
             {
               name: mcp.toolName,
               description: capability.description,
-              // Copied through JSON: Zod shares sub-objects between places, and a list
-              // entry must be plain JSON to cross `tools.list`.
-              inputSchema: JSON.parse(
-                JSON.stringify(
-                  z.toJSONSchema(capabilityMcpInputObject(capability), { io: 'input' })
-                )
-              ) as Record<string, unknown>,
+              inputSchema: z.toJSONSchema(capabilityMcpInputObject(capability)) as Record<
+                string,
+                unknown
+              >,
               annotations: deriveMcpAnnotations(capability),
               structured: mcp.structuredOutput === true,
             },
@@ -76,30 +72,6 @@ export function registryToolSource(registry: CapabilityRegistry): ToolSource {
         undefined,
         signal
       );
-    },
-  };
-}
-
-/**
- * The Zod shapes the loopback listener registers each listed tool with: the
- * same full input object and, for a tool whose answer is exact, the same
- * output it registered before the port, so its list does not move (D1).
- *
- * @param registry - The composed capability registry.
- */
-export function registryToolShapes(registry: CapabilityRegistry): ToolShapes {
-  const named = (name: string) =>
-    capabilitiesForMcpServer(registry, 'in-session').find(
-      (capability) => capability.surfaces.mcp?.toolName === name
-    );
-  return {
-    input: (name) => {
-      const capability = named(name);
-      return capability ? capabilityMcpInputObject(capability) : undefined;
-    },
-    output: (name) => {
-      const capability = named(name);
-      return capability?.surfaces.mcp?.structuredOutput ? capability.output : undefined;
     },
   };
 }

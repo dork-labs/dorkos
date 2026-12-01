@@ -3,10 +3,9 @@
  * `computer-side-starts-alone` §5.1 and §11 question 2, step C10-3, proof D8).
  *
  * The list is the registry's in-session list in registry order, minus the
- * caller's hidden tools. Every tool must fit `tools.list`, the same schema the
- * wire reads: a name the wire can carry, a description of at most 16,000
- * characters and an input schema of at most 16 KiB. One that does not is left
- * out. Past 256 tools the list is cut
+ * caller's hidden tools. Every tool must fit `tools.list`: a name the wire can
+ * carry, a description of at most 4,000 characters and an input schema of at
+ * most 16 KiB. One that does not is left out. Past 256 tools the list is cut
  * from the end; the registry keeps mini apps' tools after DorkOS's own, each
  * mini app's after the one installed before it, so the newest mini app's tools
  * go first. Whatever is left out is told once (the caller of

@@ -51,7 +51,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry, defineCapability } from '../../../core/capabilities/index.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
-import { agentToolsTestServer } from '../../connector-mcp/__tests__/agent-tools-test-server.js';
+import { createAgentRuntimeMcpServer } from '../../connector-mcp/agent-runtime-server.js';
 import { startConnectorRuntimeMcpListener } from '../../connector-mcp/listener.js';
 import { assembleDoeMcp } from '../mcp.js';
 import type { CapabilityInvocationContext } from '../../../core/capabilities/index.js';
@@ -125,7 +125,7 @@ it('RT-MCP-01: executes registry projections through the real authenticated list
       return server;
     },
     agentServerFactory: (proof) =>
-      agentToolsTestServer(registry, proof, {
+      createAgentRuntimeMcpServer(registry, proof, {
         agentPath: '/agent',
         displayName: 'Agent',
         createdAt: '2026-10-08T00:00:00.000Z',

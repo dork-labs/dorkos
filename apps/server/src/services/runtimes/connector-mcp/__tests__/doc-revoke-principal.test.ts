@@ -8,7 +8,7 @@ import {
   runtimeDocMcpFixture,
   docMcpPayload,
 } from '../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
-import { agentToolsTestServer } from './agent-tools-test-server.js';
+import { createAgentRuntimeMcpServer } from '../agent-runtime-server.js';
 import { startConnectorRuntimeMcpListener } from '../listener.js';
 import {
   CONNECTOR_RUNTIME_CWD_HEADER,
@@ -49,7 +49,8 @@ async function connect(runtime: 'codex' | 'opencode', scope: 'chat' | 'room') {
   const listener = await startConnectorRuntimeMcpListener({
     principals: f.principals,
     serverFactory: () => new McpServer({ name: 'connections', version: '1.0.0' }),
-    agentServerFactory: (principal) => agentToolsTestServer(f.registry, principal, f.identity),
+    agentServerFactory: (principal) =>
+      createAgentRuntimeMcpServer(f.registry, principal, f.identity),
   });
   cleanups.push(() => listener.close());
   const client = new Client({ name: 'doc-runtime-test', version: '1.0.0' });

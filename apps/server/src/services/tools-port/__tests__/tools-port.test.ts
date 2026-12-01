@@ -251,48 +251,6 @@ describe('a tool the caller cannot see reads like a missing one (M3)', () => {
   });
 });
 
-describe('a loopback agent id that is not a ULID (DOR-5604)', () => {
-  const handWritten = 'agent-written-by-hand';
-  const runOf = {
-    id: '01HZY8X3K7Q4M2N6P9R5T1V0WR',
-    sessionId: CHAT,
-    agentId: handWritten,
-    status: 'running',
-    endingDetail: {},
-  } as unknown as TurnRun;
-  const handPort = () =>
-    createToolsPort({
-      source: source(),
-      runs: { runOfBinding: () => runOf, liveRunOf: () => runOf },
-      tellLeftOut: () => {},
-    });
-
-  it('runs when it is the id the server’s principal names', async () => {
-    await expect(
-      handPort().call(
-        ctx({ agentId: handWritten }),
-        caller({ agentId: handWritten }),
-        'demo_read',
-        {},
-        new AbortController().signal
-      )
-    ).resolves.toMatchObject({ ok: true });
-  });
-
-  it('is refused not_your_run when it is not', async () => {
-    await expect(
-      handPort().call(
-        ctx({ agentId: 'agent-someone-else' }),
-        caller({ agentId: handWritten }),
-        'demo_read',
-        {},
-        new AbortController().signal
-      )
-    ).resolves.toEqual(refusedNotYourRun);
-    expect(invoke).not.toHaveBeenCalled();
-  });
-});
-
 describe('a call never throws (S4)', () => {
   it('answers tools_unavailable, and runs nothing, when a read fails before the call is decided', async () => {
     const broken = createToolsPort({

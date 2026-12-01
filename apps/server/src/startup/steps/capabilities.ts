@@ -8,7 +8,6 @@
  * @module startup/steps/capabilities
  */
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
-import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
@@ -42,6 +41,7 @@ import {
 import {
   startConnectorRuntimeMcpListener,
   agentRuntimeCallerFacts,
+  createAgentRuntimeMcpServer,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principals.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
@@ -487,7 +487,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
           ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
-        return agentToolsServer(db, refs.capabilityRegistry!, principal, identity, hidden);
+        return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);
       },
     });
     for (const runtime of runtimeRegistry.listRuntimes()) {

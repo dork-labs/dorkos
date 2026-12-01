@@ -44,8 +44,10 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { env } from '../../../../env.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
-import { agentRuntimeCallerFacts } from '../../../runtimes/connector-mcp/agent-runtime-server.js';
-import { agentToolsTestServer } from '../../../runtimes/connector-mcp/__tests__/agent-tools-test-server.js';
+import {
+  agentRuntimeCallerFacts,
+  createAgentRuntimeMcpServer,
+} from '../../../runtimes/connector-mcp/agent-runtime-server.js';
 import { inSessionCallerFacts } from '../../../runtimes/agent-facts.js';
 import { createExternalMcpServer, externalMcpCallerFacts } from '../../mcp-server.js';
 import { generateOpenAPISpec } from '../../openapi-registry.js';
@@ -302,7 +304,7 @@ describe('the tool lists a member is shown', () => {
 
   it("the runtime listener's calls carry agentRuntimeCallerFacts", async () => {
     const seen: CapabilityInvocationContext[] = [];
-    const server = await agentToolsTestServer(probeRegistry(seen), PRINCIPAL, IDENTITY);
+    const server = createAgentRuntimeMcpServer(probeRegistry(seen), PRINCIPAL, IDENTITY);
     expect(await contextOfCall(server, seen)).toMatchObject(
       agentRuntimeCallerFacts(PRINCIPAL, IDENTITY)
     );
