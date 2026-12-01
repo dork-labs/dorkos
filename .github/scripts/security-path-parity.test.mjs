@@ -205,6 +205,9 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
+  ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
+  ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {
