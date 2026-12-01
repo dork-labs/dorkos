@@ -80,6 +80,7 @@ for path in \
   packages/connector-providers/src/connector-schemas.ts \
   packages/connector-providers/package.json \
   packages/cli/scripts/build.ts \
+  apps/server/src/services/runs/recovery/continue-after-restart.ts \
   pnpm-lock.yaml \
   pnpm-workspace.yaml \
   scripts/sweep-ephemeral-docker.sh \
@@ -130,6 +131,8 @@ for path in \
   packages/cli/scripts/test-community-deploy-live.ts \
   packages/cli/package.json \
   packages/cli/scripts/build.tsx \
+  apps/server/src/services/runs/recoveryx/a.ts \
+  apps/server/src/services/runs/turn-port.ts \
   apps/site/src/app/community/page.tsx \
   docs/guides/community.mdx \
   specs/community-server/02-specification.md \
