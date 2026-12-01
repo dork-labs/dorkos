@@ -27,7 +27,7 @@ const publish = jobs.publish ?? '';
 
 describe('release-publish.yml gates npm on release-gate.sh', () => {
   it('reads the job graph (a silent no-op would pass everything)', () => {
-    expect(Object.keys(jobs)).toEqual(['prove', 'prepare', 'gate', 'smoke', 'publish']);
+    expect(Object.keys(jobs)).toEqual(['prove', 'prepare', 'gate', 'smoke', 'publish', 'record']);
   });
 
   it('runs gate after prove and prepare, on main only, and publish only after gate', () => {

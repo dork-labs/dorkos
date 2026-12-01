@@ -39,6 +39,16 @@ const check: ShellChecker = async (command, where, reads) => {
 
 let root: string;
 let roots: ShellGuardRoots;
+
+/** A `PreToolUse` input for one shell command, started in the turn's folder. */
+const shellCall = (command: unknown, id = 'toolu_1') =>
+  ({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Bash',
+    tool_input: { command },
+    tool_use_id: id,
+    cwd: roots.cwd,
+  }) as unknown as HookInput;
 let agent: string;
 let other: string;
 
@@ -652,16 +662,9 @@ describe('a command too big to read (Security, #3487)', () => {
         recordRefusal,
         log,
       });
-      const result = await hook(
-        {
-          hook_event_name: 'PreToolUse',
-          tool_name: 'Bash',
-          tool_input: { command: 'ls' },
-          tool_use_id: 'toolu_throw',
-        } as unknown as HookInput,
-        undefined,
-        { signal: new AbortController().signal }
-      );
+      const result = await hook(shellCall('ls', 'toolu_throw'), undefined, {
+        signal: new AbortController().signal,
+      });
       expect(JSON.stringify(result)).toContain(SHELL_UNREADABLE_DENY_REASON);
       expect(JSON.stringify(result)).toContain('"permissionDecision":"deny"');
       expect(recordRefusal).toHaveBeenCalledOnce();
@@ -680,16 +683,9 @@ describe('a command too big to read (Security, #3487)', () => {
       log: { info: () => {}, warn: () => {} },
     });
     const command = `${nestedFor(6, 30)}; echo hi > ${LOOP_WORD(6)}`;
-    const result = await hook(
-      {
-        hook_event_name: 'PreToolUse',
-        tool_name: 'Bash',
-        tool_input: { command },
-        tool_use_id: 'toolu_big',
-      } as unknown as HookInput,
-      undefined,
-      { signal: new AbortController().signal }
-    );
+    const result = await hook(shellCall(command, 'toolu_big'), undefined, {
+      signal: new AbortController().signal,
+    });
     expect(JSON.stringify(result)).toContain(SHELL_UNREADABLE_DENY_REASON);
     expect(recordRefusal).toHaveBeenCalledOnce();
   });
@@ -1316,13 +1312,7 @@ describe('a command on the line after a heredoc is read on its own', () => {
 describe('createShellPathGuardHook', () => {
   const log = { info: () => {}, warn: () => {} };
   const signal = { signal: new AbortController().signal };
-  const call = (command: unknown) =>
-    ({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'Bash',
-      tool_input: { command },
-      tool_use_id: 'toolu_1',
-    }) as unknown as HookInput;
+  const call = (command: unknown) => shellCall(command);
   const decisionOf = (result: unknown) =>
     (result as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput
       ?.permissionDecision;

@@ -130,7 +130,6 @@ function recordStarted(store: RunStore, fact: Extract<RunFact, { kind: 'started'
     store.move(run, 'started', {
       runtime: fact.runtime,
       runtimeTurnRef: fact.runtimeTurnRef,
-      turnBindingId: fact.turnBindingId ?? null,
       ...(fact.warnings?.length ? { warningsJson: JSON.stringify(fact.warnings) } : {}),
       startedAt: store.stamp(),
       ...store.lease(),
@@ -462,7 +461,6 @@ function dispatcherFeed(
           startedAt: null,
           deliveredAt: null,
           runtimeTurnRef: null,
-          turnBindingId: null,
           ownerEpoch: null,
           leaseUntil: null,
           waitingOnPerson: false,

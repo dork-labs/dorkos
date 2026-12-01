@@ -62,6 +62,7 @@ import { extensionPersonDomain } from '../../extensions/http-capabilities/extens
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
+import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
@@ -368,8 +369,10 @@ export function composeDorkOsCapabilityRegistry(
   // Where remote access stands, on every server as the hand route was (DOR-4978).
   domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
   // A person stops a chat or one of its tasks, and reads its queue, and a window's own reads
-  // and report (DOR-4978); still starting until the session routes wire them.
+  // and report (DOR-4978); still starting until the session routes wire them. And where a
+  // chat that ran out of usage could continue, a person's read on every server (DOR-4978).
   domains.push(turnControlDomain, chatWindowDomain);
+  if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // The DorkOS account's reads and doors, on every server as the hand routes were (DOR-4978).
   domains.push(cloudReadDomain, cloudAccountDomain, spendingReadDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
@@ -508,6 +511,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createRemoteAccessReadDomain(readRemoteAccessReport),
     turnControlDomain,
     chatWindowDomain,
+    continueOptionsDomain,
     cloudReadDomain,
     cloudAccountDomain,
     spendingReadDomain,
@@ -541,6 +545,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
+    continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
