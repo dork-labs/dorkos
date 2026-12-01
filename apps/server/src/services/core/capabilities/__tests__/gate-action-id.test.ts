@@ -35,6 +35,7 @@ import { relaySettingsAgentToolsDomain } from '../../../relay/agent-tools/relay-
 import { relayTraceAgentToolsDomain } from '../../../relay/agent-tools/trace-capabilities.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
+import { chatStartSpinOffToolsDomain } from '../../operator/agent-tools/start-spin-off-capability.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -108,6 +109,7 @@ describe('term 1: a closed list', () => {
       'binding_create',
       'binding_delete',
       'binding_list_sessions',
+      'session_start',
     ]);
     expect(Object.isFrozen(LEGACY_GATE_ACTION_IDS)).toBe(true);
   });
@@ -115,12 +117,12 @@ describe('term 1: a closed list', () => {
   it('refuses an id off the list', () => {
     expect(() =>
       composeRegistry(
-        [{ name: 'probe', capabilities: [gated('session_start', 'session_start')] }],
+        [{ name: 'probe', capabilities: [gated('not_a_hand_tool', 'not_a_hand_tool')] }],
         {
           logger: noopLogger,
         }
       )
-    ).toThrow(/may not be gated as "session_start"/);
+    ).toThrow(/may not be gated as "not_a_hand_tool"/);
   });
 
   it('refuses an id that is not the capability’s own tool name', () => {
@@ -159,6 +161,7 @@ describe('term 1: a closed list', () => {
       ...agentsCreateAgentToolsDomain.capabilities,
       ...extensionBuilderToolsDomain.capabilities,
       ...relayMessageAgentToolsDomain.capabilities,
+      ...chatStartSpinOffToolsDomain.capabilities,
     ];
     expect(moved.map((c) => [c.id, c.gateActionId])).toEqual([
       ['tasks.list_tasks', 'tasks_list'],
@@ -199,6 +202,7 @@ describe('term 1: a closed list', () => {
       ['relay.create_binding', 'binding_create'],
       ['relay.delete_binding', 'binding_delete'],
       ['relay.list_binding_chats', 'binding_list_sessions'],
+      ['chat.start_spin_off', 'session_start'],
     ]);
   });
 });

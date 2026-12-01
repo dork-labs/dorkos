@@ -117,7 +117,7 @@ export function createDeviceMethods(baseUrl: string) {
       }
     },
     async finishAddingPasskey(response: unknown): Promise<{ id: string; host: string }> {
-      return (await api.call('ownerFactors.finishPasskeys', { body: { response } })) as {
+      return (await api.call('ownerFactors.add_passkey', { body: { response } })) as {
         id: string;
         host: string;
       };
@@ -130,7 +130,7 @@ export function createDeviceMethods(baseUrl: string) {
       try {
         const pending = await fetchJSON<PendingAuthenticator>(
           baseUrl,
-          '/owner-factors/authenticator/start',
+          '/owner-factors/authenticator-setups',
           {
             method: 'POST',
             body: JSON.stringify(passkey === undefined ? { label } : { label, passkey }),
@@ -144,7 +144,9 @@ export function createDeviceMethods(baseUrl: string) {
       }
     },
     async confirmAuthenticator(id: string, code: string): Promise<{ id: string }> {
-      return (await api.call('ownerFactors.confirmAuthenticator', { body: { id, code } })) as {
+      return (await api.call('ownerFactors.add_authenticator', {
+        body: { setupId: id, code },
+      })) as {
         id: string;
       };
     },

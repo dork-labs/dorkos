@@ -102,7 +102,6 @@
     "system-methods.ts#prepareReset": "POST /admin/reset/prepare",
     "system-methods.ts#resetAllData": "POST /admin/reset",
     "system-methods.ts#restartServer": "POST /admin/restart",
-    "system-methods.ts#setDefaultAgent": "PUT /config/agents/defaultAgent",
     "system-methods.ts#setDoeInference": "PUT /runtimes/doe/inference",
     "system-methods.ts#stopTunnel": "DELETE /tunnel",
     "workspace-methods.ts#resolveWorkspace": "GET /workspaces/resolve"
@@ -112,7 +111,7 @@
     "community-methods.ts#startCommunityConnection": "communityConnections.create: the API document leaves out its body",
     "connector-methods.ts#cancelHeldConnectorAction": "connectors.cancelHolds: sends a `{}` body the document does not describe",
     "device-methods.ts#removeOwnerFactor": "ownerFactors.delete: the API document gives this delete no body, and it sends one",
-    "device-methods.ts#startAddingAuthenticator": "ownerFactors.startAuthenticator: the API document leaves out its `passkey` field",
+    "device-methods.ts#startAddingAuthenticator": "ownerFactors.start_authenticator_setup: the API document leaves out its `passkey` field",
     "device-methods.ts#startAddingPasskey": "ownerFactors.createPasskeysOptions: the API document leaves out its `passkey` field",
     "mcp-methods.ts#getAgentBrowserPreset": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.browser_preset`)",
     "mcp-methods.ts#pollMcpSignin": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.poll_signin`)",

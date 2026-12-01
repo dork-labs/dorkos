@@ -285,8 +285,8 @@ export function createRoomCore(
     maxConcurrentTurnsPerAgent: deps.maxConcurrentTurnsPerAgent,
     writer: {
       post: (roomId, input) => writeBack.post(roomId, input),
-      postNotice: (roomId, body, cascade, replyTo) =>
-        writeBack.postNotice(roomId, body, cascade, replyTo),
+      postNotice: (roomId, body, cascade, replyTo, sourceKey) =>
+        writeBack.postNotice(roomId, body, cascade, replyTo, sourceKey),
     },
     publishPresence: (roomId, authorId, presence) =>
       writeBack.publishPresence(roomId, authorId, presence),

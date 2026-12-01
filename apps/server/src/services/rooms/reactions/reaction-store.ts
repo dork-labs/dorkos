@@ -26,6 +26,7 @@ import {
   sql,
   count,
   type Db,
+  type DbTransaction,
 } from '@dorkos/db';
 import {
   REACTION_FREQUENTS_COUNT,
@@ -73,9 +74,15 @@ export class ReactionStore {
    * @param createdAt - When it landed, ISO 8601. Unused when this removes one,
    *   and unused when `on: true` finds the reaction already there.
    * @param on - The state to land in. Omit to flip.
+   * @param landed - Runs in the same write when the reaction is now ON: a turn's saved answer.
    * @returns `true` when the reaction is now ON, `false` when it is off.
    */
-  set(key: ReactionKey, createdAt: string, on?: boolean): boolean {
+  set(
+    key: ReactionKey,
+    createdAt: string,
+    on?: boolean,
+    landed?: (tx: DbTransaction) => void
+  ): boolean {
     return this.db.transaction(
       (tx) => {
         if (on === true) {
@@ -83,6 +90,7 @@ export class ReactionStore {
             .values({ ...key, createdAt })
             .onConflictDoNothing()
             .run();
+          landed?.(tx);
           return true;
         }
         const removed = tx
@@ -100,6 +108,7 @@ export class ReactionStore {
         tx.insert(roomEntryReactions)
           .values({ ...key, createdAt })
           .run();
+        landed?.(tx);
         return true;
       },
       { behavior: 'immediate' }

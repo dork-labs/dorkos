@@ -57,19 +57,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { codeOnly } from '../../../../../../../scripts/lib/code-only.mjs';
+import { IDENTITY_PROTECTED_EFFECTS, type ProtectedEffect } from './bypass-identity.js';
 
 /** `apps/server/src`, resolved from this file rather than from the cwd. */
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-
-/** One protected effect and the production modules allowed to reach it. */
-interface ProtectedEffect {
-  /** What the guard protects, in one line, for the failure message. */
-  what: string;
-  /** The call expression as it is written in source. */
-  call: string;
-  /** Paths relative to `apps/server/src`, each with why it is allowed. */
-  allowed: Record<string, string>;
-}
 
 const PROTECTED_EFFECTS: ProtectedEffect[] = [
   {
@@ -146,7 +137,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'startup/marketplace.ts':
         'the dev-link approvals writer: records what a person approved on the link card for a linked folder, behind the link flow (logConfigWrite: "linking a folder"). Moved out of index.ts unchanged (DOR-2821)',
       'routes/config.ts':
-        'PUT /agents/defaultAgent — a name, not a posture, and the operator-only paths on this router go through the guarded step instead (logConfigWrite: "the default-agent route")',
+        'writeDefaultAgent, behind `config.set_default_agent` on PUT /agents/defaultAgent (DOR-4978) — a name, not a posture, and the operator-only paths on this router go through the guarded step instead (logConfigWrite: "the default-agent route")',
       'routes/tunnel.ts':
         'start/stop — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here; stop runs neither on purpose, because stopping only narrows exposure (DOR-1738)',
       'routes/remote-access.ts':
@@ -416,22 +407,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'sourceManager.setEnabled(',
     allowed: {},
   },
-  {
-    what: "records that an account on another platform IS the operator, which makes DorkOS read that account's messages as the operator's own words and stop notifying anybody about them",
-    // Listed the day it landed rather than the day somebody adds a second
-    // caller, which is what this file's own prose asks for (DOR-1778). The
-    // damage a second, ungated caller would do is quiet by construction: a
-    // claim pointed at a real collaborator silences every DM and every mention
-    // that person raises, and the only symptom is messages that never arrive.
-    // Nothing agent-reachable may ever reach it.
-    call: 'linkToOwner(',
-    allowed: {
-      'routes/profile.ts':
-        'POST /api/profile/identities/:authorId — refuses an agent for being a machine, and a second person for not owning the install, before it reads an author id',
-      'services/rooms/author-registry.ts':
-        'the definition itself, which additionally refuses any row that is not a `platform:` one, so an agent\u2019s row cannot be claimed even by the owner',
-    },
-  },
+  ...IDENTITY_PROTECTED_EFFECTS,
   {
     what: 'runs the tier gate for a caller that performs the effect itself, instead of via registry.invoke',
     call: 'authorizeCapability(',

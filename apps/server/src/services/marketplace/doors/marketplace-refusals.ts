@@ -1,7 +1,7 @@
 /**
- * How the marketplace's reads refuse over HTTP once the capability mount
- * serves them (DOR-4978): the codes and sentences the hand routes answered
- * with.
+ * How the marketplace's reads and bookkeeping doors refuse over HTTP once the
+ * capability mount serves them (DOR-4978): the codes and sentences the hand
+ * routes answered with.
  *
  * A capability refuses with a `CapabilityToolError`, whose problem comes from
  * a fixed table (`routes/capability-refusals.ts`, ADR 261123-170831), never the
@@ -58,6 +58,27 @@ export const MARKETPLACE_TOOL_REFUSALS = {
   MARKETPLACE_DEV_LINKS_UNLISTED: {
     code: 'internal_error',
     detail: "Couldn't list dev links. Try again.",
+  },
+  // The bookkeeping doors (`marketplace-door-capabilities.ts`), as their hand routes said them.
+  MARKETPLACE_CACHE_NOT_CLEARED: {
+    code: 'internal_error',
+    detail: "Couldn't clear the package cache. Try again.",
+  },
+  MARKETPLACE_CACHE_INSTALLS_UNREADABLE: {
+    code: 'temporarily_unavailable',
+    detail: "Nothing was removed. Some installs couldn't be read; the server log names them.",
+  },
+  MARKETPLACE_CACHE_NOT_PRUNED: {
+    code: 'internal_error',
+    detail: "Couldn't clean up the package cache. Try again.",
+  },
+  MARKETPLACE_NOTHING_TO_REVIEW: {
+    code: 'conflict',
+    detail: 'This package has nothing to review right now.',
+  },
+  MARKETPLACE_CARD_NOT_RAISED: {
+    code: 'internal_error',
+    detail: "Couldn't raise the approval card. Try again.",
   },
   MARKETPLACE_PROJECT_PATH_REPEATED: {
     code: 'invalid_request',

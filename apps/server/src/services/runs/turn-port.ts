@@ -415,8 +415,10 @@ export class SpaceTurnPort {
    * A run that has not begun is taken back and cancelled (`stopped`). A run
    * whose turn is running has the request written on it before its computer
    * is asked, and the receipt after, so a crash in between still shows it was
-   * asked (§4.4). A launch under way has no turn to stop yet: nothing is
-   * asked, and the caller asks again once the run has `started`.
+   * asked (§4.4). A launch under way has no turn to stop yet: the request is
+   * written on it (DOR-5566), so a run put back in line from `starting` is never
+   * built again, but the computer is not asked, and the caller asks again once
+   * the run has `started`.
    *
    * @param runId - The run.
    * @param by - Who asked, as a `dork:` reference, when known.
@@ -431,7 +433,7 @@ export class SpaceTurnPort {
       ...(by !== undefined ? { by } : {}),
     });
     const computer = this.deps.computer?.();
-    if (request?.runId !== runId || !computer) return undefined;
+    if (request?.runId !== runId || !computer || run.status === 'starting') return undefined;
     const receipt = await computer.stop(runId);
     if (receipt) writeStopReceipt(this.deps.runs, request, receipt);
     return receipt;

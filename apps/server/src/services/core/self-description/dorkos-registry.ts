@@ -34,6 +34,8 @@ import { operatorDomain } from '../operator/operator-capabilities.js';
 import { operatorActivityDomain } from '../../activity/activity-capability.js';
 import { marketplaceDomain } from '../../marketplace-mcp/marketplace-capabilities.js';
 import { marketplaceReadsDomain } from '../../marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../marketplace/doors/marketplace-door-capabilities.js';
+import { defaultAgentDomain } from '../config/default-agent/default-agent-capability.js';
 import { connectorDomain } from '../../connectors/connector-capabilities.js';
 import { connectorExecutionDomain } from '../../connectors/execution/execution-capabilities.js';
 import { connectorHoldDomain } from '../../connectors/execution/hold-capabilities.js';
@@ -63,6 +65,8 @@ import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
+import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
+import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../session/claims/program-claim-service.js';
@@ -80,6 +84,7 @@ import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
+import { chatStartSpinOffToolsDomain } from '../operator/agent-tools/start-spin-off-capability.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -224,8 +229,11 @@ export function composeDorkOsCapabilityRegistry(
   // The feed is on every server; `operatorDomain` carries it when it starts.
   if (deps.operatorDeps) domains.push(operatorDomain);
   else if (deps.activityDeps) domains.push(operatorActivityDomain);
-  // The tools, and the reads on `/api/marketplace/*` over the same services (DOR-4978).
-  if (deps.marketplaceDeps) domains.push(marketplaceDomain, marketplaceReadsDomain);
+  // The tools, and the reads and bookkeeping doors on `/api/marketplace/*` over the same
+  // services (DOR-4978).
+  if (deps.marketplaceDeps) {
+    domains.push(marketplaceDomain, marketplaceReadsDomain, marketplaceDoorsDomain);
+  }
   if (deps.connectorDeps) domains.push(connectorDomain);
   if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
@@ -252,6 +260,9 @@ export function composeDorkOsCapabilityRegistry(
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   if (deps.pushDoorDeps) domains.push(pushDoorDomain);
+  // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
+  if (deps.profileDoorDeps) domains.push(profileDoorDomain);
+  if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
@@ -334,6 +345,8 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the relay messaging and chat route tools, each listed and run
   // only while the service it needs runs (`requires`).
   domains.push(relayMessageAgentToolsDomain);
+  // Unconditional too (C9b): `session_start`, which refuses with nothing wired.
+  domains.push(chatStartSpinOffToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -358,6 +371,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   // Closing a terminal, where the hand route answered (DOR-4978).
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
+  // The default agent, on every server as its hand route was (DOR-4978).
+  if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
   // A project's agent-file sharing, wherever the harness routes are mounted (DOR-4978).
@@ -419,8 +434,10 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,
+    chatStartSpinOffToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
+    marketplaceDoorsDomain,
     connectorDomain,
     connectorExecutionDomain,
     connectorHoldDomain,
@@ -435,6 +452,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionListDomain,
     notificationReadDomain,
     pushDoorDomain,
+    profileDoorDomain,
+    readStateDoorDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
     claimFeedDomain,
@@ -484,6 +503,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     diffDomain,
     workspacesDomain,
     filesDomain,
+    defaultAgentDomain,
     templatesDomain,
     harnessStatusDomain,
     shapeListDomain,
@@ -495,6 +515,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     logger: noopLogger,
     operatorDeps: {} as CapabilityDeps['operatorDeps'],
     marketplaceDeps: {} as CapabilityDeps['marketplaceDeps'],
+    defaultAgentDeps: {} as CapabilityDeps['defaultAgentDeps'],
     connectorDeps: {} as CapabilityDeps['connectorDeps'],
     connectorExecutionDeps: {} as CapabilityDeps['connectorExecutionDeps'],
     mcpDeps: {} as CapabilityDeps['mcpDeps'],
@@ -509,6 +530,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
+    profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
+    readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],

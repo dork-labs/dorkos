@@ -66,6 +66,19 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
   ['extensions.follow_folder', 'handler-rules'],
   ['workspaces.read_ports', 'handler-rules'],
+  // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
+  // handlers keep no rule, each acting on the caller's room author.
+  ['profile.update', 'handler-rules'],
+  ['profile.remove_photo', 'handler-rules'],
+  ['profile.link_identity', 'handler-rules'],
+  ['profile.unlink_identity', 'handler-rules'],
+  ['read-cursors.advance', 'handler-rules'],
+  // Wi-Fi batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['marketplace.clear_cache', 'handler-rules'],
+  ['marketplace.prune_cache', 'handler-rules'],
+  ['marketplace.review_held_back', 'handler-rules'],
+  ['marketplace.check_files', 'handler-rules'],
+  ['config.set_default_agent', 'handler-rules'],
 ]);
 
 /**

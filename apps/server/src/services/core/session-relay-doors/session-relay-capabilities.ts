@@ -14,7 +14,7 @@
  *   and dates only. A person's only, and only at this computer.
  * - `session-relay.pause`, `session-relay.end_presence` and
  *   `session-relay.unlink`: `POST /pause`, `POST /presence/end` and
- *   `DELETE /link`. They only narrow access, so they ask no password. A
+ *   `DELETE /hub-link`. They only narrow access, so they ask no password. A
  *   person's only, behind the owner bar (`context.request.frontDoorOwner`): the
  *   owner at this computer or on their own encrypted connection, never Wi-Fi
  *   or the relay.
@@ -363,7 +363,7 @@ export const sessionRelayDomain: CapabilityDomain = {
       areaNote: PERSON_NOTE,
       input: z.object({}),
       output: SessionRelayStatusSchema,
-      surfaces: { http: door('delete', '/link') },
+      surfaces: { http: door('delete', '/hub-link') },
       invoke: async (deps, _input, context) => {
         const relay = liveDepsOf(deps);
         assertOwnerHere(context);

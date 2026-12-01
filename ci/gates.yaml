@@ -128,6 +128,8 @@ gates:
   - id: wf.claude-code-review.review
     source: .github/workflows/claude-code-review.yml
     purpose: Automated Claude review of a PR against REVIEW.md; its Security lens feeds security-verdict and so pr-gates, and review-redispatch re-requests the review up to three times per head SHA.
+    outside_account: The Claude subscription behind CLAUDE_CODE_OAUTH_TOKEN; when its usage limit is spent the review cannot run.
+    second_path: In the same run, the review runs again on CLAUDE_CODE_OAUTH_TOKEN_FALLBACK (a sign-in from a different account), else on the opt-in CLAUDE_REVIEW_API_KEY, when the first run ends on a usage limit (DOR-5189). Dormant until the operator adds one; with both out the check stays red and the PR is told when the limit resets.
 
   # --- claude.yml ---
   - id: wf.claude.claude
@@ -289,6 +291,11 @@ gates:
     source: .github/workflows/queue-repeat-guard.yml
     purpose: Seconds after every merge-queue entry (when its changelog-fragment-check finishes), runs from main and takes a PR back out when its head already failed the same required check in two queue builds, and tells the author once.
 
+  # --- queue-supersede.yml ---
+  - id: wf.queue-supersede.sweep
+    source: .github/workflows/queue-supersede.yml
+    purpose: Never gates a merge. About a minute after every merge-queue build starts, runs from main and cancels test, browser-test and typecheck queue runs whose build GitHub already threw away (no branch points at their commit and it is not on main), so dead builds stop using runners (DOR-5579).
+
   # --- queue-reentry.yml ---
   - id: wf.queue-reentry.sweep
     source: .github/workflows/queue-reentry.yml
@@ -314,13 +321,18 @@ gates:
   # --- rolling-bisect.yml ---
   - id: wf.rolling-bisect.next
     source: .github/workflows/rolling-bisect.yml
-    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the last green run by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges (DOR-5122).
+    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges (DOR-5122).
   - id: wf.rolling-bisect.report
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).
   - id: wf.rolling-bisect.revert
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Opens a revert PR for the bisected merge through auto-revert.sh's revert path, only while the AUTO_REVERT repo variable is on (DOR-5122).
+
+  # --- main-red-alarm.yml ---
+  - id: wf.main-red-alarm.poll
+    source: .github/workflows/main-red-alarm.yml
+    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
 
   # --- daily-sweep.yml ---
   - id: wf.daily-sweep.due
@@ -345,7 +357,7 @@ gates:
     purpose: Never gates a merge. Cuts release/vX.Y.Z at P and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green, only while DAILY_RELEASE_LIVE is on (DOR-5123).
+    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main (a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
   - id: wf.daily-release.slot-done
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Uploads the day's timed-slot artifact once a slot run's plan and chosen step finished, so no later cron or backstop run repeats the day's slot.
@@ -368,6 +380,8 @@ gates:
   - id: wf.pr-gates.pr-gates
     source: .github/workflows/pr-gates.yml
     purpose: Fails while the head lacks Security's sign-off, so auto-merge waits for it (DOR-5107, DOR-5119). Security's sign-off is a signed review marker or the cloud verdict (a comment whose signature verifies against main's ci/security/allowed_signers for this head, or a passing security-verdict). QA and design labels are notes for the daily sweep, not gates.
+    outside_account: The cloud verdict comes from the Claude review, which runs on the subscription behind CLAUDE_CODE_OAUTH_TOKEN (wf.claude-code-review.review).
+    second_path: The review's second credential, CLAUDE_CODE_OAUTH_TOKEN_FALLBACK or the opt-in CLAUDE_REVIEW_API_KEY, tried in the same run (DOR-5189), so the cloud verdict needs no person. Security's signed marker stays an exception path, not the second path.
 
   # --- hold-reason.yml ---
   - id: wf.hold-reason.hold-reason

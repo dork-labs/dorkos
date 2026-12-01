@@ -23,7 +23,8 @@ describe('person viewer projection boundary', () => {
       );
     }
     const handRegistered = Object.keys(MCP_TOOL_TIERS);
-    expect(handRegistered.length).toBeGreaterThan(0);
+    // No hand tool is left (C9b).
+    expect(handRegistered).toEqual([]);
     expect(handRegistered.filter((name) => viewerSurface.test(name))).toEqual([]);
   });
 });

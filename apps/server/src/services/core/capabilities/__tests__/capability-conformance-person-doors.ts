@@ -10,7 +10,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
  * crash-report intake, the port check, closing a terminal, a project's
- * agent-file status and an empty claim feed.
+ * agent-file status, an empty claim feed, and the profile and read-state doors,
+ * which refuse any call with no room author before these run.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -29,6 +30,8 @@ export const conformancePersonDoorDeps: Pick<
   | 'terminalCloseDeps'
   | 'harnessStatusDeps'
   | 'claimFeedDeps'
+  | 'profileDoorDeps'
+  | 'readStateDoorDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -95,6 +98,10 @@ export const conformancePersonDoorDeps: Pick<
       block: () => undefined,
     },
   },
+  // `/api/profile` and `PUT /api/read-cursors`: no room author off the REST path, so each
+  // call is refused before any of these run (DOR-4978).
+  profileDoorDeps: {} as NonNullable<CapabilityDeps['profileDoorDeps']>,
+  readStateDoorDeps: {} as NonNullable<CapabilityDeps['readStateDoorDeps']>,
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.

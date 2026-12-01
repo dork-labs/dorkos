@@ -35,7 +35,7 @@ describe('createHubMethods', () => {
       [
         () => methods.linkSessionRelay({ linkCode: 'ABC@hub.example' }),
         {
-          url: '/api/session-relay/link',
+          url: '/api/session-relay/hub-link',
           method: 'POST',
           body: '{"linkCode":"ABC@hub.example"}',
         },
@@ -58,7 +58,7 @@ describe('createHubMethods', () => {
       ],
       [
         () => methods.unlinkSessionRelay(),
-        { url: '/api/session-relay/link', method: 'DELETE', body: undefined },
+        { url: '/api/session-relay/hub-link', method: 'DELETE', body: undefined },
       ],
       [
         () => methods.getSessionRelayPresence(),
@@ -74,7 +74,7 @@ describe('createHubMethods', () => {
       ],
       [
         () => methods.startSessionRelayPasskey({ label: 'Phone' }),
-        { url: '/api/session-relay/passkeys/start', method: 'POST', body: '{"label":"Phone"}' },
+        { url: '/api/session-relay/passkeys/options', method: 'POST', body: '{"label":"Phone"}' },
       ],
       [
         () => methods.removeSessionRelayPasskey('k/1', 'pw'),

@@ -32,7 +32,9 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createDb, runMigrations, user, type Db } from '@dorkos/db';
 import roomRoutes from '../rooms.js';
-import readCursorRoutes from '../read-cursors.js';
+import readCursorRoutes, { readStateDoorDeps } from '../read-cursors.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { mountBetterAuth } from '../../http/better-auth.js';
@@ -57,6 +59,8 @@ function buildApp(): RequestListener {
       // is the one write path onto read state, and this test's whole subject is
       // that the SAME author id carries across it and `/api/rooms` alike.
       { path: '/api/read-cursors', routes: readCursorRoutes },
+      // Moving a cursor is `read-cursors.advance` on the mount (DOR-4978).
+      capabilityGroup(readStateDoorDomain, { readStateDoorDeps }),
     ],
     {
       beforeBodyParsing: (early) => mountBetterAuth(early, { auth: getAuth()!, maxAttempts: 1000 }),

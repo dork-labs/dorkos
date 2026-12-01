@@ -7,7 +7,7 @@
  * web and Unlink) are capabilities the mount serves on the same paths
  * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
  *
- * - `POST /link`, `PATCH /level` and `POST /resume`: behind
+ * - `POST /hub-link`, `PATCH /level` and `POST /resume`: behind
  *   {@link requirePersonAtThisComputer}, the owner using the app at this
  *   computer or signed in on an encrypted connection (DOR-3172), so neither
  *   the relay itself nor a plain-`http` Wi-Fi sign-in can link a computer,
@@ -133,7 +133,8 @@ const liveDeps: SessionRelayRouteDeps = {
   clearPin: () => clearRelayPin(undefined, closeSessionRelay),
   closeRelay: closeSessionRelay,
   connected: sessionRelayConnected,
-  link: (input) => linkToHub(input),
+  // The owner's own link is always a computer's; no route reads a role from a request.
+  link: (input) => linkToHub({ ...input, role: 'computer' }),
   suggestedName: defaultComputerName,
   checkPassword: (password) => checkOwnerPassword(password),
   presence: () => sessionRelayPresence().snapshot(),
@@ -220,6 +221,11 @@ const LINK_REFUSALS: Record<SessionRelayLinkRefusal, RelayRefusal> = {
     code: 'temporarily_unavailable',
     status: 502,
     detail: 'Couldn’t check your DorkOS account. Try again.',
+  },
+  'hub-too-old': {
+    code: 'conflict',
+    status: 409,
+    detail: 'Your hub needs a newer DorkOS for this. Update it, then link again.',
   },
 };
 
@@ -311,7 +317,7 @@ export function createSessionRelayRoutes(deps: SessionRelayRouteDeps = liveDeps)
     await next();
   };
 
-  router.post('/link', on, async (c) => {
+  router.post('/hub-link', on, async (c) => {
     const refusal = refusePerson(c);
     if (refusal) return refusal;
     const parsed = SessionRelayLinkBodySchema.safeParse(readJsonBody(c));

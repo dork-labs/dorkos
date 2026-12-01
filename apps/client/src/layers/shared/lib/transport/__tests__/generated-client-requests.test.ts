@@ -288,6 +288,7 @@ const plain: Record<string, () => Promise<unknown>> = {
     system.browseDirectory('/a b', true),
   'GET /api/directory?limit=200': () => system.browseDirectory(undefined, false),
   'GET /api/directory/default': () => system.getDefaultCwd(),
+  'PUT /api/config/agents/defaultAgent {"value":"a"}': () => system.setDefaultAgent('a'),
   'GET /api/files/content?cwd=%2Fr&path=a+b.md': () => system.readFileContent('/r', 'a b.md'),
   'GET /api/diff/baseline?cwd=%2Fr&path=a&sessionId=s1&mode=head': () =>
     system.readDiffBaseline('/r', 'a', 's1', 'head'),

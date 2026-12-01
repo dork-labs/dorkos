@@ -21,6 +21,7 @@ import {
   BINDING_TOOL_NAMES,
   RELAY_MESSAGE_TOOL_NAMES,
 } from '../../services/relay/agent-tools/relay-message-capabilities.js';
+import { START_SPIN_OFF_TOOL_NAMES } from '../../services/core/operator/agent-tools/start-spin-off-capability.js';
 
 /** Tool names hidden from the loopback runtimes until each group's C12 step. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
@@ -44,4 +45,6 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...RELAY_MESSAGE_TOOL_NAMES,
   // The four chat route tools until C12h.
   ...BINDING_TOOL_NAMES,
+  // `session_start` until C12c.
+  ...START_SPIN_OFF_TOOL_NAMES,
 ];

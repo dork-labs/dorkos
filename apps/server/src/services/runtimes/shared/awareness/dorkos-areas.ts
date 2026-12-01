@@ -318,6 +318,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // Closing a terminal (DOR-4978) rides here with no words of its own: it only narrows,
       // and an agent could close one before.
       'terminal.close',
+      // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
+      // own: each refuses every agent.
+      'profile.',
+      'read-cursors.',
       // The app's runtime setup reads (DOR-4978) ride here with no words of their own: each is
       // person-only, so no agent can call one.
       'runtimes.account_usage',
@@ -338,6 +342,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
       // words of their own: no MCP tool, reached through `dorkos call`.
       'cloud.',
+      // The default agent (DOR-4978) rides here too, with no words of its own: no MCP tool,
+      // reached through `dorkos call`.
+      'config.set_default_agent',
     ],
     areas: ['settings', 'permissions'],
   },

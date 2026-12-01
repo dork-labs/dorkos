@@ -50,6 +50,7 @@ import {
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../core/capabilities/mcp-envelope.js';
+import { memberMay } from '../core/member-checks/member-gate.js';
 import { TodoPromiseError, type TodoPromiseService } from './todo-promise-service.js';
 import type { TodoPromiseActor } from './todo-promise-types.js';
 import type { TodoService } from './todo-service.js';
@@ -99,8 +100,8 @@ function promiseKeyOf([at, id]: PageKey): PromisePageKey {
  */
 export interface TodoPromiseOwnerChecks {
   /**
-   * Whether this caller is the person who owns this install. Only the owner sees which chat a
-   * promise was made in (`sourceSessionId`): chats are owner-only everywhere else too.
+   * Whether this caller is the person who owns this install, for the owner's own promise writes.
+   * Which chat a promise was made in is `memberMay`'s `todos.see_promise_source` instead.
    *
    * @param request - What the server worked out about the request.
    */
@@ -327,7 +328,7 @@ export const todoPromiseHttpDomain: CapabilityDomain = {
         const { cursor, limit, ...filter } = input;
         // The owner's rows carry one more field, so the list name says whose
         // view it is; the rows are the same for everyone, so the cursor is plain.
-        const owner = callerIsOwner(promises, context);
+        const owner = memberMay(context, 'todos.see_promise_source');
         const name = `todo-promises:${owner ? 'owner' : 'other'}:${JSON.stringify(filter)}`;
         // Cut in SQL on the reading order, so no promise is ever left out (DOR-4982).
         const after =
