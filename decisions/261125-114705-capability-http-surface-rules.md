@@ -69,7 +69,7 @@ Decided with Security and the architect on DOR-4978. None of the three exists ye
 
 14. **Two more request facts and one request question.** They extend amendment 5's pinned list, and each is still a yes/no answer. The mount works each one out from the gate's facts, freezes it, and never reads it from the input or a header. All three are absent on MCP, in-session and in-process calls, where every answer counts as no.
     - `notAnAgentCaller`: yes when the caller is a person or a program, from `readCallerPrincipal`. It differs from `clearsAgentBar`, which a program does not clear.
-    - `sameSiteRequest`: yes when the browser says the request came from the same site. A handler that kept a cross-site check on its hand route asks it.
+    - `sameSiteRequest`: yes when the browser says the request came from the same site. A handler that kept a cross-site check on its hand route asks it. (Never built: replaced by markedCrossSite, amendment 15.)
     - `isOwnDeviceSession(targetId)`: the handler hands over the id it was asked to act on and gets back whether that is the caller's own device session. The caller's own session id never reaches the handler. The device sign-out handler asks it for its Wi-Fi rule and still reads `frontDoorOwner`, as amendment 10 says.
 
 ## Amendment (2026-12-01, DOR-4440): two request facts for the person bar, `markedCrossSite` and `trustedOrigin`
