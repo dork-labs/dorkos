@@ -35,6 +35,8 @@ describe('gitDataUrl', () => {
     ['another host', 'https://example.com/repos/dork-labs/dorkos/git/refs'],
     ['a scheme-relative host', '//example.com/repos/dork-labs/dorkos/git/refs'],
     ['credentials in the URL', `https://user:pw@api.github.com/repos/${REPO}/git/refs`],
+    ['a query other than recursive=1', `/repos/${REPO}/git/refs?per_page=1&x=y`],
+    ['an encoded slash', `/repos/${REPO}/git/refs%2F..%2F..%2Fpulls`],
   ])('refuses %s', (_why, path) => {
     expect(() => gitDataUrl(path, REPO)).toThrow(/Refused a call outside/);
   });
