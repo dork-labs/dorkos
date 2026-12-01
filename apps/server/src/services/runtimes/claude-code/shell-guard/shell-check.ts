@@ -21,6 +21,7 @@ import {
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { protectedWrites } from './protected-writes.js';
+import { NO_START, startingFolder } from './call-folder.js';
 import {
   commandOf,
   INTERPRETERS,
@@ -380,20 +381,6 @@ function savesBrowserSession(segment: ShellSegment): boolean {
   const rest = words.slice(at + 1).filter((word) => !word.startsWith('-'));
   return rest[0] === 'browser' && (rest[1] === 'login' || rest[1] === 'forget');
 }
-
-/**
- * The folders a command is read from: its own starting folder in place of the turn's. With no
- * folder to start from, a write is read from {@link NO_START}, so a relative target shows.
- */
-function startingFolder(roots: ShellGuardRoots, writes = false): ShellGuardRoots {
-  if (roots.start === null) {
-    return writes ? { ...roots, cwd: path.join(path.parse(roots.cwd).root, NO_START) } : roots;
-  }
-  return roots.start === undefined ? roots : { ...roots, cwd: roots.start };
-}
-
-/** Where a write is read from when the call's folder isn't known: no real folder is named this. */
-const NO_START = '.dorkos-call-folder-not-known';
 
 /** The setup paths below one agent home. */
 const SETUP = new RegExp(
