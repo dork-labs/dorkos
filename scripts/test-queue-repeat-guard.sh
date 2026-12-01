@@ -80,6 +80,7 @@ check "two different checks"               "KEEP no-repeat"              '.queue
 check "old head's ejections do not count"  "KEEP no-repeat"              '.headSince = "2026-10-20T16:30:00Z"'
 check "removals that failed nothing"       "KEEP no-repeat"              '.queueRemovals[1:] |= map(.failedChecks = [] | .reason = "manual")'
 check "non-required check repeats"         "KEEP no-repeat"              '.queueRemovals[1].failedChecks = ["security-gate","test"] | .queueRemovals[2].failedChecks = ["security-gate","typecheck"]'
+check "freeze fails release-window twice"  "KEEP no-repeat"              '.queueRemovals[1:] |= map(.failedChecks = ["release-window"])'
 # requeue-ok counts only when added after the last failed try (17:00 here),
 # so a rebuild of the same try still sees it, and the next failure spends it.
 check "requeue-ok added after last failure" "KEEP requeue-ok"            '.labels += [{"name": "requeue-ok"}] | .requeueOkAt = "2026-10-20T17:30:00Z"'

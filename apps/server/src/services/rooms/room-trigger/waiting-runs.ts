@@ -203,6 +203,11 @@ export async function letGo(
   hold: RoomHold
 ): Promise<BuiltTurn> {
   const { store } = self.deps;
+  // Stop reached this run once (its saved stop request), and it came back in line
+  // since (a turn the runtime opened put it back, or a restart did): it starts nothing.
+  if (run.endingDetail.stopRequests?.some((request) => request.via === 'stop')) {
+    return { kind: 'nothing', why: 'halted' };
+  }
   const room = store.getRoom(hold.roomId);
   if (!room || room.archived || store.getMember(room.id, hold.authorId) === null) {
     logger.info('[rooms] a waiting message never ran: the agent is no longer in the room', {
@@ -230,7 +235,8 @@ export async function letGo(
   if (!chosen) return { kind: 'nothing', why: 'nothing_to_answer' };
   pickSiblings(self, room, run.id);
   self.comingUp.delete(run.id);
-  const claimed = claimPicked(self, collection, chosen, self.line?.get(run.id)?.sessionId ?? seat);
+  const sessionId = self.line?.get(run.id)?.sessionId ?? seat;
+  const claimed = claimPicked(self, collection, chosen, sessionId, run.chainId);
   if (!claimed) return { kind: 'nothing', why: 'refused' };
   const words = deferred<{ input: StartTurnInput; within: <T>(fn: () => T) => T }>();
   const answer = deferred<HandOverNowAnswer>();
@@ -250,7 +256,10 @@ export async function letGo(
     () => 'failed' as const
   );
   void frame.then((outcome) => {
-    self.frames.delete(run.id);
+    // A turn past the room's wait still has its line to decide: its late delivery
+    // holds the run until it has (`deliver.ts`), so the outbox never decides first.
+    const late = self.claimed.get(holdKey(hold))?.dispatchId === claimed.target.dispatchId;
+    if (!late) self.frames.delete(run.id);
     self.letGos.delete(run.id);
     if (outcome !== 'busy') {
       self.settleRun(run.id);
@@ -368,8 +377,9 @@ export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
 
 /**
  * Take back a room's waiting runs, all of its members' or one's (a halt, an
- * archive, a leave), with `why` as their ending detail. A run whose launch is
- * under way is not taken back: its turn is stopped as a running one is.
+ * archive, a leave), with `why` as their ending detail. A run whose frame is
+ * launching it is not returned: a halt or a leave still takes it back while its
+ * turn has not started (`withdraw` cancels only a `queued` run), and its frame ends it.
  *
  * @param self - The dispatcher.
  * @param roomId - The room.
@@ -389,7 +399,13 @@ export function withdrawWaiting(
   for (const waiting of line.waiting()) {
     if (waiting.hold.roomId !== roomId) continue;
     if (authorId !== undefined && waiting.hold.authorId !== authorId) continue;
-    if (self.frames.has(waiting.run.id)) continue;
+    // A run its frame is launching is the frame's to end, but a Stop or a leave still
+    // holds: one whose turn has not started yet is taken back too, or the computer
+    // starts it afterwards (a hand-over accepted after it). Its frame ends its hold.
+    if (self.frames.has(waiting.run.id)) {
+      line.withdraw(waiting.run.id, why);
+      continue;
+    }
     if (line.withdraw(waiting.run.id, why)) taken.push(waiting.hold);
   }
   return taken;

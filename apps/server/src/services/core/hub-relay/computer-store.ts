@@ -11,6 +11,12 @@
  * closes a replaced computer's live connection); nothing reachable over the
  * relay writes here.
  *
+ * **What each computer is** (`role`) is the home's own record, from the link
+ * code it redeemed (spec `space-computer-contract` §4.2, step W2); nothing a
+ * computer sends sets it. A record written before roles (format 1) reads as a
+ * `computer` linked over `https`. Records are always written in the newest
+ * format, which a DorkOS from before it reads as no computers: it fails closed.
+ *
  * One owner-only (`0600`) JSON file in an owner-only (`0700`) folder,
  * `<data folder>/hub-relay/computers.json`, written atomically. The parsed list
  * is kept in memory until this process writes the file or its modification
@@ -25,6 +31,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { RelayPinnedHubKeySchema } from '@dorkos/shared/session-relay';
+import { ComputerRoleSchema, LinkedViaSchema } from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 
@@ -42,8 +49,8 @@ const Base64url32Schema = z
   .length(43)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-/** One linked computer, as stored. */
-export const LinkedComputerSchema = z.strictObject({
+/** A linked computer's record as format 1 wrote it, before roles. */
+const LinkedComputerV1Schema = z.strictObject({
   /** The record's own format, so a later release can read an older one. */
   v: z.literal(1),
   /** The computer's id, as its `hello` names it. */
@@ -65,15 +72,44 @@ export const LinkedComputerSchema = z.strictObject({
   linkedAt: z.string().datetime(),
 });
 
+/** One linked computer, as stored (format 2). */
+export const LinkedComputerSchema = LinkedComputerV1Schema.extend({
+  v: z.literal(2),
+  /** What it is, from the link code it redeemed; never from what it sent. */
+  role: ComputerRoleSchema,
+  /** The pipe it was linked over, from the link code. Only `https` before step W6. */
+  linkedVia: LinkedViaSchema,
+  /**
+   * The id of its computer record, `dork:host:<id>`. Declared here and never
+   * written before step W5, which mints and fills it.
+   */
+  hostId: z.string().min(1).max(128).optional(),
+});
+
 /** See {@link LinkedComputerSchema}. */
 export type LinkedComputer = z.infer<typeof LinkedComputerSchema>;
 
-const FileSchema = z.array(LinkedComputerSchema).max(HUB_RELAY_MAX_COMPUTERS);
+/** Fields only format 2 has; a format 1 record holding one is not upgraded. */
+const V2_ONLY = ['role', 'linkedVia', 'hostId'];
+
+/**
+ * A stored record of either format, read as format 2: a format 1 record is a
+ * `computer` linked over `https`. Upgraded before the strict check, so a
+ * failure still names the field that failed.
+ */
+const StoredComputerSchema = z.preprocess((stored) => {
+  if (typeof stored !== 'object' || stored === null) return stored;
+  const old = stored as Record<string, unknown>;
+  if (old.v !== 1 || V2_ONLY.some((field) => field in old)) return stored;
+  return { ...old, v: 2, role: 'computer', linkedVia: 'https' };
+}, LinkedComputerSchema);
+
+const FileSchema = z.array(StoredComputerSchema).max(HUB_RELAY_MAX_COMPUTERS);
 
 /** What the linking flow hands {@link linkComputer}. */
 export type LinkComputerInput = Pick<
   LinkedComputer,
-  'computerId' | 'secretHash' | 'computerKey' | 'computerName'
+  'computerId' | 'secretHash' | 'computerKey' | 'computerName' | 'role' | 'linkedVia'
 >;
 
 function filePath(dorkHome: string): string {
@@ -171,6 +207,18 @@ async function writeList(
 }
 
 /**
+ * Thrown when a link would change what an already linked computer is: its
+ * role. Nothing is written and no connection is closed; the owner removes the
+ * computer first, then links it again.
+ */
+export class LinkedComputerRoleMismatchError extends Error {
+  constructor() {
+    super('That computer is already linked as something else');
+    this.name = 'LinkedComputerRoleMismatchError';
+  }
+}
+
+/**
  * Thrown when a link names a computer id already linked under another key.
  * Nothing is written and no connection is closed: a fresh link code is not
  * enough to take over a computer the hub already serves.
@@ -186,12 +234,13 @@ export class LinkedComputerKeyMismatchError extends Error {
  * Store a computer's record, or replace the record of one already linked under
  * the same id and the same key (a relink, which rotates its secret). Mints
  * nothing: the caller (step B3) made the secret and hands over only its hash.
- * Refuses a 33rd computer, a secret hash another computer has, and an id
- * already linked under another key ({@link LinkedComputerKeyMismatchError}).
+ * Refuses a 33rd computer, a secret hash another computer has, an id already
+ * linked under another key ({@link LinkedComputerKeyMismatchError}), and a
+ * relink as another role ({@link LinkedComputerRoleMismatchError}).
  * Closes no connection: B3 calls `linkComputer` from this folder's
  * `index.ts`, which does.
  *
- * @param input - The computer's id, secret hash and public key.
+ * @param input - The computer's id, secret hash, public key, and its role and pipe from the code.
  * @param dorkHome - The data folder; defaults to the live one.
  * @returns The stored record, and whether it replaced one.
  */
@@ -200,7 +249,7 @@ export async function storeLinkedComputer(
   dorkHome: string = resolveDorkHome()
 ): Promise<{ record: LinkedComputer; replaced: boolean }> {
   const record = LinkedComputerSchema.parse({
-    v: 1,
+    v: 2,
     ...input,
     linkedAt: new Date().toISOString(),
   });
@@ -210,6 +259,7 @@ export async function storeLinkedComputer(
     if (existing && existing.computerKey !== record.computerKey) {
       throw new LinkedComputerKeyMismatchError();
     }
+    if (existing && existing.role !== record.role) throw new LinkedComputerRoleMismatchError();
     const others = all.filter((c) => c.computerId !== record.computerId);
     if (others.some((c) => c.secretHash === record.secretHash)) {
       throw new Error('That relay secret already belongs to another computer');

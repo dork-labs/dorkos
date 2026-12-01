@@ -31,6 +31,7 @@ import type { DisclosedEffects } from '../../../services/marketplace/preview/dis
 import { createMarketplaceRoutes } from '../../marketplace.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { marketplaceReadsDomain } from '../../../services/marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../../services/marketplace/doors/marketplace-door-capabilities.js';
 import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
 import {
   composeRegistry,
@@ -217,7 +218,6 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
     const routes = createMarketplaceRoutes({
       sourceManager: h.sourceManager,
       cache: h.cache,
-      cacheRetention,
       fetcher: routeFetcher,
       installer: h.installer as unknown as InstallerLike,
       uninstallFlow: h.uninstallFlow as unknown as UninstallFlow,
@@ -230,8 +230,9 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
       consent: h.consent,
       heldBackCards: { approvals: h.approvals, onGranted: vi.fn() },
     });
-    // The reads are served by the capability mount (DOR-4978), over the same services.
-    const reads = capabilityGroup(marketplaceReadsDomain, {
+    // The reads and the bookkeeping doors are served by the capability mount (DOR-4978), over
+    // the same services.
+    const marketplaceDeps = {
       marketplaceDeps: {
         dorkHome: h.dorkHome,
         sourceManager: h.sourceManager,
@@ -242,11 +243,14 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
         updateFlow: h.updateFlow,
         onPluginsChanged: h.onPluginsChanged,
         listAgentScopes: () => h.agentScopes,
+        heldBackCards: { approvals: h.approvals, onGranted: vi.fn() },
         logger: noopLogger,
       } as unknown as MarketplaceMcpDeps,
-    });
+    };
+    const reads = capabilityGroup(marketplaceReadsDomain, marketplaceDeps);
+    const doors = capabilityGroup(marketplaceDoorsDomain, marketplaceDeps);
     target.mount(
-      honoGroupListener([reads, { path: '/api/marketplace', routes }], {
+      honoGroupListener([reads, doors, { path: '/api/marketplace', routes }], {
         before: async (c, next) => {
           // Stands in for the agent-identity middleware: with no agent
           // header the request is the app's own (DOR-467).

@@ -1,7 +1,6 @@
 /**
  * The release-commit CLI: what it writes to `--out`, that it writes the same
- * bytes every time, and the arguments it refuses (`--commit` above all, which
- * stays unwired until go-live).
+ * bytes every time, and the arguments it refuses. `--commit` has its own file.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -18,7 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COMMIT_NOT_WIRED, NOTHING_TO_RELEASE_EXIT, main } from '../release-commit.ts';
+import { NOTHING_TO_RELEASE_EXIT, main } from '../release-commit.ts';
 import { fixtureRepo, FIXTURE_DATE, FIXTURE_PREVIOUS, type FixtureRepo } from './fixture-repo.ts';
 
 const SCRIPT = fileURLToPath(new URL('../release-commit.ts', import.meta.url));
@@ -147,11 +146,6 @@ describe('release-commit --rollback', () => {
 });
 
 describe('release-commit refusals', () => {
-  it('refuses --commit, which is not wired until go-live', () => {
-    expect(main([...args(path.join(scratch, 'out')), '--commit'])).toBe(2);
-    expect(errors).toEqual([COMMIT_NOT_WIRED]);
-  });
-
   it('needs --repo, --previous and --date, and never defaults the date from the clock', () => {
     expect(main(['--repo', repo.dir, '--previous', FIXTURE_PREVIOUS])).toBe(2);
     expect(errors[0]).toMatch(/--date are all required/);

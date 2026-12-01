@@ -54,11 +54,13 @@ function registerWrite(
   description: string,
   extra: Record<number, Declared> = {},
   body?: z.ZodType,
-  answer: ReturnType<typeof json> = STATUS
+  answer: ReturnType<typeof json> = STATUS,
+  operationId?: string
 ): void {
   registry.registerPath({
     method,
     path: `/api/session-relay${path}`,
+    ...(operationId ? { operationId } : {}),
     tags: TAGS,
     summary,
     description,
@@ -76,7 +78,7 @@ export function registerSessionRelayOpenApi(registry: OpenAPIRegistry): void {
   registerWrite(
     registry,
     'post',
-    '/link',
+    '/hub-link',
     'Link this computer to a hub',
     'Sends a signed link request to the hub the code names (https only, no redirects, 15 s), ' +
       "checks the hub's signed answer, and pins the hub's key. Needs an owner account and the " +
@@ -91,7 +93,9 @@ export function registerSessionRelayOpenApi(registry: OpenAPIRegistry): void {
       ),
       502: problemResponse('The hub could not be reached or verified'),
     },
-    SessionRelayLinkBodySchema
+    SessionRelayLinkBodySchema,
+    STATUS,
+    'sessionRelay.link_hub'
   );
 
   registerWrite(
@@ -127,7 +131,7 @@ function registerPasskeyOpenApi(registry: OpenAPIRegistry): void {
   registerWrite(
     registry,
     'post',
-    '/passkeys/start',
+    '/passkeys/options',
     'Begin adding an approvals passkey',
     'Needs confirmation in the app and a linked computer. Writes a single-use enrol statement ' +
       '(two minutes, one live at a time; a new start replaces it) for the approve page ' +
@@ -146,7 +150,8 @@ function registerPasskeyOpenApi(registry: OpenAPIRegistry): void {
       500: problemResponse('This computer could not write the statement'),
     },
     SessionRelayPasskeyStartBodySchema,
-    json(SessionRelayPasskeyStartSchema, 'The enrol statement and the approve page to open')
+    json(SessionRelayPasskeyStartSchema, 'The enrol statement and the approve page to open'),
+    'sessionRelay.start_passkey_enrolment'
   );
 
   registerWrite(
@@ -155,7 +160,7 @@ function registerPasskeyOpenApi(registry: OpenAPIRegistry): void {
     '/passkeys/finish',
     'Pin the approvals passkey just made',
     'Takes the live enrol statement whether it passes or not. Accepts only the same bytes ' +
-      '`/start` issued, unexpired, and a registration over `SHA-256` of them from the ' +
+      '`/passkeys/options` issued, unexpired, and a registration over `SHA-256` of them from the ' +
       "statement's origin and relying party, with the person verified, signing with ES256, " +
       'EdDSA or RS256, and not already pinned. Sent by the loopback page `GET /relay-passkey`. ' +
       'Needs no session even when this computer asks for a password; instead a direct ' +

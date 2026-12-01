@@ -40,6 +40,7 @@ import {
   RELAY_MESSAGE_TOOL_NAMES,
   relayMessageAgentToolsDomain,
 } from '../relay-message-capabilities.js';
+import { senderIdentityOf } from '../relay-message-tools.js';
 
 const NAMES = [...RELAY_MESSAGE_TOOL_NAMES, ...BINDING_TOOL_NAMES] as const;
 type Name = (typeof NAMES)[number];
@@ -379,6 +380,34 @@ describe('the relay messaging and chat route tools beside one another (D4)', () 
     const unverified = await note({ agentIdentityPresented: true });
     expect(payloadOf(unverified)).toMatchObject({ code: 'NOT_AN_AGENT' });
     expect(deliverOverRelay).not.toHaveBeenCalled();
+  });
+
+  it('an identity presented but not resolved sends as the session, with no agent: nothing goes out', async () => {
+    // The sender falls to the session's own subject, which names no agent.
+    expect(senderIdentityOf(deps(), undefined, '/made-up/elsewhere')).not.toHaveProperty('agentId');
+    const notifyAgentNote = vi.fn();
+    const registry = composeRegistry([relayMessageAgentToolsDomain], {
+      logger: noopLogger,
+      operatorDeps: {
+        ...deps(),
+        relayReach: { ...createRelayToolReach(), notifyAgentNote },
+      } as never,
+      runningServices: () => new Set(['relay', 'chat-connections'] as const),
+    });
+    const result = await invokeCapabilityAsMcpResult(
+      registry,
+      'relay.notify_user',
+      { message: 'hi' },
+      {
+        agentIdentityPresented: true,
+        mcpServer: 'in-session',
+        sessionId: 'ses-a',
+        cwd: '/made-up/elsewhere',
+      }
+    );
+    expect(payloadOf(result)).toMatchObject({ code: 'NOT_AN_AGENT' });
+    expect(relayCore.publish).not.toHaveBeenCalled();
+    expect(notifyAgentNote).not.toHaveBeenCalled();
   });
 
   it('are not offered to Codex, OpenCode or Doe: the loopback listener hides all six', () => {

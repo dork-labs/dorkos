@@ -174,6 +174,7 @@ import * as runTurn from './room-trigger/run-turn.js';
 import * as delivery from './room-trigger/deliver.js';
 import * as aside from './room-trigger/aside.js';
 import * as claims from './room-trigger/claims.js';
+import { connectOutcome } from './room-trigger/outcome.js';
 import * as holds from './room-trigger/holds.js';
 import * as halting from './room-trigger/halt.js';
 import * as reseating from './room-trigger/reseat.js';
@@ -454,9 +455,9 @@ export class RoomTriggerDispatcher {
       started: (_id, run) => waitingRuns.markStarted(this, run),
     });
     const stopWatch = line.watch((run) => waitingRuns.heardRun(this, run));
+    const stopOutcome = connectOutcome(this, line);
     return () => {
-      stopSource();
-      stopWatch();
+      for (const stop of [stopSource, stopWatch, stopOutcome]) stop();
       if (this.line === line) this.line = undefined;
     };
   }
@@ -777,10 +778,11 @@ export class RoomTriggerDispatcher {
   activeTurnHere(
     roomId: string,
     authorId: string
-  ): { entryId: string; sessionId: string | undefined } | undefined {
+  ): { entryId: string; sessionId: string | undefined; chainId?: string } | undefined {
     const claim = this.claimed.get(agentKey(roomId, authorId));
     if (claim === undefined) return undefined;
-    return { entryId: claim.entryId, sessionId: claim.sessionId };
+    const { entryId, sessionId, chainId } = claim;
+    return { entryId, sessionId, ...(chainId !== undefined ? { chainId } : {}) };
   }
 
   /**
@@ -809,11 +811,10 @@ export class RoomTriggerDispatcher {
    *
    * @param roomId - The room the reaction landed in.
    * @param authorId - The agent that put it there.
+   * @param entryId - The message it reacted to.
    */
-  noteDeliberateReaction(roomId: string, authorId: string): void {
-    const claim = this.claimed.get(agentKey(roomId, authorId));
-    if (!claim) return;
-    claim.reactedViaTool = true;
+  noteDeliberateReaction(roomId: string, authorId: string, entryId: string): void {
+    return claims.noteAnswered(this, agentKey(roomId, authorId), 'reaction', entryId);
   }
 
   /**
@@ -854,18 +855,11 @@ export class RoomTriggerDispatcher {
    * @returns A mark to call once the send is accepted, or `undefined` when that
    *   chat holds no room turn.
    */
-  privateAnswerMark(sessionId: string, agentPath: string): (() => void) | undefined {
-    let key = [...this.claimed].find(([, held]) => held.sessionId === sessionId)?.[0];
-    if (key === undefined) {
-      const seat = this.deps.store.sessionLedger.bindingForSession(sessionId);
-      if (seat) key = agentKey(seat.roomId, seat.authorId);
-    }
-    const claim = key === undefined ? undefined : this.claimed.get(key);
-    // Defence in depth: a session is one agent's seat, so this never discriminates today.
-    if (key === undefined || claim === undefined || claim.agentPath !== agentPath) return undefined;
-    return () => {
-      if (this.claimed.get(key) === claim) claim.reactedViaTool = true;
-    };
+  privateAnswerMark(
+    sessionId: string,
+    agentPath: string
+  ): ((messageId: string) => void) | undefined {
+    return claims.privateAnswerMark(this, sessionId, agentPath);
   }
 
   /**

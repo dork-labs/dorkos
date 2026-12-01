@@ -124,6 +124,8 @@ export function conformanceSampleInputs(
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
+    // `session_start` (C9b): with nothing wired to reach, it answers that.
+    'chat.start_spin_off': { prompt: 'Conformance', cwd: fixture.sandboxCwd },
     // The mini app builder tools (C9b): with no extension manager, each answers that.
     'extensions.create_extension': { name: 'conformance-card' },
     'extensions.test_extension': { id: 'conformance-card' },
@@ -238,6 +240,8 @@ export function conformanceSampleInputs(
     'work-queue.requeue': { id: 'conformance-item' },
     // No workspace subsystem here, so the pin answers its own `WORKSPACE_NOT_FOUND`.
     'workspaces.pin': { id: 'conformance-workspace', pinned: true },
+    'marketplace.review_held_back': { name: 'nonexistent-conformance-pkg' },
+    'marketplace.check_files': { name: 'nonexistent-conformance-pkg' },
     // Outside a beat, so the handler answers its own `NOT_A_BEAT` refusal.
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.

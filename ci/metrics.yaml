@@ -119,6 +119,15 @@ tracked:
       way rather than as merge-to-first-red because main is usually green, and
       a metric with no value on a healthy week cannot say whether the canary is
       still running.
+  - id: tracked.unalarmed-red-stretches
+    unit: count
+    definition: >-
+      Red stretches on main over 30 minutes (a push-to-main workflow in
+      scripts/main-red-alarm.sh's WORKFLOWS whose newest completed push run is
+      red) with no main-red issue opened within one 30-minute poll of the
+      stretch's first red run finishing, in the window. Read by hand from the
+      workflows' push runs and the main-red issues (ledger 261130-231311); not
+      computed by the daily collector.
   - id: tracked.merged-to-released
     unit: hours
     definition: >-
@@ -336,6 +345,15 @@ tracked:
       found by a person counts at the time they reported it. Read by hand from
       the release-watch issues and the release's own issues (ledger
       261125-053159); not computed by the daily collector.
+  - id: tracked.dead-queue-builds
+    unit: ratio
+    definition: >-
+      Share of merge-queue builds (one per test.yml merge_group run) that
+      kept running for more than 5 minutes after GitHub had thrown the build
+      away (a newer build of the same PR started, or the build neither merged
+      nor was the PR's last build), among all queue builds in the window.
+      Read by hand from the Actions runs API (ledger 261130-212813); not
+      computed by the daily collector.
 
 slo_metrics:
   - headroom

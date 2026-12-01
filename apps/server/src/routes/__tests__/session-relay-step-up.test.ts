@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionRelayGroups, type SessionRelayRouteDeps } from './session-relay-groups.js';
 import { PasskeyEnrolment } from '../../services/core/session-relay/passkeys/passkey-enrolment.js';
-import type { RelayPin } from '../../services/core/session-relay/pin-store.js';
+import {
+  RELAY_HUB_COMPUTER_LINK,
+  type RelayPin,
+} from '../../services/core/session-relay/pin-store.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 describe('chat from the web confirmation', () => {
   const linked: RelayPin = {
-    v: 2,
+    ...RELAY_HUB_COMPUTER_LINK,
     computerId: 'northwind-computer',
     computerName: 'Northwind desk',
     hubOrigin: 'https://northwind.example.test',
@@ -67,7 +70,7 @@ describe('chat from the web confirmation', () => {
   });
 
   describe.each([
-    ['post', '/link', { linkCode: 'ABCD-EFGH-JKMN-PQRS@northwind.example.test' }, link],
+    ['post', '/hub-link', { linkCode: 'ABCD-EFGH-JKMN-PQRS@northwind.example.test' }, link],
     ['patch', '/level', { level: 'full' }, updatePin],
     ['post', '/resume', {}, updatePin],
   ] as const)('%s %s', (method, path, body, effect) => {
@@ -99,7 +102,7 @@ describe('chat from the web confirmation', () => {
 
   it('holds starting approvals passkey enrolment at this computer', async () => {
     const held = await owner
-      .call('post', '/api/session-relay/passkeys/start')
+      .call('post', '/api/session-relay/passkeys/options')
       .send({ label: 'Northwind passkey' });
     expect(held.status).toBe(428);
     expect(checkPassword).not.toHaveBeenCalled();

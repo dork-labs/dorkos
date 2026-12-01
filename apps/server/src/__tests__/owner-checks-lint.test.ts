@@ -68,12 +68,13 @@ describe('the owner-checks lint rule', { timeout: LINT_TIMEOUT_MS }, () => {
     expect(await owners('src/services/scratch/example.ts', code)).toEqual([]);
   });
 
-  it('allows a file its entry: the work queue wiring holds one owner test', async () => {
+  it('allows a file its entry: the canvas save policy holds one owner read', async () => {
     // Purpose: fails if the rule ignored the baseline and flagged every counted site.
+    // The file is a G11 site, so its entry stays until then.
     const code = [
-      "import { isInstallOwner } from '../core/auth/install-owner.js';",
-      'export const isOwner = (userId: string) => isInstallOwner({ userId });',
+      "import { readOwnerAccount } from '../../core/auth/index.js';",
+      'export const ownerId = () => readOwnerAccount()?.id;',
     ].join('\n');
-    expect(await owners('src/services/work-queue/work-queue-wiring.ts', code)).toEqual([]);
+    expect(await owners('src/services/canvas/doc-channel/doc-source-policy.ts', code)).toEqual([]);
   });
 });

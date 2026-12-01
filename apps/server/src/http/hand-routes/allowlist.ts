@@ -328,7 +328,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'POST',
-    path: '/api/session-relay/passkeys/start',
+    path: '/api/session-relay/passkeys/options',
     category: 'sign-in-handshake',
     reason: 'Starts a WebAuthn ceremony for an approvals passkey: a challenge, after the password.',
   },

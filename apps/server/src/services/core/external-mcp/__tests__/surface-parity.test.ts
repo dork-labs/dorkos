@@ -142,7 +142,8 @@ describe('in-session and external MCP surface parity', () => {
     // A fixture that stopped building one of the two servers would otherwise pass
     // by comparing nothing at all. The floor falls as groups become capabilities (C9a,
     // C9b), which the registry projects onto both servers from one declaration.
-    expect(shared.length).toBeGreaterThan(0);
+    // No hand tool is left (C9b): both servers project every tool from one declaration.
+    expect(shared).toEqual([]);
 
     const mismatches: string[] = [];
     for (const tool of shared) {

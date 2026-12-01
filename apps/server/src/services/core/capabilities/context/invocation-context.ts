@@ -18,8 +18,18 @@ import type { GateMember } from '../../member-checks/member-gate.js';
 import type { ServerPrincipalProof } from '../../connections-lease/index.js';
 import type { CapabilityAuthorityBindingProof } from '../../../connectors/principal/capability-authority-binding.js';
 
-/** One session turn's live facts, frozen when the in-session server reads them for a call. */
-export type SessionTurnFacts = Readonly<{ chosenFull: boolean; ceilinged: boolean }>;
+/**
+ * One session turn's live facts, frozen when the in-session server reads them for a call:
+ * whether its chat is set to Full and held to a ceiling, and, for `session_start`, the runtime
+ * the chat runs on, the mode its turn really runs at, and whether the chat is set to never ask.
+ */
+export type SessionTurnFacts = Readonly<{
+  chosenFull: boolean;
+  ceilinged: boolean;
+  runtime?: string;
+  runningMode?: string;
+  neverAsks?: boolean;
+}>;
 
 /**
  * What a transport adapter supplies to {@link CapabilityRegistry.invoke}.
@@ -305,6 +315,12 @@ export interface CapabilityHandlerContext {
    * invocation, so the operator answers one card instead of two.
    */
   approval?: GrantedApproval;
+  /**
+   * Set by the registry, never by a caller: the permission the gate decided this call on was not
+   * Allowed (an Ask, or a turn's hold), so the call came through a card, or would have. The gate's
+   * own view, read where a handler must know it (`session_start`'s unnamed Full, Security S2).
+   */
+  permissionAsked?: true;
   /**
    * For a capability with `describeApprovalChange`: the description the gate
    * computed and let through, which is exactly the text the person approved

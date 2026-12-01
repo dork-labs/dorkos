@@ -6,8 +6,9 @@
  * back, sealed.
  *
  * Rules it keeps:
- * - It dials only the pinned origin, as `wss://`, with the pinned relay secret.
- *   The command carries no address and nothing here reads one from it.
+ * - It dials only the pinned origin and path (`dialPath`, from the hub's signed
+ *   link answer), as `wss://`, with the pinned relay secret. The command
+ *   carries no address and nothing here reads one from it.
  * - It dials only while an owner account exists (ADR 261015-042933 rule 5,
  *   `exposure-guard.ts`): a relay to a computer nobody can sign in to is off.
  * - At most one connection at a time; a second `viewer_open` while connected
@@ -20,9 +21,9 @@
  *   sleep. The next `viewer_open` dials again.
  *
  * - It names every feature its server serves in `hello`, unfiltered, and
- *   reads agent-computer frames only when it named one of their features
- *   (`wire-clients/hub-features.ts`); otherwise it reads its hub's frames as
- *   it always has.
+ *   reads agent-computer frames only when its pin says `agent-computer` and it
+ *   named one of their features (`wire-clients/hub-features.ts`); otherwise it
+ *   reads its hub's frames as it always has.
  *
  * The socket is injected ({@link RelayDialerDeps.connect}), so tests drive a
  * real hub end without a network.
@@ -61,9 +62,6 @@ import {
 
 /** How long the hub has to answer `hello` before the dial is dropped. */
 export const RELAY_HANDSHAKE_TIMEOUT_MS = 15_000;
-
-/** The path a hub serves computer relay connections on. */
-export const RELAY_COMPUTER_PATH = '/api/relay/computer';
 
 /**
  * How long the computer waits for any frame from the hub before it treats the
@@ -232,7 +230,7 @@ export class RelayDialer {
     // §4.1): the hub uses only the ones it names too.
     const features = [...this.deps.server.features()];
     const handshake = startComputerHandshake(pin.computerId, features, this.deps.appVersion);
-    const url = `${pin.hubOrigin.replace(/^https:/, 'wss:')}${RELAY_COMPUTER_PATH}`;
+    const url = `${pin.hubOrigin.replace(/^https:/, 'wss:')}${pin.dialPath}`;
     const socket = this.deps.connect(url, { Authorization: `Bearer ${pin.relaySecret}` });
     this.current = { state: 'dialing', socket };
 
@@ -323,7 +321,7 @@ export class RelayDialer {
         state: 'open',
         socket,
         channel: finished.channel,
-        link: new HubFeatureLink(features),
+        link: new HubFeatureLink(features, pin.role),
       };
       this.redialAfter = 0;
       this.startIdleTimer();

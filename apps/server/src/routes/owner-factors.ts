@@ -5,11 +5,12 @@
  * - `GET /`: the ones set up. Never a secret or a key.
  * - `POST /passkeys/options`: `{ label }`. After "Confirm it's you", a
  *   challenge to make a passkey on the origin the browser is on.
- * - `POST /passkeys/finish`: `{ response }`. Stores it, writes an Activity line
- *   and raises a notice.
- * - `POST /authenticator/start`: `{ label }`. After "Confirm it's you", a new
+ * - `POST /passkeys`: `{ response }`. Stores it, writes an Activity line and
+ *   raises a notice.
+ * - `POST /authenticator-setups`: `{ label }`. After "Confirm it's you", a new
  *   secret and the address to scan. It counts only once confirmed.
- * - `POST /authenticator/confirm`: `{ id, code }`. One good code confirms it.
+ * - `POST /authenticators`: `{ setupId, code }`, nothing else. One good code
+ *   confirms the setup `setupId` names.
  * - `DELETE /:id`: after "Confirm it's you", removes one.
  *
  * Every route is the owner in person, never Wi-Fi, an agent, an API key or an
@@ -50,6 +51,7 @@ import {
 } from '../services/core/auth/factors/owner-passkeys.js';
 import { signOutSessionsAway } from '../services/core/auth/sessions/signed-in-devices.js';
 import { newTotpSecret, totpUri, verifyTotp } from '../services/core/auth/factors/totp.js';
+import { OwnerAuthenticatorBodySchema } from '../services/core/auth/factors/owner-factors-openapi.js';
 import { notify } from '../services/notifications/notification-service.js';
 import { frontDoorProblem, runFrontDoorWrite } from './front-door-step-up.js';
 
@@ -206,7 +208,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
     });
   });
 
-  router.post('/passkeys/finish', async (c) => {
+  router.post('/passkeys', async (c) => {
     const owner = ownerOf(c, true);
     if (owner instanceof Response) return owner;
     const body = (readJsonBody(c) ?? null) as { response?: unknown } | null;
@@ -237,7 +239,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
     return c.json({ id: added.factorId, host: added.host });
   });
 
-  router.post('/authenticator/start', async (c) => {
+  router.post('/authenticator-setups', async (c) => {
     const owner = ownerOf(c, true);
     if (owner instanceof Response) return owner;
     const body = (readJsonBody(c) ?? null) as { label?: unknown; passkey?: unknown } | null;
@@ -271,18 +273,19 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
     });
   });
 
-  router.post('/authenticator/confirm', async (c) => {
+  router.post('/authenticators', async (c) => {
     const owner = ownerOf(c, true);
     if (owner instanceof Response) return owner;
-    const body = (readJsonBody(c) ?? null) as { id?: unknown; code?: unknown } | null;
-    const factor =
-      typeof body?.id === 'string' ? findOwnerFactor(owner.userId, body.id) : undefined;
+    const body = OwnerAuthenticatorBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) {
+      return problem(c, 'invalid_request', { detail: 'Send the setup and one of its codes.' });
+    }
+    const factor = findOwnerFactor(owner.userId, body.data.setupId);
     if (!factor || factor.kind !== 'totp' || factor.confirmedAt !== null || !factor.sealedSecret) {
       return problem(c, 'not_found', { detail: 'Start again to add an authenticator app.' });
     }
     const secret = await openSecret(factor.sealedSecret);
-    const step =
-      secret && typeof body?.code === 'string' ? verifyTotp(secret, body.code, null) : null;
+    const step = secret ? verifyTotp(secret, body.data.code, null) : null;
     if (step === null) {
       return problem(c, 'invalid_request', {
         detail: 'That code didn’t match. Try the newest one.',

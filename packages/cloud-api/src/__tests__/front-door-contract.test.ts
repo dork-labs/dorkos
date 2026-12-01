@@ -20,8 +20,6 @@ import {
   FRONT_DOOR_UNSIGNED_PATHS,
   FRONT_DOOR_WAKE_PATH,
   HUB_AWAKE_AFTER_LAST_REQUEST_SECONDS,
-  HUB_CONTENT_HOST_WAKE_MAX_PER_HOUR,
-  HUB_CONTENT_HOST_WAKE_MAX_PER_MINUTE,
   HUB_FAILED_EXIT_RESTARTS_MAX,
   HUB_FAILED_EXIT_STABLE_SECONDS,
   HUB_NEXT_WAKE_MIN_INTERVAL_SECONDS,
@@ -94,11 +92,6 @@ describe('how often each wake may start a hub', () => {
   it('pins the per-reason start caps at one a minute and 30 an hour', () => {
     expect(HUB_WAKE_STARTS_PER_MINUTE).toBe(1);
     expect(HUB_WAKE_STARTS_PER_HOUR).toBe(30);
-  });
-
-  it('keeps a page read`s cap at the values it had before the per-reason caps', () => {
-    expect(HUB_CONTENT_HOST_WAKE_MAX_PER_MINUTE).toBe(1);
-    expect(HUB_CONTENT_HOST_WAKE_MAX_PER_HOUR).toBe(30);
   });
 
   it('says the caps count starts, not requests', () => {

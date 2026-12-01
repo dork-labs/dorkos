@@ -471,6 +471,12 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     // The marketplace routes (`/api/marketplace`), served from the Hono `/api`
     // app with what this sets on `honoDeps`; never mounted when the marketplace
     // did not start.
+    // A held-back package's card, raised again when a person asks, and what runs after a yes:
+    // the same for the hand routes and the capability mount's review door (DOR-4978).
+    const heldBackCards = {
+      approvals: approvalService,
+      onGranted: () => claudeRuntime?.refreshActivatedPlugins(),
+    };
     deps.honoDeps.marketplace = {
       // Read lazily: the registry is composed further down this same boot, so
       // a direct reference here would capture `undefined` forever. Until it
@@ -478,7 +484,6 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       capabilityRegistry: currentCapabilityRegistry,
       sourceManager: marketplaceSourceManager,
       cache: marketplaceCache,
-      cacheRetention: marketplaceCacheRetention,
       fetcher: marketplaceFetcher,
       installer: marketplaceInstaller,
       uninstallFlow: marketplaceUninstallFlow,
@@ -488,10 +493,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       onPluginsChanged,
       confirmationProvider,
       consent: globalConsentRecorder,
-      heldBackCards: {
-        approvals: approvalService,
-        onGranted: () => claudeRuntime?.refreshActivatedPlugins(),
-      },
+      heldBackCards,
       devLinks: devLinkService,
     };
     mountedRouters.push('marketplace');
@@ -546,6 +548,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       listAgentScopes,
       devLinks: devLinkService,
       cacheRetention: marketplaceCacheRetention,
+      heldBackCards,
       logger,
     };
     logger.info('[Marketplace] MCP tools wired into external /mcp server');

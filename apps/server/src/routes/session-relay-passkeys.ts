@@ -6,10 +6,10 @@
  *
  * The list itself (`GET /`) is the mount's `session-relay.passkeys`
  * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
- * `/start` and `/finish` stay here as a WebAuthn ceremony, a challenge and its
+ * `/options` and `/finish` stay here as a WebAuthn ceremony, a challenge and its
  * answer (`http/hand-routes/allowlist.ts`, `sign-in-handshake`).
  *
- * - `POST /start`: the person at this computer, with the owner's password, on
+ * - `POST /options`: the person at this computer, with the owner's password, on
  *   a linked computer. Writes an enrol statement
  *   (`services/core/session-relay/passkeys/passkey-enrolment.ts`) and answers the
  *   approve page to open.
@@ -30,7 +30,7 @@
  *    `returnTo` origin) and a JSON body, so only that page's own script can
  *    send it;
  * 3. the exact live enrol statement. It is the capability: minted only by
- *    `/start`, after the owner's password and the person at this computer;
+ *    `/options`, after the owner's password and the person at this computer;
  *    delivered only in a URL fragment to the browser the owner opened (never
  *    to a server's logs); good for one attempt, pass or fail; dead after two
  *    minutes. Without it nothing is pinned.
@@ -254,7 +254,7 @@ export function createSessionRelayPasskeyRoutes(
   const refuse = (c: Context<ApiEnv>, status: PasskeyRefusalStatus, detail: string) =>
     problem(c, CODE_BY_STATUS[status], { detail });
 
-  router.post('/start', bars.on, async (c) => {
+  router.post('/options', bars.on, async (c) => {
     const personRefusal = bars.refusePerson(c);
     if (personRefusal) return personRefusal;
     const parsed = SessionRelayPasskeyStartBodySchema.safeParse(readJsonBody(c));

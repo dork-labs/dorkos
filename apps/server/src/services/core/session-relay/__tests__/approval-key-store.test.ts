@@ -31,7 +31,7 @@ import {
   removeDamagedApprovalKeys,
   type ApprovalKey,
 } from '../approval-key-store.js';
-import { clearRelayPin, writeRelayPin } from '../pin-store.js';
+import { RELAY_HUB_COMPUTER_LINK, clearRelayPin, writeRelayPin } from '../pin-store.js';
 
 const PARTY = {
   rpId: 'approve.dorkos.ai',
@@ -202,7 +202,7 @@ describe('the approval key store', () => {
   it('goes when the pin goes', async () => {
     await writeRelayPin(
       {
-        v: 2,
+        ...RELAY_HUB_COMPUTER_LINK,
         computerId: 'computer-1',
         hubOrigin: 'https://dorian.hub.example.test',
         hubKey: randomBytes(32).toString('base64url'),

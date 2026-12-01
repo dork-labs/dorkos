@@ -92,7 +92,6 @@ import type {
 import type {
   InterruptReceipt,
   PermissionModeId,
-  QueuedWaitingOn,
   SessionSettings,
   StreamEvent,
 } from '@dorkos/shared/types';
@@ -696,25 +695,15 @@ export interface TriggerTurnOpts {
    * knows (spec `turns-survive-restarts` §4.7).
    */
   onActed?(): void;
+  /**
+   * Whether the turn's run was asked to stop while it was starting, read last
+   * before the runtime is called (DOR-5562). True starts nothing.
+   */
+  stopAsked?: () => boolean;
 }
 
-/** Outcome of a {@link triggerTurn} attempt. */
-export interface TriggerTurnResult {
-  /** True when the lock was acquired and the turn started. */
-  accepted: boolean;
-  /** The canonical session id to return in the 202 body (when accepted). */
-  canonicalId?: string;
-  /** The host stopped before protected claim; leave durable work for another boot. */
-  suspended?: true;
-  /** A durable protected-source budget wait; no runtime effect has been claimed. */
-  deferred?: { reason: string; nextEligibleAt: string };
-  /**
-   * Starting the turn would have ended the agent's background work, so no turn
-   * was started and the lock is free again (DOR-2065). The message stays
-   * queued, showing this.
-   */
-  held?: QueuedWaitingOn;
-}
+import type { TriggerTurnResult } from './launch/trigger-turn-result.js';
+export type { TriggerTurnResult };
 
 /**
  * Acquire the lock, start a detached turn feeding the projector, and resolve the
@@ -952,6 +941,12 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     // end the agent's background work answers the handshake first (spec
     // `warm-process-lifecycle` D2, DOR-2065). Not offered to a protected
     // message: its final claim below cannot be undone by a runtime handshake.
+    // Stopped while it was starting: read last, after every await, so the runtime is
+    // never called for a turn someone already stopped (DOR-5562).
+    if (opts.stopAsked?.() === true) {
+      dispatchContext.cleanup();
+      return { accepted: false, stopped: true };
+    }
     // ALL awaited context assembly is complete. Protected authority is claimed ONCE here;
     // no await or external/native effect may intervene before the actual sendMessage call below.
     if (opts.privateReceiptId !== undefined) {

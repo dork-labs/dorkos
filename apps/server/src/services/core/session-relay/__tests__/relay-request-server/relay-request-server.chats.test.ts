@@ -5,7 +5,10 @@
  * a relayed send may carry, and how a new chat starts.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { RelayResultBodySchemas } from '@dorkos/shared/session-relay';
+import {
+  RelayAdvertisedFeaturesSchema,
+  RelayResultBodySchemas,
+} from '@dorkos/shared/session-relay';
 import { RELAY_SERVED_FEATURES } from '../../relay-request-server.js';
 import type { RelaySessionFacts } from '../../relay-serves.js';
 import {
@@ -26,6 +29,14 @@ describe('SessionRelayRequestServer', () => {
     expect(harness().server.features()).toEqual(RELAY_SERVED_FEATURES);
     expect(RELAY_SERVED_FEATURES).not.toContain('interaction.approval');
     expect(RELAY_SERVED_FEATURES).not.toContain('interaction.question');
+  });
+
+  it('serves only a list every home reads: a bad id would refuse every computer’s hello', () => {
+    const pinned = harness({ deps: { approvalKeys: () => ({}) as never } }).server.features();
+    expect(pinned).toContain('interaction.approval');
+    for (const served of [harness().server.features(), pinned]) {
+      expect(RelayAdvertisedFeaturesSchema.safeParse(served).success).toBe(true);
+    }
   });
 
   describe('which chats it serves', () => {

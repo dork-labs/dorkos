@@ -106,8 +106,11 @@ export async function handOverBuilt(
   }
   const { answer } = result;
   if ('accepted' in answer) {
-    deps.port.handed(run, result);
-    return { kind: 'await' };
+    // Taken back while it was handed over (a Stop): its launch meets the cancelled
+    // run and starts nothing, so its source hears it was not handed (DOR-5555).
+    const gone = deps.runs.get(run.id)?.status === 'cancelled';
+    deps.port.handed(run, gone ? undefined : result);
+    return gone ? { kind: 'done' } : { kind: 'await' };
   }
   // The computer face is already running this run from an earlier hand-over:
   // its slot stays, or a second turn could start over the same checkout.

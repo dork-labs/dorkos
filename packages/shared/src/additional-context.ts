@@ -901,6 +901,12 @@ export interface ApprovalVerdictData {
    */
   outcome: 'granted' | 'denied' | 'expired';
   /**
+   * Set when DorkOS ended the approval because its action was renamed
+   * (DOR-4481): always with `expired`, possibly after a person granted it. The
+   * agent asks again under the new name.
+   */
+  retirement?: 'action_renamed';
+  /**
    * When it ended. ISO 8601 UTC.
    *
    * The moment the person decided, or — for `expired` — the moment the decision
@@ -1239,12 +1245,17 @@ export const ApprovalVerdictDataSchema = z
     approvalId: z.string().min(1),
     capabilityTitle: z.string().min(1),
     outcome: z.enum(['granted', 'denied', 'expired']),
+    retirement: z.literal('action_renamed').optional(),
     endedAt: z.string().min(1),
     denyReason: z.string().min(1).optional(),
   })
   .refine((v) => v.denyReason === undefined || v.outcome === 'denied', {
     message: 'denyReason belongs only to a denial — nobody types a reason for any other ending',
     path: ['denyReason'],
+  })
+  .refine((v) => v.retirement === undefined || v.outcome === 'expired', {
+    message: 'An action retirement ends the approval as expired.',
+    path: ['retirement'],
   });
 
 /** Zod schema for {@link AdditionalContextEntry} (discriminated on `kind`). */

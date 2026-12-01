@@ -501,6 +501,14 @@
       "types": "./src/wire/features.ts",
       "default": "./dist/wire/features.js"
     },
+    "./wire/link": {
+      "types": "./src/wire/link.ts",
+      "default": "./dist/wire/link.js"
+    },
+    "./wire/limits": {
+      "types": "./src/wire/limits.ts",
+      "default": "./dist/wire/limits.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"
