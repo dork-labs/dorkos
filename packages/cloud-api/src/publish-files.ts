@@ -142,7 +142,7 @@ export const PublishNotPublishableReasonSchema = z
     'content_type_mismatch',
   ])
   .describe(
-    'Why a file list cannot be published (path_invalid: absolute, a dot or empty segment, a backslash, a control character, ? or #, or too long): no index.html at its top, a path that is malformed, repeated, hidden, reserved or under node_modules, a source map, a name that says it holds a secret, or a type not served or not matching its extension.'
+    'Why a file list cannot be published (path_invalid: absolute, a dot or empty segment, a backslash, a control character, ? or #, a lone surrogate, or too long): no index.html at its top, a path that is malformed, repeated, hidden, reserved or under node_modules, a source map, a name that says it holds a secret, or a type not served or not matching its extension.'
   );
 
 /** Why a file list cannot be published. */
@@ -190,14 +190,18 @@ export function publishRefusal(
 /**
  * Whether a path holds a character no served file may have: a control
  * character (a newline among them), which would make two file lists share a
- * digest, or `?` or `#`, which a link can never reach.
+ * digest; `?` or `#`, which a link can never reach; or half of a surrogate
+ * pair, which is not well-formed Unicode and has no one way to be written as
+ * UTF-8.
  *
  * @param path - A page-relative path.
  */
 function hasUnservableCharacter(path: string): boolean {
   for (const char of path) {
-    const code = char.charCodeAt(0);
+    // A code point, so a whole pair reads above 0xffff and a lone half inside the range.
+    const code = char.codePointAt(0)!;
     if (code < 0x20 || code === 0x7f || char === '?' || char === '#') return true;
+    if (code >= 0xd800 && code <= 0xdfff) return true;
   }
   return false;
 }

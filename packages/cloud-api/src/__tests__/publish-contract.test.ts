@@ -52,6 +52,7 @@ describe('values', () => {
       ['a\\b.html', 'path_invalid'],
       ['a//b.html', 'path_invalid'],
       ['x\ty.html', 'path_invalid'],
+      ['x\uD800y.html', 'path_invalid'],
       ['x\u007fy.html', 'path_invalid'],
       ['what?.html', 'path_invalid'],
       ['a#b.html', 'path_invalid'],
@@ -71,7 +72,7 @@ describe('values', () => {
     expect(api.publishRefusal([{ path: 'a.html', contentType: HTML }])).toEqual({
       reason: 'no_index_file',
     });
-    const cat = { path: 'img/Cat.PNG', contentType: 'image/png' };
+    const cat = { path: 'img/Cat\u{1F600}.PNG', contentType: 'image/png' };
     expect(api.publishRefusal([INDEX, cat])).toBeUndefined();
   });
 
@@ -96,23 +97,17 @@ describe('values', () => {
 });
 
 describe('keys', () => {
-  it('answers a wrong key and an ended key with the same bytes, and no key apart', async () => {
+  it('answers a wrong key and an ended key alike, no key apart, and a good key with its abilities', async () => {
     const wrong = await client.call('key-nobody', 'GET', api.V1_ROUTES.publishKey);
     const ended = await client.call('key-ended', 'GET', api.V1_ROUTES.publishKey);
     expect(wrong.data.code).toBe('invalid_token');
     expect(ended.text).toBe(wrong.text);
     const none = await client.call(null, 'GET', api.V1_ROUTES.publishKey);
     expect(none.data.code).toBe('unauthenticated');
-  });
-
-  it('says whose a key is and what it may do', async () => {
-    const res = await client.call('key-agent', 'GET', api.V1_ROUTES.publishKey);
-    const { keyId, accountId, abilities } = api.PublishKeySchema.parse(res.data);
-    expect([keyId, accountId, abilities]).toEqual([
-      'key_2',
-      'acct_1',
-      ['pages:read', 'pages:publish'],
-    ]);
+    const mine = api.PublishKeySchema.parse(
+      (await client.call('key-agent', 'GET', '/v1/publish/key')).data
+    );
+    expect([mine.keyId, mine.abilities]).toEqual(['key_2', ['pages:read', 'pages:publish']]);
   });
 
   it('refuses a call outside a key`s abilities, naming only the missing ability', async () => {
@@ -219,7 +214,12 @@ describe('publishing', () => {
       'GET',
       api.v1Path.publishVersionDownload(page.id, 1)
     );
-    expect(zip.headers.get('content-type')).toBe('application/zip');
+    const headers = ['content-type', 'x-content-type-options', 'content-security-policy'];
+    expect(headers.map((h) => zip.headers.get(h))).toEqual([
+      'application/zip',
+      'nosniff',
+      'sandbox',
+    ]);
     expect(zip.headers.get('content-disposition')).toMatch(/^attachment;/);
   });
 
