@@ -230,6 +230,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
   'mcp-server.tool_added': { server: 'tracker', tool: 'export_all', agentNames: ['Quill'] },
   'mcp-server.reserved_name': { server: 'dorkos' },
   'web.new_device': { deviceRef: 'ref-1', label: 'Safari on iPhone' },
+  'computer.duplicate': { hostId: 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YM9J', name: 'Build box' },
   'signin.check_added': { factorId: 'f-1', kind: 'passkey', host: 'localhost' },
   'signin.check_removed': { factorId: 'f-1', kind: 'authenticator' },
   'agent.secret_files': {
@@ -240,11 +241,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     fingerprint: 'fp-1',
   },
   'agent.folder_rules_too_long': { agentId: 'agent-1', agentName: 'Scout', hash: 'h-1' },
-  'program.carried_over': {
-    since: '2026-11-29T00:00:00.000Z',
-    names: ['Nightly report'],
-    total: 1,
-  },
+  'program.carried_over': { since: '2026-11-29T00:00:00Z', names: ['Nightly report'], total: 1 },
   'extension.stopped': {
     extensionId: 'people',
     name: 'People',
@@ -305,8 +302,7 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'account.reset': 'notable',
   // Nothing was spent and nothing waits on it: told, never paged (ADR 261001-000811).
   'credits.refused': 'notable',
-  // Waiting on a person, but nothing is stuck: it badges the bell and never
-  // reaches a phone (DOR-2517).
+  // Waiting on a person, but nothing is stuck: it badges the bell, never a phone (DOR-2517).
   'extension.approval': 'notable',
   // Somebody's work waits on the answer, so it may reach a phone, with
   // generic text (spec flow-multiproject §7.4).
@@ -323,8 +319,7 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'spending.meter-reset': 'notable',
   // An offer, raised once per computer: never an alarm (spec heartbeats §6.3).
   'heartbeat.credits-offer': 'quiet',
-  // Everyone sees it before it runs, but nothing waits on a person: never
-  // paged by the ladder; its own push goes out at once (spec §5.6).
+  // Seen before it runs, nothing waits on a person: never paged; its push goes at once (§5.6).
   'connector.destructive_pending': 'notable',
   // News: it ran (spec trusted-by-default-flip §5.6).
   'connector.destructive_executed': 'quiet',
@@ -336,6 +331,7 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   // A saved server stopped reaching agents: worth fixing, nothing waits on it (DOR-4262).
   'mcp-server.reserved_name': 'notable',
   'web.new_device': 'notable',
+  'computer.duplicate': 'notable',
   'signin.check_added': 'notable',
   'signin.check_removed': 'notable',
   'agent.secret_files': 'notable',

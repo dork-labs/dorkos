@@ -90,6 +90,21 @@ function ownedLocation(db: Db | DbTransaction, id: string, ownerId: string) {
     .get();
 }
 
+/** The owner key a person's saved folders and chats are kept under while no account exists. */
+const NO_ACCOUNT_OWNER_KEY = 'local';
+
+/**
+ * The owner key a person's saved folders and chats are kept under: their
+ * account's id, or this store's own no-account key while none exists (a fresh
+ * install before its owner is made). The one place that knows that key: the
+ * hand routes and the commands capability both ask it (DOR-4440).
+ *
+ * @param accountId - The person's account id, or `null`/`undefined` for none.
+ */
+export function personChatOwnerKey(accountId: string | null | undefined): string {
+  return accountId ?? NO_ACCOUNT_OWNER_KEY;
+}
+
 /**
  * Bind the saved folders and person allocations to the installation database.
  *

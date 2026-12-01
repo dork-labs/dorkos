@@ -39,6 +39,32 @@ describe('ConnectorTurnLeaseManager', () => {
     thirdLease.release();
   });
 
+  it('waits for both ordinary readers before refreshing, while another directory stays available', async () => {
+    const manager = new ConnectorTurnLeaseManager();
+    const signal = new AbortController().signal;
+    const first = await manager.acquire('/same', signal, true);
+    const second = await manager.acquire('/same', signal, true);
+    const order: string[] = [];
+    const refresh = manager.acquire('/same', signal).then((lease) => {
+      order.push('refresh');
+      return lease;
+    });
+    const later = manager.acquire('/same', signal, true).then((lease) => {
+      order.push('later');
+      return lease;
+    });
+    first.release();
+    const sibling = await manager.acquire('/other', signal);
+    expect(order).toEqual([]);
+    second.release();
+    const owning = await refresh;
+    expect(order).toEqual(['refresh']);
+    owning.release();
+    (await later).release();
+    sibling.release();
+    expect(order).toEqual(['refresh', 'later']);
+  });
+
   it('grants different directories independently', async () => {
     const manager = new ConnectorTurnLeaseManager();
     const first = await manager.acquire('/repo-a', new AbortController().signal);

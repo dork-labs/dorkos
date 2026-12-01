@@ -88,7 +88,9 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       );
     expect(uses.map(([n]) => n).sort()).toEqual([
       'auto-revert.yml',
-      // One mint per write step: the cut, the tag, and advance's SURFACES and BACKMERGE (DOR-5574).
+      // One mint per write step: the cut, the tag, and advance's SURFACES, BACKMERGE and
+      // REBACKMERGE (DOR-5574).
+      'daily-release.yml',
       'daily-release.yml',
       'daily-release.yml',
       'daily-release.yml',

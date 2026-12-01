@@ -17,6 +17,8 @@
  *   without a card, only on `interactive`;
  * - `personSource` only on `interactive`. It is a claim the launch path's
  *   own write compares with the stored source, as it always was.
+ * - `packageCommand` only on `interactive`: the installed command a person's
+ *   message names, which the launch path checks again (DOR-4440).
  * - `clientContext` must parse, as JSON, with `ClientContextSchema`; one that
  *   does not throws, and the hand-over cancels the run `start_failed`. It
  *   crosses as text until it has a closed shape on the port (DOR-5524).
@@ -41,7 +43,7 @@ export interface ChatBoxLaunch {
   /** The request fields only the chat box sets. */
   request: Pick<
     DispatchSessionMessageOpts['request'],
-    'disposition' | 'context' | 'workspaceKey' | 'workspaceProvider'
+    'disposition' | 'context' | 'workspaceKey' | 'workspaceProvider' | 'packageCommand'
   >;
   /** Who asked for a new workspace, and the person's chat source. */
   launch: Pick<DispatchSessionMessageOpts, 'workspaceCaller' | 'personChatSource'>;
@@ -77,6 +79,9 @@ export function chatBoxLaunchOf(request: TurnStartRequest): ChatBoxLaunch | unde
   if (box.personSource !== undefined && !person) {
     throw new Error('Only a person’s own message carries their chat’s source');
   }
+  if (box.packageCommand !== undefined && !person) {
+    throw new Error('Only a person’s own message names an installed command');
+  }
   const workspace = box.workspace;
   return {
     clientId: box.window,
@@ -88,6 +93,7 @@ export function chatBoxLaunchOf(request: TurnStartRequest): ChatBoxLaunch | unde
         : {}),
       ...(workspace ? { workspaceKey: workspace.key } : {}),
       ...(workspace?.provider !== undefined ? { workspaceProvider: workspace.provider } : {}),
+      ...(box.packageCommand !== undefined ? { packageCommand: box.packageCommand } : {}),
     },
     launch: {
       // Absent means not a person, as the launch path reads it: every caller

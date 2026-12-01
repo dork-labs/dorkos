@@ -1,0 +1,117 @@
+/**
+ * The background work each run registered (spec `computer-side-starts-alone`
+ * §5.1 condition 1 and §5.5, step C10-3b).
+ *
+ * A `background_work_registered` record is a claim (security K3). It is
+ * written only when, in one transaction:
+ *
+ * - it parses: every string bounded, the item's id within its set (an id that
+ *   does not fit registers nothing);
+ * - its run is live and past starting (`started` or `running`);
+ * - its actor is the run's: the run's agent, or the runtime the run runs on;
+ * - the run has not registered that item before (the primary key: once per
+ *   item, never overwritten).
+ *
+ * Anything else is refused with a log line naming only the run and why. In
+ * C10 the rows are only written: every call from background work is refused
+ * (security M2), and C11 reads them.
+ *
+ * Only this file reads or writes `run_background_work`.
+ *
+ * @module services/runs/run-background-work
+ */
+import { and, eq, runBackgroundWork, type Db } from '@dorkos/db';
+import { ComputerRecordSchema, type ComputerRecord } from '@dorkos/shared/computer-records';
+import { logger } from '../../lib/logger.js';
+import { isUniqueViolation, type RunStore } from './run-store.js';
+
+/** One item a run registered. */
+export type RegisteredWork = typeof runBackgroundWork.$inferSelect;
+
+/** Registers a run's background work, and reads it back. */
+export interface RunBackgroundWork {
+  /**
+   * Register one item, when the record holds.
+   *
+   * @param record - What the computer reported.
+   * @returns Whether it registered.
+   */
+  register(record: ComputerRecord): boolean;
+  /**
+   * The item a run registered under an id, or `undefined`.
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  registered(runId: string, backgroundWorkId: string): RegisteredWork | undefined;
+}
+
+/**
+ * Open the background work register over the machine store.
+ *
+ * @param db - The machine store.
+ * @param store - The run record, for the run and its transaction.
+ */
+export function createRunBackgroundWork(db: Db, store: RunStore): RunBackgroundWork {
+  /** Why a parsed record may not register, or `undefined` when it may. */
+  function refusal(record: ComputerRecord): string | undefined {
+    const run = store.get(record.runId);
+    if (!run) return 'no such run';
+    if (run.status !== 'started' && run.status !== 'running') return 'a run that is not live';
+    const actor = record.actor;
+    const own =
+      actor.kind === 'agent' ? actor.agentId === run.agentId : actor.runtime === run.runtime;
+    return own ? undefined : 'an actor that is not the run’s';
+  }
+
+  return {
+    register(raw) {
+      const parsed = ComputerRecordSchema.safeParse(raw);
+      if (!parsed.success) {
+        logger.warn('[runs] a background work record was refused', {
+          runId: typeof raw?.runId === 'string' ? raw.runId.slice(0, 64) : undefined,
+          why: 'a record that does not parse',
+        });
+        return false;
+      }
+      const record = parsed.data;
+      return store.transaction(() => {
+        const why = refusal(record);
+        if (why !== undefined) {
+          logger.warn('[runs] a background work record was refused', { runId: record.runId, why });
+          return false;
+        }
+        try {
+          db.insert(runBackgroundWork)
+            .values({
+              runId: record.runId,
+              backgroundWorkId: record.backgroundWorkId,
+              workKind: record.workKind,
+              label: record.label,
+              startedAt: record.startedAt,
+              subagentSessionId: record.subagentSessionId ?? null,
+              toolUseId: record.toolUseId ?? null,
+              registeredAt: store.stamp(),
+            })
+            .run();
+          return true;
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          return false;
+        }
+      });
+    },
+    registered(runId, backgroundWorkId) {
+      return db
+        .select()
+        .from(runBackgroundWork)
+        .where(
+          and(
+            eq(runBackgroundWork.runId, runId),
+            eq(runBackgroundWork.backgroundWorkId, backgroundWorkId)
+          )
+        )
+        .get();
+    },
+  };
+}

@@ -34,7 +34,7 @@ import {
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
-import { createRunFactsSink } from './run-facts-sink.js';
+import { linkingFactsSink } from './run-bindings.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { EffectStore } from './effects/effect-store.js';
@@ -420,7 +420,7 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   uninstallRunRecord();
   const record = createRunRecord(db, opts);
   const { store } = record;
-  setTurnFactsSink(createRunFactsSink(store, record.notices, record.starts));
+  setTurnFactsSink(linkingFactsSink(db, store, record.notices, record.starts));
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
   setLaunchGate(record.recovery);
   const renew = setInterval(() => {

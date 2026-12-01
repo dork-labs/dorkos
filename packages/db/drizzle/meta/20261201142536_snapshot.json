@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "202df720-3b7c-4b5e-9ec9-679aa151a6a1",
+  "id": "ac85e9f6-5b6d-4259-ad7c-b886d0bf9841",
   "prevId": "043453f6-3ae5-4d35-a1c7-70986df9b7da",
   "tables": {
     "a2a_tasks": {
@@ -3539,88 +3539,6 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "chat_links": {
-      "name": "chat_links",
-      "columns": {
-        "to_session_id": {
-          "name": "to_session_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "from_session_id": {
-          "name": "from_session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "why": {
-          "name": "why",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "from_runtime": {
-          "name": "from_runtime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "to_runtime": {
-          "name": "to_runtime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "seed": {
-          "name": "seed",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "seed_taken_by": {
-          "name": "seed_taken_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "chat_links_from_idx": {
-          "name": "chat_links_from_idx",
-          "columns": [
-            "from_session_id",
-            "created_at"
-          ],
-          "isUnique": false
-        }
-      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -17609,13 +17527,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "turn_binding_id": {
-          "name": "turn_binding_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "account_ref": {
           "name": "account_ref",
           "type": "text",
@@ -17999,6 +17910,45 @@
           "value": "\"turn_effects\".\"attempts\" >= 0"
         }
       }
+    },
+    "turn_run_bindings": {
+      "name": "turn_run_bindings",
+      "columns": {
+        "binding_id": {
+          "name": "binding_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "linked_at": {
+          "name": "linked_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "turn_run_bindings_run_idx": {
+          "name": "turn_run_bindings_run_idx",
+          "columns": [
+            "run_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "space_computer_agents": {
       "name": "space_computer_agents",

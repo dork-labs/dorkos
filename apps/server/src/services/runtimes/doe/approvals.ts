@@ -88,6 +88,8 @@ export class DoeApprovals {
             cwd: context.workingDirectory,
           },
           full: mode === 'bypassPermissions',
+          // A shell call is put to a person unless this mode approves it (below, `other`).
+          raisesCard: resolveApprovalDecision(mode, 'other') !== 'auto-approve',
           runtime: 'doe',
           ...(this.shellCheck ? { check: this.shellCheck } : {}),
         });

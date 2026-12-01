@@ -1,8 +1,17 @@
 /**
- * Adding and removing a push device, as the capabilities the mount serves on
- * `POST /api/push/subscriptions` and `DELETE /api/push/subscriptions/{id}`
- * (spec `notification-system` task 4.3, DOR-4978). The reads, the device list
- * and the public key, stay hand routes (`routes/push.ts`).
+ * The person's push devices, as the capabilities the mount serves on
+ * `/api/push` (spec `notification-system` task 4.3, DOR-4978): the public key a
+ * browser subscribes with (`GET /vapid-public-key`), the device list
+ * (`GET /subscriptions`, a page at a time), and adding and removing a device
+ * (`POST /subscriptions`, `DELETE /subscriptions/{id}`).
+ *
+ * ## The reads: a person's only
+ *
+ * The two reads declare `audience: 'person'` with no person bar (Security's
+ * ruling R2, DOR-4978): the registry asks for a person proof, which a request
+ * carrying a key, an agent token or an approval token never has, so each is
+ * refused `person_only` before the handler runs, on every path. Reading the key
+ * generates the keypair, so a refused read never touches the disk.
  *
  * ## Who may: the hand routes' rule, in the hand routes' order
  *
@@ -26,24 +35,32 @@
 import { z } from 'zod';
 import {
   DeletePushSubscriptionResponseSchema,
+  ListPushSubscriptionsResponseSchema,
   RegisterPushSubscriptionRequestSchema,
   RegisterPushSubscriptionResponseSchema,
+  VapidPublicKeyResponseSchema,
 } from '@dorkos/shared/notification-schemas';
+import { PageQuerySchema } from '@dorkos/shared/paging';
 
 import {
   CapabilityToolError,
   defineCapability,
+  invalidCursor,
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import { assertPageCursor, keysetPage } from '../../../lib/paging/keyset-page.js';
 import { pushSubscriptionDto, type PushSubscriptionStore } from '../push-subscription-store.js';
+import type { WebPushChannel } from '../channels/web-push.js';
 import { NOTIFICATION_DOOR_SENTENCES } from './notification-door-refusals.js';
 
-/** What the push doors read. */
+/** What the push doors read and change. */
 export interface PushDoorDeps {
   /** The subscription rows. */
-  readonly subscriptions: Pick<PushSubscriptionStore, 'upsert' | 'remove'>;
+  readonly subscriptions: Pick<PushSubscriptionStore, 'upsert' | 'remove' | 'list'>;
+  /** The channel, for the VAPID public key a browser needs to subscribe. */
+  readonly channel: Pick<WebPushChannel, 'publicKey'>;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -79,6 +96,61 @@ function refuseUnlessPushOwner(context: CapabilityHandlerContext): void {
 
 /** Why no agent reaches these doors, for the catalog. */
 const AREA_NOTE = 'the person’s own devices, which an agent or a key is refused';
+
+/** The device list's name, bound into its cursors. */
+const DEVICE_LIST = 'push-subscriptions';
+
+/** `push.get_vapid_public_key`: the key a browser subscribes with. A person's only. */
+export const getVapidPublicKeyCapability = defineCapability({
+  id: 'push.get_vapid_public_key',
+  title: 'Read the key a browser subscribes with',
+  description:
+    'This install’s VAPID public key, which a browser needs to subscribe to pushes. Makes the ' +
+    'keypair on the first read. Answers `key: null` when web push is unavailable here. Only the ' +
+    'person: an agent or a program holding a key is refused.',
+  tier: 'observe',
+  area: null,
+  areaNote: AREA_NOTE,
+  input: z.object({}),
+  output: VapidPublicKeyResponseSchema,
+  surfaces: { http: { method: 'get', path: '/api/push/vapid-public-key', audience: 'person' } },
+  invoke: async (deps, _input, context) => {
+    refuseUnlessPushOwner(context);
+    // Making the keypair is a side effect of the first read, which keeps push free on an
+    // install nobody ever subscribes from.
+    return { key: pushDoorDepsOf(deps).channel.publicKey() };
+  },
+});
+
+/** `push.list_subscriptions`: the browsers DorkOS may push to. A person's only. */
+export const listPushSubscriptionsCapability = defineCapability({
+  id: 'push.list_subscriptions',
+  title: 'List the browsers DorkOS may push to',
+  description:
+    'Never an endpoint, only the push service’s hostname and the dates. Newest subscribed ' +
+    'first, the id breaking a tie, a page at a time: pass `nextCursor` back as `cursor` for the ' +
+    'next. A browser added or removed while paging can repeat or be missed. Only the person: an ' +
+    'agent or a program holding a key is refused.',
+  tier: 'observe',
+  area: null,
+  areaNote: AREA_NOTE,
+  input: PageQuerySchema.strict(),
+  output: ListPushSubscriptionsResponseSchema,
+  surfaces: { http: { method: 'get', path: '/api/push/subscriptions', audience: 'person' } },
+  invoke: async (deps, query, context) => {
+    refuseUnlessPushOwner(context);
+    assertPageCursor(DEVICE_LIST, query.cursor, invalidCursor);
+    // Newest first, as `list()` keeps them (by ULID); neither key ever moves.
+    const page = keysetPage(
+      DEVICE_LIST,
+      pushDoorDepsOf(deps).subscriptions.list(),
+      (row) => [row.createdAt, row.id],
+      query,
+      invalidCursor
+    );
+    return { subscriptions: page.items, nextCursor: page.nextCursor };
+  },
+});
 
 /** `push.save_subscription`: reach this browser with pushes. */
 export const savePushSubscriptionCapability = defineCapability({
@@ -140,9 +212,14 @@ export const removePushSubscriptionCapability = defineCapability({
   },
 });
 
-/** The push device writes, served on `/api/push/subscriptions` by the mount. */
+/** The push devices and their key, served on `/api/push` by the mount. */
 export const pushDoorDomain: CapabilityDomain = {
   name: 'push',
   assertDeps: pushDoorDepsOf,
-  capabilities: [savePushSubscriptionCapability, removePushSubscriptionCapability],
+  capabilities: [
+    getVapidPublicKeyCapability,
+    listPushSubscriptionsCapability,
+    savePushSubscriptionCapability,
+    removePushSubscriptionCapability,
+  ],
 };

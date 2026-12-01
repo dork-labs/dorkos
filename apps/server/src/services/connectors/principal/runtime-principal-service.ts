@@ -191,7 +191,13 @@ export class ConnectorRuntimePrincipalService
       .run();
     const renewalPermit = Object.freeze({}) as ConnectorTurnRenewalPermit;
     this.renewalOwners.set(bindingId, { permit: renewalPermit, ownership });
-    return { bindingId, bearer, expiresAt: expiresAt.toISOString(), renewalPermit };
+    return {
+      bindingId,
+      bearer,
+      expiresAt: expiresAt.toISOString(),
+      renewalPermit,
+      agentId: resolved.agentId,
+    };
   }
 
   /** Renew only while the exact process-owned turn and durable claims remain current. */

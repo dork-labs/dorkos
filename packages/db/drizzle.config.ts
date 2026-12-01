@@ -75,6 +75,8 @@ export default defineConfig({
     './src/schema/remote/remote-commands.ts',
     './src/schema/runs/turn-runs.ts',
     './src/schema/runs/turn-effects.ts',
+    './src/schema/runs/turn-run-bindings.ts',
+    './src/schema/runs/run-background-work.ts',
     './src/schema/space-computers/space-computers.ts',
   ],
   out: './drizzle',

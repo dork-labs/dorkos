@@ -82,6 +82,7 @@ export const notifications = sqliteTable(
         'mcp-server.tool_added',
         'mcp-server.reserved_name',
         'web.new_device',
+        'computer.duplicate',
         'agent.secret_files',
         'agent.folder_rules_too_long',
         'program.carried_over',

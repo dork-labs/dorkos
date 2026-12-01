@@ -43,7 +43,7 @@ export function createAccountMethods(baseUrl: string) {
     },
 
     async getContinueOptions(sessionId: string): Promise<ContinueOptionsResponse> {
-      return (await api.call('sessions.getContinueOptions', {
+      return (await api.call('sessions.get_continue_options', {
         path: { sessionId },
       })) as ContinueOptionsResponse;
     },

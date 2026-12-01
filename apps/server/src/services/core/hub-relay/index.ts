@@ -42,6 +42,8 @@ export {
   RELAY_HUB_BUSY,
   RELAY_REQUEST_TOO_LARGE,
   RELAY_TIMED_OUT,
+} from './relay-call-errors.js';
+export {
   type HubComputerConnection,
   type HubRelaySigner,
   type RelayCallRequest,
@@ -50,6 +52,11 @@ export {
 } from './computer-connection.js';
 export { browserDevice, browserDeviceSetCookie, mintBrowserDeviceId } from './browser-device.js';
 export { closeAllComputerConnections, computerConnection } from './hub-relay-registry.js';
+export {
+  homeComputers,
+  type ComputerHello,
+  type ComputerRecordPort,
+} from './computer-status/home-computers.js';
 export {
   hubLinkSigner,
   hubRelayComputerRoute,

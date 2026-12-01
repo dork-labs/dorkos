@@ -300,9 +300,11 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
       'frontDoorOwner',
       'heldWifiOwner',
       'managesNotifications',
+      'markedCrossSite',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
+      'trustedOrigin',
       'wifiTurnHeld',
     ]);
     expect(JSON.stringify(context)).not.toMatch(/sign-in:|address:|readGroup/);

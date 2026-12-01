@@ -10,40 +10,67 @@
  *
  * @module test-utils/wire-fakes
  */
-import type { RelayCall, RelayCallFeature } from '@dorkos/shared/session-relay-agent-computer';
-import type { RelayComputerFrame, RelayWebFrame } from '@dorkos/shared/session-relay';
+import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
+import type { RelayComputerFrame, RelayError, RelayWebFrame } from '@dorkos/shared/session-relay';
+import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
+
+/** The boot a computer reports when a case names none. */
+export const WIRE_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB00';
+
+/** The id every case's computer links with. */
+export const WIRE_COMPUTER_ID = 'computer-1';
+
+/** A home's own policy for one call: a refusal, or `null` to serve it. */
+export type WireAdmit = (call: RelayCall) => RelayError | null | Promise<RelayError | null>;
 
 /** The home's side: the calls it serves, and a record of every call it served. */
 export interface FakeHome {
-  /** The calls this home serves: what its `features` frame names. */
-  readonly features: readonly RelayCallFeature[];
-  /** Every call served, in order. */
+  /** The features this home serves: what its `features` frame names. */
+  readonly features: readonly AgentComputerFeature[];
+  /** Every call served, in the order its work began. */
   readonly served: RelayCall[];
-  /** Serve one call. A held feature never answers, so a drop can land mid-call. */
-  serve(call: RelayCall): Promise<unknown>;
+  /** How many served calls had their signal aborted by a `cancel`. */
+  readonly cancelled: () => number;
+  /** The home's policy, run in arrival order before a call is served. */
+  readonly admit?: WireAdmit;
+  /** Serve one call. A held call never answers on its own, so a drop can land mid-call. */
+  serve(call: RelayCall, signal: AbortSignal): Promise<unknown>;
+  /** Answer every held call that is still waiting, in the order it began. */
+  release(): void;
 }
 
 /**
  * A home that serves `features`, answering `tools.list` with no tools and
- * `computer.status` with `ok`. Calls whose feature is in `hold` never answer.
+ * `tools.call` with `done`. Calls whose op is in `hold` wait until
+ * {@link FakeHome.release}.
  *
- * @param features - The calls it serves.
- * @param hold - Calls it takes and never answers.
+ * @param features - The features it serves.
+ * @param hold - Calls it takes and holds.
+ * @param admit - Its policy, run before each call is served.
  */
 export function fakeHome(
-  features: readonly RelayCallFeature[],
-  hold: readonly RelayCallFeature[] = []
+  features: readonly AgentComputerFeature[],
+  hold: readonly RelayCall['op'][] = [],
+  admit?: WireAdmit
 ): FakeHome {
   const served: RelayCall[] = [];
+  const held: (() => void)[] = [];
+  let cancelled = 0;
+  const answer = (call: RelayCall) =>
+    call.op === 'tools.list' ? { tools: [] } : { ok: true, output: 'done' };
   return {
     features,
     served,
-    serve: (call) => {
+    cancelled: () => cancelled,
+    ...(admit ? { admit } : {}),
+    serve: (call, signal) => {
       served.push(call);
-      if (hold.includes(call.op)) return new Promise<never>(() => undefined);
-      if (call.op === 'tools.list') return Promise.resolve({ tools: [] });
-      if (call.op === 'computer.status') return Promise.resolve({ ok: true });
-      return Promise.resolve({ ok: true, output: 'done' });
+      signal.addEventListener('abort', () => (cancelled += 1), { once: true });
+      if (!hold.includes(call.op)) return Promise.resolve(answer(call));
+      return new Promise((resolve) => held.push(() => resolve(answer(call))));
+    },
+    release: () => {
+      for (const go of held.splice(0)) go();
     },
   };
 }

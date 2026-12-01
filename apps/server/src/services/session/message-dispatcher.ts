@@ -502,9 +502,11 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   const heldToDefault = ceilingHoldsToDefault(opts.permissionCeiling);
   if (
     requested !== 'queue' &&
-    ((heldToDefault && !heldMessageMayJoin(runtime, sessionKey, requested)) ||
+    (opts.packageCommand !== undefined ||
+      (heldToDefault && !heldMessageMayJoin(runtime, sessionKey, requested)) ||
       (opts.carriedMarks?.outsider === true && !carriedHoldMayJoin(sessionKey, requested)))
   ) {
+    // An installed command needs its own turn and cannot join or stage as words.
     // Words held to the runtime's default never join a looser turn (DOR-3037), and words that
     // carry a Wi-Fi hold as a mark never join an unmarked one (DOR-3561).
     degradedBecause = requested === 'steer' ? 'not-steerable' : 'not-stageable';
@@ -578,6 +580,7 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
       clientId,
       disposition: requested,
       context: opts.context ?? null,
+      ...(opts.packageCommand ? { packageCommand: opts.packageCommand } : {}),
       ...(heldToDefault ? { heldToDefault: true } : {}),
       // What the turn carries only in memory goes on the row, so a pause or a restart keeps
       // it (DOR-4350).

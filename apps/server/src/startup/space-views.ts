@@ -28,7 +28,9 @@ import {
   type SessionRelayWiring,
 } from '../services/core/session-relay/index.js';
 import { remoteAccessOn } from '../middleware/remote-access-switch.js';
-import { handOverTurn } from '../services/runs/index.js';
+import { getRunRecord, handOverTurn } from '../services/runs/index.js';
+import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { computerReport } from '../services/core/session-relay/wire-clients/computer-report.js';
 
 /**
  * Hand the session-list stream who may hear about each session, and which
@@ -86,6 +88,10 @@ export function wireSessionRelayStep(
     remoteAccessOn,
     deliverSessionStream,
     ownerAudience: operatorAudience,
+    report: computerReport({
+      bootId: () => getRunRecord()?.store.epoch,
+      runtimeTypes: () => runtimeRegistry.listRuntimes().map((runtime) => runtime.type),
+    }),
   });
   watchSessionRelaySwitch();
 }

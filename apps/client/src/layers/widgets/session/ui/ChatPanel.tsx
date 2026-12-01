@@ -17,6 +17,7 @@ import {
 import { BottomSlot, PromptSuggestionChips, type BottomSlotCandidate } from '@/layers/shared/ui';
 import { useCommands } from '@/layers/entities/command';
 import {
+  getSessionRouteContext,
   useSessionChatStore,
   useSessionId,
   useSessions,
@@ -56,7 +57,6 @@ import {
   useChatStatusSync,
   useCelebrations,
   useDorkBotSeed,
-  useFileUpload,
   useInputAutocomplete,
   useLaunchPrompt,
   useSigninResumeClaim,
@@ -67,6 +67,7 @@ import { SESSION_CAPABILITIES } from '../model/session-capabilities';
 import { useChooseModel } from '../model/model-trigger';
 import { useDirectChatLog } from '../model/use-direct-chat-notes';
 import { useSessionLaneState } from '../model/use-session-lane-state';
+import { useSessionUploads } from '../model/use-session-uploads';
 import { useSessionSurface } from '../model/use-session-surface';
 import { useSessionWaitingQueue } from '../model/use-session-waiting-queue';
 import { useSessionTarget } from '../model/session-target';
@@ -155,37 +156,7 @@ export function ChatPanel({
   // `flow-multiproject` §7.7): its first line, and the reason its prompt folds.
   const startedBy = useSessionStartedBy(sessionId);
 
-  const fileUpload = useFileUpload();
-
-  /**
-   * Transform applied to outgoing message content on submit.
-   *
-   * Uploads any pending files, converts their absolute saved paths to paths
-   * relative to the selected working directory, then prepends a read-files
-   * instruction block before delegating to any caller-supplied transform.
-   */
-  const fileTransformContent = useCallback(
-    async (content: string): Promise<string> => {
-      let result = content;
-
-      if (fileUpload.hasPendingFiles) {
-        const savedPaths = await fileUpload.uploadAndGetPaths();
-        const relativePaths = cwd
-          ? savedPaths.map((p) => (p.startsWith(cwd) ? p.slice(cwd.length).replace(/^\//, '') : p))
-          : savedPaths;
-
-        if (relativePaths.length > 0) {
-          const fileList = relativePaths.map((p) => `- ${p}`).join('\n');
-          result = `Please read the following uploaded file(s):\n${fileList}\n\n${result}`;
-        }
-
-        for (const file of fileUpload.pendingFiles) fileUpload.removeFile(file.id);
-      }
-
-      return result;
-    },
-    [fileUpload, cwd]
-  );
+  const { fileUpload, fileTransformContent } = useSessionUploads(cwd);
 
   const handleTaskEventWithCelebrations = useCallback(
     (event: TaskUpdateEvent) => {
@@ -422,7 +393,9 @@ export function ChatPanel({
   const { data: registry } = useCommands(
     cwd,
     sessionId ?? undefined,
-    runtimeChip.runtime ?? undefined
+    sessionId && (getSessionRouteContext(sessionId)?.draft ?? needsFirstTurnProvenance)
+      ? launchRuntime
+      : undefined
   );
   // Project the shared command-intent registry into one palette row per intent
   // (/compact, /clear, /context), folding each runtime's native command for the
@@ -448,6 +421,16 @@ export function ChatPanel({
     setInput,
     commands: allCommands,
     fileEntries: allFileEntries,
+    onCommandPick: (row, value, leading) => {
+      if (!sessionId || !leading) return;
+      useSessionChatStore.getState().updateSession(sessionId, {
+        input: value,
+        packageCommand:
+          row.packageCommandReference && cwd
+            ? { token: row.fullCommand, reference: row.packageCommandReference, cwd }
+            : undefined,
+      });
+    },
   });
 
   /** Re-send the last user message after an inline execution_error. */

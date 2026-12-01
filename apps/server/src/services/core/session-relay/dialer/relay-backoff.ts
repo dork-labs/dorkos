@@ -42,15 +42,25 @@ export const RELAY_REFUSED_WAIT_MS = 60 * 60_000;
  *   computer's secret;
  * - `unproved`: the server at the home's address could not prove it is the
  *   home this computer pinned;
- * - `outdated`: the home signed a refusal that names a newer relay version.
+ * - `outdated`: the home signed a refusal that names a newer relay version;
+ * - `duplicate`: the home refused this computer's status, because another copy
+ *   of this computer is its live connection.
  *
- * Only `unrecognised` and `unproved` make a run of refusals; any other
- * failure breaks one.
+ * Only `unrecognised`, `unproved` and `duplicate` make a run of refusals; any
+ * other failure breaks one.
  */
 export type RelayHomeProblem = NonNullable<SessionRelayStatus['homeProblem']>;
 
-/** A refusal the home gave after the secret was sent, before it proved itself. */
-export type RelayHomeRefusal = Extract<RelayHomeProblem, 'unrecognised' | 'unproved'>;
+/** A refusal from the home after the secret was sent: written to the audit log once per run. */
+export type RelayHomeRefusal = Extract<RelayHomeProblem, 'unrecognised' | 'unproved' | 'duplicate'>;
+
+/**
+ * Whether a failure is a refusal from the home, which makes a run of refusals.
+ *
+ * @param problem - The failure.
+ */
+export const isHomeRefusal = (problem: RelayHomeProblem): problem is RelayHomeRefusal =>
+  problem === 'unrecognised' || problem === 'unproved' || problem === 'duplicate';
 
 /** The clock and the random source. */
 export interface RelayBackoffClock {
@@ -85,7 +95,7 @@ export class RelayBackoff {
       this.attempt = 0;
     }
     this.upSince = null;
-    if (problem === 'unrecognised' || problem === 'unproved') this.refusedSince ??= now;
+    if (problem !== null && isHomeRefusal(problem)) this.refusedSince ??= now;
     else if (problem !== null) this.refusedSince = null;
     const stretched =
       this.refusedSince !== null && now - this.refusedSince >= RELAY_REFUSED_STRETCH_AFTER_MS;

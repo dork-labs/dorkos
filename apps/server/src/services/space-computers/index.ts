@@ -13,8 +13,10 @@
  */
 import type { Db } from '@dorkos/db';
 import { SpaceComputerStore } from './record-store.js';
+import type { ComputerPresenceReader } from './views.js';
 
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
+export type { ComputerPresenceReader } from './views.js';
 export {
   ComputerLinkRefusedError,
   inRecordQueue,
@@ -58,4 +60,20 @@ export function keepsNoComputerRecords(): boolean {
 /** The installed store, or `undefined` before startup installed it, and on an agent computer. */
 export function spaceComputerStore(): SpaceComputerStore | undefined {
   return installed === 'none' ? undefined : installed;
+}
+
+let presence: ComputerPresenceReader | null = null;
+
+/**
+ * Hand the views the channel's presence (spec §4.5). Startup calls it once.
+ *
+ * @param reader - The channel's presence, by channel id.
+ */
+export function readComputerPresenceFrom(reader: ComputerPresenceReader | null): void {
+  presence = reader;
+}
+
+/** The channel's presence, or `null` before startup handed it over. */
+export function computerPresence(): ComputerPresenceReader | null {
+  return presence;
 }
