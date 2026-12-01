@@ -42,7 +42,6 @@ import type {
   Session,
   HistoryMessage,
   TaskItem,
-  CommandRegistry,
   SessionSettings,
   InterruptReceipt,
 } from '@dorkos/shared/types';
@@ -61,7 +60,7 @@ import type {
   SessionUpdateResult,
   LiveSessionRef,
 } from '@dorkos/shared/agent-runtime';
-import { picksSession } from '@dorkos/shared/agent-runtime';
+import { PackageCommandUnavailableError, picksSession } from '@dorkos/shared/agent-runtime';
 import type {
   SessionSnapshot,
   SessionEvent,
@@ -85,12 +84,7 @@ import {
   checkOpenCodeDependencies,
   getConnectedOpenCodeProvider,
 } from './providers/check-dependencies.js';
-import {
-  createOpenCodeEventContext,
-  matchesOpenCodeSession,
-  matchesOpenCodeSubagentSession,
-  type OpenCodeWireEvent,
-} from './events/event-mapper.js';
+import { subscribeOpenCodeTurn } from './tool-turn/subscription.js';
 import { mapOpenCodeTodos } from './events/session-event-mapper.js';
 import {
   OpenCodeSessionMapper,
@@ -99,9 +93,15 @@ import {
   type OpenCodeClientProvider,
 } from './sessions/session-mapper.js';
 import { OpenCodeToolTurnContext } from './tool-turn/context.js';
-import { dispatchOpenCodePrompt } from './tool-turn/prompt.js';
-import { isHostTurnEvent, type OpenCodeTurnEvent } from './tool-turn/host-events.js';
-import { OpenCodeGlobalEventHub, TurnEventQueue } from './events/global-event-hub.js';
+import {
+  installedCommandRegistry,
+  prepareInstalledCommand,
+  resolveInstalledCommand,
+} from './messaging/installed-command-dispatch.js';
+import { releaseCommandRequest, type OpenCodeCommandRequest } from './tool-turn/command-request.js';
+import { dispatchOpenCodePrompt, type PromptDispatch } from './tool-turn/prompt.js';
+import { isHostTurnEvent } from './tool-turn/host-events.js';
+import { OpenCodeGlobalEventHub } from './events/global-event-hub.js';
 import { OpenCodeSessionRegistry } from './sessions/session-registry.js';
 import {
   enforceApprovals,
@@ -114,7 +114,7 @@ import {
 import { OPENCODE_CAPABILITIES, STREAM_LIVE_TIMEOUT_MS } from './runtime-constants.js';
 import { awaitAbortAck, delay } from './messaging/bounded-abort.js';
 import { sessionDirectoryOf } from './sessions/session-directory.js';
-import { resolveCompactionModel, summarizeOpenCodeSession } from './messaging/compaction-model.js';
+import { dispatchOpenCodeCompaction } from './messaging/compaction-model.js';
 import { readOpenCodeTurnMode, type OpenCodeTurnOptions } from './messaging/turn-options.js';
 import { validatedGrants } from './messaging/directory-grants.js';
 import { ProjectPluginsRefusedError } from './messaging/project-plugin-guard.js';
@@ -123,7 +123,7 @@ import { projectAddonsNotice } from './messaging/project-addons-notice.js';
 import { discoverOpenCodeModels } from './model-discovery.js';
 import { OpenCodeContextWindows } from './providers/context-windows.js';
 import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
-import { OpenCodeMcpManager, type EnsureManagedResult } from './mcp/mcp-manager.js';
+import { OpenCodeMcpManager } from './mcp/mcp-manager.js';
 import { canonicalDirectory } from '../../../lib/fs/canonical-directory.js';
 import { listOpenCodeSubagents } from './subagent-list.js';
 import { captureOpenCodeMedia } from './events/media-capture.js';
@@ -157,7 +157,7 @@ import {
   decideCreditsLaunchModel,
   type CreditsModelDecision,
 } from '../../core/cloud/credits-models.js';
-import { creditsModelIdOf, creditsPromptModel, creditsSelection } from './credits-mode.js';
+import { creditsModelIdOf, creditsSelection } from './credits-mode.js';
 import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
 import { openTurnOrSkip, startConnectorLease } from '../connectors/open-connector-turn.js';
 
@@ -389,6 +389,8 @@ export class OpenCodeRuntime implements AgentRuntime {
     content: string,
     opts?: MessageOpts
   ): AsyncGenerator<StreamEvent> {
+    if (opts?.packageCommand && (opts.roomTurn || !this.provider.installedCommands))
+      throw new PackageCommandUnavailableError();
     let settings = await resolveOpenCodeTurnSettings(
       this.registry,
       this.settingsPort,
@@ -440,20 +442,17 @@ export class OpenCodeRuntime implements AgentRuntime {
       sessionId,
       cwd,
       opts?.title,
-      (client, ocSessionId, managed, plan, publishToolTurn) =>
-        dispatchOpenCodePrompt(
-          { sessionId, content, cwd, forAgent, settings, opts },
-          { client, ocSessionId, managed, plan, publishToolTurn },
-          {
-            directoryByOcId: this.directoryByOcId,
-            contextWindows: this.contextWindows,
-            accountsAccess: this.accountsAccess,
-            getMeshCore: () => this.meshCore,
-            getConnectorRuntimeTools: () => this.connectorRuntimeTools,
-          }
-        ),
+      (dispatch) =>
+        dispatchOpenCodePrompt({ sessionId, content, cwd, forAgent, settings, opts }, dispatch, {
+          directoryByOcId: this.directoryByOcId,
+          contextWindows: this.contextWindows,
+          accountsAccess: this.accountsAccess,
+          getMeshCore: () => this.meshCore,
+          getConnectorRuntimeTools: () => this.connectorRuntimeTools,
+        }),
       {
         connectorTurn: true,
+        packageCommand: opts?.packageCommand,
         full:
           effectiveApprovalMode(settings.permissionMode, opts?.permissionCeiling) ===
           'bypassPermissions',
@@ -472,7 +471,7 @@ export class OpenCodeRuntime implements AgentRuntime {
    * Fulfill the runtime-fulfilled `compact` intent (ADR-0273) by triggering
    * OpenCode's native sidecar compaction — `client.session.summarize` carrying
    * the `{providerID, modelID}` body the sidecar requires (DOR-1668; see
-   * {@link resolveCompactionModel} for why the SDK types that body as optional
+   * {@link dispatchOpenCodeCompaction} for why the SDK types that body as optional
    * while the server rejects its absence, and for how the model is chosen).
    * OpenCode reports the result out-of-band as `session.compacted`, which the
    * shared per-turn demux tap ({@link runOpenCodeTurn}) maps to
@@ -504,21 +503,8 @@ export class OpenCodeRuntime implements AgentRuntime {
       opts
     );
     const cwd = opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? this.modelDirectory;
-    yield* this.runOpenCodeTurn(
-      sessionId,
-      cwd,
-      undefined,
-      async (client, ocSessionId, _mcp, plan, arm) => {
-        const model =
-          plan.mode === 'credits'
-            ? creditsPromptModel(settings.model, plan)
-            : await resolveCompactionModel(client, {
-                ocSessionId,
-                cwd,
-                trackedModel: settings.model,
-              });
-        await summarizeOpenCodeSession(client, ocSessionId, model, arm);
-      }
+    yield* this.runOpenCodeTurn(sessionId, cwd, undefined, (dispatch) =>
+      dispatchOpenCodeCompaction(dispatch, cwd, settings.model)
     );
   }
 
@@ -574,13 +560,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     sessionId: string,
     cwd: string,
     title: string | undefined,
-    trigger: (
-      client: OpencodeClient,
-      ocSessionId: string,
-      managed: EnsureManagedResult,
-      plan: OpenCodeSidecarPlan,
-      publishToolTurn: () => void
-    ) => Promise<void>,
+    trigger: (dispatch: PromptDispatch) => Promise<void>,
     opts?: OpenCodeTurnOptions
   ): AsyncGenerator<StreamEvent> {
     // A project's own plugins would run in the shared sidecar, flag or not
@@ -636,7 +616,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       ocSessionId,
       cwd,
       controller,
-      phase: this.connectorRuntimeTools ? 'waiting' : 'setup',
+      phase: this.connectorRuntimeTools || this.provider.installedCommands ? 'waiting' : 'setup',
     };
     this.activeTurns.get(sessionId)?.toolTurn?.close();
     this.activeTurns.set(sessionId, turn);
@@ -651,6 +631,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     // Once per chat: the project's own add-ons the sidecar kept off (DOR-4404).
     yield* projectAddonsNotice(sessionId, directory);
     let lease: ConnectorTurnLease | undefined;
+    let commandRequest: OpenCodeCommandRequest | undefined;
     let connectorInjection: ConnectorRuntimeMcpInjection | undefined;
     let connectorRevokeReason: RevokeConnectorTurnReason = 'setup_failed';
     let subscription: ReturnType<OpenCodeGlobalEventHub['subscribe']> | undefined;
@@ -663,8 +644,9 @@ export class OpenCodeRuntime implements AgentRuntime {
       // registration. There is exactly one acquisition per turn, which also
       // keeps waiting visible and cancellable. Installs without connector tools
       // retain the runtime's established same-session overlap behavior.
-      if (this.connectorRuntimeTools) {
-        lease = await this.connectorLeases.acquire(directory, controller.signal);
+      if (this.connectorRuntimeTools || this.provider.installedCommands) {
+        const shared = !this.connectorRuntimeTools && !opts?.packageCommand;
+        lease = await this.connectorLeases.acquire(directory, controller.signal, shared);
         turn.phase = 'setup';
       }
 
@@ -705,13 +687,22 @@ export class OpenCodeRuntime implements AgentRuntime {
       // anchors to itself, which also covers symlinks that differ — and `null`
       // when the turn anchors to nobody, so a refused turn standing in another
       // agent's folder is given none of that agent's servers.
+      const command = await prepareInstalledCommand(
+        this.provider.installedCommands,
+        client,
+        directory,
+        opts?.packageCommand,
+        () => this.mcp.forgetDirectory(directory),
+        controller.signal
+      );
       const mcpResult = await this.mcp.ensureManaged(
         client,
         directory,
-        connectorInjection,
+        controller.signal.aborted ? undefined : connectorInjection,
         agentPath ?? null,
         opts?.full === true
       );
+      if (opts?.packageCommand && !command) throw new PackageCommandUnavailableError();
       if (connectorInjection && !mcpResult.connectorApplied) {
         await this.revokeConnectorTurn(turn, 'setup_failed');
       } else if (turn.connectorBinding && this.connectorRuntimeTools) {
@@ -727,29 +718,20 @@ export class OpenCodeRuntime implements AgentRuntime {
       }
       controller.signal.throwIfAborted();
 
-      const ctx = createOpenCodeEventContext(sessionId);
-      // Read the model catalog now, so the reply's context reading finds its
-      // window ready rather than waiting on it (bounded either way).
       this.contextWindows.prefetch(client, directory);
-      const queue = new TurnEventQueue<OpenCodeTurnEvent>(() => toolTurn.close());
-      subscription = this.hub.subscribe({
+      const tap = subscribeOpenCodeTurn(
+        this.hub,
+        sessionId,
         cwd,
-        onEvent: (event) => {
-          // The turn's own session, plus any child session a `task` tool part has
-          // revealed — that is how a subagent's activity reaches its parent card.
-          const admit =
-            matchesOpenCodeSession(event, directory, ocSessionId) ||
-            matchesOpenCodeSubagentSession(event, directory, ctx);
-          if (!admit || pluginTurn.atEvent(directory)) return;
-          queue.push(event.payload as OpenCodeWireEvent);
-          if (
-            event.payload.type === 'session.idle' &&
-            matchesOpenCodeSession(event, directory, ocSessionId)
-          )
-            queue.end();
-        },
-        onStreamDrop: (error) => queue.fail(error),
-      });
+        directory,
+        ocSessionId,
+        () => toolTurn.close(),
+        () => pluginTurn.atEvent(directory),
+        command
+      );
+      const { queue, ctx } = tap;
+      subscription = tap.subscription;
+      commandRequest = tap.request;
 
       turn.phase = 'running';
       connectorRevokeReason = 'runtime_failed';
@@ -765,7 +747,16 @@ export class OpenCodeRuntime implements AgentRuntime {
             toolTurn.attach((event) => queue.push(event));
         }
       );
-      await pluginTurn.sent(trigger(client, ocSessionId, mcpResult, plan, onSend));
+      await pluginTurn.sent(
+        trigger({
+          client,
+          ocSessionId,
+          managed: mcpResult,
+          plan,
+          command: commandRequest,
+          publishToolTurn: onSend,
+        })
+      );
 
       const routing: ApprovalRouting = {
         ...opts,
@@ -805,6 +796,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       // First, before anything waits: a folder may have gained plugins as the
       // turn ran; restart before any other turn is sent (DOR-4412).
       pluginTurn.afterTurn(directory);
+      await releaseCommandRequest(commandRequest);
       toolTurn.close();
       if (controller.signal.aborted) connectorRevokeReason = 'turn_cancelled';
       turn.connectorSupervisor?.stop();
@@ -1287,9 +1279,14 @@ export class OpenCodeRuntime implements AgentRuntime {
 
   // --- Commands ---
 
-  /** OpenCode exposes no DorkOS-invocable slash commands. */
-  async getCommands(): Promise<CommandRegistry> {
-    return { commands: [], lastScanned: new Date().toISOString() };
+  /** Only this computer can resolve commands installed into its local OpenCode workspace. */
+  async resolvePackageCommand(cwd: string | undefined, name: string): Promise<string | undefined> {
+    return this.provider.installedCommands ? resolveInstalledCommand(cwd, name) : undefined;
+  }
+
+  /** A local chat lists its verified installed commands without starting the sidecar. */
+  async getCommands(_refresh?: boolean, cwd?: string) {
+    return installedCommandRegistry(this.provider.installedCommands ? cwd : undefined);
   }
 
   // --- MCP (read-only status + managed injection, delegated to OpenCodeMcpManager) ---

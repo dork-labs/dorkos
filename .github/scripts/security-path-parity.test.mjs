@@ -202,6 +202,8 @@ const additions = [
   ],
   // DOR-5286 (W2): the link messages and their signed transcripts, v1 of them.
   ['packages/shared/src/session-relay-link.ts', 'packages/shared/src/session-relay-links.ts'],
+  // DOR-5484 (C10-2): the run fact that links a tool binding to its run.
+  ['packages/shared/src/run-fact-bound.ts', 'packages/shared/src/run-fact-bounds.ts'],
   // DOR-5168 (W5): the computer record, its shapes, and the boot that repairs it and decides
   // `linkedBy`.
   [
@@ -210,6 +212,11 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // DOR-5484 (C10-3): the tools port (its tool source is under startup/agent-tool-reach/).
+  [
+    'apps/server/src/services/tools-port/run-of-call.ts',
+    'apps/server/src/services/tools-ports/index.ts',
+  ],
   // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
   ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
   ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],

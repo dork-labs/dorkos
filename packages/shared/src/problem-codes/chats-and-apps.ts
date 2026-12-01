@@ -37,6 +37,11 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
     title: 'This conversation runs in the room’s files now.',
   },
   { code: 'desk_not_own', status: 409, title: 'That place isn’t yours to run a chat in.' },
+  {
+    code: 'package_command_unavailable',
+    status: 409,
+    title: 'That command isn’t available here anymore.',
+  },
   { code: 'protected_folder', status: 403, title: 'That folder is protected. Choose another one.' },
   { code: 'queued_message_not_found', status: 404, title: 'That message isn’t waiting anymore.' },
   { code: 'queued_message_launching', status: 409, title: 'That message is already starting.' },

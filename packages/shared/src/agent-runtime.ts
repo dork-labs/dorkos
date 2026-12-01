@@ -1138,8 +1138,31 @@ export type TurnStarter =
   | 'room-messages'
   | 'unknown';
 
+/** An installed command resolved for this exact, already-owned turn. */
+export interface PackageCommandInvocation {
+  reference: string;
+  name: string;
+  arguments: string;
+}
+
+/**
+ * Thrown by a runtime's turn when the installed command it was handed cannot
+ * run: the runtime cannot carry one here, or the verified install changed
+ * since it was chosen (DOR-4440). The launch path turns it into the chat's
+ * "isn't available" line; the words are never sent as plain text.
+ */
+export class PackageCommandUnavailableError extends Error {
+  /** Say which command could not run. */
+  constructor() {
+    super('This installed command isn’t available here.');
+    this.name = 'PackageCommandUnavailableError';
+  }
+}
+
 /** Options for sending a message to a session. */
 export interface MessageOpts extends SessionSettings {
+  /** Verified package choice; the runtime still owns the native turn boundary. */
+  packageCommand?: PackageCommandInvocation;
   /** The current send’s starter, for notices only. Never read from message content or persisted as a session origin. */
   turnStarter?: TurnStarter;
   cwd?: string;
@@ -1553,6 +1576,9 @@ export interface SessionUpdateResult {
  * `AgentRuntime`, never on a specific implementation like `ClaudeCodeRuntime`.
  */
 export interface AgentRuntime {
+  /** Present only when this runtime can carry an installed command through its normal turn. */
+  resolvePackageCommand?(cwd: string | undefined, name: string): Promise<string | undefined>;
+
   /** Runtime type identifier, e.g. 'claude-code' */
   readonly type: string;
 

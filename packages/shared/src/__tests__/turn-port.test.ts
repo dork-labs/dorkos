@@ -137,7 +137,13 @@ const SAMPLES: Record<string, readonly unknown[]> = {
       openedBy: 'caller',
       runtime: 'claude-code',
       runtimeTurnRef: 42,
-      turnBindingId: 'binding-1',
+    },
+    {
+      kind: 'bound',
+      sessionId: SESSION,
+      agentId: AGENT,
+      turnBindingId: '7f0c2a52-6b1e-4d3a-9a51-2f4d1c0b9e11',
+      openedAt: 1_764_547_200_000,
     },
     {
       kind: 'started',
@@ -382,16 +388,18 @@ describe('refusals', () => {
       'desk_not_own',
       'account_not_allowed',
       'runtime_mismatch',
+      'package_command_unavailable',
     ]);
   });
 });
 
 describe('facts', () => {
-  it('are the seven the spec names', () => {
+  it('are the eight the specs name (`bound` from computer-side-starts-alone C10-2)', () => {
     const kinds = RunFactSchema.options.map((option) => option.shape.kind.value);
     expect(kinds).toEqual([
       'accepted',
       'started',
+      'bound',
       'delivered',
       'waiting_on_person',
       'resumed_from_person',

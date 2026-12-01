@@ -433,6 +433,8 @@ apps/server/src/
 │   ├── search/                   # FTS5 message search index (indexer, jsonl-frontier, per-runtime discovery)
 │   ├── runs/                     # The run record: one row per attempt of a turn (turn_runs), fed by
 │   │                             #   the turn code's facts sink (session/turn-port); space side
+│   ├── tools-port/               # The one door to DorkOS tools for an agent's turn: the run rule,
+│   │                             #   the list's limits, plain answers; composed by startup; space side
 │   ├── session/                  # Session aggregation, activity, asks, attachments, browser-seat
 │   ├── identity/                 # Avatars, display names, operator profile, team aggregation
 │   ├── notifications/            # Notification center (channels/, emitters/, escalation-service)

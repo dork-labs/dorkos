@@ -91,6 +91,12 @@ export function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
         ? { holdToDefault: true }
         : {}),
     });
+    // A queued installed command runs as chosen or not at all (DOR-4440).
+    if (message === 'package-command') {
+      return problem(c, 'conflict', {
+        detail: 'Remove this message and choose the command again.',
+      });
+    }
     if (message === 'not-yours') {
       return problem(c, 'conflict', {
         detail: 'Another chat sent this message. It can be moved or removed, not reworded.',

@@ -55,7 +55,11 @@ import { PERSON_BAR_CROSS_SITE, type PersonBarCopy } from '@dorkos/shared/capabi
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import type { RequestFacts } from '../../http/request-facts.js';
 import { trustedCaller } from '../../services/core/capabilities/trusted-caller.js';
-import { readCallerAuthority, requireOperatorCookieUnderLogin } from '../caller-authority.js';
+import {
+  operatorCookieRefusalError,
+  readCallerAuthority,
+  requireOperatorCookieUnderLogin,
+} from '../caller-authority.js';
 import { logger } from '../logger.js';
 import { env } from '../../env.js';
 import { isLoopbackHost, parseTrustedHosts, resolveTrustedOrigins } from '../trusted-origins.js';
@@ -150,12 +154,7 @@ export function logPersonBarTrustedHosts(): void {
  * @returns The refusal, or `null` when a person is asking.
  */
 export function assessPerson(facts: RequestFacts, copy: PersonBarCopy): PersonRefusal | null {
-  const origin = facts.headers.origin;
-  if (
-    origin &&
-    !resolveTrustedOrigins().includes(origin) &&
-    !isTrustedHostOrigin(origin, parseTrustedHosts(env.DORKOS_TRUSTED_HOSTS))
-  ) {
+  if (!isTrustedRequestOrigin(facts.headers.origin)) {
     return refusal(copy.code, PERSON_BAR_CROSS_SITE);
   }
 
@@ -167,4 +166,112 @@ export function assessPerson(facts: RequestFacts, copy: PersonBarCopy): PersonRe
   if (!trustedCaller(readCallerAuthority(facts))) return refusal(copy.code, copy.agent);
 
   return null;
+}
+
+/**
+ * The trusted-`Origin` bar's one test: no `Origin` at all, or one in the
+ * server's own static set or a listed `DORKOS_TRUSTED_HOSTS` host. Both
+ * {@link assessPerson} and the mount's `trustedOrigin` request fact call it,
+ * so the two can never drift (DOR-4440). `Origin: null` is not trusted.
+ *
+ * @param origin - The request's `Origin` header, if any.
+ */
+export function isTrustedRequestOrigin(origin: string | undefined): boolean {
+  return (
+    !origin ||
+    resolveTrustedOrigins().includes(origin) ||
+    isTrustedHostOrigin(origin, parseTrustedHosts(env.DORKOS_TRUSTED_HOSTS))
+  );
+}
+
+/**
+ * Whether a browser marked the request as coming from another site's page
+ * (`Sec-Fetch-Site: cross-site`). No header is a no: a tool that is not a
+ * browser, or a browser that sends no such word. Never a pass by itself: only
+ * {@link firstSendBar} reads it, beside the `Origin` and the person (DOR-4440).
+ *
+ * @param headers - The request's raw headers.
+ */
+export function isMarkedCrossSite(headers: RequestFacts['headers']): boolean {
+  return headers['sec-fetch-site'] === 'cross-site';
+}
+
+/** Why the bar a person's first Send clears refused, or `'pass'`. */
+export type FirstSendBarWord =
+  'pass' | 'cross_site' | 'untrusted_origin' | 'no_session' | 'not_a_person';
+
+/**
+ * The yes/no answers {@link firstSendBar} reads, each asked only when the bar
+ * reaches it: the cookie bar notes a missing person session, so it must not
+ * run for a request an earlier answer already refused.
+ */
+export interface FirstSendBarAnswers {
+  /** A browser marked the request cross-site. */
+  markedCrossSite(): boolean;
+  /** No `Origin`, or a trusted one ({@link isTrustedRequestOrigin}). */
+  trustedOrigin(): boolean;
+  /** The person's session wherever one is required (the cookie bar). */
+  sessionWhereRequired(): boolean;
+  /** No agent identity and no approval token (the agent bar). */
+  trustedCaller(): boolean;
+}
+
+/**
+ * The bar a person's first Send clears on a chat folder, in its fixed order:
+ * cross-site, then `Origin`, then the person's session, then the agent bar.
+ * The one helper the hand routes and the commands capability both call
+ * (ADR 261125-114705, amendment 15). Each answer counts only when it is
+ * exactly `true`; anything else refuses.
+ *
+ * @param answers - The answers, asked lazily in order.
+ * @returns `'pass'`, or the first reason it refused.
+ */
+export function firstSendBar(answers: FirstSendBarAnswers): FirstSendBarWord {
+  if (answers.markedCrossSite() !== false) return 'cross_site';
+  if (answers.trustedOrigin() !== true) return 'untrusted_origin';
+  if (answers.sessionWhereRequired() !== true) return 'no_session';
+  if (answers.trustedCaller() !== true) return 'not_a_person';
+  return 'pass';
+}
+
+/**
+ * The first-Send bar's answers from a hand route's own request facts.
+ *
+ * @param facts - The request's facts.
+ * @param subject - What the cookie bar names, as {@link PersonBarCopy.subject}.
+ */
+export function firstSendBarAnswersOf(facts: RequestFacts, subject: string): FirstSendBarAnswers {
+  return {
+    markedCrossSite: () => isMarkedCrossSite(facts.headers),
+    trustedOrigin: () => isTrustedRequestOrigin(facts.headers.origin),
+    sessionWhereRequired: () => requireOperatorCookieUnderLogin(facts, subject) === undefined,
+    trustedCaller: () => trustedCaller(readCallerAuthority(facts)) !== undefined,
+  };
+}
+
+/**
+ * The refusal a first-Send bar word answers with, in the hand routes' exact
+ * status, code and words; `null` for `'pass'`.
+ *
+ * @param word - What {@link firstSendBar} decided.
+ * @param copy - What this surface says when it refuses.
+ */
+export function firstSendBarRefusal(
+  word: FirstSendBarWord,
+  copy: PersonBarCopy
+): PersonRefusal | null {
+  switch (word) {
+    case 'pass':
+      return null;
+    case 'cross_site': {
+      const body = problemBody('person_only', { detail: PERSON_BAR_CROSS_SITE });
+      return { status: body.status, body };
+    }
+    case 'untrusted_origin':
+      return refusal(copy.code, PERSON_BAR_CROSS_SITE);
+    case 'no_session':
+      return refusal('person_only', `${operatorCookieRefusalError(copy.subject)}.`);
+    case 'not_a_person':
+      return refusal(copy.code, copy.agent);
+  }
 }

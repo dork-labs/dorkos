@@ -23,8 +23,6 @@ import * as heartbeats from '../../services/heartbeats/index.js';
 import {
   createCapabilityAttributionObserver,
   createCapabilityGateAuditObserver,
-  ensureInSessionAgentIdentity,
-  getAgentIdentityService,
 } from '../../services/core/agent-identity/index.js';
 import { wireCapabilitiesChangedBroadcast } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
@@ -41,11 +39,11 @@ import {
   personWriter,
 } from '../../services/core/permissions/index.js';
 import {
-  AgentIdentitySnapshotPrincipalPort,
   startConnectorRuntimeMcpListener,
   agentRuntimeCallerFacts,
   createAgentRuntimeMcpServer,
 } from '../../services/runtimes/connector-mcp/index.js';
+import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principals.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import { compactionToolsHiddenFor } from '../../services/session/agent-compaction/compaction-capabilities.js';
@@ -217,8 +215,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
       ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
-      // The push devices, on `/api/push/subscriptions` (DOR-4978).
-      ...(deps.push && { pushDoorDeps: { subscriptions: deps.push.subscriptions } }),
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
@@ -455,12 +451,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   });
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
-    const agentScopedRuntimePrincipals = new AgentIdentitySnapshotPrincipalPort({
-      principals: connectorRuntimePrincipals,
-      snapshotIdentity: ensureInSessionAgentIdentity,
-      identityWasRevoked: async (agentPath) =>
-        (await getAgentIdentityService()?.describeAgent(agentPath))?.inactive === 'revoked',
-    });
+    const agentScopedRuntimePrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
     refs.connectorRuntimeMcpListener = await startConnectorRuntimeMcpListener({
       principals: agentScopedRuntimePrincipals,
       // Only the test runtime's server-run probes speak as Claude Code here.

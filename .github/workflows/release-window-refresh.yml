@@ -100,6 +100,8 @@ jobs:
           ids=$(bash scripts/release-window-check.sh rerun-list "$work/runs.json" "$work/heads.txt")
           n=0
           for id in $ids; do
-            gh run rerun "$id" --repo "$REPO" && n=$((n + 1)) || echo "::warning::could not re-run $id"
+            # The REST call, not `gh run rerun`, which 404s on a ruleset's copy.
+            gh api --method POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null && n=$((n + 1)) ||
+              echo "::warning::could not re-run $id"
           done
           echo "Re-ran $n release-window run(s)."

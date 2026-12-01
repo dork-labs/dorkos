@@ -339,7 +339,6 @@ describe('a pause cut (F1, F2, F3)', () => {
       startedAt: null,
       deliveredAt: null,
       runtimeTurnRef: null,
-      turnBindingId: null,
       ownerEpoch: null,
       leaseUntil: null,
       waitingOnPerson: false,
