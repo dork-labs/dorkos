@@ -96,7 +96,7 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
     'Removes an event subscription.',
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
-  'marketplace/package-actions POST /packages/:name/preview':
+  'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
   'marketplace/package-actions POST /packages/:name/update-checks':

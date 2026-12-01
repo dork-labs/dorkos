@@ -45,9 +45,7 @@
       "hub": 2
     },
     "operation-id": {},
-    "param-name": {
-      "relay": 1
-    },
+    "param-name": {},
     "undocumented-route": {
       "admin": 3,
       "agent-instructions": 1,
@@ -90,15 +88,10 @@
       "computers": 10
     },
     "verb-path": {
-      "agents": 3,
       "auth": 2,
-      "computers": 3,
-      "connectors": 1,
       "devices": 1,
       "hub": 1,
-      "marketplace": 1,
-      "session-relay": 1,
-      "sessions": 1
+      "session-relay": 1
     }
   }
 }

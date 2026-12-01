@@ -6,7 +6,7 @@
  * | Capability            | Path                                                  |
  * | --------------------- | ----------------------------------------------------- |
  * | `sessions.interrupt`  | `POST /api/sessions/{sessionId}/interrupt`            |
- * | `sessions.stop_task`  | `POST /api/sessions/{sessionId}/tasks/{taskId}/stop`  |
+ * | `sessions.stop_task`  | `DELETE /api/sessions/{sessionId}/tasks/{taskId}`     |
  * | `sessions.queue`      | `GET /api/sessions/{sessionId}/queue`                 |
  *
  * ## Who may call them: a person
@@ -191,8 +191,8 @@ export const turnControlDomain: CapabilityDomain = {
       output: z.object({ receipt: InterruptReceiptSchema, taskId: z.string() }),
       surfaces: {
         http: {
-          method: 'post',
-          path: '/api/sessions/{sessionId}/tasks/{taskId}/stop',
+          method: 'delete',
+          path: '/api/sessions/{sessionId}/tasks/{taskId}',
           params: { sessionId: 'id' },
           audience: 'person',
           agentsUse: AGENTS_USE,

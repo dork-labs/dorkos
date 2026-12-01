@@ -303,7 +303,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       await expect(row(completed.connectionId)).toHaveAttribute('data-tone', 'ready');
       await disconnect(completed.connectionId);
 
-      const removePath = `**/api/connectors/connections/${completed.connectionId}/remove`;
+      const removePath = `**/api/connectors/connections/${completed.connectionId}/listing`;
       await interceptNext(page, removePath, (route) =>
         route.fulfill({
           status: 503,
@@ -315,7 +315,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       await panel.getByTestId('remove-account').click();
       let confirmation = page.getByRole('alertdialog', { name: 'Remove Gmail from your apps?' });
       const failed = page.waitForResponse((response) =>
-        response.url().endsWith(`/connections/${completed.connectionId}/remove`)
+        response.url().endsWith(`/connections/${completed.connectionId}/listing`)
       );
       await confirmation.getByRole('button', { name: 'Remove app', exact: true }).click();
       expect((await failed).status()).toBe(503);
@@ -340,7 +340,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
         fullPage: true,
       });
       const removed = page.waitForResponse((response) =>
-        response.url().endsWith(`/connections/${completed.connectionId}/remove`)
+        response.url().endsWith(`/connections/${completed.connectionId}/listing`)
       );
       await confirmation.getByRole('button', { name: 'Remove app', exact: true }).click();
       expect((await removed).status()).toBe(204);

@@ -109,7 +109,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The turn controls fold the guard in too (`runtime-doors/turn-control-capabilities.ts`).
   'POST /api/sessions/:sessionId/interrupt skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
-  'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
+  'DELETE /api/sessions/:sessionId/tasks/:taskId skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // The chat-window doors (`runtime-doors/chat-window-capabilities.ts`).
@@ -125,7 +125,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'PATCH /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
-  'POST /api/connectors/connections/:connectionId/remove skips ALL /api/connectors/*':
+  'DELETE /api/connectors/connections/:connectionId/listing skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/authentication-flows/:flowId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,

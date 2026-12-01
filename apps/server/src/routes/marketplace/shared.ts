@@ -13,7 +13,7 @@ import { marketplaceProblemOf } from '../../services/marketplace/lib/error-probl
 import { AdapterError } from '../../services/relay/adapter-error.js';
 
 /**
- * Body schema for `POST /api/marketplace/packages/:name/preview` and
+ * Body schema for `POST /api/marketplace/packages/:name/previews` and
  * `POST /api/marketplace/packages/:name/install` — everything on
  * {@link InstallRequest} except `name`, which is taken from the URL
  * param.

@@ -660,9 +660,9 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
         spy: 'submitElicitation',
       },
       {
-        name: 'POST /:id/tasks/:taskId/stop',
-        method: 'post',
-        path: '/tasks/task-1/stop',
+        name: 'DELETE /:id/tasks/:taskId',
+        method: 'delete',
+        path: '/tasks/task-1',
         spy: 'stopTask',
       },
     ] as const)('$name routes to test-mode runtime', async (row) => {
@@ -670,8 +670,7 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       const claudeSpy = vi.spyOn(claude, row.spy);
 
       const url = `/api/sessions/${TEST_MODE_SESSION}${row.path}`;
-      const pending =
-        row.method === 'get' ? request(testServer).get(url) : request(testServer).post(url);
+      const pending = request(testServer)[row.method](url);
       const res = await ('send' in row ? pending.send(row.send) : pending);
 
       if (row.times !== undefined) expect(testModeSpy).toHaveBeenCalledTimes(row.times);

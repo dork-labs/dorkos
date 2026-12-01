@@ -384,7 +384,7 @@ describe('the guard in front of every session route', () => {
   // is refused before the chat is looked up.
   it.each([
     ['post', '/interrupt', AGENT],
-    ['post', '/tasks/t1/stop', AGENT],
+    ['delete', '/tasks/t1', AGENT],
     ['get', '/queue', AGENT],
   ] as const)('%s /:id%s is person_only to %o', async (verb, tail, headers) => {
     const res = await request(server)[verb](`/api/sessions/${PRIVATE}${tail}`).set(headers);

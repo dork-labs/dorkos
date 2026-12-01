@@ -818,6 +818,8 @@ registry.registerPath({
 registry.registerPath({
   method: 'get',
   path: '/api/sessions/{sessionId}/tasks',
+  // Pinned: `DELETE .../tasks/{taskId}` made this path a collection, which would rename it.
+  operationId: 'sessions.getTasks',
   tags: ['Sessions'],
   summary: 'Get task state from session transcript',
   request: {
@@ -1639,11 +1641,11 @@ const RelayMessageDetailSchema = IndexedMessageSchema.extend({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/relay/messages/{id}',
+  path: '/api/relay/messages/{messageId}',
   tags: ['Relay'],
   summary: 'Get a specific message',
   request: {
-    params: z.object({ id: z.string() }),
+    params: z.object({ messageId: z.string() }),
   },
   responses: {
     200: {
@@ -2062,7 +2064,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/packages/{name}/preview',
+  path: '/api/marketplace/packages/{name}/previews',
+  operationId: 'marketplace.previewPackages',
   tags: ['Marketplace'],
   summary: 'Build a permission preview without installing',
   request: {
