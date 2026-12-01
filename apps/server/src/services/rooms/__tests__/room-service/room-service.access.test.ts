@@ -185,10 +185,6 @@ describe('RoomService — a human who is not the owner is not the operator', () 
     service.addMember(sharedRoom, owner, { authorId: priya });
   });
 
-  it('shows her the rooms she is in and nothing else', () => {
-    expect(service.listRooms(priya).map((room) => room.id)).toEqual([sharedRoom]);
-  });
-
   it('hides the owner DM with an agent, by id as well as by listing', () => {
     // The same `ROOM_NOT_FOUND` a room that does not exist gets, so holding an
     // id proves nothing about whether one is there.

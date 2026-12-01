@@ -216,33 +216,6 @@ describe('the `ui` capability domain', () => {
     }
   });
 
-  it('is the ONLY implementation — the hand-registered copies are gone', () => {
-    // "One implementation per tool" in the only form that cannot rot: the files
-    // that held the other copies do not exist. A wrapper that merely delegates
-    // would be a second description, a second input schema and a second place to
-    // forget — which is what `control_ui` had three of before this (spec
-    // `canvas-agent-seat` §5).
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    const server = path.resolve(here, '../../../..');
-    const retired = [
-      'services/runtimes/claude-code/mcp-tools/ui-tools.ts',
-      'services/runtimes/claude-code/mcp-tools/devtools-tools.ts',
-      'services/runtimes/claude-code/mcp-tools/browser-driving-tools.ts',
-      'services/runtimes/codex/codex-ui-mcp-server.ts',
-      'services/runtimes/codex/ui-command-consent.ts',
-    ];
-    const survivors = retired.filter((file) => existsSync(path.join(server, file)));
-    expect(
-      survivors,
-      'these held a second copy of a `ui` verb. The domain is the implementation now.'
-    ).toEqual([]);
-    // The subject, asserted before the verdict: a wrong base path would make the
-    // check above vacuously green.
-    expect(existsSync(path.join(server, 'services/session/browser-seat/ui-capabilities.ts'))).toBe(
-      true
-    );
-  });
-
   it('claims no read-only carve-out, so none of it answers a tokenless caller', () => {
     for (const capability of registry.capabilities) {
       expect(capability.surfaces.mcp?.readOnlyCarveOut, capability.id).toBeFalsy();

@@ -18,6 +18,7 @@ import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type {
   DispatchSessionMessageOpts,
   DispatchSessionMessageResult,
+  LaunchCapFull,
 } from '../../launch/launch-session.js';
 import type { Db } from '@dorkos/db';
 import { createComputerTurnPort } from '../../turn-port/computer-turn-port.js';
@@ -32,7 +33,7 @@ import type { ChatTurnPort } from '../sending/chat-turn-hand-over.js';
 /** The launch path, as a test stands it in. */
 export type LaunchDouble = (
   opts: DispatchSessionMessageOpts
-) => Promise<DispatchSessionMessageResult>;
+) => Promise<DispatchSessionMessageResult | LaunchCapFull>;
 
 /**
  * A turn port that hands every chat message to `launch`.
@@ -81,11 +82,14 @@ export function turnsOver(
 }
 
 /** The launch double's answer, as the port's. */
-function answerOf(runId: string, result: DispatchSessionMessageResult): HandOverNowAnswer {
+function answerOf(
+  runId: string,
+  result: DispatchSessionMessageResult | LaunchCapFull
+): HandOverNowAnswer {
+  if ('capFull' in result) {
+    return { kind: 'waiting', runId, waitReason: 'machine_full', queuePosition: 1 };
+  }
   if ('refused' in result) {
-    if (result.refused === 'LAUNCH_CAP_FULL') {
-      return { kind: 'waiting', runId, waitReason: 'machine_full', queuePosition: 1 };
-    }
     return {
       kind: 'refused',
       runId,

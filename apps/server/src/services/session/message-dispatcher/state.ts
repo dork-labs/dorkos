@@ -13,7 +13,7 @@ import type {
   TurnPermissionBound,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
-import type { TriggerTurnDeps, TriggerTurnResult } from '../trigger-turn.js';
+import type { TriggerTurnDeps } from '../trigger-turn.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { limitsKeyOf } from '../turn-port/launch-gate.js';
 import { logger } from '../../../lib/logger.js';
@@ -52,8 +52,6 @@ export const inFlight = new Map<string, InFlightTurn>();
 export const runtimeTurns = new Map<string, { open: number; token?: symbol }>();
 /** Accepted messages waiting to launch, keyed by message id. */
 export const pending = new Map<string, PendingDispatch>();
-/** Signal-owned preparations must drain before their host disposes its database. */
-export const privateLaunches = new Map<AbortSignal, Set<Promise<TriggerTurnResult>>>();
 /**
  * Messages whose launch is under way: out of {@link pending}, still on the
  * queue.

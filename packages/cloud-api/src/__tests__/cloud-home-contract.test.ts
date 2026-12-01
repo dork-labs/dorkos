@@ -108,6 +108,12 @@ describe('home or way in', () => {
     expect(older.state === 'assigned' && 'privateSpaceHome' in older).toBe(false);
   });
 
+  it('drops a content host an older service still sends, so a hub never reads one', () => {
+    const home = fixture('hubs/assignment-private-space-home.json');
+    const older = HubAssignmentSchema.parse({ ...home, contentHost: 'pages.example.invalid' });
+    expect([older.state, 'contentHost' in older]).toEqual(['assigned', false]);
+  });
+
   it('refuses a value that is not a boolean, so a string never reads as true', () => {
     const home = fixture('hubs/assignment-private-space-home.json');
     expect(HubAssignmentSchema.safeParse({ ...home, privateSpaceHome: 'true' }).success).toBe(

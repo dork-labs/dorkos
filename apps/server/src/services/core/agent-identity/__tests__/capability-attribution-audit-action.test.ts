@@ -1,6 +1,6 @@
 /**
  * A capability that declares an `auditAction` is recorded the way the
- * hand-registered tool gate records a tool (`mcp-tool-gate.ts`), so a tool that
+ * hand-registered tool gate recorded a tool (gone since C9b), so a tool that
  * moves onto the registry keeps the audit rows people filter on (spec
  * `computer-side-starts-alone` §5.1, step C8). One without it records exactly
  * what it did before.

@@ -1,7 +1,7 @@
 /**
- * The permission routes (spec `agent-permissions` D10): read the default layer,
- * change the preset, the defaults and one agent, and undo one change from the
- * history (D14). One agent's settings and level, and the history itself, are
+ * The permission routes (spec `agent-permissions` D10): change the preset,
+ * the defaults and one agent, and undo one change from the history (D14). The
+ * default layer, one agent's settings and level, and the history itself are
  * read on the capability mount (`services/core/permissions/agent-permission-views.ts`).
  *
  * ## Every mutating route proves a person
@@ -239,9 +239,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
         })
       : run();
 
-  router.get('/permissions', async (c) => {
-    return c.json(await permissions.getOverview());
-  });
+  // GET /api/permissions is `permissions.get` on the capability mount (DOR-4978).
 
   router.put('/permissions/preset', async (c) => {
     const caller = person(c);

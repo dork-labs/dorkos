@@ -16,10 +16,18 @@
  * load-multiplying failure the lane exists to remove. It writes an empty list
  * and says why instead, and an empty list means every test blocks as normal.
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import type { Env } from './commands.ts';
 import { readReportsIn, type FlakyCandidate } from './flaky.ts';
+import { readKnownList, renderKnownSummary } from './known-list.ts';
 import { evidence } from './flaky-sources.ts';
 import { loadList, publishList, rawEntries } from './quarantine-store.ts';
 import { allocateId } from './ids.ts';
@@ -130,8 +138,8 @@ function readReports(
  * `quarantine-gate`: decide whether a suite's failures may pass.
  *
  * @param env - The environment.
- * @param opts - The runner, the report paths, the suite's own exit code and the
- *   list file.
+ * @param opts - The runner, the report paths, the suite's own exit code, the
+ *   list file and main's known-failures list (`--known`, the merge queue only).
  */
 export function cmdQuarantineGate(
   env: Env,
@@ -140,6 +148,7 @@ export function cmdQuarantineGate(
     reports: string[];
     suiteExit: number;
     list?: string;
+    known?: string;
     title?: string;
   }
 ): number {
@@ -166,14 +175,23 @@ export function cmdQuarantineGate(
     );
     return 1;
   }
+  let knownText: string | null = null;
+  try {
+    if (opts.known !== undefined) knownText = readFileSync(opts.known, 'utf8');
+  } catch {
+    knownText = null; // unreadable reads as no list: every failure blocks
+  }
+  const known = opts.known === undefined ? null : readKnownList(knownText, opts.runner, env.now);
   const result = gateSuite({
     reported: tests,
     tally,
     unattributed,
     entries: read.entries,
+    known: known?.entries,
     suiteExit: opts.suiteExit,
     runner: opts.runner,
   });
+  for (const n of known?.notes ?? []) env.io.out(`quarantine-gate: ${n}\n`);
   for (const n of read.notes) env.io.out(`quarantine-gate: ${n}\n`);
   for (const n of result.notes) env.io.out(`quarantine-gate: ${n}\n`);
   const lines: string[] = [`### ${opts.title ?? `Quarantine gate (${opts.runner})`}`, ''];
@@ -183,11 +201,18 @@ export function cmdQuarantineGate(
   );
   for (const n of [...read.notes, ...result.notes]) lines.push(`- ${n.replace(/\n/g, '<br>')}`);
   for (const f of result.failures) lines.push(`- **FAILED:** ${f.replace(/\n/g, '<br>')}`);
+  if (known)
+    lines.push('', renderKnownSummary(known, result.excused, env.files.config.github_repo));
   summary(env, lines.join('\n'));
   if (result.ok) {
     env.io.out(
-      `quarantine-gate: PASS — ${result.real.length} unexcused failure(s), ${result.absorbed.length} absorbed.\n`
+      `quarantine-gate: PASS — ${result.real.length} unexcused failure(s), ${result.absorbed.length} absorbed, ${result.excused.length} excused as main's known failures.\n`
     );
+    if (result.excused.length > 0 && env.stepSummary) {
+      env.io.out(
+        `::warning title=main's known failures excused::${result.excused.length} test(s) failed here exactly as they fail on main and did not fail this job — see the job summary.\n`
+      );
+    }
     // `stepSummary` is set only inside Actions (GITHUB_STEP_SUMMARY), so it is
     // also how this tells a runner from a terminal, without reading the
     // environment a second time.

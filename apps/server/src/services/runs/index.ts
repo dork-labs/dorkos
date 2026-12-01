@@ -34,7 +34,7 @@ import {
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
-import { createRunFactsSink } from './run-facts-sink.js';
+import { linkingFactsSink } from './run-bindings.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { EffectStore } from './effects/effect-store.js';
@@ -52,6 +52,7 @@ import { chatRunsOf, RunAnnouncer } from './run-view.js';
 import { RunRecovery, type BootFacts, type RunRecoveryDeps } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
 import { restartHandlers } from './recovery/restart-handlers.js';
+import { RoomOutcomes } from './effects/handlers/room-outcome.js';
 import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
 import { WebChatCap } from './web-chat-cap.js';
 import { handOverNow } from './hand-over-now.js';
@@ -81,6 +82,7 @@ export {
   type RoomTrigger,
 } from './room-hold.js';
 export type { RoomLine, RoomTriggerSave, WaitingRoomRun } from './room-line.js';
+export type { RoomOutcomeOwner, RoomOutcomePayload } from './effects/handlers/room-outcome.js';
 export type { RunTurnReading } from './run-turn-stream.js';
 export type { StopRequestRef } from './run-stops.js';
 export {
@@ -223,7 +225,11 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     // A run with nothing to follow it settles on the worker's next pass.
     onEnded: () => effects.announceWork(),
     // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
-    onMoved: (run, from) => {
+    onMoved: (run, from, cause) => {
+      // A protected source hears every move back in line with its cause, and
+      // every ending after `started`, inside the move's transaction (T11b).
+      if (from === 'starting' && run.status === 'queued') port.backInLine(run, cause);
+      if (run.status === 'ended' && run.startedAt !== null) port.endedAfterStart(run);
       scheduleCap.onRunMoved(run, from);
       webChatCap.onRunMoved(run, from);
       starts.onRunMoved(run, from);
@@ -236,11 +242,14 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       if (run.status === 'started' || (run.status === 'ended' && cut && run.startedAt !== null)) {
         port.started(run);
       }
+      // A room trigger's chain that ended owes the room its line; a cut one, at its decision.
+      if (run.status === 'ended' && from !== 'ended' && !cut) outcomes.owe(run);
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
   });
-  const line = new RoomLine({ runs: store, effects, now, port: () => port });
+  const outcomes = new RoomOutcomes({ runs: store, effects, now });
+  const line = new RoomLine({ runs: store, effects, now, port: () => port, outcomes });
   // A pause the record is not told of still refuses at the door (`AGENT_PAUSED`).
   const admissionSources = {
     ...(admission?.admission ?? {
@@ -288,6 +297,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     now,
     // A dead boot's `once` effect ended at boot is recorded by its kind, as on the worker's pass.
     onUnknown: (effect) => worker.endedUnknown(effect),
+    onDecided: (run, decision) => outcomes.decided(run, decision, store.epoch),
     chat: {
       keyOf: chatKeyOf,
       restoreDraft: restoreDraftRow,
@@ -309,6 +319,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     afterRetire: () => recovery.decidePending(),
     handlers: {
       ...effectHandlers(handlerDeps),
+      post_room_outcome: outcomes.handler(),
       wake_chat: wakeChatHandler({
         runs: store,
         effects,
@@ -401,7 +412,7 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   uninstallRunRecord();
   const record = createRunRecord(db, opts);
   const { store } = record;
-  setTurnFactsSink(createRunFactsSink(store, record.notices, record.starts));
+  setTurnFactsSink(linkingFactsSink(db, store, record.notices, record.starts));
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
   setLaunchGate(record.recovery);
   const renew = setInterval(() => {

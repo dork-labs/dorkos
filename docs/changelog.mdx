@@ -5,6 +5,177 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.144.1] - 2026-11-30
+
+### Fixed
+
+- When you press Stop in a room, the agent now stops. Before, if you pressed Stop just as the agent was getting ready to answer, it could still start its answer a moment later in its own chat and do that work. The room stayed quiet, so you might not have noticed. (DOR-5555)
+
+## [0.144.0] - 2026-11-30
+
+> **This release removes or changes something you may rely on.** Read the notes below before you update.
+
+### Note for people upgrading
+
+- If a script or the command line starts getting "did not accept your API key", check that it sends a working key as `Authorization: Bearer <key>`. Make a new key in Settings, under Login & security, if you need one. (DOR-5313)
+
+### Added
+
+- A script an agent runs can check who sent a message to its chat, instead of trusting the message's words. `dorkos call chat.view_received_message --input '{"messageId":"…"}'` (or `GET /api/chat-messages/{messageId}`) answers one message sent to the calling chat, with the sending agent's id as DorkOS recorded it. Only the chat's own turn can ask; every other caller is refused, and an id that isn't a message to that chat reads as not found (DOR-3040).
+- Your API keys are now programs, and you can manage them through the DorkOS API at `/api/programs`: make one, list them, rename one, set what it may do, or revoke it. A new key is shown once, when you make it, and never again. Making a key, or giving one more power, asks you to confirm it's you first. (DOR-5313)
+- `dorkos program list` shows your programs and what each may do. It only lists: making, changing and revoking go through the API. (DOR-5313)
+- Settings → Login & security now lists your programs: each API key, its level and which chats it may read. Make one there (its key is shown once), or open one to rename it, change its level or reach, turn on **Trust its words**, or revoke it. Giving a program more asks you to confirm it's you first. (DOR-5313)
+- If you had API keys before programs, the Inbox names them until you set what each may read. To keep one reaching all chats, open it and save. (DOR-5313)
+- A session running outside DorkOS can now claim a ticket or pull request with its own program key, so your other sessions see it is taken. Make a program in Settings → Login & security → Programs and start the session with `DORKOS_API_KEY` set to its key. Then run `dorkos call work-claims.create_program_claim --input '{"ref":"DOR-1234"}'`. A claim is a heads-up, not a lock on the work: an agent's chat can hold the same ticket, and a session that never claims isn't stopped. It ends when you release it, two hours after the session's last call, or as soon as you revoke the program. (DOR-5463)
+- `dorkos call work-graph.work_item_chats` now lists programs beside chats. You see each program's name and what it said it is doing. Agents see only the days. (DOR-5463)
+- When an agent's chat claims a ticket, it is now told who else holds it (another agent's chat or a program key), without being blocked. (DOR-5463)
+
+### Changed
+
+- A widget button clicked while the agent is still replying now waits for the reply to finish, for up to five minutes, instead of failing with "Wait for the reply to finish". A click that waits longer than that is dropped, so it never runs against a later reply (DOR-5215).
+- With login off, a request that sends an API key must now send a working one, as `Authorization: Bearer <key>`. A key DorkOS can't use (one you revoked or turned off, one that expired, one it never made), a key sent in an `X-Api-Key` header, another scheme such as `Token`, or a malformed value now gets 401 instead of being treated as you. (DOR-5313)
+- With login off, a script with a working key is now a program, not you, so it no longer sees what only you see, such as owner-only updates on the live event stream. (DOR-5313)
+- The audit log now names the program when a script calls with one of your API keys, instead of recording the call as yours. (DOR-5313)
+- Four reads the app's screens use now come from the same place as DorkOS's other reads: the Inbox, the list of mini apps, the mini apps waiting to be allowed together, and whether network access is on. Their addresses and answers are the same, and so is who may read them. The network access read was missing from the API document before.
+- In the API document, the read of mini apps waiting together has a new operation name: `extensions.listApprovalSets` is now `extensions.list_approval_sets`. A generated client needs regenerating.
+- Ten more API addresses now name a thing instead of an action. Saying yes or no to a request now goes to one address, with your answer in the body. The app already uses the new ones. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                                     | Now                                                                                                     |
+  | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+  | `POST /api/approvals/{id}/grant`                           | `POST /api/approvals/{id}/decision` with `{ "answer": "once" }` or `{ "answer": "always" }`             |
+  | `POST /api/approvals/{id}/deny`                            | `POST /api/approvals/{id}/decision` with `{ "answer": "deny" }` and an optional `"reason"`              |
+  | `POST /api/devices/sign-in-requests/{id}/approve`          | `POST /api/devices/sign-in-requests/{id}/decision` with `{ "answer": "approve" }` and the passkey check |
+  | `POST /api/devices/sign-in-requests/{id}/decline`          | `POST /api/devices/sign-in-requests/{id}/decision` with `{ "answer": "decline" }`                       |
+  | `POST /api/canvas/docs/{id}/routes/{routeId}/approve`      | `PUT /api/canvas/docs/{id}/routes/{routeId}/grant`                                                      |
+  | `POST /api/canvas/docs/{id}/routes/{routeId}/revoke`       | `DELETE /api/canvas/docs/{id}/routes/{routeId}/grant`                                                   |
+  | `POST /api/canvas/docs/{id}/work/{batchId}/clear`          | `PATCH /api/canvas/docs/{id}/work/{batchId}` with `{ "status": "set-aside" }`                           |
+  | `POST /api/connectors/mini-app-access/{approvalId}/revoke` | `DELETE /api/connectors/mini-app-access/{approvalId}`                                                   |
+  | `POST /api/connectors/access-changes/{changeId}/undo`      | `POST /api/connectors/access-changes/{changeId}/reversal`                                               |
+  | `POST /api/permissions/history/{eventId}/undo`             | `POST /api/permissions/history/{eventId}/reversal`                                                      |
+
+- A decision with no answer, or an answer the address does not take, is refused and changes nothing. Who may use each one, and what it does, has not changed. `dorkos permissions undo` uses the new address. Some operation names in the API document changed with them, so a client built from the document needs rebuilding.
+- Cancelling an agent's held action keeps its address, `POST /api/connectors/holds/{holdId}/cancel`, for now. It moves once an app tab left open from before a server update has been reloaded.
+- Answering what a chat is waiting on now goes through one API address. The body says which kind of answer it is, in `kind`. The app and the desktop app already use it. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                       | Now                                                                         |
+  | -------------------------------------------- | --------------------------------------------------------------------------- |
+  | `POST /api/sessions/{id}/approve`            | `POST /api/sessions/{sessionId}/answers` with `{ "kind": "approve" }`       |
+  | `POST /api/sessions/{id}/deny`               | `POST /api/sessions/{sessionId}/answers` with `{ "kind": "deny" }`          |
+  | `POST /api/sessions/{id}/batch-approve`      | `POST /api/sessions/{sessionId}/answers` with `{ "kind": "approve-batch" }` |
+  | `POST /api/sessions/{id}/batch-deny`         | `POST /api/sessions/{sessionId}/answers` with `{ "kind": "deny-batch" }`    |
+  | `POST /api/sessions/{id}/submit-answers`     | `POST /api/sessions/{sessionId}/answers` with `{ "kind": "answer" }`        |
+  | `POST /api/sessions/{id}/submit-elicitation` | `POST /api/sessions/{sessionId}/answers` with `{ "kind": "elicitation" }`   |
+
+- Each answer keeps its other fields and its checks. A body that mixes two kinds is refused.
+- Stopping a chat, stopping one of its background tasks, and reading its waiting messages now work only for a person. An agent, or a program sending its own key, is told only a person can do this. An agent that tries is told to stop the other chat with its chat stop tool instead.
+- In the API document, every chat address names its chat as `sessionId`. The addresses themselves did not change. A client built from the document needs rebuilding.
+- When DorkOS restarts in the middle of a Claude Code reply in a chat, the agent now carries on with that work once DorkOS is back. It first checks what it had already done, so a step that was cut off is checked before it runs again. Before, the reply stopped and waited for you to send a message. Other runtimes still stop and say so. (DOR-5229)
+- An agent's message sent through the DorkOS API now keeps to the limit on running chats. When the computer is already running as many chats as it allows, the message waits for a free slot and then runs, where before it started anyway. A message from an agent to a paused agent also waits until that agent is resumed, where before it failed and had to be sent again. If DorkOS restarts while such a message waits, it is kept and runs once. Your own messages still go straight in, and a paused agent still tells you it is paused. One new limit: a single message can be at most 200,000 characters (a very long pasted log can pass that). A longer one is not sent; DorkOS says so, and your words stay in the box so you can shorten them. The same goes for any message DorkOS turns away: the box no longer empties. (DOR-5510)
+- Seventeen more API addresses now name a thing instead of an action. The app already uses the new ones. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                               | Now                                                         |
+  | ---------------------------------------------------- | ----------------------------------------------------------- |
+  | `POST /api/extensions/{id}/enable`                   | `PUT /api/extensions/{id}/enabled`                          |
+  | `POST /api/extensions/{id}/disable`                  | `DELETE /api/extensions/{id}/enabled`                       |
+  | `POST /api/extensions/{id}/approve`                  | `PUT /api/extensions/{id}/run-approval`                     |
+  | `POST /api/extensions/{id}/revoke`                   | `DELETE /api/extensions/{id}/run-approval`                  |
+  | `POST /api/extensions/{id}/remove`                   | `DELETE /api/extensions/{id}/installation`                  |
+  | `POST /api/extensions/reload`                        | `POST /api/extensions/rescans`                              |
+  | `POST /api/connectors/reconciliation/apply`          | `POST /api/connectors/reconciliation/revisions`             |
+  | `POST /api/relay/adapters/{id}/enable`               | `PUT /api/relay/adapters/{id}/enabled`                      |
+  | `POST /api/relay/adapters/{id}/disable`              | `DELETE /api/relay/adapters/{id}/enabled`                   |
+  | `POST /api/relay/adapters/test`                      | `POST /api/relay/adapters/config-tests`                     |
+  | `POST /api/relay/bindings/{id}/move`                 | `PATCH /api/relay/bindings/{id}` with only `{ "agentId" }`  |
+  | `POST /api/relay/unclaimed-chats/{id}/claim`         | `POST /api/relay/unclaimed-chats/{id}/binding`              |
+  | `POST /api/runtimes/claude-code/accounts/{id}/probe` | `POST /api/runtimes/claude-code/accounts/{id}/usage-checks` |
+  | `POST /api/runtimes/claude-code/signins/{id}/accept` | `PUT /api/runtimes/claude-code/signins/{id}/confirmation`   |
+  | `POST /api/runtimes/opencode/openrouter/oauth/start` | `POST /api/runtimes/opencode/openrouter/oauth-flows`        |
+  | `POST /api/tunnel/start`                             | `PUT /api/tunnel`                                           |
+  | `POST /api/tunnel/stop`                              | `DELETE /api/tunnel`                                        |
+
+- Moving a chat to another agent now goes through the same address as changing the chat's other settings. Send `agentId` on its own: sent with any other setting, it is refused. A move still waits for you to confirm it's you.
+- Who may use each one, what it does, and what waits for you to confirm it's you have not changed. A device on your Wi-Fi is refused the same ones as before. Some operation names in the API document changed with them, so a client built from the document needs rebuilding.
+- A tab left open from before the update says the action failed. Reload it to use the new addresses.
+- When DorkOS restarts in the middle of a Codex reply in a chat, the agent now carries on with that work once DorkOS is back. It picks up the same conversation and first checks what it had already done, so a step that was cut off is checked before it runs again. Before, the reply stopped and waited for you to send a message. (DOR-5225)
+- Removing a package source now has one address: `DELETE /api/marketplace/sources?name=<name>`. The old `DELETE /api/marketplace/sources/<name>` is gone and answers "not found". The app and the `dorkos marketplace remove` command already use the new one. If a script of yours removes sources, change that call.
+- The DorkOS agent card for A2A now has one address: `/.well-known/agent-card.json`, the one the A2A standard names. The older `/.well-known/agent.json` address no longer answers. If you point an A2A client at DorkOS, use `/.well-known/agent-card.json`.
+- Eleven more API addresses now name a thing instead of an action. The app already uses the new ones. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                              | Now                                                      |
+  | --------------------------------------------------- | -------------------------------------------------------- |
+  | `POST /api/cloud/link/start`                        | `POST /api/cloud/link-flows`                             |
+  | `GET /api/cloud/link/status`                        | `GET /api/cloud/account-link`                            |
+  | `POST /api/cloud/link/check`                        | `POST /api/cloud/account-link/checks`                    |
+  | `POST /api/cloud/unlink`                            | `DELETE /api/cloud/account-link`                         |
+  | `POST /api/cloud/account/export`                    | `POST /api/cloud/account/exports`                        |
+  | `POST /api/cloud/communities/{communityId}/restore` | `POST /api/cloud/communities/{communityId}/restorations` |
+  | `POST /api/cloud/communities/moves/{moveId}/upload` | `PUT /api/cloud/communities/moves/{moveId}/file`         |
+  | `POST /api/local-browser/open`                      | `POST /api/local-browser/windows`                        |
+  | `POST /api/local-browser/sign-in`                   | `POST /api/local-browser/sign-in-window`                 |
+  | `POST /api/local-browser/sign-in/done`              | `DELETE /api/local-browser/sign-in-window`               |
+  | `POST /api/local-browser/handoff/stop`              | `DELETE /api/local-browser/handoff`                      |
+
+- Who may use each one, what it does, and what waits for you to confirm it's you have not changed. A device on your Wi-Fi is refused the same ones as before. Some operation names in the API document changed with them, so a client built from the document needs rebuilding.
+- A tab left open from before the update says the action failed. Reload it to use the new addresses.
+- Apps that connect to DorkOS over MCP now need the local token to look up an agent with `get_agent`. Before, it worked without one. If your app gets a refusal, send the token as `Authorization: Bearer <token>`. You can copy it from Settings → Advanced → Tools → Connect other apps to DorkOS. `get_agent` now also answers like `agent.current`.
+- API keys you had before this update keep reaching all your chats, at the lowest level, until you set what each one may read. (DOR-5313)
+- With login off, a script that sends an API key no longer counts as you on pages only you may see, such as the controls for this computer's browser and for an agent computer. (DOR-5313)
+- Ten lists in the DorkOS API now come a page at a time: scheduled tasks (`GET /api/tasks`) and their runs (`GET /api/tasks/runs`), to-dos (`GET /api/todos`), agents' promises (`GET /api/todo-promises`), the folders in a folder (`GET /api/directory`), slash commands (`GET /api/commands`), the team (`GET /api/team`), projects (`GET /api/projects`), the checkouts on disk (`GET /api/workspaces/disk-checkouts`) and the schedules and heartbeats that cannot wake (`GET /api/heartbeats/wakers-off`). The app reads every page and shows each list in the same order as before.
+- If you call these lists from your own scripts: each answer now carries `nextCursor`. Send it back as `cursor`, with the same filters, to get the next page; it is `null` on the last one. `limit` sets the page size, 1 to 200, and is 50 when left out. Scheduled tasks used to come back as a bare list; they now come in `tasks`. Runs now come in `runs`, and `offset` is refused: page with `cursor`. For to-dos and promises, `limit` is now the page size, not the most the whole list holds.
+- `dorkos task list` reads every page for you, and `dorkos task runs --limit` follows pages until it has that many.
+- Something added or removed while you read the pages can show up twice or be skipped. Runs go newest first, so a run that starts while you read is never repeated.
+- A cursor from another list, or one read with other filters, is refused with a clear message instead of starting over. A cursor for runs works only for the caller it was given to, since an agent reads only its own schedules' runs.
+- Apps that connect to DorkOS over MCP now need the local token to list chat connections with `relay_list_adapters`. Before, it worked without one. If your app gets a refusal, send the token as `Authorization: Bearer <token>`. You can copy it from Settings → Advanced → Tools → Connect other apps to DorkOS.
+- Six reads about your DorkOS account now come from the same place as DorkOS's other reads: whether this computer is linked, the plan, usage, the plan suggestion, what you can buy, and whether a space's web address is free. Their addresses and answers are the same, and so is who may read them. Five of them were missing from the API document before.
+- In the API document, two of these reads have new operation names: `cloud.getStatus` is now `cloud.link_summary` and `cloud.getOffers` is now `cloud.offers`. A generated client needs regenerating.
+- When the usage read is asked for an unknown grouping, or the web-address check is given an address that isn't valid, the answer is still a 400 with the same code and sentence. It no longer lists each problem field by field, because the new home for these reads can't send that list beside a fixed sentence yet.
+- Four more lists in the DorkOS API now come a page at a time: approvals waiting on you (`GET /api/approvals/pending`), declined hook requests (`GET /api/approvals/declined-hooks`), browser profiles (`GET /api/local-browser/profiles`) and a canvas document's unfinished work (`GET /api/canvas/docs/{id}/work`). The app reads every page and shows each list in the same order as before.
+- If a script of yours reads waiting approvals: each answer now carries `nextCursor`. Send it back as `cursor` to get the next page; it is `null` on the last one. `limit` sets the page size, 1 to 200 (1 to 50 for a document's work), and is 50 when left out.
+- The declined hook history used to stop at the latest 100. It now reaches back to the first decline, newest first.
+- A cursor from another list, or one this list never gave, is refused with a clear message instead of starting over.
+- Making a new folder in the folder picker, and the report of where remote access stands, now come from the same place as DorkOS's other actions and reads. Their addresses and answers are the same. Both are now listed in the internal part of the API document.
+- Only a person can make a folder now. An agent, or an API key while login is on, is told no. Before, any caller could.
+- Making a folder with no request body at all now names the two missing fields, as an empty body always did.
+- When you message an agent in a room while it is busy, your message now waits its turn instead of being tried again and again. The agent answers it as soon as it is free, in the order the messages came in, and the room no longer posts "it will answer when it's free" or "send it again". The room only says something if the agent stays busy for too long. If many messages pile up while it waits, it answers the newest ones and still reads the rest. A message you send right after pressing Stop waits until the stopped turn has really ended, then gets its answer. (DOR-5532)
+- When you try something from a phone or laptop on your Wi-Fi that only works at the computer running DorkOS, such as controlling its browser, the app now says to do it at that computer, and the browser panel shows the same "use DorkOS on this computer" note it showed before. Nothing you can do from Wi-Fi changed.
+- Apps that connect to DorkOS over MCP now need the local token to read a message's delivery trace with `relay_get_trace`. Before, it worked without one. If your app gets a refusal, send the token as `Authorization: Bearer <token>`. You can copy it from Settings → Advanced → Tools → Connect other apps to DorkOS.
+- Three more lists in the DorkOS API now come a page at a time: the access changes agents made on your apps (`GET /api/connectors/access-changes`), and, for scripts that use a personal API key, the accounts an agent may use (`GET /api/connectors/accessible`) and one account's operations (`GET /api/connectors/accessible/{connectionId}/operations`).
+- Each answer now carries `nextCursor`. Send it back as `cursor` to get the next page; it is `null` on the last one. `limit` sets the page size, 1 to 200, and is 50 when left out. Before, a script got every account and every operation in one answer.
+- In the generated API client, those two API key reads are now named `connectors.listAccessible` and `connectors.listAccessibleOperations` (they were `connectors.getAccessible` and `connectors.getAccessibleOperations`).
+- `dorkos connections list` and `dorkos connections schema` read every page, so they still show the whole list.
+- A cursor from another list, or from another agent's list, is refused with a clear message instead of starting over.
+- Your list of connected accounts, one account's details, disconnecting an account and pausing one all work as before, with the same answers and messages. They now run the one owner check every other connections action runs.
+- These four can also be called by their action name through the API's general "run an action" address. Only you can use them there too; an agent or a program is still refused.
+- Disconnecting and pausing now add a line to the activity log.
+- Apps that connect to DorkOS over MCP now need the local token to read the agent directory with `mesh_list`, `mesh_inspect`, `mesh_query_topology` and `mesh_status`. Before, they worked without one. If your app gets a refusal, send the token as `Authorization: Bearer <token>`. You can copy it from Settings → Advanced → Tools → Connect other apps to DorkOS.
+- "API keys" in Login & security is now "Programs", and every pointer to it says so, including what an app on another device is told when its key is missing. `dorkos program list` sends you there to make or change one. Each row still shows when a remote tool last used the key and when it expires. (DOR-5313)
+- Five reads about your chat apps now come from the same place as DorkOS's other reads: the list of chat connections, the kinds you can set up, one connection, the list of chat routes, and one chat route. Their addresses, answers and readers are the same. Two of them were missing from the API document before.
+- In the API document, these reads have new operation names: `relay.listAdapters` is now `relay.list_connections`, `relay.listAdaptersCatalog` is now `relay.list_connection_kinds` and `relay.listBindings` is now `relay.list_chat_routes`. A generated client needs regenerating.
+- The API document now lists `queuedMessages` in a connection's status, as the answer already carries it.
+- With chat apps turned off, these five addresses now answer that they aren't on this computer, still with a 404.
+- Marking your Inbox read, adding or removing a device for push notifications, sending a crash report and checking whether a dev server is running all work as before, from Wi-Fi too, with the same answers and messages. They now go through the same door as DorkOS's other actions.
+- An agent whose access was turned off is now refused on these four actions, with a clear refusal that its permissions block them. Before, it got a different refusal on some and could still send a crash report or check a port.
+- Apps that connect to DorkOS over MCP now need the local token to read your mini apps with `list_extensions` and `get_extension_errors`. Before, they worked without one. If your app gets a refusal, send the token as `Authorization: Bearer <token>`. You can copy it from Settings → Advanced → Tools → Connect other apps to DorkOS.
+- Apps that connect to DorkOS over MCP now need the local token to list message endpoints with `relay_list_endpoints` and chat routes with `binding_list`. Before, they worked without one. If your app gets a refusal, send the token as `Authorization: Bearer <token>`. You can copy it from Settings → Advanced → Tools → Connect other apps to DorkOS.
+- When an account runs out of usage and DorkOS resumes a chat by itself after the reset, the resume now waits its turn if the computer is already running as many chats as it allows, then starts on its own. Before, it tried again every minute. If DorkOS restarts while it waits, the resume is kept and runs once. If you continue or cancel the chat first, the waiting resume is dropped. (DOR-5511)
+
+### Removed
+
+- A DorkOS tab left open since before version 0.141.0 no longer gets its own special message when you confirm something there. It gets the same message as every other tab. If confirming in a very old tab doesn't work, reload the tab.
+- If you call the "Confirm it's you" routes (`/api/step-up/...`) from your own scripts: a refusal is now always a standard problem document, with the code `stale_sign_in` or `stale_page`. The old `{ error, code: 'extension-risk', stale }` answer is gone.
+- Making a program has no expiry choice; the old API key form offered one. A key made before keeps its expiry, shown on its row. Revoke a program when you no longer need it. (DOR-5313)
+- Rows no longer show a key's first characters; tell programs apart by name. (DOR-5313)
+
+### Fixed
+
+- An approval answered late, a browser handed back, a finished sign-in, a widget click and a to-do's turn are no longer lost when DorkOS restarts before the agent starts on them, and none of them starts the agent twice (DOR-5215).
+- Behind a tunnel that asks for a password, your browser's tunnel sign-in no longer counts as a script. You can now do the things only you can do, such as changing settings or answering a "Confirm it's you" prompt. (DOR-5313)
+- A message you send from the web that has to wait for a free slot is now kept if DorkOS restarts while it waits. It runs once a slot frees, with the words you sent. Before, a restart while it waited lost the message. (DOR-5505)
+- A browser tab left open while DorkOS updates no longer saves anything with its old code. It asks you to reload first, so a button can't report something that didn't happen, like "Too late to cancel".
+- When you answer a question from an agent, your answer now reaches it exactly as you typed it. Before, an answer to a pick-several question that looked like a list in square brackets, such as `["a","b"]`, was rewritten to `a, b` first.
+- An agent asking about another agent no longer gets that agent's private settings. Looking up one agent (`GET /api/mesh/agents/{id}`), the agents it can reach (`GET /api/mesh/agents/{id}/access`) and the list of agent folders (`GET /api/mesh/agents/paths`) now leave out another agent's instructions, permissions, MCP servers, workspace and folder when an agent asks, as the agent list already did. An agent's own directory tools (`mesh_list`, `mesh_inspect`, `mesh_query_topology`, `mesh_status`, and the agents `mesh_discover` and `mesh_register` report) follow the same rule, and so do the `dorkos://agents` resources, in a chat and over `/mcp`, and an agent that reaches its folder through a shortcut still counts as itself. You, and an agent reading about itself, still see everything.
+- A room message waiting for a busy agent is no longer lost if DorkOS restarts. The agent still answers it once it is free. (DOR-5532)
+
 ## [0.143.0] - 2026-11-28
 
 > DorkOS 0.143.0 adds links that open any chat, message or agent, and shows what each chat led to. When your computer is busy, new work now waits its turn instead of failing. If you call the DorkOS API from your own scripts, read the upgrade notes first.
@@ -588,158 +759,4 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - Approvals DorkOS dropped for extensions that were gone stay dropped. Installing one again asks you again.
 - If you come back to 0.136.0 later, start new linked Telegram or Slack chats rather than reusing ones you began on 0.135.13.
 
-## [0.135.13] - 2026-11-17
-
-> DorkOS 0.135.13 adds a monthly spend limit for apps that charge per use, and makes a mini app's messages limit what an agent can do, like anyone else's. The Agent browser gets one ⋯ menu, a label that says who has the page, and the usual browser keys.
-
-### Note for people upgrading
-
-- **An agent's paid app actions now ask you first, at every level, Full included, even ones you picked for that agent.** This covers apps that charge per use, such as Apify, OpenAI, Twilio or Firecrawl, and GitHub Models calls. They run without asking only once you set a monthly limit and a price per run for that app. Set the limit in **Connections**, under **Spending**, and the price on the app's page. (DOR-4204)
-- **A mini app's messages now limit the turn they start, like a message from someone else.** This also covers messages you write through a mini app, for now. (DOR-4587, DOR-4594)
-- **If DorkOS can't read the version saved in your settings, it now stops and leaves the file unchanged.** It shows the file's path. Fix the `version` value in that file, or put back a saved copy, then restart DorkOS. If DorkOS names retired settings in your settings file, remove only those, then restart. (DOR-4341, DOR-4479)
-- In the Agent browser, Disconnect is now called **Close browser**, in the new ⋯ menu. (DOR-4429)
-- **If you connect mail:** an agent with Read and write on a mail app can send mail without asking you. A message from someone else on Telegram, Slack, in a room or from a mini app makes that turn ask you first or refuse the send, but mail and web pages the agent reads don't count yet. Give a mail app Read unless you need your agents to send. A check before mail to someone new comes in a later release. (DOR-4446)
-- **Check your Approvers list.** DorkOS knows a Telegram or Slack message is from you only when your own ID is on that connection's **Approvers** list. If it isn't, your own messages count as someone else's, and your agent won't send through a connected app for you from there. Open **Connections**, open the chat app's settings, and add your ID under **Access Control**. If you can already message the bot privately, your ID is in the **DM Allowlist** right above it. This only helps in a private chat with the bot: in a group chat, every message counts as someone else's, yours too. (DOR-4453)
-- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
-- If you run DorkOS from the command line, you can go back to the old behavior: set `DORKOS_MARK_STRANGER_TURNS=false` and restart. A mini app's messages still limit the turn either way. The Mac app has no setting for this yet. (DOR-4453)
-- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
-- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
-- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
-- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
-
-### Security
-
-- A mini app's reply in a room, a message it sends to one of your agents, and a chat it starts now limit the turn they start, like a message from someone else. In that turn, a send or delete through a connected app asks you first, and the agent can't raise its own access. (DOR-4587, DOR-4594)
-- In a room, when an agent passes on words from someone else or from a mini app, the turn its post starts is limited too, even after DorkOS restarts. (DOR-4587)
-- You can set a monthly limit on what agents spend through apps that charge per use. A paid action you picked for an agent runs without asking when you've set that app's price and the run fits the limit. At the limit, paid actions your agents run stop until you raise the limit or the month resets. (DOR-4204)
-- Setting or raising the limit, and setting or lowering an app's price, asks you to confirm it's you. Only you can change them. Agents can't, and a device signed in over Wi-Fi can't either. (DOR-4204)
-- A paid action never runs in a turn that read a message from someone else. When one waits on your yes, Telegram or Slack only tells you to answer in DorkOS. There's nothing to tap there. (DOR-4204)
-- An agent can now change another agent's setup files, such as a hook or its settings, without you opening a terminal. You see the whole file on a card and say yes first, unless you set this one action to Allowed. It only writes inside that agent's `.claude` folder, and a turn that read a message from someone else can't use it. (DOR-4266)
-- In a one-on-one chat, the canvas only shows files from the agent's own folder. An agent that tries to open another file there is told so by name, and that it can read the file and show you what's in it, or copy it into its folder. (DOR-3519)
-- When a site you typed without https:// doesn't answer in time, the Agent browser says it didn't respond instead of trying plain http. When it does open a site over plain http, "Not secure" in the address bar says why, and the agent is told the page isn't secure. (DOR-4450)
-
-### Added
-
-- **Connections has a Spending section.** Set the monthly limit there, and see how much agents spent this month and which apps it went to. You get a notice when agents have used 80% of the limit, and another when they reach it. (DOR-4204)
-- Actions that cost money say "Spends money", with a coins icon, in the app's action list and on its row in Connections. For an app that charges per use, you can set your best guess of what one run costs on its page. The limit counts each run at that price. (DOR-4204)
-- When an agent's paid action needs your yes, the card shows what one run costs, or that the price is unknown, and how much is left this month, or that no limit is set. It has **Allow once** and **Don't allow**. Only you can allow it, and not from Wi-Fi. (DOR-4204)
-- **Login & security shows when a remote tool last used each API key.** It counts tool (MCP) use from another device. Other API calls with the key aren't counted yet. (DOR-4206)
-- **The Agent browser knows the usual browser keys.** ⌘L, ⌘R and ⌘⇧C work in the browser's bar, and inside the page in the Mac app. ⌘[ and ⌘] go back and forward, and Esc stops a load, from the browser's bar. Inside the page those keys stay the page's, as in Chrome. Esc in the browser never closes the side panel around it. The matching Windows and Linux keys work too. (DOR-4432)
-- Reloading, stopping or typing an address in the Agent browser while an agent uses it takes the page for you in one step. The agent can't see or use the page until you hand it back. (DOR-4428)
-
-### Changed
-
-- **The Agent browser has a ⋯ menu at the end of its controls.** It lists the chat's pages, copies the address, opens the page in your own browser, forgets saved sign-ins and closes the browser. On a phone it opens as a sheet. The tab list and the Saved sign-ins row no longer sit above the page, so the page has more room. (DOR-4429)
-- The browser on the canvas has the same ⋯ menu. For a web page it copies the address and opens the page in your own browser, and its notices use the same words: Open in your browser. (DOR-4435)
-- The Agent browser shows who has the page in one small label beside the address: the agent, Paused, Your turn, You or Only you. Press it for Take over, Pause agent, Resume agent or Hand back. When an agent asks you to sign in or finish a step, the label turns orange and says Your turn. Press it to see the real site the page is on. (DOR-4428)
-- When the Agent browser has no page to show, it says why in one short block in the middle of the panel, instead of a pile of notes at the top. A new empty page says "Type an address or a search above." With the browser closed, forgetting saved sign-ins is one small link. (DOR-4433)
-- Before you approve a schedule, its card says where it will run: the agent's folder and its path, a private copy of the agent's project, DorkOS's default folder, or a fresh private folder for each run. (DOR-4067)
-- A Claude Code schedule set to Never ask can now see which chats are running, read a schedule's past runs, see when each agent last worked, and read an agent's heartbeat. It sees no chat titles, run summaries or heartbeat summaries, and it can't use these in a turn that read a message from someone else. Everything else stays refused. (DOR-3971)
-
-### Fixed
-
-- When an agent is paused, your message stays in the box until you resume it and press Send. Messages from other chats leave it there. Held messages name the pause in the queue, in Activity and on the sender's receipt. (DOR-4348)
-- An agent named "You" or "Your turn" shows in quotes in the Agent browser's label, so its name never reads like the label's own words. (DOR-4428)
-- A mini app no longer loses the error reply when a request is too large. (DOR-4152)
-- A Codex agent calls the page you share with it the Agent browser, like every other agent. The Agent browser guide uses the app's names, says when it uses your installed Google Chrome, and lists the versions this release pins. (DOR-3219)
-
-### Going back
-
-0.135.13 adds three database tables for the spend limit. To go back, install 0.135.12. It ignores them and starts normally. Settings need no change.
-
-- There is no spend limit. A paid action you gave an agent runs without the paid-action card again, nothing counts what it spends, and the Spending section and "Spends money" marks are gone.
-- Answer any waiting paid-action card before you go back.
-- Spend-limit notices don't show in the 0.135.12 Inbox. The bell can still count them until you mark everything read.
-- A mini app's messages no longer limit the turn they start.
-- If 0.135.12 can't read the version saved in your settings, it saves a copy of the file and starts with default settings, keeping only your privacy and permission choices.
-- If you come back to 0.135.13 later, the limit and prices you set are still there. Paid actions run while you were on 0.135.12 aren't counted in that month's total.
-
-## [0.135.12] - 2026-11-16
-
-> DorkOS 0.135.12 lets "Read and write" change things in every app connected through Composio, while deletes, sharing, money and other risky actions stay one-by-one picks. It also runs each app's screens in a frame of their own, limits what an agent can do when someone else writes in a chat, and wakes agents before their promises are due.
-
-### Note for people upgrading
-
-- **"Read and write" on an app drops to Read once.** It used to give only Read on every app except Gmail and Google Calendar. Now it can change things, so DorkOS lowers each saved "Read and write" on other apps connected through Composio to Read, one time, and shows a notice for each account. To let an agent change things there, open **Connections** and choose Read and write again. Gmail and Google Calendar keep their level, and actions you picked one by one stay as you chose. (DOR-4194, DOR-4461)
-- **On Gmail, moving mail to trash now needs a one-by-one pick.** Read and write no longer covers it. To let an agent do it, open **Connections** and pick that action. (DOR-4194)
-- **If you connect mail:** an agent with Read and write on a mail app can send mail without asking you. A message from someone else on Telegram, Slack or in a room makes that turn ask you first or refuse the send, but mail and web pages the agent reads, and replies a mini app posts in a room, don't count yet. Give a mail app Read unless you need your agents to send. A check before mail to someone new comes in a later release. (DOR-4446)
-- **Apps built for an older version of DorkOS need a rebuild before their screens run again.** This includes apps other people made. Until then, the app shows that it needs an update, and its screens don't load. Its server part and its agent tools keep working. If you build apps, the [update guide](/docs/integrations/extension-frame-migration) lists the few changes: add `"clientApiVersion": 2` to the app's `extension.json`, and call your app's own server through `api.request` instead of `fetch`. Apps made by your agents from now on are built the new way. (DOR-3293)
-- **If you use /flow:** the Flow app's screens show "Needs an update" until a Flow update comes out. It's on its way. Flow's tools and its background work keep working. (DOR-3293)
-- **Check your Approvers list.** DorkOS knows a Telegram or Slack message is from you only when your own ID is on that connection's **Approvers** list. If it isn't, your own messages count as someone else's, and your agent won't send through a connected app for you from there. Open **Connections**, open the chat app's settings, and add your ID under **Access Control**. If you can already message the bot privately, your ID is in the **DM Allowlist** right above it. This only helps in a private chat with the bot: in a group chat, every message counts as someone else's, yours too. (DOR-4453)
-- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
-- If you run DorkOS from the command line, you can go back to the old behavior: set `DORKOS_MARK_STRANGER_TURNS=false` and restart. The Mac app has no setting for this yet. (DOR-4453)
-- If a file you opened on a chat's canvas earlier still won't save, open it again. (DOR-4442)
-- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
-- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
-- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
-- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
-
-### Security
-
-- **"Read and write" now lets an agent create and edit in every app connected through Composio that offers those actions**, like a Linear issue or a Notion page. These still need you to pick them one by one (DOR-4194, DOR-4270):
-  - reaching more people or accounts: sharing, forwarding, webhooks, keys, adding users;
-  - money: payments, ads, crypto and shopping apps;
-  - things that can't be undone;
-  - deletes, including moving to trash or archiving.
-- In a repository, merging, creating branches, creating or changing a release, and writing CI or workflow files also need a one-by-one pick for that agent. (DOR-4194, DOR-4461)
-- Asking a GitHub model for an answer can bill you, so Read and Read and write don't include it. It runs only for an agent you picked it for. Reading issues and listing models still work under Read. (DOR-4460)
-- Each app's screens now run in a frame of their own. An app's screens can't see your sign-in or the rest of the DorkOS window, and reach DorkOS only through the actions DorkOS lets them use. (DOR-3293)
-- A message from someone else on Telegram, Slack or in a room now limits what your agent can do in that turn, even at **Full**. A send through a connected app has to ask you first, and the agent can't raise a task above **Don't ask**. DorkOS can't ask you from a Telegram or Slack chat, so there the send is refused. (DOR-4453)
-- In a room, a message from someone else marks the turn even when it only sits in what your agent reads, not just when it names your agent. (DOR-4453)
-- An agent in a marked turn can't change a chat app's settings once it holds a saved password or key. A person has to. (DOR-4453)
-- In a room bridged to a Telegram or Slack group, your agents no longer see the group's name: not in the room, the room lists, search, hand-offs, chat summaries, saved notes or the room's shared notes. They call the room "Bridged channel" until you rename the room in DorkOS. (DOR-4453)
-- A bridged group's shared notes no longer start with the group's name. Notes made before this release are fixed the next time DorkOS starts and the notes have no unsaved changes. If you changed the heading yourself, it stays as you left it. (DOR-4453)
-- A schedule an agent makes now runs in that agent's own folder, even when the agent asks for a "global" one or names no place. DorkOS refuses the schedule up front if that folder is the DorkOS data folder, or, below Full autonomy, your home folder. Schedules you make yourself work as before. (DOR-4067)
-- When an agent proposes a schedule, the approval card shows what it asked to be allowed to do, and approving gives it exactly that, only for that schedule's runs. Giving it more than it asked for or had, letting it run programs, change files outside its folder or read files by a broad pattern each take a separate, clear choice. Rules for commands apply only to schedules that run on Claude Code. A test run before approval never runs looser than one click could approve. (DOR-3637)
-- Each schedule now records who approved it, when, and where, and the approval card says so. The record clears when the schedule changes and waits for a new yes. Schedules that were on before this release carry a record too. (DOR-3641)
-- Each kind of agent (Claude Code, Codex, OpenCode and the DorkOS runtime) now states which safety checks it enforces, and DorkOS treats one that states nothing as having none. Named browser profiles still work only on Claude Code, and other agents are told their runtime can't use them yet. (DOR-3596)
-- Back and Forward in the Agent browser, and, in the Mac app, Go back on a page that didn't load, follow the same address rules as typing an address. A page you go back or forward to that now redirects somewhere refused is stopped before it loads. (DOR-4449)
-- Below Full access, Codex can't change Git's own files, even in temporary folders. Saved sign-ins inside Git's own folders stay protected at every level. (DOR-4485)
-
-### Added
-
-- An agent is now woken to start a promise before it is due, not at the due time. It can say roughly how long the work takes and is woken a bit more than that before, and once more partway through. With no guess it is woken an hour before. This needs the agent's heartbeat on. (DOR-3034)
-- When an agent moves or drops a promise it made to you, your Inbox tells you, with its reason. When it says it kept one, your Inbox asks you to confirm: **Yes** or **Not yet**. Not yet reopens it and wakes the agent. With no answer in a day, it shows "Kept · unconfirmed". (DOR-3034)
-- An agent's Heartbeat page now says how many of its promises moved and how many it missed, under "Supporting measures". (DOR-3034)
-- The Team page lists every schedule and heartbeat that is switched off or waiting, since when, and who can turn it back on. (DOR-3641)
-- New agents, and agents DorkOS keeps in its own folder, now come with a guide to building a small app inside DorkOS, like an Activity card or a tab beside the chat. Agents set up in your own project folders before this release don't get it yet. (DOR-4061)
-- Back and Forward work in the Agent browser. They follow the page's own history, and pressing one while an agent uses the page pauses the agent first. (DOR-4449)
-- When you chat with an OpenCode agent in a project that has its own OpenCode plugins, tools or MCP servers, the chat says how many DorkOS kept off, once per chat.
-- A Claude Code chat now shows the work its agent left running after it stops talking, like helpers, background commands and watchers, in the task strip above the message box. Each one shows its name and can be stopped. The status line says "background tasks" instead of "subagents", and agents see that work in the running chats list. (DOR-2065)
-
-### Changed
-
-- A message another agent sends to a busy chat now waits as its own row in the queue, with **Send now** and **Don't deliver**. When you don't deliver it, the other agent's chat says so by name. (DOR-3060)
-- A to-do whose date moved says so under its title, with its first date. Moving a date after it has passed keeps the to-do late in the agent's on-time score, and a dropped to-do counts as not kept. (DOR-3034)
-- A promise still open 15 minutes after its due time is marked missed then. (DOR-3034)
-- The canvas browser and the Agent browser share one set of controls: Back, Forward, Reload and an address field that says "Not secure" for plain http pages. The address field reads what you type like a browser does: words become a DuckDuckGo search, `example.com` opens over https, and `localhost:3000` opens over plain http. (DOR-4427, DOR-4419)
-- In the Mac app, when a page won't load in the Agent browser, DorkOS says why where the page would be, with one button to fix it, and the agent is told the same. A thin line shows while a page loads. There is no way past a certificate error. (DOR-4430, DOR-4431)
-- In the desktop app, when a menu, notice or Settings opens over a web page in the browser panel, you see a picture of the page in its place instead of an empty box. The picture is never saved or sent. (DOR-4438)
-- An app update's approval card lists each new thing it asks for, like a new website or program, instead of only saying its files changed. (DOR-4504)
-- New schedules run in your time zone when you don't pick one, including ones your agents make, and each schedule shows when it runs in your time. A schedule set in another zone that runs overnight for you offers to move to your zone. (DOR-4120)
-
-### Fixed
-
-- The Connections page says when an app offers Read only, shows Read there even if you saved Read and write, and never changes your saved choice on its own. (DOR-4444)
-- A Claude Code agent still working on a long task is no longer stopped after about four hours. Its turn now ends after 16 hours of nonstop work, and the message says why it ended. (DOR-2705)
-- When a schedule fails twice in a row, the notice says why in plain words, and its card opens the schedule. A switched-off schedule, or failures from before its last change, no longer raise that card. (DOR-4121, DOR-4127)
-- A file you open yourself on a chat's canvas can now be edited and saved, as long as it sits in that agent's folder. (DOR-4442)
-- An account's usage percent no longer goes blank after a limit notice with no number. (DOR-3589)
-- An agent on OpenCode can read the skills of a package you installed for all your projects, even in a scheduled run. The new access only lets it read that folder. (DOR-4386)
-- In the desktop app, a web page in the browser panel no longer vanishes when a tooltip opens elsewhere, and dialogs show above it. (DOR-4417, DOR-4418)
-- Rest the pointer on Back, Forward or Reload in the Agent browser and a label names the button. (DOR-4427)
-- Project discovery and Git status work again in worktrees Codex creates, and scheduled tasks whose folders arrive together are picked up. (DOR-4486, DOR-4495)
-- Room instructions no longer describe a posting limit that no longer exists, and agents are told how to check a handed-off room post when their chat can't receive replies. (DOR-3817)
-
-### Going back
-
-0.135.12 adds new columns to the database for schedules, to-dos and canvas documents, and two database rules that note when a schedule turns off. To go back, install 0.135.11. It ignores all of these and starts normally. Settings need no change.
-
-- Notices about promises, and about access changing to Read, don't show in the 0.135.11 Inbox. The bell can still count them until you mark everything read.
-- Access that 0.135.12 lowered to Read stays at Read. On 0.135.11, Read and write changes things only in Gmail and Google Calendar again.
-- If you update to 0.135.12 again later, the one-time drop to Read doesn't run again. Every saved Read and write then lets agents change things in that app, including one you chose while on 0.135.11.
-- Apps you didn't rebuild run their screens again, but no app's screens run in a frame of their own. An app rebuilt for 0.135.12 still loads, but its calls to `api.request` fail.
-- A message from someone else on Telegram, Slack or in a room no longer limits what your agent can do, and your agents see bridged group names again. A shared notes heading DorkOS already changed to "Bridged channel" stays changed.
-- Schedules run without the extra actions you approved for them, and agents are woken for promises at the due time again. A date moved while on 0.135.11 isn't recorded as a move.
-
-Older releases (v0.1.0 – v0.135.11) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.135.13) live in the [Changelog archive](/docs/changelog-archive).

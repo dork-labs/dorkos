@@ -39,6 +39,10 @@ import { wireTodos } from '../../services/todos/todo-wiring.js';
 import { wakeChat } from '../../services/runs/index.js';
 import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
 import { wireWorkClaims } from '../../services/session/claims/work-claim-wiring.js';
+import { wireProgramClaims } from '../../services/session/claims/program-claim-wiring.js';
+import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
+import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
+import { recordAudit } from '../../services/audit/audit-trail.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
@@ -144,6 +148,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       roomSessionPlace: () => refs.roomSessionPlacePort,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
+      boundRuntimeOf: (sessionId) =>
+        runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,
     })
   );
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
@@ -195,7 +202,26 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     meshCore: () => refs.meshCore,
   }));
   // One agent's chats claiming work so two never take the same job (DOR-4019).
-  const workClaims = (refs.workClaimWiring = wireWorkClaims({ db, meshCore: () => refs.meshCore }));
+  const workClaims = (refs.workClaimWiring = wireWorkClaims({
+    db,
+    meshCore: () => refs.meshCore,
+    liveKeys: (keyIds) => liveProgramIds(db, keyIds),
+  }));
+  // A session outside DorkOS claiming work by its own API key (DOR-5463): any call its key
+  // makes keeps its claims alive, and a key that stops working ends them.
+  const programClaims = wireProgramClaims({
+    db,
+    liveKeys: (keyIds) => liveProgramIds(db, keyIds),
+    audit: recordAudit,
+  });
+  const stopRenewing = onProgramKeyVerified((keyId) => programClaims.service.renew(keyId));
+  refs.programClaimWiring = {
+    ...programClaims,
+    stop: () => {
+      stopRenewing();
+      programClaims.stop();
+    },
+  };
   // Sharing with every agent that ends as a side effect (a disconnect, a move
   // to a DorkOS account) is recorded too, so every change to it leaves a
   // trace. Set here, before any provider registers, so boot-time changes count.
@@ -336,13 +362,20 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       activity: activityService,
       // Read when an automatic handoff fires, long after boot: the app and its
       // Mesh and room ports exist by then (the app is created further down).
-      launchDeps: () => ({ meshCore: refs.meshCore, roomSessionPlace: refs.roomSessionPlacePort }),
+      launchDeps: () => ({
+        meshCore: refs.meshCore,
+        roomSessionPlace: refs.roomSessionPlacePort,
+        // The automatic move starts its new chat through the turn port (T6e).
+        turns: { handOver: handOverTurn, port: turnPort },
+      }),
     });
     // Waits for an account's reset, confirms it with a reading and resumes the
     // session by itself. After the planner, which settles pre-restart `auto`
     // plans before this re-arms the stored waits.
     const uninstallResume = installResumeService({
       launchDeps: () => ({ meshCore: refs.meshCore, roomSessionPlace: refs.roomSessionPlacePort }),
+      // A resume is saved as a run through the turn port, and waits for a slot (T6e).
+      port: turnPort,
       // Task 2.2's idle probe, for an account the store cannot confirm on its
       // own. An account it cannot probe is still confirmed from store readings.
       probe: probeForReset,
@@ -390,6 +423,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     todoPromises,
     workQueue,
     workClaims,
+    programClaims,
     arrivalRecord,
     personSetPermissions,
     permissionObserver,

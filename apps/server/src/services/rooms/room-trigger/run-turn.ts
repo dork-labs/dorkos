@@ -28,6 +28,7 @@ import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
+import { frameDecided, outcomeKeyOf } from './outcome.js';
 
 /**
  * The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope.
@@ -109,6 +110,13 @@ export async function runOneInDispatch(
     // The seat this turn runs on: moved first when its transcript expired or
     // its account is nearly out, and carrying a move's one-shot launch.
     const launch = await prepareSeat(self, room, entry, target);
+    // Stop landed while this turn was being placed: the runner had no turn yet to
+    // interrupt, so none is started now, and its run is taken back (DOR-5555).
+    if (self.wasHalted(target.dispatchId)) {
+      if (target.port) self.line?.withdraw(target.port.runId, 'halted');
+      outcome = 'halted';
+      return outcome;
+    }
     if (target.sessionId)
       noteRoomTurnWakers(
         target.sessionId,
@@ -235,6 +243,12 @@ export async function runOneInDispatch(
       // the room's patience would otherwise hold a room dispatch open for up
       // to `rooms.lateReplyCeilingMinutes` to post nothing at the end of it.
       outcome = 'halted';
+      // Stop landed while this turn was being launched, and the chat turned out busy: its
+      // run went back in line, where the halt no longer looks. Take it back, so the room
+      // starts no later turn from what was asked before Stop (DOR-5555).
+      if (result.unanswered === 'busy' && target.port) {
+        self.line?.withdraw(target.port.runId, 'halted');
+      }
       // The runner's contract is resolve-or-reject, so a promise nobody reads
       // is still a rejection somebody must catch — the room simply is not
       // listening to this one any more. The turn itself keeps streaming into
@@ -313,8 +327,12 @@ export async function runOneInDispatch(
       // both as `refused` rather than `failed`, so an operator counting
       // crashes in the debug buffer does not find a refusal among them.
       outcome = refused.reason;
-      self.notices.reportSilence(room, entry, target, refused.reason, target.dispatchId, refused);
-    } else self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId);
+      const keyed = { ...refused, ...outcomeKeyOf(self, target) };
+      self.notices.reportSilence(room, entry, target, refused.reason, target.dispatchId, keyed);
+    } else {
+      const keyed = outcomeKeyOf(self, target);
+      self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId, keyed);
+    }
   } finally {
     // `runner.run()` resolving is the end of the WAIT, which is only the end
     // of the TURN when the turn beat the deadline. A late turn is still
@@ -328,6 +346,9 @@ export async function runOneInDispatch(
     // it went late), and whether the claim under this key is still THIS turn's
     // to release ({@link RoomTriggerDispatcher.releaseOwnClaim}).
     if (self.claimed.get(key)?.pastDeadline !== true) {
+      // The frame has written this turn's line, or decided it has none (T10b-2);
+      // a turn back in line decided nothing.
+      if (outcome !== 'busy') frameDecided(self, target);
       self.releaseOwnClaim(key, target.dispatchId, outcome);
     }
     // **Unconditional, and safe even for a turn `deliverLate` still owes an

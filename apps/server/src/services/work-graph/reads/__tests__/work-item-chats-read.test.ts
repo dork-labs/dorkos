@@ -55,6 +55,7 @@ const DAY = '2026-11-26';
 
 const SPACE_SPAN = {
   relation: 'claims',
+  holder: 'chat',
   chatId: 'c-space',
   claimedAt: '2026-11-26T09:00:00.000Z',
   startDay: DAY,
@@ -76,6 +77,7 @@ describe('who worked on a ticket', () => {
         SPACE_SPAN,
         {
           relation: 'claims',
+          holder: 'chat',
           chatId: 'c-private',
           claimedAt: '2026-11-26T09:02:00.000Z',
           startDay: DAY,
@@ -208,6 +210,7 @@ describe('a hand-over', () => {
     expect(res.body.spans).toEqual([
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space',
         claimedAt: '2026-11-26T09:00:00.000Z',
         startDay: DAY,
@@ -232,6 +235,7 @@ describe('a hand-over', () => {
     expect(res.body.spans).toEqual([
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space',
         claimedAt: '2026-11-26T09:07:00.000Z',
         startDay: DAY,
@@ -248,6 +252,7 @@ describe('a hand-over', () => {
       'endDay',
       'endedAt',
       'endedBy',
+      'holder',
       'relation',
       'startDay',
     ]);
@@ -276,6 +281,7 @@ describe('a hand-over', () => {
     expect(res.body.spans).toEqual([
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space',
         claimedAt: '2026-11-26T09:00:00.000Z',
         startDay: DAY,
@@ -285,6 +291,7 @@ describe('a hand-over', () => {
       },
       {
         relation: 'claims',
+        holder: 'chat',
         chatId: 'c-space-2',
         claimedAt: '2026-11-26T09:07:00.000Z',
         startDay: DAY,

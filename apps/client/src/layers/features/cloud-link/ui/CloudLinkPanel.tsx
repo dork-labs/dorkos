@@ -150,7 +150,13 @@ function CloudLinkBody({ view, start, cancel, starting, startError, relinking }:
       // Keyed by the code so a fresh code starts a fresh countdown and clears
       // any error left over from the last one.
       return (
-        <PendingLinkCode key={view.userCode} view={view} cancel={cancel} relinking={relinking} />
+        <PendingLinkCode
+          key={view.userCode}
+          view={view}
+          cancel={cancel}
+          relinking={relinking}
+          cancelError={startError}
+        />
       );
     case 'expired':
       return (

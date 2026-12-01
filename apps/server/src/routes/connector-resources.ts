@@ -7,7 +7,8 @@
  * owner's list of accounts, one account, disconnecting and pausing one
  * (`services/connectors/owner-accounts/`), and the
  * paged lists of one agent's, one chat's and every agent's accounts
- * (`services/connectors/owner-lists/`, DOR-4982).
+ * (`services/connectors/owner-lists/`, DOR-4982), and turning one app on or off
+ * for one chat (`services/connectors/owner-access/`).
  */
 import { Hono, type Context } from 'hono';
 import { z, ZodError } from 'zod';
@@ -20,7 +21,6 @@ import {
   ConnectorAppActionsQuerySchema,
   ConnectorAuthenticationFlowCreateRequestSchema,
   ConnectorReconnectRequestSchema,
-  ConnectorSessionAccessUpdateSchema,
 } from '@dorkos/shared/connector-resource-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -47,10 +47,6 @@ import {
   type ConnectorOperatorQueryService,
 } from '../services/connectors/resources/operator-query-service.js';
 import type { CatalogLogoService } from '../services/connectors/resources/catalog-logos.js';
-import {
-  ConnectorSessionAccessError,
-  type ConnectorSessionAccessService,
-} from '../services/connectors/resources/session-access-service.js';
 import { resolveConnectReturnTo } from '../services/connectors/resources/connect-return-to.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
 import { logError, logger } from '../lib/logger.js';
@@ -60,7 +56,6 @@ import {
   AUTHENTICATION_FLOW_PROBLEM,
   LIFECYCLE_PROBLEM,
   OPERATOR_QUERY_PROBLEM,
-  SESSION_ACCESS_PROBLEM,
   sendConnectorProblem,
 } from './connector-problems.js';
 import { CONNECTED_APPS } from './connector-step-up.js';
@@ -88,8 +83,6 @@ export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps
   readonly lifecycle: Pick<ConnectorLifecycleService, 'resume'>;
   /** What an app lets agents do, read on demand and kept. */
   readonly actions: Pick<ConnectorAppActionsService, 'list'>;
-  /** The owner's per-chat app switch. */
-  readonly sessionAccess: Pick<ConnectorSessionAccessService, 'setAccess'>;
   /**
    * The origins this server serves right now, which a connection's way back
    * into the app must be on. Defaults to the live trusted origins (loopback
@@ -118,9 +111,6 @@ function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
       if (managed) return managed;
     }
     return sendConnectorProblem(c, APP_ACTIONS_PROBLEM[error.code], error);
-  }
-  if (error instanceof ConnectorSessionAccessError) {
-    return sendConnectorProblem(c, SESSION_ACCESS_PROBLEM[error.code], error);
   }
   if (error instanceof ConnectorLifecycleError) {
     return sendConnectorProblem(c, LIFECYCLE_PROBLEM[error.code], error);
@@ -311,26 +301,8 @@ export function createConnectorResourcesRoutes(deps: ConnectorResourcesRouterDep
     });
   });
 
-  // The owner turns one app on or off for one chat's agent. Behind the same
-  // owner boundary as every other account decision, so no agent can call it.
-  router.put('/sessions/:sessionId/connections/:connectionId', async (c) => {
-    const operator = owner(c);
-    if (operator instanceof Response) return operator;
-    const body = ConnectorSessionAccessUpdateSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!body.success) return validationProblem(c, body.error);
-    try {
-      return c.json(
-        await deps.sessionAccess.setAccess(
-          operator,
-          c.req.param('sessionId'),
-          c.req.param('connectionId'),
-          body.data
-        )
-      );
-    } catch (error) {
-      return resourceErrorResponse(c, error);
-    }
-  });
+  // Turning one app on or off for one chat's agent is `connectors.set_chat_connection` on
+  // the capability mount (`services/connectors/owner-access/`, DOR-4978).
 
   return router;
 }

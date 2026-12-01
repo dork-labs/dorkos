@@ -66,7 +66,7 @@ export function reportRun(fact: RunFact): void {
   } catch (err) {
     logger.error('[MessageDispatcher] the run record refused a fact', {
       kind: fact.kind,
-      runId: fact.runId,
+      runId: 'runId' in fact ? fact.runId : undefined,
       error: err instanceof Error ? err.message : String(err),
     });
   }
@@ -108,6 +108,15 @@ export function acceptRun(
  */
 export function recordRunRow(runId: string, queueMessageId: string): boolean {
   return toRuns('row taken', (feed) => feed.queueRowTaken(runId, queueMessageId), true);
+}
+
+/**
+ * Whether the run was asked to stop before its turn began (DOR-5562).
+ *
+ * @param runId - The run.
+ */
+export function runStopAsked(runId: string): boolean {
+  return toRuns('stop asked', (feed) => feed.stopAsked(runId), false);
 }
 
 /**

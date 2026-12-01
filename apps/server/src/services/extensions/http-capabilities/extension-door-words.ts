@@ -122,6 +122,15 @@ export const EXTENSION_DOOR_TOOL_REFUSALS = {
     code: 'internal_error',
     detail: 'Couldn’t list sets waiting. Try again.',
   },
+  // The rescans (`extension-folder-capabilities.ts`) kept their hand routes' sentences.
+  EXTENSION_RESCAN_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t reload extensions. Try again.',
+  },
+  EXTENSION_FOLDER_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t load this folder’s extensions. Try again.',
+  },
   EXTENSION_DOOR_FAILED: {
     code: 'internal_error',
     detail: 'Couldn’t change the extension. Try again.',

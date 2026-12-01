@@ -14,7 +14,7 @@ import { TimestampSchema } from './primitives.js';
  * keeps it awake, are in `agent-computers.ts`; this floor holds whatever the
  * hub's own idle rule says.
  *
- * **What wakes it.** Six things, and nothing else:
+ * **What wakes it.** Five things, and nothing else:
  *
  * 1. **Its own next-wake time.** The hub says when its next schedule is due
  *    (`PUT /v1/hubs/self/next-wake`, {@link HubNextWakeRequestSchema}), and the
@@ -35,17 +35,9 @@ import { TimestampSchema } from './primitives.js';
  * 4. **A request from a computer of its own**, signed with that computer's
  *    own instance key (`POST /v1/instances/hub-wake`,
  *    {@link HubWakeResponseSchema}): a person's own computer, to deliver a
- *    notice or to send or call for one of its owner's published pages; or a
- *    cloud agent computer the hub works with, to deliver facts it owes the
- *    hub or to keep a live run going.
- * 5. **A request for one of its published pages**, on its content host
- *    (`contentHost` in its assignment). A page is public by its link, so this
- *    is the one wake that carries no credential at all. Only a request whose
- *    `Host` is a page's name under the content host counts; it reaches the
- *    hub's page server and nothing else. Past its cap (below), the request
- *    answers `503` with `Retry-After` and the line "This page is starting. Try
- *    again in a minute.", and starts nothing new.
- * 6. **A wake pass the hub minted**, presented at its front door by the
+ *    notice; or a cloud agent computer the hub works with, to deliver facts it
+ *    owes the hub or to keep a live run going.
+ * 5. **A wake pass the hub minted**, presented at its front door by the
  *    pass's holder, such as a team space when one of the hub's agents is
  *    mentioned there (`wake-pass.ts`). It carries no person's credential: the
  *    pass is a credential the service issued, and the service checks it.
@@ -59,8 +51,7 @@ import { TimestampSchema } from './primitives.js';
  * in `FRONT_DOOR_UNSIGNED_PATHS` never wake it. **On the hub's own address, an
  * unsigned request never wakes a hub**, nor does a request whose caller the
  * front door cannot check: the owner's wakes carry the owner's sign-in. The
- * exceptions are the content host's capped wake, only for a page, and a wake
- * pass, which carries a credential the service issued.
+ * exception is a wake pass, which carries a credential the service issued.
  *
  * **How often each may start it.**
  *
@@ -68,16 +59,15 @@ import { TimestampSchema } from './primitives.js';
  *   {@link HUB_NEXT_WAKE_MIN_INTERVAL_SECONDS}.
  * - A wake pass has its own spacing, counted for each pass
  *   (`WAKE_PASS_MENTION_MIN_INTERVAL_SECONDS` in `wake-pass.ts`).
- * - The other three reasons, the owner (its request for the hub and for an
- *   agent on it, together), a page read and a computer, are each capped for
+ * - The other two reasons, the owner (its request for the hub and for an
+ *   agent on it, together) and a computer, are each capped for
  *   each hub on their own: at most {@link HUB_WAKE_STARTS_PER_MINUTE} start a
  *   minute and {@link HUB_WAKE_STARTS_PER_HOUR} an hour for that reason. These
  *   caps count **starts**, not requests: a request that finds the hub already
  *   awake, or already starting, starts nothing and counts toward none of them.
  *   One reason reaching its cap never holds back another. Past either, the
  *   request that asked starts nothing new: the owner's is answered `503` with
- *   `Retry-After` (`hub_unavailable`), a page's as its wake above says, and a
- *   computer's as past its own cap (`429`, `rate_limited`). Apart from these,
+ *   `Retry-After` (`hub_unavailable`), and a computer's as past its own cap (`429`, `rate_limited`). Apart from these,
  *   each computer has a cap of its own on `POST /v1/instances/hub-wake`
  *   ({@link HUB_WAKE_REQUEST_MIN_INTERVAL_SECONDS},
  *   {@link HUB_WAKE_REQUEST_MAX_PER_HOUR}), which counts that computer's
@@ -91,14 +81,13 @@ import { TimestampSchema } from './primitives.js';
  * the hub holds. **The hosted side checks only what it issued itself.**
  *
  * When the front door wakes a hub for a request it holds open (the owner's, on
- * the hub's own address, or a page read, on its content host) and the hub does
- * not start, it answers that request `503` with `Retry-After` (the
+ * the hub's own address) and the hub does not start, it answers that request `503` with `Retry-After` (the
  * `hub_starting_failed` problem). The other wakes have no waiting request to
  * answer that way: a computer's was already answered `202`, a wake pass's
  * `202` is sent before any wake begins, and the next-wake time has none.
  *
  * **When a hub stops.** A hub that exits with status zero is asleep: the
- * service leaves it stopped, never restarted, until one of the six wakes above
+ * service leaves it stopped, never restarted, until one of the five wakes above
  * starts it. A hub that exits with any other status has failed, and the
  * service starts it again, up to {@link HUB_FAILED_EXIT_RESTARTS_MAX} times
  * in a row. The count resets only when a wake starts the hub, or when a start
@@ -106,8 +95,7 @@ import { TimestampSchema } from './primitives.js';
  * {@link HUB_FAILED_EXIT_STABLE_SECONDS} without failing. A hub that never
  * reports `serving` (one from before that field) resets it only by a wake. A
  * hub that fails that many times in a row stays stopped, and is started again
- * only by the next wake that is allowed: its owner's request, a page read
- * within its cap, a computer's wake, a wake pass, or its next-wake time. Such
+ * only by the next wake that is allowed: its owner's request, a computer's wake, a wake pass, or its next-wake time. Such
  * a start counts toward that reason's cap like any other, and if it fails
  * too, the restarts begin again from zero; the restarts after a failure count
  * toward no cap.
@@ -130,14 +118,14 @@ export const HUB_FAILED_EXIT_STABLE_SECONDS = 300 as const;
 
 /**
  * The most starts one reason may cause for one hub in any minute: the owner's
- * request, a page read, or a computer's wake, each counted on its own. Counts
+ * request or a computer's wake, each counted on its own. Counts
  * starts, not requests.
  */
 export const HUB_WAKE_STARTS_PER_MINUTE = 1 as const;
 
 /**
  * The most starts one reason may cause for one hub in any hour: the owner's
- * request, a page read, or a computer's wake, each counted on its own. Counts
+ * request or a computer's wake, each counted on its own. Counts
  * starts, not requests.
  */
 export const HUB_WAKE_STARTS_PER_HOUR = 30 as const;
@@ -184,22 +172,6 @@ export const HubNextWakeRequestSchema = z
 export type HubNextWakeRequest = z.infer<typeof HubNextWakeRequestSchema>;
 
 /**
- * The most wakes a hub's content host may cause in any minute, counted by the
- * front door for that hub. One more answers `503` with `Retry-After`. It is
- * the page read's share of {@link HUB_WAKE_STARTS_PER_MINUTE}, and counts
- * starts, not requests.
- */
-export const HUB_CONTENT_HOST_WAKE_MAX_PER_MINUTE = HUB_WAKE_STARTS_PER_MINUTE;
-
-/**
- * The most wakes a hub's content host may cause in any hour, counted by the
- * front door for that hub. One more answers `503` with `Retry-After`. It is
- * the page read's share of {@link HUB_WAKE_STARTS_PER_HOUR}, and counts
- * starts, not requests.
- */
-export const HUB_CONTENT_HOST_WAKE_MAX_PER_HOUR = HUB_WAKE_STARTS_PER_HOUR;
-
-/**
  * The shortest gap the service leaves between two wakes it accepts from one
  * computer through `POST /v1/instances/hub-wake`. One sooner is
  * `rate_limited`.
@@ -231,8 +203,7 @@ export const HUB_WAKE_REQUEST_MAX_PER_HOUR = 30 as const;
  *   live run, and its dial to the hub has failed for a minute. The same cap
  *   applies to it as to a person's computer, and the hub still checks its dial
  *   against the hub's own pin.
- * - **Why it may ask.** A person's own computer, to deliver a notice, or to
- *   send a published page's copy to the hub or call on one there; a cloud
+ * - **Why it may ask.** A person's own computer, to deliver a notice; a cloud
  *   agent computer, to deliver facts it owes the hub or keep a live run going.
  *   Nothing else. A computer that
  *   only wants to read the hub's list waits until the hub is awake for another
@@ -245,7 +216,7 @@ export const HUB_WAKE_REQUEST_MAX_PER_HOUR = 30 as const;
  *   {@link HUB_WAKE_REQUEST_MAX_PER_HOUR} an hour for each computer that asks.
  *   Past either, the answer is `429` with the `rate_limited` problem and its
  *   `retryAfterMs`, and the computer keeps what it meant to deliver (a
- *   notice, a page's send, or a cloud agent computer's undelivered facts).
+ *   notice, or a cloud agent computer's undelivered facts).
  * - **A cap for each hub.** The hub's computers together start it at most
  *   {@link HUB_WAKE_STARTS_PER_MINUTE} a minute and
  *   {@link HUB_WAKE_STARTS_PER_HOUR} an hour. A request that would start it

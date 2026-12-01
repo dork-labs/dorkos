@@ -20,7 +20,6 @@ import { registerLocalBrowserOpenApi } from '../../session/local-browser/openapi
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
 import { registerRelayAdapterOpenApi } from './relay-adapters.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
-import { registerMiniAppAccessOpenApi } from '../../connectors/extensions/mini-app-access-openapi.js';
 import {
   registerHubComputerStreamOpenApi,
   registerHubComputersOpenApi,
@@ -33,7 +32,6 @@ import { registerDevicesOpenApi } from '../auth/sessions/devices-openapi.js';
 import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi } from './events-openapi.js';
-import { registerPushOpenApi } from './push-openapi.js';
 import { registerServedStreamsOpenApi } from './served-streams-openapi.js';
 import { RelayedSessionStreamFrameSchema } from './stream-frames-openapi.js';
 
@@ -58,7 +56,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerConnectorHoldsOpenApi(registry);
   registerRelayAdapterOpenApi(registry);
   registerConnectorExclusionsOpenApi(registry);
-  registerMiniAppAccessOpenApi(registry);
   registerLocalBrowserOpenApi(registry);
   registerBrowserScanOpenApi(registry);
   registerDiscoveryScanOpenApi(registry);
@@ -71,7 +68,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerOwnerFactorsOpenApi(registry);
   registerAccountSigninOpenApi(registry);
   registerEventsOpenApi(registry);
-  registerPushOpenApi(registry);
 }
 
 /**

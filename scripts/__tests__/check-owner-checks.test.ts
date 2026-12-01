@@ -95,6 +95,17 @@ const FIXTURE: Record<string, string> = {
     "  return isOwner && schema.ownerExists && r !== undefined ? readOwnerAccount() : '';",
     '}',
   ].join('\n'),
+  // The computer-owner check (this computer's own things, M5) is not an owner test of space data.
+  'apps/server/src/services/core/computer-owner/computer-owner.ts': [
+    'export const computerOwner = () => ({',
+    '  is: (user?: { userId: string }) => user?.userId === "x",',
+    '  accountId: (): string | null => null,',
+    '});',
+  ].join('\n'),
+  'apps/server/src/routes/local-browser.ts': [
+    "import { computerOwner } from '../services/core/computer-owner/computer-owner.js';",
+    'export const mine = (u: { userId: string }) => computerOwner().is(u) && computerOwner().accountId();',
+  ].join('\n'),
   // The two places exempt by name read the owner and the level without a count.
   'apps/server/src/services/core/member-checks/gate.ts': [
     "import { readOwnerAccount } from '../auth/index.js';",
@@ -141,7 +152,7 @@ describe('measure', { timeout: PROGRAM_TIMEOUT_MS }, () => {
   it('V1: counts every form by resolved binding, and nothing in the exempt places or tests', () => {
     // Purpose: fails if a rename, alias, re-export, destructured dependency, wrapper or
     // directory read slips past the count, or if an exempt place, a test, a boolean that
-    // shares a name or a same-named local function is counted.
+    // shares a name, a same-named local function or the computer-owner check is counted.
     const { counts } = measure(fixture);
     expect(counts).toEqual({
       'routes/room-error-response.ts|readOwnerAccount': 1,

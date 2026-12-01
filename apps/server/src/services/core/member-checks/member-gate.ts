@@ -4,7 +4,8 @@
  * A port in the import boundary's sense (`eslint-rules/import-boundary.js`, `PORTS`),
  * though not a swappable seam: a pure decision over the shared predicate
  * (`mayMember`) and the member directory's port, imported by the registry, the hand
- * tools' gate and the hand-route helper, and by the moved sites from G7. It imports
+ * tools' gate and the hand-route helper, and by the moved sites from G7. It also holds
+ * the room viewer and its makers (§8.4, G8a), so the rooms are told who is viewing. It imports
  * no domain, only shared types, the directory port and the named-action table beside
  * it; whatever it writes, it writes through the function its caller hands it.
  *
@@ -23,6 +24,8 @@ import {
 } from '@dorkos/shared/permissions';
 import { memberDirectory, type MemberCaller, type MemberDirectory } from './member-directory.js';
 import { NAMED_ACTIONS, type NamedActionName, type NamedActionRow } from './named-actions.js';
+
+export type { NamedActionName } from './named-actions.js';
 
 /** What a caller the gate refuses is told, on every surface (§7.3). */
 export const NOT_ALLOWED_IN_SPACE = {
@@ -234,8 +237,8 @@ function refusalLine(
 export interface MemberMayContext {
   /** The member the gate handed on; absent where the gate did not run, which refuses. */
   readonly member?: GateMember;
-  /** The space the call acts in. */
-  readonly space: SpaceInCall;
+  /** The space the call acts in; absent (a call the registry did not build) refuses. */
+  readonly space?: SpaceInCall;
   /** The signed-in account the session gate proved. */
   readonly userId?: string;
   /** The verified agent identity, when an agent calls. */
@@ -252,14 +255,25 @@ function rowOf(name: NamedActionName): NamedActionRow {
 }
 
 /**
+ * A named action as a pending hand route's action (§7.5): the name as its id, at the
+ * row's tier and area, so the route's gate asks the directory where `memberMay` asks.
+ *
+ * @param name - The named action the route asks.
+ */
+export function namedRouteAction(name: NamedActionName): GatedAction {
+  const { tier, area } = rowOf(name);
+  return { id: name, tier, area };
+}
+
+/**
  * Whether the caller may do a named action (§7.2, §8.5): the site's caller rule,
  * then `mayMember` at the action's area and tier, then, where the action needs a
  * person, that the member is a person. `mayMember` never reads a member's kind;
  * this is the one place that does. A moved site gets yes or no and answers as today.
  *
- * The receipts rule asks the directory whether login is on, at its own moment, as
- * the gate's directory reads it at its own: the fact is never put on a handler's
- * context, so no handler can branch on it.
+ * The receipts rule asks the directory whether login is on, for a caller with no
+ * signed-in account, at its own moment, as the gate's directory reads it at its own:
+ * the fact is never put on a handler's context, so no handler can branch on it.
  *
  * @param context - The handler's context, with the member the gate handed on.
  * @param name - The named action the site asks.
@@ -271,8 +285,8 @@ export function memberMay(
   directory: MemberDirectory = memberDirectory()
 ): boolean {
   const row = rowOf(name);
-  const { member } = context;
-  if (member === undefined) return false;
+  const { member, space } = context;
+  if (member === undefined || space === undefined) return false;
   switch (row.rule) {
     case 'ladder':
       // A caller the ladder made no member of is refused, as anyone but the owner is today.
@@ -288,16 +302,171 @@ export function memberMay(
       if (member === 'outside') return false;
       break;
     case 'receipts':
-      // With login off every caller sees all; with login on, a verified account and the Owner member.
-      if (!directory.loginOn(context.space)) return true;
-      if (context.userId === undefined || member === 'outside') return false;
+      // A signed-in account must be the Owner member whatever the login setting: the
+      // ownerless receipts are the Owner member's, not login off's. With no account, login
+      // off is the operator and sees all; login on refuses.
+      if (context.userId === undefined) return !directory.loginOn(space);
+      if (member === 'outside') return false;
       break;
   }
-  const verdict = mayMember(
-    member,
-    { capabilityId: name, tier: row.tier, area: row.area },
-    context.space
-  );
+  const verdict = mayMember(member, { capabilityId: name, tier: row.tier, area: row.area }, space);
   if (!verdict.allowed) return false;
   return !row.person || member.kind === 'person';
+}
+
+/**
+ * One author, as the rooms read it from their own row (`roomAuthorFacts` in
+ * `services/rooms/service/room-author-facts.ts`): plain facts, so no author key format
+ * crosses into the member checks (G8a; t1m, Q5).
+ */
+export interface RoomAuthorFacts {
+  /** The author's id in the rooms. */
+  readonly authorId: string;
+  /** What the author is. `external`: a person on a platform outside this computer. */
+  readonly kind: 'human' | 'agent' | 'system' | 'external';
+  /** For a human, the account it is bound to, or `null` for the local person. `null` for every other kind. */
+  readonly account: string | null;
+}
+
+/**
+ * Who is acting or viewing in a rooms service method (§8.4). Only the makers below build
+ * one: the class is exported as a type alone and its private brand refuses an object
+ * literal, so no other code can claim the flags. Each is frozen.
+ */
+class RoomViewer {
+  /** The brand that keeps an object literal from passing as a viewer (a type only; nothing at run time). */
+  declare private readonly made: true;
+
+  constructor(
+    /** The author the rooms act as, or show the room to. */
+    readonly authorId: string,
+    /** Whether they are a person. */
+    readonly person: boolean,
+    /** Whether they see every room (`rooms.see_every_room`). */
+    readonly seesEveryRoom: boolean,
+    /** Whether they may do what today only the owner may (`rooms.operate`). */
+    readonly operates: boolean
+  ) {
+    Object.freeze(this);
+  }
+}
+
+export type { RoomViewer };
+
+/** Where `roomViewerFor` reads its caller: a route's request facts, or a capability's context. */
+export type RoomViewerDoor =
+  /** A route: the route door's caller (`routeCaller` over the request's facts) and the space. */
+  | {
+      readonly door: 'route';
+      readonly caller: MemberCaller & { readonly door: 'route' };
+      readonly space: SpaceInCall | undefined;
+    }
+  /** A capability: its handler's context, with the member the gate handed on and the space. */
+  | { readonly door: 'capability'; readonly context: MemberMayContext };
+
+/** The viewer for an author, its flags from the member through `memberMay`, never from the author. */
+function viewerOf(
+  authorId: string,
+  context: MemberMayContext,
+  directory: MemberDirectory
+): RoomViewer {
+  const { member } = context;
+  return new RoomViewer(
+    authorId,
+    member !== undefined && member !== 'outside' && member.kind === 'person',
+    memberMay(context, 'rooms.see_every_room', directory),
+    memberMay(context, 'rooms.operate', directory)
+  );
+}
+
+/**
+ * Q5's rule: the Owner member is a human bound to the space's owner account, or, while
+ * the space has no owner account, the local person. An agent or the system never is.
+ */
+function isOwnerMember(
+  facts: RoomAuthorFacts,
+  space: SpaceInCall,
+  directory: MemberDirectory
+): boolean {
+  if (facts.kind !== 'human') return false;
+  if (facts.account === null) return !directory.hasOwnerAccount(space);
+  return facts.account === directory.ownerAccountOf(space)?.accountId;
+}
+
+const OWNER_MEMBER: Member = { kind: 'person', level: 'owner' };
+
+/*
+ * The viewer makers (§8.4; t1m, Q4, Q5 and on S4/S5). Each fails closed, in one of two ways,
+ * and a caller must never read the second as a pass:
+ *
+ * | Maker              | For                                     | Given a caller or author not the Owner member's |
+ * | ------------------ | --------------------------------------- | ----------------------------------------------- |
+ * | `roomViewerFor`    | a route or a capability, by its door    | the member's own flags: none for an outsider    |
+ * | `ownerRoomViewer`  | server work that acts as the owner      | THROWS                                          |
+ * | `authorRoomViewer` | server work that acts as a named author | NOT A MEMBER: no powers, quiet                  |
+ *
+ * The doc channel has claims, not route facts: it builds its author from the claims and
+ * asks `authorRoomViewer`, under the same rule.
+ */
+
+/**
+ * The viewer for a route or a capability (§8.4): the member the door resolves (a route
+ * asks the directory at `access`; a capability reads the member its gate handed on), and
+ * `memberMay` over it for every room and for operating.
+ *
+ * @param from - The door, with its caller.
+ * @param access - What the route is about to do; a capability's gate already asked at its tier.
+ * @param author - The author the rooms resolved for this caller.
+ * @param directory - The directory to ask; the port's slot by default.
+ */
+export function roomViewerFor(
+  from: RoomViewerDoor,
+  access: 'read' | 'write',
+  author: Pick<RoomAuthorFacts, 'authorId'>,
+  directory: MemberDirectory = memberDirectory()
+): RoomViewer {
+  if (from.door === 'capability') return viewerOf(author.authorId, from.context, directory);
+  const answer = from.space ? directory.memberOf(from.caller, from.space, access) : undefined;
+  const member = answer === undefined || 'notAMember' in answer ? 'outside' : answer;
+  return viewerOf(author.authorId, { member, space: from.space }, directory);
+}
+
+/**
+ * The owner's viewer, for server work that acts as the owner today (§8.4).
+ *
+ * @param space - The space the work acts in.
+ * @param ownerFacts - The owner's author, as the rooms read it.
+ * @param directory - The directory to ask; the port's slot by default.
+ * @throws {Error} When the facts are not the Owner member's (Security S4).
+ */
+export function ownerRoomViewer(
+  space: SpaceInCall,
+  ownerFacts: RoomAuthorFacts,
+  directory: MemberDirectory = memberDirectory()
+): RoomViewer {
+  if (!isOwnerMember(ownerFacts, space, directory)) {
+    throw new Error(`ownerRoomViewer: author ${ownerFacts.authorId} is not the Owner member.`);
+  }
+  return viewerOf(ownerFacts.authorId, { member: OWNER_MEMBER, space }, directory);
+}
+
+/**
+ * The viewer for a named author, for server work that acts as one today (§8.4): the
+ * Owner member's viewer for the owner's author, and otherwise a viewer that is not a
+ * member, a person by its kind, that sees no extra room and operates nothing.
+ *
+ * @param facts - The author, as the rooms read it.
+ * @param space - The space the work acts in.
+ * @param directory - The directory to ask; the port's slot by default.
+ */
+export function authorRoomViewer(
+  facts: RoomAuthorFacts,
+  space: SpaceInCall,
+  directory: MemberDirectory = memberDirectory()
+): RoomViewer {
+  if (isOwnerMember(facts, space, directory)) {
+    return viewerOf(facts.authorId, { member: OWNER_MEMBER, space }, directory);
+  }
+  const person = facts.kind === 'human' || facts.kind === 'external';
+  return new RoomViewer(facts.authorId, person, false, false);
 }

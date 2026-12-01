@@ -89,6 +89,11 @@ const DEFAULT_POLL_MS = 5_000;
 /** The server's lease (`DEFAULT_LEASE_MS` in ticket-queue.ts), the margin past the hard cap. */
 const LEASE_MS = 30_000;
 const NOTICE_EVERY_MS = 60_000;
+// A holder is told after this long, then again every HOLD_ALERT_EVERY (Nov 30:
+// a hung test held the one slot 69 min while 20 jobs waited). Alert only: a
+// long real build and a hung test look alike from here, so nothing is stopped.
+const HOLD_ALERT_MINUTES = 45;
+const HOLD_ALERT_EVERY_MINUTES = 15;
 const MAX_ANCESTORS = 64;
 const PS_TIMEOUT_MS = 5_000;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
@@ -161,6 +166,7 @@ interface Queue {
   position(ticket: QueueTicket): number;
   runningCount(): number;
   runningOwners(): number[];
+  runningSince(): number[];
   tryAcquire(
     ticket: QueueTicket,
     limits: { slots: number; load: number; maxLoad: number }
@@ -336,8 +342,34 @@ const say = (line: string): void => {
   process.stderr.write(`${TAG} ${line}\n`);
 };
 
+/**
+ * `, the longest held N min` for the waiting notice, or nothing when no job has
+ * held its slot a full minute (or the queue cannot say). Never throws.
+ *
+ * @param queue - The line.
+ */
+function heldFor(queue: Queue): string {
+  try {
+    const since = queue.runningSince();
+    if (since.length === 0) return '';
+    const minutes = Math.floor((Date.now() - Math.min(...since)) / MS_PER_MINUTE);
+    return minutes >= 1 ? `, the longest held ${minutes} min` : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Minutes from an override, else the default; fractions allowed, so a test can use seconds. */
+function minutesSetting(value: string | undefined, fallback: number): number {
+  return envNumber(value, false) ?? fallback;
+}
+
 /** A held turn: refresh it while the command runs, give it back when it ends. */
 interface Turn {
+  /** The job's program label, for the holder's own alert. */
+  job: string;
+  /** How many tickets wait in line now. */
+  waitingCount: () => number;
   beat: () => void;
   disown: () => void;
   release: () => void;
@@ -439,8 +471,8 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
         if (place > 0) {
           say(
             `waiting in this computer's line for heavy jobs: number ${place}, ` +
-              `${queue.runningCount()} running of ${settings.slots}, load ${load.toFixed(2)} ` +
-              `(waits at ${settings.maxLoad}).`
+              `${queue.runningCount()} running of ${settings.slots}${heldFor(queue)}, ` +
+              `load ${load.toFixed(2)} (waits at ${settings.maxLoad}).`
           );
         }
         nextNotice = Date.now() + NOTICE_EVERY_MS;
@@ -448,6 +480,8 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
       await new Promise((resolve) => setTimeout(resolve, pollMs));
     }
     return {
+      job,
+      waitingCount: () => queue.list().length,
       pollMs,
       beatForMs: settings.hardCapMs + LEASE_MS,
       beat: () => {
@@ -485,7 +519,14 @@ function runCommand(
 ): Promise<number> {
   return new Promise((resolve) => {
     let given = false;
-    const beatUntil = Date.now() + (turn?.beatForMs ?? 0);
+    const ranAt = Date.now();
+    const beatUntil = ranAt + (turn?.beatForMs ?? 0);
+    const alertAfterMs =
+      minutesSetting(env.DORKOS_LOAD_GATE_HOLD_ALERT_MINUTES, HOLD_ALERT_MINUTES) * MS_PER_MINUTE;
+    const alertEveryMs =
+      minutesSetting(env.DORKOS_LOAD_GATE_HOLD_ALERT_EVERY_MINUTES, HOLD_ALERT_EVERY_MINUTES) *
+      MS_PER_MINUTE;
+    let nextAlert = ranAt + alertAfterMs;
     const giveBack = (): void => {
       if (given) return;
       given = true;
@@ -498,6 +539,22 @@ function runCommand(
     };
     const timer = setInterval(() => {
       try {
+        // The holder's own output is the one place it will be seen: alert only.
+        if (turn && Date.now() >= nextAlert) {
+          nextAlert = Date.now() + alertEveryMs;
+          const minutes = Math.round((Date.now() - ranAt) / MS_PER_MINUTE);
+          let waiting = 0;
+          try {
+            waiting = turn.waitingCount();
+          } catch {
+            // Say it without the count.
+          }
+          say(
+            `this ${turn.job} job has held a heavy-job slot for ${minutes} min` +
+              (waiting > 0 ? `, and ${waiting} wait behind it` : '') +
+              '. If it is stuck rather than working, stop it: the line moves when it ends.'
+          );
+        }
         if (Date.now() <= beatUntil) {
           turn?.beat();
           return;

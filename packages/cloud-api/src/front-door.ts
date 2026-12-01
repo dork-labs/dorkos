@@ -52,8 +52,7 @@ export const FRONT_DOOR_RESERVED_PATH_PREFIX = '/_dorkos/front-door/' as const;
  *
  * **Only a request the hub itself accepted counts**: one that passed that
  * path's own check (the owner's session, a program's key, a linked computer's
- * secret, a link code), or a page read on the hub's content host answered
- * with a page. A request the hub refuses (`401`, `403`, `404`, a failed pass,
+ * secret, a link code). A request the hub refuses (`401`, `403`, `404`, a failed pass,
  * a wrong `Origin`, or any other refusal) never counts. The health check, and
  * any probe the hosted side or the proxy in front of the hub makes for its
  * own purposes, never count toward this floor and never keep a hub awake.
@@ -140,10 +139,11 @@ export const FRONT_DOOR_NONCE_COOKIE = '__Host-dorkos-door-n' as const;
 /**
  * The front door's two cookies. They are the front door's and nobody else's:
  * **the front door removes both before it forwards a request** to the hub.
- * As a backstop, **a hub never logs, forwards, relays or shows either one**,
- * whatever path the request was for. A hub that reads request headers for any
- * reason drops these two cookies first, and never sets a cookie with either
- * name.
+ * As a backstop, **a hub drops both from every request and every socket
+ * upgrade before anything on it reads the request**: no handler, extension or
+ * sign-in code ever sees either one, so a hub never logs, forwards, relays or
+ * shows them, whatever path the request was for. A hub never sets a cookie
+ * with either name.
  */
 export const FRONT_DOOR_COOKIE_NAMES = Object.freeze([
   FRONT_DOOR_COOKIE,

@@ -1,0 +1,6 @@
+{
+  "keyId": "key_000001",
+  "accountId": "acct_000001",
+  "label": "laptop",
+  "abilities": ["pages:read", "pages:publish"]
+}

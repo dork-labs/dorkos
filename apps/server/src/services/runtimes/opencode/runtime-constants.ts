@@ -66,9 +66,12 @@ export const OPENCODE_CAPABILITIES: RuntimeCapabilities = {
   // Nothing delivers work that finishes after an OpenCode turn (RT-LIFE-03),
   // so there is no background work for a restart to cut short.
   wakesForLostBackgroundWork: false,
-  // The sidecar is killed at shutdown and an assistant message cut mid-turn is
-  // unmeasured (T19b flips it).
-  continuesInterruptedTurn: false,
+  // Measured on OpenCode 1.19.3 (spec `turns-survive-restarts` §7.6, T19b): a
+  // sidecar killed mid-tool leaves the call stored as `running`. The next prompt
+  // to the same session sends it to the model as "[Tool execution was
+  // interrupted]", and the agent checked what it had done, redid the cut step
+  // and finished. DorkOS prompts the session's stored OpenCode session id.
+  continuesInterruptedTurn: true,
   nativeContext: [],
   // The EventLog is the fallback history source when the native sidecar read
   // fails/unbinds, so the platform persists it durably (DOR-189).

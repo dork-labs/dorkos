@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createDb, notifications, runMigrations } from '@dorkos/db';
 import { NotificationStore } from '../../../notifications/notification-store.js';
 import {
@@ -414,11 +414,15 @@ describe('relay_notify_user', () => {
         // sessionMap fully vacated — nothing for the router to find (§7.2).
         bindingRouter: noActiveChats(),
         bridgeStore: makeMockBridgeStore({
-          listLiveBridges: vi
-            .fn()
-            .mockReturnValue([
-              { bindingId: 'b-1', chatId: 'chat-42', lastActivityAt: '2026-01-01T00:05:00.000Z' },
-            ]),
+          listLiveBridges: vi.fn().mockReturnValue([
+            {
+              bindingId: 'b-1',
+              roomId: 'room-1',
+              adapterId: 'tg-main',
+              chatId: 'chat-42',
+              lastActivityAt: '2026-01-01T00:05:00.000Z',
+            },
+          ]),
         }) as unknown as AgentToolDeps['bridgeStore'],
       });
       const handler = makeHandler(deps);
@@ -449,7 +453,11 @@ describe('relay_notify_user', () => {
         ]),
         bindingRouter: noActiveChats(),
         bridgeStore: makeMockBridgeStore({
-          listLiveBridges: vi.fn().mockReturnValue([{ bindingId: 'b-1', chatId: 'chat-42' }]),
+          listLiveBridges: vi
+            .fn()
+            .mockReturnValue([
+              { bindingId: 'b-1', roomId: 'room-1', adapterId: 'tg-main', chatId: 'chat-42' },
+            ]),
         }) as unknown as AgentToolDeps['bridgeStore'],
       });
       const handler = makeHandler(deps);

@@ -6,6 +6,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb, runMigrations } from '@dorkos/db';
 import { env } from '../../env.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  connectionAccessDomain,
+  type ConnectionAccessDeps,
+} from '../../services/connectors/owner-access/owner-access-capabilities.js';
 import { createConnectorAccessChangeRoutes } from '../connector-access-changes.js';
 import { accessChangeReads } from '../../services/connectors/access/access-change-ledger.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
@@ -19,17 +24,20 @@ describe('access change undo confirmation', () => {
   const owner = frontDoorStepUpHarness(() => {
     const db = createDb(':memory:');
     runMigrations(db);
+    const bar = {
+      resolveOwner: () => OWNER,
+      loginEnabled: () => true,
+      trustedOrigins: () => [ORIGIN],
+    };
+    // The list is `connectors.list_owner_access_changes` on the mount (DOR-4978).
+    const doors = { ledger: accessChangeReads(db) } as unknown as ConnectionAccessDeps;
     return [
-      {
-        path: '/api/connectors',
-        routes: createConnectorAccessChangeRoutes({
-          narrowing,
-          ledger: accessChangeReads(db),
-          resolveOwner: () => OWNER,
-          loginEnabled: () => true,
-          trustedOrigins: () => [ORIGIN],
-        }),
-      },
+      capabilityGroup(
+        connectionAccessDomain,
+        { connectionAccessDeps: doors },
+        { accountDecision: bar }
+      ),
+      { path: '/api/connectors', routes: createConnectorAccessChangeRoutes({ narrowing, ...bar }) },
     ];
   });
   beforeEach(() => {

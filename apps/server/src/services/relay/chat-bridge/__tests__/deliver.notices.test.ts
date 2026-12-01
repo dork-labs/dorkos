@@ -37,7 +37,8 @@ describe('ChatBridgeDelivery notices (chats-as-channels §6.2)', () => {
       t.harness.bridges.setDeliverNotices(room.id, opts.deliverNotices);
     }
     t.binding = makeBinding({ canReply: true, canInitiate: true });
-    return { room, delivery: makeDelivery(bindingRow(room.id, chatId)) };
+    const row = { ...bindingRow(room.id, chatId), id: `binding-${chatId}` };
+    return { room, delivery: makeDelivery(row) };
   }
 
   /** The content of publish call `i`. */
@@ -155,6 +156,25 @@ describe('ChatBridgeDelivery notices (chats-as-channels §6.2)', () => {
     );
     expect(sentText()).not.toContain('session');
   });
+
+  it.each([
+    ['restart', 'DorkOS restarted while Ana was working here, so Ana couldn’t finish answering.'],
+    ['stopped', 'Ana stopped before finishing an answer here.'],
+  ] as const)(
+    'a turn cut by %s says the room’s own words, never that it ran into a problem',
+    async (cut, words) => {
+      const { room, delivery } = bridged('559');
+      const ana = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');
+      const notice = t.harness.service.postNotice(room.id, {
+        text: words,
+        notice: 'turn_failed',
+        subjectAuthorId: ana.id,
+        turnCut: cut,
+      });
+      expect(await delivery.deliverEntry(notice)).toBe('delivered');
+      expect(sentText()).toBe(words);
+    }
+  );
 
   describe('awaiting_approval — the far-end waiting sentence (spec `ask-entitlement` §5.4)', () => {
     /** A distinctive tool name, so a leak of the prompt's detail is unmistakable. */

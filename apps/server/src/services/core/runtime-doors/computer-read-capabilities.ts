@@ -48,6 +48,7 @@ import {
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
+import { runtimeMenuDomains } from './runtime-menu-capabilities.js';
 import {
   COMPUTER_READ_SENTENCES as SAYS,
   RUNTIME_READ_SENTENCES,
@@ -374,4 +375,6 @@ export const computerReadsDomains: readonly CapabilityDomain[] = [
   { name: 'keep-awake', capabilities: [keepAwakeCapability] },
   { name: 'git', capabilities: [gitStatusCapability] },
   { name: 'runtimes', capabilities: [openRouterSignInStatusCapability] },
+  // The runtime menus (`runtime-menu-capabilities.ts`, DOR-4978).
+  ...runtimeMenuDomains,
 ];

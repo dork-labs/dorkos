@@ -8,7 +8,8 @@
  *   and answers it with the hub's host folded in, for the owner to copy to the
  *   computer. Never cached.
  * - `DELETE /:computerId` unlinks a computer: its relay secret stops working
- *   at once, and any connection it has open is closed.
+ *   at once, and any connection it has open is closed. An agent computer's
+ *   record is kept, marked unlinked (`services/space-computers/`).
  *
  * The computer's half, redeeming the code, is `routes/hub-link.ts`.
  *
@@ -30,6 +31,11 @@ import {
   type MintedLinkCode,
 } from '../services/core/hub-relay/index.js';
 import { apiNotFound } from '../http/unclaimed.js';
+import {
+  inRecordQueue,
+  recordUnlinked,
+  spaceComputerStore,
+} from '../services/space-computers/index.js';
 
 /** What the owner's link routes read and write, injectable for tests. */
 export interface HubComputerLinkDeps {
@@ -46,8 +52,17 @@ export interface HubComputerLinkDeps {
 /** The live store, codes and serving state. */
 export const liveHubComputerLinkDeps: HubComputerLinkDeps = {
   servingOrigin: liveServingOrigin,
-  mint: (mintedBy) => hubLinkCodes.mint(mintedBy),
-  forget: (computerId) => forgetLinkedComputer(computerId),
+  // A Mac linking for the chat operations. No route reads a role from a request.
+  mint: (mintedBy) => hubLinkCodes.mint({ kind: 'chats' }, mintedBy),
+  // In the records' queue, so a link or the repair never sees half an unlink.
+  forget: (computerId) =>
+    inRecordQueue(async () => {
+      const hostId = readLinkedComputers().find((row) => row.computerId === computerId)?.hostId;
+      const removed = await forgetLinkedComputer(computerId);
+      const store = spaceComputerStore();
+      if (removed && store) recordUnlinked(store, computerId, hostId);
+      return removed;
+    }),
   record: (computerId) =>
     readLinkedComputers().find((computer) => computer.computerId === computerId) ?? null,
 };

@@ -38,6 +38,8 @@ export const TURN_RUN_WAIT_REASONS = [
   'machine_full',
   'paused',
   'held_after_restart',
+  'source_deferred',
+  'account_out',
 ] as const;
 
 /** Who opened a run (§4.1). */
@@ -123,8 +125,6 @@ export const turnRuns = sqliteTable(
     runtime: text('runtime'),
     /** The `seq` of the turn's `turn_start` on the chat's stream. */
     runtimeTurnRef: integer('runtime_turn_ref'),
-    /** `connector_runtime_bindings.id` while the turn is open. */
-    turnBindingId: text('turn_binding_id'),
     /** The account the turn ran on. */
     accountRef: text('account_ref'),
     /** The playbook it started under; NULL until playbooks exist. */

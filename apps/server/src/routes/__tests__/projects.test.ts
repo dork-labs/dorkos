@@ -21,6 +21,8 @@ import { initBoundary } from '../../lib/boundary.js';
 import projectRoutes from '../projects.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { projectsDomain } from '../../services/projects/project-capabilities.js';
 import { ProjectRegistry } from '../../services/projects/project-registry.js';
 
 const auth = vi.hoisted(() => ({ enabled: false }));
@@ -44,7 +46,13 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync('git', args, { cwd, stdio: 'ignore' });
 }
 
-const server = listeningServer(honoGroupListener({ path: '/api/projects', routes: projectRoutes }));
+// The list is a capability the mount serves (DOR-4978), mounted first as the app does.
+const server = listeningServer(
+  honoGroupListener([
+    capabilityGroup(projectsDomain),
+    { path: '/api/projects', routes: projectRoutes },
+  ])
+);
 /**
  * The routes with no `/api` chain in front. Two of the route's own bars sit
  * behind a chain step that refuses first (CORS for a foreign `Origin`, the

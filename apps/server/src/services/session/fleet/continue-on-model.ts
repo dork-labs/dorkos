@@ -17,7 +17,6 @@
 import type { ContinueSessionResponse } from '@dorkos/shared/schemas';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import { isDorkosWindowId } from '@dorkos/shared/turn-chat-box';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
@@ -28,12 +27,6 @@ import type { StoredSessionLimit } from './session-limit-store.js';
 
 /** The first message a model switch sends to the same session. */
 export const MODEL_CONTINUE_PROMPT = 'Continue where you left off.';
-
-/** The turn port, as the continue route hands it in (`handOverTurn`). */
-export interface ContinueTurns {
-  /** Save a run and hand it over now; `undefined` before the run record is wired. */
-  handOver: (input: StartTurnInput) => Promise<HandOverNowAnswer> | undefined;
-}
 
 /**
  * Switch the same session to another model and send it the continue turn, as

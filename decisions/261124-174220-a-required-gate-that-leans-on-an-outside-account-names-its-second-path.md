@@ -12,7 +12,9 @@ amends: null
 
 ## Status
 
-Accepted (2026-11-24): the CI owner (ci-steward) agreed, with four changes that are in this text, and the operator agreed to the rule in principle. Two things are still his alone: adding the second sign-in, which is a secret only he can add, and whether a second sign-in fits the reviewing service's terms.
+Accepted (2026-11-24): the CI owner (ci-steward) agreed, with four changes that are in this text, and the operator agreed to the rule in principle.
+
+**Amended by** [261130-131206](261130-131206-the-cloud-reviews-second-path-is-a-second-credential-in-the-same-run.md) (2026-11-30, DOR-5189), which builds the second path for the cloud review and narrows one clause: "still not a metered key". A second sign-in is still the second path and is still preferred; a metered key, under its own secret, is wired as the choice used only when no second sign-in is set. Everything else here stands. Two things are still his alone: adding the second sign-in, which is a secret only he can add, and whether a second sign-in fits the reviewing service's terms.
 
 Proposed by the architect (2026-11-24), from the review of the problems of 2026-11-23 (`research/20261124_architecture-direction-review.md` and Linear DOR-5189 and DOR-5190). The CI owner (ci-steward) agreed on 2026-11-24, with four changes that are in this text. Whether a second sign-in fits the reviewing service's terms is the operator's call; this record names the question and does not answer it.
 

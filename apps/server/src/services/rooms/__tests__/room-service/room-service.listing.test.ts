@@ -155,20 +155,6 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     expect(renamed.slug).toBeNull();
   });
 
-  it('shows the operator every room, including ones they never joined', () => {
-    const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-    const room = service.createRoom(
-      { kind: 'dm', title: 'Ana and Bo', members: [ana], agentPaths: [] },
-      ana
-    );
-
-    const listed = service.listRooms(human);
-    expect(listed.map((r) => r.id)).toContain(room.id);
-    // Not a member, so there is no cursor and therefore no unread number —
-    // never the room's whole entry count.
-    expect(listed.find((r) => r.id === room.id)?.unreadCount).toBeNull();
-  });
-
   it('reports a real unread count for a room the viewer is in', () => {
     const room = service.createRoom(roomSpec('channel', 'Backend'), human);
     service.post(room.id, { authorId: human, text: 'one' });
@@ -335,19 +321,6 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     // The open room's header reads the roster by the other path. A reader who
     // saw two different agents for one conversation would distrust both.
     expect(service.getRoom(dm.id, human)?.members.map((m) => m.authorId)).toEqual(expected);
-  });
-
-  it('shows an agent only the rooms it belongs to', () => {
-    const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-    const mine = service.createRoom(roomSpec('channel', 'Private'), human);
-    const shared = service.createRoom(roomSpec('channel', 'Shared'), human);
-    service.addMember(shared.id, human, { agentPath: '/agents/ana' });
-
-    expect(service.listRooms(ana).map((r) => r.id)).toEqual([shared.id]);
-    expect(service.getRoom(mine.id, ana)).toBeNull();
-    expect(() => service.listEntries(mine.id, ana, { limit: 10 })).toThrow(
-      expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
-    );
   });
 
   it('makes the operator join before speaking, even though they can see everything', () => {

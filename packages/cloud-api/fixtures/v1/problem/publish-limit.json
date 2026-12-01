@@ -1,0 +1,7 @@
+{
+  "code": "publish_limit",
+  "status": 422,
+  "title": "The list is full.",
+  "limit": "list_entries",
+  "max": 50
+}

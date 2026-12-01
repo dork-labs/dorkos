@@ -265,6 +265,10 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   rewrite it could raise its own level.
  * - `session-relay/` holds the pins that say which hub and which keys this
  *   computer trusts (and, with B4, `approval-keys.json`).
+ * - `hub-relay/` holds the computers this server links: each one's role, its key,
+ *   its secret's hash and the id of its record (`hub-relay/computer-store.ts`). An
+ *   agent that could rewrite it could make a computer an agent computer, or let
+ *   another key in. Person-only: only the server may write it, from the owner's link code.
  * - `extension-snapshots/` holds the approved files an extension runs from,
  *   and `cache/extensions/` the bundles built from them (DOR-3068). An agent
  *   that could rewrite either could run code nobody approved.
@@ -301,6 +305,7 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
   ...group('data', 'write', [
     ['permissions', 'folder'],
     ['session-relay', 'folder'],
+    ['hub-relay', 'folder'],
     ['extension-snapshots', 'folder'],
     ['cache/extensions', 'folder'],
     ['extension-data/path-trust-seen.json*', 'file'],

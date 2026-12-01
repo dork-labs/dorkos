@@ -56,8 +56,8 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
  * This is one of the places DorkOS names a subset of its MCP tools, and the most
  * consequential: everything here is auto-allowed in `canUseTool` without ever
  * asking a person. DOR-499 collapsed three OTHER such lists into one per-tool
- * table (`core/mcp-tool-tiers.ts`, which now carries each tool's permission area
- * as well) and deliberately left this one alone, for the same reason the
+ * declaration (each capability's own tier and area) and deliberately left this
+ * one alone, for the same reason the
  * tokenless read-only carve-out in `core/external-mcp/tool-security.ts` was left
  * alone.
  *
@@ -73,7 +73,7 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
  * that is fail-open on the one axis where it costs something real.
  *
  * So the MEMBERSHIP stays hand-written, and the relationship is pinned in the safe
- * direction instead: `core/__tests__/mcp-tool-gate.test.ts` asserts every name here is
+ * direction instead: `core/__tests__/dorkos-tool-gate.test.ts` asserts every name here is
  * a real tool and that none is `destructive`. That catches a rename going stale and a
  * dangerous addition, without letting the tier table grant anything.
  *

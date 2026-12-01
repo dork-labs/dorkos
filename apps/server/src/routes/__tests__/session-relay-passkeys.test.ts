@@ -1,6 +1,6 @@
 /**
  * `/api/session-relay/passkeys` and the loopback return page (B4c): adding an
- * approvals passkey only through a statement `/start` issued at this computer
+ * approvals passkey only through a statement `/passkeys/options` issued at this computer
  * with the owner's password (Security's Must 2), and listing and removing them
  * at this computer only (Must 3). Behind the real `/api` chain with the
  * session gate stubbed open; the keys are a real file in a temporary data
@@ -101,7 +101,7 @@ import {
   clearRelayPin,
   readRelayPin,
   writeRelayPin,
-  type RelayPin,
+  RELAY_HUB_COMPUTER_LINK,
 } from '../../services/core/session-relay/pin-store.js';
 import { sessionRelayGroups, type SessionRelayRouteDeps } from './session-relay-groups.js';
 import { RELAY_PASSKEY_CSP, createRelayPasskeyPageRoutes } from '../relay-passkey-page.js';
@@ -114,15 +114,15 @@ const OWNER_COOKIE: RequestUser = {
   sessionId: FIXTURE_SESSION,
 };
 
-const PIN: RelayPin = {
-  v: 2,
+const PIN = {
+  ...RELAY_HUB_COMPUTER_LINK,
   computerId: 'computer-1',
   hubOrigin: 'https://me.dorkos.test',
   hubKey: randomBytes(32).toString('base64url'),
   relaySecret: randomBytes(32).toString('base64url'),
   pinnedAt: '2026-10-16T21:00:00.000Z',
   computerName: 'Studio Mac',
-  level: 'chat',
+  level: 'chat' as const,
   paused: false,
   issuer: 'https://cloud.dorkos.test',
   accountId: 'acct_owner',
@@ -142,7 +142,7 @@ function makeDeps(): SessionRelayRouteDeps {
     updatePin: vi.fn(),
     clearPin: vi.fn(),
     closeRelay: vi.fn(),
-    connected: () => true,
+    dial: { connected: () => true, keepUp: vi.fn(), homeProblem: () => null },
     link: vi.fn(),
     suggestedName: () => 'Studio Mac',
     checkPassword: vi.fn(async (password: string | undefined) =>
@@ -206,7 +206,7 @@ const complete = (ask: Parameters<typeof confirmFixtureRequest>[0], password = P
 async function start(body: Record<string, unknown> = {}) {
   const res = await complete(
     request(app())
-      .post('/api/session-relay/passkeys/start')
+      .post('/api/session-relay/passkeys/options')
       .send({ password: PASSWORD, label: 'MacBook passkey', ...body })
   );
   expect(res.status).toBe(200);
@@ -275,7 +275,7 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-describe('POST /api/session-relay/passkeys/start', () => {
+describe('POST /api/session-relay/passkeys/options', () => {
   it('writes an enrol statement for this computer, its account and its loopback port', async () => {
     const { res, bytes, statement, encoded } = await start();
     expect(statement).toMatchObject({
@@ -300,7 +300,7 @@ describe('POST /api/session-relay/passkeys/start', () => {
 
   it('refuses a bare caller even with login off, and opens nothing', async () => {
     const res = await request(app({ bare: true }))
-      .post('/api/session-relay/passkeys/start')
+      .post('/api/session-relay/passkeys/options')
       .send({ label: 'MacBook passkey' });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('operator_only');
@@ -309,15 +309,14 @@ describe('POST /api/session-relay/passkeys/start', () => {
 
   it.each<[string, { user?: RequestUser; ingress?: IngressKind }]>([
     ['Wi-Fi', { user: OWNER_COOKIE, ingress: 'wifi' }],
-    // A passkey strengthens a sign-in, so it is added only at this computer,
-    // even from an encrypted connection (DOR-3172).
+    // A passkey strengthens a sign-in: added only at this computer, even when encrypted (DOR-3172).
     ['a tunnel', { user: OWNER_COOKIE, ingress: 'own-tunnel' }],
     ['managed remote access', { user: OWNER_COOKIE, ingress: 'managed' }],
     ['the relay', { user: OWNER_COOKIE, ingress: 'relay' }],
   ])('refuses from %s, password or not', async (_, caller) => {
     const res = await complete(
       request(app(caller))
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey' })
     );
     expect(res.status).toBe(403);
@@ -327,7 +326,7 @@ describe('POST /api/session-relay/passkeys/start', () => {
   it('refuses an agent at this computer', async () => {
     const res = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .set('x-dorkos-agent', 'agent-token')
         .send({ password: PASSWORD, label: 'MacBook passkey' })
     );
@@ -338,7 +337,7 @@ describe('POST /api/session-relay/passkeys/start', () => {
     fs.rmSync(path.join(home, 'session-relay', 'pin.json'));
     const unlinked = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey' })
     );
     expect(unlinked.status).toBe(409);
@@ -347,7 +346,7 @@ describe('POST /api/session-relay/passkeys/start', () => {
     await writeRelayPin(noAccount, home);
     const res = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey' })
     );
     expect(res.status).toBe(409);
@@ -366,7 +365,7 @@ describe('POST /api/session-relay/passkeys/start', () => {
     ]) {
       const res = await complete(
         request(app())
-          .post('/api/session-relay/passkeys/start')
+          .post('/api/session-relay/passkeys/options')
           .send({ password: PASSWORD, label: 'MacBook passkey', ...body })
       );
       expect(res.status).toBe(400);
@@ -385,7 +384,7 @@ describe('POST /api/session-relay/passkeys/start', () => {
     ).toBe(200);
     const other = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'Other', origin: 'https://hub.example.test' })
     );
     expect(other.status).toBe(409);
@@ -592,7 +591,7 @@ describe('POST /api/session-relay/passkeys/finish', () => {
     expect(fs.readFileSync(approvalKeysPath(home), 'utf8')).toBe('{"v":1,');
     const again = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey' })
     );
     expect(again.status).toBe(409);
@@ -774,7 +773,7 @@ describe('finishing with no session, while this computer asks for a password', (
     state.login = true;
     const started = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .set('Origin', pageOrigin())
         .send({ password: PASSWORD, label: 'MacBook passkey' })
     );
@@ -906,7 +905,7 @@ describe('approve pages a start may not name', () => {
   it('refuses the hub itself as the approve page', async () => {
     const res = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey', origin: PIN.hubOrigin })
     );
     expect(res.status).toBe(400);
@@ -917,7 +916,7 @@ describe('approve pages a start may not name', () => {
     await writeRelayPin({ ...PIN, issuer: 'https://cloud.dorkos.ai' }, home);
     const res = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey', origin: 'https://hub.example.test' })
     );
     expect(res.status).toBe(400);
@@ -930,7 +929,7 @@ describe('approve pages a start may not name', () => {
     await writeRelayPin(noAccount, home);
     const res = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey' })
     );
     expect(res.status).toBe(409);
@@ -1040,7 +1039,7 @@ describe('a server listening on ::1, as a default install on macOS does', () => 
       // The owner's browser is on `localhost`, which on macOS reaches `::1`.
       const held = await send(server, {
         method: 'POST',
-        pathname: '/api/session-relay/passkeys/start',
+        pathname: '/api/session-relay/passkeys/options',
         host: 'localhost',
         body: { password: PASSWORD, label: 'MacBook passkey' },
       });
@@ -1195,7 +1194,7 @@ describe('an issuer written as a fully qualified host', () => {
     await writeRelayPin({ ...PIN, issuer: 'https://cloud.dorkos.ai.' }, home);
     const res = await complete(
       request(app())
-        .post('/api/session-relay/passkeys/start')
+        .post('/api/session-relay/passkeys/options')
         .send({ password: PASSWORD, label: 'MacBook passkey', origin: 'https://hub.example.test' })
     );
     expect(res.status).toBe(400);

@@ -47,6 +47,38 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
+  // Wi-Fi batch 1 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['notifications.mark_all_read', 'handler-rules'],
+  ['notifications.mark_read', 'handler-rules'],
+  ['push.save_subscription', 'handler-rules'],
+  ['push.remove_subscription', 'handler-rules'],
+  ['errors.report', 'handler-rules'],
+  ['workbench.check_port', 'handler-rules'],
+  // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
+  ['connectors.revoke_mini_app_access', 'handler-rules'],
+  ['connectors.set_chat_connection', 'handler-rules'],
+  // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
+  ['sessions.report_stream_health', 'handler-rules'],
+  // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
+  ['relay.ignore_unclaimed_chat', 'handler-rules'],
+  ['relay.block_unclaimed_chat', 'handler-rules'],
+  ['relay.leave_unclaimed_chat', 'handler-rules'],
+  // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
+  ['extensions.follow_folder', 'handler-rules'],
+  ['workspaces.read_ports', 'handler-rules'],
+  // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
+  // handlers keep no rule, each acting on the caller's room author.
+  ['profile.update', 'handler-rules'],
+  ['profile.remove_photo', 'handler-rules'],
+  ['profile.link_identity', 'handler-rules'],
+  ['profile.unlink_identity', 'handler-rules'],
+  ['read-cursors.advance', 'handler-rules'],
+  // Wi-Fi batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['marketplace.clear_cache', 'handler-rules'],
+  ['marketplace.prune_cache', 'handler-rules'],
+  ['marketplace.review_held_back', 'handler-rules'],
+  ['marketplace.check_files', 'handler-rules'],
+  ['config.set_default_agent', 'handler-rules'],
 ]);
 
 /**
@@ -135,7 +167,8 @@ export function assertNarrowDeclarations(
 /**
  * Refuse a caller bar (`http.callerBar`, DOR-4978) anywhere an agent could
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
- * passes, so it has its own rules ({@link assertChatTurnBar}). Every other bar
+ * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
+ * `program` bar, the one only a program passes ({@link assertProgramBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
  * (on the routes `http/hand-routes/wifi-reach.baseline.json` marks barred,
@@ -167,6 +200,7 @@ function assertCallerBar(
   }
   if (bar === undefined) return;
   if (bar === 'chat-turn') return assertChatTurnBar(capability, fail);
+  if (bar === 'program') return assertProgramBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');
@@ -207,5 +241,31 @@ function assertChatTurnBar(
   if (capability.wifi !== undefined) fail('has the chat-turn bar, so it has no network mode');
   if (capability.confirmFirst !== undefined) {
     fail('has the chat-turn bar, so it has no confirm-first hold');
+  }
+}
+
+/**
+ * The `program` bar (DOR-5463, Security t1j) admits only a program by its own
+ * verified key, read from `context.caller`, so it takes nothing that would let
+ * anyone else in or put a second bar beside it: no person-only audience or
+ * hint (a person's bar), no MCP surface (the outside MCP server names no
+ * program yet), no network mode (the mount's `not_from_wifi` holds), and no
+ * confirm-first hold, which carries a person's bar of its own. Another bar's
+ * own words are refused by {@link assertCallerBar} before this runs.
+ *
+ * @param capability - The capability being composed, declaring the bar.
+ * @param fail - Throws naming what the declaration may not have.
+ */
+function assertProgramBar(
+  capability: Pick<CapabilityDefinition, 'wifi' | 'confirmFirst' | 'surfaces'>,
+  fail: (why: string) => never
+): void {
+  const { surfaces } = capability;
+  if (surfaces.http!.audience !== undefined) fail('has the program bar, so it has no audience');
+  if (surfaces.http!.agentsUse !== undefined) fail('has the program bar, so it names no hint');
+  if (surfaces.mcp !== undefined) fail('has the program bar, so it has no MCP surface');
+  if (capability.wifi !== undefined) fail('has the program bar, so it has no network mode');
+  if (capability.confirmFirst !== undefined) {
+    fail('has the program bar, so it has no confirm-first hold');
   }
 }

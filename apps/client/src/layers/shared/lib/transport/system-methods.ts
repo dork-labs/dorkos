@@ -127,9 +127,8 @@ export function createSystemMethods(baseUrl: string) {
       return (await api.call('directory.default', {})) as { path: string };
     },
 
-    listFiles(cwd: string): Promise<FileListResponse> {
-      const params = new URLSearchParams({ cwd });
-      return fetchJSON<FileListResponse>(baseUrl, `/files?${params}`);
+    async listFiles(cwd: string): Promise<FileListResponse> {
+      return (await api.call('files.list', { query: { cwd } })) as FileListResponse;
     },
 
     mediaUrl(cwd: string, filePath: string): string | null {
@@ -167,14 +166,14 @@ export function createSystemMethods(baseUrl: string) {
       cwd: string,
       options?: { path?: string; depth?: number; showHidden?: boolean }
     ): Promise<FileTreeResponse> {
-      const qs = buildQueryString({
+      const query = {
         cwd,
         path: options?.path,
         depth: options?.depth,
         // Only 'true' is ever sent; the server defaults absent → false.
-        showHidden: options?.showHidden || undefined,
-      });
-      return fetchJSON<FileTreeResponse>(baseUrl, `/files/tree${qs}`);
+        showHidden: options?.showHidden ? ('true' as const) : undefined,
+      };
+      return api.call('files.list_tree', { query }) as Promise<FileTreeResponse>;
     },
 
     /** Read a text file's content plus its SHA-256 fingerprint. */
@@ -313,11 +312,12 @@ export function createSystemMethods(baseUrl: string) {
       return answer.models;
     },
 
-    getSubagents(opts?: { sessionId?: string }): Promise<SubagentInfo[]> {
-      const qs = buildQueryString({ sessionId: opts?.sessionId });
-      return fetchJSON<{ subagents: SubagentInfo[] }>(baseUrl, `/subagents${qs}`).then(
-        (r) => r.subagents
-      );
+    async getSubagents(opts?: { sessionId?: string }): Promise<SubagentInfo[]> {
+      const query = { sessionId: opts?.sessionId };
+      const answer = (await api.call('subagents.list', { query })) as {
+        subagents: SubagentInfo[];
+      };
+      return answer.subagents;
     },
 
     async getCapabilities(): Promise<{
@@ -613,10 +613,7 @@ export function createSystemMethods(baseUrl: string) {
     // ── Default Agent ─────────────────────────────────────────────────────
 
     async setDefaultAgent(agentName: string): Promise<void> {
-      await fetchJSON<{ success: boolean }>(baseUrl, '/config/agents/defaultAgent', {
-        method: 'PUT',
-        body: JSON.stringify({ value: agentName }),
-      });
+      await api.call('config.set_default_agent', { body: { value: agentName } });
     },
   };
 }

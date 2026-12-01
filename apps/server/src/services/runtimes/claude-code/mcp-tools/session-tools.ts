@@ -3,9 +3,10 @@
  * start a new session, optionally on a named account (spec
  * `claude-account-fleet` D5).
  *
- * The single source for the tool's name, description and input schema on BOTH
- * MCP servers: the external `/mcp` server projects these through
- * `registerFromDefinitions` (see `core/external-mcp/session-tools.ts`).
+ * The handler only: the `chat.start_spin_off` capability
+ * (`core/operator/agent-tools/start-spin-off-capability.ts`) lists the tool on
+ * both MCP servers and gates it under this same name (C9b), and the work queue
+ * starts its chats through the same handler.
  *
  * ## What an agent can and cannot get from it
  *
@@ -57,7 +58,6 @@ import { SessionCapacityError } from '@dorkos/shared/running-chats';
 import crypto from 'node:crypto';
 import { ulid } from 'ulidx';
 import path from 'node:path';
-import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 import {
   IMPLICIT_ACCOUNT_ID,
@@ -87,19 +87,14 @@ import { spinOffBriefing } from '../../../session/chat-messages/chat-report-back
 import { rememberedChatTitle } from '../../../session/origin/started-by-origin-overlay.js';
 import {
   chatlessCallerStop,
-  NO_CHAT_CEILING_RUNTIME,
   resolveStartPermission,
+  UNKNOWN_RUNTIME,
   type CallingChat,
 } from './session-start-permission.js';
 import { outsiderStartCeiling, startCarriesWords, startLevelFacts } from './session-start-facts.js';
-import {
-  SessionStartInputShape,
-  type SessionStartArgs,
-  type SessionStartResult,
-} from './session-start/input.js';
+import { type SessionStartArgs, type SessionStartResult } from './session-start/input.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { launchPlaceRefusal } from '../../../session/launch/launch-caller.js';
-import { registerSessionStartPreGate } from '../../../session/launch/session-start-pre-gate.js';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 
@@ -125,9 +120,9 @@ export const UNKNOWN_CALLER_MESSAGE =
  * - `neverAsks` is whether that chat is SET to "Never ask", which a stricter
  *   ceiling can hide from its live mode.
  *
- * The external server can produce none of them: it has no chat, so its caller
- * is held to the agent's own Files & commands stop, or to `acceptEdits`
- * (`NO_CHAT_CEILING_MODE`) when it has none.
+ * Only the in-session server's own frozen facts (`sessionTurnFacts`) supply them; the external
+ * server, `/invoke` and `dorkos call` produce none: no chat, so the caller is held to the agent's
+ * own Files & commands stop, or to its runtime's `act` stop when it has none (Security S2).
  */
 export type SessionStartCallerResolver = () =>
   | {
@@ -137,6 +132,8 @@ export type SessionStartCallerResolver = () =>
       runtime?: string;
       neverAsks?: boolean;
       chosenFull?: boolean;
+      /** Whether the gate decided the call on a permission other than Allowed (its own view). */
+      raisedCard?: boolean;
       /** DorkOS starts this chat with nobody there: the work queue (DOR-3703, MUST-G). */
       unattended?: boolean;
       /** Durable queued-work bound, never read from tool arguments. */
@@ -186,6 +183,7 @@ function callerOf(
 ):
   | (CallerAgent & {
       chat: CallingChat | null;
+      raisedCard?: boolean;
       unattended: boolean;
       permissionCeiling?: import('@dorkos/shared/agent-runtime').TurnPermissionLevel;
     })
@@ -207,21 +205,21 @@ function callerOf(
     label: agent.displayName ?? agent.name,
     name: agent.name,
     ...(agent.displayName ? { displayName: agent.displayName } : {}),
+    ...(resolved.raisedCard !== undefined ? { raisedCard: resolved.raisedCard } : {}),
     unattended: resolved.unattended === true,
     permissionCeiling: resolved.permissionCeiling,
     chat: inChat
       ? {
           sessionId: resolved.sessionId ?? null,
           permissionMode: resolved.permissionMode ?? null,
-          runtime: resolved.runtime ?? NO_CHAT_CEILING_RUNTIME,
+          // A chat whose runtime is unknown declares no modes, so it is held to the floor.
+          runtime: resolved.runtime ?? UNKNOWN_RUNTIME,
           ...(resolved.neverAsks ? { neverAsks: true } : {}),
           ...(resolved.chosenFull ? { chosenFull: true } : {}),
         }
       : null,
   };
 }
-
-registerSessionStartPreGate();
 
 /**
  * Handler factory for `session_start`.
@@ -586,39 +584,4 @@ export function createSessionStartHandler(
     };
     return jsonContent(body);
   };
-}
-
-/**
- * The session tool definitions.
- *
- * @param deps - Shared MCP tool dependencies.
- * @param resolveCaller - Who is calling. Without one, every call is refused:
- *   a session always runs as the agent that asked for it.
- */
-export function getSessionTools(deps: AgentToolDeps, resolveCaller?: SessionStartCallerResolver) {
-  return [
-    tool(
-      'session_start',
-      'Start a new session of your own (it runs as you) with a first message, in a folder, and ' +
-        'return its id at once (the session then works on its own). Optionally on a named account (the account usage ' +
-        'tool lists them), which the account policy must allow. Without Flow, only an account a ' +
-        'person let agents pick in Settings, never the main sign-in or DorkOS credits. Leave ' +
-        'account out and the usual account is used. The session runs at your own permission level unless you ask for a lower one; a ' +
-        'higher one is refused, and never above what a person set for you. From your own chat ' +
-        'at Full autonomy, with nothing outside in view, it starts at Full; otherwise Full ' +
-        'autonomy is granted only when named in permissionMode. ' +
-        'At most 8 sessions started this way run at once; one more is started anyway and its ' +
-        'first turn waits for a free slot (`status: "waiting"`, with its place). Give it a ' +
-        'short `title`. When one of ' +
-        'your chats already holds the ticket or PR it is for, that chat comes back instead ' +
-        '(see `claim`). The result ' +
-        'has `link`, a ready markdown link to the chat: when you tell a person about it, use ' +
-        'that link, never the id. Idle chat records are reclaimed at the Claude Code record cap. ' +
-        'If all records are busy, the start is refused with session_capacity_reached; ' +
-        'the tool that lists running chats reports capacity and the same wait message. ' +
-        'Do not restart the server.',
-      SessionStartInputShape,
-      createSessionStartHandler(deps, resolveCaller)
-    ),
-  ];
 }

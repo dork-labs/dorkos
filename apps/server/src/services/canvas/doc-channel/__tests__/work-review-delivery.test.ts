@@ -38,7 +38,6 @@ function pumpFor(f: BatchFixture, clock: { time: number }) {
     now: () => new Date(clock.time),
     capacity: () => ({ available: true }),
     budget: () => ({ available: true }),
-    nudge: () => undefined,
     markWaitingWarning: (batchId, generation, at, tx) =>
       tx.run(sql`INSERT OR IGNORE INTO fixture_doc_warning VALUES (${batchId},${generation},${at})`)
         .changes === 1,
@@ -133,7 +132,7 @@ async function inDoubtWork() {
   );
   const clock = { time: Date.parse(NOW) };
   const pump = pumpFor(f, clock);
-  expect(await pump.resumeAccepted()).toBe(0);
+  await pump.inspectAcceptedPage();
   const batch = f.store.getBatch(accepted.receipt.sourceId)!;
   expect(batch.status).toBe('in_doubt');
   return { f, batch, pump, clock, receiptId: accepted.receipt.id };
@@ -311,7 +310,7 @@ describe('in-doubt document work', () => {
     for (let i = 0; i < 30; i++) {
       clock.time += 3600_000;
       expect(pump.run().admitted).toBe(0);
-      expect(await pump.resumeAccepted()).toBe(0);
+      await pump.inspectAcceptedPage();
     }
     expect(f.store.getBatch(batch.batchId)?.status).toBe('in_doubt');
     expect(receipts(f)).toHaveLength(1);
@@ -360,14 +359,14 @@ describe('in-doubt document work', () => {
 
     // The restart quarantines the attempt; only now is its outcome settled as unknown.
     const second = reboot(f, 'boot-2');
-    expect(await second.pump.resumeAccepted()).toBe(0);
+    await second.pump.inspectAcceptedPage();
     expect(receipts(f).find((row) => row.id === receiptId)?.state).toBe('outcome_unknown');
     expect(second.f.store.getBatch(batchId)?.status).toBe('in_doubt');
     const reviewed = replay(second.f, batchId, { confirmRepeat: true });
 
     // Another restart leaves the reviewed batch reviewed: nothing comes back.
     const third = reboot(f, 'boot-3');
-    await third.pump.resumeAccepted();
+    await third.pump.inspectAcceptedPage();
     expect(third.f.store.getBatch(batchId)).toMatchObject({
       status: 'cancelled',
       errorCode: 'in_doubt_replayed',
@@ -389,7 +388,7 @@ describe('in-doubt document work', () => {
       .where(eq(canvasDocBatches.batchId, batchId))
       .run();
     const second = reboot(f, 'boot-2');
-    expect(await second.pump.resumeAccepted()).toBe(0);
+    await second.pump.inspectAcceptedPage();
     // The receipt is quarantined as before; the batch stays out of review.
     expect(receipts(f).find((row) => row.id === receiptId)?.state).toBe('outcome_unknown');
     expect(second.f.store.getBatch(batchId)).toMatchObject({

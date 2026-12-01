@@ -57,6 +57,7 @@ import {
 } from '../../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { keysetPage } from '../../../../lib/paging/keyset-page.js';
+import { logger } from '../../../../lib/logger.js';
 import type { RecordAuditInput } from '../../../audit/audit-trail.js';
 import {
   deleteProgram,
@@ -98,6 +99,8 @@ export interface ProgramDeps {
   readonly audit: (input: RecordAuditInput) => void;
   /** Called after a program changes or goes, to raise or close the owner's carried-over notice. */
   readonly onChange?: () => void;
+  /** Called after a program is revoked, with its key's id: its claims on work end (DOR-5463). */
+  readonly onRevoked?: (keyId: string) => void;
   /** When a remote tool last used a key over MCP, from the audit trail (DOR-4206). */
   readonly lastRemoteUse?: (keyId: string) => string | null;
 }
@@ -482,6 +485,15 @@ export const revokeProgramCapability = defineCapability({
       outcome: 'ok',
       summary: `Revoked the program ${shownName(stored.name)}`,
     });
+    // The revoke already happened: a failure ending its claims never turns it into an error.
+    // The claim sweep ends them by its next run at the latest.
+    try {
+      programs.onRevoked?.(stored.programId);
+    } catch (err) {
+      logger.warn('[Programs] Could not end a revoked program’s claims', {
+        error: err instanceof Error ? err.name : 'unknown',
+      });
+    }
     programs.onChange?.();
   },
 });

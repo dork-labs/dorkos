@@ -66,6 +66,7 @@ export * from './session/session-outside-words.js';
 export * from './session/turn-context.js';
 export * from './session/chat-messages.js';
 export * from './session/work-claims.js';
+export * from './session/work-program-claims.js';
 export * from './work-graph/work-links.js';
 export * from './todos/todos.js';
 export * from './todos/todo-turns.js';
@@ -74,6 +75,9 @@ export * from './heartbeats/heartbeats.js';
 export * from './remote/remote-commands.js';
 export * from './runs/turn-runs.js';
 export * from './runs/turn-effects.js';
+export * from './runs/turn-run-bindings.js';
+export * from './runs/run-background-work.js';
+export * from './space-computers/space-computers.js';
 
 export * from './session/room-seat-launch-requirements.js';
 export * from './session/room-seat-failures.js';

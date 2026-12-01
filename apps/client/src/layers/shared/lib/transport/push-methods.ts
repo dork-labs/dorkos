@@ -26,29 +26,37 @@ import { createTransportApiClient } from './api-client';
 export function createPushMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    getPushVapidPublicKey(): Promise<VapidPublicKeyResponse> {
-      return api.call('push.getVapidPublicKey', {});
+    // Every push call is a capability on the mount (DOR-4978) with no permission area: none
+    // ever waits on an approval.
+    async getPushVapidPublicKey(): Promise<VapidPublicKeyResponse> {
+      return (await api.call('push.get_vapid_public_key', {})) as VapidPublicKeyResponse;
     },
 
-    registerPushSubscription(
+    async registerPushSubscription(
       subscription: RegisterPushSubscriptionRequest
     ): Promise<RegisterPushSubscriptionResponse> {
-      return api.call('push.createSubscriptions', { body: subscription });
+      return (await api.call('push.save_subscription', {
+        body: subscription,
+      })) as RegisterPushSubscriptionResponse;
     },
 
     // The list pages (DOR-4982), newest first; Settings shows it whole, in that order.
     async listPushSubscriptions(): Promise<Pick<ListPushSubscriptionsResponse, 'subscriptions'>> {
       const { rows } = await readAllPages(
-        (cursor) =>
-          api.call('push.listSubscriptions', { query: { cursor, limit: LIST_PAGE_LIMIT } }),
+        async (cursor) =>
+          (await api.call('push.list_subscriptions', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as ListPushSubscriptionsResponse,
         (page) => page.subscriptions,
         '/push/subscriptions'
       );
       return { subscriptions: rows };
     },
 
-    deletePushSubscription(id: string): Promise<DeletePushSubscriptionResponse> {
-      return api.call('push.deleteSubscriptions', { path: { id } });
+    async deletePushSubscription(id: string): Promise<DeletePushSubscriptionResponse> {
+      return (await api.call('push.remove_subscription', {
+        path: { id },
+      })) as DeletePushSubscriptionResponse;
     },
   };
 }

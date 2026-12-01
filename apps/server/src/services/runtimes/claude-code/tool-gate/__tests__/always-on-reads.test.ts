@@ -11,7 +11,6 @@ import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { PermissionMode, PermissionModeId } from '@dorkos/shared/schemas';
 import { NO_APPROVAL_SURFACE } from '@dorkos/shared/run-refusals';
-import { MCP_TOOL_TIERS } from '../../../../core/mcp-tool-tiers.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { createCanUseTool } from '../../messaging/interactive-handlers.js';
@@ -73,12 +72,11 @@ function neverAsk(toolName: string, mcpServer: { name: string; source: string } 
 
 describe('the always-on reads', () => {
   it('are reads nothing switches off, and every such read is on the safe list', () => {
-    // The hand rows, and the hand tools that are capabilities now, by their old names (C9a, C9b).
+    // The hand tools, capabilities now, by their old names (C9a, C9b).
     const moved = composeCapabilityRegistryForDocs().capabilities.flatMap((c) =>
       c.gateActionId ? [[c.gateActionId, { tier: c.tier, area: c.area }] as const] : []
     );
     const tiers: Record<string, { tier: string; area: string | null }> = {
-      ...MCP_TOOL_TIERS,
       ...Object.fromEntries(moved),
     };
     for (const name of ALWAYS_ON_READS) {

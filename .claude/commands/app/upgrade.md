@@ -581,7 +581,8 @@ scripts/open-pr.sh --title "<subject of the first commit>" --body-file <body-fil
 
 `scripts/open-pr.sh` picks the review depth from the diff. `package.json` and
 `pnpm-lock.yaml` are Security paths (`security-gate.yml`), so a dependency PR
-gets `review:deep` and merges only after Security's pass. Dependency PRs are
+gets `review:deep` and merges only after `pr-gates` passes: the cloud Security
+lens's verdict, or Security's signed review for a Dependabot PR. Dependency PRs are
 not user-facing, so add `skip-changelog` with `--extra-label`; a `fix/codeql-`
 PR touches code and leaves it off.
 

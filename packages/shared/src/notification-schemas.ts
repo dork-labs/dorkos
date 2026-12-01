@@ -200,6 +200,8 @@ export const NOTIFICATION_KINDS = [
    * the owner's hub (spec `everything-is-a-space` step B3). Once per browser.
    */
   'web.new_device',
+  /** A second copy of a computer dialled its home while the first was connected (W7). */
+  'computer.duplicate',
   /**
    * A passkey or authenticator app was added to the owner's account, so it
    * now proves a sign-in from another device (DOR-3647).
@@ -213,11 +215,7 @@ export const NOTIFICATION_KINDS = [
    * once per set of files.
    */
   'agent.secret_files',
-  /**
-   * An agent's folder allow list changed and is too long to show whole on its
-   * approval card, so it never applies and no card is raised (DOR-4455). Once
-   * per agent and list.
-   */
+  /** An agent's folder allow list is too long for its card, so it never applies (DOR-4455). */
   'agent.folder_rules_too_long',
   /**
    * Programs (API keys) from before programs existed still reach all chats at

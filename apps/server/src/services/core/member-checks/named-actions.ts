@@ -1,5 +1,5 @@
 /**
- * Every named action (spec `member-checks` §8.5): for each of the 54 class (a)
+ * Every named action (spec `member-checks` §8.5): for each of the 51 class (a)
  * sites, the action it asks once its step moves it, the area and tier it is asked
  * at, whether it needs a person member, the caller rule the site keeps beside the
  * member check, and today's refusal code and words.
@@ -25,8 +25,9 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
  * - `account`: with no signed-in account the call passes as today; a signed-in
  *   account must be the Owner member.
  * - `in-person`: today's `accountOwner` fact (`lib/caller-authority.ts`), not an agent.
- * - `receipts`: with login off every caller sees all; with login on a verified
- *   account is needed, and the Owner member sees every sender's receipts.
+ * - `receipts`: a signed-in account must be the Owner member, whatever the login
+ *   setting, to see the receipts with no owner beside its own, never another
+ *   user's; with no account, login off sees all (the operator) and login on is refused.
  */
 export type CallerRule = 'ladder' | 'account' | 'in-person' | 'receipts';
 
@@ -257,10 +258,9 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
   },
   {
     name: 'rooms.see_error_detail',
+    // The profile writes and the read-cursor PUT left this row with DOR-4978: on the mount
+    // their room refusals come from a fixed table, with no owner-dependent words.
     sites: [
-      check('routes/profile.ts:229'),
-      check('routes/profile.ts:248'),
-      check('routes/read-cursors.ts:117'),
       check('routes/room-route.ts:44'),
       check('routes/session-canvas.ts:96'),
       check('services/rooms/handoff/seat-capabilities.ts:46'),

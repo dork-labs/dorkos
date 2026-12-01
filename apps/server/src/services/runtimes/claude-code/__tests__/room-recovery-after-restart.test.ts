@@ -186,12 +186,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     [terminalSource],
     'restart-oracle'
   );
-  const notices = new HandoffTerminalNotices(
-    h.store.handoffOutbox,
-    terminalSource,
-    acceptance,
-    () => {}
-  );
+  const notices = new HandoffTerminalNotices(h.store.handoffOutbox, terminalSource, acceptance);
   h.service.handoffs.initializeDurable(() => notices.flush());
   const mover: InstanceType<typeof RoomSeatMover> = new RoomSeatMover({
     recoveryCandidate: async (seat) => {

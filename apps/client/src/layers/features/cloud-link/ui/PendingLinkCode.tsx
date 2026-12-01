@@ -25,10 +25,13 @@ export function PendingLinkCode({
   view,
   cancel,
   relinking,
+  cancelError,
 }: {
   view: Extract<CloudLinkView, { kind: 'pending' }>;
   cancel: () => Promise<void>;
   relinking: boolean;
+  /** Why the last Cancel stopped nothing; the code still works. */
+  cancelError?: string | null;
 }) {
   const { copied, failed, copy } = useCopyFeedback();
   const [openError, setOpenError] = useState<string | null>(null);
@@ -92,9 +95,9 @@ export function PendingLinkCode({
             Cancel
           </Button>
         </div>
-        {openError && (
+        {(openError ?? cancelError) && (
           <p className="text-destructive text-sm" role="alert">
-            {openError}
+            {openError ?? cancelError}
           </p>
         )}
       </div>

@@ -20,8 +20,12 @@ export function createTeamMethods(baseUrl: string) {
       // whole. `warnings` goes back as the server sent it: a degraded read is a
       // 200 the page renders a banner for, not an error the caller has to
       // reconstruct from a missing field.
-      const read = (cursor?: string) =>
-        api.call('team.list', { query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) } });
+      type Page = TeamRosterResponse & { nextCursor: string | null };
+      // A capability's answer types a person's-yes wait beside the page; a read never waits.
+      const read = async (cursor?: string) =>
+        (await api.call('team.list', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        })) as Page;
       const { first, rows } = await readAllPages(read, (page) => page.members, '/team');
       return { members: rows, ...(first.warnings && { warnings: first.warnings }) };
     },

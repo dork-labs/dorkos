@@ -43,13 +43,21 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
  * parity check sees them. Kept here so the suite file stays under its line budget.
  *
- * @returns The chat, audit, pause and chat-connection read domains' deps, each answering on its own.
+ * @returns The chat, audit, pause, chat-connection read and Shape list domains' deps, each
+ *   answering on its own.
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
-  'chatMessageDeps' | 'auditDeps' | 'agentPauseDeps' | 'relaySetupReadDeps'
+  | 'chatMessageDeps'
+  | 'auditDeps'
+  | 'agentPauseDeps'
+  | 'relaySetupReadDeps'
+  | 'programClaimDeps'
+  | 'shapeListDeps'
 > {
   return {
+    // `GET /api/shapes` (DOR-4978): a data directory with no Shapes installed.
+    shapeListDeps: { dorkHome: '/nonexistent-conformance-home', activeShape: () => null },
     // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
     relaySetupReadDeps: {
       adapterManager: {
@@ -59,6 +67,8 @@ export function conformanceRestDeps(): Pick<
         getBindingStore: () => undefined,
       },
     },
+    // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
+    programClaimDeps: { service: {} as never },
     // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
     chatMessageDeps: { service: {} as never, read: {} as never },
     // `GET /api/audit/integrity` (spec `audit-trail`).
@@ -122,6 +132,8 @@ export function conformanceSampleInputs(
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
+    // `session_start` (C9b): with nothing wired to reach, it answers that.
+    'chat.start_spin_off': { prompt: 'Conformance', cwd: fixture.sandboxCwd },
     // The mini app builder tools (C9b): with no extension manager, each answers that.
     'extensions.create_extension': { name: 'conformance-card' },
     'extensions.test_extension': { id: 'conformance-card' },
@@ -199,6 +211,8 @@ export function conformanceSampleInputs(
     'sessions.interrupt': { id: 'conformance-not-a-chat-id' },
     'sessions.stop_task': { id: 'conformance-not-a-chat-id', taskId: 'conformance-task' },
     'sessions.queue': { id: 'conformance-not-a-chat-id' },
+    'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
+    'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.
@@ -223,6 +237,9 @@ export function conformanceSampleInputs(
     'files.delete': { cwd: '/conformance-no-such-folder', path: 'a.md' },
     'files.rename': { cwd: '/conformance-no-such-folder', from: 'a.md', to: 'b.md' },
     'files.reveal': { cwd: '/conformance-no-such-folder', path: 'a.md' },
+    // A1 train t8's plain reads (DOR-4978): each refuses a folder outside the boundary.
+    'files.list': { cwd: '/conformance-no-such-folder' },
+    'files.list_tree': { cwd: '/conformance-no-such-folder' },
     // The agents' queue tools, parseable so the gate or the handler answers:
     // with no identity each refuses `NO_AGENT`; the destructive ones meet the gate.
     'work-queue.add': { title: 'Conformance', prompt: 'A conformance probe.' },
@@ -236,6 +253,8 @@ export function conformanceSampleInputs(
     'work-queue.requeue': { id: 'conformance-item' },
     // No workspace subsystem here, so the pin answers its own `WORKSPACE_NOT_FOUND`.
     'workspaces.pin': { id: 'conformance-workspace', pinned: true },
+    'marketplace.review_held_back': { name: 'nonexistent-conformance-pkg' },
+    'marketplace.check_files': { name: 'nonexistent-conformance-pkg' },
     // Outside a beat, so the handler answers its own `NOT_A_BEAT` refusal.
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.
@@ -270,6 +289,10 @@ export function conformanceSampleInputs(
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
+    // The claim feed (DOR-4978): nothing has these ids.
+    'relay.ignore_unclaimed_chat': { id: 'conformance-chat' },
+    'relay.block_unclaimed_chat': { id: 'conformance-chat' },
+    'relay.leave_unclaimed_chat': { id: 'conformance-chat' },
     // Behind the person bar: refused before the handler without the mount's pass (DOR-5313).
     'program.create': { name: 'Conformance' },
     'program.update': { programId: 'conformance-key', name: 'Conformance' },
@@ -302,6 +325,15 @@ export function conformanceSampleInputs(
     'connectors.get_connection': { connectionId: 'conformance-connection' },
     'connectors.disconnect_connection': { connectionId: 'conformance-connection' },
     'connectors.pause_connection': { connectionId: 'conformance-connection' },
+    // The owner's access doors (DOR-4978): refused before any service runs.
+    'connectors.get_owner_access_change': { changeId: 'conformance-change' },
+    'connectors.get_writes_back': { connectionId: 'conformance-connection' },
+    'connectors.revoke_mini_app_access': { approvalId: 'conformance-approval' },
+    'connectors.set_chat_connection': {
+      sessionId: 'conformance-session',
+      connectionId: 'conformance-connection',
+      on: false,
+    },
     // Behind the person bar: refused before the handler without the mount's pass.
     'extensions.dismiss_approval': {
       id: 'conformance-ext',
@@ -311,7 +343,25 @@ export function conformanceSampleInputs(
     'extensions.remove': { id: 'conformance-ext' },
     'extensions.forget_approval': { id: 'conformance-ext' },
     'extensions.restart': { id: 'conformance-ext' },
+    // The Inbox and push doors refuse a caller the mount handed no answer about (DOR-4978).
+    'notifications.mark_read': { id: 'conformance-notification' },
+    'push.remove_subscription': { id: 'conformance-device' },
+    // A port is required; the conformance probe finds nothing listening.
+    'workbench.check_port': { port: 9 },
+    // A terminal id; closing one that is not open answers the same (DOR-4978).
+    'terminal.close': { id: 'conformance-terminal' },
+    // An absolute path is required; the conformance read finds no folder there.
+    'harness.status': { projectPath: '/conformance-no-such-project' },
+    // The profile and read-state doors refuse a call with no room author (DOR-4978).
+    'profile.link_identity': { authorId: 'conformance-author' },
+    'profile.unlink_identity': { authorId: 'conformance-author' },
+    'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
     'mcp.check_global_tools': { name: 'conformance-srv' },
+    // The lists refuse a caller the mount handed no answer about (DOR-4978).
+    'mcp.list_global_allows': { name: 'conformance-srv' },
+    // A mini app folder change to none, and a workspace's ports for a folder in none (DOR-4978).
+    'extensions.follow_folder': { cwd: null },
+    'workspaces.read_ports': { path: '/nonexistent-conformance-folder' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',
       agentId: 'conformance-agent',
@@ -320,6 +370,10 @@ export function conformanceSampleInputs(
     // A chat id is required, so `{}` would be a ZodError. With no run record
     // wired here, the handler answers its own `NOT_READY` refusal.
     'runs.chat_runs': { id: '00000000-0000-4000-8000-0000000c0a55' },
+    // A computer's id is required. With no records installed here, each answers its own
+    // `NOT_READY`; the rename refuses the caller first (W5).
+    'space-computers.get': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
+    'space-computers.rename': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ', name: 'Probe' },
     // An agent or chat is required. No agent is registered and no work graph is
     // installed here, so each answers its own `WORK_GRAPH_AGENT_NOT_FOUND` or `NOT_READY`.
     // The chat domain (DOR-3040): no calling chat here, so each one refuses.
@@ -332,6 +386,8 @@ export function conformanceSampleInputs(
     'work-graph.chat_tree': { chatId: 'conformance-chat' },
     'work-graph.chat_work': { chatId: 'conformance-chat' },
     'work-graph.work_item_chats': { ref: 'DOR-1' },
+    'work-claims.create_program_claim': { ref: 'DOR-1', note: 'a probe' },
+    'work-claims.delete_program_claim': { ref: 'DOR-1' },
     // Anonymous here, so the handler refuses with its own structured error
     // (there is no agent to scope the request to), which is what "wired" means.
     'permissions.request_access': {

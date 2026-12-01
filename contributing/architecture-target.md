@@ -17,6 +17,7 @@
 | Playbook        | A setting of a space that says how its agents work together (epic DOR-5156). Not built.                                                          |
 | Kernel          | One of four small groups of server code that features build on and that import no feature.                                                       |
 | Hub             | The code's word for a person's own DorkOS in the cloud. The app says "Private".                                                                  |
+| `wifi` in code  | Names the network listener, which also carries wired and Tailscale traffic (until DOR-5598 renames it).                                          |
 
 ## How to read this
 
@@ -369,7 +370,7 @@ One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 19 a
 16. **The private space becomes a tenant** ([the space side](#3-the-space-side), steps 3 to 5). Needs 12. `work_links` moves with it (DOR-5139).
 17. **One message system** ([Conversations](#6-conversations-and-delivery)). Needs 5, for delivery records.
 18. **Playbooks** ([Conversations](#6-conversations-and-delivery)): a person picks how a team of agents works, and DorkOS holds the rules (epic DOR-5156; the spec is DOR-5181). Needs 4 and 6 (every act of working together is a capability on every runtime, behind one gate), 5 (the turn port and the run record) and 17 (every chat is a conversation, so work can move). The first three playbooks are DorkOS's own.
-19. **Publish and share** ([Publish and share](#14-publish-and-share)): a mini app or a doc published as a page, on an always-on home; a published mini app is a live app. Needs 1 and 2 (capabilities and a reference kind) and 13 (an always-on home); sharing with a space's members also needs 12 and a space with more than one person (11 or 15). Beside 14 to 18.
+19. **Publish and share** ([Publish and share](#14-publish-and-share)): a mini app or a doc published as a page on DorkOS Publish, a service of its own; a published mini app is a live app. Its first stage needs only DorkOS Publish's contract and the service, which stand apart from the app; the app as a client needs 1 and 2 (capabilities and a reference kind); sharing with a space's members also needs 12 and a space with more than one person (11 or 15). Beside 14 to 18.
 
 **Engineering tracks around the list.**
 
@@ -412,40 +413,41 @@ If you see one of these stated as the plan, it is out of date.
 **Target.** A person or an agent publishes a mini app or a doc as a **published page**: a saved, versioned copy with a link. A published mini app is a live app that anyone it is shared with can use, with no DorkOS of their own.
 
 - **A copy, with versions.** Publishing saves a version; publishing again saves a new one under the same link. A viewer sees the newest unless the owner pinned one. The original is not synced to the page; live shared docs are their own item.
-- **One always-on home.** A page lives on the person's DorkOS in the cloud, or on any DorkOS server where they may publish. It has no second copy that drifts, and its owner can move it on purpose, download it or take it down. A home may sleep when idle, as long as opening a page wakes it or the page is served apart from it.
-- **Private first.** A new page opens for its owner alone. The audience widens a step at a time: named people, a space's members, anyone with the link, listed in public.
-- **An agent may publish; an agent needs a yes to widen.** Publish, update, list and take down are capabilities, so the command line, the HTTP API and agent tools come from one definition. Widening who can open a page gives new access, so an agent needs a yes from the Owner or its manager.
-- **A live app, in a sealed box.** A published mini app's page half runs in the viewer's browser, in a sandbox, served from a web address apart from the app. Its server half, when it has one, runs on the page's home in a sealed box of its own, with its own data and its own limits. A published doc has no code.
+- **One home, always on.** A page lives on DorkOS Publish, a hosted service of its own, on the person's account. Later a DorkOS server a person runs can be a page's home by answering the same contract. A page has no second copy that drifts, and its owner can download it or take it down. Pages stay up while a person's DorkOS sleeps, so nothing wakes for a viewer. A person's DorkOS in the cloud holds no published page.
+- **Private first.** A new page opens for its owner alone. Who else can open it is a set of ways in, and any one is enough: people on its list (single addresses, or a whole email domain), a password, or anyone with the link. A space's members and listing in public come later.
+- **An agent may publish; an agent needs a yes to widen.** In DorkOS, publish, update, list and take down are capabilities, so the command line, the HTTP API and agent tools come from one definition; they make the copy, ask for the yes and record it, then call DorkOS Publish's contract. Widening who can open a page gives new access, so an agent needs a yes from the Owner or its manager. An agent outside DorkOS uses DorkOS Publish's own MCP server, where a widening comes back as a link a signed-in person approves.
+- **A live app, in a sealed box.** A published mini app's page half runs in the viewer's browser, in a sandbox, served from a web address apart from the app. Its server half, when it has one, runs on DorkOS Publish in a sealed box of its own, with its own data and its own limits. A published doc has no code.
 - **None of the publisher's power.** From its box a published mini app cannot reach the publisher's private space, agents, connections, sign-ins or secrets. The publisher may grant it one named thing at a time when publishing. Whatever arrives through a grant is words from outside.
 - **The viewer's own account for the viewer's own things.** A page that shows a viewer's own live data, or acts for them, uses the viewer's DorkOS and connections, with the viewer's yes.
 - **A viewer can take a copy** into their own space. Code from someone else still needs a yes.
 
 **How we get there.**
 
-1. The specification: what a page's copy holds for each kind of thing, who owns a page, the audience steps and how each is checked, how a page is served from a home that sleeps, the sealed box and its limits, the named grants, and the page's reference kind (an amendment to ADR `261122-124821`).
-2. The capabilities and the store for pages and versions, on a home.
-3. Serving: the separate web address, the sandbox, and the page's own load rules. With this, docs and mini apps that run fully in the browser can be published.
-4. The audience steps: the owner and named people first, then a space's members on the member checks (item 12), then anyone with the link.
-5. The sealed box: a published mini app's server half runs on the page's home, with its own data and limits.
-6. Named grants: a published mini app reaches its publisher through one thing the publisher granted.
-7. The viewer's side: the viewer's own account for the viewer's own things, and taking a copy.
-8. Abuse controls, then listing in public. On DorkOS Cloud, the box, the limits and the listing need Cloud's half through `packages/cloud-api`, contract first; a server a person runs needs no hosted service.
+1. The contract: how a client publishes, updates, lists, sets who can open, pins and takes down a page on DorkOS Publish, in `packages/cloud-api` (DOR-5568). The cloud home's content host, its page report and its take-down command come out first (DOR-5569).
+2. The service's first stage, on DorkOS Cloud's side: static pages and docs, versions under one link, and the three ways in. Our own accounts only, each with a key given out by hand. From the first day nobody publishes without an account, every page asks not to be indexed, and one switch takes a page or an account down.
+3. DorkOS Publish's own MCP server, a thin layer over the contract, so an agent outside DorkOS can publish.
+4. The app as a client: the capabilities make the copy, ask for the yes and write the audit record, then call the contract. With this a person with only a Mac can publish, once they have an account on the hosted service.
+5. Sign-in with the hosted account replaces keys.
+6. The sealed box: a published mini app's server half runs on DorkOS Publish, with its own data and limits.
+7. Named grants: a published mini app reaches its publisher through one thing the publisher granted.
+8. The viewer's side: the viewer's own account for the viewer's own things, and taking a copy.
+9. Abuse controls, then sign-up from outside, then listing in public. A server a person runs answering the same contract is a later step with its own design.
 
-**Open:** who owns a page an agent published or one made from a team space's doc; how a page is served from a home that sleeps; what the sealed box is built from and what it may reach. The specification settles each, and the operator decides.
+**Open:** who owns a page an agent published or one made from a team space's doc; what the sealed box is built from and what it may reach. The specification settles each, and the operator decides.
 
-**Decided by.** ADR `261125-183122`. It amends `261015-042933`, `261124-194115` and `261125-113808` (the cloud may also hold the pages a person published, and runs a published mini app's server half) and builds on `261006-235238`, `261122-173853` and `261124-150519`.
+**Decided by.** ADR `261125-183122` and its amendment of 2026-11-30 (pages live on DorkOS Publish). The cases it added on 2026-11-25 to `261015-042933`, `261124-194115` and `261125-113808` are withdrawn. It builds on `261006-235238`, `261122-173853` and `261124-150519`.
 
 ## Open questions
 
-| Question                                                                                                                   | Who decides                                                     |
-| -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| The permission gate across the wire                                                                                        | The architect's design note, Security's read, then the operator |
-| Whether the computer side runs as its own process on a Mac                                                                 | The own-process spike                                           |
-| The send capability's shapes                                                                                               | A spec, then the operator                                       |
-| Whether an owner-approved subscription may wake a beat                                                                     | Security                                                        |
-| Internal folder names: "space" or "community"                                                                              | The operator (DOR-4957)                                         |
-| Server domains as packages, or a lint ratchet only                                                                         | The operator, once the ratchet shows the cost                   |
-| Recovery cap values                                                                                                        | The turns owner, from real use                                  |
-| The playbook's rule kinds, and how space, room and agent levels combine                                                    | A spec, then the operator (ADR `261124-152801`)                 |
-| The server's domain grouping under the two sides                                                                           | DOR-4921, then the operator                                     |
-| Who owns a published page, how one is served from a home that sleeps, and what a published mini app's sealed box may reach | A spec, then the operator (ADR `261125-183122`)                 |
+| Question                                                                        | Who decides                                                     |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| The permission gate across the wire                                             | The architect's design note, Security's read, then the operator |
+| Whether the computer side runs as its own process on a Mac                      | The own-process spike                                           |
+| The send capability's shapes                                                    | A spec, then the operator                                       |
+| Whether an owner-approved subscription may wake a beat                          | Security                                                        |
+| Internal folder names: "space" or "community"                                   | The operator (DOR-4957)                                         |
+| Server domains as packages, or a lint ratchet only                              | The operator, once the ratchet shows the cost                   |
+| Recovery cap values                                                             | The turns owner, from real use                                  |
+| The playbook's rule kinds, and how space, room and agent levels combine         | A spec, then the operator (ADR `261124-152801`)                 |
+| The server's domain grouping under the two sides                                | DOR-4921, then the operator                                     |
+| Who owns a published page, and what a published mini app's sealed box may reach | A spec, then the operator (ADR `261125-183122`)                 |

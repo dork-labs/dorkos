@@ -137,6 +137,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'mcp-server.reserved_name': ShieldAlert,
   // A browser this computer had never seen used chat from the web (DOR-2946).
   'web.new_device': MonitorSmartphone,
+  // A second copy of a computer dialled its home and was turned away (W7).
+  'computer.duplicate': ShieldAlert,
   // A passkey or authenticator app was added to the owner's account (DOR-3647).
   'signin.check_added': KeyRound,
   // One was removed (DOR-3647).

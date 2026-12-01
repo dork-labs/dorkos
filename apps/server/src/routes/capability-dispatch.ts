@@ -19,10 +19,12 @@
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
+ * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`wifi`) | `403` problem, `not_from_wifi` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
+ * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
  * | Unknown id | `404` problem, `unknown_capability` |
  * | A stopped extension's tool, or the server still starting | `503` problem, `temporarily_unavailable` |
  * | Anything else | `500` problem, `internal_error` |
@@ -78,6 +80,8 @@ import { holdConfirmFirst } from './capability-confirm-first.js';
 import { mountRefusesWifi } from './capability-wifi.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
+import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
 import {
@@ -91,8 +95,9 @@ import {
   type AccountDecisionPass,
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
-import { assessPerson } from '../lib/http/person-bar.js';
+import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import { callerOfRequest } from './capability-caller.js';
+import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -431,6 +436,12 @@ async function invokeAs(
       : undefined;
 
   const callerPass = callerOfRequest(facts);
+  // The caller's room author, beside the caller (amendment 13): the room routes'
+  // own ladder, at the capability's declared access, only on its own REST path.
+  const authorPass =
+    call.rest === true && capability
+      ? roomAuthorPassFor(facts, capability.roomAuthorAccess ?? 'write', callerPass)
+      : undefined;
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -440,6 +451,7 @@ async function invokeAs(
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
       ...(user ? { userId: user.userId } : {}),
       ...(callerPass ? { callerPass } : {}),
+      ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),
@@ -451,8 +463,13 @@ async function invokeAs(
       retryChannel: 'http-header',
       ...(confirmed !== undefined ? { confirmed } : {}),
     });
+    // A room author refusal wins over whatever the handler made of it.
+    const refused = authorPass && roomAuthorRefusal(c, authorPass);
+    if (refused) return refused;
     return success === 204 ? c.body(null, 204) : c.json(result, success);
   } catch (err) {
+    const refused = authorPass && roomAuthorRefusal(c, authorPass);
+    if (refused) return refused;
     // 202: recorded and waiting on a person, so come back. 403: refused for good.
     if (err instanceof CapabilityGateRefusal) return gateResponse(c, err.decision);
     // Held for the "Confirm it's you" sheet; a held call that commits is never held again.
@@ -508,6 +525,8 @@ export function capabilityRequestFacts(
   let held: boolean | undefined;
   let wifi: boolean | undefined;
   let turnHeld: boolean | undefined;
+  let manages: boolean | undefined;
+  let origin: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -542,6 +561,15 @@ export function capabilityRequestFacts(
     },
     get ownerOrNoAccount() {
       return isDocOperatorAccount(facts.user);
+    },
+    get managesNotifications() {
+      return (manages ??= notificationEntitlement(readCallerPrincipal(facts)) === 'manage');
+    },
+    get markedCrossSite() {
+      return isMarkedCrossSite(facts.headers);
+    },
+    get trustedOrigin() {
+      return (origin ??= isTrustedRequestOrigin(facts.headers.origin));
     },
     personOnRestPath,
   });

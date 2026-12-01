@@ -45,17 +45,6 @@ describe('CloudLinkPanel', () => {
     vi.useRealTimers();
   });
 
-  it('renders with local auth disabled (no AuthGuard / session dependency)', async () => {
-    const transport = createMockTransport();
-    renderPanel(transport);
-    // The section and its entry point render off the transport alone. The
-    // panel does not title itself — the Settings dialog draws that heading
-    // (DOR-918) — and the explainer is its caller's, drawn above the button.
-    expect(await screen.findByText('What an account adds here')).toBeInTheDocument();
-    expect(screen.queryByText('Plan sections')).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /link this computer/i })).toBeInTheDocument();
-  });
-
   it('link flow: shows the user code + activation link, then the account label in place when linked', async () => {
     vi.useFakeTimers();
     const transport = createMockTransport();
@@ -104,31 +93,16 @@ describe('CloudLinkPanel', () => {
     expect(cache.getQueryState(accountSignInKeys.all)?.isInvalidated).toBe(true);
   });
 
-  it('expired: renders the copy and a "Get a new code" action', async () => {
+  it.each([
+    ['expired', /your code expired/i, /get a new code/i],
+    ['denied', /link request denied/i, /link this computer/i],
+    ['unlinked', /this computer was unlinked/i, /link again/i],
+  ] as const)('a %s flow says so and offers a way back', async (state, line, action) => {
     const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'expired' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state });
     renderPanel(transport);
-
-    expect(await screen.findByText(/your code expired/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /get a new code/i })).toBeInTheDocument();
-  });
-
-  it('denied: renders the copy and a retry action', async () => {
-    const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'denied' });
-    renderPanel(transport);
-
-    expect(await screen.findByText(/link request denied/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /link this computer/i })).toBeInTheDocument();
-  });
-
-  it('revoked: renders "This computer was unlinked" and a re-link action', async () => {
-    const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'unlinked' });
-    renderPanel(transport);
-
-    expect(await screen.findByText(/this computer was unlinked/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /link again/i })).toBeInTheDocument();
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: action })).toBeInTheDocument();
   });
 
   it('linked: unlink calls the endpoint after confirmation and returns to idle', async () => {
@@ -297,6 +271,7 @@ describe('CloudLinkPanel', () => {
     const openedUrl = new URL(openSpy.mock.calls[0][0] as string);
     expect(openedUrl.protocol).toBe('https:');
     expect(openedUrl.searchParams.get('code')).toBe('WXYZ7890');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     openSpy.mockRestore();
   });
 
@@ -527,19 +502,6 @@ describe('CloudLinkPanel', () => {
       // The code the sentence points at is still on screen, with its copy button.
       expect(screen.getByText('WXYZ7890')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /copy code/i })).toBeInTheDocument();
-      openSpy.mockRestore();
-    });
-
-    it('shows no error when the approval page opens', async () => {
-      const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
-      await startPending(900_000);
-
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /open the approval page/i }));
-      });
-
-      expect(openSpy).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       openSpy.mockRestore();
     });
   });

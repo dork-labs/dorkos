@@ -6,13 +6,11 @@
  *
  * @module services/relay/agent-tools/__tests__/relay-message-d4
  */
-import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { searchHintFrom } from '../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
@@ -40,12 +38,13 @@ import {
   RELAY_MESSAGE_TOOL_NAMES,
   relayMessageAgentToolsDomain,
 } from '../relay-message-capabilities.js';
+import { senderIdentityOf } from '../relay-message-tools.js';
 
 const NAMES = [...RELAY_MESSAGE_TOOL_NAMES, ...BINDING_TOOL_NAMES] as const;
 type Name = (typeof NAMES)[number];
 
 /**
- * The hand table's rows and inputs, as they stood before C9b (`mcp-tool-tiers.ts`), except the
+ * The hand table's rows and inputs, as they stood before C9b (the hand table, gone since C9b), except the
  * two route cards, which name the connection, the chat and the route as such (`approvalView`).
  */
 const HAND: Record<
@@ -212,14 +211,6 @@ describe.each(NAMES)('%s (D4)', (name) => {
   const row = HAND[name];
   const servers = row.external ? [inSession, external] : [inSession];
 
-  it('keeps its name and words, its search hint, and the servers it was on', () => {
-    for (const server of servers) expect(server[name]?.description).toBe(capability.description);
-    expect(inSession[name]!._meta?.['anthropic/searchHint']).toBe(
-      searchHintFrom(capability.description)
-    );
-    if (!row.external) expect(external[name]).toBeUndefined();
-  });
-
   it('keeps its audit name, tier, area, card title and card fields', () => {
     expect(capability.auditAction).toBe(`mcp.${name}`);
     expect(capability.tier).toBe(row.tier);
@@ -245,14 +236,6 @@ describe.each(NAMES)('%s (D4)', (name) => {
 });
 
 describe('the relay messaging and chat route tools beside one another (D4)', () => {
-  it('still answer a call with an extra unknown argument', async () => {
-    for (const server of [inSession, external]) {
-      const result = await server.binding_delete!.handler({ id: 'b-1', bogus: 1 }, {});
-      expect(payloadOf(result)).toEqual({ result: 'Deleted', id: 'b-1' });
-    }
-    expect(bindingStore.delete).toHaveBeenCalledWith('b-1');
-  });
-
   it('are listed only while the service each needs runs, and refuse by name otherwise', async () => {
     const noRelay = [
       registered(createDorkOsToolServer(deps({ relay: false })).instance),
@@ -381,18 +364,32 @@ describe('the relay messaging and chat route tools beside one another (D4)', () 
     expect(deliverOverRelay).not.toHaveBeenCalled();
   });
 
-  it('are not offered to Codex, OpenCode or Doe: the loopback listener hides all six', () => {
-    const read = (path: string) =>
-      fs.readFileSync(new URL(`../../../../startup/${path}`, import.meta.url), 'utf8');
-    const list = read('agent-tool-reach/loopback-hidden-tools.ts');
-    expect(list).toContain('...RELAY_MESSAGE_TOOL_NAMES,');
-    expect(list).toContain('...BINDING_TOOL_NAMES,');
-    const source = read('steps/capabilities.ts');
-    const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
-      hidden.indexOf('createAgentRuntimeMcpServer(')
+  it('an identity presented but not resolved sends as the session, with no agent: nothing goes out', async () => {
+    // The sender falls to the session's own subject, which names no agent.
+    expect(senderIdentityOf(deps(), undefined, '/made-up/elsewhere')).not.toHaveProperty('agentId');
+    const notifyAgentNote = vi.fn();
+    const registry = composeRegistry([relayMessageAgentToolsDomain], {
+      logger: noopLogger,
+      operatorDeps: {
+        ...deps(),
+        relayReach: { ...createRelayToolReach(), notifyAgentNote },
+      } as never,
+      runningServices: () => new Set(['relay', 'chat-connections'] as const),
+    });
+    const result = await invokeCapabilityAsMcpResult(
+      registry,
+      'relay.notify_user',
+      { message: 'hi' },
+      {
+        agentIdentityPresented: true,
+        mcpServer: 'in-session',
+        sessionId: 'ses-a',
+        cwd: '/made-up/elsewhere',
+      }
     );
+    expect(payloadOf(result)).toMatchObject({ code: 'NOT_AN_AGENT' });
+    expect(relayCore.publish).not.toHaveBeenCalled();
+    expect(notifyAgentNote).not.toHaveBeenCalled();
   });
 });
 

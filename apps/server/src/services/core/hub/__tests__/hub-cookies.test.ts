@@ -9,7 +9,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 const role = vi.hoisted(() => ({ value: 'hub' as 'computer' | 'hub' }));
 vi.mock('../../../../lib/server-role.js', () => ({ currentServerRole: () => role.value }));
 
-const { adaptHubCookies, hostOnlySetCookie, restoreFromHostOnlyCookies } =
+const { adaptHubCookies, dropFrontDoorCookies, hostOnlySetCookie, restoreFromHostOnlyCookies } =
   await import('../hub-cookies.js');
 
 beforeEach(() => {
@@ -48,6 +48,20 @@ describe('sign-in cookies on their way in', () => {
   });
 });
 
+describe('the front door`s own cookies', () => {
+  it('drop both names and keep everything else in order', () => {
+    expect(
+      dropFrontDoorCookies('__Host-dorkos-door=s; theme=dark; __Host-dorkos-door-n=n; a=1')
+    ).toBe('theme=dark; a=1');
+  });
+
+  it('leave a header holding neither exactly as it was', () => {
+    for (const header of ['a=1;b=2', '__Host-dorkos-doorway=1', 'x=__Host-dorkos-door']) {
+      expect(dropFrontDoorCookies(header)).toBe(header);
+    }
+  });
+});
+
 describe('adaptHubCookies', () => {
   function fakeRes() {
     const sent: Record<string, unknown> = {};
@@ -76,6 +90,20 @@ describe('adaptHubCookies', () => {
     } as IncomingMessage;
     adaptHubCookies(req, undefined, true);
     expect(req.headers.cookie).toBeUndefined();
+  });
+
+  it('drops the front door`s cookies on a hub, Secure cookies or not', () => {
+    const cookie =
+      '__Host-dorkos-door=s; __Host-better-auth.session_token=real; __Host-dorkos-door-n=n';
+    const secure = { headers: { cookie } } as IncomingMessage;
+    adaptHubCookies(secure, undefined, true);
+    expect(secure.headers.cookie).toBe('__Secure-better-auth.session_token=real');
+    const devBuild = { headers: { cookie } } as IncomingMessage;
+    adaptHubCookies(devBuild, undefined, false);
+    expect(devBuild.headers.cookie).toBe('__Host-better-auth.session_token=real');
+    const onlyDoor = { headers: { cookie: '__Host-dorkos-door=s' } } as IncomingMessage;
+    adaptHubCookies(onlyDoor, undefined, false);
+    expect(onlyDoor.headers.cookie).toBeUndefined();
   });
 
   it('does nothing on a person`s own computer, or without Secure cookies', () => {

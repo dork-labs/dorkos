@@ -16,6 +16,8 @@
  * - the account-decision bar: its pass is the owner's alone, and the
  *   `chat-turn` bar wants a chat's own live turn (an agent token), so the
  *   registry's `callerBarContext` refuses a key at either;
+ * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
+ *   work are its own to take, so those doors are reached on purpose;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the
@@ -28,8 +30,10 @@
  *
  * What is left is what the key reaches, pinned in
  * `carried-over-reach.snapshot.json`; joining it is a reviewed edit there.
- * PR2 changes no other capability's declaration, so the set without the
- * `program.*` rows, which are never in it, is PR1's. What a listed door
+ * PR2 changed no other capability's declaration, so the set without the
+ * `program.*` rows, which are never in it, was PR1's. Later steps join it only
+ * by a reviewed edit there: the computer record's two reads
+ * (`space-computers.*`, W5) answer a key with the narrowed view. What a listed door
  * answers is out of scope: the hand-route reads PR2 takes away
  * (`clearsTheAgentBar`) have their rows in
  * `routes/__tests__/program-guarded-reads.test.ts`, and the read answers in
@@ -61,12 +65,18 @@ import {
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
 import { directoryDomain } from '../../../directory/directory-capabilities.js';
+import { spaceComputersDomain } from '../../../../space-computers/space-computer-capabilities.js';
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
 import { conformanceSampleInputs } from '../../../capabilities/__tests__/capability-conformance-samples.js';
 import { programDomain } from '../program-capabilities.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
-const BARRED_DOMAINS = [programDomain, extensionPersonDomain, directoryDomain];
+const BARRED_DOMAINS = [
+  programDomain,
+  extensionPersonDomain,
+  directoryDomain,
+  spaceComputersDomain,
+];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);
 const OWNER = 'user-owner';
