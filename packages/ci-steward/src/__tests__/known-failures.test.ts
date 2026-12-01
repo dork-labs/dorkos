@@ -92,6 +92,8 @@ function world() {
     jobs: [{ name: 'test-shard-count' }, { name: 'test-shard (1/1)' }] as Obj[],
     reports: ['1'],
     jobsTotal: undefined as number | undefined,
+    // What `gh api` throws when the rules can't be read.
+    rulesError: 'gh: Forbidden (HTTP 403)',
     // main's active branch rules, shaped like GET repos/{repo}/rules/branches/main.
     rules: [
       {
@@ -115,7 +117,7 @@ function deps(w: World, over: Partial<KnownDeps> = {}): KnownDeps {
       }
       if (p.startsWith(`repos/${SLUG}/issues?`)) return w.issues;
       if (p.startsWith(`repos/${SLUG}/rules/branches/main?`)) {
-        if (w.rules === null) throw new Error('HTTP 403');
+        if (w.rules === null) throw new Error(w.rulesError);
         return w.rules;
       }
       if (p.startsWith(`repos/${SLUG}/actions/workflows/test.yml/runs?`))
@@ -352,7 +354,11 @@ describe('the list is empty for', () => {
     ['Dependabot', pr({ user: { login: 'dependabot[bot]' } })],
     ['changes a dependency file', (w: World) => void w.changed.push('pnpm-lock.yaml')],
     ['groups by "HEADGREEN", not ALLGREEN', grouping('HEADGREEN')],
-    ["main's branch rules could not be read", (w: World) => void (w.rules = null)],
+    ["main's branch rules could not be read (HTTP 403)", (w: World) => void (w.rules = null)],
+    [
+      "main's branch rules could not be read (no HTTP status)",
+      (w: World) => void ((w.rules = null), (w.rulesError = 'connect ECONNRESET')),
+    ],
     ['is attempt 2, not its first', attempt(2)],
   ] as Array<[string, Bend]>)('says why: %s', (note, bend) => {
     const w = world();

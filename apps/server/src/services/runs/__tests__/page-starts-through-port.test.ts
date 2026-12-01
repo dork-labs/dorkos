@@ -16,6 +16,8 @@ import {
   type PrivateSessionMessageSourceRef,
 } from '../../session/private-messages/acceptance.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
+import { adoptQueuedMessages } from '../../session/message-dispatcher.js';
+import { getOrCreateProjector } from '../../session/session-state-projector.js';
 import {
   PAGE_HOST_EXPIRED,
   PAGE_HOST_EXPIRY_MS,
@@ -364,5 +366,37 @@ describe('the upgrade, for each of the four kinds (t1m ruling 1)', () => {
     });
     expect(queue.get(second.queueMessageId)).toBeDefined();
     expect(record.port.runOfQueueRow(second.queueMessageId)?.status).toBe('queued');
+  });
+
+  it('the row an upgrade that threw left is never adopted, and the next boot moves it (F85)', async () => {
+    // Purpose: fails if generic recovery sends a protected source's placeholder as an ordinary turn.
+    const w = world({ wire: false });
+    const queue = getMessageQueueStore()!;
+    w.accept();
+    const left = w.accept('room_handoff_terminal');
+    const startProtected = record.port.startProtected.bind(record.port);
+    let saves = 0;
+    record.port.startProtected = (input) => {
+      saves += 1;
+      if (saves === 2) throw new Error('the run store refused');
+      return startProtected(input);
+    };
+    w.wire();
+    record.port.startProtected = startProtected;
+    const recover = { projector: getOrCreateProjector(w.sessionId, AGENT.home), runtime: inner };
+    expect(adoptQueuedMessages({ sessionId: w.sessionId, ...recover })).toBe(0);
+    expect(adoptQueuedMessages({ sessionId: w.sessionId, ...recover, onlyFromChats: true })).toBe(
+      0
+    );
+    await settle();
+    expect(inner.sendMessage).not.toHaveBeenCalled();
+    expect(queue.get(left.queueMessageId)).toBeDefined();
+    expect(w.receipt(left.id)).toMatchObject({ state: 'accepted', dispatchAttemptId: null });
+    // The next boot's upgrade moves it to a protected run, and its row goes.
+    w.wire();
+    expect(queue.get(left.queueMessageId)).toBeUndefined();
+    const moved = w.receipt(left.id)!;
+    expect(moved.state).toBe('accepted');
+    expect(record.store.get(moved.queueMessageId)).toMatchObject({ status: 'queued' });
   });
 });

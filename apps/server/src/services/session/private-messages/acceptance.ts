@@ -12,7 +12,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   and,
-  asc,
   eq,
   inArray,
   sessionMessageAcceptanceReceipts,
@@ -28,11 +27,6 @@ import { requireSynchronous, assertDispatchBinding } from './synchronous-source.
 import { giveBackClaim, rebindAcceptedReceipt } from './receipt-rebind.js';
 import { documentReceiptReady } from './document-receipt-guard.js';
 import type { MessageQueueStore } from '../message-queue-store.js';
-
-export {
-  setPrivateSessionMessageAcceptanceService,
-  getPrivateSessionMessageAcceptanceService,
-} from './coordinator-registry.js';
 
 export type * from './source-types.js';
 import type {
@@ -536,56 +530,13 @@ export class PrivateSessionMessageAcceptanceService {
     });
   }
 
-  /** Find any private receipt by queue id so generic adoption never touches it. */
+  /** Find a receipt by the run (or, from an earlier version, the queue row) it names. */
   findByQueueMessageId(messageId: string): SessionMessageAcceptanceReceipt | undefined {
     return this.db
       .select()
       .from(sessionMessageAcceptanceReceipts)
       .where(eq(sessionMessageAcceptanceReceipts.queueMessageId, messageId))
       .get();
-  }
-
-  /** Read only a fixed source adapter's server-derived sender for queue adoption. */
-  sender(receipt: SessionMessageAcceptanceReceipt): string | undefined {
-    return this.adapterFor(receipt.sourceKind).sender?.(receipt);
-  }
-
-  /** Bound queue adoption to one page, or to the scheduler's exact committed receipt selection. */
-  listAcceptedForDispatch(
-    sessionId: string,
-    selection?: {
-      sourceKind: PrivateSessionMessageSourceRef['kind'];
-      receiptIds: readonly string[];
-    }
-  ): SessionMessageAcceptanceReceipt[] {
-    if (
-      selection &&
-      (selection.receiptIds.length > 100 ||
-        new Set(selection.receiptIds).size !== selection.receiptIds.length)
-    )
-      throw new RangeError('Invalid private message receipt selection.');
-    if (selection?.receiptIds.length === 0) return [];
-    return this.db
-      .select()
-      .from(sessionMessageAcceptanceReceipts)
-      .where(
-        and(
-          eq(sessionMessageAcceptanceReceipts.sessionId, sessionId),
-          eq(sessionMessageAcceptanceReceipts.state, 'accepted'),
-          selection
-            ? eq(sessionMessageAcceptanceReceipts.sourceKind, selection.sourceKind)
-            : undefined,
-          selection
-            ? inArray(sessionMessageAcceptanceReceipts.id, [...selection.receiptIds])
-            : undefined
-        )
-      )
-      .orderBy(
-        asc(sessionMessageAcceptanceReceipts.acceptedAt),
-        asc(sessionMessageAcceptanceReceipts.id)
-      )
-      .limit(100)
-      .all();
   }
 
   private requireReceipt(receiptId: string): SessionMessageAcceptanceReceipt {

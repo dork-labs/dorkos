@@ -579,7 +579,7 @@ export class ChatBridgeDelivery {
 
     const subject = this.deps.resolveSubject(bridge);
     if (!subject) {
-      logger.warn('[chat-bridge] could not build an outbound subject; refusing delivery', {
+      logger.warn('[chat-bridge] no outbound subject (no adapter, or unbound); refusing', {
         roomId: bridge.roomId,
         adapterId: bridge.adapterId,
       });

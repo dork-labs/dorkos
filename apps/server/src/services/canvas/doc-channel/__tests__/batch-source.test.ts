@@ -64,7 +64,6 @@ describe('fixed owning-session document source', () => {
     const result = results.find((r) => r.status === 'fulfilled');
     if (result?.status !== 'fulfilled') throw new Error('claim');
     expect(result.value.docEvents?.events[0]?.payload).toEqual({ checked: true });
-    expect(f.admission.source.sender(accepted.receipt)).toBe(`relay.doc.${f.documentId}`);
     f.admission.acceptance.markTurnStarted(accepted.receipt.id, 42);
     f.admission.acceptance.settle(accepted.receipt.id, 'ok');
     expect(f.store.getBatch(batch)?.status).toBe('turn_done');

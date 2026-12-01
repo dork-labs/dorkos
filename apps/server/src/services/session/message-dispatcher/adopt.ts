@@ -1,7 +1,7 @@
 /**
- * Recovering queue rows this process did not accept, so they run: ordinary
- * rows a previous process left behind, and accepted protected rows, each
- * wrapped in a pending entry by its existing id.
+ * Recovering queue rows this process did not accept, so they run: rows a
+ * previous process left behind, each wrapped in a pending entry by its
+ * existing id.
  *
  * @module services/session/message-dispatcher/adopt
  */
@@ -17,11 +17,8 @@ import { ROOMS, SESSIONS } from '../../../config/constants.js';
 import { logger } from '../../../lib/logger.js';
 import { runInDispatch } from '../../../lib/dispatch-context.js';
 import { recordDispatchEnd, recordDispatchStart } from '../../observability/dispatch-buffers.js';
-import {
-  getPrivateSessionMessageAcceptanceService,
-  PrivateSessionMessageRefusalError,
-} from '../private-messages/acceptance.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
+import { isPrivateSourceRow } from './private-source-row.js';
 import { launching, pending } from './state.js';
 import { parkDispatch, unwatchedSettle } from './park.js';
 import { schedulePump } from './pump.js';
@@ -44,13 +41,6 @@ export interface AdoptQueuedMessagesOpts {
   forAgent?: string;
   /** Folders a room-bound recovered turn may reach beyond its cwd. */
   additionalDirectories?: MessageOpts['additionalDirectories'];
-  /** Internal protected recovery selection; authority is still rechecked at the runtime claim. */
-  privateReceiptSelection?: {
-    sourceKind: import('../private-messages/acceptance.js').PrivateSessionMessageSourceRef['kind'];
-    receiptIds: readonly string[];
-  };
-  /** Host lifetime of this protected recovery lane. */
-  privateDispatchSignal?: AbortSignal;
   /**
    * Adopt only rows another chat sent (DOR-4327). A sweep or a resume runs those,
    * which nobody is watching; a person's own row waits in their composer and runs
@@ -149,12 +139,10 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
       !(opts.orFromApps && isExtensionClientId(row.enqueuedBy))
     )
       continue;
-    // Protected rows have their own adoption path because their visible queue
-    // text is only a placeholder. Generic recovery must never send it or bypass
-    // the source adapter's final authority preflight.
-    if (getPrivateSessionMessageAcceptanceService()?.findByQueueMessageId(row.id)) {
-      continue;
-    }
+    // A protected source's row (T11b, F85) is an earlier version's placeholder, left only when the
+    // boot upgrade stopped before moving it to a run: it waits for the next boot's upgrade, and
+    // its placeholder text never runs as an ordinary turn.
+    if (isPrivateSourceRow(row.enqueuedBy)) continue;
     // **A row a ROOM left behind is swept, never adopted** (DOR-1242). A room's
     // trigger gets no row any more, but rows written by earlier builds are still
     // on disk, and adoption would re-arm one as an ordinary `whenBusy: 'queue'`
@@ -242,97 +230,6 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
   }
   // Parked, but not pumped while the launch gate holds the chat (spec
   // `turns-survive-restarts` §7.5): its clearing wakes the pump.
-  if (adopted > 0 && !launchGateHolds(sessionKey)) schedulePump(sessionKey);
-  return adopted;
-}
-
-/**
- * Adopt accepted protected rows for one session through the existing pump.
- *
- * Unlike {@link adoptQueuedMessages}, this path never treats queue content as
- * runtime input. The plan carries only a receipt id; {@link triggerTurn}
- * resolves protected content in memory and claims it at the last preflight.
- *
- * @param opts - Persisted destination session and its resolved runtime objects
- * @returns Number of protected rows newly adopted by this process
- */
-export function adoptAcceptedPrivateMessages(opts: AdoptQueuedMessagesOpts): number {
-  if (opts.privateDispatchSignal?.aborted) return 0;
-  const service = getPrivateSessionMessageAcceptanceService();
-  const store = getMessageQueueStore();
-  if (!service || !store) return 0;
-  const sessionKey = primaryOf(opts.sessionId);
-  let adopted = 0;
-  for (const receipt of service.listAcceptedForDispatch(
-    queueKeyOf(opts.sessionId),
-    opts.privateReceiptSelection
-  )) {
-    // Only a page's events still wait as queue rows (T11b): the other sources start through the
-    // turn port, and their receipts name a run, never a row.
-    if (receipt.sourceKind !== 'document_event_batch') continue;
-    if (pending.has(receipt.queueMessageId) || launching.has(receipt.queueMessageId)) continue;
-    const row = store.get(receipt.queueMessageId);
-    if (!row) {
-      service.cancel(receipt.id, 'accepted_queue_missing');
-      continue;
-    }
-    const dispatchId = newDispatchId();
-    recordDispatchStart({ dispatchId, origin: 'queue-recovery', sessionId: sessionKey });
-    const runId = adoptRun(opts.sessionId, row.id);
-    const plan: DispatchPlan = {
-      sessionId: receipt.sessionId,
-      sessionKey,
-      clientId: service.sender(receipt) ?? `system:${receipt.sourceKind}:${receipt.sourceId}`,
-      content: row.content,
-      messageId: row.id,
-      ...(runId !== undefined ? { runId } : {}),
-      projector: opts.projector,
-      runtime: opts.runtime,
-      budgetMs: SESSIONS.LOCK_TTL_MS,
-      startedWaitingAt: Date.now(),
-      whenBusy: 'queue',
-      answered: true,
-      transient: false,
-      turn: {
-        ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
-        ...(opts.forAgent !== undefined ? { forAgent: opts.forAgent } : {}),
-        ...(opts.additionalDirectories !== undefined
-          ? { additionalDirectories: opts.additionalDirectories }
-          : {}),
-        privateReceiptId: receipt.id,
-        // A page's event on a canvas document carries the outsider mark: the
-        // page's text is someone else's words, as a mini app's message is
-        // (DOR-4603). The mark lowers nothing. (A connection's event carries it
-        // through the turn port since T11b, `protected-starts.ts`.)
-        carriedMarks: { outsider: true as const },
-        ...(opts.privateDispatchSignal
-          ? { privateDispatchSignal: opts.privateDispatchSignal }
-          : {}),
-        onSettled: (outcome) =>
-          recordDispatchEnd(dispatchId, outcome === 'failed' ? 'failed' : 'answered'),
-      },
-    };
-    try {
-      runInDispatch({ dispatchId, origin: 'queue-recovery' }, () =>
-        parkDispatch(plan, unwatchedSettle(plan))
-      );
-    } catch (error) {
-      if (service.isPreclaimRefusal(receipt.id, error)) {
-        service.cancel(
-          receipt.id,
-          error instanceof PrivateSessionMessageRefusalError
-            ? error.code
-            : 'authority_changed_before_dispatch'
-        );
-        emitQueueUpdate(sessionKey);
-        continue;
-      }
-      runInDispatch({ dispatchId, origin: 'queue-recovery' }, () =>
-        parkDispatch(plan, unwatchedSettle(plan), { schedulingRetry: true })
-      );
-    }
-    adopted += 1;
-  }
   if (adopted > 0 && !launchGateHolds(sessionKey)) schedulePump(sessionKey);
   return adopted;
 }
