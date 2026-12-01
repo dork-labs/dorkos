@@ -390,6 +390,7 @@ export type UnmodelledForm =
   | 'zsh-subscript'
   | 'env-split'
   | 'unclosed-bracket'
+  | 'link-then-parent'
   | 'other';
 
 /** What follows a `${NAME` that this doesn't model, by the form's name. */

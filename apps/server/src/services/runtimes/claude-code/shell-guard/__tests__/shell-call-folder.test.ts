@@ -8,7 +8,7 @@
  *
  * @vitest-environment node
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
@@ -19,6 +19,7 @@ import { resolveApprovalDecision } from '../../../shared/policy/approvals.js';
 import { shellStartFolder } from '../../../opencode/messaging/approvals.js';
 import { checkShellProtectedWrites } from '../../../shared/policy/shell-protected-writes.js';
 import type { ShellChecker } from '../guard-host.js';
+import { refusalDetail } from '../refusal-words.js';
 import { checkShellCommand, shellWriteVerdict, type ShellGuardRoots } from '../shell-check.js';
 import {
   createShellPathGuardHook,
@@ -229,5 +230,62 @@ describe('where an OpenCode `bash` call starts', () => {
     });
     expect(ask(new Map([['oc:call', { command: 'ls' }]]))).toMatchObject({ dorkosWorkdir: null });
     expect(ask(new Map())).not.toHaveProperty('dorkosWorkdir');
+    // Only the call's empty pending input seen: the ask came before the rest (Security F1).
+    expect(ask(new Map([['oc:call', {}]]))).not.toHaveProperty('dorkosWorkdir');
+  });
+});
+
+describe('a call whose folder is not known (Security F2)', () => {
+  const unknown = { ...roots, start: null };
+  it.each([
+    ['a relative path', 'echo x > a'],
+    ['a relative wildcard', 'rm *.txt'],
+    ['a climb with ..', 'echo x > ../a'],
+    ['after cd ..', 'cd .. && echo x > a'],
+    ['after pushd ..', 'pushd .. && echo x > a'],
+    ['after cd -', 'cd /tmp && cd - && echo x > a'],
+  ])('refuses %s', (_form, command) => {
+    expect(shellWriteVerdict(command, unknown)).toBe('unreadable');
+  });
+
+  it.each([
+    ['an absolute path', `echo x > ${work}/a`],
+    ['a relative path after a cd to an absolute folder', `cd ${work} && echo x > a`],
+    ['a relative path after cd home', 'cd && echo x > a'],
+  ])('lets %s go on', (_form, command) => {
+    expect(shellWriteVerdict(command, unknown)).toBe('none');
+  });
+});
+
+describe('where an OpenCode call really runs (Security S1)', () => {
+  it('measures from the real folder a linked workdir points to', () => {
+    const real = path.join(root, 'real-session');
+    mkdirSync(real);
+    symlinkSync(real, path.join(root, 'linked-session'));
+    const turn = { cwd: work, directory: path.join(root, 'linked-session') };
+    expect(shellStartFolder({ dorkosWorkdir: null }, turn)).toBe(real);
+  });
+});
+
+describe('a write that climbs out of a link with ..', () => {
+  it('is unclear, since the shell climbs from where the link points', () => {
+    const inside = path.join(agent, 'deep');
+    mkdirSync(inside, { recursive: true });
+    symlinkSync(inside, path.join(work, 'lnk'));
+    const command = 'echo x > lnk/../.claude/settings.json';
+    // As written it looks like a file next to the link; the shell writes the agent's settings.
+    expect(shellWriteVerdict(command, roots)).toBe('none');
+    expect(refusalDetail(command, { ...roots, unclearRefuses: true }, 'none')).toEqual({
+      write: 'unclear',
+      why: 'unmodelled-form',
+    });
+  });
+
+  it('leaves a climb out of a real folder alone', () => {
+    mkdirSync(path.join(work, 'real-dir'), { recursive: true });
+    const command = 'echo x > real-dir/../notes.txt';
+    expect(refusalDetail(command, { ...roots, unclearRefuses: true }, 'none')).toEqual({
+      write: 'none',
+    });
   });
 });

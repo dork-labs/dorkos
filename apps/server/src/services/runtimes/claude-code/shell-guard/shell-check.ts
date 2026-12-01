@@ -23,7 +23,7 @@ import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-
 import { desktopDataTest } from './desktop-data.js';
 import { protectedWrites } from './protected-writes.js';
 import { scriptWrites, sqliteOpen } from './script-writes.js';
-import { NO_START, startingFolder } from './call-folder.js';
+import { startingFolder } from './call-folder.js';
 import {
   commandOf,
   INTERPRETERS,
@@ -598,7 +598,7 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
   // spelling is refused outright: nothing an agent needs lives there (DOR-4136).
   const namesDesktop = !full && namesDesktopAppData(command);
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
-  for (const [index, { segment, cwd }] of segments.entries()) {
+  for (const [index, { segment, cwd, fromStart }] of segments.entries()) {
     const written = writtenWords(segment, segments[index - 1]?.segment);
     earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(commandOf(segment).verb);
     if (namesDesktop && written.length > 0) return 'writes';
@@ -611,12 +611,12 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
       // Removing a whole folder can reach a home by any name, so nothing narrows that one.
       const keep = (name: string) => guarded(name) || listed?.mayName(name, cwd) === true;
       const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
-      const targets = resolve(word, options)?.paths ?? null;
-      if (targets === null) return 'unreadable';
-      // A relative target of a call whose folder isn't known names no folder this can check.
-      if (roots.start === null && targets.some((one) => one.includes(NO_START))) {
-        return 'unreadable';
-      }
+      const resolved = resolve(word, options);
+      if (resolved === null) return 'unreadable';
+      const targets = resolved.paths;
+      // A call whose folder isn't known: a word relative to it names no folder this can check,
+      // decided from the word itself and the `cd`s before it (Security F2).
+      if (roots.start === null && fromStart && (resolved.relative || pieces)) return 'unreadable';
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
         earlier.changed.push(target);

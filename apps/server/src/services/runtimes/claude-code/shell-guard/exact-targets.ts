@@ -10,6 +10,7 @@
  *
  * @module services/runtimes/claude-code/shell-guard/exact-targets
  */
+import { lstatSync } from 'node:fs';
 import path from 'node:path';
 import { writtenWords, type ShellGuardRoots } from './shell-check.js';
 import {
@@ -158,6 +159,8 @@ function writesUnclear(
     if (word.includes('{}')) return because('set-at-run-time', 'placeholder');
     const why = wordWhy(read, word, cwd, call.shell);
     if (why) return why;
+    if (linkThenParent(word, cwd, read))
+      return { why: 'unmodelled-form', form: 'link-then-parent' };
     if (call.start === null && !isAbsoluteSpelling(word)) return because('unclear-folder');
     const zshMay = call.shell === 'zsh' || call.shell === 'unknown';
     if (zshMay && /\$\{?[A-Za-z_]\w*\}?(?:\[|:[A-Za-z])/.test(word)) {
@@ -165,6 +168,32 @@ function writesUnclear(
     }
   }
   return undefined;
+}
+
+/**
+ * Whether a word climbs out of a link with `..`: the shell takes that `..` from where the link
+ * really points, while the reader folds it away as written, so the two name different places. Only
+ * the folder a `..` climbs out of matters; a link further up names the same place either way.
+ */
+function linkThenParent(word: string, cwd: string, read: ReadCommand): boolean {
+  const parts = word.split('/');
+  if (!parts.includes('..')) return false;
+  const base = read.resolve(parts[0] === '' ? '/' : '.', { pieces: false, writingFrom: cwd });
+  const stack: string[] = [base?.paths[0] ?? cwd];
+  for (const part of parts[0] === '' ? parts.slice(1) : parts) {
+    if (part === '' || part === '.') continue;
+    if (part !== '..') {
+      stack.push(path.join(stack.at(-1)!, part));
+      continue;
+    }
+    const left = stack.length > 1 ? stack.pop()! : stack[0]!;
+    try {
+      if (lstatSync(left).isSymbolicLink()) return true;
+    } catch {
+      // Not there yet: nothing to climb out of.
+    }
+  }
+  return false;
 }
 
 /** Whether a word names a path from the root or a home, whatever folder the call starts in. */
