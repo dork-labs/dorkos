@@ -57,5 +57,14 @@ describe('RelayKeepUp, a refused copy', () => {
       vi.runOnlyPendingTimers();
     }
     expect(waits.at(-1)).toBe(RELAY_REFUSED_WAIT_MS);
+
+    // Then a home that takes no status (the experiment off, an older home):
+    // the proved connection ends the run, and the next drop is not stretched.
+    keep.proved();
+    keep.accepted();
+    expect(keep.homeProblem).toBeNull();
+    keep.ended(null, redial);
+    vi.runOnlyPendingTimers();
+    expect(waits.at(-1)).toBeLessThan(RELAY_REFUSED_WAIT_MS);
   });
 });

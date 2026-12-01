@@ -403,4 +403,41 @@ describe('the hello both ways', () => {
       'heartbeat',
     ]);
   });
+
+  it('sends a dial refused for leaving computer.status.runs out no heartbeat and no viewer count', async () => {
+    const homeState = freshHome();
+    const calls: HomeCallServer = {
+      features: ['computer.status', 'computer.status.runs'],
+      serve: async () => ({}),
+    };
+    const onOpen = (opened: HubComputerConnection) => homeState.registry.proved(opened);
+    const live = rawComputer([...CHAT_ONLY, 'computer.status', 'computer.status.runs'], {
+      ...AGENT_HOME,
+      calls,
+      home: homeState,
+      onOpen,
+    });
+    const runs = {
+      bootId: AGENT,
+      bootKey: 'K'.repeat(43),
+      held: [],
+      owed: [],
+      owedMore: false,
+      chats: [],
+      facts: [],
+      factsMore: false,
+      asks: [],
+      runtimes: [],
+      outboxFull: false,
+    };
+    live.send({ type: 'call', id: AGENT, call: { op: 'computer.status', runs } });
+    await flush(live.wire);
+    expect(live.hub.connected).toBe(true);
+
+    const copy = rawComputer(CHAT_ONLY, { ...AGENT_HOME, calls, home: homeState, onOpen });
+    vi.advanceTimersByTime(HUB_RELAY_HEARTBEAT_MS);
+    copy.wire.pump();
+    expect(copy.hub.connected).toBe(false);
+    expect(copy.received).toEqual([]);
+  });
 });

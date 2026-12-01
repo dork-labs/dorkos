@@ -114,7 +114,8 @@ function setup(options: Options = {}) {
     paused: false,
   };
   const fake = fakeServer(options.features ?? SESSION_RELAY_FEATURES);
-  const onOpen = vi.fn();
+  // As the registry does for a connection it makes live.
+  const onOpen = vi.fn((opened: HubComputerConnection) => opened.live());
   const onClose = vi.fn();
   const wires: Wire[] = [];
   const hubs: HubComputerConnection[] = [];

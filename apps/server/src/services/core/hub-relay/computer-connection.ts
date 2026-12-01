@@ -434,8 +434,9 @@ export class HubComputerConnection {
     // The features frame goes first, so the computer can refuse it anywhere else.
     if (this.agent?.featuresFrame) this.sendInner(this.agent.featuresFrame);
     this.heardFromComputer();
-    // A dial that reports its runs hears nothing more until its status makes it live.
-    if (!this.agent?.reportsRuns) this.live();
+    // Nothing more goes out until the home makes it its computer's live one
+    // (`live`, from `onOpen`). A connection nobody decides about is live now.
+    if (!this.options.onOpen) this.live();
     logger.info('[HubRelay] A linked computer connected');
     this.options.onOpen?.(this);
   }

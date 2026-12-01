@@ -224,12 +224,15 @@ export class HubFeatureLink {
     if (frame.type === 'request' && this.role === 'agent-computer') {
       if (TURN_STEERING_OPS.has(frame.request.op)) return this.replyError(frame.id, TURN_PORT_ONLY);
     }
+    // A home that sends no features frame, or agrees no reporting, never takes
+    // a status: this proved connection is all the acceptance there will be.
+    if (first && (!this.speaks || frame.type !== 'features')) this.options.onAccepted?.();
     if (!this.speaks) return { kind: 'web', frame: frame as RelayWebFrame };
     switch (frame.type) {
       case 'features':
         if (!first) return { kind: 'close' };
         this.agreedSet = agreedAgentComputerFeatures(this.named, frame.features);
-        this.startReporting();
+        if (!this.startReporting()) this.options.onAccepted?.();
         return { kind: 'handled' };
       case 'call.result':
         this.settle(frame);
@@ -329,10 +332,15 @@ export class HubFeatureLink {
     send(encodeRelayFrame({ type: 'cancel', id })!);
   }
 
-  /** Start sending statuses, when both sides agreed to them and there is something to report. */
-  private startReporting(): void {
+  /**
+   * Start sending statuses, when both sides agreed to them and there is
+   * something to report.
+   *
+   * @returns Whether it started.
+   */
+  private startReporting(): boolean {
     const source = this.options.report;
-    if (!source || !this.agreedSet.includes('computer.status.runs')) return;
+    if (!source || !this.agreedSet.includes('computer.status.runs')) return false;
     this.ready = new Promise((resolve) => {
       this.readyNow = () => {
         this.ready = null;
@@ -341,6 +349,7 @@ export class HubFeatureLink {
     });
     this.reporter = new StatusReporter(source, (status) => this.sendStatus(status));
     this.reporter.start();
+    return true;
   }
 
   private async sendStatus(status: ComputerStatusCall): Promise<void> {

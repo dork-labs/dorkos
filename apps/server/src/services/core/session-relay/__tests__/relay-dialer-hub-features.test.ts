@@ -286,4 +286,32 @@ describe('the computer’s half of the hello', () => {
     const after = idOf(new HubFeatureLink(named, 'agent-computer'));
     expect(after > before).toBe(true);
   });
+
+  it('takes a proved connection to a home that will never take a status as the end of a run of refusals', () => {
+    const report: ComputerReportSource = {
+      bootId: () => AGENT,
+      bootKey: () => 'K'.repeat(43),
+      runs: () => ({ ...EMPTY_REPORT, runtimes: [] }),
+    };
+    const named = [...CHAT_ONLY, 'computer.status', 'computer.status.runs', 'call.cancel'];
+    const accepted = (first: object) => {
+      let told = 0;
+      const link = new HubFeatureLink(named, 'agent-computer', {
+        report,
+        send: () => true,
+        onAccepted: () => (told += 1),
+      });
+      link.read(JSON.stringify(first));
+      link.closeAll();
+      return told;
+    };
+    // A home with the experiment off sends no features frame.
+    expect(accepted({ type: 'viewers', count: 0 })).toBe(1);
+    // A home that serves no reporting (W6 and before) agrees none.
+    expect(accepted({ type: 'features', features: ['tools.list'] })).toBe(1);
+    // A home that takes statuses accepts only by answering one.
+    expect(
+      accepted({ type: 'features', features: ['computer.status', 'computer.status.runs'] })
+    ).toBe(0);
+  });
 });
