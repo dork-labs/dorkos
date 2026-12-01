@@ -71,6 +71,7 @@ export function registryToolSource(registry: CapabilityRegistry): ToolSource {
           ...agentRuntimeCallerFacts(caller.principal, caller.identity),
           cwd: claims.agentPath,
           serverPrincipal: caller.principal,
+          hiddenToolNames: caller.hiddenToolNames,
           mcpServer: 'in-session',
         },
         undefined,
