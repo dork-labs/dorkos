@@ -62,10 +62,14 @@ export async function dialsWith(
 
 /**
  * With every fact allowing a dial, let the home answer an agent-computer
- * pin's dial with 401 and return what the audit log holds afterwards.
+ * pin's dial with 401 and return what the audit log holds afterwards, and
+ * whether a run of refusals was kept for the home to hear of (W6).
  */
-export async function auditAfterRefusal(): Promise<(typeof auditEvents.$inferSelect)[]> {
-  return inWorld('none', async (db) => {
+export async function auditAfterRefusal(): Promise<{
+  events: (typeof auditEvents.$inferSelect)[];
+  refusalsKept: boolean;
+}> {
+  return inWorld('none', async (db, home) => {
     initAuditTrail({
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
@@ -84,7 +88,10 @@ export async function auditAfterRefusal(): Promise<(typeof auditEvents.$inferSel
       dialer.keepUp();
       await new Promise((resolve) => setImmediate(resolve));
       dialer.close();
-      return db.select().from(auditEvents).all();
+      return {
+        events: db.select().from(auditEvents).all(),
+        refusalsKept: fs.existsSync(path.join(home, 'session-relay', 'home-refusals.json')),
+      };
     } finally {
       resetAuditTrail();
     }
@@ -94,7 +101,7 @@ export async function auditAfterRefusal(): Promise<(typeof auditEvents.$inferSel
 /** Run `body` over a throwaway data folder set up as {@link dialsWith} says. */
 async function inWorld<T>(
   facts: GateFact | readonly GateFact[],
-  body: (db: Db) => T | Promise<T>
+  body: (db: Db, home: string) => T | Promise<T>
 ): Promise<T> {
   const off = new Set<GateFact>(typeof facts === 'string' ? [facts] : facts);
   const fact = (name: GateFact): boolean => off.has(name);
@@ -131,7 +138,7 @@ async function inWorld<T>(
       fact('paused pin')
     );
     await writeRelayPin(pin, home);
-    return await body(db);
+    return await body(db, home);
   } finally {
     setPersonGate(undefined);
     vi.unstubAllEnvs();

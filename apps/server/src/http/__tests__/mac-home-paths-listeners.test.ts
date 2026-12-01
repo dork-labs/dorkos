@@ -22,6 +22,8 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import { attachUpgradeRouter } from '../../services/core/streams/upgrade-router.js';
 import { macHomePathsUpgradeRoute } from '../../routes/mac-home-paths.js';
+import { durableStreamRoutes } from '../../routes/stream-sockets.js';
+import { terminalUpgradeRoute } from '../../services/terminal/index.js';
 import { upgradeGuards } from '../../startup/upgrade-guards.js';
 import { env } from '../../env.js';
 import { frontDoorListener } from '../front-door.js';
@@ -63,9 +65,16 @@ beforeAll(async () => {
     app(req, res);
   });
   server.prependListener('upgrade', mark);
+  // The routes `index.ts` registers, in its order: an earlier one that came to
+  // claim a Mac path would win here as it would in production.
   attachUpgradeRouter(
     server,
-    [hubRelayComputerRoute(), macHomePathsUpgradeRoute()],
+    [
+      ...durableStreamRoutes,
+      terminalUpgradeRoute({} as never),
+      hubRelayComputerRoute(),
+      macHomePathsUpgradeRoute(),
+    ],
     admission,
     upgradeGuards
   );

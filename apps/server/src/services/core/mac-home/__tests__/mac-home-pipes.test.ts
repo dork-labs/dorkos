@@ -9,6 +9,7 @@
  * far port is its own.
  */
 import { randomBytes } from 'node:crypto';
+import net from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RELAY_MAC_LINK_PATH, type RelayLinkRequestV2 } from '@dorkos/shared/wire/link';
 import { readLinkedComputers, relaySecretHash } from '../../hub-relay/computer-store.js';
@@ -316,6 +317,29 @@ describe('the front door stays the owner’s (M3)', () => {
       port: 0,
     });
     expect(again.port).toBe(first.port);
+  });
+
+  it('leaves a pipe down, its port kept, when another holds that port at a restart', async () => {
+    rig = await macHomeRig();
+    const held = await rig.home.openPipe({
+      pipeId: 'forward-p',
+      via: 'ssh-forward',
+      farOrigin: 'http://127.0.0.1:41999',
+      port: 0,
+    });
+    await rig.sshPipe('forward-q');
+    await rig.close();
+    const squatter = net.createServer();
+    await new Promise<void>((resolve) => squatter.listen(held.port, '127.0.0.1', resolve));
+    try {
+      rig = await macHomeRig(rig.dorkHome);
+      // It fails closed: down, never moved to another port; the other pipe is up.
+      expect(rig.home.listener('forward-p')).toBeNull();
+      expect(rig.home.listener('forward-q')).not.toBeNull();
+      expect(readPipes(rig.dorkHome).find((p) => p.pipeId === 'forward-p')?.port).toBe(held.port);
+    } finally {
+      await new Promise<void>((resolve) => squatter.close(() => resolve()));
+    }
   });
 
   it('closes every pipe and its port at a clean stop', async () => {

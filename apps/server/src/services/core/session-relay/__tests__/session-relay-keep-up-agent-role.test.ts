@@ -34,7 +34,8 @@ describe('an agent computer with no owner of its own', () => {
   });
 
   it('writes its refusal run for whoever runs the machine, with no owner to read it there', async () => {
-    const events = await auditAfterRefusal();
+    const { events, refusalsKept } = await auditAfterRefusal();
+    expect(refusalsKept).toBe(true);
     expect(events).toMatchObject([
       { action: 'relay.home.refused', error: 'unrecognised', visibility: 'admins' },
     ]);

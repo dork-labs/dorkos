@@ -23,9 +23,11 @@ import {
   farComputer,
   macHomeRig,
   raw,
+  tempFolder,
   upgradeStatus,
   type MacHomeRig,
 } from './mac-home-rig.js';
+import { env } from '../../../../env.js';
 
 let rig: MacHomeRig;
 afterEach(async () => {
@@ -147,6 +149,20 @@ describe('a Mac home’s key (G2, G3)', () => {
     const after = rig.store.get(record!.id)!;
     expect(after.events.filter((event) => event.code === 'home-key-lost')).toHaveLength(1);
     await again.close();
+  });
+
+  it('is started only on a person’s own computer, never on a hub or an agent computer', async () => {
+    const { startMacHome, stopMacHome } = await import('../../../../startup/mac-home/mac-home.js');
+    const { macHome } = await import('../index.js');
+    for (const role of ['agent-computer', 'hub'] as const) {
+      env.DORKOS_SERVER_ROLE = role;
+      const dorkHome = tempFolder('mac-home-role-');
+      await startMacHome(dorkHome);
+      expect(macHome(), role).toBeNull();
+      expect(fs.existsSync(keyFile(dorkHome)), role).toBe(false);
+    }
+    env.DORKOS_SERVER_ROLE = 'computer';
+    await stopMacHome();
   });
 
   it('serves nothing while the key file is there and cannot be read', async () => {

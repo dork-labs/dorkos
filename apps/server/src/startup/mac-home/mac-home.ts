@@ -38,6 +38,7 @@ import {
 import { configManager } from '../../services/core/config-manager.js';
 import { linkWithRecord, recordRefusal } from '../../routes/hub-link.js';
 import { logger } from '../../lib/logger.js';
+import { currentServerRole } from '../../lib/server-role.js';
 
 /** Whether `remoteComputers.enabled` is on, read on every call. */
 export function remoteComputersOn(): boolean {
@@ -141,6 +142,9 @@ export function watchRemoteComputersSwitch(
  * @param dorkHome - The data folder.
  */
 export async function startMacHome(dorkHome: string): Promise<void> {
+  // The one place that decides which role is a Mac home: a hub serves its own
+  // routes, and an agent computer is never a home, whatever its caller asks.
+  if (currentServerRole() !== 'computer') return;
   const home = composeMacHome(dorkHome);
   setMacHome(home);
   await home.start();
