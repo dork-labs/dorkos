@@ -14009,6 +14009,10 @@ export interface components {
              * @enum {string}
              */
             turnCut?: "restart" | "stopped";
+            /** @description Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good. */
+            handedOff?: {
+                sessionId: string;
+            };
             /**
              * @description Set on an agent's scripted greeting DorkOS wrote for it, such as DorkBot's first-run welcome in #team. It woke nobody, and it stays in the app: a chat bridge never delivers it.
              * @enum {string}

@@ -15598,6 +15598,18 @@
             ],
             "description": "Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see."
           },
+          "handedOff": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "description": "Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good."
+          },
           "greeting": {
             "type": "string",
             "enum": [
