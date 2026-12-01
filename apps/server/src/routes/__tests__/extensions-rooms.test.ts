@@ -55,7 +55,7 @@ import { agents, auditEvents, roomEntries, type Db } from '@dorkos/db';
 import { and, eq } from 'drizzle-orm';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { scriptedRunner } from '../../services/rooms/__tests__/room-test-harness.js';
+import { scriptedRunner, viewerOf } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   createRoomSubsystem,
   setRoomService,
@@ -114,8 +114,8 @@ function registerAgent(name: string, projectPath: string): void {
 }
 
 /** Every reply in the thread, as stored. */
-function storedReplies(thread = rootId, room = roomId) {
-  return service.readHistory(room, personId, { limit: 200, threadRootEntryId: thread });
+function storedReplies(thread = rootId, room = roomId, viewer = viewerOf(service, personId)) {
+  return service.readHistory(room, viewer, { limit: 200, threadRootEntryId: thread });
 }
 
 /** Let the mini app use these rooms. */

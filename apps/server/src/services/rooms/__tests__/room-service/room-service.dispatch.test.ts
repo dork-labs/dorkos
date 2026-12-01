@@ -92,7 +92,7 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
     // Bo answered inside the thread rather than beside it, which is what makes
     // the hop above a real one and not a message that escaped to the top level.
     const bosAnswer = harness.service
-      .listEntries(room.id, harness.human, { limit: 50 })
+      .listEntries(room.id, harness.viewer, { limit: 50 })
       .find((entry) => entry.authorId === boId && entry.kind === 'post');
     expect(bosAnswer?.threadRootEntryId).toBe(root.id);
     expect([...harness.service.turnsByAuthorInCascade(room.id, root.id).keys()].sort()).toEqual(
@@ -129,7 +129,7 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
     await harness.service.triggersIdle();
     expect(
       harness.service
-        .listEntries(room.id, harness.human, { limit: 50 })
+        .listEntries(room.id, harness.viewer, { limit: 50 })
         .filter((e) => e.kind === 'notice')
     ).toEqual([]);
 
@@ -141,7 +141,7 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
     await harness.service.triggersIdle();
 
     const notices = harness.service
-      .listEntries(room.id, harness.human, { limit: 50 })
+      .listEntries(room.id, harness.viewer, { limit: 50 })
       .filter((entry) => entry.kind === 'notice');
     expect(notices).toHaveLength(1);
     expect(notices[0].body.notice).toBe('budget_reached');
@@ -151,7 +151,7 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
     // Ana really was the agent that would have run, so this is a refusal and not
     // an empty room writing a notice about nobody.
     expect(
-      harness.service.getRoom(room.id, harness.human)?.members.map((m) => m.authorId)
+      harness.service.getRoom(room.id, harness.viewer)?.members.map((m) => m.authorId)
     ).toContain(anaId);
   });
 });
@@ -212,7 +212,7 @@ describe('RoomService — a thread reply is an addressing act', () => {
     // And her answer is in the thread, not loose in the room. An answer that
     // surfaced in the channel would move the conversation out from under the
     // aside it belongs to — the thing threads exist to prevent.
-    const log = harness.service.listEntries(room.id, harness.human, { limit: 50 });
+    const log = harness.service.listEntries(room.id, harness.viewer, { limit: 50 });
     const answer = log.find((entry) => entry.authorId === ana);
     expect(answer?.body.text).toBe('the cache is cold');
     expect(answer?.threadRootEntryId).toBe(root.id);
@@ -301,14 +301,14 @@ describe('RoomService — a committed post never fails because dispatching from 
     // The message is committed and returned, not a 500.
     expect(entry.body.text).toBe('@ana @bo can you both look?');
     expect(
-      harness.service.listEntries(harness.roomId, harness.human, { limit: 10 })
+      harness.service.listEntries(harness.roomId, harness.viewer, { limit: 10 })
     ).toContainEqual(expect.objectContaining({ id: entry.id }));
     // One agent lost its turn; the other kept it.
     expect(harness.runner.turns).toHaveLength(1);
     // And nothing is left saying somebody is working. A claim taken for a target
     // that never ran would be re-stated every ten seconds forever, which is the
     // one stale indicator a client's TTL cannot heal.
-    expect(harness.service.listRooms(harness.human)[0].working).toBe(0);
+    expect(harness.service.listRooms(harness.viewer)[0].working).toBe(0);
   });
 
   it('keeps the message when trigger selection throws outright', async () => {
@@ -327,10 +327,10 @@ describe('RoomService — a committed post never fails because dispatching from 
     provenance.mockRestore();
 
     expect(
-      harness.service.listEntries(harness.roomId, harness.human, { limit: 10 })
+      harness.service.listEntries(harness.roomId, harness.viewer, { limit: 10 })
     ).toContainEqual(expect.objectContaining({ id: entry.id }));
     expect(harness.runner.turns).toHaveLength(0);
-    expect(harness.service.listRooms(harness.human)[0].working).toBe(0);
+    expect(harness.service.listRooms(harness.viewer)[0].working).toBe(0);
   });
 });
 

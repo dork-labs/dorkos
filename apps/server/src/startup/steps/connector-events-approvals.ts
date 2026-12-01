@@ -34,6 +34,7 @@ import {
 } from '../../services/core/approvals/computer-asks/index.js';
 import { DocChannelMetrics } from '../../services/observability/doc-channel-metrics.js';
 import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
+import { roomAuthorFacts, roomWorkSpace } from '../../services/rooms/service/room-author-facts.js';
 import { resolveCaller } from '../../routes/room-caller.js';
 import { DocChannelLiveBuffer } from '../../services/canvas/doc-channel/streams/live-buffer.js';
 import { subscribeCommittedDocEvents } from '../../services/canvas/doc-channel/committed-events.js';
@@ -174,6 +175,7 @@ export async function wireConnectorEventsAndApprovals(
     db,
     documents: canvasDocuments,
     rooms: roomService,
+    roomViewerFacts: { authorFacts: roomAuthorFacts, workSpace: roomWorkSpace },
     roomStore,
     roomRepos: roomRepoStore,
     approvals: approvalService,

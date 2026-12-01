@@ -161,7 +161,7 @@ describe('session adoption against real sessions.json + TranscriptReader (§7.3)
 
   function agentAuthorId(roomId: string): string {
     return harness.service
-      .getRoom(roomId, harness.human)!
+      .getRoom(roomId, harness.viewer)!
       .members.find((m) => m.author.kind === 'agent')!.authorId;
   }
 

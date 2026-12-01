@@ -223,7 +223,7 @@ describe('a room turn’s canvas commands', () => {
   }
 
   /** The room's log, oldest first. */
-  const log = () => harness.service.listEntries(room.id, harness.human, { limit: 100 });
+  const log = () => harness.service.listEntries(room.id, harness.viewer, { limit: 100 });
 
   it('carries the room, the member and one turn id into the runtime', async () => {
     turnBehaviour = (opts) => {

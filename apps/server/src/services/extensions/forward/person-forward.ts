@@ -52,6 +52,7 @@ import crypto from 'node:crypto';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
 import { defuseReplyMarkdown } from './reply-markdown.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { AuthorRecord } from '../../rooms/index.js';
 import type { PersonPostBound } from '../../rooms/messages/room-entry-writer.js';
 
@@ -135,7 +136,7 @@ export interface PersonForwardDeps {
           unverifiedAgent: boolean,
           bound?: PersonPostBound
         ): RoomEntry;
-        readEntry(roomId: string, viewerAuthorId: string, entryId: string): RoomEntry | null;
+        readEntry(roomId: string, viewer: RoomViewer, entryId: string): RoomEntry | null;
         entriesAfter(roomId: string, afterSeq: number): RoomEntry[];
       }
     | undefined;
@@ -412,7 +413,7 @@ export class PersonForwards {
    * @throws {PersonForwardError} `not_found` when it is not this mini app's
    *   forward in the Direct chat of an agent on its list.
    */
-  replies(extensionId: string, viewer: AuthorRecord, forwardId: string): ForwardReply[] {
+  replies(extensionId: string, viewer: RoomViewer, forwardId: string): ForwardReply[] {
     const rooms = this.deps.rooms();
     if (!rooms) throw new PersonForwardError('unavailable', 'Rooms aren’t running. Try again.');
     for (const id of forwardAgentsOf(extensionId)) {
@@ -422,7 +423,7 @@ export class PersonForwards {
       } catch {
         continue;
       }
-      const forward = rooms.readEntry(agent.roomId, viewer.id, forwardId);
+      const forward = rooms.readEntry(agent.roomId, viewer, forwardId);
       if (!forward || forward.body.via?.extensionId !== extensionId) continue;
       return rooms
         .entriesAfter(agent.roomId, forward.seq)
@@ -452,11 +453,13 @@ export class PersonForwards {
    *
    * @param extensionId - The mini app.
    * @param viewer - The person.
+   * @param seen - The person's room viewer, made by the route.
    * @param forwardIds - The ids to look up.
    */
   stamps(
     extensionId: string,
     viewer: AuthorRecord,
+    seen: RoomViewer,
     forwardIds: readonly string[]
   ): Record<string, ForwardStamp> {
     const rooms = this.deps.rooms();
@@ -471,7 +474,7 @@ export class PersonForwards {
         continue;
       }
       for (const id of wanted) {
-        const entry = rooms.readEntry(agent.roomId, viewer.id, id);
+        const entry = rooms.readEntry(agent.roomId, seen, id);
         if (!entry || entry.authorId !== viewer.id) continue;
         if (entry.body.via?.extensionId !== extensionId) continue;
         out[id] = {

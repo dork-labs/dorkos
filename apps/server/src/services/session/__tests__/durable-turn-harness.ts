@@ -51,6 +51,7 @@ import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { createRoomSubsystem, setRoomService } from '../../rooms/index.js';
 import { directRoomRunner, directRoomTurnLine } from '../../rooms/__tests__/room-door.fixture.js';
 import type { RoomTurnRequest, RoomTurnRunner } from '../../rooms/room-trigger.js';
+import { viewerOf } from '../../rooms/__tests__/room-viewers.js';
 
 /**
  * Run one complete turn of `runtime` through a persistence-enabled projector
@@ -753,7 +754,7 @@ export async function driveRoomCanvasTurn(
     const turnsDispatchedByTheCanvasChange = dispatched.length;
     const canvas = subsystem.service.canvas.list(room.id);
     const canvasEntries = subsystem.service
-      .listEntries(room.id, human, { limit: 200 })
+      .listEntries(room.id, viewerOf(subsystem.service, human), { limit: 200 })
       .filter((entry) => entry.body.canvas !== undefined).length;
 
     // Now ask the SECOND member something, so the room describes ITS next turn

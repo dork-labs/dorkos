@@ -15,7 +15,7 @@ import {
   resetSessionVisibility,
   type SessionVisibility,
 } from '../../../audit/session-visibility.js';
-import { callerAuthor } from '../../../rooms/service/room-caller-author.js';
+import { callerViewer } from '../../../rooms/service/room-caller-author.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -121,8 +121,8 @@ describe('the live link lookups', () => {
       // one rung is answered with the operator author it would give.
       roomCaller: (ctx) =>
         ctx.identity || ctx.agentIdentityPresented || ctx.sessionId !== undefined
-          ? callerAuthor(harness.service, ctx)
-          : harness.authors.getById(harness.human)!,
+          ? callerViewer(harness.service, ctx)
+          : { author: harness.authors.getById(harness.human)!, viewer: harness.viewer },
       chatExists: async (id) => CHATS_HERE.has(id),
       agents: { get: (id) => (id === SCOUT ? { id } : undefined) },
     });

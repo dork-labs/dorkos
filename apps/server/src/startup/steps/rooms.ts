@@ -1,6 +1,9 @@
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
 import { getRunRecord, setRoomSlotSeat } from '../../services/runs/index.js';
 import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
+import { authorRoomViewer } from '../../services/core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from '../../services/rooms/service/room-author-facts.js';
+import { roomWorkSpace } from '../../services/rooms/service/room-work-space.js';
 /**
  * Rooms: read state, the rooms graph, remote community mirrors and
  * subscriptions, room files and worktrees, session binding repair, and the
@@ -334,7 +337,12 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     mutex: roomRepoMutex,
     queueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
     enabled: () => readRoomRepoConfig().enabled,
-    getRoom: (roomId, viewerAuthorId) => roomService.getRoom(roomId, viewerAuthorId),
+    // G8a PR 4: the repo service takes the caller's viewer, and this hands it on.
+    getRoom: (roomId, viewerAuthorId) =>
+      roomService.getRoom(
+        roomId,
+        authorRoomViewer(roomAuthorFactsById(roomAuthors, viewerAuthorId), roomWorkSpace())
+      ),
     isOwnerAuthor: (authorId) => roomAuthors.isOwner(authorId, readOwnerAccount()?.id ?? null),
     getAuthor: (authorId) => roomAuthors.getById(authorId),
     // The person's own name from their profile, which is the only place a
@@ -461,7 +469,12 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     mutex: roomRepoMutex,
     enabled: () => readRoomRepoConfig().enabled,
     mergeQueueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
-    requireMembership: (roomId, authorId) => roomService.requireMembership(roomId, authorId),
+    // G8a PR 4: the merge service takes the caller's viewer, and this hands it on.
+    requireMembership: (roomId, authorId) =>
+      roomService.requireMembership(
+        roomId,
+        authorRoomViewer(roomAuthorFactsById(roomAuthors, authorId), roomWorkSpace())
+      ),
     listAgentMembers: (roomId) => roomService.listAgentMembers(roomId),
     listStrandedWorktrees: (roomId) => roomRepoService.listStrandedWorktrees(roomId),
     announce: (roomId, input) => roomService.postMergeEvent(roomId, input),

@@ -11,7 +11,11 @@ import {
 import { DocChannelService } from '../service.js';
 import { DocChannelStore } from '../store.js';
 import { FROM, harness, seedAuthority } from './lifecycle-fixtures.js';
-import { createRoomHarness, agentLookupFor } from '../../../rooms/__tests__/room-test-harness.js';
+import {
+  createRoomHarness,
+  agentLookupFor,
+  viewerOf,
+} from '../../../rooms/__tests__/room-test-harness.js';
 
 const connections: Db[] = [];
 afterEach(() => {
@@ -251,7 +255,7 @@ describe('current real room membership', () => {
               ? rooms.authors.resolveAgent(principal.agentPath, 'One').id
               : 'stranger';
         try {
-          return rooms.service.requireMembership(id, author);
+          return rooms.service.requireMembership(id, viewerOf(rooms.service, author));
         } catch {
           return undefined;
         }

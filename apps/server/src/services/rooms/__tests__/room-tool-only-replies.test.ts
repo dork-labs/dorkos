@@ -44,7 +44,7 @@ describe('a room turn that speaks only through the tool', () => {
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
   let ana: string;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   /** Every event this room's stream carried, entries and signals alike. */
   let published: RoomEvent[];
 
@@ -54,7 +54,7 @@ describe('a room turn that speaks only through the tool', () => {
    * @param scripted - The runner standing in for the turn machinery.
    */
   function open(scripted: ScriptedTurnRunner): void {
-    ({ service, authors, store, runner, human } = createRoomHarness({
+    ({ service, authors, store, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scripted,
     }));
@@ -85,7 +85,7 @@ describe('a room turn that speaks only through the tool', () => {
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   /** Posts by one author. */
@@ -232,7 +232,7 @@ describe('a room turn that speaks only through the tool', () => {
       open(outcomeRunner(() => ({ text: null })));
       await seedAndSettle('the deploy finished');
 
-      expect(service.getRoom(room.id, human)?.workingAgents ?? []).toHaveLength(0);
+      expect(service.getRoom(room.id, viewer)?.workingAgents ?? []).toHaveLength(0);
     });
   });
 
@@ -302,7 +302,7 @@ describe('a room turn that speaks only through the tool', () => {
   describe('AC 8 — a direct message is an ordinary room for the posting tool', () => {
     /** Open a DM between the owner and Ana. */
     function openDm(scripted: ScriptedTurnRunner): RoomWithRoster {
-      ({ service, authors, store, runner, human } = createRoomHarness({
+      ({ service, authors, store, runner, human, viewer } = createRoomHarness({
         agents,
         runner: scripted,
       }));
@@ -326,7 +326,7 @@ describe('a room turn that speaks only through the tool', () => {
       await service.triggersIdle();
 
       const said = service
-        .listEntries(dm.id, human, { limit: 50 })
+        .listEntries(dm.id, viewer, { limit: 50 })
         .filter((entry) => entry.kind === 'post' && entry.authorId === ana);
       expect(said).toHaveLength(1);
       expect(said[0].body.text).toBe('answering in the DM');
@@ -356,7 +356,7 @@ describe('a room turn that speaks only through the tool', () => {
         });
         return { text: null };
       });
-      ({ service, authors, store, runner, human } = createRoomHarness({
+      ({ service, authors, store, runner, human, viewer } = createRoomHarness({
         agents,
         runner: scripted,
       }));
@@ -666,7 +666,7 @@ describe('a room turn that speaks only through the tool', () => {
       // Nothing landed anywhere: not in the room she aimed at, not in her own.
       expect(postsBy(ana)).toHaveLength(0);
       expect(
-        service.listEntries(elsewhere, human, { limit: 50 }).filter((e) => e.kind === 'post')
+        service.listEntries(elsewhere, viewer, { limit: 50 }).filter((e) => e.kind === 'post')
       ).toHaveLength(0);
       // And the room she was asked in still said something. That is the property.
       expect(notices().map((entry) => entry.body.notice)).toEqual(['agent_declined']);
@@ -728,7 +728,7 @@ describe('a room turn that speaks only through the tool', () => {
       // out no provenance, so the post is stamped under its OWN root at the
       // ceiling — spent on arrival. Bo is `always` here, so a post at depth 0
       // would have woken it.
-      ({ service, authors, store, runner, human } = createRoomHarness({
+      ({ service, authors, store, runner, human, viewer } = createRoomHarness({
         agents,
         runner: outcomeRunner((request) => {
           service.postFromTool(request.room.id, {
@@ -765,13 +765,13 @@ describe('a room turn that speaks only through the tool', () => {
       await service.triggersIdle();
 
       const offer = service
-        .listEntries(room.id, human, { limit: 200 })
+        .listEntries(room.id, viewer, { limit: 200 })
         .find((entry) => entry.body.text === 'want me to open the PR?');
       expect(offer?.cascadeRoot).toBe(offer?.id);
       // Exactly one turn ran — the offer's own — and Bo said nothing about it.
       expect(runner.turns).toHaveLength(1);
       expect(
-        service.listEntries(room.id, human, { limit: 200 }).filter((e) => e.authorId === bo)
+        service.listEntries(room.id, viewer, { limit: 200 }).filter((e) => e.authorId === bo)
       ).toEqual([]);
     });
   });

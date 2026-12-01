@@ -183,12 +183,12 @@ export function open(setup: Setup) {
   }
   const notices = () =>
     harness.service
-      .listEntries(room.id, harness.human, { limit: 200 })
+      .listEntries(room.id, harness.viewer, { limit: 200 })
       .filter((e) => e.kind === 'notice')
       .map((e) => ({ text: e.body.text, notice: e.body.notice }));
   const posts = (text: string) =>
     harness.service
-      .listEntries(room.id, harness.human, { limit: 200 })
+      .listEntries(room.id, harness.viewer, { limit: 200 })
       .filter((e) => e.kind !== 'notice' && e.body.text === text);
   return { harness, room, ana, bo, runner, activity, settings, notices, posts };
 }

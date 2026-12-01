@@ -128,7 +128,7 @@ router.get('/:id/files', (c) =>
     const viewer = caller();
     const query = parseOrRefuse(c, RoomFilesQuerySchema, readQuery(c));
     if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), viewer.id);
+    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
     return c.json(await getRoomFilesService().list(c.req.param('id'), query.path));
   })
 );
@@ -183,7 +183,7 @@ router.get('/:id/files/content', (c) =>
     const viewer = caller();
     const query = parseOrRefuse(c, RoomFileContentQuerySchema, readQuery(c));
     if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), viewer.id);
+    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
     return c.json(await getRoomFilesService().read(c.req.param('id'), query.path));
   })
 );
@@ -205,7 +205,7 @@ router.get('/:id/files/raw', (c) =>
     const viewer = caller();
     const query = parseOrRefuse(c, RoomFileContentQuerySchema, readQuery(c));
     if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), viewer.id);
+    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
     const image = await getRoomFilesService().readImage(c.req.param('id'), query.path);
     return c.body(new Uint8Array(image.bytes), 200, {
       'Content-Type': image.contentType,
@@ -504,7 +504,7 @@ router.post('/:id/files/from-attachment', (c) =>
       if (
         !row ||
         row.entryId === null ||
-        !getRoomService().canReadAttachment(roomId, viewer.id, row)
+        !getRoomService().canReadAttachment(roomId, caller.viewer(), row)
       ) {
         return notFound();
       }

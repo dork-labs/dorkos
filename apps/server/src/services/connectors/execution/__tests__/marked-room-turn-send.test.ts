@@ -97,7 +97,7 @@ describe("a room turn's Gmail send, through the real room intake and the real co
   let approvals: ApprovalService;
   let connectorsRegistry: CapabilityRegistry;
   let service: RoomService;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   /** The turns the room started, newest last. */
   let seen: RoomTurnRequest[];
   /** What Ana does when a turn wakes her in THIS test's rooms: relay into a room, or nothing. */
@@ -219,7 +219,7 @@ describe("a room turn's Gmail send, through the real room intake and the real co
       }
       return { text: null };
     });
-    ({ service, human } = createRoomHarness({ agents, runner }));
+    ({ service, human, viewer } = createRoomHarness({ agents, runner }));
     rooms.service = service;
   });
 
@@ -357,7 +357,7 @@ describe("a room turn's Gmail send, through the real room intake and the real co
       { marks: MINI_APP_REPLY_MARKS }
     );
     await settleUntil(
-      () => service.readHistory(team.id, human, { limit: 10 }).length >= 1,
+      () => service.readHistory(team.id, viewer, { limit: 10 }).length >= 1,
       'Ana posted the summary'
     );
     service.post(team.id, { authorId: human, text: ASK });

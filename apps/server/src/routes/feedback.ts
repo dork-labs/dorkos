@@ -52,7 +52,8 @@ import {
 import { resolveDorkHome } from '../lib/dork-home.js';
 import { logger, logError } from '../lib/logger.js';
 import { SERVER_VERSION } from '../lib/version.js';
-import { resolveCaller } from './room-caller.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 
 const router = new Hono<ApiEnv>();
@@ -115,9 +116,9 @@ async function withServerLogExcerpt(submission: FeedbackSubmission): Promise<Fee
  *
  * @param c - The request context.
  */
-function reporterAuthorId(c: Context<ApiEnv>): string | undefined {
+function reporterViewer(c: Context<ApiEnv>): RoomViewer | undefined {
   try {
-    return resolveCaller(honoRequestFacts(c), 'read').id;
+    return resolveCallerViewer(honoRequestFacts(c), 'read').viewer();
   } catch {
     return undefined;
   }
@@ -135,7 +136,7 @@ async function roomExcerptFor(
   roomId: string,
   throughSeq?: number
 ): Promise<RoomTranscriptExcerpt | undefined> {
-  const viewer = reporterAuthorId(c);
+  const viewer = reporterViewer(c);
   return viewer ? getRoomTranscriptExcerpt(roomId, viewer, throughSeq) : undefined;
 }
 

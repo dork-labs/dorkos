@@ -196,7 +196,7 @@ describe('event destination receipts', () => {
   it('commits room notice and source completion together, without waking an always-on roster', async () => {
     const f = await fixture();
     expect(await f.worker.recover(new AbortController().signal)).toBe(1);
-    const entries = f.service.listEntries(f.room.id, f.human, { limit: 100 });
+    const entries = f.service.listEntries(f.room.id, f.viewer, { limit: 100 });
     const notice = entries.find((entry) => entry.body.text.includes('private notification'))!;
     expect(notice).toMatchObject({
       kind: 'notice',
@@ -223,7 +223,7 @@ describe('event destination receipts', () => {
     expect(await f.worker.recover(new AbortController().signal, 1)).toBe(1);
     expect(
       f.service
-        .listEntries(f.room.id, f.human, { limit: 100 })
+        .listEntries(f.room.id, f.viewer, { limit: 100 })
         .some((entry) => entry.body.text.includes('private notification'))
     ).toBe(false);
     expect(f.db.select().from(connectorEventInbox).get()).toMatchObject({
@@ -247,7 +247,7 @@ describe('event destination receipts', () => {
     await f.worker.recover(new AbortController().signal);
     expect(
       f.service
-        .listEntries(f.room.id, f.human, { limit: 100 })
+        .listEntries(f.room.id, f.viewer, { limit: 100 })
         .some((entry) => entry.body.text.includes('private notification'))
     ).toBe(false);
     expect(f.runner.turns).toHaveLength(0);

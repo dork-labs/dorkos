@@ -113,7 +113,7 @@ function channel(harness: RoomHarness, slug: string, agentPaths: string[]): Room
     { kind: 'channel', slug, title: `#${slug}`, members: [], agentPaths },
     harness.human
   );
-  return harness.service.getRoom(room.id, harness.human)!;
+  return harness.service.getRoom(room.id, harness.viewer)!;
 }
 
 function dm(harness: RoomHarness, agentPaths: string[]): RoomWithRoster {
@@ -121,11 +121,11 @@ function dm(harness: RoomHarness, agentPaths: string[]): RoomWithRoster {
     { kind: 'dm', title: 'DM', members: [], agentPaths },
     harness.human
   );
-  return harness.service.getRoom(room.id, harness.human)!;
+  return harness.service.getRoom(room.id, harness.viewer)!;
 }
 
 function read(harness: RoomHarness, roomId: string): RoomWithRoster {
-  return harness.service.getRoom(roomId, harness.human)!;
+  return harness.service.getRoom(roomId, harness.viewer)!;
 }
 
 function memberIds(room: RoomWithRoster): string[] {
@@ -203,7 +203,7 @@ describe('unregistering an agent cascades into its rooms', () => {
     mesh.unregister('ULID_ANA', ANA_PATH);
 
     const after = read(harness, general.id);
-    const entries = harness.service.listEntries(general.id, harness.human, { limit: 50 });
+    const entries = harness.service.listEntries(general.id, harness.viewer, { limit: 50 });
     expect(entries.find((entry) => entry.id === said.id)?.authorId).toBe(ana.id);
     expect(after.formerAuthors).toEqual([
       {

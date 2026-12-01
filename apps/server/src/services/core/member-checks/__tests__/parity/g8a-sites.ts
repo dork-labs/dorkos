@@ -18,6 +18,7 @@ import type { Refusal } from './g7-answers.js';
 import { routeMemberMay } from './g7-sites.js';
 import type { Door } from './g8a-answers.js';
 import { enterPosture, type ParityWorld } from './posture.js';
+import { viewerOf } from '../../../../rooms/__tests__/room-viewers.js';
 
 /** The door: a route reading (`resolveCaller`), or a capability (`callerAuthor`). */
 export type G8aDoor = 'route' | 'capability';
@@ -68,10 +69,10 @@ export function todayG8a(world: ParityWorld, cell: ParityCell, door: G8aDoor): D
   return refusing(() => {
     const { service, author, mirror } = enterG8a(world, cell, door);
     const { visibility } = (service as unknown as { parts: { visibility: RoomVisibility } }).parts;
-    const ids = () => service.listRooms(author.id).map((room) => room.id);
+    const ids = () => service.listRooms(viewerOf(service, author.id)).map((room) => room.id);
     const listed = () => G8A_ROOMS.map((id) => ids().includes(id));
     const scope = () => {
-      const asked = service.searchScope(author.id);
+      const asked = service.searchScope(viewerOf(service, author.id));
       return asked === 'all' ? asked : Object.fromEntries(asked);
     };
     const before = [listed(), scope()] as const;

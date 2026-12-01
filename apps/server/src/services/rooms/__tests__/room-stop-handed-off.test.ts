@@ -68,7 +68,7 @@ function handedOff(
 
 function haltedLine(w: ReturnType<typeof open>) {
   return w.h.service
-    .listEntries(w.room.id, w.h.human, { limit: 50 })
+    .listEntries(w.room.id, w.h.viewer, { limit: 50 })
     .find((entry) => entry.kind === 'notice' && entry.body.notice === 'halted')!.body;
 }
 

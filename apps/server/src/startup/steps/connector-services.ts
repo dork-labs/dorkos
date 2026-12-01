@@ -1,4 +1,6 @@
 import { HandoffTerminalSource } from '../../services/rooms/handoff/handoff-terminal-source.js';
+import { authorRoomViewer } from '../../services/core/member-checks/member-gate.js';
+import { roomAuthorFactsById, roomWorkSpace } from '../../services/rooms/index.js';
 import { HandoffOutboxStore } from '../../services/rooms/handoff/outbox/handoff-outbox-store.js';
 /**
  * The connector services built on the registered providers: sign-in refresh,
@@ -266,7 +268,12 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
       if (!connectorOwnsAgent(owner, agentId)) return false;
       if (destination.kind === 'agent') return destination.id === agentId;
       if (destination.kind === 'room') {
-        const room = roomService.getRoom(destination.id, resolveOperatorAuthorId());
+        // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+        const viewer = authorRoomViewer(
+          roomAuthorFactsById(roomService.authorRegistry, resolveOperatorAuthorId()),
+          roomWorkSpace()
+        );
+        const room = roomService.getRoom(destination.id, viewer);
         const agentPath = refs.meshCore?.getProjectPath(agentId);
         return Boolean(
           room &&

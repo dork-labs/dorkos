@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIGNED_OUT_REASON } from '../../../core/usage/account-ranking.js';
 import { open, SOON } from './reseat-in-room.fixtures.js';
+import { viewerOf } from '../../__tests__/room-viewers.js';
 
 describe('a seat whose account runs out', () => {
   it('moves to the account with room and answers the same message on the new seat', async () => {
@@ -310,12 +311,14 @@ describe('by hand (rooms.reseat)', () => {
     await expect(w.harness.service.reseatAgent(w.room.id, w.ana, w.ana)).rejects.toMatchObject({
       code: 'PEOPLE_ONLY',
     });
-    await expect(w.harness.service.reseatOptions(w.room.id, w.ana, w.ana)).rejects.toMatchObject({
+    await expect(
+      w.harness.service.reseatOptions(w.room.id, w.ana, viewerOf(w.harness.service, w.ana))
+    ).rejects.toMatchObject({
       code: 'PEOPLE_ONLY',
     });
     expect(w.notices()).toEqual([]);
     // A person names no mark and is unchanged.
-    expect((await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human)).seated).toBe(
+    expect((await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer)).seated).toBe(
       true
     );
   });
@@ -326,12 +329,19 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const mine = await w.harness.service.reseatOptions(w.room.id, w.ana, w.ana, {
-      markedTurn: false,
-    });
+    const mine = await w.harness.service.reseatOptions(
+      w.room.id,
+      w.ana,
+      viewerOf(w.harness.service, w.ana),
+      {
+        markedTurn: false,
+      }
+    );
     expect(mine.accounts.map((a) => a.id)).toEqual(['claude3']);
     await expect(
-      w.harness.service.reseatOptions(w.room.id, w.ana, w.ana, { markedTurn: true })
+      w.harness.service.reseatOptions(w.room.id, w.ana, viewerOf(w.harness.service, w.ana), {
+        markedTurn: true,
+      })
     ).rejects.toMatchObject({ code: 'PEOPLE_ONLY' });
   });
 
@@ -364,7 +374,7 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human);
+    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer);
     expect(options.seated).toBe(true);
     expect(options.current).toEqual({ id: 'claude4', label: 'Claude4' });
     expect(options.accounts.map((a) => [a.id, a.eligible, a.reason])).toEqual([
@@ -380,7 +390,7 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human);
+    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer);
     expect(options.accounts).toEqual([
       expect.objectContaining({
         id: 'claude3',
@@ -415,7 +425,7 @@ describe('by hand (rooms.reseat)', () => {
 
   it('says the agent has no seat yet when it has not answered in the room', async () => {
     const w = open({ accounts: [{ id: 'claude4' }, { id: 'claude3' }], turn: () => 'answer' });
-    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human);
+    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer);
     expect(options).toEqual({ current: null, accounts: [], seated: false });
   });
 });

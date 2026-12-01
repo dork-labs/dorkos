@@ -68,7 +68,7 @@ function open(
   const ana = h.authors.resolveAgent(ANA.home, 'ana').id;
   const lines = () =>
     h.service
-      .listEntries(room.id, h.human, { limit: 200 })
+      .listEntries(room.id, h.viewer, { limit: 200 })
       .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === ana)
       .map((entry) => {
         return entry.body.notice ?? 'unknown';
@@ -253,7 +253,7 @@ describe('the parity table, through the real turn port (T10a)', () => {
     }
     expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
     const answers = next.h.service
-      .listEntries(w.room.id, w.h.human, { limit: 200 })
+      .listEntries(w.room.id, w.h.viewer, { limit: 200 })
       .filter((entry) => entry.authorId === w.ana && entry.kind === 'post');
     expect(answers).toHaveLength(1);
     expect(next.lines()).toEqual([]);

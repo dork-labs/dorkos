@@ -223,7 +223,7 @@ describe('every @name in the room-context block reaches the member it names', ()
     service.updateRoom(created.id, harness.human, { leadAuthorId: null });
     // A channel seeds `mention-only`; these tests want every agent triggered by
     // an ordinary message, so the roster is not filtered down to one turn.
-    room = service.getRoom(created.id, harness.human)!;
+    room = service.getRoom(created.id, harness.viewer)!;
     for (const member of room.members) {
       if (member.author.kind !== 'agent') continue;
       service.updateMembership(created.id, harness.human, member.author.id, 'always');
@@ -233,7 +233,7 @@ describe('every @name in the room-context block reaches the member it names', ()
     await service.triggersIdle();
     service.post(created.id, { authorId: harness.human, text: 'and the docs?' });
     await service.triggersIdle();
-    room = service.getRoom(created.id, harness.human)!;
+    room = service.getRoom(created.id, harness.viewer)!;
     return harness.runner.turns.map((turn) => turn.roomContext);
   }
 

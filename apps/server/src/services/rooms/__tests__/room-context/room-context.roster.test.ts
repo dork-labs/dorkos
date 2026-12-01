@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { formatRoomContext } from '../../../runtimes/shared/room-context-block.js';
-import { gatedRunner, outcomeRunner, settleUntil } from '../room-test-harness.js';
+import { gatedRunner, outcomeRunner, settleUntil, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -141,7 +141,7 @@ describe('the room context a trigger derives', () => {
       // the room's own `agent_declined` notice is what sits at the end of the
       // log now (spec §D6).
       const trigger = service
-        .readHistory(room.id, human, { limit: 10 })
+        .readHistory(room.id, viewerOf(service, human), { limit: 10 })
         .find((entry) => entry.body.text === '@ana can you look?');
       expect(context.triggerEntryId).toBe(trigger?.id);
     });
@@ -289,7 +289,7 @@ describe('the room context a trigger derives', () => {
       // Ana's cursor is now past the opener, so the only thing this turn can be
       // told about it is the thread excerpt — which is the shape where the old
       // code emitted no fence whatsoever.
-      service.setReadCursor(room.id, ana, service.maxSeq(room.id));
+      service.setReadCursor(room.id, viewerOf(service, ana), service.maxSeq(room.id));
       runner.turns.length = 0;
 
       service.post(room.id, { authorId: human, text: 'any update?', replyTo: root.id });

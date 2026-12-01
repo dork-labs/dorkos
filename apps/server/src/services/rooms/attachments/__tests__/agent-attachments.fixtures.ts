@@ -118,7 +118,7 @@ export async function storedFiles(room: string = roomId): Promise<string[]> {
 export async function nothingWasWritten(): Promise<void> {
   expect(unboundRows()).toHaveLength(0);
   expect(await storedFiles()).toEqual([]);
-  expect(harness.service.readHistory(roomId, harness.human, { limit: 10 })).toHaveLength(0);
+  expect(harness.service.readHistory(roomId, harness.viewer, { limit: 10 })).toHaveLength(0);
 }
 
 /** Build the two agents' folders, the boundary, the room and its stores per test. */

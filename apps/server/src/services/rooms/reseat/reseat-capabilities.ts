@@ -20,7 +20,7 @@ import { defineCapability } from '../../core/capabilities/capability-definition.
 import { marksHold } from '../../core/turn-power/turn-marks.js';
 import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
 import type { AuthorRecord } from '../author-registry.js';
-import { callerAuthor } from '../service/room-caller-author.js';
+import { callerAuthor, callerViewer } from '../service/room-caller-author.js';
 import {
   answeringAsync,
   isOwnerCaller,
@@ -77,8 +77,9 @@ export const reseatCapabilities = [
       let caller: AuthorRecord | undefined;
       return answeringAsync(
         () => {
-          caller = callerAuthor(rooms, context);
-          return rooms.reseatOptions(input.roomId, input.agentId, caller.id, {
+          const called = callerViewer(rooms, context);
+          caller = called.author;
+          return rooms.reseatOptions(input.roomId, input.agentId, called.viewer, {
             markedTurn: callingTurnMarked(context),
           });
         },

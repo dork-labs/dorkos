@@ -81,9 +81,9 @@ describe('the private space on a hub', () => {
     expect(() =>
       harness.service.addMember(room.id, harness.human, { authorId: 'someone-else' })
     ).toThrow(expect.objectContaining({ code: 'MEMBER_NOT_FOUND' }));
-    expect(harness.service.getRoom(room.id, harness.human)?.members.map((m) => m.authorId)).toEqual(
-      [harness.human]
-    );
+    expect(
+      harness.service.getRoom(room.id, harness.viewer)?.members.map((m) => m.authorId)
+    ).toEqual([harness.human]);
   });
 
   it('keeps a person from a chat bridge out of every other room', () => {
@@ -109,7 +109,9 @@ describe('the private space on a hub', () => {
         harness.human
       )
     ).toThrow(expect.objectContaining({ code: 'PRIVATE_SPACE' }));
-    expect(harness.service.listRooms(harness.human).map((r) => r.title)).not.toContain('Side chat');
+    expect(harness.service.listRooms(harness.viewer).map((r) => r.title)).not.toContain(
+      'Side chat'
+    );
 
     // Their own bridged chat is still theirs to come back to.
     const bridged = harness.service.createBridgedRoom({
@@ -129,7 +131,7 @@ describe('the private space on a hub', () => {
     try {
       harness.service.addMember(room.id, harness.human, { authorId: stranger.id });
       expect(
-        harness.service.getRoom(room.id, harness.human)?.members.map((m) => m.authorId)
+        harness.service.getRoom(room.id, harness.viewer)?.members.map((m) => m.authorId)
       ).toContain(stranger.id);
     } finally {
       role.value = 'hub';

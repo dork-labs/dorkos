@@ -64,7 +64,7 @@ describe('stopping one agent in a room', () => {
   let authors: AuthorRegistry;
   let runner: GatedRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let bo: string;
   /** The room's real store — spied on by the scenario about a database that says no. */
@@ -90,7 +90,7 @@ describe('stopping one agent in a room', () => {
    */
   function open(opts: { runner?: GatedRunner; collect?: CollectWindow } = {}): void {
     runner = opts.runner ?? gatedRunner({ interruptedTurnStillAnswers: true });
-    ({ service, authors, human, store } = createRoomHarness({
+    ({ service, authors, human, store, viewer } = createRoomHarness({
       agents,
       runner,
       ...(opts.collect && { collect: opts.collect }),
@@ -125,7 +125,7 @@ describe('stopping one agent in a room', () => {
 
   /** Every entry in a room, oldest first. */
   function log(roomId = room.id): RoomEntry[] {
-    return service.listEntries(roomId, human, { limit: 200 });
+    return service.listEntries(roomId, viewer, { limit: 200 });
   }
 
   /** Just the `halted` lines — the room saying somebody stopped something. */
@@ -171,7 +171,7 @@ describe('stopping one agent in a room', () => {
     expect(runner.interrupted.map((call) => call.agentPath)).toEqual(['/agents/ana']);
     // Bo is still holding its turn, and the room still says one agent is working.
     expect(runner.holdsFor(bo)).toBe(1);
-    expect(service.listRooms(human, {})[0].working).toBe(1);
+    expect(service.listRooms(viewer, {})[0].working).toBe(1);
 
     // And Bo's answer lands, while Ana's is thrown away.
     runner.release(bo);
@@ -343,7 +343,7 @@ describe('stopping one agent in a room', () => {
     expect(presenceFor(ana).map((event) => event.state)).toEqual(['working', 'done']);
     // Bo never claimed anything, so nothing was published about Bo at all.
     expect(presenceFor(bo)).toHaveLength(0);
-    expect(service.listRooms(human, {})[0].working).toBe(0);
+    expect(service.listRooms(viewer, {})[0].working).toBe(0);
   });
 
   it('releases the claim even when the database refuses to say where the work runs', async () => {
@@ -363,7 +363,7 @@ describe('stopping one agent in a room', () => {
     // It answers, rather than throwing at the person who pressed Stop.
     expect(await service.haltAgent(room.id, ana, human)).toBe(1);
 
-    expect(service.listRooms(human, {})[0].working).toBe(0);
+    expect(service.listRooms(viewer, {})[0].working).toBe(0);
     expect(haltedLines()[0].body.text).toBe(STOPPED_ANA.interrupted);
     // Nothing was interrupted, because nothing could say where to send it — and
     // the claim went anyway, which is the whole point.

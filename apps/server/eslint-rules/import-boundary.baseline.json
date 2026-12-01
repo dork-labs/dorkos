@@ -443,7 +443,7 @@
     "session -> mesh": 5,
     "session -> notifications": 3,
     "session -> observability": 3,
-    "session -> rooms": 6,
+    "session -> rooms": 5,
     "session -> search": 1,
     "session -> workbench-serve": 1,
     "session -> workspace": 2,
