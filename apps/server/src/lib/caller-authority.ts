@@ -141,6 +141,18 @@ export interface OperatorCookieRefusal {
 }
 
 /**
+ * The cookie bar's sentence for one subject, without its full stop: "Only a
+ * person signed in to DorkOS can change {subject}". One definition, so the bar
+ * and the first-Send bar's refusal ({@link firstSendBarRefusal} in
+ * `lib/http/person-bar.ts`) say the same words.
+ *
+ * @param subject - What the caller tried to change.
+ */
+export function operatorCookieRefusalError(subject: string): string {
+  return `Only a person signed in to DorkOS can change ${subject}`;
+}
+
+/**
  * Require that this request came from a person signed in to the app, proved
  * by a session cookie, wherever one can exist: whenever the gate asked for a
  * credential, and at this computer once an owner exists (DOR-3330). Allow only
@@ -194,7 +206,7 @@ export function requireOperatorCookieUnderLogin(
   return {
     status: 403,
     code: OPERATOR_COOKIE_REQUIRED_CODE,
-    error: `Only a person signed in to DorkOS can change ${subject}`,
+    error: operatorCookieRefusalError(subject),
   };
 }
 

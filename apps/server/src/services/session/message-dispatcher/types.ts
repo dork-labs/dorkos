@@ -26,6 +26,7 @@ import type { SessionStateProjector } from '../session-state-projector.js';
 import type { TriggerTurnOpts, TriggerTurnResult } from '../trigger-turn.js';
 import type { CompactionBoundaryTag } from '../trigger-command-intent.js';
 import type { RelayTurnOptions, TaskTurnOptions } from './turn-deps.js';
+import type { QueuedPackageCommand } from '../package-commands/queue-package-command.js';
 
 /** The turn a session currently has open, and who owns it. */
 export interface InFlightTurn {
@@ -175,6 +176,8 @@ export type DispatchLifecycleEvent =
 
 /** Inputs for {@link dispatchMessage}. */
 export interface DispatchMessageOpts {
+  /** A server-verified command choice or an explicit invalid recovered choice. */
+  packageCommand?: QueuedPackageCommand;
   /** Display-only source of this send, carried through queuing to the runtime. */
   turnStarter?: MessageOpts['turnStarter'];
   sessionId: string;
@@ -536,6 +539,7 @@ export interface DispatchPlan {
     | 'turnStarter'
     | 'cwd'
     | 'context'
+    | 'packageCommand'
     | 'roomContext'
     | 'roomTurn'
     | 'forAgent'

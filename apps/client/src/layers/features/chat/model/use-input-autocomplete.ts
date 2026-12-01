@@ -10,6 +10,7 @@ interface UseInputAutocompleteOptions {
   setInput: (v: string) => void;
   commands: PaletteCommandEntry[];
   fileEntries: FileEntry[];
+  onCommandPick?: (cmd: CommandEntry, value: string, leading: boolean) => void;
 }
 
 interface UseInputAutocompleteReturn {
@@ -58,10 +59,11 @@ export function useInputAutocomplete({
   setInput,
   commands,
   fileEntries,
+  onCommandPick,
 }: UseInputAutocompleteOptions): UseInputAutocompleteReturn {
   const [cursorPos, setCursorPos] = useState(0);
 
-  const cmdPalette = useCommandPalette({ commands, input, cursorPos });
+  const cmdPalette = useCommandPalette({ commands, input, cursorPos, onCommandPick });
   const fileComplete = useFileAutocomplete({ fileEntries, input, cursorPos });
 
   const detectTrigger = useCallback(

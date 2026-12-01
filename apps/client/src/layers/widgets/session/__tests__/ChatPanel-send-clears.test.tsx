@@ -6,6 +6,7 @@ import { render, screen, cleanup, waitFor, act, fireEvent } from '@testing-libra
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockSession, createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { Transport } from '@dorkos/shared/transport';
+import type { useInputAutocomplete } from '@/layers/features/chat';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 
 const routerSearch = vi.hoisted(() => ({ current: {} as Record<string, string> }));
@@ -76,9 +77,7 @@ vi.mock('@/layers/entities/config/model/use-config', () => ({
 
 // The panel's neighbours. None of them is the subject; each would otherwise
 // drag in a provider stack of its own.
-vi.mock('@/layers/entities/command/model/use-commands', () => ({
-  useCommands: () => ({ data: { commands: [] } }),
-}));
+const runtimeChip = vi.hoisted(() => ({ runtime: null as string | null }));
 vi.mock('../ui/SessionTranscript', () => ({
   SessionTranscript: () => <div data-testid="chat-message-area" />,
 }));
@@ -98,7 +97,7 @@ vi.mock('@/layers/features/status', () => ({
   // (DOR-2019).
   useReadOnlyModeHint: () => ({ eligible: false, runtimeLabel: 'Codex', dismiss: () => {} }),
   ReadOnlyModeNotice: () => null,
-  useRuntimeChip: () => ({ runtime: null }),
+  useRuntimeChip: () => runtimeChip,
   TurnFailedNotice: () => null,
   TerminalReasonChip: () => null,
 }));
@@ -114,12 +113,12 @@ vi.mock('../ui/SessionComposer', async () => {
   return {
     SessionComposer: ({
       input,
-      setInput,
+      autocomplete,
       agentLookupError,
       onRetryAgentLookup,
     }: {
       input: string;
-      setInput: (v: string) => void;
+      autocomplete: ReturnType<typeof useInputAutocomplete>;
       agentLookupError?: boolean;
       onRetryAgentLookup?: () => void;
     }) => {
@@ -135,8 +134,19 @@ vi.mock('../ui/SessionComposer', async () => {
           <textarea
             data-testid="composer"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              autocomplete.handleInputChange(e.target.value);
+              autocomplete.handleCursorChange(e.target.selectionStart);
+            }}
           />
+          {autocomplete.commands.show &&
+            autocomplete.commands.filtered
+              .filter((row) => row.packageCommandReference)
+              .map((row) => (
+                <button key={row.fullCommand} onClick={() => autocomplete.handleCommandSelect(row)}>
+                  {row.fullCommand}
+                </button>
+              ))}
           <button data-testid="send" onClick={() => void target?.send({ text: input })}>
             send
           </button>
@@ -213,6 +223,7 @@ async function send(text: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   routerSearch.current = {};
+  runtimeChip.runtime = null;
   useAppStore.setState({ selectedCwd: null });
   useAgentBirthStore.setState({ records: {} });
   useSessionChatStore.setState({ sessions: {}, sessionAccessOrder: [] });
@@ -403,6 +414,70 @@ describe('ChatPanel — the send owns the clear (DOR-1354)', () => {
     expect(postMessage.mock.calls[0][1]).toBe('ship it');
     await waitFor(() => expect(draft()).toBe(''));
   });
+
+  it.each([true, false])(
+    'keeps the installed picker choice and attached files through first Send (accepted=%s)',
+    async (accepted) => {
+      const cwd = '/test/dir';
+      const row = {
+        fullCommand: '/greet',
+        command: 'greet',
+        description: 'Greet a teammate',
+        packageCommandReference: 'a'.repeat(64),
+      };
+      const getCommands = vi
+        .fn<Transport['getCommands']>()
+        .mockResolvedValue({ commands: [row], lastScanned: 'now' });
+      let settle!: () => void;
+      const postMessage = vi.fn<Transport['postMessage']>().mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            settle = () =>
+              accepted
+                ? resolve({ sessionId: SESSION_ID })
+                : reject(
+                    Object.assign(new Error('This command has changed.'), {
+                      code: 'PACKAGE_COMMAND_UNAVAILABLE',
+                    })
+                  );
+          })
+      );
+      useAppStore.setState({ selectedCwd: cwd });
+      routerSearch.current = { dir: cwd };
+      runtimeChip.runtime = 'claude-code';
+      setSessionRouteContext(SESSION_ID, { draft: true, cwd });
+      renderPanel(createMockTransport({ getCommands, postMessage }), async () => [
+        cwd + '/greeting.txt',
+      ]);
+      await waitFor(() =>
+        expect(getCommands).toHaveBeenCalledWith(false, cwd, {
+          sessionId: SESSION_ID,
+          runtime: undefined,
+        })
+      );
+      fireEvent.input(screen.getByTestId('composer'), { target: { value: '/gr' } });
+      fireEvent.click(await screen.findByRole('button', { name: '/greet' }));
+      fireEvent.input(screen.getByTestId('composer'), { target: { value: '/greet Alice' } });
+      fireEvent.change(screen.getByLabelText('Attach a file'), {
+        target: { files: [new File(['hello'], 'greeting.txt', { type: 'text/plain' })] },
+      });
+      fireEvent.click(screen.getByTestId('send'));
+      await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(1));
+      const params = postMessage.mock.calls[0]!;
+      expect(params.slice(0, 3)).toEqual([SESSION_ID, '/greet Alice', cwd]);
+      expect(params[3]).toMatchObject({
+        packageCommand: { kind: 'selected', reference: row.packageCommandReference },
+        seedContext: expect.stringContaining('greeting.txt'),
+      });
+      expect(params[3]).not.toHaveProperty('runtime');
+      expect(draft()).toBe('/greet Alice');
+      expect(screen.getByText('greeting.txt')).toBeTruthy();
+      await act(async () => settle());
+      await waitFor(() => expect(draft()).toBe(accepted ? '' : '/greet Alice'));
+      expect(Boolean(screen.queryByText('greeting.txt'))).toBe(!accepted);
+      expect(postMessage).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it('leaves the words in the box when the attachment transform throws', async () => {
     // DOR-480, restated at the new seam: the clear runs INSIDE the submit, after the transform

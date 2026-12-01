@@ -9,7 +9,17 @@
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { ModelOption } from '@dorkos/shared/types';
-import type { RuntimeMenuReader } from '../../../services/core/runtime-doors/runtime-menu-capabilities.js';
+import type {
+  CommandsAsker,
+  RuntimeMenuReader,
+} from '../../../services/core/runtime-doors/runtime-menu-capabilities.js';
+import { firstSendBar, type PersonRefusal } from '../../../lib/http/person-bar.js';
+import { personChatOwnerKey } from '../../../services/core/runtime-seam/session-location-store.js';
+import {
+  commandChatScope,
+  type CommandChatDeps,
+  type CommandScopeCaller,
+} from './command-chat-scope.js';
 import { COMPUTER_READ_SENTENCES as SAYS } from '../../../services/core/runtime-doors/runtime-read-refusals.js';
 import { boundaryToolError } from '../../../services/core/directory/path-refusal.js';
 import { CapabilityToolError } from '../../../services/core/capabilities/capability-definition.js';
@@ -97,65 +107,126 @@ const models: RuntimeMenuReader['models'] = async (query) => {
 };
 
 /**
- * The runtime and folder `GET /api/commands` reads for, in the hand route's
- * order: the folder's boundary first, then the runtime. With a `sessionId`,
- * the session's agent is read from what the server recorded for it, never from
- * the request (DOR-5250).
+ * The caller the commands scope reads, from the mount's request facts and
+ * caller (DOR-4440, ADR 261125-114705 amendment 15). Each fact counts only
+ * when it is exactly `true`; with no request facts (MCP, in-session) there is
+ * no caller, so no installed commands.
+ *
+ * @param asker - The mount's request facts and caller.
  */
-const commands: RuntimeMenuReader['commands'] = async (query) => {
-  const { runtime: runtimeParam, sessionId } = query;
-  try {
-    const validatedCwd = query.cwd ? await validateBoundary(query.cwd) : undefined;
-    let runtime: AgentRuntime;
-    if (runtimeParam !== undefined) {
-      if (!runtimeRegistry.has(runtimeParam)) throw unknownRuntime();
-      runtime = runtimeRegistry.get(runtimeParam);
-    } else if (sessionId) {
-      runtime = await runtimeRegistry.resolveForSession(sessionId);
-    } else {
-      if (!runtimeRegistry.has(runtimeRegistry.getDefaultType())) return null;
-      runtime = runtimeRegistry.getDefault();
-    }
-    // A failed read lists the folder's commands alone rather than none.
-    const agentPath = sessionId
-      ? await sessionAgentById(sessionId).catch(() => undefined)
-      : undefined;
-    return {
-      // Bound to what it was read for, so a cursor from another folder, chat or
-      // runtime is refused rather than read as a place in this one.
-      list: `commands:${runtime.type}:${validatedCwd ?? ''}:${sessionId ?? ''}`,
-      read: async () => {
-        try {
-          const { commands: found, lastScanned } = await runtime.getCommands(
-            query.refresh === 'true',
+export function commandScopeCallerOfAsker(asker: CommandsAsker): CommandScopeCaller | undefined {
+  const request = asker.request;
+  if (!request) return undefined;
+  const caller = asker.caller;
+  return {
+    // The agent bar implies a person caller; both must hold, so the owner key is the person's.
+    clearsAgentBar: request.clearsAgentBar === true && caller?.kind === 'person',
+    // The person half is the agent bar: only a caller that clears it reaches this.
+    firstSendBar: () =>
+      firstSendBar({
+        markedCrossSite: () => request.markedCrossSite,
+        trustedOrigin: () => request.trustedOrigin,
+        sessionWhereRequired: () => request.clearsAgentBar,
+        trustedCaller: () => request.clearsAgentBar,
+      }),
+    ownerKey: () =>
+      personChatOwnerKey(caller?.kind === 'person' ? (caller.accountId ?? null) : null),
+  };
+}
+
+/** A scope's refusal, as the commands list's own tool codes say it. */
+function scopeRefused(refusal: PersonRefusal): CapabilityToolError {
+  // Only a caller that clears the agent bar is refused, so only the bar's
+  // cross-site and `Origin` words, or the chat's own not-found, reach here.
+  return refusal.body.code === 'session_not_found'
+    ? new CapabilityToolError({ code: 'COMMANDS_CHAT_NOT_FOUND', error: SAYS.chatNotFound })
+    : new CapabilityToolError({ code: 'COMMANDS_PERSON_ONLY', error: SAYS.personCrossSite });
+}
+
+/**
+ * The commands reader. The runtime and folder `GET /api/commands` reads for,
+ * in the hand route's order: the folder's boundary first, then the runtime.
+ * With a `sessionId`, the session's agent is read from what the server
+ * recorded for it, never from the request (DOR-5250). A person's own chat
+ * resolves its runtime and folder as its first Send would
+ * (`command-chat-scope.ts`); a runtime that runs installed package commands
+ * lists them only for that independently known folder, never for a folder the
+ * request names (DOR-4440).
+ *
+ * @param deps - The person's chat sources, Mesh and the room binding port.
+ */
+function commandsReader(deps: () => CommandChatDeps): RuntimeMenuReader['commands'] {
+  return async (query, asker) => {
+    const { runtime: runtimeParam, sessionId } = query;
+    try {
+      const validatedCwd = query.cwd ? await validateBoundary(query.cwd) : undefined;
+      if (runtimeParam !== undefined && !runtimeRegistry.has(runtimeParam)) throw unknownRuntime();
+      const scope = sessionId
+        ? await commandChatScope(
+            deps(),
+            commandScopeCallerOfAsker(asker),
+            sessionId,
             validatedCwd,
-            agentPath
-          );
-          return { commands: found, lastScanned };
-        } catch (err) {
-          throw commandsFailed(err, { cwd: query.cwd, sessionId });
-        }
-      },
-    };
-  } catch (err) {
-    if (err instanceof CapabilityToolError) throw err;
-    throw boundaryToolError(err) ?? commandsFailed(err, { cwd: query.cwd, sessionId });
-  }
-};
+            runtimeParam
+          )
+        : undefined;
+      if (scope?.refusal) throw scopeRefused(scope.refusal);
+      let runtime: AgentRuntime;
+      if (scope?.runtime) {
+        runtime = scope.runtime;
+      } else if (runtimeParam !== undefined) {
+        runtime = runtimeRegistry.get(runtimeParam);
+      } else if (sessionId) {
+        runtime = await runtimeRegistry.resolveForSession(sessionId);
+      } else {
+        if (!runtimeRegistry.has(runtimeRegistry.getDefaultType())) return null;
+        runtime = runtimeRegistry.getDefault();
+      }
+      // A failed read lists the folder's commands alone rather than none.
+      const agentPath = sessionId
+        ? await sessionAgentById(sessionId).catch(() => undefined)
+        : undefined;
+      // Installed package commands come only from the person's own known folder.
+      const cwd = runtime.resolvePackageCommand ? scope?.directory : validatedCwd;
+      return {
+        // Bound to what it was read for, so a cursor from another folder, chat or
+        // runtime is refused rather than read as a place in this one.
+        list: `commands:${runtime.type}:${cwd ?? ''}:${sessionId ?? ''}`,
+        read: async () => {
+          try {
+            const { commands: found, lastScanned } = await runtime.getCommands(
+              query.refresh === 'true',
+              cwd,
+              agentPath
+            );
+            return { commands: found, lastScanned };
+          } catch (err) {
+            throw commandsFailed(err, { cwd: query.cwd, sessionId });
+          }
+        },
+      };
+    } catch (err) {
+      if (err instanceof CapabilityToolError) throw err;
+      throw boundaryToolError(err) ?? commandsFailed(err, { cwd: query.cwd, sessionId });
+    }
+  };
+}
 
 /**
  * The reader the running server serves the runtime menus from.
  *
+ * @param deps - The person's chat sources, Mesh and the room binding port, read
+ *   at call time; without them no chat lists installed package commands.
  * @returns The reader.
  */
-export function runtimeMenuReader(): RuntimeMenuReader {
+export function runtimeMenuReader(deps: () => CommandChatDeps = () => ({})): RuntimeMenuReader {
   return {
     capabilities: () => ({
       capabilities: runtimeRegistry.getAllCapabilities(),
       defaultRuntime: runtimeRegistry.getDefaultType(),
     }),
     models,
-    commands,
+    commands: commandsReader(deps),
     subagents: async (sessionId) => {
       // A server with no runtime registered (a hub) has no subagents to offer.
       if (!sessionId && !runtimeRegistry.has(runtimeRegistry.getDefaultType())) return [];

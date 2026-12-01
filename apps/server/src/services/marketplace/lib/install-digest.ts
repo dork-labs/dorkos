@@ -42,6 +42,11 @@ import { lstat, readdir, readlink, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { isRuntimeStatePath } from './content-hash.js';
 import { fileSha256Hex } from './records/tree-scan.js';
+import {
+  PACKAGE_TEXT_MAX_BYTES,
+  readPackageFileBytesWithin,
+  TooLargeError,
+} from '@dorkos/shared/bounded-read';
 
 /** What {@link installFolderDigest} found. */
 export type InstallDigest =
@@ -214,23 +219,8 @@ export async function installFolderDigest(root: string): Promise<InstallDigest> 
   const cached = folderDigests.get(key);
   if (cached?.stamp === folderStamp) return { kind: 'digest', digest: cached.digest };
 
-  const outer = createHash('sha256');
-  try {
-    for (const file of walked.files) {
-      const known = fileHashes.get(file.abs);
-      let hex = known?.stamp === file.stamp ? known.hex : null;
-      if (!hex) {
-        hex = await fileSha256Hex(file.abs);
-        fileHashes.set(file.abs, { stamp: file.stamp, hex });
-      }
-      outer.update(`F\0${file.rel}\0${file.executable ? 'x' : '-'}\0${hex}\n`, 'utf8');
-    }
-    // After every file, so a folder with no links digests exactly as before.
-    for (const link of walked.links) outer.update(`L\0${link.rel}\0${link.target}\n`, 'utf8');
-  } catch {
-    return { kind: 'unreadable' };
-  }
-  const digest = `sha256:${outer.digest('hex')}`;
+  const digest = await digestFiles(walked);
+  if (digest === null) return { kind: 'unreadable' };
   folderDigests.set(key, { stamp: folderStamp, digest });
   // Forget files this folder no longer holds, so the cache tracks what exists.
   const present = new Set(walked.files.map((f) => f.abs));
@@ -239,6 +229,62 @@ export async function installFolderDigest(root: string): Promise<InstallDigest> 
     if (abs.startsWith(prefix) && !present.has(abs)) fileHashes.delete(abs);
   }
   return { kind: 'digest', digest };
+}
+
+/**
+ * Take bounded text from the same bytes whose hashes contribute to the expected
+ * folder digest. A replaced, read-twice command can never inherit a different
+ * file's hash. Oversized commands stay part of the digest and out of the result.
+ */
+export async function readVerifiedInstallText(
+  root: string,
+  expectedDigest: string,
+  include: (relativePath: string) => boolean
+): Promise<ReadonlyMap<string, string> | null> {
+  const walked = await walk(root);
+  if (typeof walked === 'string') return null;
+  const captured = new Map<string, string>();
+  const digest = await digestFiles(walked, async ({ rel }) => {
+    if (!include(rel)) return undefined;
+    try {
+      const bytes = await readPackageFileBytesWithin(
+        root,
+        rel,
+        PACKAGE_TEXT_MAX_BYTES,
+        'The package file'
+      );
+      const hex = createHash('sha256').update(bytes).digest('hex');
+      captured.set(rel, bytes.toString('utf8'));
+      return hex;
+    } catch (error) {
+      if (error instanceof TooLargeError) return undefined;
+      throw error;
+    }
+  });
+  return digest === expectedDigest ? captured : null;
+}
+
+async function digestFiles(
+  walked: Exclude<Walk, string>,
+  capture?: (file: WalkedFile) => Promise<string | undefined>
+): Promise<string | null> {
+  const outer = createHash('sha256');
+  try {
+    for (const file of walked.files) {
+      let hex = capture ? await capture(file) : undefined;
+      if (hex === undefined) {
+        const known = fileHashes.get(file.abs);
+        hex = known?.stamp === file.stamp ? known.hex : await fileSha256Hex(file.abs);
+        fileHashes.set(file.abs, { stamp: file.stamp, hex });
+      }
+      outer.update(`F\0${file.rel}\0${file.executable ? 'x' : '-'}\0${hex}\n`, 'utf8');
+    }
+    // After every file, so a folder with no links digests exactly as before.
+    for (const link of walked.links) outer.update(`L\0${link.rel}\0${link.target}\n`, 'utf8');
+    return `sha256:${outer.digest('hex')}`;
+  } catch {
+    return null;
+  }
 }
 
 /**
