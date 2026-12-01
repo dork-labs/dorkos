@@ -43,6 +43,13 @@ name: daily-release
 # (release-commit.ts --commit, DOR-5574); `plan` still probes for it and fails
 # if it is not, rather than cut a branch it cannot finish.
 #
+# THE REHEARSAL (DOR-5574). `-f action=cut -f rehearse=true` runs the `plan`
+# job as above (CUT, a dry run of the next version), then the `rehearse` job: a
+# read-only job that replays the steps after npm for the newest version on npm
+# and prints each one (scripts/daily-release.sh rehearse). It names no secret;
+# read-only permissions. `hold`, `cut` and `advance` skip on a rehearsal: each
+# checks `!inputs.rehearse`, and the plan step sets live=false.
+#
 # Writes use the dorkos-merge-tail app token (Dorian, Nov 24: reuse it), so the
 # release PR's checks and the tag's workflows run. Dispatches use GITHUB_TOKEN.
 # This file never edits release-publish.yml; it only dispatches it on main,
@@ -80,11 +87,18 @@ on:
         description: 'rollback only: the bad version, X.Y.Z; it must be the newest on npm'
         required: false
         type: string
+      rehearse:
+        description: 'rehearsal: with action=cut, plan the cut and replay the steps after npm, print only'
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
+# A rehearsal run has a group of its own, so it never waits behind, or
+# replaces a pending, live run.
 concurrency:
-  group: daily-release
+  group: daily-release${{ inputs.rehearse && '-rehearsal' || '' }}
   cancel-in-progress: false
 
 env:
@@ -176,8 +190,14 @@ jobs:
           ACTION: ${{ inputs.action || 'cut' }}
           BAD_VERSION: ${{ inputs.bad_version }}
           DAILY_RELEASE_HOLD: ${{ vars.DAILY_RELEASE_HOLD }}
+          REHEARSE: ${{ inputs.rehearse }}
         run: |
           set -euo pipefail
+          # A rehearsal plans the daily cut: action=cut, no bad_version.
+          if [ "${REHEARSE:-}" = true ] && { [ "$ACTION" != cut ] || [ -n "$BAD_VERSION" ]; }; then
+            echo "::error::daily-release: a rehearsal uses action=cut, with no bad_version. Nothing was read."
+            exit 1
+          fi
           # bad_version is checked before anything reads it, and never echoed back.
           if [ "$ACTION" = rollback ]; then
             if ! [[ "$BAD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
@@ -277,6 +297,7 @@ jobs:
           PREVIOUS: ${{ steps.version.outputs.previous || steps.decide.outputs.previous }}
           ROLLBACK: ${{ steps.version.outputs.rollback }}
           LIVE_VAR: ${{ vars.DAILY_RELEASE_LIVE }}
+          REHEARSE: ${{ inputs.rehearse }}
         run: |
           set -euo pipefail
           live=false
@@ -289,6 +310,8 @@ jobs:
             fi
             live=true
           fi
+          # A rehearsal never goes live, whatever DAILY_RELEASE_LIVE says.
+          [ "${REHEARSE:-}" != true ] || live=false
           plan=null
           [ "${PLAN_EXIT:-}" = 0 ] && plan=$(cat "$RUNNER_TEMP/plan.json")
           err=''
@@ -323,7 +346,13 @@ jobs:
     # it, once the fix is on main, lets the cuts resume. GITHUB_TOKEN, issues
     # only: no workflow starts on it, and no secret or environment is read.
     needs: plan
-    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.step == 'rollback'
+    # `!cancelled() && needs.plan.result == 'success'`, as in `cut`: with no
+    # status function GitHub adds `success()`, which is false when any ancestor
+    # was skipped, and `due` is skipped on every dispatch, so a dispatched
+    # rollback would never set its hold.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse && needs.plan.outputs.step == 'rollback'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -359,7 +388,7 @@ jobs:
     # A daily cut, or a rollback once its hold is set.
     if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
-      (needs.plan.outputs.step == 'cut' ||
+      !inputs.rehearse && (needs.plan.outputs.step == 'cut' ||
       (needs.plan.outputs.step == 'rollback' && needs.hold.result == 'success'))
     runs-on: ubuntu-latest
     # The merge-tail App key lives only in `automation`, which deploys main
@@ -441,8 +470,10 @@ jobs:
 
   advance:
     needs: plan
+    # The same guard as `hold`: a dispatched `action=advance` skips `due`.
     if: >-
-      needs.plan.outputs.live == 'true' &&
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse &&
       contains(fromJSON('["tag","publish","surfaces","homebrew","backmerge"]'), needs.plan.outputs.step)
     runs-on: ubuntu-latest
     # The merge-tail App key lives only in `automation`, which deploys main
@@ -576,15 +607,83 @@ jobs:
               ;;
           esac
 
+  rehearse:
+    # `-f rehearse=true` only, after the plan, on main's copy. Replays the steps
+    # after npm for the newest version on npm, X.Y.Z, and prints what each
+    # would do (scripts/release/daily-release-rehearse.sh). It names no
+    # secret; read-only permissions: the workflow token reads the runs, the
+    # releases and the refs. backmerge.ts runs with --dry-run and no token in
+    # its env. A refusal fails this job only, and nothing needs it.
+    # `!cancelled()` with the plan's own result: `due` is skipped on a dispatch.
+    needs: plan
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && inputs.rehearse &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: daily-release-rehearse
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    env:
+      REPO: ${{ github.repository }}
+    steps:
+      # Main's tools; main's tip and the tag are only data.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/daily-release.sh
+            scripts/release
+            scripts/ci/tag-is-on-main.sh
+            packages/cli/scripts/release-branch
+            .claude/scripts/release_mentions.py
+          sparse-checkout-cone-mode: false
+
+      - name: Read main's tip B
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          b=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          [[ "$b" =~ ^[0-9a-f]{40}$ ]]
+          echo "b=$b" >>"$GITHUB_OUTPUT"
+
+      - name: Check out main at B
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.base.outputs.b }}
+          path: main
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Rehearse SURFACES, HOMEBREW and BACKMERGE (print only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          B: ${{ steps.base.outputs.b }}
+        run: bash tools/scripts/daily-release.sh rehearse main "$B"
+
   slot-done:
     # Records today's slot as done, so no later cron or backstop run repeats
     # it: an artifact named by `due` (timed-slot.sh reads it back). Only when
     # the plan finished and no step it chose failed; otherwise the next push
     # tries again, up to timed-slot.sh's MAX_FAILED failed runs a day.
     needs: [due, plan, cut, advance]
+    # Never on a rehearsal, whatever `due` says (t1g): a rehearsal must not mark
+    # the day's slot done and so skip the real cut.
     if: >-
-      !cancelled() && needs.due.outputs.due == 'true' && needs.plan.result == 'success' &&
-      needs.cut.result != 'failure' && needs.advance.result != 'failure'
+      !cancelled() && !inputs.rehearse && needs.due.outputs.due == 'true' &&
+      needs.plan.result == 'success' && needs.cut.result != 'failure' && needs.advance.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

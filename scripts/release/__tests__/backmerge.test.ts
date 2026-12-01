@@ -144,6 +144,16 @@ describe('the CLI', () => {
     expect(calls).toEqual([]);
   });
 
+  it('makes no call with --dry-run even with a token in the env (the rehearsal)', async () => {
+    repo.build();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    // No port injected: the CLI as the workflow runs it.
+    expect(await main([...args(), '--dry-run'], env)).toBe(0);
+    expect(out).toEqual([`PLAN ${repo.git('write-tree')}`]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect([...out, ...err].join('\n')).not.toContain(SECRET);
+  });
+
   it('exits 1 on a refusal and 2 on bad arguments, naming no token', async () => {
     repo.build({ releaseMessage: 'chore: bump' });
     const { port, commitFiles } = fakePort(repo);

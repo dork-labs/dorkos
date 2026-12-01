@@ -9,6 +9,7 @@
 #   scripts/daily-release.sh summary <state.json>
 #   scripts/daily-release.sh surfaces|homebrew <version>
 #   scripts/daily-release.sh backmerge <version> <checkout of main at B> <B>
+#   scripts/daily-release.sh rehearse <checkout of main at B> <B>
 #
 # DOR-5123 (design §1, §2). daily-release.yml runs it as a state machine: each
 # run reads GitHub's state and takes one step, so it resumes after any failure.
@@ -70,6 +71,9 @@
 #   onto release-backmerge/vX.Y.Z with APP_TOKEN); then opens that branch's PR
 #   to main, labelled skip-changelog, and arms auto-merge at that commit.
 #
+# THE REHEARSAL. `rehearse` replays those three steps, print only, for the
+# newest version on npm; scripts/release/daily-release-rehearse.sh says how.
+#
 # THE HOLD. A cut waits while DAILY_RELEASE_HOLD (a repository variable) is set
 # or any issue labelled release-hold is open. A rollback opens that issue, with
 # the workflow's own token, so the next daily cut does not ship the bad code
@@ -104,7 +108,7 @@ DESKTOP_RUN='Desktop Release'
 DOCKER_RUN='Publish Docker Image'
 
 usage() {
-  sed -n '4,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -519,15 +523,11 @@ $(head -c 3000 "$detail" | tr '`' "'")
   exit 1
 }
 
-# release_commit <version>: set R to the commit tag v<version> names, which
-# must be the tip of release/v<version>; otherwise set WHY and return 1.
-R='' WHY=''
-release_commit() {
-  local v=$1 tip raw type sha
-  if ! tip=$("$GH" api "repos/$REPO/git/ref/heads/release/v$v" --jq .object.sha) || ! [[ "$tip" =~ $SHA_RE ]]; then
-    WHY="release/v$v could not be read"
-    return 1
-  fi
+# tag_commit <version>: set T to the commit tag v<version> names, an annotated
+# tag peeled once; otherwise set WHY and return 1. GET only.
+T=''
+tag_commit() {
+  local v=$1 raw type sha
   if ! raw=$("$GH" api "repos/$REPO/git/ref/tags/v$v" --jq '"\(.object.type) \(.object.sha)"'); then
     WHY="tag v$v could not be read"
     return 1
@@ -542,11 +542,24 @@ release_commit() {
     WHY="tag v$v does not name a commit"
     return 1
   fi
-  if [ "$sha" != "$tip" ]; then
-    WHY="tag v$v is at ${sha:0:12}, not at the tip of release/v$v (${tip:0:12})"
+  T=$sha
+}
+
+# release_commit <version>: set R to the commit tag v<version> names, which
+# must be the tip of release/v<version>; otherwise set WHY and return 1.
+R='' WHY=''
+release_commit() {
+  local v=$1 tip
+  if ! tip=$("$GH" api "repos/$REPO/git/ref/heads/release/v$v" --jq .object.sha) || ! [[ "$tip" =~ $SHA_RE ]]; then
+    WHY="release/v$v could not be read"
     return 1
   fi
-  R=$sha
+  tag_commit "$v" || return 1
+  if [ "$T" != "$tip" ]; then
+    WHY="tag v$v is at ${T:0:12}, not at the tip of release/v$v (${tip:0:12})"
+    return 1
+  fi
+  R=$T
 }
 
 # release_notes <version> <R> <out>: the notes for the GitHub release: the
@@ -679,5 +692,11 @@ case "${1:-}" in
   surfaces) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; surfaces "$2" ;;
   homebrew) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; homebrew "$2" ;;
   backmerge) [ $# -eq 4 ] && [[ "$2" =~ $SEMVER ]] && [ -d "$3" ] && [[ "$4" =~ $SHA_RE ]] || usage; backmerge "$2" "$3" "$4" ;;
+  rehearse)
+    [ $# -eq 3 ] && [ -d "$2" ] && [[ "$3" =~ $SHA_RE ]] || usage
+    # shellcheck source=release/daily-release-rehearse.sh
+    . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-rehearse.sh"
+    rehearse "$2" "$3"
+    ;;
   *) usage ;;
 esac
