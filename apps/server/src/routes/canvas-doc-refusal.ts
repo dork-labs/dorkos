@@ -36,6 +36,8 @@ const CODE_BY_STATUS: Readonly<Record<number, ProblemCode>> = {
  */
 const CODE_BY_REFUSAL: Readonly<Record<string, ProblemCode>> = {
   AGENT_IDENTITY_UNVERIFIED: 'agent_identity_unverified',
+  // The app asks the person's password once and sends the change again (DOR-3330).
+  PERSON_SESSION_REQUIRED: 'person_session_required',
   PERSON_REQUIRED: 'person_only',
   OPERATOR_COOKIE_REQUIRED: 'person_only',
   AGENT_CANNOT_DECIDE: 'person_only',

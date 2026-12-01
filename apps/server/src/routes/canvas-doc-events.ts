@@ -19,6 +19,7 @@ import { docRefusalProblem } from './canvas-doc-refusal.js';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import type { DocChannelActor } from '../services/canvas/doc-channel/authorization.js';
+import type { DocChannelAccess } from '../services/canvas/doc-channel/http-composition.js';
 import type { DocChannelService } from '../services/canvas/doc-channel/service.js';
 import { logger } from '../lib/logger.js';
 import type {
@@ -66,7 +67,10 @@ export interface DocChannelHttp {
   routeControls?: DocRouteControls;
   /** A person's review of expired and in-doubt work (`routes/canvas-doc-work-review.ts`). */
   workReview?: DocWorkReview;
-  actor(caller: Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>): DocChannelActor;
+  actor(
+    caller: Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>,
+    access: DocChannelAccess
+  ): DocChannelActor;
 }
 
 /** The ingest path, `/api/canvas/docs/:id/events`. */
@@ -184,7 +188,7 @@ export function createCanvasDocEventRoutes(
       const receipt = await deps.service.ingestEvent(
         documentId(c),
         readJsonBody(c),
-        deps.actor(honoRequestFacts(c))
+        deps.actor(honoRequestFacts(c), 'write')
       );
       observeResult(c.env.outgoing, deps.metrics, 'ingest', { kind: 'success' });
       return c.json(receipt, receipt.receipt.status === 'duplicate' ? 200 : 201);
@@ -207,7 +211,7 @@ export function createCanvasDocEventRoutes(
         throw Object.assign(new Error(), { code: 'INVALID_DOC_QUERY', status: 400 });
       const snapshot = await deps.service.replay(
         documentId(c),
-        deps.actor(honoRequestFacts(c)),
+        deps.actor(honoRequestFacts(c), 'read'),
         query.data.since,
         query.data.limit
       );
@@ -228,7 +232,7 @@ export function createCanvasDocEventRoutes(
       const receipt = await deps.service.receipt(
         documentId(c),
         id.data,
-        deps.actor(honoRequestFacts(c))
+        deps.actor(honoRequestFacts(c), 'read')
       );
       observeResult(c.env.outgoing, deps.metrics, 'receipt', { kind: 'success' });
       return c.json(receipt);
@@ -239,10 +243,7 @@ export function createCanvasDocEventRoutes(
   // Claim every path under `/api/canvas/docs`, served or not, so a request to
   // one no route serves still gets this group's body limit before its `/api`
   // 404, as it always had.
-  router.route(
-    '/',
-    createFileSaveRecoveryRoutes(() => source()?.fileWrites)
-  );
+  router.route('/', createFileSaveRecoveryRoutes(source));
   router.route('/', createCanvasDocRouteControlRoutes(source, activity));
   router.route('/', createCanvasDocWorkReviewRoutes(source, activity));
   router.all('*', (c) => c.notFound());

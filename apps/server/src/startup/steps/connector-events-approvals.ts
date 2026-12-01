@@ -34,6 +34,7 @@ import {
 } from '../../services/core/approvals/computer-asks/index.js';
 import { DocChannelMetrics } from '../../services/observability/doc-channel-metrics.js';
 import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
+import { identifyCaller } from '../../services/core/capabilities/context/caller.js';
 import { resolveCaller } from '../../routes/room-caller.js';
 import { DocChannelLiveBuffer } from '../../services/canvas/doc-channel/streams/live-buffer.js';
 import { subscribeCommittedDocEvents } from '../../services/canvas/doc-channel/committed-events.js';
@@ -183,6 +184,7 @@ export async function wireConnectorEventsAndApprovals(
     revalidateRuntime: (proof) =>
       docChannelRuntimePrincipals.current?.revalidatePrincipal(proof) ?? Promise.resolve(false),
     resolveRoomCaller: resolveCaller,
+    identifyCaller,
   });
   const docStreamAuthority = {
     resolveScope: (scope: string) => canvasDocuments.lifecycle.resolveScope(scope),
@@ -219,7 +221,8 @@ export async function wireConnectorEventsAndApprovals(
     docStreamAuthority
   );
   setDocScopeNotificationsFactory(
-    (scope, caller) => (signal) => docScopes.subscribe(scope, docChannelHttp.actor(caller), signal)
+    (scope, caller) => (signal) =>
+      docScopes.subscribe(scope, docChannelHttp.actor(caller, 'read'), signal)
   );
 
   // An answer given after the in-session hold gave up has to reach the agent that
