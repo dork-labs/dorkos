@@ -49,6 +49,7 @@ function pushRun(id: number, conclusion: string, created: string, over: Obj = {}
     conclusion,
     head_sha: String(id).padStart(40, '0'),
     created_at: created,
+    run_attempt: 1,
     repository: { id: 1, full_name: SLUG },
     head_repository: { id: 1, full_name: SLUG },
     ...over,
@@ -91,6 +92,14 @@ function world() {
     jobs: [{ name: 'test-shard-count' }, { name: 'test-shard (1/1)' }] as Obj[],
     reports: ['1'],
     jobsTotal: undefined as number | undefined,
+    // main's active branch rules, shaped like GET repos/{repo}/rules/branches/main.
+    rules: [
+      {
+        type: 'merge_queue',
+        parameters: { grouping_strategy: 'ALLGREEN', merge_method: 'SQUASH' },
+      },
+      { type: 'required_status_checks', parameters: { required_status_checks: [] } },
+    ] as unknown,
     calls: [] as string[],
   };
 }
@@ -105,6 +114,10 @@ function deps(w: World, over: Partial<KnownDeps> = {}): KnownDeps {
         return w.pr;
       }
       if (p.startsWith(`repos/${SLUG}/issues?`)) return w.issues;
+      if (p.startsWith(`repos/${SLUG}/rules/branches/main?`)) {
+        if (w.rules === null) throw new Error('HTTP 403');
+        return w.rules;
+      }
       if (p.startsWith(`repos/${SLUG}/actions/workflows/test.yml/runs?`))
         return { workflow_runs: w.runs };
       if (/^repos\/[^/]+\/[^/]+\/actions\/runs\/[0-9]+\/jobs\?/.test(p))
@@ -184,6 +197,9 @@ const PARITY = 'apps/server/src/services/widgets/__tests__/widgets-parity.test.t
 const broken = () => {
   throw new Error('cannot read it');
 };
+const grouping = (strategy: unknown) => (w: World) =>
+  void (w.rules = [{ type: 'merge_queue', parameters: { grouping_strategy: strategy } }]);
+const attempt = (value: unknown) => (w: World) => void (w.runs[0]!.run_attempt = value);
 
 describe('the base fixture', () => {
   it('S4: lists with every shard and extra report present, and a skipped extra job', () => {
@@ -193,6 +209,12 @@ describe('the base fixture', () => {
     w.reports = ['1', '2', 'binary'];
     expect(listed(w).entries).toHaveLength(1);
     expect(real.securityMatches([CENSUS, PARITY, FILE])).toEqual([false, false, false]);
+  });
+
+  it("reads the queue grouping from main's branch rules: ALLGREEN on attempt 1 lists", () => {
+    const w = world();
+    expect(listed(w).entries).toHaveLength(1);
+    expect(w.calls).toContain(`repos/${SLUG}/rules/branches/main?per_page=100`);
   });
 
   it("lists main's one failing test, with its signature, run, SHA and issue", () => {
@@ -295,6 +317,17 @@ const EMPTY: Array<[string, Bend]> = [
   ['S4: test-binary ran with no report', (w) => void w.jobs.push({ name: 'test-binary' })],
   ['S4: a report no job made', (w) => void w.reports.push('7')],
   ['S4: jobs past one page', (w) => void (w.jobsTotal = 101)],
+  ['the queue grouping HEADGREEN', grouping('HEADGREEN')],
+  ['the queue grouping unreadable (HTTP 403)', (w) => void (w.rules = null)],
+  ['the queue grouping missing', grouping(undefined)],
+  ['no merge_queue rule on main', (w) => void (w.rules = [])],
+  [
+    'two merge_queue rules on main',
+    (w) => void (w.rules = [...(w.rules as Obj[]), ...(w.rules as Obj[])]),
+  ],
+  ['branch rules that are not a list', (w) => void (w.rules = { message: 'Not Found' })],
+  ['a re-run source: run_attempt 2', attempt(2)],
+  ['a source with no run_attempt', attempt(undefined)],
   ['S2: four hours after the first red run', o({ now: new Date('2026-12-01T14:00:00Z') })],
   ['S2: four hours after the issue opened', issues(alarm({ created_at: '2026-12-01T07:00:00Z' }))],
   [
@@ -318,6 +351,9 @@ describe('the list is empty for', () => {
     ['does not come from this repository', pr({ head: { repo: { id: 999 } } })],
     ['Dependabot', pr({ user: { login: 'dependabot[bot]' } })],
     ['changes a dependency file', (w: World) => void w.changed.push('pnpm-lock.yaml')],
+    ['groups by "HEADGREEN", not ALLGREEN', grouping('HEADGREEN')],
+    ["main's branch rules could not be read", (w: World) => void (w.rules = null)],
+    ['is attempt 2, not its first', attempt(2)],
   ] as Array<[string, Bend]>)('says why: %s', (note, bend) => {
     const w = world();
     const { over = {}, opts = {} } = bend(w) ?? {};
@@ -377,15 +413,22 @@ describe('M4: the census row', () => {
     expect(checkKnownFailuresHomes(REPO, '.github/workflows')).toEqual([]);
   });
 
-  it('runCensus flags a script under scripts/ that hands --known to quarantine-gate', () => {
+  it('runCensus flags a script under scripts/ or .github/scripts/, with or without an extension', () => {
     const spec = baseSpec();
     spec.extraFiles['scripts/ok.sh'] = 'quarantine-gate --lane x\n';
     spec.extraFiles['scripts/release/gate.sh'] =
       'args+=(--known "$f"); quarantine-gate "${args[@]}"\n';
+    spec.extraFiles['scripts/release/gate'] = '#!/bin/sh\nquarantine-gate --known k.json\n';
+    spec.extraFiles['.github/scripts/gate.mjs'] = "run(['--known', file]);\n";
+    spec.extraFiles['.github/scripts/gate'] = 'node known-failures-cli.ts\n';
+    spec.extraFiles['.github/scripts/ok.mjs'] = "run(['--lane', 'x']);\n";
     const root = writeRepo(spec);
     dirs.push(root);
     const found = runCensus({ root, now: SPEC_NOW }).findings;
     expect(found.map((f) => `${f.code} ${f.file}`)).toEqual([
+      'known/elsewhere .github/scripts/gate',
+      'known/elsewhere .github/scripts/gate.mjs',
+      'known/elsewhere scripts/release/gate',
       'known/elsewhere scripts/release/gate.sh',
     ]);
   });
