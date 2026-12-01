@@ -23,9 +23,14 @@ export type RestartHandlerDeps = ContinueAfterRestartDeps & Omit<LostWorkWakeDep
  *   lost-work wake and the release of its record.
  */
 export function restartHandlers(deps: RestartHandlerDeps): EffectHandlers {
-  const { runs, wakeLostWork, release, ...continuing } = deps;
+  const { runs, effects, ceilingOf, cwdOf, wakeLostWork, release } = deps;
   return {
-    continue_after_restart: continueAfterRestartHandler({ runs, ...continuing }),
+    continue_after_restart: continueAfterRestartHandler({
+      runs,
+      effects,
+      ...(ceilingOf ? { ceilingOf } : {}),
+      ...(cwdOf ? { cwdOf } : {}),
+    }),
     lost_work_wake: lostWorkWakeHandler({ runs, wakeLostWork, release }),
   };
 }

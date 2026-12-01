@@ -27,7 +27,6 @@ import {
   type RoomTrigger,
 } from './room-hold.js';
 import type { RunStore, TurnRun } from './run-store.js';
-import { continuationWords } from './recovery/continue-after-restart.js';
 import type { SpaceTurnPort, WordSource } from './turn-port.js';
 import type { RoomOutcomeOwner, RoomOutcomes } from './effects/handlers/room-outcome.js';
 
@@ -106,18 +105,6 @@ export class RoomLine {
    */
   get(runId: string): TurnRun | undefined {
     return this.deps.runs.get(runId);
-  }
-
-  /**
-   * What a continuation of a turn a restart cut is asked (T10b-2): DorkOS's
-   * own words, naming the background work that died with the turn; `undefined`
-   * for a run that continues nothing.
-   *
-   * @param run - The run.
-   */
-  continuationWordsOf(run: TurnRun): string | undefined {
-    const dead = run.continuesRunId !== null ? this.deps.runs.get(run.continuesRunId) : undefined;
-    return dead ? continuationWords(dead.lostBackground) : undefined;
   }
 
   /**

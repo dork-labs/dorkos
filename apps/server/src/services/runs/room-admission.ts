@@ -18,7 +18,6 @@ import type { AdmissionVerdict } from './admission.js';
 import type { RoomHold } from './room-hold.js';
 import type { RoomLine } from './room-line.js';
 import type { RunStore, TurnRun } from './run-store.js';
-import { isUndecided } from './run-types.js';
 
 /** Who a slot is held for. */
 export interface RoomSlotHolder {
@@ -64,14 +63,6 @@ export interface RoomSlotSeat {
    */
   release(runId: string): void;
   /**
-   * Move a run's slot to another run in one step, freeing and waking nothing:
-   * a dead run's place to its continuation (T10b-2). Nothing when `from` holds none.
-   *
-   * @param from - The run that holds it.
-   * @param to - The run that takes it.
-   */
-  handOn(from: string, to: string): void;
-  /**
    * Make the slots again after a restart, from the record: one for every live
    * room run. Called before the worker's first pass.
    *
@@ -101,11 +92,7 @@ const HOLDING: ReadonlySet<RunStatus> = new Set(['queued', 'starting', 'started'
  */
 export function releaseRoomSlotOnMove(seat: RoomSlotSeat, run: TurnRun, from: RunStatus): void {
   if (!seat.holds(run.id)) return;
-  // A run a restart cut keeps its place until recovery decides it (T10b-2): carried on,
-  // the place goes to its continuation; not, recovery's decision lets it go.
-  if (isUndecided(run)) return;
-  // A continuation back in line keeps its chain's place, as its dead run did (T10b-2).
-  const backInLine = run.status === 'queued' && from !== 'queued' && run.continuesRunId === null;
+  const backInLine = run.status === 'queued' && from !== 'queued';
   if (!HOLDING.has(run.status) || backInLine) seat.release(run.id);
 }
 

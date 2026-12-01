@@ -92,16 +92,6 @@ export interface ContinueAfterRestartDeps {
   ceilingOf?: (sessionId: string) => TurnPermissionCeiling | undefined;
   /** The folder a chat runs in, as this computer knows it: where the continuation runs. */
   cwdOf?: (sessionId: string) => string | undefined;
-  /**
-   * The dead run's source's own `source_ref` for its continuation (a room
-   * trigger's, so the room builds it, T10b-2); absent, `restart:<deadRunId>`.
-   */
-  continuationRef?: (dead: TurnRun) => string | undefined;
-  /**
-   * After the continuation is made: move the dead run's place (a room's slot)
-   * to it in one step, so nothing is freed between them (T10b-2).
-   */
-  handOn?: (deadRunId: string, continuationRunId: string) => void;
 }
 
 /**
@@ -153,12 +143,11 @@ export function continueAfterRestartHandler(deps: ContinueAfterRestartDeps): Eff
       const startKey = `continue:${dead.id}`;
       const ceiling = deps.ceilingOf?.(dead.sessionId);
       const cwd = deps.cwdOf?.(dead.sessionId);
-      const sourceRef = deps.continuationRef?.(dead) ?? `${RESTART_SOURCE}:${dead.id}`;
-      const continuationId = runs.transaction(() => {
+      runs.transaction(() => {
         const made = runs.findByStartKey(startKey);
         if (made) {
           ctx.markDone({ continuationRunId: made.id, alreadyMade: true });
-          return made.id;
+          return;
         }
         const run = runs.create({
           chatKey: dead.sessionId,
@@ -167,7 +156,7 @@ export function continueAfterRestartHandler(deps: ContinueAfterRestartDeps): Eff
           origin: dead.origin,
           startKey,
           continues: dead,
-          sourceRef,
+          sourceRef: `${RESTART_SOURCE}:${dead.id}`,
           notAfter: ctx.now() + RUNS.RESTART_FOLLOW_UP_MS,
           ...(dead.agentId !== null ? { agentId: dead.agentId } : {}),
           // Who asked stays who asked: a chat message runs as the chat that sent it.
@@ -193,10 +182,7 @@ export function continueAfterRestartHandler(deps: ContinueAfterRestartDeps): Eff
           notAfter: run.notAfter,
         });
         ctx.markDone({ continuationRunId: run.id });
-        return run.id;
       });
-      // After the commit: a rollback hands nothing on.
-      deps.handOn?.(dead.id, continuationId);
       return { kind: 'done' };
     },
   };
