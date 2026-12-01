@@ -11,7 +11,7 @@ run-name: Publish Docker Image ${{ inputs.tag }}
 #   - mirror-docker-hub: copies the runtime image build-and-push pushed in
 #     THIS run to Docker Hub, by its digest, never by a tag name. The Docker
 #     Hub token lives only in the `release-mirrors` environment, which deploys
-#     only `main` and needs its reviewer's approval.
+#     only `main` and has no reviewer.
 #
 # There is no tag-push trigger. On a tag push GitHub runs the tagged commit's
 # own copy of this file, which an unreviewed tag could have edited, so no
@@ -396,8 +396,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && vars.DOCKERHUB_MIRROR == 'true'
     runs-on: ubuntu-latest
     # DOCKERHUB_USERNAME and DOCKERHUB_TOKEN live only in the `release-mirrors`
-    # environment (DOR-4030), which needs its reviewer's approval and deploys
-    # only `main`.
+    # environment (DOR-4030), which deploys only `main` and has no reviewer.
     environment: release-mirrors
     # A manifest copy normally finishes in under 2 minutes; this is headroom,
     # not an expected duration.

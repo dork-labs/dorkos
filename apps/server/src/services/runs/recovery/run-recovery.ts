@@ -127,6 +127,11 @@ export interface RunRecoveryDeps {
    * same write, as on the worker's pass (a room outbox row is marked `interrupted`, step 6).
    */
   onUnknown?: (effect: TurnEffect) => void;
+  /**
+   * A dead or undecided run was decided, inside the write that decides it: a room trigger's
+   * chain that is not carried on owes the room its line (`post_room_outcome`, T10b-2).
+   */
+  onDecided?: (run: TurnRun, decision: RestartDecision) => void;
 }
 
 /** What the boot found beside the record (§7.3, step 2). */
@@ -352,6 +357,7 @@ export class RunRecovery {
     });
     if (fromStarted) this.handBackWords(run, stale, now);
     if (decision === 'continued') effects.insert(continueAfterRestartEffect(run, now));
+    this.deps.onDecided?.(run, decision);
     // A run a gone boot owned: its caller's own record ends with it, if its
     // source keeps one (a task's run), and that tells whoever asked instead.
     const heard = run.ownerEpoch !== store.epoch && this.deps.port.endedUnwatched(run, !stale);

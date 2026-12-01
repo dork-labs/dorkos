@@ -3,11 +3,13 @@
  * `space-computer-contract` §4.1, step W1, DOR-5164): what the home agreed to,
  * and the calls this computer makes on that agreement.
  *
- * A computer that named no agent-computer feature in its `hello` reads its
- * home's frames exactly as before, with the strict `RelayWebFrameSchema`, so a
- * `features` frame or an agent-computer request still closes its connection.
+ * A computer whose pin says `computer`, or that named no agent-computer feature
+ * in its `hello`, reads its home's frames exactly as before, with the strict
+ * `RelayWebFrameSchema`, so a `features` frame or an agent-computer request
+ * closes its connection. The role is the pin's, from the home's signed link
+ * answer (step W2): a home cannot make a linked Mac an agent computer later.
  *
- * A computer that named one reads with `AgentComputerWebFrameSchema` and:
+ * An agent computer that named one reads with `AgentComputerWebFrameSchema` and:
  *
  * - accepts the home's `features` frame only as the first sealed frame after
  *   its `finish`, and only once; a second one, or one after any other frame,
@@ -44,6 +46,7 @@ import {
   wireFeatureRefusal,
   type AgentComputerFeature,
 } from '@dorkos/shared/wire/features';
+import type { ComputerRole } from '@dorkos/shared/wire/link';
 
 /** How long one call waits for its `call.result`. */
 export const RELAY_CALL_TIMEOUT_MS = 30_000;
@@ -95,20 +98,22 @@ export class HubFeatureLink {
   private heard = false;
   private nextId = 0;
   private readonly pending = new Map<string, PendingCall>();
-  /** Whether this computer named an agent-computer feature in its `hello`. */
+  /** Whether this computer's pin says `agent-computer` and its `hello` named such a feature. */
   readonly speaks: boolean;
 
   /**
    * Start a connection's agreement: nothing is agreed until the home's frame.
    *
    * @param named - The features this computer named in its `hello`.
+   * @param role - What this computer's pin says it was linked as.
    * @param callTimeoutMs - How long a call waits; injectable for tests.
    */
   constructor(
     private readonly named: readonly string[],
+    role: ComputerRole,
     private readonly callTimeoutMs = RELAY_CALL_TIMEOUT_MS
   ) {
-    this.speaks = namesAgentComputerFeature(named);
+    this.speaks = role === 'agent-computer' && namesAgentComputerFeature(named);
   }
 
   /** The agent-computer features both sides named; empty until the home's frame arrives. */

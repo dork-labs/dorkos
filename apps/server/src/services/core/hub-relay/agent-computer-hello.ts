@@ -18,8 +18,10 @@
  * lists. It decodes every frame with `AgentComputerFrameSchema` and never falls
  * back to a looser schema. A `call` outside the agreed set, or one it cannot
  * read, is answered with a refusing `call.result` and the connection stays up;
- * past {@link HOME_MAX_REFUSALS} refusals in {@link HOME_REFUSAL_WINDOW_MS} it
- * closes. Any other frame it cannot read closes it, as today.
+ * so is a call past {@link AGENT_COMPUTER_MAX_INFLIGHT_CALLS} still being
+ * served (`rate_limited`). Past {@link HOME_MAX_REFUSALS} refusals in
+ * {@link HOME_REFUSAL_WINDOW_MS} it closes. Any other frame it cannot read
+ * closes it, as today.
  *
  * @module services/core/hub-relay/agent-computer-hello
  */
@@ -45,15 +47,24 @@ import {
   wireFeatureRefusal,
   type AgentComputerFeature,
 } from '@dorkos/shared/wire/features';
-
-/** What the home's own record says a linked computer is. */
-export type LinkedComputerRole = 'computer' | 'agent-computer';
+import { AGENT_COMPUTER_MAX_INFLIGHT_CALLS } from '@dorkos/shared/wire/limits';
+import type { ComputerRole } from '@dorkos/shared/wire/link';
 
 /** Most refused calls a connection may send in one window before it is closed. */
 export const HOME_MAX_REFUSALS = 32;
 
 /** The window {@link HOME_MAX_REFUSALS} is counted over. */
 export const HOME_REFUSAL_WINDOW_MS = 60_000;
+
+/**
+ * A call past {@link AGENT_COMPUTER_MAX_INFLIGHT_CALLS}. The computer sends
+ * every call at once today; its own wait at the cap comes with step W7.
+ */
+const TOO_MANY_CALLS: RelayError = {
+  status: 429,
+  code: 'rate_limited',
+  message: 'Too many calls at once. Wait for one to finish.',
+};
 
 /** A served call failed on the home: the computer's tool fails with this. */
 const CALL_FAILED: RelayError = {
@@ -74,11 +85,10 @@ export interface HomeCallServer {
 export interface AgentComputerHomeOptions {
   /**
    * What the home's record says this computer is; `computer` when not given.
-   * In W1 the endpoint never sets it, so every live connection is a
-   * `computer` and only tests reach this path. Step W2 reads it from the
-   * home's record (`LinkedComputer` v2); it never comes from `hello`.
+   * The endpoint reads it from the record the dial's secret matched
+   * (`recordedConnection`); it never comes from `hello`.
    */
-  role?: LinkedComputerRole;
+  role?: ComputerRole;
   /** Whether the `remoteComputers.enabled` experiment is on, read once when the computer proves itself. */
   agentComputers?: () => boolean;
   /** The calls this home serves. None in W1. */
@@ -101,6 +111,7 @@ export class AgentComputerLink {
   /** The frame to send first, or `null` when the computer named no agent-computer feature. */
   readonly featuresFrame: RelayFeaturesFrame | null;
   private readonly refusedAt: number[] = [];
+  private inFlight = 0;
 
   /**
    * The link for a connection that just proved itself, or `null` when the
@@ -147,8 +158,7 @@ export class AgentComputerLink {
     if (frame.type !== 'call') return { kind: 'frame', frame };
     const missing = missingRelayCallFeature(this.agreed, frame.call);
     if (missing !== null) return this.refuse(frame.id, wireFeatureRefusal(missing));
-    this.serve(frame.id, frame.call);
-    return { kind: 'answered' };
+    return this.serve(frame.id, frame.call);
   }
 
   private refuse(id: string, error: RelayError): AgentComputerRead {
@@ -164,15 +174,19 @@ export class AgentComputerLink {
       : { kind: 'close' };
   }
 
-  private serve(id: string, call: RelayCall): void {
+  private serve(id: string, call: RelayCall): AgentComputerRead {
     const server = this.options.calls;
-    if (!server) return;
+    if (!server) return { kind: 'answered' };
+    if (this.inFlight >= AGENT_COMPUTER_MAX_INFLIGHT_CALLS) return this.refuse(id, TOO_MANY_CALLS);
+    this.inFlight++;
     // A server that throws at once fails the one call, like one that rejects.
     Promise.resolve()
       .then(() => server.serve(call))
       .then(
         (body) => this.send(encodeRelayCallResultFrame(id, call.op, body)),
         () => this.send(encodeRelayFrame(relayCallRefusalFrame(id, CALL_FAILED))!)
-      );
+      )
+      .finally(() => this.inFlight--);
+    return { kind: 'answered' };
   }
 }

@@ -141,8 +141,8 @@ export class RoomService {
     // wrong.
     this.parts = createRoomCollaborators(deps, {
       post: (roomId, input) => this.post(roomId, input),
-      postNotice: (roomId, body, cascade, replyTo) =>
-        this.postNotice(roomId, body, cascade, replyTo),
+      postNotice: (roomId, body, cascade, replyTo, sourceKey) =>
+        this.postNotice(roomId, body, cascade, replyTo, sourceKey),
       publishPresence: (roomId, authorId, presence) =>
         this.publishSignal(roomId, 'progress', authorId, presence),
     });
@@ -657,9 +657,10 @@ export class RoomService {
     roomId: string,
     body: RoomEntryBody,
     cascade?: { root: string; depth: number },
-    replyTo?: string
+    replyTo?: string,
+    sourceKey?: string
   ): RoomEntry {
-    return this.parts.systemPosts.postNotice(roomId, body, cascade, replyTo);
+    return this.parts.systemPosts.postNotice(roomId, body, cascade, replyTo, sourceKey);
   }
   /** Turns taken per author in one cascade. See {@link RoomReads.turnsByAuthorInCascade}. */
   turnsByAuthorInCascade(roomId: string, cascadeRoot: string): Map<string, number> {

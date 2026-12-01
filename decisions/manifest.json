@@ -8142,6 +8142,23 @@
       ]
     },
     {
+      "id": "261130-131206",
+      "slug": "the-cloud-reviews-second-path-is-a-second-credential-in-the-same-run",
+      "title": "The cloud review's second path is a second credential, tried in the same run",
+      "status": "accepted",
+      "created": "2026-11-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": ["261124-174220"],
+      "affects": [
+        ".github/workflows/claude-code-review.yml",
+        "scripts/classify-review-failure.sh",
+        "ci/gates.yaml",
+        "packages/ci-steward/src/schemas.ts"
+      ]
+    },
+    {
       "id": "261124-174221",
       "slug": "one-memory-aware-budget-for-agent-work-on-a-computer",
       "title": "One memory-aware budget for agent work on a computer; work over it waits, it is never refused",
@@ -8309,6 +8326,18 @@
         "apps/server/src/services/rooms/reseat/**",
         "apps/client/src/layers/features/status/**"
       ]
+    },
+    {
+      "id": "261130-185525",
+      "slug": "agent-email-on-its-own-domain-and-supplier",
+      "title": "Agent email runs on its own domain and its own supplier, apart from the app's own mail, with a second supplier kept ready",
+      "status": "proposed",
+      "created": "2026-11-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": [],
+      "affects": ["packages/cloud-api/**"]
     }
   ]
 }

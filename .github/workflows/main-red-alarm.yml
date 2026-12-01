@@ -1,0 +1,81 @@
+name: main-red-alarm
+
+# The red-main alarm (DOR-5579, plan-thin-gates step 2). When a workflow behind
+# main's required checks finishes a push run on main, and every 30 minutes,
+# scripts/main-red-alarm.sh reads the newest push runs of every workflow in its
+# WORKFLOWS list and keeps one issue per workflow per red stretch, labelled
+# main-red: it opens the issue when the newest completed push run is red,
+# comments after 60 minutes red (and assigns doriancollier then) and at most
+# every 2 hours after, and comments with the minutes red and closes it once the
+# newest completed push run is green. The script's header has the rules; the
+# closed issues are the record of main's red time.
+#
+# It replaces the laptop alarm, whose DorkOS schedule needed a person's
+# approval and never ran: main's full browser run was red from Nov 26 to
+# Nov 29 while 94 PRs merged, and nobody was told.
+#
+# Keep `workflows:` below equal to the names in the script's WORKFLOWS
+# (scripts/test-main-red-alarm.sh fails until they match).
+#
+# Never gates a merge. A `workflow_run` or `schedule` run is the default
+# branch's copy, and the job checks out main's script only, so a PR cannot
+# change it. It holds no secret, and writes only issues, issue comments and the
+# label, never a log line: this repository is public.
+
+on:
+  workflow_run:
+    workflows:
+      - browser-test
+      - test
+      - lint
+      - credential-free-build
+      - db-check
+      - docs-openapi-check
+      - scripts-test
+      - Codex binary (macOS)
+    types: [completed]
+  schedule:
+    # The escalation clock, and the backstop for a lost workflow_run event.
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Every run reads every workflow, so one at a time is enough: a waiting run
+# replaced by a newer one loses nothing.
+concurrency:
+  group: main-red-alarm
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  poll:
+    # A completed push run on main, the schedule, or a manual poll.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      # Only to read the merged PR behind the first red commit.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/main-red-alarm.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Open, escalate or close the main-red issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash scripts/main-red-alarm.sh act

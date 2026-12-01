@@ -28,6 +28,7 @@ import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
+import { frameDecided, outcomeKeyOf } from './outcome.js';
 
 /**
  * The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope.
@@ -326,8 +327,12 @@ export async function runOneInDispatch(
       // both as `refused` rather than `failed`, so an operator counting
       // crashes in the debug buffer does not find a refusal among them.
       outcome = refused.reason;
-      self.notices.reportSilence(room, entry, target, refused.reason, target.dispatchId, refused);
-    } else self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId);
+      const keyed = { ...refused, ...outcomeKeyOf(self, target) };
+      self.notices.reportSilence(room, entry, target, refused.reason, target.dispatchId, keyed);
+    } else {
+      const keyed = outcomeKeyOf(self, target);
+      self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId, keyed);
+    }
   } finally {
     // `runner.run()` resolving is the end of the WAIT, which is only the end
     // of the TURN when the turn beat the deadline. A late turn is still
@@ -341,6 +346,9 @@ export async function runOneInDispatch(
     // it went late), and whether the claim under this key is still THIS turn's
     // to release ({@link RoomTriggerDispatcher.releaseOwnClaim}).
     if (self.claimed.get(key)?.pastDeadline !== true) {
+      // The frame has written this turn's line, or decided it has none (T10b-2);
+      // a turn back in line decided nothing.
+      if (outcome !== 'busy') frameDecided(self, target);
       self.releaseOwnClaim(key, target.dispatchId, outcome);
     }
     // **Unconditional, and safe even for a turn `deliverLate` still owes an

@@ -144,6 +144,8 @@ const additions = [
   ['scripts/security-findings.sh', 'scripts/test-security-findings.sh'],
   // queue-reentry turns auto-merge back on with a write token (#4273), like queue-repeat-guard.
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
+  // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
+  ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
   // review and security-verdict workflows run. Their tests and fixtures stay ungated.
   ['scripts/daily-release.sh', 'scripts/test-daily-release.sh'],
@@ -184,11 +186,13 @@ const additions = [
   ],
   ['packages/shared/src/work-graph-reads.ts', 'packages/shared/src/work-graph-reads-old.ts'],
   ['packages/shared/src/wire/features.ts', 'packages/shared/src/wired/features.ts'],
-  ['packages/shared/src/session-relay.ts', 'packages/shared/src/session-relay-link.ts'],
+  ['packages/shared/src/session-relay.ts', 'packages/shared/src/session-relays.ts'],
   [
     'packages/shared/src/session-relay-agent-computer.ts',
     'packages/shared/src/session-relay-agent-computers.ts',
   ],
+  // DOR-5286 (W2): the link messages and their signed transcripts, v1 of them.
+  ['packages/shared/src/session-relay-link.ts', 'packages/shared/src/session-relay-links.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

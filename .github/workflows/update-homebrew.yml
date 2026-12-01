@@ -85,7 +85,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # HOMEBREW_TAP_TOKEN lives only in the `release-mirrors` environment
-    # (DOR-4030), which needs Dorian's approval and deploys only `main`.
+    # (DOR-4030), which deploys only `main` and has no reviewer.
     environment: release-mirrors
     # Read-only: the tap push uses HOMEBREW_TAP_TOKEN, and this token only
     # reads this repository's releases for the cask step.

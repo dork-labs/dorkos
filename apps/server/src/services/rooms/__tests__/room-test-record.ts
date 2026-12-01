@@ -103,8 +103,28 @@ export class HarnessComputer implements ComputerTurnPort, RunEnder {
     return { answer: { accepted: true } };
   }
 
+  /**
+   * Production's order, when set: a turn's frame hears `turn_end` and finishes
+   * before its run is recorded ended (the dispatcher's settle, once background
+   * work drains). `later` records the end on the next task; `held` keeps it
+   * until {@link flushEnds}, or for good, as a process that dies in between.
+   */
+  deferEnds: false | 'later' | 'held' = false;
+  private readonly deferred: Array<[string, RunEnding]> = [];
+
+  /** Record every ended run {@link deferEnds} held back, in order. */
+  flushEnds(): void {
+    for (const [runId, ending] of this.deferred.splice(0)) this.endNow(runId, ending);
+  }
+
   /** @inheritdoc */
   end(runId: string, ending: RunEnding): void {
+    if (this.deferEnds === 'held') this.deferred.push([runId, ending]);
+    else if (this.deferEnds === 'later') setTimeout(() => this.endNow(runId, ending), 0);
+    else this.endNow(runId, ending);
+  }
+
+  private endNow(runId: string, ending: RunEnding): void {
     if (!this.held.delete(runId)) return;
     this.facts().report({ kind: 'ended', runId, ending });
     releaseRun(runId);

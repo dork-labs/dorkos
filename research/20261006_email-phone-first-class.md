@@ -8,7 +8,7 @@ tags: [email, phone, google-workspace, twilio, 10dlc, provider-adapter, vision-2
 
 # Email addresses and phone numbers as first-class account features
 
-> **Decided (2026-10-24).** Agent email on DorkOS Cloud runs on Resend, for inbound and outbound, on one shared receiving domain. Each address carries its space in the local part, the part before the `@`. Where this report suggests Cloudflare inbound or per-space subdomains for DorkOS Cloud (§5, §8), the decision wins. The rest stands as research.
+> **Direction changed (2026-11-30).** Agent email on DorkOS Cloud is planned on Cloudflare's mail service, for inbound and outbound, on one mail domain of its own, with Resend kept ready as the fallback; the app's own mail stays on Resend. See ADR `261130-185525` (proposed; nothing is built until its test has run). It replaces the note of 2026-10-24, which chose Resend for both directions on one shared receiving domain with the space in the local part, the part before the `@`. Where this report suggests per-space subdomains for DorkOS Cloud (§5, §8), the decision record's pick stands until the shape of an address is chosen. The rest stands as research.
 
 Research date: 2026-10-06. Web research only; nothing here is decided. Prices are US list prices as found on the date above and change often. Items marked **UNVERIFIED** come from secondary sources only or are my inference.
 

@@ -3,8 +3,10 @@
  *
  * The hub's `/api/relay/computer` endpoint: only a serving hub answers it, only
  * a linked computer's relay secret opens it, never a browser, and never before
- * the hub has its signing key. The last case dials it for real, through the
- * upgrade router and the hub's front door, with the computer's own dialer.
+ * the hub has its signing key. The last cases dial it for real, through the
+ * upgrade router and the hub's front door, with the computer's own dialer;
+ * among them, what the hub takes the computer to be comes from its stored
+ * record, as the code linked it (step W2), never from the dial.
  */
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
@@ -16,6 +18,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
+import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { upgradeGuards } from '../../../../startup/upgrade-guards.js';
 import '../../../../startup/__tests__/wire-person-gate.js';
 
@@ -36,8 +39,10 @@ const { pinnableKey } = await import('../../session-relay/channel.js');
 const { RelayDialer } = await import('../../session-relay/relay-dialer.js');
 const { relaySecretHash } = await import('../computer-store.js');
 const { LinkedComputerKeyMismatchError, linkComputer } = await import('../index.js');
-const { hubRelayComputerRoute, setHubRelaySigner } = await import('../relay-endpoint.js');
-const { computerConnection } = await import('../hub-relay-registry.js');
+const { hubRelayComputerRoute, setHubRelaySigner, setRemoteComputersExperiment } =
+  await import('../relay-endpoint.js');
+const { RELAY_HUB_COMPUTER_LINK } = await import('../../session-relay/pin-store.js');
+const { computerConnection, onConnectionPromoted } = await import('../hub-relay-registry.js');
 type Deps = import('../relay-endpoint.js').HubRelayEndpointDeps;
 type Attempt = import('../../streams/upgrade-router.js').UpgradeAttempt;
 
@@ -46,7 +51,9 @@ const ORIGIN = `https://${HOST}`;
 const PROOF = { header: 'x-example-proof', secret: 'a'.repeat(40) };
 const SECRET = randomBytes(32).toString('base64url');
 const COMPUTER = {
-  v: 1 as const,
+  v: 2 as const,
+  role: 'computer' as const,
+  linkedVia: 'https' as const,
   computerId: 'computer-1',
   secretHash: relaySecretHash(SECRET),
   computerKey: 'A'.repeat(43),
@@ -175,6 +182,7 @@ describe('a computer dialing its hub for real', () => {
   afterEach(async () => {
     for (const dialer of dialers.splice(0)) dialer.close();
     setHubRelaySigner(null);
+    setRemoteComputersExperiment(() => false);
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     vi.unstubAllEnvs();
@@ -182,18 +190,28 @@ describe('a computer dialing its hub for real', () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
+  /** What the hub's record and the computer's pin say the computer is, and what it names. */
+  interface Linked {
+    record?: ComputerRole;
+    pin?: ComputerRole;
+    features?: readonly string[];
+  }
+
   /** A computer pinned to this hub, dialing through the front door. */
-  async function computer(hubKey = generateKeyPairSync('ed25519').privateKey) {
+  async function computer(hubKey = generateKeyPairSync('ed25519').privateKey, as: Linked = {}) {
     const computerKey = generateKeyPairSync('ed25519').privateKey;
     const relaySecret = randomBytes(32).toString('base64url');
     await linkComputer({
       computerId: 'computer-1',
       secretHash: relaySecretHash(relaySecret),
       computerKey: pinnableKey(computerKey),
+      role: as.record ?? 'computer',
+      linkedVia: 'https',
     });
     const dialer = new RelayDialer({
       readPin: () => ({
-        v: 2,
+        ...RELAY_HUB_COMPUTER_LINK,
+        role: as.pin ?? 'computer',
         computerId: 'computer-1',
         hubOrigin: ORIGIN,
         hubKey: pinnableKey(hubKey),
@@ -207,7 +225,7 @@ describe('a computer dialing its hub for real', () => {
       computerKey: () => computerKey,
       appVersion: '0.118.0',
       server: {
-        features: () => SESSION_RELAY_FEATURES,
+        features: () => as.features ?? SESSION_RELAY_FEATURES,
         handle: (frame, emit) => {
           if (frame.type === 'request' && frame.request.op === 'chats.list') {
             emit({ type: 'result', id: frame.id, ok: true, body: { chats: [] } });
@@ -253,6 +271,8 @@ describe('a computer dialing its hub for real', () => {
       computerId: 'computer-1',
       secretHash: relaySecretHash(randomBytes(32).toString('base64url')),
       computerKey: pinnableKey(computerKey),
+      role: 'computer',
+      linkedVia: 'https',
     });
     expect(computerConnection('computer-1')).toBeNull();
     await vi.waitFor(() => expect(dialer.connected).toBe(false));
@@ -269,10 +289,43 @@ describe('a computer dialing its hub for real', () => {
         computerId: 'computer-1',
         secretHash: relaySecretHash(randomBytes(32).toString('base64url')),
         computerKey: pinnableKey(generateKeyPairSync('ed25519').privateKey),
+        role: 'computer',
+        linkedVia: 'https',
       })
     ).rejects.toBeInstanceOf(LinkedComputerKeyMismatchError);
     expect(computerConnection('computer-1')).not.toBeNull();
     expect(dialer.connected).toBe(true);
+  });
+
+  it('takes what the computer is from its stored record, never from the dial', async () => {
+    const hubKey = generateKeyPairSync('ed25519').privateKey;
+    setHubRelaySigner((data) => sign(null, data, hubKey));
+    setRemoteComputersExperiment(() => true);
+    const features = [...SESSION_RELAY_FEATURES, 'tools.list'];
+    // The record says agent computer: the hub sends its features frame, which a
+    // computer whose pin says `computer` refuses by closing.
+    const agent = await computer(hubKey, { record: 'agent-computer', features });
+    const promoted = vi.fn();
+    const stop = onConnectionPromoted(promoted);
+    agent.dialer.onViewerOpen('2099-01-01T00:00:00.000Z');
+    await vi.waitFor(() => expect(promoted).toHaveBeenCalledTimes(1));
+    stop();
+    await vi.waitFor(() => expect(agent.dialer.connected).toBe(false));
+    agent.dialer.close();
+    fs.rmSync(path.join(home, 'hub-relay'), { recursive: true, force: true });
+
+    // The record says computer: no frame, so the same computer stays connected
+    // even when its pin says agent computer.
+    const mac = await computer(hubKey, { record: 'computer', pin: 'agent-computer', features });
+    mac.dialer.onViewerOpen('2099-01-01T00:00:00.000Z');
+    await vi.waitFor(() => expect(computerConnection('computer-1')?.connected).toBe(true));
+    const result = await computerConnection('computer-1')!.request({
+      op: 'chats.list',
+      agentId: '01KJXYKJYW4N8QGQ5W4GB6YM9J',
+    });
+    expect(result).toEqual({ ok: true, body: { chats: [] } });
+    expect(mac.dialer.connected).toBe(true);
+    expect(computerConnection('computer-1')!.agreedFeatures).toEqual([]);
   });
 
   it('refuses every dial while the hub has no signing key', async () => {
@@ -292,6 +345,8 @@ describe('a computer dialing its hub for real', () => {
       computerId: 'computer-2',
       secretHash: relaySecretHash(linked),
       computerKey: pinnableKey(generateKeyPairSync('ed25519').privateKey),
+      role: 'computer',
+      linkedVia: 'https',
     });
     expect(await dialRaw({ authorization: `Bearer ${linked}` }, false)).toBe(403);
     expect(await dialRaw({ authorization: `Bearer ${linked}`, origin: ORIGIN })).toBe(403);

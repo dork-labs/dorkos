@@ -330,7 +330,13 @@ export class RoomPosting {
       authorLevel,
       // Outside words this agent's chats had read go on with the post (DOR-4023).
       vouching,
-      postBind
+      (entryId, tx, seq) => {
+        postBind?.(entryId, tx, seq);
+        // The turn answered: saved under its run chain in the post's own write (T10b-2).
+        if (turn?.chainId === undefined) return;
+        const answer = { chainId: turn.chainId, roomId, authorId: input.authorId };
+        this.store.turnAnswers.stamp({ ...answer, how: 'post', refId: entryId }, tx);
+      }
     );
     this.triggers.noteDeliberatePost(roomId, input.authorId);
     return entry;

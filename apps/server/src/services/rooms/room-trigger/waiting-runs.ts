@@ -235,7 +235,8 @@ export async function letGo(
   if (!chosen) return { kind: 'nothing', why: 'nothing_to_answer' };
   pickSiblings(self, room, run.id);
   self.comingUp.delete(run.id);
-  const claimed = claimPicked(self, collection, chosen, self.line?.get(run.id)?.sessionId ?? seat);
+  const sessionId = self.line?.get(run.id)?.sessionId ?? seat;
+  const claimed = claimPicked(self, collection, chosen, sessionId, run.chainId);
   if (!claimed) return { kind: 'nothing', why: 'refused' };
   const words = deferred<{ input: StartTurnInput; within: <T>(fn: () => T) => T }>();
   const answer = deferred<HandOverNowAnswer>();
@@ -255,7 +256,10 @@ export async function letGo(
     () => 'failed' as const
   );
   void frame.then((outcome) => {
-    self.frames.delete(run.id);
+    // A turn past the room's wait still has its line to decide: its late delivery
+    // holds the run until it has (`deliver.ts`), so the outbox never decides first.
+    const late = self.claimed.get(holdKey(hold))?.dispatchId === claimed.target.dispatchId;
+    if (!late) self.frames.delete(run.id);
     self.letGos.delete(run.id);
     if (outcome !== 'busy') {
       self.settleRun(run.id);

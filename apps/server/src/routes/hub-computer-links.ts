@@ -46,7 +46,8 @@ export interface HubComputerLinkDeps {
 /** The live store, codes and serving state. */
 export const liveHubComputerLinkDeps: HubComputerLinkDeps = {
   servingOrigin: liveServingOrigin,
-  mint: (mintedBy) => hubLinkCodes.mint(mintedBy),
+  // A Mac linking for the chat operations. No route reads a role from a request.
+  mint: (mintedBy) => hubLinkCodes.mint('computer', mintedBy),
   forget: (computerId) => forgetLinkedComputer(computerId),
   record: (computerId) =>
     readLinkedComputers().find((computer) => computer.computerId === computerId) ?? null,
