@@ -2,9 +2,10 @@
  * Read a shell command line well enough to say which paths it names (DOR-3300).
  *
  * **This is a string check, so it is a mitigation, not a boundary.** It takes in `~`, `$HOME`,
- * simple assignments, quotes, escapes, braces and heredocs, but it runs nothing, so a path built
- * while the command runs (`$(printf …)`, base64, a script file) gets past it. The real boundary is
- * agents running as a separate OS user (DOR-3053).
+ * simple assignments, quotes, escapes, braces and heredocs, but it runs nothing. A word it can't
+ * read exactly is marked so (`WordFacts`, `word-exactness.ts`), and the guard refuses a write to
+ * one. A path a script file or an interpreter builds while it runs still gets past it. The real
+ * boundary is agents running as a separate OS user (DOR-3053).
  *
  * @module services/runtimes/claude-code/shell-guard/shell-words
  */

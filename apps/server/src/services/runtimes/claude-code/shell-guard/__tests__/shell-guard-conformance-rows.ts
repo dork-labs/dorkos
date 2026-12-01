@@ -4,11 +4,10 @@
  *
  * Each row says two things:
  *
- * - `today`: what every runtime's guard answers now. `list` rows are refused only where the
- *   protected-files list is on (OpenCode and Doe); Claude Code's guard leaves them to its own deny
- *   rules until its list is on too.
+ * - `today`: what the guard answers without the rule: `writes` for a setup file, `list` for the rest
+ *   of the protected-files list. Every runtime's guard now checks the whole list.
  * - `rule`: what the rule for writes it can't read exactly (`exact-targets.ts`) answers: a reason,
- *   or `exact`. Nothing refuses on it yet.
+ *   or `exact`. Every runtime refuses on a reason.
  *
  * Codex is held by its sandbox, not by this reader, and runs none of these rows. The rendered
  * profile keeps an agent's own `.dork/agent.json` and `.agents` read-only

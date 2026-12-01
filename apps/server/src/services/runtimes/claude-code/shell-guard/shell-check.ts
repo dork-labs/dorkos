@@ -14,13 +14,14 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
   AGENT_HOME_SELF_GRANT_PATHS,
-  DESKTOP_APP_DATA_FOLDERS,
   PROTECTED_PATHS,
   type ProtectedPath,
 } from '../../../core/protected-paths/protected-paths.js';
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
+import { namesDesktopAppData } from './desktop-data.js';
 import { protectedWrites } from './protected-writes.js';
+import { scriptWrites } from './script-writes.js';
 import { NO_START, startingFolder } from './call-folder.js';
 import {
   commandOf,
@@ -33,32 +34,6 @@ import {
 import type { ShellSegment } from './shell-words.js';
 import type { ShellWriteVerdict } from './verdict.js';
 import type { UnclearWhy } from './word-exactness.js';
-
-/**
- * The desktop app's data folders as a command's text names them, from the app-data folder down
- * (`Application Support/DorkOS`), so a command that builds the rest some other way still matches.
- */
-const DESKTOP_FOLDER_TEXT = new RegExp(
-  `(?:${[...new Set(DESKTOP_APP_DATA_FOLDERS.map((folder) => folder.replace(/^Library\//, '')))]
-    .map((name) => name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|')})(?![a-z0-9_.-])`
-);
-
-/**
- * Whether a command's text names one of the desktop app's data folders, in any case and with any
- * quoting or escaped spaces (DOR-3613). It holds the person's sign-in and nothing an agent needs,
- * so asking on a mere mention costs little, and it catches a command that reaches the folder in a
- * way the path reading misses.
- */
-function namesDesktopAppData(command: string): boolean {
-  const text = command
-    .replace(/\\ /g, ' ')
-    .replace(/['"`]/g, '')
-    .replace(/\\/g, '/')
-    .replace(/\/+/g, '/')
-    .toLowerCase();
-  return DESKTOP_FOLDER_TEXT.test(text);
-}
 
 /** A command this long is not read at all, and is refused. */
 const MAX_COMMAND = 256 * 1024;
@@ -119,12 +94,6 @@ const OUTPUT_FLAGS: Readonly<Record<string, readonly string[]>> = {
 };
 /** The `git` subcommands that rewrite files in the working tree. */
 const GIT_WRITERS = new Set(['checkout', 'restore', 'mv', 'rm', 'apply', 'clean']);
-/**
- * Calls in a script that write files. Without one, a named path is only a mention. Named narrowly:
- * a hard refusal has no way past it, and `.replace(` or `stdout.write(` writes no file.
- */
-const SCRIPT_WRITES =
-  /(?<!stdout|stderr)\.write\(|\b(write_text|write_bytes|writeFile\w*|appendFile\w*|copyFile\w*|unlink\w*|rename\w*|rmdir\w*|rmSync|rmtree|mkdir\w*|truncate\w*|symlink\w*|os\.remove|fs\.rm|shutil\.\w+)\b|\bopen\s*\([^)]*['"][rbt]*[wax+][rwaxbt+]*['"]/;
 
 /** A path rule: a compiled test below a fixed folder. */
 interface RootRule {
@@ -168,8 +137,8 @@ export interface ShellGuardRoots {
    */
   protectedWrites?: boolean;
   /**
-   * Whether a write the check can't read exactly is refused as `unclear` (DOR-5469). Off until
-   * Security and the architect turn it on: the check then reads only what it read before.
+   * Whether a write the check can't read exactly is refused as `unclear` (DOR-5469). Every
+   * runtime's launch turns it on; left out, the check reads only what it read before.
    */
   unclearRefuses?: boolean;
   /** The shell that runs the command, recorded per launch; left out, it is unknown (Z1). */
@@ -559,7 +528,7 @@ export function writtenWords(segment: ShellSegment, previous?: ShellSegment): Wr
   // A shell's script was already read as commands of its own, so only other programs' scripts.
   if (!SHELLS.has(verb)) {
     for (const script of scriptTexts(segment)) {
-      if (script.length > MAX_SCRIPT_SCAN || SCRIPT_WRITES.test(script)) {
+      if (script.length > MAX_SCRIPT_SCAN || scriptWrites(script)) {
         written.push({ word: script, whole: false, pieces: true });
       }
     }

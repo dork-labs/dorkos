@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyPersonOnlyDataDeny } from '../../../claude-code/messaging/directory-grants.js';
 import type { ShellChecker } from '../../../claude-code/shell-guard/guard-host.js';
-import { checkShellCommand } from '../../../claude-code/shell-guard/shell-check.js';
+import { checkShellCall } from '../../../claude-code/shell-guard/refusal-words.js';
 import { createShellPathGuardHook } from '../../../claude-code/shell-guard/shell-path-guard.js';
 import { launchShellRoots } from '../../../claude-code/shell-guard/shell-guard-launch.js';
 import {
@@ -79,7 +79,7 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
   /** The shell check in this process, as the guard's own process runs it. */
   const check: ShellChecker = async (command, shellRoots, reads) => ({
     outcome: 'checked',
-    ...(await checkShellCommand(command, shellRoots, reads)),
+    ...(await checkShellCall(command, shellRoots, reads)),
   });
 
   describe.each(['opencode', 'doe'] as const)('the shell guard, on %s', (runtime) => {
@@ -116,9 +116,9 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
     });
   });
 
-  // Claude Code's own shell hook, as a launch sets it up, answering a write under hub-relay/ today.
-  // DOR-5469 changes it.
-  it.each(LEVELS)('gets today’s answer from Claude Code’s shell, at %s', async (permissionMode) => {
+  // Claude Code's own shell hook, as a launch sets it up: its guard checks the whole protected
+  // list now, as OpenCode's and Doe's do (DOR-5469, Security M9; DOR-3819).
+  it.each(LEVELS)('is refused to Claude Code’s shell at %s', async (permissionMode) => {
     vi.stubEnv('DORK_HOME', data);
     vi.stubEnv('HOME', path.join(root, 'home'));
     vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(root, 'account'));
@@ -136,7 +136,8 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
       tool_use_id: 'toolu_hub_relay',
       cwd: desk,
     } as unknown as HookInput;
-    expect(await hook(input, undefined, { signal: new AbortController().signal })).toEqual({});
+    const answer = await hook(input, undefined, { signal: new AbortController().signal });
+    expect(answer).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
   });
 
   it.each(LEVELS)('is read-only in Codex’s profile at %s', (permissionMode) => {

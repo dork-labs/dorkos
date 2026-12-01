@@ -89,7 +89,7 @@ export function createAuditToolHook(options: AuditToolHookOptions): HookCallback
  * was once recorded as a setup-file write (DOR-4304).
  */
 const SHELL_REFUSAL_REASONS: Record<ShellRefusalVerdict, string> = {
-  writes: 'Refused: It changes an agent’s setup files.',
+  writes: 'Refused: It changes an agent’s setup files or another protected file.',
   unreadable: 'Refused: Too long or complex to check.',
   unclear: 'Refused: Couldn’t tell which file it writes.',
   failed: 'Refused: The check couldn’t finish reading it.',

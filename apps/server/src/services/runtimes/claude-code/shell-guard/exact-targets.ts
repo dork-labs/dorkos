@@ -3,9 +3,10 @@
  * word the reader doesn't know exactly (`word-exactness.ts`), or whose shell text the reader can't
  * follow, is `unclear`. A write target is read exactly, or it doesn't count as read.
  *
- * Nothing refuses on this yet. `shellWriteVerdict` doesn't call it, and the conformance suite
- * (`__tests__/shell-guard-conformance.test.ts`) and the count-only dry run
- * (`scripts/shell-guard-dry-run.ts`) say what it would answer.
+ * The guard refuses an `unclear` write on every runtime whose launch sets `unclearRefuses`
+ * (`refusal-words.ts` decides and words it). The conformance suite
+ * (`__tests__/shell-guard-conformance.test.ts`) pins its answers, and the count-only dry run
+ * (`scripts/shell-guard-dry-run.ts`) counts them on recorded commands.
  *
  * @module services/runtimes/claude-code/shell-guard/exact-targets
  */

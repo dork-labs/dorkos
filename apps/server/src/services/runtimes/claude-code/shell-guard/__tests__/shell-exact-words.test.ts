@@ -2,7 +2,7 @@
  * Whether the shell reader knows a word exactly, and why not (`word-exactness.ts`), and the
  * parser fixes that ride with it: a here-string and arithmetic `<<` never open a heredoc.
  *
- * Nothing refuses on the exactness field yet; these rows pin what it says.
+ * These rows pin what the field says; the guard's rule refuses on it (`exact-targets.ts`).
  *
  * @vitest-environment node
  */

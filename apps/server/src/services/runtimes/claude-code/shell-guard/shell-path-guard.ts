@@ -8,12 +8,16 @@
  *   a folder that holds one, goes to a person (`ask`), also when chained after an allowed command.
  *   At Never ask the CLI turns that `ask` into a refusal. At Full nothing changes: `cat` still
  *   reads, the stated limit of that level.
- * - **Setup writes are refused.** At every level, a command that plainly writes an agent's setup
- *   files (`AGENT_HOME_SELF_GRANT_PATHS` and the rest of its `.claude/`) is refused and audited,
- *   because the file-tool denies never covered the shell (DOR-3300, two cases on 2026-11-01). An
- *   agent a person opened its own folder to (`own-folder-open.ts`) may still write its own, except
- *   its `.dork/agent.json`. A script that only mentions such a file is not refused: a false refusal
- *   at Full has no way past it.
+ * - **Protected writes are refused.** At every level, a command that writes an agent's setup files
+ *   (`AGENT_HOME_SELF_GRANT_PATHS` and the rest of its `.claude/`), or anything else on the
+ *   protected-files list, is refused and audited: Claude Code's deny rules bind its file tools,
+ *   never its shell (DOR-3300; the whole list since DOR-5469, Security M9). An agent a person
+ *   opened its own folder to (`own-folder-open.ts`) may still write its own setup, except its
+ *   `.dork/agent.json`. A script that only mentions such a file is not refused: a false refusal at
+ *   Full has no way past it.
+ * - **A write it can't read exactly is refused.** A write target built from something the reader
+ *   can't know (`word-exactness.ts`) is refused, and the agent is told how to write it plainly
+ *   (`refusal-words.ts`, DOR-5469).
  * - **Too much to read is refused too.** The reading happens in the guard's own process
  *   (`guard-host.ts`), on text an agent chose. A write past a cap, a timeout or a crash is refused
  *   at every level, so padding can't hide a write. A read past a cap asks.
@@ -21,9 +25,12 @@
  *   the command, and the server won't do that reading itself. Below Full, a command that names a
  *   setup file is refused and the rest ask. At Full the shell stops, unless a person chose to go on.
  *
- * **A mitigation, not a boundary.** This reads command text. A path built while the command runs
- * (`$(printf …)`, base64, a script file) gets through; `shell-path-guard.test.ts` records such
- * cases as the known limit. The real boundary is agents running as a separate OS user (DOR-3053).
+ * **A mitigation, not a boundary.** This reads command text. It doesn't read a script file a
+ * command runs, an interpreter's script past the few named calls that write (`script-writes.ts`),
+ * a program it doesn't know writes, or a variable or function the person's shell startup files set
+ * (Claude Code's shell snapshot can differ from the launch's environment). A path built in any of
+ * those ways gets through; `shell-path-guard.test.ts` records such cases as the known limit. The
+ * real boundary is agents running as a separate OS user (DOR-3053).
  *
  * @module services/runtimes/claude-code/shell-guard/shell-path-guard
  */
@@ -42,7 +49,7 @@ export const SHELL_READ_ASK_REASON =
 
 /** What the model is told when a shell write to setup files is refused. */
 export const SHELL_WRITE_DENY_REASON =
-  'An agent’s shell can’t change an agent’s setup files. Post the change for a person to apply.';
+  'An agent’s shell can’t change an agent’s setup files or another protected file, such as DorkOS’s settings. Post the change for a person to apply.';
 
 /** What the model is told when it can't be read exactly which file a command writes. */
 export const SHELL_UNCLEAR_DENY_REASON =

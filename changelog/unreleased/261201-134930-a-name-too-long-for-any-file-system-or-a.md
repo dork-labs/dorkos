@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(protected-paths): a name too long for any file system, or a path through a file, names nothing'
+  - "fix(shell-guard): every runtime refuses a shell write it can't read exactly, and Claude Code checks the whole protected list"
 ---
 
 ### Fixed

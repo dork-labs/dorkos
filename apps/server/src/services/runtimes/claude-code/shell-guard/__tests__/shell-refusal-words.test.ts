@@ -20,6 +20,7 @@ import {
   SHELL_DATABASE_WRITE_REASON,
 } from '../refusal-words.js';
 import type { ShellGuardRoots } from '../shell-check.js';
+import { launchShell, launchShellRoots } from '../shell-guard-launch.js';
 import { createShellPathGuardHook } from '../shell-path-guard.js';
 
 const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'shell-refusal-words-')));
@@ -55,6 +56,49 @@ describe('the switch', () => {
       write: 'unclear',
       why,
     });
+  });
+});
+
+describe('each runtime turns the rule on', () => {
+  it('Claude Code: the whole protected list, the rule, and the shell it runs', () => {
+    const launched = launchShellRoots({ cwd: work, accountRoot: root, env: { SHELL: '/bin/zsh' } });
+    expect(launched).toMatchObject({ protectedWrites: true, unclearRefuses: true, shell: 'zsh' });
+  });
+
+  it.each([
+    [{ SHELL: '/bin/zsh' }, 'zsh'],
+    [{ SHELL: '/bin/bash' }, 'bash'],
+    [{ SHELL: '/bin/bash', CLAUDE_CODE_SHELL: '/bin/zsh' }, 'zsh'],
+    [{ SHELL: '/usr/bin/fish' }, 'unknown'],
+    [{}, 'unknown'],
+  ])('reads Claude Code’s shell from %j as %s', (env, shell) => {
+    expect(launchShell(env)).toBe(shell);
+  });
+
+  it.each([
+    ['opencode', 'unknown'],
+    ['doe', 'sh'],
+  ] as const)('%s: the rule, and its shell as %s', async (runtime, shell) => {
+    let seen: ShellGuardRoots | undefined;
+    await checkShellProtectedWrites({
+      command: 'ls',
+      roots: {
+        cwd: work,
+        data,
+        home: roots.home,
+        accounts: [],
+        agentFolders: [work],
+        agentHomes: [],
+      },
+      full: true,
+      raisesCard: true,
+      runtime,
+      check: async (_command, where) => {
+        seen = where;
+        return { outcome: 'checked', write: 'none', reaches: false };
+      },
+    });
+    expect(seen).toMatchObject({ protectedWrites: true, unclearRefuses: true, shell });
   });
 });
 
