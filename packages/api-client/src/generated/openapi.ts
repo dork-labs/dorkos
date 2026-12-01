@@ -61559,6 +61559,8 @@ export interface operations {
                         level: "chat" | "full";
                         paused: boolean;
                         connected: boolean;
+                        /** @enum {string} */
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -61654,6 +61656,8 @@ export interface operations {
                         level: "chat" | "full";
                         paused: boolean;
                         connected: boolean;
+                        /** @enum {string} */
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -61781,6 +61785,8 @@ export interface operations {
                         level: "chat" | "full";
                         paused: boolean;
                         connected: boolean;
+                        /** @enum {string} */
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -61867,6 +61873,8 @@ export interface operations {
                         level: "chat" | "full";
                         paused: boolean;
                         connected: boolean;
+                        /** @enum {string} */
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -67052,6 +67060,8 @@ export interface operations {
                         level: "chat" | "full";
                         paused: boolean;
                         connected: boolean;
+                        /** @enum {string} */
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -67406,6 +67416,8 @@ export interface operations {
                         level: "chat" | "full";
                         paused: boolean;
                         connected: boolean;
+                        /** @enum {string} */
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };

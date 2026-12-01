@@ -31,6 +31,7 @@ describe('chat from the web confirmation', () => {
     return pin;
   });
   const checkPassword = vi.fn(async () => 'wrong' as const);
+  const keepUp = vi.fn();
   let on = true;
   const enrolment = new PasskeyEnrolment();
   const deps: SessionRelayRouteDeps = {
@@ -43,7 +44,7 @@ describe('chat from the web confirmation', () => {
       pin = null;
     },
     closeRelay: () => undefined,
-    connected: () => false,
+    dial: { connected: () => false, keepUp, homeProblem: () => null },
     link,
     suggestedName: () => 'Northwind desk',
     checkPassword,
@@ -98,6 +99,15 @@ describe('chat from the web confirmation', () => {
       ).toBe(403);
       expect(effect).not.toHaveBeenCalled();
     });
+  });
+
+  // Step W4: resuming is a way in for an agent-computer pin's dial, once the write runs.
+  it('asks the dialer to keep the pin up only once a held resume is confirmed', async () => {
+    const held = await owner.call('post', '/api/session-relay/resume', 'direct').send({});
+    expect(keepUp).not.toHaveBeenCalled();
+    await owner.confirm(held.body.heldActionId, 'direct');
+    expect(keepUp).toHaveBeenCalledOnce();
+    expect(keepUp).toHaveBeenCalledWith();
   });
 
   it('holds starting approvals passkey enrolment at this computer', async () => {
