@@ -585,11 +585,13 @@ export function shellWriteVerdict(
     const relative = path.relative(home, target).split(path.sep).join('/');
     return (open.includes(home) ? OPEN_HOME_KEEPS : SETUP).test(relative);
   };
+  // What the command's earlier steps changed, for a path the disk can't resolve yet.
+  const earlier = { changed: [] as string[], folderMoved: false };
   const reaches = (target: string, whole: boolean): boolean => {
     if (homes.some((home) => inHome(home, target, whole))) return true;
     // A browser sign-in store: a planted cookie starts every later agent browser signed in.
     if (writesCookieStore(target, whole, cookieStores)) return true;
-    if (listed?.reaches(target, whole)) return true;
+    if (listed?.reachesAfter(target, whole, earlier)) return true;
     // A home the registry hasn't noticed yet is still a home.
     return agentsFolders.some((agents) => {
       if (!within(agents, target) || target === agents) return whole && within(target, agents);
@@ -604,6 +606,7 @@ export function shellWriteVerdict(
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
   for (const [index, { segment, cwd }] of segments.entries()) {
     const written = writtenWords(segment, segments[index - 1]?.segment);
+    earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(commandOf(segment).verb);
     if (namesDesktop && written.length > 0) return 'writes';
     // `dorkos browser login` saves the session every agent browser starts from, and `forget`
     // rewrites it: a person's commands, and a Full agent's, never one below Full (DOR-4136).
@@ -618,6 +621,7 @@ export function shellWriteVerdict(
       if (targets === null) return 'unreadable';
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
+        earlier.changed.push(target);
         if (!sources || !isFolder(target)) continue;
         for (const source of sources) {
           const from = resolve(source, { pieces: false, writingFrom: cwd })?.paths ?? null;
