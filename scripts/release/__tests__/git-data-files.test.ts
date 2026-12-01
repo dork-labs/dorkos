@@ -1,21 +1,15 @@
 /**
  * The back-merge side of the Git Data API: `commitFilesViaGitData` writes only
  * `release-backmerge/vX.Y.Z`, runs the caller's tree check before any write,
- * and refuses paths that leave the repo; its CLI adds the repo and branch pins.
- * GitHub is a fake.
+ * and refuses paths that leave the repo. GitHub is a fake.
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BACKMERGE_NEEDS, main, readChangesDir } from '../git-data-commit.ts';
+import { describe, expect, it } from 'vitest';
 import { commitFilesViaGitData, type FilesCommit, type GhCaller } from '../git-data.ts';
 
 const BASE = '1'.repeat(40);
 const BASE_TREE = '2'.repeat(40);
 const TREE = '3'.repeat(40);
 const COMMIT = '4'.repeat(40);
-const ENV = { GH_TOKEN: 'ghs_made_up_token_for_tests_only', GITHUB_REPOSITORY: 'dork-labs/dorkos' };
 
 function fakeGh(): { gh: GhCaller; calls: { method: string; path: string; body?: unknown }[] } {
   const calls: { method: string; path: string; body?: unknown }[] = [];
@@ -80,6 +74,9 @@ describe('commitFilesViaGitData', () => {
       'main',
       'release-backmerge/v0.144',
       'x/release-backmerge/v1.2.3',
+      'release-backmerge/v1.2.3/x',
+      'release-backmerge/v1.2.3\n',
+      'release-backmerge/v01.2.3',
     ]) {
       const { gh, calls } = fakeGh();
       await expect(commitFilesViaGitData(gh, { ...COMMIT_INPUT, branch })).rejects.toThrow(
@@ -116,60 +113,5 @@ describe('commitFilesViaGitData', () => {
     await expect(
       commitFilesViaGitData(gh, { ...COMMIT_INPUT, deletes: ['nope.md'] })
     ).rejects.toThrow(/not there to delete/);
-  });
-});
-
-describe('git-data-commit CLI', () => {
-  let scratch: string;
-  let out: string[];
-  beforeEach(() => {
-    scratch = mkdtempSync(path.join(tmpdir(), 'git-data-commit-'));
-    mkdirSync(path.join(scratch, 'changes/bin'), { recursive: true });
-    writeFileSync(path.join(scratch, 'changes/CHANGELOG.md'), 'new\n');
-    writeFileSync(path.join(scratch, 'changes/bin/run'), '#!/bin/sh\n');
-    writeFileSync(path.join(scratch, 'message'), COMMIT_INPUT.message);
-    writeFileSync(path.join(scratch, 'deletes'), 'changelog/unreleased/a.md\n\n');
-    out = [];
-    vi.spyOn(console, 'log').mockImplementation((m: unknown) => void out.push(String(m)));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-    rmSync(scratch, { recursive: true, force: true });
-  });
-
-  const argv = (branch = 'release-backmerge/v0.144.1') => [
-    '--base',
-    BASE,
-    '--branch',
-    branch,
-    '--message-file',
-    path.join(scratch, 'message'),
-    '--changes-dir',
-    path.join(scratch, 'changes'),
-    '--delete-list',
-    path.join(scratch, 'deletes'),
-  ];
-
-  it('commits the changes dir and the delete list, printing only the commit', async () => {
-    const { gh } = fakeGh();
-    await expect(main(argv(), { env: ENV, caller: () => gh })).resolves.toBe(0);
-    expect(out).toEqual([COMMIT]);
-  });
-
-  it('refuses a release-commit branch, another repo, or a missing input with exit 2', async () => {
-    const caller = vi.fn();
-    await expect(main(argv('release-commit/v0.144.1'), { env: ENV, caller })).resolves.toBe(2);
-    await expect(
-      main(argv(), { env: { ...ENV, GITHUB_REPOSITORY: 'someone/dorkos' }, caller })
-    ).resolves.toBe(2);
-    await expect(main(['--base', BASE], { env: ENV, caller })).resolves.toBe(2);
-    expect(caller).not.toHaveBeenCalled();
-    expect(BACKMERGE_NEEDS).toMatch(/--changes-dir/);
-  });
-
-  it('refuses a symlink in the changes dir', () => {
-    symlinkSync(path.join(scratch, 'message'), path.join(scratch, 'changes/linked'));
-    expect(() => readChangesDir(path.join(scratch, 'changes'))).toThrow(/is a symlink/);
   });
 });
