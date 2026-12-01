@@ -146,9 +146,9 @@ const additions = [
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
   // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
-  // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
-  // review and security-verdict workflows run. Their tests and fixtures stay ungated, except
-  // the daily release's four suites, which pin its permissions, skips and bounds (Security S2).
+  // The daily release's driver, the scripts it sources, its tag and branch checks (DOR-5574),
+  // and the scripts the review and security-verdict workflows run. Their tests and fixtures stay
+  // ungated, except the daily release's suites, which pin its permissions, skips and bounds (S2).
   ['scripts/daily-release.sh', 'scripts/daily-releases.sh'],
   ['scripts/test-daily-release.sh', 'scripts/test-daily-releases.sh'],
   ['scripts/test-daily-release-rehearse.sh', 'scripts/test-daily-release.sh.bak'],
@@ -157,6 +157,8 @@ const additions = [
   // The cut suite pins the cut's order, its recovery, PREVIOUS and the Chromium check (DOR-5123).
   ['scripts/test-daily-release-cut.sh', 'scripts/test-daily-release-cuts.sh'],
   ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
+  ['scripts/release/daily-release-cut.sh', 'scripts/ci/daily-release-cut.sh'],
+  ['scripts/release/daily-release-previous.sh', 'scripts/test-daily-release-previous.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
   ['scripts/review-mode.sh', 'scripts/test-review-mode.sh'],

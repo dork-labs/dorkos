@@ -8,8 +8,9 @@
 # Renders the step summary from the state the plan job assembled:
 # {live, decision, pick, plan, planExit, planError}. planExit is
 # release-commit.ts's exit (3: no fragments), or 4 when the fallback Chromium at
-# P is over the age limit and 5 when its age could not be measured
-# (scripts/release/daily-release-cut.sh `chromium`, DOR-3876).
+# P is over the age limit, 5 when its age could not be measured and 6 when the
+# check failed with no verdict (scripts/release/daily-release-cut.sh
+# `chromium`, DOR-3876).
 # Fixtures: scripts/test-daily-release-cut.sh.
 
 summary() {
@@ -46,7 +47,8 @@ summary() {
                  ["Open an issue labelled `release-hold` (unless one is open): no daily cut runs while it is open. Close it once the fix for v\($w[1]) is on main."]
                else [] end)
                + [ "Commit \($plan.subject | code) on \("release-commit/" + $v | code) through the Git Data API (signed by GitHub), in place of any \("release-commit/" + $v | code) an earlier attempt left with no open PR." ]
-               + (if $resume then [] else [ "Only then create branch \("release/" + $v | code) at P." ] end)
+               + (if $resume then [] elif $rb then [ "Only then create branch \("release/" + $v | code) at P, unless a rollback that stopped before its PR left it there." ]
+                  else [ "Only then create branch \("release/" + $v | code) at P." ] end)
                + [ "Open the release PR \("release-commit/" + $v | code) → \("release/" + $v | code), titled \($plan.subject | code), labelled `skip-changelog`, auto-merge by rebase.",
                    "Once it merges: tag \($v | code) at the tip and dispatch `browser-native-release-artifact.yml --ref \($v)`.",
                    "Once that run is green: dispatch `release-publish.yml` on main with `version=\($plan.version)`, `expected_sha=<the merged tip>`, `mode=routine`, `base=\($p)`.",
@@ -62,6 +64,8 @@ summary() {
           [ "Decision: **\($none)**. The fallback Chromium at P \($p | code) is over its age limit (DOR-3876): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 5 then
           [ "Decision: **\($none)**. The age of the fallback Chromium at P \($p | code) could not be measured, and a check that cannot measure never passes (DOR-3876): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 6 then
+          [ "Decision: **\($none)**. The Chromium age check failed for P \($p | code), with no over-the-limit verdict, and a check that fails never passes (DOR-3876): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 3 then
           [ "Decision: **\($none)**. P \($p | code) has no new changelog fragments." ]
         elif $cutting then

@@ -2,7 +2,7 @@
 # daily-release-previous.sh — PREVIOUS, the version the next cut starts from
 # (DOR-5123 go-live, G3). Sourced by scripts/daily-release.sh for `facts`,
 # never run on its own: it uses that file's settings and helpers (GH, NPM,
-# REPO, PACKAGE, SEMVER, SHA_RE, tag_commit).
+# REPO, PACKAGE, SEMVER, SHA_RE, tag_commit, rollback_facts).
 #
 # npm is the authority on what is released. PREVIOUS is npm's `latest` for
 # dorkos, and only when tag v<latest> names that release's commit. GitHub's
@@ -22,6 +22,9 @@
 # previous_facts sets PREV and PREV_WHY and returns 0: PREV is <latest> when
 # the tag agrees, and PREV_WHY says why not when it does not (`decide`
 # refuses the cut on it). A read that fails returns 1 with PREV_WHY naming it.
+#
+# rollback_for (DOR-5605) reads, for a cut or advance, whether the branch
+# waiting to RESUME is a rollback cut that stopped after its branch.
 
 PREV='' PREV_WHY=''
 
@@ -83,4 +86,21 @@ previous_facts() {
     PREV_WHY="tag v$v is at ${T:0:12}, not at the tip of release/v$v (${tip:0:12})"
   fi
   return 0
+}
+
+# rollback_for <inflight JSON>: the rollback facts `decide` reads (rollback_facts
+# in scripts/daily-release.sh), or null. For ACTION=rollback, those of
+# BAD_VERSION. For a cut or advance, only when release/vX.Y.Z waits to RESUME
+# (no release PR, at a main commit) and Z > 0: those of X.Y.(Z-1), the version
+# that branch rolls back if a rollback cut made it and stopped before its PR.
+# `decide` takes it for that rollback only when they name the branch's commit
+# as P_prev, so an ordinary cut's branch still RESUMEs. A failed read fails.
+rollback_for() {
+  local bad=${BAD_VERSION:-}
+  if [ "${ACTION:-cut}" != rollback ]; then
+    bad=$(jq -r 'select(. != null and .pr == "none" and .branchSha == .base) | .version | split(".")
+      | map(tonumber) | select(.[2] > 0) | "\(.[0]).\(.[1]).\(.[2] - 1)"' <<<"$1") || return 1
+    [ -n "$bad" ] || { echo null; return 0; }
+  fi
+  BAD_VERSION=$bad rollback_facts
 }
