@@ -93,5 +93,12 @@ check 'no workflow or script lists these runs by workflow file' '' \
   "$(grep -rlE 'actions/workflows/(pr-gates|not-held|release-window)\.yml/runs|--workflow[ =](pr-gates|not-held|release-window)(\.yml)?' \
     "$repo_root/.github/workflows" "$repo_root/scripts" --include='*.yml' --include='*.sh' | grep -v '/scripts/test-required-workflow-runs\.sh$')"
 
+# Dec 1: `gh run rerun` looks up the run's workflow first, which 404s for an org
+# ruleset's copy, so the re-run helpers call the REST endpoint instead.
+for wf in security-verdict release-window-refresh; do
+  f="$repo_root/.github/workflows/$wf.yml"
+  check "$wf: re-runs through the REST endpoint" '1 0' \
+    "$(grep -c 'actions/runs/$id/rerun"' "$f") $(grep -v '^ *#' "$f" | grep -c 'gh run rerun')"
+done
 echo "required-workflow-runs fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
