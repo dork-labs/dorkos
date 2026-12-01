@@ -22,6 +22,8 @@ import { queueKeyOf } from '../resolution/session-key-registry.js';
 export {
   isRunHeld,
   requireRecordSink,
+  runAgentOf,
+  setRunAgentResolver,
   setTurnFactsSink,
   turnFacts,
   type DispatcherRunFeed,

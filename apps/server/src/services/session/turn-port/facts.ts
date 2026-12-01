@@ -391,6 +391,33 @@ export function forgetHeldRuns(): void {
   heldRuns.clear();
 }
 
+/** Which agent lives in a folder, handed in at boot; see {@link setRunAgentResolver}. */
+let agentOfFolder: ((folder: string) => string | undefined) | undefined;
+
+/**
+ * Hand turn code the lookup from an agent's folder to its Mesh id, so a run the
+ * dispatcher launches records its agent on its `started` fact (Security's
+ * fast follow to C10-4). Startup wires it with Mesh; without it a run records
+ * no agent, as before.
+ *
+ * @param resolve - The folder-to-agent lookup, or `undefined` to clear it.
+ */
+export function setRunAgentResolver(
+  resolve: ((folder: string) => string | undefined) | undefined
+): void {
+  agentOfFolder = resolve;
+}
+
+/**
+ * The agent a turn runs as, from the folder its DorkOS tools are bound to.
+ *
+ * @param folder - The agent's folder the turn was dispatched as, if any.
+ * @returns The agent's id, or `undefined` when there is no folder or no agent there.
+ */
+export function runAgentOf(folder: string | undefined): string | undefined {
+  return folder ? agentOfFolder?.(folder) : undefined;
+}
+
 /**
  * Register (or clear) the run record as the sink. Called once at startup by
  * `services/runs`; `undefined` clears it (test isolation).
