@@ -142,6 +142,13 @@ describe('a call on its own live run runs, through the registry', () => {
     expect(invoke).toHaveBeenCalledOnce();
   });
 
+  it('runs on a loopback turn whose run records no agent (the dispatcher launched it)', async () => {
+    const run = linkedRun();
+    db.update(turnRuns).set({ agentId: null }).where(eq(turnRuns.id, run.id)).run();
+    await expect(call()).resolves.toMatchObject({ ok: true });
+    expect(invoke).toHaveBeenCalledOnce();
+  });
+
   it('turns a tool that throws into a failed outcome, never a throw', async () => {
     linkedRun();
     invoke.mockRejectedValue(new Error('Invalid arguments'));

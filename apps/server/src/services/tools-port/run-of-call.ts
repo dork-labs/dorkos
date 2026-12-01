@@ -11,7 +11,8 @@
  * - it names background work (no loopback runtime can; C11 opens that branch
  *   with its own plan read, security M2);
  * - the binding was never linked to a run;
- * - that run is not the caller's agent's, or the context names another run;
+ * - that run records another agent than the caller's, or the context names
+ *   another run;
  * - that run is not the chat's live run now, or is still starting (an ended
  *   run's call is refused: it has no registered background work in C10);
  * - somebody asked that run to stop or pause.
@@ -50,7 +51,10 @@ export function runOfCall(
   if (ctx.backgroundWorkId !== undefined) return { refused: 'background work' };
   const run = reads.runOfBinding(claims.bindingId);
   if (!run) return { refused: 'an unlinked binding' };
-  if (run.agentId !== claims.agentId) return { refused: 'another agent’s run' };
+  // A run with no recorded agent is an unknown agent, not another one (see run-bindings.ts).
+  if (run.agentId !== null && run.agentId !== claims.agentId) {
+    return { refused: 'another agent’s run' };
+  }
   if (ctx.runId !== undefined && ctx.runId !== run.id) return { refused: 'another run' };
   const live = reads.liveRunOf(run.sessionId);
   if (live?.id !== run.id || run.status === 'starting' || live.status === 'starting') {
