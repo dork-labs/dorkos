@@ -141,7 +141,9 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      # Comments on the culprit's pull request: an issue comment on a pull
+      # request needs pull-requests write (the first live run, Dec 1, got a 403).
+      pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
