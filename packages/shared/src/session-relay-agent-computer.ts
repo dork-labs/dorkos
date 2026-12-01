@@ -31,7 +31,7 @@
  *
  * - `tools.list`: which DorkOS tools an agent may see now;
  * - `tools.call`: run one DorkOS tool as that agent, in that session;
- * - `computer.status`: busy or idle, and the turns it is running.
+ * - `computer.status`: its report of itself (`wire/status.ts`).
  *
  * Both sides advertise these. The computer names the ones it may ask in
  * `hello`; the hub answers, only when the computer named at least one
@@ -100,6 +100,8 @@ import {
   encodeRelayFrame,
   type RelayError,
 } from './session-relay.js';
+import { ComputerStatusAnswerSchema, ComputerStatusCallSchema } from './wire/status.js';
+import { RelayCancelFrameSchema } from './wire/tools.js';
 
 // === Limits ===
 
@@ -115,14 +117,18 @@ export const AGENT_COMPUTER_MAX_IDENTITY_FILE_BYTES = 64 * 1024;
 /** Most packages one `agents.sync` lists. */
 export const AGENT_COMPUTER_MAX_PACKAGES = 200;
 
-/** Most turns one `computer.status` reports. */
-export const AGENT_COMPUTER_MAX_TURNS = 64;
-
 /** Most tools one `tools.list` answer carries. */
 export const AGENT_COMPUTER_MAX_TOOLS = 256;
 
 /** Most serialized UTF-8 bytes of one tool's input schema in `tools.list`. */
 export const AGENT_COMPUTER_MAX_TOOL_SCHEMA_BYTES = 16 * 1024;
+
+/**
+ * Most characters of one tool's description in `tools.list`. DorkOS's longest
+ * (`control_ui`, about 9,300) fits with room; a test pins every DorkOS
+ * description under it (spec `computer-side-starts-alone` D8, C10-4).
+ */
+export const AGENT_COMPUTER_MAX_TOOL_DESCRIPTION_CHARS = 16_000;
 
 /** Most serialized UTF-8 bytes of a `tools.call` input. Larger is refused, never cut. */
 export const AGENT_COMPUTER_MAX_TOOL_INPUT_BYTES = 256 * 1024;
@@ -347,17 +353,7 @@ export const RelayCallSchema = z.discriminatedUnion('op', [
       input: boundedJsonValue(AGENT_COMPUTER_MAX_TOOL_INPUT_BYTES),
     })
     .refine(fitsOneFrame, { message: TOO_LARGE }),
-  z
-    .strictObject({
-      op: z.literal('computer.status'),
-      busy: z.boolean(),
-      turns: z
-        .array(z.strictObject({ agentId: RelayAgentIdSchema, sessionId: RelaySessionIdSchema }))
-        .max(AGENT_COMPUTER_MAX_TURNS),
-    })
-    .refine((status) => status.busy || status.turns.length === 0, {
-      message: 'An idle computer runs no turns',
-    }),
+  ComputerStatusCallSchema,
 ]);
 
 /** One call from a computer to its hub. See {@link RelayCallSchema}. */
@@ -370,7 +366,7 @@ export type RelayCall = z.infer<typeof RelayCallSchema>;
  */
 export const RelayToolSummarySchema = z.strictObject({
   name: ToolNameSchema,
-  description: z.string().max(4_000),
+  description: z.string().max(AGENT_COMPUTER_MAX_TOOL_DESCRIPTION_CHARS),
   inputSchema: boundedJsonObject(AGENT_COMPUTER_MAX_TOOL_SCHEMA_BYTES),
 });
 
@@ -415,7 +411,7 @@ export const RelayCallResultBodySchemas = {
     })
     .refine(fitsOneFrame, { message: TOO_LARGE }),
   'tools.call': RelayToolCallOutcomeSchema.refine(fitsOneFrame, { message: TOO_LARGE }),
-  'computer.status': z.strictObject({ ok: z.literal(true) }),
+  'computer.status': ComputerStatusAnswerSchema,
 } as const;
 
 /** The parsed `call.result` body for a call `op`. */
@@ -613,8 +609,8 @@ export function encodeRelayCallResultFrame(
 
 /**
  * What a hub sends an agent computer inside a sealed frame: every web frame a
- * Mac takes, plus the agent-computer requests, the features advertisement and
- * call answers. An agent computer decodes with this; a Mac keeps
+ * Mac takes, plus the agent-computer requests, the features advertisement,
+ * call answers and `cancel`. An agent computer decodes with this; a Mac keeps
  * `RelayWebFrameSchema`.
  */
 export const AgentComputerWebFrameSchema = z.union([
@@ -626,6 +622,7 @@ export const AgentComputerWebFrameSchema = z.union([
   }),
   RelayFeaturesFrameSchema,
   RelayCallResultFrameSchema,
+  RelayCancelFrameSchema,
 ]);
 
 /** One inner frame from a hub to its agent computer. */
@@ -633,10 +630,14 @@ export type AgentComputerWebFrame = z.infer<typeof AgentComputerWebFrameSchema>;
 
 /**
  * What an agent computer sends its hub inside a sealed frame: every computer
- * frame a Mac sends, plus calls. The hub decodes an agent computer's frames
+ * frame a Mac sends, plus calls and `cancel`. The hub decodes an agent computer's frames
  * with this, and a Mac's with `RelayComputerFrameSchema`.
  */
-export const AgentComputerFrameSchema = z.union([RelayComputerFrameSchema, RelayCallFrameSchema]);
+export const AgentComputerFrameSchema = z.union([
+  RelayComputerFrameSchema,
+  RelayCallFrameSchema,
+  RelayCancelFrameSchema,
+]);
 
 /** One inner frame from an agent computer to its hub. */
 export type AgentComputerFrame = z.infer<typeof AgentComputerFrameSchema>;

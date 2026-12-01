@@ -5703,7 +5703,7 @@ export interface paths {
          * List the slash commands
          * @description **Preview.** This operation may change in any release.
          *
-         *     The slash commands and skills the resolved runtime offers, in its own order, a page at a time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. Send `refresh` on the first page only. A command added or removed while paging can repeat or be missed.
+         *     The slash commands and skills the resolved runtime offers, in its own order, a page at a time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. Send `refresh` on the first page only. A command added or removed while paging can repeat or be missed. A runtime that runs installed package commands lists them only for a person’s own chat, in the folder DorkOS knows for it, never for a folder the request names.
          */
         get: operations["commands.list"];
         put?: never;
@@ -10424,7 +10424,7 @@ export interface components {
          * @description The machine-readable failure code. Permanent once published.
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_wifi" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "app_version_changed" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "program_key_required" | "claim_held" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "hold_not_waiting" | "chat_token_required" | "chat_message_not_found" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed";
+        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_wifi" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "app_version_changed" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "program_key_required" | "claim_held" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "package_command_unavailable" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "hold_not_waiting" | "chat_token_required" | "chat_message_not_found" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed";
         ProjectRef: {
             root: string;
             name: string;
@@ -12850,6 +12850,14 @@ export interface components {
         SendMessageRequest: {
             content: string;
             cwd?: string;
+            packageCommand?: {
+                /** @enum {string} */
+                kind: "typed";
+            } | {
+                /** @enum {string} */
+                kind: "selected";
+                reference: string;
+            };
             create?: boolean;
             /** Format: uuid */
             correlationId?: string;
@@ -14672,7 +14680,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -15555,6 +15563,8 @@ export interface components {
             unlinkedAt: string | null;
             /** @description When it was last present; null before then. */
             lastSeenAt: string | null;
+            /** @description Whether the computer has reported in the last 90 seconds. The home itself always is; a computer too old to report is present while it is connected. */
+            present: boolean;
             /** @description The features its last hello named; null before one. */
             features: string[] | null;
             /** @description The DorkOS version its last hello named. */
@@ -15573,7 +15583,7 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate";
                 /** Format: date-time */
                 at: string;
             }[];
@@ -15706,6 +15716,7 @@ export interface components {
             paidFromCredits?: boolean;
         };
         CommandEntry: {
+            packageCommandReference?: string;
             namespace?: string;
             command?: string;
             fullCommand: string;
@@ -21819,7 +21830,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`); the body says what to do instead */
+            /** @description Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`), or because the installed command the message runs is gone or changed (`package_command_unavailable`); the body says what to do instead */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -54285,7 +54296,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `outside_boundary`: `cwd` is outside the folders DorkOS may use */
+            /** @description `outside_boundary`: `cwd` is outside the folders DorkOS may use; `person_only`: a person’s chat with no runtime yet, asked from another site’s page or another origin */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54294,7 +54305,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            /** @description `session_not_found`: a person’s chat with no runtime yet that is not theirs, or whose `cwd` is not its folder */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -65095,7 +65106,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -65192,7 +65203,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -65321,7 +65332,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -65409,7 +65420,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -70874,7 +70885,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -71230,7 +71241,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };

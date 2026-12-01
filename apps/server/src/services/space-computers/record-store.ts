@@ -21,6 +21,7 @@ import { and, eq, inArray, isNull, spaceComputerAgents, spaceComputers, type Db 
 import {
   SPACE_COMPUTER_MAX_EVENTS,
   SpaceComputerEventSchema,
+  SpaceComputerAppVersionSchema,
   SpaceComputerFeaturesSchema,
   type SpaceComputerEvent,
   type SpaceComputerKind,
@@ -359,6 +360,68 @@ export class SpaceComputerStore {
       const eventsJson = withEvent(recordOf(row).events, 'renamed', at);
       tx.update(spaceComputers).set({ name, eventsJson }).where(eq(spaceComputers.id, id)).run();
       return recordOf({ ...row, name, eventsJson });
+    });
+  }
+
+  /**
+   * Record when a linked computer was last present (spec §4.5). Never moves it
+   * back, and never touches an unlinked record or the home's own.
+   *
+   * @param id - The record's ULID.
+   * @param at - When it was last heard, ISO 8601.
+   */
+  seen(id: string, at: string): void {
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row || row.kind === 'own' || row.unlinkedAt !== null) return;
+      if (row.lastSeenAt !== null && row.lastSeenAt >= at) return;
+      tx.update(spaceComputers).set({ lastSeenAt: at }).where(eq(spaceComputers.id, id)).run();
+    });
+  }
+
+  /**
+   * Record what a linked computer's hello named, when its connection became
+   * live: its features and its DorkOS version. A list or version that does
+   * not read is left out, never trimmed.
+   *
+   * @param id - The record's ULID.
+   * @param hello - Its features and version.
+   */
+  heard(id: string, hello: { features: readonly string[]; appVersion: string }): void {
+    const features = SpaceComputerFeaturesSchema.safeParse(hello.features);
+    const version = SpaceComputerAppVersionSchema.safeParse(hello.appVersion);
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row || row.kind === 'own' || row.unlinkedAt !== null) return;
+      tx.update(spaceComputers)
+        .set({
+          featuresJson: features.success ? JSON.stringify(features.data) : row.featuresJson,
+          appVersion: version.success ? version.data : row.appVersion,
+        })
+        .where(eq(spaceComputers.id, id))
+        .run();
+    });
+  }
+
+  /**
+   * Record that a second copy of a linked computer dialled while the first
+   * was heard (spec §4.4): one event per run of refusals.
+   *
+   * @param id - The record's ULID.
+   */
+  duplicateRefused(id: string): void {
+    this.appendEvent(id, 'duplicate');
+  }
+
+  private appendEvent(id: string, code: SpaceComputerEvent['code']): void {
+    const at = this.now().toISOString();
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row) return;
+      tx.update(spaceComputers)
+        .set({ eventsJson: withEvent(recordOf(row).events, code, at) })
+        .where(eq(spaceComputers.id, id))
+        .run();
     });
   }
 }

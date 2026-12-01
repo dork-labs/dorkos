@@ -151,6 +151,13 @@ verdict_of "$PG |= (.conclusion = \"FAILURE\") | .commits.nodes[0].commit.status
 check "pr-gates: with both copies, the ruleset's decides (green)" ENABLE "$out"
 REQUIRED_WORKFLOW_RUNS_LIB=$tmp/none verdict_of '.'
 check 'no required-workflow ids to read: left alone' 'SKIP required-workflows-unknown' "$out"
+# Any id that is not a positive integer: left alone.
+for bad in '"43694804x"' '""'; do
+  mkdir -p "$tmp/rw-bad" && sed "/\"not-held\":/s/ruleset: [0-9]*/ruleset: $bad/" \
+    "$repo_root/.github/scripts/required-workflow-runs.jq" >"$tmp/rw-bad/required-workflow-runs.jq"
+  REQUIRED_WORKFLOW_RUNS_LIB=$tmp/rw-bad verdict_of '.'
+  check "a required-workflow id of $bad: left alone" 'SKIP required-workflows-unknown' "$out"
+done
 
 verdict_of '.commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 500'
 check 'more check rows than were read: unknown' 'SKIP checks-unreadable' "$out"

@@ -18,8 +18,8 @@ name: rolling-bisect
 # H passing there is a flake: said once, no culprit. H failing again starts a
 # binary search of the merges since G: the newest earlier push run that was
 # green, or red with one of H's failing job families passed, which is then the
-# family bisected (main already red for another reason; DOR-5579). Each bisect
-# run's completion wakes this workflow again, which reads every run so far and
+# family bisected (main already red for another reason; DOR-5579). The job
+# that dispatched a bisect run waits for it, reads every run so far and
 # dispatches the next midpoint. One probe of H plus at most ceil(log2(N))
 # dispatches for N merges (N <= 16, so at most 5 in all), plus one re-run of
 # the failed jobs of a bisect run below H that fails, so a flake never blames
@@ -47,12 +47,16 @@ name: rolling-bisect
 # A bisect run's completion wakes nothing (Dec 1: six bisect runs finished and
 # none was followed by a decision). It is dispatched with this workflow's own
 # token, and GitHub starts no workflow run for an event that token caused,
-# dispatch excepted. So the schedule sweeps every 15 minutes (`find`, through
+# dispatch excepted. So `next` waits for the bisect run it started, reading it
+# once a minute, and decides again when it finishes, until a verdict or about
+# four hours (scripts/rolling-bisect-next.sh). The wake-ups stay as backstops:
+# the schedule sweeps every 15 minutes (`find`, through
 # rolling-bisect.sh `sweep`) for a bisect whose newest bisect run finished
 # with no decision recorded, and resumes it through the same path as a manual
 # dispatch with the run id: `next`, then `report` and `revert`. Every path
-# takes the workflow's concurrency group, and `next` records each decision as
-# an artifact keyed by the bisect run and attempt it was made after (THE
+# takes the workflow's concurrency group, and `next` records the newest
+# decision it acted on as an artifact keyed by the bisect run and attempt it
+# was made after (THE
 # RECORD in rolling-bisect.sh), before `report` and `revert` start; a later
 # run that finds it does nothing. auto-revert.sh's "not reverting twice"
 # check stays behind it.
@@ -162,12 +166,16 @@ jobs:
     # One decision at a time per workflow, whichever way it was reached, so
     # two runs never dispatch the same merge twice or both act on one bisect
     # run. Never cancelled: a waiting decision is rebuilt from the runs, so the
-    # newest one covers any it replaced.
+    # newest one covers any it replaced. While this job waits for a bisect run
+    # it holds the group, so a wake-up meanwhile queues behind it and then
+    # finds the record.
     concurrency:
       group: rolling-bisect-${{ needs.find.outputs.workflow_id }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Above rolling-bisect-next.sh's cap: 240 one-minute reads, about four
+    # hours, plus the decisions between them.
+    timeout-minutes: 285
     permissions:
       contents: read
       pull-requests: read
@@ -183,9 +191,13 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-          sparse-checkout: scripts/rolling-bisect.sh
+          sparse-checkout: |
+            scripts/rolling-bisect.sh
+            scripts/rolling-bisect-next.sh
           sparse-checkout-cone-mode: false
 
+      # Decides, dispatches or re-runs, then waits for that bisect run and
+      # decides again, until a verdict or the cap (rolling-bisect-next.sh).
       - name: Decide, and dispatch or re-run
         id: decide
         env:
@@ -193,46 +205,14 @@ jobs:
           REPO: ${{ github.repository }}
           REPO_ID: ${{ github.repository_id }}
           RUN_ID: ${{ needs.find.outputs.run_id }}
-        run: |
-          bash scripts/rolling-bisect.sh facts "$RUN_ID" >facts.json
-          jq -c 'del(.points)' facts.json
-          # decide reads the record first: `decided <key>` acts on nothing.
-          decision=$(bash scripts/rolling-bisect.sh decide facts.json)
-          echo "Decision: $decision"
-          {
-            echo "decision=$decision"
-            echo "origin=$(jq -r .origin facts.json)"
-            echo "workflow=$(jq -r .workflow facts.json)"
-            echo "url=$(jq -r .url facts.json)"
-          } >>"$GITHUB_OUTPUT"
-          file=$(jq -r .workflowFile facts.json)
-          origin=$(jq -r .origin facts.json)
-          record=$(jq -r .record facts.json)
-          case "$decision" in
-            dispatch\ *)
-              gh workflow run "$file" --repo "$REPO" --ref main \
-                -f bisect_sha="${decision#dispatch }" -f bisect_of="$origin"
-              ;;
-            rerun\ *)
-              # Unrecorded when it fails, so the next sweep tries again.
-              if ! gh run rerun "${decision#rerun }" --failed --repo "$REPO"; then
-                echo "::warning::could not re-run ${decision#rerun }"
-                record=
-              fi
-              ;;
-            wait | decided\ *) record= ;;
-          esac
-          if [ -n "$record" ]; then
-            [[ "$record" =~ ^rolling-bisect-decided-[1-9][0-9]*-[1-9][0-9]*$ ]] || exit 1
-            printf '%s\n' "$decision" >decision.txt
-          fi
-          echo "record=$record" >>"$GITHUB_OUTPUT"
+        run: bash scripts/rolling-bisect-next.sh "$RUN_ID"
 
-      # The record: one decision per bisect run (and attempt). Written inside
-      # the concurrency group and before report and revert start, so a later
-      # run, by any trigger, reads it and does nothing.
+      # The record: one decision per bisect run (and attempt), the newest this
+      # job acted on. Written inside the concurrency group and before report
+      # and revert start, so a later run, by any trigger, reads it and does
+      # nothing. Also after a failed or timed-out step, for what it did.
       - name: Record the decision
-        if: steps.decide.outputs.record != ''
+        if: always() && steps.decide.outputs.record != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.decide.outputs.record }}

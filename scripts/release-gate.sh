@@ -21,7 +21,9 @@
 #      that is a workflow organization ruleset 28474099 can require (pr-gates,
 #      not-held, release-window) counts only from that workflow, by workflow
 #      id: the ruleset's copy when it ran on P, else the repository's own
-#      (main's .github/scripts/required-workflow-runs.jq names both).
+#      (main's .github/scripts/required-workflow-runs.jq names both). When both
+#      copies ran on P, the other copy's latest attempt must pass too. Every id
+#      must be a positive integer, or it refuses.
 #
 # What it does NOT re-check, because proof.ts (job `prove`) and release-cli.ts
 # (job `prepare`) already prove it: the tip equals expected_sha, the branch was
@@ -65,6 +67,9 @@ decide() {
     def sha: type == "string" and test("^[0-9a-f]{40}$");
     def passing: . == "success" or . == "skipped";
     def refuse(r): "REFUSE " + r;
+    def latest: group_by(.suite) | map(sort_by(.id) | last);
+    def ids_ok: type == "object" and length > 0
+      and all(.[]; type == "object" and ([.repo, .ruleset] | all(type == "number" and . > 0 and . == floor)));
     . as $f
     | ($f.p // "") as $p
     | (($f.compare.commits // []) | map({key: .sha, value: (.parents[0] // "")}) | from_entries) as $parent
@@ -91,18 +96,18 @@ decide() {
         | [($f.checkRuns // [])[]
             | select(.name == $c and .app_id == $app and (.suite as $s | $queue | index($s)))
             | . + {wid: $wid[.suite | tostring]}]
-        # A required workflow by workflow id, never by name alone: its ruleset copy if it ran, else its own.
-        | ($f.requiredWorkflows[$c]? // null) as $w
-        | if $w == null then .
-          else (if any(.[]; .wid == $w.ruleset) then $w.ruleset else $w.repo end) as $id
-            | map(select(.wid == $id)) end
-        | group_by(.suite) | map(sort_by(.id) | last)
-        | {c: $c, runs: .}] as $req
+        # A required workflow by workflow id, never by name alone: its ruleset copy
+        # if it ran, else its own. `other` is the copy not counted, when it ran too.
+        | (($f.requiredWorkflows[$c]? | objects) // null) as $w
+        | if $w == null then {runs: ., other: []}
+          else (if any(.[]; .wid == $w.ruleset) then [$w.ruleset, $w.repo] else [$w.repo, $w.ruleset] end) as [$id, $alt]
+            | {runs: map(select(.wid == $id)), other: map(select(.wid == $alt))} end
+        | {c: $c, runs: (.runs | latest), other: (.other | latest)}] as $req
     | if ($f.version // "" | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$") | not) then refuse("bad version")
       elif ($p | sha | not) then refuse("bad P sha")
       elif ($f.unreadable // ["facts"] | length) > 0 then refuse("unreadable: " + ($f.unreadable // ["facts"] | join(", ")))
       elif ($f.mainHead | sha | not) then refuse("unreadable: main head")
-      elif ($f.requiredWorkflows | type) != "object" or ($f.requiredWorkflows | length) == 0 then refuse("unreadable: required workflow ids")
+      elif ($f.requiredWorkflows | ids_ok | not) then refuse("unreadable: required workflow ids")
       # 1. On main, first parent, not reverted.
       elif (["ahead", "identical"] | index($f.compare.status)) == null or $f.compare.behind_by != 0 then
         refuse("P \($p[0:12]) is not on main (compare says \($f.compare.status))")
@@ -128,6 +133,9 @@ decide() {
       elif ($req | map(select(.runs | any(.conclusion | passing | not))) | length) > 0 then
         ($req | map(select(.runs | any(.conclusion | passing | not))) | first) as $m
         | refuse("required check \($m.c) on P merge-queue build is \($m.runs | map(.conclusion // .status // "pending") | map(select(passing | not)) | first)")
+      elif ($req | map(select(.other | any(.conclusion | passing | not))) | length) > 0 then
+        ($req | map(select(.other | any(.conclusion | passing | not))) | first) as $m
+        | refuse("required check \($m.c): its other copy on P merge-queue build is \($m.other | map(.conclusion // .status // "pending") | map(select(passing | not)) | first)")
       else "SHIP"
       end' "$f" || err "could not decide"
 }
@@ -203,10 +211,11 @@ facts() {
     else mark "$w runs"; fi
   done
 
-  # Latest attempt of every GitHub Actions check run on P, and the build (suite)
+  # Every attempt of every GitHub Actions check run on P (decide takes the latest
+  # per suite, and sees both copies of a required workflow), and the build (suite)
   # that made each. Suites keep appearing on main commits (workflow_run), so a
   # count that moved between pages is read again, up to three times.
-  if checks=$(paged "repos/$REPO/commits/$p/check-runs?app_id=$ACTIONS_APP_ID&filter=latest&per_page=100" \
+  if checks=$(paged "repos/$REPO/commits/$p/check-runs?app_id=$ACTIONS_APP_ID&filter=all&per_page=100" \
     '{total: .total_count, items: [.check_runs[] | {id, name, status, conclusion, app_id: .app.id, suite: .check_suite.id}]}'); then :
   else checks='null'; mark 'check runs'; fi
   if suites=$(paged "repos/$REPO/commits/$p/check-suites?app_id=$ACTIONS_APP_ID&per_page=100" \

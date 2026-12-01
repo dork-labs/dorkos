@@ -15,7 +15,9 @@
  * person-only: an agent and a key read them as they could before, now also
  * through `dorkos call`, and an agent gets no MCP tool for them. Each answer is
  * what a runtime declares about itself: its features, its models, its slash
- * commands and its subagents.
+ * commands and its subagents. The one exception is a person's installed package
+ * commands: only that person's own chat lists them (DOR-4440), through the
+ * first-Send bar (`firstSendBar`, ADR 261125-114705 amendment 15).
  *
  * The reads run on the computer side and are wired in by the composition layer
  * ({@link setRuntimeMenuReader}), so this front-door module imports no runtime
@@ -97,6 +99,22 @@ export interface CommandsRead {
   readonly read: () => Promise<{ commands: CommandEntry[]; lastScanned: string }>;
 }
 
+/**
+ * Who is asking for the commands, as the mount worked it out and never from the
+ * input: the request facts the person scope reads (`context.request`) and the
+ * caller it keys a person's chats by (`context.caller`). Both are absent off HTTP.
+ */
+export interface CommandsAsker {
+  /** The mount's yes/no request facts the scope reads. */
+  readonly request?: {
+    readonly clearsAgentBar: boolean;
+    readonly markedCrossSite: boolean;
+    readonly trustedOrigin: boolean;
+  };
+  /** Who is calling; a person names their account, or `null` before one exists. */
+  readonly caller?: { readonly kind: string; readonly accountId?: string | null };
+}
+
 /** What the menus ask this computer. A refusal is a `CapabilityToolError` from the fixed table. */
 export interface RuntimeMenuReader {
   /** Every registered runtime's capabilities, and the default runtime. */
@@ -112,8 +130,14 @@ export interface RuntimeMenuReader {
    * server with no runtime (a hub), which has none to offer.
    *
    * @param query - The runtime, chat, folder and `refresh` flag.
+   * @param asker - Who is asking, as the mount worked it out: its request facts
+   *   and caller, both absent off HTTP. Only a person's own chat lists its
+   *   installed package commands (DOR-4440).
    */
-  commands(query: z.infer<typeof CommandsQuerySchema>): Promise<CommandsRead | null>;
+  commands(
+    query: z.infer<typeof CommandsQuerySchema>,
+    asker: CommandsAsker
+  ): Promise<CommandsRead | null>;
   /**
    * The subagents the resolved runtime reports.
    *
@@ -204,7 +228,9 @@ const commandsCapability = defineCapability({
     'The slash commands and skills the resolved runtime offers, in its own order, a page at a ' +
     'time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, ' +
     '`sessionId` and `runtime`. Send `refresh` on the first page only. A command added or ' +
-    'removed while paging can repeat or be missed.',
+    'removed while paging can repeat or be missed. A runtime that runs installed package ' +
+    'commands lists them only for a person’s own chat, in the folder DorkOS knows for it, never ' +
+    'for a folder the request names.',
   tier: 'observe',
   area: null,
   areaNote: AREA_NOTE,
@@ -220,12 +246,24 @@ const commandsCapability = defineCapability({
         '`invalid_request`: the query failed its checks, names no known runtime, or the cursor ' +
         'was not given by this list',
     },
-    403: { description: '`outside_boundary`: `cwd` is outside the folders DorkOS may use' },
+    403: {
+      description:
+        '`outside_boundary`: `cwd` is outside the folders DorkOS may use; `person_only`: a ' +
+        'person’s chat with no runtime yet, asked from another site’s page or another origin',
+    },
+    404: {
+      description:
+        '`session_not_found`: a person’s chat with no runtime yet that is not theirs, or whose ' +
+        '`cwd` is not its folder',
+    },
     500: { description: '`internal_error`: the commands could not be listed' },
   },
   surfaces: { http: { method: 'get', path: '/api/commands' } },
-  invoke: async (_deps, { cursor, limit, ...query }) => {
-    const found = await readerOf().commands(query);
+  invoke: async (_deps, { cursor, limit, ...query }, context) => {
+    const found = await readerOf().commands(query, {
+      request: context.request,
+      caller: context.caller,
+    });
     // A server with no runtime (a hub) has no commands to offer.
     if (!found) return { commands: [], lastScanned: new Date().toISOString(), nextCursor: null };
     // The cursor is checked before the list is read, as the hand route did.

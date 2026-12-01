@@ -119,6 +119,9 @@ import { withStallGuard } from './stall-guard.js';
 import { awaitDispatchDecision } from './launch/dispatch-decision.js';
 import { dispatchOptions } from './launch/dispatch-options.js';
 import * as protectedLaunch from './launch/protected-launch.js';
+import type { QueuedPackageCommand } from './package-commands/queue-package-command.js';
+import type { PreparePackageCommand } from './package-commands/package-command-turn.js';
+import { installedCommandNotStarted } from './launch/turn-not-started.js';
 import { DispatchContextCleanup } from './launch/dispatch-context-cleanup.js';
 import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
 import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
@@ -129,7 +132,6 @@ import { logError, logger } from '../../lib/logger.js';
 import { watchSpinOffTurn } from './chat-messages/startup/spin-off-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';
 import { pausedErrorEvent } from './launch/paused-error-event.js';
-import { takeNewSinceForTurn } from './new-since/turn-note.js';
 
 /**
  * The `seq`-less shape of a single {@link SessionEvent} member, selected by its
@@ -397,6 +399,8 @@ export interface TriggerTurnDeps {
   releaseLock(sessionId: string, clientId: string, token?: symbol): void;
   /** The runtime's per-turn event generator. */
   sendMessage(sessionId: string, content: string, opts: MessageOpts): AsyncGenerator<StreamEvent>;
+  /** Resolve the current installed choice at final handoff; absence refuses this choice. */
+  preparePackageCommand?: PreparePackageCommand;
   /**
    * End a turn the runtime has left open before this one starts, answering
    * whether it settled anything (`AgentRuntime.settleOpenTurn`). Absent for a
@@ -446,6 +450,10 @@ export interface TriggerTurnDeps {
 
 /** Inputs for {@link triggerTurn}. */
 export interface TriggerTurnOpts {
+  /** An installed-command choice from this dispatch's durable queue row. */
+  packageCommand?: QueuedPackageCommand;
+  /** False when Stop or remove has retired the row during preparation. */
+  packageCommandStillQueued?: () => boolean;
   /** The source of this send, for notices only. */
   turnStarter?: MessageOpts['turnStarter'];
   sessionId: string;
@@ -840,23 +848,30 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     const prepared = opts.prepareLaunch
       ? await runPrepareLaunch(opts.prepareLaunch, sessionId)
       : {};
+    const selectedPackage = opts.packageCommand;
+    const packageCommand = selectedPackage
+      ? await deps.preparePackageCommand?.(sessionId, content, cwd, selectedPackage)
+      : undefined;
+    const commandUnavailable = selectedPackage !== undefined && packageCommand === undefined;
     const roomContext = prepared.roomContext ?? opts.roomContext;
     // Assemble the neutral context bag once, server-side: git_status is derived
     // here (identical for every runtime), client signals are normalized, and any
     // kind the runtime injects natively is omitted. `content` is passed through
     // pristine — context rides `additionalContext`, out-of-band (ADR-0273).
-    const additionalContext = await assembleAdditionalContext({
-      cwd: cwd ?? '',
-      clientContext: context,
-      ...(roomContext ? { roomContext } : {}),
-      ...(seedContext ? { seedContext } : {}),
-      ...(opts.approvalVerdict ? { approvalVerdict: opts.approvalVerdict } : {}),
-      // A turn on an agent's Direct chat takes what reached it elsewhere (rule S12). A to-do's
-      // turn takes none: it runs unattended, and a held post still waiting there must not be read
-      // at the agent's level by a turn nobody started (DOR-3088, Security on the DM PR).
-      ...(clientId === 'todos' ? {} : { directNotesFor: [turnKey, sessionId] }),
-      nativeContext: deps.getCapabilities().nativeContext,
-    });
+    const additionalContext = commandUnavailable
+      ? []
+      : await assembleAdditionalContext({
+          cwd: cwd ?? '',
+          clientContext: context,
+          ...(roomContext ? { roomContext } : {}),
+          ...(seedContext ? { seedContext } : {}),
+          ...(opts.approvalVerdict ? { approvalVerdict: opts.approvalVerdict } : {}),
+          // A turn on an agent's Direct chat takes what reached it elsewhere (rule S12). A to-do's
+          // turn takes none: it runs unattended, and a held post still waiting there must not be read
+          // at the agent's level by a turn nobody started (DOR-3088, Security on the DM PR).
+          ...(clientId === 'todos' ? {} : { directNotesFor: [turnKey, sessionId] }),
+          nativeContext: deps.getCapabilities().nativeContext,
+        });
     // Nothing below may open a turn while this session still has one open
     // (DOR-1295) — `feedProjector` mints this turn's `turn_start` before it pulls
     // the generator once, so a turn settled any later than here settles INSIDE
@@ -876,30 +891,12 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     // fills this hold, so its dispatches are untouched. Taken just before the
     // send below; they still go here, ahead of the notes that follow.
     const stagedAt = additionalContext.length;
-    // The one-time note that this conversation has filled past the early-warning
-    // line (DOR-2732), owed by the turn that crossed it and taken here so it
-    // rides exactly this dispatch. A command intent never reaches this path, so
-    // a compaction run carries no note of its own.
-    dispatchContext.owedWarning = await takeContextWarningForTurn(
-      additionalContext,
-      turnKey,
-      deps.getCapabilities(),
-      agentPathOfTurn(cwd, turnAgentOf(opts))
-    );
-    // The note that DorkOS, not a person, ended the last turn (DOR-3307): the
-    // runtime's own record of that cutoff says "interrupted by user".
-    dispatchContext.owedCutoff = takeTurnCutoff(turnKey);
-    if (dispatchContext.owedCutoff !== null) {
-      additionalContext.push({
-        kind: 'turn_cutoff',
-        scope: 'per-turn',
-        data: dispatchContext.owedCutoff,
-      });
+    if (!commandUnavailable) await dispatchContext.takeNotes(additionalContext, opts);
+    // Stop or remove retired its row while it was being prepared: nothing ran.
+    if (selectedPackage && !opts.packageCommandStillQueued?.()) {
+      dispatchContext.cleanup();
+      return { accepted: false, stopped: true };
     }
-    // The note that DorkOS ended the process this session's timers lived in
-    // (DOR-3755). Its own slot, so a cutoff owed beside it still rides too.
-    dispatchContext.owedTimers = takeTimersStoppedForTurn(additionalContext, turnKey);
-    dispatchContext.settleNewSince = await takeNewSinceForTurn(additionalContext, cwd, opts);
     // **What the `ui` verbs need to know about this turn, bound runtime-neutrally**
     // (spec `canvas-agent-seat` §5). `control_ui` and `get_ui_state` answer about
     // the ROOM when a room triggered the turn and about the session otherwise,
@@ -930,7 +927,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       ? protectedLaunch.carryOf(opts, additionalContext)
       : undefined;
     // Synchronous: nothing may run between here and the send below.
-    dispatchContext.takeStaged(additionalContext, stagedAt);
+    if (!commandUnavailable) dispatchContext.takeStaged(additionalContext, stagedAt);
     if (handoffCarry?.outsideWords) noteRoomTurnWords(sessionId, true);
     const offerHold = deps.answersDispatchHold === true && !protectedLaunch.isProtectedTurn(opts);
     // The line (T11b, §4.7): a protected launch whose run was handed back, taken back or put
@@ -940,10 +937,8 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       // A thrown or partially consumed invocation is ambiguous: never requeue staged notes after this boundary.
       dispatchContext.runtimeAttempted = true;
       opts.protectedTurn?.crossed?.();
-      return deps.sendMessage(
-        sessionId,
-        content,
-        dispatchOptions(opts, additionalContext, {
+      return deps.sendMessage(sessionId, content, {
+        ...dispatchOptions(opts, additionalContext, {
           cwd,
           roomTurn,
           systemPromptAppend,
@@ -953,11 +948,14 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
           settings,
           handoffCarry,
           dispatchHold,
-        })
-      );
+        }),
+        ...(packageCommand ? { packageCommand } : {}),
+      });
     };
     let source: AsyncIterable<StreamEvent>;
-    if (!offerHold) {
+    if (commandUnavailable) {
+      source = installedCommandNotStarted(sessionId);
+    } else if (!offerHold || packageCommand) {
       source = send();
     } else {
       const decision = await awaitDispatchDecision(send);

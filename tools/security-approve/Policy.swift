@@ -49,6 +49,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/turn-port\.ts$
 ^packages/shared/src/(tools-port|computer-records)\.ts$
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
+^apps/server/src/services/session/package-commands/
 ^apps/server/src/services/core/git-status\.ts$
 ^apps/server/src/lib/(caller-authority|caller-principal|file-route-guards|person-without-session|http/account-decision-bar|http/own-origin-write|http/person-bar|http/program-credential)\.ts$
 ^apps/server/src/lib/secret-store/
@@ -121,6 +122,8 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard)\.ts$|mcp-tools/(session-start-permission\.ts$|session-tools\.ts$|tasks/))|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/services/space-computers/
+^apps/server/src/services/tools-port/
+^apps/server/src/services/runtimes/connector-mcp/
 ^apps/server/src/services/rooms/(limits|repo|turn-guards|session-bindings)/
 ^apps/server/src/services/session/(origin|chat-messages|turn-identity|launch|reads)/
 ^apps/server/src/services/(tasks|core/agent-identity|core/external-mcp)/

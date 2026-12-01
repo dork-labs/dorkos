@@ -48,7 +48,7 @@ describe('the tools hidden from the loopback runtimes', () => {
     const hidden = source.slice(source.indexOf('agentServerFactory'));
     expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
     expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
-      hidden.indexOf('createAgentRuntimeMcpServer(')
+      hidden.indexOf('agentToolsServer(')
     );
   });
 });

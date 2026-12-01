@@ -53,6 +53,10 @@
  * @module plan/installed-projector
  */
 import { join } from 'node:path';
+import {
+  opencodePackageCommandContent,
+  opencodePackageCommandName,
+} from './opencode-package-command.js';
 import { HARNESS_LABELS, type HarnessId } from '../manifest/schema.js';
 import type { ProjectionAction, ProjectionWarning } from './types.js';
 import type { InstalledPlugin, ProjectInstalledPlugin } from '../sources/installed.js';
@@ -239,30 +243,9 @@ function buildCommandWrapper(
   );
 }
 
-/** Split a markdown file into its leading YAML frontmatter lines and the body after it. */
-function splitFrontmatter(content: string): { frontmatter: string[]; body: string } {
-  const lines = content.split('\n');
-  if (lines[0]?.trim() !== '---') return { frontmatter: [], body: content };
-  for (let i = 1; i < lines.length; i++) {
-    if (lines[i]?.trim() === '---') {
-      return { frontmatter: lines.slice(1, i), body: lines.slice(i + 1).join('\n') };
-    }
-  }
-  return { frontmatter: [], body: content }; // unterminated frontmatter: treat the whole file as body
-}
-
-/** Read a single-line scalar frontmatter field (e.g. `description`) from split frontmatter lines. */
-function frontmatterField(frontmatter: string[], field: string): string | undefined {
-  const prefix = `${field}:`;
-  for (const line of frontmatter) {
-    if (line.startsWith(prefix)) return line.slice(prefix.length).trim();
-  }
-  return undefined;
-}
-
-/** The flat, hyphen-joined OpenCode wrapper filename for a plugin command (invoked `/<pkg>-<name>`). */
+/** Flat OpenCode command file (invoked with the name minus its extension). */
 export function opencodeWrapperFilename(pkg: string, command: string): string {
-  return `${pkg}-${command}.md`;
+  return `${opencodePackageCommandName(pkg, command)}.md`;
 }
 
 /**
@@ -279,13 +262,9 @@ function buildOpencodeCommandWrapper(
   relDir: string,
   devLink: string | undefined
 ): string {
-  const rewritten = rewritePluginTokens(content, absInstallDir);
-  const { frontmatter, body } = splitFrontmatter(rewritten);
-  const description = frontmatterField(frontmatter, 'description');
+  const { descriptionHeader, template } = opencodePackageCommandContent(content, absInstallDir);
   const marker = withDevLinkMarker(generatedCommandMarkerLine(relDir), devLink);
-  const reducedFrontmatter =
-    description !== undefined ? `---\ndescription: ${description}\n---\n` : '';
-  return `${reducedFrontmatter}${marker}\n${body}`;
+  return `${descriptionHeader}${marker}\n${template}`;
 }
 
 /**
