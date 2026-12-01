@@ -176,16 +176,29 @@ pg other success
 check 'pr-gates: a run of that name from another workflow does not count' "REFUSE required check pr-gates has no merge-queue run on P $p12" "$out"
 pg ruleset failure other success
 check 'pr-gates: another workflow cannot stand in for a red one' 'REFUSE required check pr-gates on P merge-queue build is failure' "$out"
+pg ruleset success repo success
+check 'pr-gates: both copies ran and passed' SHIP "$out"
 pg ruleset success repo failure
-check "pr-gates: with both copies, the ruleset's decides (green)" SHIP "$out"
+check "pr-gates: the ruleset's copy passed, the repository's failed" 'REFUSE required check pr-gates: its other copy on P merge-queue build is failure' "$out"
 pg ruleset failure repo success
-check "pr-gates: with both copies, the ruleset's decides (red)" 'REFUSE required check pr-gates on P merge-queue build is failure' "$out"
+check "pr-gates: the repository's copy passed, the ruleset's failed" 'REFUSE required check pr-gates on P merge-queue build is failure' "$out"
 d '.required += ["pr-gates"] | .checkRuns += [{id: 400, name: "pr-gates", status: "completed", conclusion: "success", app_id: 15368, suite: 9}] | .queueRuns = null'
 check 'pr-gates: no queue runs read, no workflow known' "REFUSE required check pr-gates has no merge-queue run on P $p12" "$out"
 d 'del(.requiredWorkflows)'
 check 'no required workflow ids refuses' 'REFUSE unreadable: required workflow ids' "$out"
 d '.requiredWorkflows = {}'
 check 'an empty id list refuses' 'REFUSE unreadable: required workflow ids' "$out"
+# Every id must be a positive integer.
+for bad in '"43694804x"' '""' 0 -5 1.5 null; do
+  d '.requiredWorkflows["not-held"].ruleset = '"$bad"
+  check "an id of $bad refuses" 'REFUSE unreadable: required workflow ids' "$out"
+done
+d '.requiredWorkflows["not-held"] = "428192937"'
+check 'an entry that is not a pair of ids refuses' 'REFUSE unreadable: required workflow ids' "$out"
+# The six ids, pinned here as well as in the module: changing one is a two-file edit.
+check 'the module names exactly these six workflow ids' \
+  '{"not-held":{"repo":428192937,"ruleset":436948046},"pr-gates":{"repo":428209666,"ruleset":436948047},"release-window":{"repo":428197485,"ruleset":436948048}}' \
+  "$(jq -cS . <<<"$RW")"
 
 # --- facts, through a stubbed gh ---
 cat >"$tmp/gh" <<'EOF'
@@ -267,6 +280,7 @@ check "main's required workflow ids, resolved from its module" "$RW" "$(jq -c .r
 check 'it reads that module at the head it compared' yes "$(grep -qF "contents/.github/scripts/required-workflow-runs.jq?ref=$H" "$GH_LOG" && echo yes || echo no)"
 check "which workflow made each of P's merge-queue suites" '[{"id":5,"suite":7,"workflow_id":321}]' "$(jq -c .queueRuns "$tmp/facts.json")"
 check 'it reads only GitHub Actions check runs' yes "$(grep -qF "check-runs?app_id=15368" "$GH_LOG" && echo yes || echo no)"
+check 'it reads every attempt of each check run' yes "$(grep -qF "check-runs?app_id=15368&filter=all&" "$GH_LOG" && echo yes || echo no)"
 check 'it looks for P own auto-revert branch' yes "$(grep -qF "head=made-up:auto-revert/${P:0:12}" "$GH_LOG" && echo yes || echo no)"
 check 'every read names github.com, never a GH_HOST from the shell' 0 "$(grep -cv -- '--hostname github.com ' "$GH_LOG" | tr -d ' ')"
 check 'facts makes no write call' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
@@ -301,6 +315,9 @@ mv "$fx/module" "$fx/module.ok"
 echo '{"content":"bm90IGpxCg=="}' >"$fx/module"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
 check 'a module that does not load refuses' 'REFUSE unreadable: required workflow ids' "$("$SCRIPT" decide "$tmp/facts.json")"
+jq -nc --arg c "$(sed '/"not-held":/s/ruleset: [0-9]*/ruleset: ""/' "$repo_root/.github/scripts/required-workflow-runs.jq" | base64 | tr -d '\n')" '{content: $c}' >"$fx/module"
+"$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+check "a module with an empty-string id refuses, through facts" 'REFUSE unreadable: required workflow ids' "$("$SCRIPT" decide "$tmp/facts.json")"
 rm "$fx/module"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
 check 'an unreadable module refuses' 'REFUSE unreadable: required workflow ids' "$("$SCRIPT" decide "$tmp/facts.json")"

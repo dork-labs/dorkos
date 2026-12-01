@@ -50,6 +50,7 @@ import {
 } from '../../../session/attachments/session-media-types.js';
 import type { SessionAttachmentStore } from '../../../session/attachments/session-attachment-store.js';
 import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
+import type { OpenCodeInstalledCommandBindings } from '../messaging/installed-command-bindings.js';
 import { SESSION_LIST_LIMIT, SESSION_REBUILD_LIMIT } from '../runtime-constants.js';
 
 /**
@@ -73,11 +74,10 @@ export interface OpenCodeSessionMapStore {
   listAll(): { sessionId: string; ocSessionId: string }[];
 }
 
-/**
- * Narrow seam to the sidecar server-manager (task 3.3). The mapper never
- * imports a concrete manager — it only needs these two accessors.
- */
+/** Runtime-facing client operations supplied by local and guest sidecar providers. */
 export interface OpenCodeClientProvider {
+  /** Verified local installation and message bindings, supplied only on the owning computer. */
+  readonly installedCommands?: Pick<OpenCodeInstalledCommandBindings, 'publish' | 'bindMessage'>;
   /**
    * Client for the managed sidecar, booting it first when necessary. Used for
    * targeted operations (session create, message history) where the caller has

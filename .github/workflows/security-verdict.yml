@@ -128,7 +128,9 @@ jobs:
             exit 0
           fi
           for id in $ids; do
-            if gh run rerun "$id" --repo "$REPO"; then
+            # The REST call, not `gh run rerun`: gh first looks up the run's
+            # workflow, which 404s for an org ruleset's copy of pr-gates.
+            if gh api --method POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null; then
               echo "Re-ran pr-gates run $id"
             else
               echo "::warning::could not re-run pr-gates run $id"

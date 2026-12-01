@@ -75,6 +75,17 @@ const CONFIRM_BINDS_AT_ASK =
 /** Why the approval answers stay by hand for now (the architect's ruling). */
 const PERSON_BAR_DIFFERS = 'Stays a hand route until DOR-5542 rules its person bar';
 
+/** A sign-in handshake step on one line: its method, its path and why. */
+type Handshake = readonly [HandRouteAllowlistEntry['method'], string, string];
+
+/** A sign-in handshake step as an allowlist entry. */
+const handshake = ([method, path, reason]: Handshake): HandRouteAllowlistEntry => ({
+  method,
+  path,
+  category: 'sign-in-handshake',
+  reason,
+});
+
 /** Every route that stays a hand route, grouped by category. */
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   // Streams: a response that stays open and sends events as they happen.
@@ -289,81 +300,32 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "A chat connection's webhook.",
   },
 
-  // Sign-in handshakes: steps that end by setting a session cookie.
-  {
-    method: 'ALL',
-    path: '/api/auth/*',
-    category: 'sign-in-handshake',
-    reason: 'The sign-in library mounts its own routes and cookies.',
-  },
-  {
-    method: 'POST',
-    path: '/api/desktop/sign-in',
-    category: 'sign-in-handshake',
-    reason: "The desktop app's sign-in, which sets the cookie.",
-  },
-  {
-    method: 'POST',
-    path: '/api/wifi-sign-in/start',
-    category: 'sign-in-handshake',
-    reason: 'The first step of signing in from Wi-Fi, answered before the session gate.',
-  },
-  {
-    method: 'POST',
-    path: '/api/wifi-sign-in/finish',
-    category: 'sign-in-handshake',
-    reason: 'The step that sets the Wi-Fi sign-in cookie.',
-  },
-  {
-    method: 'POST',
-    path: '/api/owner-sign-in/passkey/options',
-    category: 'sign-in-handshake',
-    reason: "The first step of the owner's passkey sign-in, answered before the session gate.",
-  },
-  {
-    method: 'POST',
-    path: '/api/owner-sign-in/passkey/finish',
-    category: 'sign-in-handshake',
-    reason: "The step that sets the owner's passkey sign-in cookie.",
-  },
-  {
-    method: 'POST',
-    path: '/api/session-relay/passkeys/options',
-    category: 'sign-in-handshake',
-    reason: 'Starts a WebAuthn ceremony for an approvals passkey: a challenge, after the password.',
-  },
-  {
-    method: 'POST',
-    path: '/api/session-relay/passkeys/finish',
-    category: 'sign-in-handshake',
-    reason: "The ceremony's answer, from the loopback return page, with no session by design.",
-  },
-  {
-    method: 'POST',
-    path: '/api/person-session',
-    category: 'sign-in-handshake',
-    reason: "The owner's password step-up, which sets its cookie.",
-  },
-  // "Confirm it's you" before one held action (Security t2d, DOR-4978): these
-  // stay hand routes; a password is never a capability input.
-  {
-    method: 'POST',
-    path: '/api/step-up/:heldActionId/password',
-    category: 'sign-in-handshake',
-    reason: 'The password that confirms one held action; never a capability input.',
-  },
-  {
-    method: 'POST',
-    path: '/api/step-up/:heldActionId/change-password',
-    category: 'sign-in-handshake',
-    reason: 'A new password set while confirming one held action; never a capability input.',
-  },
-  {
-    method: 'DELETE',
-    path: '/api/step-up/:heldActionId',
-    category: 'sign-in-handshake',
-    reason: 'Drops one held action, part of the same confirm handshake.',
-  },
+  // Sign-in handshakes: steps that end by setting a session cookie. Security's ruling R15
+  // (DOR-4978) added the owner's passkey challenge and resuming chat from the web. The
+  // "Confirm it's you" steps before one held action stay hand routes too (Security t2d):
+  // a password is never a capability input.
+  ...(
+    [
+      ['ALL', '/api/auth/*', 'The sign-in library mounts its own routes and cookies.'],
+      ['POST', '/api/desktop/sign-in', "The desktop app's sign-in, which sets the cookie."],
+      ['POST', '/api/wifi-sign-in/start', 'Signing in from your network, before the session gate.'],
+      ['POST', '/api/wifi-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
+      [
+        'POST',
+        '/api/owner-sign-in/passkey/options',
+        "The owner's passkey sign-in, before the gate.",
+      ],
+      ['POST', '/api/owner-sign-in/passkey/finish', "Sets the owner's passkey sign-in cookie."],
+      ['POST', '/api/session-relay/passkeys/options', "An approvals passkey's challenge."],
+      ['POST', '/api/session-relay/passkeys/finish', 'Its answer, with no session by design.'],
+      ['POST', '/api/owner-factors/passkeys/options', "The owner's passkey challenge (R15)."],
+      ['POST', '/api/session-relay/resume', "Held for the owner's password (R15)."],
+      ['POST', '/api/person-session', "The owner's password step-up; sets its cookie."],
+      ['POST', '/api/step-up/:heldActionId/password', 'Confirms one held action; a password.'],
+      ['POST', '/api/step-up/:heldActionId/change-password', 'A new password, while confirming.'],
+      ['DELETE', '/api/step-up/:heldActionId', 'Drops one held action.'],
+    ] satisfies Handshake[]
+  ).map(handshake),
 
   // HTML pages and the files they load.
   {

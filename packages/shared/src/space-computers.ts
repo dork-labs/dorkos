@@ -139,6 +139,8 @@ export const SPACE_COMPUTER_EVENT_CODES = [
   'renamed',
   // Made by the boot's repair, never from a code (W5).
   'repaired',
+  // A second copy dialled while the first was heard: once per run of refusals (W7).
+  'duplicate',
 ] as const;
 
 /** Most events one record keeps; the oldest go first. */
@@ -178,6 +180,12 @@ export const SpaceComputerViewSchema = z
     linkedAt: z.string().describe('When it was linked (the home: when its record was made).'),
     unlinkedAt: z.string().nullable().describe('When it was unlinked; null while linked.'),
     lastSeenAt: z.string().nullable().describe('When it was last present; null before then.'),
+    present: z
+      .boolean()
+      .describe(
+        'Whether the computer has reported in the last 90 seconds. The home itself always is; a ' +
+          'computer too old to report is present while it is connected.'
+      ),
     features: z
       .array(z.string())
       .nullable()
@@ -214,6 +222,7 @@ export const SPACE_COMPUTER_SHARED_FIELDS = [
   'linkedAt',
   'unlinkedAt',
   'lastSeenAt',
+  'present',
   'features',
   'appVersion',
   'agents',

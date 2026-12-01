@@ -1,0 +1,88 @@
+name: required-workflows-on-label
+
+# Re-runs a pull request's required-workflow runs when a label they read
+# changes (DOR-5242 follow-up, Dec 1).
+#
+# Org ruleset 28474099 requires pr-gates, not-held and release-window from main.
+# GitHub then runs the ruleset's copy of each on a pull request in place of the
+# repository's, and the copy does not run on `labeled` or `unlabeled`. So taking
+# `hold` off, or Security adding `security-reviewed`, no longer re-ran the gate
+# that reads it, and the pull request stayed red.
+#
+# What this does, and nothing else: on `labeled` or `unlabeled` for one of the
+# labels the gates read (an exact, fixed list), it lists the runs on the pull
+# request's head commit and re-runs, through the REST endpoint, the latest
+# completed run of each workflow id in the fixed set kept in
+# `.github/scripts/required-workflow-runs.jq` on main. That file is read through
+# the API: nothing is checked out. A workflow id that has a run queued or in
+# progress is left alone. Any doubt (a head that is not a commit sha, a module
+# that cannot be read, an id that is not a number) re-runs nothing.
+#
+# `pull_request_target`, so main's copy of this file runs. Its token holds
+# actions: write only, it names no secret and no environment, and no text
+# from the pull request reaches a shell: the label is compared in `if:` with an
+# exact list, and the step reads only the numeric head sha through `env:`.
+# A re-run makes each gate decide again from main's file, so re-running a run
+# that did not need it costs one run.
+#
+# Fixtures: scripts/test-required-workflows-on-label.sh.
+
+on:
+  pull_request_target:
+    types: [labeled, unlabeled]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: required-workflows-on-label-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rerun:
+    if: contains(fromJSON('["hold", "requeue-ok", "security-reviewed"]'), github.event.label.name)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Re-run the required workflows on this head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          nothing() { echo "::notice::$1; nothing re-run."; exit 0; }
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || nothing "the head is not a commit sha"
+          [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || nothing "the repository name is not owner/name"
+
+          # The fixed set, from main's module, read as data through the API.
+          lib="$RUNNER_TEMP/required-workflows"
+          mkdir -p "$lib"
+          gh api "repos/$REPO/contents/.github/scripts/required-workflow-runs.jq?ref=main" --jq .content |
+            base64 -d >"$lib/required-workflow-runs.jq" 2>/dev/null &&
+            [ -s "$lib/required-workflow-runs.jq" ] || nothing "main's workflow-id module could not be read"
+          ids=$(jq -cn -L "$lib" 'include "required-workflow-runs"; [required_workflows[] | .repo, .ruleset]' 2>/dev/null) ||
+            nothing "main's workflow-id module could not be loaded"
+          jq -e 'length > 0 and all(.[]; type == "number" and . > 0 and floor == .)' <<<"$ids" >/dev/null ||
+            nothing "an id in main's module is not a positive whole number"
+
+          runs=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&per_page=100") ||
+            nothing "the runs on this head could not be listed"
+          targets=$(jq -r --argjson ids "$ids" '
+            [.workflow_runs[] | select(.head_sha == env.HEAD_SHA and (.workflow_id | IN($ids[])))]
+            | group_by(.workflow_id)
+            | map(if any(.[]; .status != "completed") then empty
+                  else (sort_by(.created_at) | last | .id) end)
+            | .[]' <<<"$runs") || nothing "the runs on this head could not be read"
+          [ -n "$targets" ] || nothing "no completed required-workflow run on this head"
+
+          for id in $targets; do
+            [[ "$id" =~ ^[1-9][0-9]*$ ]] || continue
+            if gh api --method POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null; then
+              echo "Re-ran run $id"
+            else
+              echo "::warning::could not re-run run $id"
+            fi
+          done

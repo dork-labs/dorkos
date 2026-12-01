@@ -13,7 +13,6 @@ import {
 } from '../../scripts/release-branch/rules.js';
 import { parseReleaseBranchArgs } from '../../scripts/release-branch/proof.js';
 import {
-  assertPublishApproval,
   assertTarballManifest,
   tarballIntegrity,
 } from '../../scripts/release-branch/publish-gate.js';
@@ -394,50 +393,6 @@ describe('release-cli flags', () => {
     ['a flag with no value', [...flags.slice(0, 7), '--root']],
   ])('refuses %s', (_, args) => {
     expect(() => parseReleaseBranchArgs(args)).toThrow();
-  });
-});
-
-const approval = (login: string, state = 'approved', env = 'npm-release', id = 7) => ({
-  environments: [{ id: 1, name: env, url: 'https://api.github.com/repos/acme/app/environments/x' }],
-  state,
-  user: { login, id, type: 'User' },
-  comment: 'Ship it',
-});
-const approver = { login: 'release-approver', id: 7 };
-
-describe('publish approval', () => {
-  it.each([
-    ['no approvals', []],
-    ['an approval for another environment', [approval('release-approver', 'approved', 'staging')]],
-    ['an approval by someone else', [approval('dev-account', 'approved', 'npm-release', 8)]],
-    ['a rejection', [approval('release-approver', 'rejected')]],
-    [
-      'an extra approval by someone else',
-      [approval('release-approver'), approval('dev-account', 'approved', 'npm-release', 8)],
-    ],
-    [
-      'the right login on another account (a reclaimed login)',
-      [approval('release-approver', 'approved', 'npm-release', 99)],
-    ],
-    ['not a list', { total_count: 0 }],
-  ])('refuses %s', (_, value) => {
-    expect(() => assertPublishApproval(value, approver, 'dev-account')).toThrow();
-  });
-  it('refuses when the run was started by the approver account', () => {
-    expect(() =>
-      assertPublishApproval([approval('release-approver')], approver, 'Release-Approver')
-    ).toThrow('cannot also be its approver');
-  });
-  it('refuses the placeholder and malformed approvers', () => {
-    for (const bad of [
-      { login: '<approver-not-named-yet>', id: 7 },
-      { login: 'release-approver', id: 0 },
-      { login: '', id: 7 },
-      { login: 'a b', id: 7 },
-    ])
-      expect(() =>
-        assertPublishApproval([approval('release-approver')], bad, 'dev-account')
-      ).toThrow('GitHub accounts');
   });
 });
 

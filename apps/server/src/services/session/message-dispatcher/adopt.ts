@@ -198,6 +198,7 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
           ? { additionalDirectories: opts.additionalDirectories }
           : {}),
         ...(row.context !== null ? { context: row.context } : {}),
+        ...(row.packageCommand ? { packageCommand: row.packageCommand } : {}),
         // A to-do's turn kept its power only in the process that queued it (DOR-3088, Must 4):
         // recovered, it runs at the stranger's bound and unattended, never at the chat's own mode.
         ...(row.enqueuedBy === 'todos'
