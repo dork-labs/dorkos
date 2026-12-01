@@ -31,6 +31,8 @@
     "ALL /api/tasks/*",
     "ALL /api/test/mcp-oauth/mcp",
     "ALL /mcp",
+    "ALL /relay/computer",
+    "ALL /relay/link",
     "DELETE /api/agents/:agentId/mcp-servers/:name",
     "DELETE /api/agents/:agentId/work-queue/items/:itemId",
     "DELETE /api/browser-viewers/:viewerId",
