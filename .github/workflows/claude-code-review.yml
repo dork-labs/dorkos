@@ -1297,9 +1297,15 @@ jobs:
           fi
 
           # The first attempt may have saved Security lens details before it
-          # ran out of usage. Clear them, so what reaches Security comes from
-          # the attempt whose verdict is on the PR, never from the one that stopped.
-          rm -rf "$REVIEW_FINDINGS_DIR"
+          # ran out of usage. Move them aside, so the retry starts with an empty
+          # folder and what reaches Security is the retry's. The post step sends
+          # them only when the retry saved none: a fail verdict the first
+          # attempt posted before it stopped then keeps its details.
+          first_findings="$REVIEW_FINDINGS_DIR.first"
+          rm -rf "$first_findings"
+          if [ -d "$REVIEW_FINDINGS_DIR" ]; then
+            mv "$REVIEW_FINDINGS_DIR" "$first_findings"
+          fi
 
           primary_log="$RUNNER_TEMP/claude-execution-output.first.json"
           if mv "$exec_file" "$primary_log" 2>/dev/null; then
@@ -1352,9 +1358,17 @@ jobs:
           PR: ${{ steps.target.outputs.number }}
           REPO: ${{ github.repository }}
           FINDINGS_DIR: ${{ runner.temp }}/security-findings
+          # Where the retry decision moved a stopped first attempt's details.
+          FIRST_FINDINGS_DIR: ${{ runner.temp }}/security-findings.first
         run: |
-          trap 'rm -rf "$FINDINGS_DIR"' EXIT
-          if [ ! -s "$FINDINGS_DIR/findings.txt" ]; then
+          trap 'rm -rf "$FINDINGS_DIR" "$FIRST_FINDINGS_DIR"' EXIT
+          post_dir="$FINDINGS_DIR"
+          if [ ! -s "$FINDINGS_DIR/findings.txt" ] && [ -s "$FIRST_FINDINGS_DIR/findings.txt" ]; then
+            # The retry saved none; the first attempt's verdict may be the one on the PR.
+            post_dir="$FIRST_FINDINGS_DIR"
+            echo "Sending the first attempt's Security lens details: the retry saved none."
+          fi
+          if [ ! -s "$post_dir/findings.txt" ]; then
             echo "No Security lens details to send."
             exit 0
           fi
@@ -1368,7 +1382,7 @@ jobs:
           done
           git show "origin/$DEFAULT_BRANCH:ci/security/findings-recipients.txt" >"$tools/recipients.txt" 2>/dev/null ||
             : >"$tools/recipients.txt"
-          bash "$tools/security-findings.sh" post "$FINDINGS_DIR" "$tools/recipients.txt" ||
+          bash "$tools/security-findings.sh" post "$post_dir" "$tools/recipients.txt" ||
             echo "::warning::The Security lens details could not be sent to Security; see the line above."
 
       # Self-explaining infra failures (DOR-396): a review that dies produces a red

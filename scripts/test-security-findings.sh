@@ -383,7 +383,8 @@ step=$(awk '/- name: Send the Security lens details to Security, encrypted/{on=1
   on && /^      (- name: |# )/ {exit} on' "$wf")
 check 'workflow: the send step exists' yes "$([ -n "$step" ] && echo yes || echo no)"
 check 'workflow: it always runs, so the plaintext is always deleted' yes "$(has "$step" 'if: always()')"
-check 'workflow: it deletes the findings directory on exit' yes "$(has "$step" "trap 'rm -rf \"\$FINDINGS_DIR\"' EXIT")"
+check 'workflow: it deletes the findings directory, and the retry'"'"'s aside copy, on exit' yes \
+  "$(has "$step" "trap 'rm -rf \"\$FINDINGS_DIR\" \"\$FIRST_FINDINGS_DIR\"' EXIT")"
 check 'workflow: it runs main'"'"'s copy of the scripts' yesyes \
   "$(has "$step" 'for f in security-findings.sh install-age.sh; do')$(has "$step" 'git show "origin/$DEFAULT_BRANCH:scripts/$f"')"
 check 'workflow: and not the checkout'"'"'s' no "$(has "$step" 'bash scripts/')"
