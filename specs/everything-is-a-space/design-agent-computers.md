@@ -23,7 +23,7 @@
 
 | On your DorkOS in the cloud (the agent's home)                                  | On the cloud computer (where it works)                               |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `.dork/agent.json`: identity, permissions, `runtime: opencode`, a new `worksOn` | The workspace: project files, git checkouts                          |
+| `.dork/agent.json`: identity, permissions, `runtime: opencode`                  | The workspace: project files, git checkouts                          |
 | `SOUL.md`, `NOPE.md`, memory (`memory_write` is a DorkOS tool, so it runs here) | The runtime's own transcripts and session records                    |
 | Tasks and heartbeats, room memberships, space pairings                          | A **read-only copy** of the identity files, replaced on every sync   |
 | The chat list (id, title, last active), approval cards, the audit of tool calls | Installed package files                                              |
@@ -31,7 +31,7 @@
 
 **Why identity and permissions stay home.** The computer runs agent code and packages, so it is treated as untrusted. The permission gate reads `agent.json` fresh on every call, so that file lives where the tool runs, never where the agent could rewrite it. This matches A1's `DirectoryAgentSchema` (for a cloud agent, `instanceId` is the hub and `worksOn` is the computer) and the local sealed computer, where the host keeps the agent's home and the guest only runs it.
 
-**"Works on: Cloud".** `agent.json` gains `worksOn: { kind: 'cloud', computerId }`. On the hub, `runtimeRegistry.resolveForAgent` sends that agent to a new **forwarding runtime** (`cloud-computer`). It implements just enough of `AgentRuntime`: ensure and list sessions, history, snapshot, subscribe, send, interrupt, approve, answer, models, commands, capabilities. Each one is a relay operation; locks stay on the hub, and everything else is refused. Rooms, tasks, heartbeats and approvals on the hub then work unchanged, and the hub's no-runtime policy still holds, because the forwarding runtime only passes work along.
+**"Works on: Cloud".** Where an agent runs is its placement, a home record (`space_computer_agents`), not a field in `.dork/agent.json`: it is the person's decision, and an agent can write its own folder (amended by `specs/space-computer-contract/02-specification.md` §8 and §9, step W5). `DirectoryAgent.worksOn` is projected from the placement for an agent on a cloud computer only, as that computer's `CloudComputerSchema.id`. On the hub, `runtimeRegistry.resolveForAgent` sends that agent to a new **forwarding runtime** (`cloud-computer`). It implements just enough of `AgentRuntime`: ensure and list sessions, history, snapshot, subscribe, send, interrupt, approve, answer, models, commands, capabilities. Each one is a relay operation; locks stay on the hub, and everything else is refused. Rooms, tasks, heartbeats and approvals on the hub then work unchanged, and the hub's no-runtime policy still holds, because the forwarding runtime only passes work along.
 
 **"Works on: Dorian's MacBook".** At launch the agent lives on the Mac exactly as today (after launch its identity moves into the private space's tenant, last of all). The hub keeps no copy of its identity: it lists the agent (directory, B6) and chats with it over the relay (B1). Creating a Mac agent from the web is a page move to the Mac's own dialog (B5, Full control); at the Chat level the option says "Open DorkOS on your Mac to add an agent there." (Open question 1.)
 
@@ -44,7 +44,7 @@
 1. When the hub makes or starts a computer that is not linked yet, it mints a **machine link code** bound to that computer's `CloudComputerSchema.id` and the role `agent-computer`, and hands it to Cloud (`POST /v1/computers/{id}/link-code`).
 2. The computer reads `GET /v1/agent-computers/self/assignment`: the hub's origin and the one-time code.
 3. The computer redeems the code at `POST /api/hub/link` as a Mac does. It learns the hub's key from the hub's own signed answer over TLS, not from Cloud, and pins it on its own disk.
-4. `LinkedComputerSchema` moves to v2 with `role: 'computer' | 'agent-computer'`, taken from the link code, and `hostId`, the id of the computer's record. A cloud computer's `CloudComputerSchema.id` is a field of that record, not of `LinkedComputer` (`specs/space-computer-contract/02-specification.md` §4.2 and §8; W2 declares `hostId`, W5 fills it).
+4. `LinkedComputerSchema` moves to v2 with `role: 'computer' | 'agent-computer'`, taken from the link code, and `hostId`, the id of the computer's record. A cloud computer's `CloudComputerSchema.id` is a field of that record, not of `LinkedComputer` (`specs/space-computer-contract/02-specification.md` §4.2 and §8; W2 declares `hostId`, W5 fills it, for an agent computer only: a Mac linked for its chats has no record).
 
 What we accept: Cloud carries the code, so a compromised Cloud could link a fake computer. Cloud already runs these computers, so this adds no new power, and the docs say so.
 

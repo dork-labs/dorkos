@@ -104,6 +104,8 @@
   "sessions.list_pending_interactions GET /api/sessions/pending-interactions (observe)",
   "sessions.report_stream_health POST /api/sessions/{sessionId}/stream-health (act)",
   "shapes.list GET /api/shapes (observe)",
+  "space-computers.get GET /api/space-computers/{hostId} (observe)",
+  "space-computers.list GET /api/space-computers (observe)",
   "subagents.list GET /api/subagents (observe)",
   "system.memory GET /api/system/memory (observe)",
   "system.requirements GET /api/system/requirements (observe)",

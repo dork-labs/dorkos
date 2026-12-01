@@ -28,7 +28,7 @@ function book() {
 describe('LinkCodeBook', () => {
   it('mints 16 Crockford characters that expire in ten minutes', () => {
     const { clock, codes } = book();
-    const minted = codes.mint('computer');
+    const minted = codes.mint({ kind: 'chats' });
     expect(minted.code).toHaveLength(16);
     for (const char of minted.code) expect(RELAY_LINK_CODE_ALPHABET).toContain(char);
     expect(minted.expiresAt).toBe(clock.now + RELAY_LINK_CODE_TTL_MS);
@@ -36,29 +36,52 @@ describe('LinkCodeBook', () => {
 
   it('redeems a code once, and remembers who minted it', () => {
     const { codes } = book();
-    const { code } = codes.mint('computer', OWNER);
-    expect(codes.consume(code)).toEqual({ ok: true, mintedBy: OWNER, role: 'computer' });
+    const { code } = codes.mint({ kind: 'chats' }, OWNER);
+    expect(codes.consume(code)).toEqual({
+      ok: true,
+      mintedBy: OWNER,
+      target: { kind: 'chats' },
+      role: 'computer',
+    });
     expect(codes.consume(code)).toEqual({ ok: false, reason: 'invalid' });
   });
 
   it('binds each code to the role it was minted for, whatever the redeemer sends', () => {
     const { codes } = book();
-    const agent = codes.mint('agent-computer', OWNER);
-    const mac = codes.mint('computer', OWNER);
+    const agent = codes.mint({ kind: 'added' }, OWNER);
+    const mac = codes.mint({ kind: 'chats' }, OWNER);
     expect(codes.consume(mac.code)).toMatchObject({ ok: true, role: 'computer' });
-    expect(codes.consume(agent.code)).toMatchObject({ ok: true, role: 'agent-computer' });
+    expect(codes.consume(agent.code)).toMatchObject({
+      ok: true,
+      target: { kind: 'added' },
+      role: 'agent-computer',
+    });
+  });
+
+  // Spec space-computer-contract §8 (W5): the code carries what the computer becomes, from a
+  // closed list; the home's own record is never one, and a cloud code names its computer.
+  it('mints only a code of a known kind, never the home’s own', () => {
+    const { codes } = book();
+    for (const target of [{ kind: 'own' }, { kind: 'computer' }, { kind: 'cloud' }, {}]) {
+      expect(() => codes.mint(target as never)).toThrow();
+    }
+    const cloud = codes.mint({ kind: 'cloud', cloudComputerId: 'cc_made_up_1' });
+    expect(codes.consume(cloud.code)).toMatchObject({
+      target: { kind: 'cloud', cloudComputerId: 'cc_made_up_1' },
+      role: 'agent-computer',
+    });
   });
 
   it('reads a code as a person types it', () => {
     const { codes } = book();
-    const { code } = codes.mint('computer');
+    const { code } = codes.mint({ kind: 'chats' });
     const typed = `${code.slice(0, 4)}-${code.slice(4, 8)} ${code.slice(8)}`.toLowerCase();
     expect(codes.consume(typed).ok).toBe(true);
   });
 
   it('refuses a code once it has expired', () => {
     const { clock, codes } = book();
-    const { code } = codes.mint('computer');
+    const { code } = codes.mint({ kind: 'chats' });
     clock.now += RELAY_LINK_CODE_TTL_MS;
     expect(codes.consume(code)).toEqual({ ok: false, reason: 'invalid' });
   });
@@ -66,7 +89,7 @@ describe('LinkCodeBook', () => {
   it('keeps at most three, dropping the oldest', () => {
     const { codes } = book();
     const minted = Array.from({ length: HUB_LINK_MAX_OUTSTANDING + 1 }, () =>
-      codes.mint('computer')
+      codes.mint({ kind: 'chats' })
     );
     expect(codes.consume(minted[0]!.code).ok).toBe(false);
     for (const later of minted.slice(1)) expect(codes.consume(later.code).ok).toBe(true);
@@ -74,7 +97,7 @@ describe('LinkCodeBook', () => {
 
   it('refuses everything, a right code included, past the cap, until the window passes', () => {
     const { clock, codes } = book();
-    const { code } = codes.mint('computer');
+    const { code } = codes.mint({ kind: 'chats' });
     for (let i = 0; i < HUB_LINK_MAX_FAILURES; i++) {
       expect(codes.consume('0000-0000-0000-0000')).toEqual({ ok: false, reason: 'invalid' });
     }
@@ -88,7 +111,7 @@ describe('LinkCodeBook', () => {
 
   it('counts anything that is not a code as a wrong code', () => {
     const { codes } = book();
-    const { code } = codes.mint('computer');
+    const { code } = codes.mint({ kind: 'chats' });
     for (let i = 0; i < HUB_LINK_MAX_FAILURES; i++) codes.consume('not a code');
     expect(codes.consume(code)).toEqual({ ok: false, reason: 'throttled' });
   });
@@ -97,7 +120,7 @@ describe('LinkCodeBook', () => {
     const { codes } = book();
     for (let i = 0; i < HUB_LINK_MAX_FAILURES; i++) codes.consume('0000-0000-0000-0000');
     expect(codes.consume('0000-0000-0000-0000')).toEqual({ ok: false, reason: 'throttled' });
-    const { code } = codes.mint('computer');
+    const { code } = codes.mint({ kind: 'chats' });
     expect(codes.consume(code).ok).toBe(true);
   });
 
