@@ -30,12 +30,21 @@ import {
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import { keysetPage } from '../../lib/paging/keyset-page.js';
-import { spaceComputerStore } from './index.js';
+import { keepsNoComputerRecords, spaceComputerStore } from './index.js';
 import type { SpaceComputerStore } from './record-store.js';
 import { viewOf } from './views.js';
 
-/** The store, or the refusal every door gives before startup installed it. */
+/**
+ * The store; or, on an agent computer, which keeps none, a refusal for good;
+ * or, before startup installed it, that DorkOS is starting.
+ */
 function storeOf(): SpaceComputerStore {
+  if (keepsNoComputerRecords()) {
+    throw new CapabilityToolError({
+      code: 'SPACE_COMPUTERS_UNSUPPORTED',
+      error: 'This computer keeps no computer records; its home does.',
+    });
+  }
   const store = spaceComputerStore();
   if (!store) {
     throw new CapabilityToolError({ code: 'NOT_READY', error: 'DorkOS is still starting.' });

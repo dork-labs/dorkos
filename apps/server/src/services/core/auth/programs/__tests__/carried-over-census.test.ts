@@ -30,8 +30,10 @@
  *
  * What is left is what the key reaches, pinned in
  * `carried-over-reach.snapshot.json`; joining it is a reviewed edit there.
- * PR2 changes no other capability's declaration, so the set without the
- * `program.*` rows, which are never in it, is PR1's. What a listed door
+ * PR2 changed no other capability's declaration, so the set without the
+ * `program.*` rows, which are never in it, was PR1's. Later steps join it only
+ * by a reviewed edit there: the computer record's two reads
+ * (`space-computers.*`, W5) answer a key with the narrowed view. What a listed door
  * answers is out of scope: the hand-route reads PR2 takes away
  * (`clearsTheAgentBar`) have their rows in
  * `routes/__tests__/program-guarded-reads.test.ts`, and the read answers in

@@ -17,15 +17,19 @@ import { SpaceComputerStore } from './record-store.js';
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
 export {
   ComputerLinkRefusedError,
+  inRecordQueue,
   linkFromCode,
   linkedByOwner,
   recordForChannel,
   recordUnlinked,
   repairLinkedComputers,
   type ChannelRow,
+  type ChannelRows,
+  type RepairResult,
 } from './records.js';
 
-let installed: SpaceComputerStore | undefined;
+/** The store; `none` on an agent computer, which is no home and keeps no records. */
+let installed: SpaceComputerStore | 'none' | undefined;
 
 /**
  * Install the store over the server's database. Startup calls it once.
@@ -38,7 +42,20 @@ export function installSpaceComputerStore(db: Db): SpaceComputerStore {
   return installed;
 }
 
-/** The installed store, or `undefined` before startup installed it (and on an agent computer). */
+/**
+ * Say this computer keeps no records: it is an agent computer, and its home
+ * keeps them. Startup calls it there instead of installing a store.
+ */
+export function keepNoComputerRecords(): void {
+  installed = 'none';
+}
+
+/** Whether this computer keeps no records, by startup's word (an agent computer). */
+export function keepsNoComputerRecords(): boolean {
+  return installed === 'none';
+}
+
+/** The installed store, or `undefined` before startup installed it, and on an agent computer. */
 export function spaceComputerStore(): SpaceComputerStore | undefined {
-  return installed;
+  return installed === 'none' ? undefined : installed;
 }

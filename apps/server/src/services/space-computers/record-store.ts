@@ -6,7 +6,13 @@
  *
  * Every write is a whole transaction. A record is never deleted once a link
  * stood, only marked unlinked; the one exception is a record made for a link
- * whose row then failed to write, which never named a linked computer.
+ * whose row then failed to write, which never named a linked computer
+ * ({@link SpaceComputerStore.withdraw}). Two things a failed write leaves as
+ * they are: an older record of the same channel that the new one closed stays
+ * closed (the next boot's repair gives the channel a record again), and a
+ * process that stops between the record and its row leaves a record that only
+ * ever says `linked` and then, from the next boot's repair, `unlinked`, shown
+ * among the unlinked computers.
  *
  * @module services/space-computers/record-store
  */
@@ -52,6 +58,8 @@ export interface NewLinkedRecord {
   readonly kind: Exclude<SpaceComputerKind, 'own'>;
   readonly cloudComputerId: string | null;
   readonly linkedBy: string | null;
+  /** How it came to be: a link from a code, or the boot's repair. */
+  readonly made: 'linked' | 'repaired';
 }
 
 /** Ids that sort in the order they were made, even within one millisecond. */
@@ -225,7 +233,7 @@ export class SpaceComputerStore {
           installHostHash: null,
           linkedBy: record.linkedBy,
           linkedAt: at,
-          eventsJson: withEvent([], 'linked', at),
+          eventsJson: withEvent([], record.made, at),
         })
         .returning()
         .get();

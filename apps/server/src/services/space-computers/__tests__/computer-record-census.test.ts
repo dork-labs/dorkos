@@ -41,21 +41,38 @@ function sources(dir = SRC): string[] {
 const governed = (id: string) =>
   /^(computers|space-computers|machine)\./.test(id) || id.startsWith('agents.place');
 
-describe('census 1: every write to the record or a placement is a person’s', () => {
+describe('census 1: no agent reaches a write to the record or a placement', () => {
   const domainIds = new Set(spaceComputersDomain.capabilities.map((c) => c.id));
-  const writes = composeCapabilityRegistryForDocs().capabilities.filter(
-    (c) => c.tier !== 'observe' && (governed(c.id) || domainIds.has(c.id))
+  const all = composeCapabilityRegistryForDocs().capabilities.filter(
+    (c) => governed(c.id) || domainIds.has(c.id)
   );
 
-  it('finds the domain’s writes', () => {
-    expect(writes.map((c) => c.id)).toContain('space-computers.rename');
+  it('finds the domain’s doors', () => {
+    expect(all.map((c) => c.id).sort()).toEqual(
+      expect.arrayContaining([
+        'space-computers.get',
+        'space-computers.list',
+        'space-computers.rename',
+      ])
+    );
   });
 
-  it.each(writes.map((c) => [c.id, c] as const))(
-    '%s takes the person bar and audience, with no MCP surface',
+  // Whatever its tier says: a person's write (the bar, the audience, no MCP),
+  // or a plain read (a GET and nothing else, no MCP).
+  it.each(all.map((c) => [c.id, c] as const))(
+    '%s is a person’s write or a plain read, with no MCP surface',
     (_id, capability) => {
-      expect(capability.surfaces.http).toMatchObject({ audience: 'person', callerBar: 'person' });
-      expect(capability.surfaces.mcp).toBeUndefined();
+      const { http, mcp } = capability.surfaces;
+      expect(mcp).toBeUndefined();
+      const personWrite = http?.audience === 'person' && http.callerBar === 'person';
+      const plainRead =
+        capability.tier === 'observe' &&
+        http?.method === 'get' &&
+        Object.keys(capability.surfaces).length === 1;
+      expect({ id: capability.id, held: personWrite || plainRead }).toEqual({
+        id: capability.id,
+        held: true,
+      });
     }
   );
 });
@@ -66,11 +83,21 @@ describe('census 2: only the domain writes the two tables', () => {
   it('names `spaceComputers` and `spaceComputerAgents` only inside the domain', () => {
     const naming = files.filter((file) => {
       const text = readFileSync(path.join(SRC, file), 'utf8');
-      return (
-        /from '@dorkos\/db'/.test(text) && /\b(spaceComputers|spaceComputerAgents)\b/.test(text)
-      );
+      return /@dorkos\/db/.test(text) && /\b(spaceComputers|spaceComputerAgents)\b/.test(text);
     });
+    expect(naming).toContain('services/space-computers/record-store.ts');
     expect(naming.every((file) => file.startsWith('services/space-computers/'))).toBe(true);
+  });
+
+  it('names the tables by their SQL names nowhere in the server outside the domain', () => {
+    const raw = files.filter(
+      (file) =>
+        !file.startsWith('services/space-computers/') &&
+        /\bspace_computers?\b|\bspace_computer_agents\b/.test(
+          readFileSync(path.join(SRC, file), 'utf8')
+        )
+    );
+    expect(raw).toEqual([]);
   });
 
   it('is imported only by the link and unlink routes, startup and the composition root', () => {

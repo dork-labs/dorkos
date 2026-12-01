@@ -121,8 +121,8 @@ function filePath(dorkHome: string): string {
   return path.join(dorkHome, FOLDER, FILE);
 }
 
-/** The parsed list per data folder, with the file stamp it was read at. */
-const cache = new Map<string, { stamp: string; computers: LinkedComputer[] }>();
+/** The parsed list per data folder (`null`: the file did not parse), with the file stamp it was read at. */
+const cache = new Map<string, { stamp: string; computers: LinkedComputer[] | null }>();
 
 /** Make the folder owner-only, whether it is new or already there. */
 function ensureFolder(dorkHome: string): void {
@@ -162,6 +162,28 @@ export function relaySecretHash(secret: string): string {
  * @param dorkHome - The data folder; defaults to the live one.
  */
 export function readLinkedComputers(dorkHome: string = resolveDorkHome()): LinkedComputer[] {
+  const read = readLinkedComputersChecked(dorkHome);
+  return read.ok ? read.rows : [];
+}
+
+/** What {@link readLinkedComputersChecked} found. */
+export type CheckedLinkedComputers =
+  /** The file is missing (no computers), or it parsed. */
+  | { ok: true; rows: LinkedComputer[] }
+  /** The file is there and does not parse. */
+  | { ok: false };
+
+/**
+ * Every computer this hub serves, telling a missing file (no computers) from
+ * one that is there and does not parse. The channel reads either as no
+ * computers; a repair of the computer records must not, or it would take an
+ * unreadable file for every computer gone.
+ *
+ * @param dorkHome - The data folder; defaults to the live one.
+ */
+export function readLinkedComputersChecked(
+  dorkHome: string = resolveDorkHome()
+): CheckedLinkedComputers {
   const file = filePath(dorkHome);
   let stamp: string;
   try {
@@ -169,17 +191,16 @@ export function readLinkedComputers(dorkHome: string = resolveDorkHome()): Linke
     stamp = `${stat.mtimeMs}:${stat.size}`;
   } catch {
     cache.delete(dorkHome);
-    return [];
+    return { ok: true, rows: [] };
   }
   const cached = cache.get(dorkHome);
-  if (cached?.stamp === stamp) return [...cached.computers];
-  const computers = parseFile(file);
-  cache.set(dorkHome, { stamp, computers });
-  return [...computers];
+  const computers = cached?.stamp === stamp ? cached.computers : parseFile(file);
+  if (cached?.stamp !== stamp) cache.set(dorkHome, { stamp, computers });
+  return computers === null ? { ok: false } : { ok: true, rows: [...computers] };
 }
 
-/** Read and check the file; anything wrong reads as no computers. */
-function parseFile(file: string): LinkedComputer[] {
+/** Read and check the file; anything wrong is `null`. */
+function parseFile(file: string): LinkedComputer[] | null {
   let json: unknown;
   try {
     json = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -187,14 +208,14 @@ function parseFile(file: string): LinkedComputer[] {
     logger.warn('[HubRelay] The linked computers could not be read, so none can connect', {
       failed: 'not JSON',
     });
-    return [];
+    return null;
   }
   const parsed = FileSchema.safeParse(json);
   if (parsed.success) return parsed.data;
   logger.warn('[HubRelay] The linked computers could not be read, so none can connect', {
     failed: describeFailure(parsed.error),
   });
-  return [];
+  return null;
 }
 
 /** Write the list, owner-only, and drop the cached copy. */
@@ -208,6 +229,22 @@ async function writeList(
     await write(JSON.stringify(computers), { mode: FILE_MODE });
   } finally {
     cache.delete(dorkHome);
+  }
+}
+
+/**
+ * Thrown when the store will not take one more computer: the hub is full, or
+ * the relay secret already belongs to another computer. Nothing is written.
+ */
+export class LinkedComputerRefusedError extends Error {
+  /**
+   * Refuse the link, saying why.
+   *
+   * @param message - Why, never naming an id, hash or key.
+   */
+  constructor(message: string) {
+    super(message);
+    this.name = 'LinkedComputerRefusedError';
   }
 }
 
@@ -267,10 +304,12 @@ export async function storeLinkedComputer(
     if (existing && existing.role !== record.role) throw new LinkedComputerRoleMismatchError();
     const others = all.filter((c) => c.computerId !== record.computerId);
     if (others.some((c) => c.secretHash === record.secretHash)) {
-      throw new Error('That relay secret already belongs to another computer');
+      throw new LinkedComputerRefusedError('That relay secret already belongs to another computer');
     }
     if (others.length >= HUB_RELAY_MAX_COMPUTERS) {
-      throw new Error(`A hub serves at most ${HUB_RELAY_MAX_COMPUTERS} computers`);
+      throw new LinkedComputerRefusedError(
+        `A hub serves at most ${HUB_RELAY_MAX_COMPUTERS} computers`
+      );
     }
     await writeList(dorkHome, write, [...others, record]);
     return { record, replaced: others.length !== all.length };

@@ -6,6 +6,10 @@
  *   of a row with no record both go through {@link writeRecordThenRow}: the
  *   record is written first, then the channel's row names it. A row that fails
  *   to write takes back the record it was given.
+ * - **One at a time.** A link, an unlink and the repair each run whole in one
+ *   queue ({@link inRecordQueue}) and read the rows inside it, so two links at
+ *   once cannot both pass the kind check, and a row never ends up naming a
+ *   record another step just closed.
  * - **The join.** A record counts for a channel only when the row's `hostId` is
  *   exactly that record's reference, the record is still linked and names the
  *   same channel, and no other row holds the same `hostId`
@@ -14,8 +18,13 @@
  * - **From the code, never the computer.** The kind and `linkedBy` come from
  *   the spent code alone ({@link linkFromCode} takes only what `consume()`
  *   made). `linkedBy` is the minter's account id when the minter was a person,
- *   otherwise null; a repaired record gets null, so it never reads as linked by
- *   the space's owner.
+ *   otherwise null. A repaired record is `added`, the kind whose role is the
+ *   row's own (`agent-computer`), with no minter and a `repaired` event, so it
+ *   never reads as linked by the space's owner or as made from a code.
+ * - **An unreadable file changes nothing.** The repair reads the rows through
+ *   a reader that tells a missing file (no computers) from one that does not
+ *   parse; for the second it does nothing and says so, rather than take every
+ *   computer for gone.
  *
  * The channel's rows live with the relay (`core/hub-relay/computer-store.ts`);
  * this module never imports it. Its callers hand the rows in.
@@ -31,6 +40,7 @@ import {
 } from '@dorkos/shared/space-computers';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import type { RedeemedLinkCode } from '../core/hub-relay/link-codes.js';
+import { logger } from '../../lib/logger.js';
 import type { SpaceComputerRecord, SpaceComputerStore } from './record-store.js';
 
 /** A linked computer's row, as the relay's store holds it: what the join reads. */
@@ -42,12 +52,18 @@ export interface ChannelRow {
   readonly hostId?: string | undefined;
 }
 
+/** The rows as read: every row, or that the file is there and does not parse. */
+export type ChannelRows =
+  { readonly ok: true; readonly rows: readonly ChannelRow[] } | { readonly ok: false };
+
 /** Why a link was refused before anything was written. */
 export type ComputerLinkRefusal =
   /** The id is linked under another key, or as a Mac for the chat operations. */
   | 'already_linked'
-  /** The computer is linked as another kind: unlink it first. */
-  | 'kind_changed';
+  /** The computer is linked as another kind, or as another cloud computer: unlink it first. */
+  | 'kind_changed'
+  /** The linked computers' file is there and does not parse. */
+  | 'unreadable';
 
 /** A link refused before anything was written. */
 export class ComputerLinkRefusedError extends Error {
@@ -59,11 +75,28 @@ export class ComputerLinkRefusedError extends Error {
   constructor(readonly reason: ComputerLinkRefusal) {
     super(
       reason === 'kind_changed'
-        ? 'That computer is already linked as another kind'
-        : 'That computer is already linked'
+        ? 'That computer is already linked as something else'
+        : reason === 'unreadable'
+          ? 'The linked computers could not be read'
+          : 'That computer is already linked'
     );
     this.name = 'ComputerLinkRefusedError';
   }
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Run one record step whole, after every step queued before it: a link, an
+ * unlink or the repair. The queue goes on after a step that throws.
+ *
+ * @param step - The step.
+ * @returns What the step returned.
+ */
+export function inRecordQueue<T>(step: () => Promise<T>): Promise<T> {
+  const run = queue.then(step, step);
+  queue = run.catch(() => undefined);
+  return run;
 }
 
 /**
@@ -122,8 +155,14 @@ interface RecordThenRow {
   readonly rows: readonly ChannelRow[];
   /** Write the channel's row naming the record, by its reference. */
   readonly writeRow: (hostRef: string) => Promise<void>;
-  /** Whether a valid record already standing is a relink (a link) or nothing to do (a repair). */
-  readonly relink: boolean;
+  /** A link from a code, or the boot's repair. */
+  readonly source: 'link' | 'repair';
+}
+
+/** Whether a standing record is not what the code says the computer is. */
+function changedWhat(current: SpaceComputerRecord, target: RecordThenRow['target']): boolean {
+  if (current.kind !== target.kind) return true;
+  return target.kind === 'cloud' && current.cloudComputerId !== target.cloudComputerId;
 }
 
 /**
@@ -137,10 +176,10 @@ async function writeRecordThenRow(write: RecordThenRow): Promise<SpaceComputerRe
     throw new ComputerLinkRefusedError('already_linked');
   }
   const current = row ? recordForChannel(store, rows, channel.computerId) : null;
-  if (current && current.kind !== target.kind) throw new ComputerLinkRefusedError('kind_changed');
+  if (current && changedWhat(current, target)) throw new ComputerLinkRefusedError('kind_changed');
   if (current) {
     await write.writeRow(hostRefOf(current.id));
-    if (write.relink) store.relinked(current.id);
+    if (write.source === 'link') store.relinked(current.id);
     return current;
   }
   const created = store.createLinked({
@@ -149,6 +188,7 @@ async function writeRecordThenRow(write: RecordThenRow): Promise<SpaceComputerRe
     kind: target.kind,
     cloudComputerId: target.kind === 'cloud' ? target.cloudComputerId : null,
     linkedBy: write.linkedBy,
+    made: write.source === 'link' ? 'linked' : 'repaired',
   });
   try {
     await write.writeRow(hostRefOf(created.id));
@@ -160,37 +200,45 @@ async function writeRecordThenRow(write: RecordThenRow): Promise<SpaceComputerRe
 }
 
 /**
- * Record an agent computer linking with a code: its record first, then its row
- * naming it. A relink as the same kind keeps its record; as another kind it is
- * refused, as is an id linked under another key or as a Mac.
+ * Record an agent computer linking with a code, in the queue: its record
+ * first, then its row naming it, deciding from the rows as they are inside
+ * the queue. A relink as the same kind (and the same cloud computer) keeps its
+ * record; anything else is refused, as is an id linked under another key or
+ * as a Mac.
  *
  * @param store - The records.
  * @param redeemed - The spent code, exactly as `consume()` made it.
- * @param link - The computer as its signed request names it, every row, and the row's writer.
+ * @param link - The computer as its signed request names it, the rows' reader, and the row's writer.
  * @returns The computer's record.
  */
-export async function linkFromCode(
+export function linkFromCode(
   store: SpaceComputerStore,
   redeemed: RedeemedLinkCode,
   link: {
     readonly computerId: string;
     readonly computerKey: string;
     readonly computerName: string;
-    readonly rows: readonly ChannelRow[];
+    readonly rows: () => ChannelRows;
     readonly writeRow: (hostRef: string) => Promise<void>;
   }
 ): Promise<SpaceComputerRecord> {
   const { target } = redeemed;
-  if (target.kind === 'chats') throw new Error('A Mac linked for its chats has no record');
-  return writeRecordThenRow({
-    store,
-    target,
-    linkedBy: linkedByOf(redeemed.mintedBy),
-    name: link.computerName,
-    channel: { computerId: link.computerId, computerKey: link.computerKey },
-    rows: link.rows,
-    writeRow: link.writeRow,
-    relink: true,
+  if (target.kind === 'chats') {
+    return Promise.reject(new Error('A Mac linked for its chats has no record'));
+  }
+  return inRecordQueue(() => {
+    const read = link.rows();
+    if (!read.ok) throw new ComputerLinkRefusedError('unreadable');
+    return writeRecordThenRow({
+      store,
+      target,
+      linkedBy: linkedByOf(redeemed.mintedBy),
+      name: link.computerName,
+      channel: { computerId: link.computerId, computerKey: link.computerKey },
+      rows: read.rows,
+      writeRow: link.writeRow,
+      source: 'link',
+    });
   });
 }
 
@@ -202,56 +250,92 @@ function repairName(row: ChannelRow): string {
   return 'Computer';
 }
 
+/** What the repair did. `skipped`: the rows did not parse, so it changed nothing. */
+export interface RepairResult {
+  readonly made: number;
+  readonly unlinked: number;
+  readonly failed: number;
+  readonly skipped: boolean;
+}
+
+/** One pass over the agent computers' rows: a record for each with none valid. */
+async function repairRows(
+  store: SpaceComputerStore,
+  channel: Parameters<typeof repairLinkedComputers>[1],
+  first: readonly ChannelRow[]
+): Promise<{ made: number; failed: number }> {
+  let made = 0;
+  let failed = 0;
+  for (const row of first) {
+    if (row.role !== 'agent-computer') continue;
+    const read = channel.read();
+    if (!read.ok) break;
+    if (recordForChannel(store, read.rows, row.computerId)) continue;
+    try {
+      await writeRecordThenRow({
+        store,
+        target: { kind: 'added' },
+        linkedBy: null,
+        name: repairName(row),
+        channel: { computerId: row.computerId, computerKey: row.computerKey },
+        rows: read.rows,
+        writeRow: async (hostRef) => {
+          if (!(await channel.writeHostId(row.computerId, hostRef))) {
+            throw new Error('The computer was unlinked while its record was made');
+          }
+        },
+        source: 'repair',
+      });
+      made++;
+    } catch (error) {
+      failed++;
+      logger.warn('[SpaceComputers] one computer’s record could not be repaired', {
+        error: (error as Error).name,
+      });
+    }
+  }
+  return { made, failed };
+}
+
 /**
- * The boot's repair (spec §8): every agent computer's row without a valid
- * record gets one, through the same write a link makes, as `added` with no
- * minter; and every record still marked linked that no row names is marked
- * unlinked. A Mac's row is never given a record.
+ * The boot's repair (spec §8), in the queue: every agent computer's row
+ * without a valid record gets one, through the same write a link makes; and
+ * every record still marked linked that no row names is marked unlinked. A
+ * row that is not an agent computer's is left as it is. One row that fails is
+ * logged and the rest go on; a file that does not parse changes nothing.
  *
  * @param store - The records.
- * @param channel - Read every row; write one row's record reference.
- * @returns How many records were made and how many marked unlinked.
+ * @param channel - Read every row, checked; write one row's record reference.
+ * @returns What it did.
  */
-export async function repairLinkedComputers(
+export function repairLinkedComputers(
   store: SpaceComputerStore,
   channel: {
-    readonly read: () => readonly ChannelRow[];
+    readonly read: () => ChannelRows;
     readonly writeHostId: (computerId: string, hostRef: string) => Promise<boolean>;
   }
-): Promise<{ made: number; unlinked: number }> {
-  let made = 0;
-  for (const row of channel.read()) {
-    if (row.role !== 'agent-computer') continue;
-    const rows = channel.read();
-    if (recordForChannel(store, rows, row.computerId)) continue;
-    await writeRecordThenRow({
-      store,
-      target: { kind: 'added' },
-      linkedBy: null,
-      name: repairName(row),
-      channel: { computerId: row.computerId, computerKey: row.computerKey },
-      rows,
-      writeRow: async (hostRef) => {
-        if (!(await channel.writeHostId(row.computerId, hostRef))) {
-          throw new Error('The computer was unlinked while its record was made');
-        }
-      },
-      relink: false,
-    });
-    made++;
-  }
-  const rows = channel.read();
-  let unlinked = 0;
-  for (const record of store.all()) {
-    if (record.kind === 'own' || record.unlinkedAt !== null) continue;
-    const named =
-      record.channelComputerId === null
-        ? null
-        : recordForChannel(store, rows, record.channelComputerId);
-    if (named?.id === record.id) continue;
-    if (store.markUnlinked(record.id)) unlinked++;
-  }
-  return { made, unlinked };
+): Promise<RepairResult> {
+  return inRecordQueue(async () => {
+    const first = channel.read();
+    if (!first.ok) {
+      logger.warn('[SpaceComputers] the linked computers could not be read, so no record changed');
+      return { made: 0, unlinked: 0, failed: 0, skipped: true };
+    }
+    const { made, failed } = await repairRows(store, channel, first.rows);
+    const now = channel.read();
+    if (!now.ok) return { made, unlinked: 0, failed, skipped: true };
+    let unlinked = 0;
+    for (const record of store.all()) {
+      if (record.kind === 'own' || record.unlinkedAt !== null) continue;
+      const named =
+        record.channelComputerId === null
+          ? null
+          : recordForChannel(store, now.rows, record.channelComputerId);
+      if (named?.id === record.id) continue;
+      if (store.markUnlinked(record.id)) unlinked++;
+    }
+    return { made, unlinked, failed, skipped: false };
+  });
 }
 
 /**

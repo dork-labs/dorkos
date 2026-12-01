@@ -1,34 +1,20 @@
 /**
  * @vitest-environment node
  *
- * How a computer record is made, found and closed (spec `space-computer-contract`
- * §8, W5), on the real store and the relay's real file of linked computers:
- * the record before the row, the join rule, the kind and `linkedBy` from the
- * spent code only, and the boot's repair through the same write.
+ * How a computer record is made from a code, found and closed (spec
+ * `space-computer-contract` §8, W5), on the real store and the relay's real
+ * file of linked computers: the record before the row, one step at a time,
+ * the join rule, and the kind, the cloud computer and `linkedBy` from the
+ * spent code only. The boot's repair is `repair.test.ts`.
  */
-import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { SPACE_COMPUTER_KINDS as DB_KINDS, spaceComputers, type Db } from '@dorkos/db';
-import {
-  ROLE_OF_LINK_CODE,
-  SPACE_COMPUTER_KINDS,
-  hostIdOfRef,
-  hostRefOf,
-  type LinkCodeTarget,
-} from '@dorkos/shared/space-computers';
-import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { LinkCodeBook, type RedeemedLinkCode } from '../../core/hub-relay/link-codes.js';
-import {
-  readLinkedComputers,
-  relaySecretHash,
-  setLinkedComputerHostId,
-  storeLinkedComputer,
-  type LinkComputerInput,
-} from '../../core/hub-relay/computer-store.js';
+import { ROLE_OF_LINK_CODE, SPACE_COMPUTER_KINDS, hostRefOf } from '@dorkos/shared/space-computers';
+import { readLinkedComputers, storeLinkedComputer } from '../../core/hub-relay/computer-store.js';
 import { SpaceComputerStore } from '../record-store.js';
 import {
   ComputerLinkRefusedError,
@@ -36,11 +22,8 @@ import {
   linkedByOwner,
   recordForChannel,
   recordUnlinked,
-  repairLinkedComputers,
 } from '../records.js';
-
-const PERSON: AuditActor = { accountId: 'acct_owner', kind: 'person', name: 'Ada' };
-const AGENT: AuditActor = { accountId: 'acct_owner', kind: 'agent', name: 'Scout' };
+import { AGENT, PERSON, key, link as linkIn, redeemed, row } from './record-fixtures.js';
 
 let db: Db;
 let store: SpaceComputerStore;
@@ -53,51 +36,9 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
-/** A spent code, exactly as the code book makes one. */
-function redeemed(target: LinkCodeTarget, mintedBy?: AuditActor): RedeemedLinkCode {
-  const codes = new LinkCodeBook();
-  const result = codes.consume(codes.mint(target, mintedBy).code);
-  if (!result.ok) throw new Error('the code did not redeem');
-  return result;
-}
-
-const key = () => randomBytes(32).toString('base64url');
-
-/** A computer's row fields, as its signed request names them. */
-function row(computerId: string, computerKey = key()): Omit<LinkComputerInput, 'role'> {
-  return {
-    computerId,
-    secretHash: relaySecretHash(randomBytes(32).toString('base64url')),
-    computerKey,
-    computerName: `Box ${computerId}`,
-    linkedVia: 'https',
-  };
-}
-
-/** Link an agent computer as the link route does: the record, then its row. */
-async function link(
-  code: RedeemedLinkCode,
-  fields: Omit<LinkComputerInput, 'role'>,
-  onWrite?: () => void
-) {
-  return linkFromCode(store, code, {
-    computerId: fields.computerId,
-    computerKey: fields.computerKey,
-    computerName: fields.computerName ?? fields.computerId,
-    rows: readLinkedComputers(home),
-    writeRow: async (hostId) => {
-      onWrite?.();
-      await storeLinkedComputer({ ...fields, role: 'agent-computer', hostId }, home);
-    },
-  });
-}
-
-/** The boot's repair over the real file. */
-const repair = () =>
-  repairLinkedComputers(store, {
-    read: () => readLinkedComputers(home),
-    writeHostId: (computerId, hostRef) => setLinkedComputerHostId(computerId, hostRef, home),
-  });
+const link = (
+  ...args: [Parameters<typeof linkIn>[2], Parameters<typeof linkIn>[3], (() => void)?]
+) => linkIn(store, home, ...args);
 
 describe('the kinds and the code table', () => {
   it('names the same kinds in the store and the shared shapes, and derives every role', () => {
@@ -158,6 +99,17 @@ describe('linking from a code', () => {
     expect(store.all()).toHaveLength(1);
   });
 
+  it('refuses a cloud relink that names another cloud computer', async () => {
+    const fields = row('box-1');
+    const first = await link(redeemed({ kind: 'cloud', cloudComputerId: 'cc_a' }), fields);
+    await expect(
+      link(redeemed({ kind: 'cloud', cloudComputerId: 'cc_b' }), fields)
+    ).rejects.toEqual(new ComputerLinkRefusedError('kind_changed'));
+    expect(store.all()).toEqual([
+      expect.objectContaining({ id: first.id, cloudComputerId: 'cc_a' }),
+    ]);
+  });
+
   it('refuses, writing nothing, an id held under another key or by a Mac for its chats', async () => {
     await link(redeemed({ kind: 'added' }), row('box-1'));
     await expect(link(redeemed({ kind: 'added' }), row('box-1'))).rejects.toEqual(
@@ -176,7 +128,7 @@ describe('linking from a code', () => {
         computerId: 'box-1',
         computerKey: key(),
         computerName: 'Box',
-        rows: [],
+        rows: () => ({ ok: true, rows: [] }),
         writeRow: async () => {
           throw new Error('the hub serves at most 32 computers');
         },
@@ -185,9 +137,46 @@ describe('linking from a code', () => {
     expect(store.all()).toEqual([]);
   });
 
+  it('refuses, writing nothing, while the linked computers’ file does not parse', async () => {
+    fs.mkdirSync(path.join(home, 'hub-relay'), { recursive: true });
+    fs.writeFileSync(path.join(home, 'hub-relay', 'computers.json'), '{');
+    await expect(link(redeemed({ kind: 'added' }), row('box-1'))).rejects.toEqual(
+      new ComputerLinkRefusedError('unreadable')
+    );
+    expect(store.all()).toEqual([]);
+  });
+
   it('never makes a record for a Mac’s code', async () => {
     await expect(link(redeemed({ kind: 'chats' }), row('mac-1'))).rejects.toThrow('no record');
     expect(store.all()).toEqual([]);
+  });
+});
+
+describe('two links at once', () => {
+  it('lets one of two kinds through and refuses the other with nothing written', async () => {
+    const fields = row('box-1');
+    const results = await Promise.allSettled([
+      link(redeemed({ kind: 'added' }), fields),
+      link(redeemed({ kind: 'local-sealed' }), fields),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(refused.reason).toEqual(new ComputerLinkRefusedError('kind_changed'));
+    const records = store.all();
+    expect(records).toHaveLength(1);
+    expect(records[0]?.unlinkedAt).toBeNull();
+    expect(recordForChannel(store, readLinkedComputers(home), 'box-1')?.id).toBe(records[0]?.id);
+  });
+
+  it('makes one record for two of the same kind, and the row names it', async () => {
+    const fields = row('box-1');
+    const [first, second] = await Promise.all([
+      link(redeemed({ kind: 'added' }), fields),
+      link(redeemed({ kind: 'added' }), { ...fields, secretHash: key() }),
+    ]);
+    expect(second.id).toBe(first.id);
+    expect(store.all()).toHaveLength(1);
+    expect(readLinkedComputers(home)[0]?.hostId).toBe(hostRefOf(first.id));
   });
 });
 
@@ -218,48 +207,6 @@ describe('the join rule', () => {
     expect(linkedByOwner(byOwner, 'acct_other')).toBe(false);
     expect(linkedByOwner(byOwner, null)).toBe(false);
     expect(linkedByOwner(byNobody, 'acct_owner')).toBe(false);
-  });
-});
-
-describe('the boot’s repair', () => {
-  it('gives an agent computer’s bare row a record, as `added` with no minter, and leaves a Mac', async () => {
-    await storeLinkedComputer({ ...row('box-1'), role: 'agent-computer' }, home);
-    await storeLinkedComputer({ ...row('mac-1'), role: 'computer' }, home);
-    expect(await repair()).toEqual({ made: 1, unlinked: 0 });
-    const [box, mac] = readLinkedComputers(home);
-    const record = store.get(hostIdOfRef(box!.hostId!)!);
-    expect(record).toMatchObject({ kind: 'added', linkedBy: null, channelComputerId: 'box-1' });
-    expect(mac?.hostId).toBeUndefined();
-    expect(await repair()).toEqual({ made: 0, unlinked: 0 });
-  });
-
-  it('never adopts a `hostId` that names no record or another computer’s', async () => {
-    const theirs = await link(redeemed({ kind: 'added' }, PERSON), row('box-1'));
-    await storeLinkedComputer(
-      { ...row('box-2'), role: 'agent-computer', hostId: hostRefOf(theirs.id) },
-      home
-    );
-    await storeLinkedComputer(
-      { ...row('box-3'), role: 'agent-computer', hostId: hostRefOf('01JZZZZZZZZZZZZZZZZZZZZZZZ') },
-      home
-    );
-    await repair();
-    const rows = readLinkedComputers(home);
-    const ids = rows.map((r) => hostIdOfRef(r.hostId!));
-    expect(new Set(ids).size).toBe(3);
-    for (const r of rows) expect(recordForChannel(store, rows, r.computerId)).not.toBeNull();
-    // The two rows that shared an id each got their own; box-1's old record went unlinked.
-    expect(store.get(theirs.id)?.unlinkedAt).not.toBeNull();
-    expect(rows.every((r) => store.get(hostIdOfRef(r.hostId!)!)?.linkedBy === null)).toBe(true);
-  });
-
-  it('marks unlinked a record no row names, and never the home’s own', async () => {
-    store.ensureOwn({ name: 'Home', installHostHash: null });
-    const record = await link(redeemed({ kind: 'added' }), row('box-1'));
-    fs.writeFileSync(path.join(home, 'hub-relay', 'computers.json'), '[]');
-    expect(await repair()).toEqual({ made: 0, unlinked: 1 });
-    expect(store.get(record.id)?.unlinkedAt).not.toBeNull();
-    expect(store.all().find((r) => r.kind === 'own')?.unlinkedAt).toBeNull();
   });
 });
 

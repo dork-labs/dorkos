@@ -39,6 +39,16 @@ import { createCapabilitiesInvokeRoutes } from '../../../routes/capabilities-inv
 import { installSpaceComputerStore } from '../index.js';
 import { SpaceComputerStore } from '../record-store.js';
 import { spaceComputersDomain } from '../space-computer-capabilities.js';
+import {
+  defineCapability,
+  type CapabilityDomain,
+} from '../../core/capabilities/capability-definition.js';
+import { resetAgentPathLookup, setAgentPathLookup } from '../../mesh/agent-path-lookup.js';
+import {
+  clearTestHomes,
+  registerTestHomes,
+} from '../../core/agent-identity/__tests__/agent-home-fixture.js';
+import { z } from 'zod';
 
 const target = swappableServer();
 const AGENT_ID = '01JAGENTAAAAAAAAAAAAAAAAAA';
@@ -58,19 +68,51 @@ beforeEach(() => {
     readAgentPermissions: async () => undefined,
   });
   store = installSpaceComputerStore(db);
+  // The agent's folder is a registered home and Mesh knows its id, so its token
+  // makes a real agent caller, as at boot.
+  registerTestHomes(['/projects/scout']);
+  setAgentPathLookup({
+    getByPath: (p) => (p === '/projects/scout' ? { id: AGENT_ID } : undefined),
+  });
 });
 afterEach(() => {
+  resetAgentPathLookup();
+  clearTestHomes();
   resetPermissionGate();
   resetCapabilityTierGate();
   rmSync(home, { recursive: true, force: true });
 });
 
-/** Serve the domain on its REST paths and on `/invoke`. */
-function serve(before?: MiddlewareHandler<ApiEnv>) {
-  const capabilities = spaceComputersDomain.capabilities;
-  const registry = composeRegistry([spaceComputersDomain], {
+/** A read that answers who the server says is calling, so no row turns into "none" unseen. */
+const probeDomain: CapabilityDomain = {
+  name: 'probe',
+  capabilities: [
+    defineCapability({
+      id: 'probe.caller',
+      title: 'Who is calling',
+      description: 'Answers the caller kind the server worked out.',
+      tier: 'observe',
+      area: null,
+      areaNote: 'a test probe',
+      input: z.object({}),
+      output: z.object({ kind: z.string() }),
+      surfaces: { http: { method: 'get', path: '/api/probe-caller' } },
+      invoke: async (_deps, _input, context) => ({ kind: context?.caller?.kind ?? 'none' }),
+    }),
+  ],
+};
+
+/** The domain, and the probe, composed as boot composes them. */
+function compose() {
+  return composeRegistry([spaceComputersDomain, probeDomain], {
     logger: noopLogger,
   } as unknown as CapabilityDeps);
+}
+
+/** Serve the domain and the probe on their REST paths and on `/invoke`. */
+function serve(before?: MiddlewareHandler<ApiEnv>) {
+  const capabilities = [...spaceComputersDomain.capabilities, ...probeDomain.capabilities];
+  const registry = compose();
   const routes = new Hono<ApiEnv>();
   routes.route('/', createCapabilityHttpRoutes({ registry: () => registry, capabilities }));
   routes.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry));
@@ -109,6 +151,7 @@ function seed() {
     kind: 'added',
     cloudComputerId: null,
     linkedBy: 'acct_owner',
+    made: 'linked',
   });
   db.insert(spaceComputerAgents)
     .values({ agentId: AGENT_ID, hostId: box.id, placedAt: '2026-12-01T00:00:00.000Z' })
@@ -119,9 +162,15 @@ function seed() {
 const PERSON_KEYS = [...SPACE_COMPUTER_SHARED_FIELDS, ...SPACE_COMPUTER_PERSON_FIELDS].sort();
 
 describe('who reads which fields', () => {
+  /** The caller kind the server works out for a request this listener serves. */
+  const kindOf = async (listener: ReturnType<typeof serve>) =>
+    (await request(listener).get('/api/probe-caller').expect(200)).body.kind;
+
   it('answers a person on the REST path with every field', async () => {
     const { box } = seed();
-    const res = await request(serve()).get(`/api/space-computers/${box.id}`).expect(200);
+    const listener = serve();
+    expect(await kindOf(listener)).toBe('person');
+    const res = await request(listener).get(`/api/space-computers/${box.id}`).expect(200);
     expect(Object.keys(res.body).sort()).toEqual(PERSON_KEYS);
     expect(res.body).toMatchObject({
       hostId: box.id,
@@ -136,6 +185,11 @@ describe('who reads which fields', () => {
   it('answers a person through /invoke with every field', async () => {
     const { box } = seed();
     serve();
+    const probe = await request(target.server)
+      .post('/api/capabilities/probe.caller/invoke')
+      .send({})
+      .expect(200);
+    expect((probe.body.result ?? probe.body).kind).toBe('person');
     const res = await request(target.server)
       .post('/api/capabilities/space-computers.get/invoke')
       .send({ hostId: box.id })
@@ -145,11 +199,13 @@ describe('who reads which fields', () => {
   });
 
   it.each([
-    ['an agent', asAgent],
-    ['a program key', asProgram],
-  ])('answers %s with the shared fields only, the others absent', async (_label, before) => {
+    ['an agent', asAgent, 'agent'],
+    ['a program key', asProgram, 'program'],
+  ])('answers %s with the shared fields only, the others absent', async (_label, before, kind) => {
     const { box } = seed();
-    const res = await request(serve(before)).get(`/api/space-computers/${box.id}`).expect(200);
+    const listener = serve(before);
+    expect(await kindOf(listener)).toBe(kind);
+    const res = await request(listener).get(`/api/space-computers/${box.id}`).expect(200);
     expect(Object.keys(res.body).sort()).toEqual([...SPACE_COMPUTER_SHARED_FIELDS].sort());
     for (const field of SPACE_COMPUTER_PERSON_FIELDS) expect(res.body).not.toHaveProperty(field);
   });
@@ -157,6 +213,11 @@ describe('who reads which fields', () => {
   it('answers an agent through /invoke with the shared fields only', async () => {
     const { box } = seed();
     serve(asAgent);
+    const probe = await request(target.server)
+      .post('/api/capabilities/probe.caller/invoke')
+      .send({})
+      .expect(200);
+    expect((probe.body.result ?? probe.body).kind).toBe('agent');
     const res = await request(target.server)
       .post('/api/capabilities/space-computers.list/invoke')
       .send({})
@@ -164,6 +225,14 @@ describe('who reads which fields', () => {
     const body = (res.body.result ?? res.body) as { computers: Record<string, unknown>[] };
     const view = body.computers.find((one) => one.hostId === box.id)!;
     for (const field of SPACE_COMPUTER_PERSON_FIELDS) expect(view).not.toHaveProperty(field);
+  });
+
+  it('answers a call with no caller, in-process, with the shared fields only', async () => {
+    const { box } = seed();
+    const registry = compose();
+    expect(await registry.invoke('probe.caller', {})).toEqual({ kind: 'none' });
+    const view = (await registry.invoke('space-computers.get', { hostId: box.id })) as object;
+    expect(Object.keys(view).sort()).toEqual([...SPACE_COMPUTER_SHARED_FIELDS].sort());
   });
 
   it('leaves the home’s own channel id out, never empty', async () => {
@@ -183,6 +252,7 @@ describe('the list', () => {
       kind: 'added',
       cloudComputerId: null,
       linkedBy: null,
+      made: 'linked',
     });
     store.markUnlinked(gone.id);
     const listener = serve();

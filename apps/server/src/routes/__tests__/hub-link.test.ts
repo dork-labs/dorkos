@@ -53,6 +53,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import {
   HUB_LINK_MAX_FAILURES,
   LinkCodeBook,
+  LinkedComputerRefusedError,
   linkComputer,
   readLinkedComputers,
   type HubLinkSigner,
@@ -384,7 +385,9 @@ describe('refusals', () => {
   });
 
   it('answers 409 when the store refuses the computer', async () => {
-    deps.link.mockRejectedValueOnce(new Error('A hub serves at most 32 computers'));
+    deps.link.mockRejectedValueOnce(
+      new LinkedComputerRefusedError('A hub serves at most 32 computers')
+    );
     const res = await post(linkRequest(codes.mint({ kind: 'chats' }).code));
     expect(res.status).toBe(409);
   });

@@ -31,7 +31,11 @@ import {
   type MintedLinkCode,
 } from '../services/core/hub-relay/index.js';
 import { apiNotFound } from '../http/unclaimed.js';
-import { recordUnlinked, spaceComputerStore } from '../services/space-computers/index.js';
+import {
+  inRecordQueue,
+  recordUnlinked,
+  spaceComputerStore,
+} from '../services/space-computers/index.js';
 
 /** What the owner's link routes read and write, injectable for tests. */
 export interface HubComputerLinkDeps {
@@ -50,13 +54,15 @@ export const liveHubComputerLinkDeps: HubComputerLinkDeps = {
   servingOrigin: liveServingOrigin,
   // A Mac linking for the chat operations. No route reads a role from a request.
   mint: (mintedBy) => hubLinkCodes.mint({ kind: 'chats' }, mintedBy),
-  forget: async (computerId) => {
-    const hostId = readLinkedComputers().find((row) => row.computerId === computerId)?.hostId;
-    const removed = await forgetLinkedComputer(computerId);
-    const store = spaceComputerStore();
-    if (removed && store) recordUnlinked(store, computerId, hostId);
-    return removed;
-  },
+  // In the records' queue, so a link or the repair never sees half an unlink.
+  forget: (computerId) =>
+    inRecordQueue(async () => {
+      const hostId = readLinkedComputers().find((row) => row.computerId === computerId)?.hostId;
+      const removed = await forgetLinkedComputer(computerId);
+      const store = spaceComputerStore();
+      if (removed && store) recordUnlinked(store, computerId, hostId);
+      return removed;
+    }),
   record: (computerId) =>
     readLinkedComputers().find((computer) => computer.computerId === computerId) ?? null,
 };

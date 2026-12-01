@@ -44,12 +44,14 @@ const signer: HubLinkSigner = {
 
 let home: string;
 let store: SpaceComputerStore;
+let db: ReturnType<typeof createTestDb>;
 let codes: LinkCodeBook;
 let app: Hono<ApiEnv>;
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-link-record-'));
-  store = new SpaceComputerStore(createTestDb());
+  db = createTestDb();
+  store = new SpaceComputerStore(db);
   codes = new LinkCodeBook();
   app = new Hono<ApiEnv>();
   // The chain's body parser, as `http/request-body.ts` sets it.
@@ -115,9 +117,7 @@ describe('R1: linking an agent computer makes its record', () => {
     });
   });
 
-  it('takes the kind and `linkedBy` from the code, never the request', async () => {
-    const forged = { ...request(mint({ kind: 'added' }, undefined)), kind: 'cloud' };
-    expect((await post(forged)).status).toBe(400);
+  it('takes the kind and `linkedBy` from the code: an agent’s code names no minter', async () => {
     const res = await post(
       request(mint({ kind: 'local-sealed' }, { ...OWNER, kind: 'agent' }), undefined, 'box-2')
     );
@@ -138,6 +138,14 @@ describe('R1: linking an agent computer makes its record', () => {
     expect(((await res.json()) as { code: string }).code).toBe('already_linked');
     expect(readLinkedComputers(home)).toEqual(rows);
     expect(store.all()).toHaveLength(1);
+  });
+
+  it('answers 500, writing no row, when the records cannot be written', async () => {
+    db.$client.close();
+    const res = await post(request(mint({ kind: 'added' })));
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as { code: string }).code).toBe('internal_error');
+    expect(readLinkedComputers(home)).toEqual([]);
   });
 
   it('gives a Mac linked for its chats no record, and its row no hostId', async () => {

@@ -64,12 +64,13 @@ import { recordAudit } from '../services/audit/audit-trail.js';
 import { hubServingState } from '../services/core/hub/hub-serving.js';
 import {
   LinkedComputerKeyMismatchError,
+  LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
   hubLinkCodes,
   hubLinkSigner,
   linkComputer,
   liveServingOrigin,
-  readLinkedComputers,
+  readLinkedComputersChecked,
   type HubLinkSigner,
   type LinkCodeRedemption,
   type LinkComputerInput,
@@ -133,7 +134,7 @@ export function linkWithRecord(
       computerId: input.computerId,
       computerKey: input.computerKey,
       computerName: input.computerName ?? input.computerId,
-      rows: readLinkedComputers(dorkHome),
+      rows: () => readLinkedComputersChecked(dorkHome),
       writeRow: async (hostId) => {
         await linkComputer({ ...input, hostId }, dorkHome);
       },
@@ -313,18 +314,28 @@ export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<Api
         auditLink(redeemed.mintedBy, request, 'refused', 'role_changed');
         return problem(c, 'already_linked', { detail: ALREADY_LINKED });
       }
-      if (error instanceof ComputerLinkRefusedError) {
+      if (error instanceof ComputerLinkRefusedError && error.reason !== 'unreadable') {
         // Another key, a Mac's id, or another kind: the computer keeps what it had.
         auditLink(redeemed.mintedBy, request, 'refused', error.reason);
         return problem(c, 'already_linked', { detail: ALREADY_LINKED });
       }
-      if (error instanceof ComputerRecordsNotReadyError) {
+      if (
+        error instanceof ComputerRecordsNotReadyError ||
+        error instanceof ComputerLinkRefusedError
+      ) {
+        // Starting, or the linked computers' file does not parse: nothing was written.
         auditLink(redeemed.mintedBy, request, 'failed', 'records_not_ready');
         return problem(c, 'temporarily_unavailable', { detail: NOT_READY });
       }
-      auditLink(redeemed.mintedBy, request, 'refused', 'store_refused');
-      return problem(c, 'computer_limit_reached', {
-        detail: 'This hub can’t link another computer.',
+      if (error instanceof LinkedComputerRefusedError) {
+        auditLink(redeemed.mintedBy, request, 'refused', 'store_refused');
+        return problem(c, 'computer_limit_reached', {
+          detail: 'This hub can’t link another computer.',
+        });
+      }
+      auditLink(redeemed.mintedBy, request, 'failed', 'store_failed');
+      return problem(c, 'internal_error', {
+        detail: 'The computer couldn’t be linked. Try again.',
       });
     }
     auditLink(redeemed.mintedBy, request, 'ok');

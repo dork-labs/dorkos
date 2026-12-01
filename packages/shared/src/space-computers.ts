@@ -132,7 +132,14 @@ export const SpaceComputerAppVersionSchema = z
   .regex(/^[0-9A-Za-z.+-]+$/);
 
 /** The events a record keeps, each a fixed code. Later steps add theirs. */
-export const SPACE_COMPUTER_EVENT_CODES = ['linked', 'relinked', 'unlinked', 'renamed'] as const;
+export const SPACE_COMPUTER_EVENT_CODES = [
+  'linked',
+  'relinked',
+  'unlinked',
+  'renamed',
+  // Made by the boot's repair, never from a code (W5).
+  'repaired',
+] as const;
 
 /** Most events one record keeps; the oldest go first. */
 export const SPACE_COMPUTER_MAX_EVENTS = 50;

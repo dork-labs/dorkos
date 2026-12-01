@@ -25,10 +25,13 @@ import { HubViewerTracker } from './viewer-tracker.js';
 export {
   HUB_RELAY_MAX_COMPUTERS,
   LinkedComputerKeyMismatchError,
+  LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
   readLinkedComputers,
+  readLinkedComputersChecked,
   relaySecretHash,
   setLinkedComputerHostId,
+  type CheckedLinkedComputers,
   type LinkComputerInput,
   type LinkedComputer,
 } from './computer-store.js';
