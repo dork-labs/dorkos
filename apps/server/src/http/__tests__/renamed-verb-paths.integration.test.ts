@@ -30,6 +30,9 @@ import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress, type RequestIngress } from '../../services/core/remote/ingress-mark.js';
 import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { classifyRequest } from '../../lib/request-classifier.js';
+import { currentServerRole } from '../../lib/server-role.js';
+import { withRegistrationCaller } from '../../services/core/auth/registration-policy.js';
 import { composeRegistry, type CapabilityDeps } from '../../services/core/capabilities/index.js';
 import { createCapabilityHttpRoutes } from '../../routes/capability-http.js';
 import { mcpDomain } from '../../services/mesh/mcp-capabilities.js';
@@ -60,6 +63,15 @@ const RENAMES = [
 ] as const;
 
 type Caller = 'person' | 'agent' | 'program' | 'wifi' | 'no session';
+
+/** Callers beyond the parity five, for the agent computer's doors. */
+type VmCaller =
+  | Caller
+  | 'wifi, no session'
+  | 'not the owner'
+  | 'not the owner, on wifi'
+  | 'agent, on wifi'
+  | 'program, on wifi';
 const CALLERS: readonly Caller[] = ['person', 'agent', 'program', 'wifi', 'no session'];
 
 const MCP_WRITE: Record<Caller, string> = {
@@ -164,12 +176,15 @@ function buildApp(): RequestListener {
 let agentToken = '';
 let localCookie = '';
 let wifiCookie = '';
+let strangerCookie = '';
+let strangerWifiCookie = '';
 let apiKey = '';
 let home = '';
 
 /** The headers one caller sends. */
-function headersOf(caller: Caller): Record<string, string> {
+function headersOf(caller: VmCaller): Record<string, string> {
   const base = { host: LOCAL, origin: ORIGIN, 'x-client-id': 'web-tab-a' };
+  const wifi = { [INGRESS_HEADER]: 'wifi' satisfies RequestIngress };
   switch (caller) {
     case 'person':
       return { ...base, cookie: localCookie };
@@ -178,24 +193,53 @@ function headersOf(caller: Caller): Record<string, string> {
     case 'program':
       return { ...base, authorization: `Bearer ${apiKey}` };
     case 'wifi':
-      return { ...base, cookie: wifiCookie, [INGRESS_HEADER]: 'wifi' satisfies RequestIngress };
+      return { ...base, ...wifi, cookie: wifiCookie };
     case 'no session':
       return base;
+    case 'wifi, no session':
+      return { ...base, ...wifi };
+    case 'not the owner':
+      return { ...base, cookie: strangerCookie };
+    case 'not the owner, on wifi':
+      return { ...base, ...wifi, cookie: strangerWifiCookie };
+    case 'agent, on wifi':
+      return { ...base, ...wifi, 'x-dorkos-agent': agentToken };
+    case 'program, on wifi':
+      return { ...base, ...wifi, authorization: `Bearer ${apiKey}` };
   }
 }
 
 /** One caller's answer at one route: `status code`. */
-async function answerOf(line: string, caller: Caller): Promise<string> {
+async function answerOf(line: string, caller: VmCaller): Promise<string> {
   const [method, at] = line.split(' ') as [string, string];
   // An agent on this computer calls with its token alone, so it meets the doors'
   // own bars with login off; every other caller is judged with login on.
-  configManager.set('auth', { enabled: caller !== 'agent' });
+  configManager.set('auth', { enabled: !caller.startsWith('agent') });
   const res = await request(target.server)
     [method.toLowerCase() as 'post' | 'put' | 'delete'](at)
     .set(headersOf(caller))
     .send({});
   const code = (res.body as { code?: unknown } | undefined)?.code;
   return `${res.status} ${typeof code === 'string' ? code : '-'}`;
+}
+
+/** Sign a person in on one route, the way a sign-in by code does, and return the cookie. */
+async function signInAs(userId: string, ingress: RequestIngress): Promise<string> {
+  const requestClass = classifyRequest(
+    { headers: { host: LOCAL }, peerAddress: '127.0.0.1', ingress },
+    currentServerRole()
+  );
+  const { headers } = await withRegistrationCaller(requestClass, () =>
+    getAuth()!.api.signInCheckedAccount({
+      body: { userId },
+      headers: new Headers(),
+      returnHeaders: true,
+    })
+  );
+  return headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ');
 }
 
 beforeAll(async () => {
@@ -222,6 +266,12 @@ beforeAll(async () => {
   wifiCookie = await wifiSignInCookie(getAuth()!, LOCAL);
   const ownerId = db.select().from(user).get()!.id;
   apiKey = (await getAuth()!.api.createApiKey({ body: { userId: ownerId, name: 'parity' } })).key;
+  // A second account on this computer: signed in, but not its owner.
+  db.insert(user)
+    .values({ id: 'stranger', name: 'Stranger', email: 'stranger' + '@' + 'dork.test' })
+    .run();
+  strangerCookie = await signInAs('stranger', 'direct');
+  strangerWifiCookie = await signInAs('stranger', 'wifi');
 });
 
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -240,5 +290,39 @@ describe('the renamed paths answer every caller as the old paths did', () => {
     expect(await answerOf(old, 'agent')).toBe(
       old.includes('/api/computers/') ? '403 person_only' : '404 not_found'
     );
+  });
+});
+
+/** The agent computer's doors: owner-only from anywhere, and never to a caller with no session. */
+const VM_DOORS = [
+  'PUT /api/computers/running',
+  'DELETE /api/computers/running',
+  'POST /api/computers/sign-in-window',
+] as const;
+
+describe('the agent computer doors', () => {
+  it.each(VM_DOORS)('%s refuses a Wi-Fi device with no session', async (door) => {
+    expect(await answerOf(door, 'wifi, no session')).toBe('401 AUTH_REQUIRED');
+  });
+
+  it.each(VM_DOORS)('%s refuses a signed-in person who is not the owner', async (door) => {
+    expect(await answerOf(door, 'not the owner')).toMatch(/^403 /);
+    expect(await answerOf(door, 'not the owner, on wifi')).toMatch(/^403 /);
+  });
+
+  it.each(VM_DOORS)(
+    '%s refuses an agent and a program, at this computer and on Wi-Fi',
+    async (door) => {
+      // A program gets the door's own refusal on both routes. An agent's token alone
+      // is no session on Wi-Fi, so the gate refuses it there before the door does.
+      expect(await answerOf(door, 'program')).toBe('403 person_only');
+      expect(await answerOf(door, 'program, on wifi')).toBe('403 person_only');
+      expect(await answerOf(door, 'agent')).toBe('403 person_only');
+      expect(await answerOf(door, 'agent, on wifi')).toBe('401 AUTH_REQUIRED');
+    }
+  );
+
+  it.each(VM_DOORS)('%s lets the signed-in owner on a Wi-Fi device in', async (door) => {
+    expect(await answerOf(door, 'wifi')).toBe('200 -');
   });
 });
