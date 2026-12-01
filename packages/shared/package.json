@@ -529,6 +529,10 @@
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
     },
+    "./tools-port": {
+      "types": "./src/tools-port.ts",
+      "default": "./dist/tools-port.js"
+    },
     "./turn-chat-box": {
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"

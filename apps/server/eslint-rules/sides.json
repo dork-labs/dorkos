@@ -57,6 +57,7 @@
       "spaces",
       "tasks",
       "todos",
+      "tools-port",
       "work-graph",
       "work-queue",
       "session/chat-messages",
