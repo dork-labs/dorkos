@@ -6776,7 +6776,8 @@
                         "unreachable",
                         "unrecognised",
                         "unproved",
-                        "outdated"
+                        "outdated",
+                        "duplicate"
                       ]
                     },
                     "pinnedAt": {
@@ -6936,7 +6937,8 @@
                         "unreachable",
                         "unrecognised",
                         "unproved",
-                        "outdated"
+                        "outdated",
+                        "duplicate"
                       ]
                     },
                     "pinnedAt": {
@@ -7137,7 +7139,8 @@
                         "unreachable",
                         "unrecognised",
                         "unproved",
-                        "outdated"
+                        "outdated",
+                        "duplicate"
                       ]
                     },
                     "pinnedAt": {
@@ -7289,7 +7292,8 @@
                         "unreachable",
                         "unrecognised",
                         "unproved",
-                        "outdated"
+                        "outdated",
+                        "duplicate"
                       ]
                     },
                     "pinnedAt": {
@@ -15967,7 +15971,8 @@
                         "unreachable",
                         "unrecognised",
                         "unproved",
-                        "outdated"
+                        "outdated",
+                        "duplicate"
                       ]
                     },
                     "pinnedAt": {
@@ -16455,7 +16460,8 @@
                         "unreachable",
                         "unrecognised",
                         "unproved",
-                        "outdated"
+                        "outdated",
+                        "duplicate"
                       ]
                     },
                     "pinnedAt": {
