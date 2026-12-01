@@ -82,10 +82,11 @@ import {
   runtimeMoveTargets,
 } from '../../services/session/fleet/continue-on-runtime.js';
 import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-capabilities.js';
+import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
+import { writeSessionSettings } from '../../services/core/runtime-seam/save-session-settings.js';
 import { readableSessionIds } from '../../services/audit/session-visibility.js';
 import { readerFor } from '../../services/audit/audit-capabilities.js';
 import { auditTrail } from '../../services/audit/audit-trail.js';
-import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -208,7 +209,11 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // the port takes it with the new chat's first message.
   const chatLinks = new ChatLinkStore(db);
   setChatLinkStore(chatLinks);
-  installRuntimeMove({ carryMarks: carryMovedChatMarks });
+  installRuntimeMove({
+    carryMarks: carryMovedChatMarks,
+    registry: runtimeRegistry,
+    writeSettings: writeSessionSettings,
+  });
   setRuntimeMove({
     // The session read guard's rule, as the turn controls fold it in.
     mayReadChat: (context, chatId) =>

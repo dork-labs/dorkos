@@ -26,8 +26,9 @@ import type {
   RuntimeMoveUnavailable,
 } from '@dorkos/shared/chat-links';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
-import { writeSessionSettings } from '../../core/runtime-seam/save-session-settings.js';
+import type { Db } from '@dorkos/db';
+import type { SessionSettings } from '@dorkos/shared/schemas';
+import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
 import { sessionExists } from '../launch/session-exists.js';
 import { CarryOverError } from './carry-over-error.js';
@@ -49,7 +50,7 @@ interface SourceChat {
 
 /** The old chat, or the refusal for a chat that has not started here. */
 async function sourceChat(sessionId: string): Promise<SourceChat> {
-  const resolved = await runtimeRegistry.resolveSessionRuntime(sessionId);
+  const resolved = await movePorts().registry.resolveSessionRuntime(sessionId);
   if (!resolved.bound) {
     throw new CarryOverError(
       409,
@@ -57,14 +58,14 @@ async function sourceChat(sessionId: string): Promise<SourceChat> {
       'This chat hasn’t started yet. Pick its runtime in the composer instead.'
     );
   }
-  if (!runtimeRegistry.has(resolved.type)) {
+  if (!movePorts().registry.has(resolved.type)) {
     throw new CarryOverError(
       409,
       'NOT_READY',
       'This chat’s runtime isn’t set up on this computer.'
     );
   }
-  const runtime = runtimeRegistry.get(resolved.type);
+  const runtime = movePorts().registry.get(resolved.type);
   const cwd = await resolveSessionCwdOrNull(runtime, sessionId, undefined);
   if (!cwd) {
     throw new CarryOverError(
@@ -99,10 +100,10 @@ async function whyUnavailable(
   source: SourceChat,
   target: string
 ): Promise<RuntimeMoveUnavailable | undefined> {
-  if (!runtimeRegistry.has(target)) return 'not_ready';
+  if (!movePorts().registry.has(target)) return 'not_ready';
   if (!summaryReadsHistoryOf(source.runtime)) return 'history_unreadable';
-  const capabilities = runtimeRegistry.getAllCapabilities();
-  const settings = (await runtimeRegistry.getSessionSettings(source.sessionId)) ?? {};
+  const capabilities = movePorts().registry.getAllCapabilities();
+  const settings = (await movePorts().registry.getSessionSettings(source.sessionId)) ?? {};
   const mode = crossRuntimePermissionMode(
     settings.permissionMode,
     capabilities[source.runtime]?.permissionModes,
@@ -119,8 +120,8 @@ async function whyUnavailable(
  */
 export async function runtimeMoveTargets(sessionId: string): Promise<RuntimeMoveTarget[]> {
   const source = await sourceChat(sessionId);
-  const others = runtimeRegistry
-    .listRuntimes()
+  const others = movePorts()
+    .registry.listRuntimes()
     .map((runtime) => runtime.type)
     .filter((type) => type !== source.runtime);
   return Promise.all(
@@ -149,6 +150,19 @@ export interface RuntimeMovePorts {
    * the hold cannot be written.
    */
   carryMarks: (from: string, to: string) => void;
+  /** This computer's runtimes and their session records (`runtimeRegistry`). */
+  registry: Pick<
+    RuntimeRegistry,
+    | 'resolveSessionRuntime'
+    | 'has'
+    | 'get'
+    | 'getAllCapabilities'
+    | 'getSessionSettings'
+    | 'listRuntimes'
+    | 'resolveForSession'
+  >;
+  /** Write a chat's settings row on `db` (`writeSessionSettings`). */
+  writeSettings: (db: Db, sessionId: string, settings: SessionSettings) => void;
 }
 
 let ports: RuntimeMovePorts | undefined;
@@ -160,6 +174,14 @@ let ports: RuntimeMovePorts | undefined;
  */
 export function installRuntimeMove(next: RuntimeMovePorts | undefined): void {
   ports = next;
+}
+
+/** The installed ports, or the refusal while DorkOS is still starting. */
+function movePorts(): RuntimeMovePorts {
+  if (!ports) {
+    throw new CarryOverError(409, 'NOT_READY', 'DorkOS is still starting. Try again in a moment.');
+  }
+  return ports;
 }
 
 /** What a move answers: the new chat, where it runs and where it came from. */
@@ -185,8 +207,8 @@ export async function continueOnRuntime(
   by: string | null
 ): Promise<RuntimeMove> {
   const store = getChatLinkStore();
-  const space = ports;
-  if (!store || !space) {
+  const space = movePorts();
+  if (!store) {
     throw new CarryOverError(409, 'NOT_READY', 'DorkOS is still starting. Try again in a moment.');
   }
   const source = await sourceChat(sessionId);
@@ -204,7 +226,7 @@ export async function continueOnRuntime(
   // move rather than carrying an empty summary on.
   let history: HistoryMessage[];
   try {
-    history = await readChatHistory(sessionId, source.cwd);
+    history = await readChatHistory(movePorts().registry, sessionId, source.cwd);
   } catch {
     throw new CarryOverError(409, 'HISTORY_UNREADABLE', REFUSALS.history_unreadable);
   }
@@ -224,13 +246,16 @@ export async function continueOnRuntime(
     },
     { runGit: runGitForSummary, readHistory: async () => history }
   );
-  const capabilities = runtimeRegistry.getAllCapabilities();
-  const settings = carriedSettings((await runtimeRegistry.getSessionSettings(sessionId)) ?? {}, {
-    crossRuntime: {
-      source: capabilities[source.runtime]?.permissionModes,
-      target: capabilities[targetRuntime]?.permissionModes,
-    },
-  });
+  const capabilities = movePorts().registry.getAllCapabilities();
+  const settings = carriedSettings(
+    (await movePorts().registry.getSessionSettings(sessionId)) ?? {},
+    {
+      crossRuntime: {
+        source: capabilities[source.runtime]?.permissionModes,
+        target: capabilities[targetRuntime]?.permissionModes,
+      },
+    }
+  );
   const newId = randomUUID();
   store.saveMove(
     {
@@ -244,7 +269,7 @@ export async function continueOnRuntime(
       seed,
     },
     (db) => {
-      writeSessionSettings(db, newId, settings);
+      space.writeSettings(db, newId, settings);
       // The seed carries the old chat's words, strangers' included: the new
       // chat starts with every mark the old one carries, and its saved hold,
       // with the link. If they cannot be carried, no link is kept.

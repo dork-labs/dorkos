@@ -139,7 +139,10 @@ async function seedFor(
       cwd,
       transcriptPath: transcriptPointer(SOURCE_RUNTIME, cwd, source.sessionId, source.accountPath),
     },
-    { runGit: runGitForSummary, readHistory: () => readChatHistory(source.sessionId, cwd) }
+    {
+      runGit: runGitForSummary,
+      readHistory: () => readChatHistory(runtimeRegistry, source.sessionId, cwd),
+    }
   );
   return { seedContext, prompt: CARRY_OVER_PROMPT };
 }

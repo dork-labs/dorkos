@@ -13,7 +13,7 @@
  * @module services/session/fleet/chat-history-source
  */
 import type { HistoryMessage } from '@dorkos/shared/types';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
+import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { claudeCodeFacts } from '../resolution/claude-code-facts.js';
 
 /** The runtimes whose history a summary is proven to read. */
@@ -31,12 +31,17 @@ export function summaryReadsHistoryOf(runtime: string): boolean {
 /**
  * The old chat's history, oldest first, from its own runtime's store.
  *
+ * @param registry - This computer's runtimes, handed in by the caller.
  * @param sessionId - The old chat.
  * @param cwd - The folder it worked in.
  * @throws When its runtime cannot read it (signed out, store gone).
  */
-export async function readChatHistory(sessionId: string, cwd: string): Promise<HistoryMessage[]> {
-  const runtime = await runtimeRegistry.resolveForSession(sessionId);
+export async function readChatHistory(
+  registry: Pick<RuntimeRegistry, 'resolveForSession'>,
+  sessionId: string,
+  cwd: string
+): Promise<HistoryMessage[]> {
+  const runtime = await registry.resolveForSession(sessionId);
   const internalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
   return runtime.getMessageHistory(cwd, internalId);
 }

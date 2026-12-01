@@ -7,6 +7,7 @@ covers:
   - 'feat(client): a started chat shows its runtime chip whenever another ready runtime could continue it (DOR-5552)'
   - "fix(sessions): a moved chat keeps the old chat's saved hold, written with its link (DOR-5552)"
   - 'fix(runs): a seed goes back on the link only for the run that took it (DOR-5552)'
+  - 'refactor(sessions): the move reaches the runtime registry and settings writer through its ports (DOR-5552)'
 ---
 
 ### Added

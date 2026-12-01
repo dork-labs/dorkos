@@ -20,6 +20,7 @@ import { ChatLinkStore, setChatLinkStore } from '../chat-link-store.js';
 import { noteTurnHold, setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import { resetHeldChatMarks, withHeldChatMark } from '../../../core/turn-power/held-chat-mark.js';
 import { carryMovedChatMarks } from '../../../core/turn-power/seat-marks.js';
+import { writeSessionSettings } from '../../../core/runtime-seam/save-session-settings.js';
 import {
   continueOnRuntime,
   installRuntimeMove,
@@ -30,7 +31,7 @@ let db: Db;
 let home: string;
 let source: string;
 const runtimes: Record<string, FakeAgentRuntime> = {};
-const ports = { carryMarks: vi.fn() };
+const carryMarks = vi.fn();
 
 /** A runtime double declaring `modes` as its permission modes. */
 function runtimeOf(type: string, modes: RuntimeCapabilities['permissionModes']): void {
@@ -70,7 +71,11 @@ beforeEach(async () => {
     })
     .run();
   setChatLinkStore(new ChatLinkStore(db));
-  installRuntimeMove(ports);
+  installRuntimeMove({
+    carryMarks,
+    registry: runtimeRegistry,
+    writeSettings: writeSessionSettings,
+  });
 });
 
 afterEach(() => {
@@ -116,7 +121,7 @@ describe('continueOnRuntime', () => {
     expect(runtimes['claude-code']!.sendMessage).not.toHaveBeenCalled();
     expect(runtimes.codex!.sendMessage).not.toHaveBeenCalled();
     // The summary carries the old chat's words on, so the new chat carries its marks.
-    expect(ports.carryMarks).toHaveBeenCalledWith(source, moved.sessionId);
+    expect(carryMarks).toHaveBeenCalledWith(source, moved.sessionId);
   });
 
   it.each([
@@ -130,7 +135,7 @@ describe('continueOnRuntime', () => {
     [
       'the marks cannot be carried',
       () =>
-        ports.carryMarks.mockImplementationOnce(() => {
+        carryMarks.mockImplementationOnce(() => {
           throw new Error('disk full');
         }),
     ],
@@ -148,7 +153,11 @@ describe('continueOnRuntime', () => {
     // restart a turn nobody newly asked for would run unmarked.
     setContinuationHoldDb(db);
     noteTurnHold(source, true);
-    installRuntimeMove({ carryMarks: carryMovedChatMarks });
+    installRuntimeMove({
+      carryMarks: carryMovedChatMarks,
+      registry: runtimeRegistry,
+      writeSettings: writeSessionSettings,
+    });
     const moved = await continueOnRuntime(source, 'codex', null);
     // The restart: every in-memory record of the hold is gone.
     setContinuationHoldDb(db);
