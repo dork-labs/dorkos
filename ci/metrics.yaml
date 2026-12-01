@@ -128,6 +128,15 @@ tracked:
       stretch's first red run finishing, in the window. Read by hand from the
       workflows' push runs and the main-red issues (ledger 261130-231311); not
       computed by the daily collector.
+  - id: tracked.unflagged-red-budget-breaches
+    unit: count
+    definition: >-
+      Trailing 24-hour windows in which main spent its red budget (red more
+      than 25% of the window, more than 6 red stretches begun, or one stretch
+      over 4 hours, measured from the main-red issues as
+      scripts/red-budget.sh does) with no open red-budget issue within one
+      30-minute poll. Read by hand from the main-red and red-budget issues
+      (ledger 261201-015520); not computed by the daily collector.
   - id: tracked.merged-to-released
     unit: hours
     definition: >-
