@@ -25,9 +25,14 @@ import { HubViewerTracker } from './viewer-tracker.js';
 export {
   HUB_RELAY_MAX_COMPUTERS,
   LinkedComputerKeyMismatchError,
+  LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
+  LinkedComputersUnreadableError,
   readLinkedComputers,
+  readLinkedComputersChecked,
   relaySecretHash,
+  setLinkedComputerHostId,
+  type CheckedLinkedComputers,
   type LinkComputerInput,
   type LinkedComputer,
 } from './computer-store.js';
@@ -61,6 +66,7 @@ export {
   hubLinkCodes,
   type LinkCodeRedemption,
   type MintedLinkCode,
+  type RedeemedLinkCode,
 } from './link-codes.js';
 export {
   ComputerWaker,

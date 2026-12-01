@@ -224,6 +224,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'operator.sidebar_',
       // The agent templates a person added ride here with no words of their own (DOR-4978).
       'templates.',
+      // The computers this space's agents run on ride here with no words of their own (W5):
+      // agents read them through `dorkos call`; only a person renames one.
+      'space-computers.',
     ],
     areas: ['agents', 'safety'],
   },
