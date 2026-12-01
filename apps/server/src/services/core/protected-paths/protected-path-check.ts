@@ -58,6 +58,8 @@ function canonical(input: string, cwd: string, hops = 0): string {
       current = path.dirname(current);
       continue;
     }
+    // Assumes no mounted file system takes names past 255 units; a rare network mount that does
+    // would hold a real name here, and its links would go unread.
     if (segment.length > MAX_NAME_UNITS) {
       return path.join(current, ...segments.slice(index));
     }
